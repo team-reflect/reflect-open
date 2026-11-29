@@ -8,7 +8,13 @@ import {
 } from '@reflect/core/testing'
 import { renderHookInApp, renderInApp } from '@/test-utils/render-in-app.tsx'
 import type { Route } from '@reflect/app'
-import { RouterFreeze, useRouterActions, useScreenScroll, useRouterState } from './router.tsx'
+import {
+  ScreenProvider,
+  useRouterActions,
+  useRouterState,
+  useScreenEntry,
+  useScreenScroll,
+} from './router.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -191,42 +197,35 @@ describe('router', () => {
     expect(result.current).toBe(actions)
   })
 
-  it('RouterFreeze pins what a background subtree sees until it surfaces', async () => {
+  it('ScreenProvider gives a covered screen its own entry while the router moves on', async () => {
     let router: ReturnType<typeof useRouterActions> | null = null
-    function Capture(): ReactElement {
+    function Probe({ id }: { id: string }): ReactElement {
+      const { route, arrivalSeq } = useScreenEntry()
+      return <div data-testid={id}>{`${route.kind}:${arrivalSeq}`}</div>
+    }
+    function Harness(): ReactElement {
       router = useRouterActions()
-      const { route, arrivalSeq } = useRouterState()
-      return <div data-testid="top-probe">{`${route.kind}:${arrivalSeq}`}</div>
-    }
-    function Probe(): ReactElement {
-      const { route, arrivalSeq } = useRouterState()
-      return <div data-testid="frozen-probe">{`${route.kind}:${arrivalSeq}`}</div>
-    }
-    function Harness({ frozen }: { frozen: boolean }): ReactElement {
+      const state = useRouterState()
       return (
         <>
-          <Capture />
-          <RouterFreeze frozen={frozen}>
-            <Probe />
-          </RouterFreeze>
+          <Probe id="top" />
+          <ScreenProvider entry={state.back ?? state} focused={state.back === null}>
+            <Probe id="below" />
+          </ScreenProvider>
         </>
       )
     }
 
-    const view = await renderInApp(<Harness frozen={false} />)
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('today:0')
+    const view = await renderInApp(<Harness />)
+    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
 
-    // Covered by a pushed note (the mobile stack hides it): navigations must
-    // not reach it — the daily surface would read the arrivalSeq bump as a
-    // re-arrival and re-anchor its scroll while hidden.
-    await view.rerender(<Harness frozen={true} />)
     router!.navigate({ kind: 'note', path: 'notes/a.md' })
-    await expect.element(view.getByTestId('top-probe')).toMatchTextContent('note:1')
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('today:0')
+    await expect.element(view.getByTestId('top')).toMatchTextContent('note:1')
+    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
 
-    // Surfacing again resumes the live value.
-    await view.rerender(<Harness frozen={false} />)
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('note:1')
+    router!.back()
+    await expect.element(view.getByTestId('top')).toMatchTextContent('today:0')
+    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
   })
 
   describe('note moves (Plan 17)', () => {

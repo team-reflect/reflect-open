@@ -302,39 +302,3 @@ export function useRouterActions(): RouterActions {
   }
   return context
 }
-
-interface RouterFreezeProps {
-  /** While true, the subtree keeps the last router state it saw unfrozen. */
-  frozen: boolean
-  children: ReactNode
-}
-
-/**
- * Pin the router state a subtree sees while it is in the background. The
- * mobile stack keeps the screen `back()` would reveal mounted (hidden and
- * inert) beneath a note — without this, that screen would still observe
- * every navigation: a note push bumps `arrivalSeq`, which the daily surface
- * reads as a re-arrival and re-anchors its scroll while nobody is looking.
- * Frozen subtrees resume the live state the moment they surface again. The
- * pinned state is also the subtree's screen entry, so its scroll callbacks
- * keep pointing at the entry the subtree shows. The navigation callbacks are
- * not frozen: they are stable for the provider's lifetime.
- */
-export function RouterFreeze({ frozen, children }: RouterFreezeProps): ReactElement {
-  const liveState = useRouterState()
-
-  // The capture tracks the live value only while unfrozen
-  const [capturedState, setCapturedState] = useState(liveState)
-  if (!frozen && capturedState !== liveState) {
-    setCapturedState(liveState)
-  }
-  const state = frozen ? capturedState : liveState
-
-  return (
-    <RouterStateContext value={state}>
-      <ScreenProvider entry={state} focused={!frozen}>
-        {children}
-      </ScreenProvider>
-    </RouterStateContext>
-  )
-}
