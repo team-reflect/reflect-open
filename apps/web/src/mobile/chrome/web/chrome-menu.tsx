@@ -12,12 +12,13 @@ import {
 } from '@/components/ui/dropdown-menu.tsx'
 import { useToastController } from '@/lib/use-toasts.ts'
 import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
-import type { ChromeButton, ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
+import type { ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import { WEB_ICONS } from '@/mobile/chrome/web/web-icons.ts'
 import { ConfirmDrawer } from '@/mobile/confirm-drawer.tsx'
 
 interface ChromeMenuProps {
-  button: ChromeButton & { menu: ChromeMenuItem[] }
+  title: string
+  items: ChromeMenuItem[]
   chrome: ScreenChrome
   /**
    * The button that opens the menu.
@@ -35,7 +36,13 @@ type ActionItem = Extract<ChromeMenuItem, { type: 'action' }>
  * A corner button that opens its menu next to it, like the iOS shell's
  * native menu. An item with a confirmation asks in a drawer before it runs.
  */
-export function ChromeMenu({ button, chrome, trigger, align }: ChromeMenuProps): ReactElement {
+export function ChromeMenu({
+  title,
+  items,
+  chrome,
+  trigger,
+  align,
+}: ChromeMenuProps): ReactElement {
   const toasts = useToastController()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // Kept after the drawer closes, so its content stays during the exit.
@@ -54,8 +61,8 @@ export function ChromeMenu({ button, chrome, trigger, align }: ChromeMenuProps):
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent aria-label={button.title} align={align} className="w-auto min-w-48">
-          <MenuItems items={button.menu} onSelect={select} />
+        <DropdownMenuContent aria-label={title} align={align} className="w-auto min-w-48">
+          <MenuItems items={items} onSelect={select} />
         </DropdownMenuContent>
       </DropdownMenu>
       {confirming === null ? null : (

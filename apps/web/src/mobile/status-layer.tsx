@@ -9,8 +9,8 @@ import { useKeyboardVisible } from '@/mobile/use-keyboard.ts'
  * tab bar: operation failures ({@link MobileOperationsPills}) over the sync
  * pill. `position: fixed` elements are viewport-anchored — the shell root's
  * keyboard yield doesn't apply — so the layer hides while the keyboard is up
- * and sits above the bottom safe area, which holds the tab bar. The container ignores touches;
- * individual pills opt back in.
+ * and sits above the bottom safe area, which holds the tab bar. The container
+ * ignores touches; individual pills opt back in.
  */
 export function MobileStatusLayer(): ReactElement | null {
   const keyboardVisible = useKeyboardVisible()

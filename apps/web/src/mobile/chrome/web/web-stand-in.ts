@@ -5,4 +5,4 @@
  * outline takes no layout space.
  */
 export const WEB_STAND_IN =
-  'rounded-none bg-surface/60 outline-4 -outline-offset-4 outline-dashed outline-fuchsia-500 backdrop-blur-md'
+  'rounded-none bg-surface/90 outline-4 -outline-offset-4 outline-dashed outline-gray-300 dark:outline-gray-600 backdrop-blur-md'

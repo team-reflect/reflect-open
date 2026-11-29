@@ -16,11 +16,6 @@ import { SearchInput } from '@/mobile/search-input.tsx'
 
 interface TopBarCornerProps extends TopBarRowProps {
   edge: 'leading' | 'trailing'
-  /**
-   * Whether the middle fills the row, so the outer buttons reach into the
-   * row's padding and their icons line up with the screen's content.
-   */
-  fill: boolean
 }
 
 /**
@@ -34,20 +29,20 @@ export function WebTopBarRow({ chrome }: TopBarRowProps): ReactElement {
     return (
       <div className="flex h-12 items-center gap-2 px-1">
         <div className="flex flex-1 basis-0 items-center justify-start gap-1">
-          <WebTopBarCorner edge="leading" fill={false} chrome={chrome} />
+          <WebTopBarCorner edge="leading" chrome={chrome} />
         </div>
         <div className="min-w-0 text-center">{middle}</div>
         <div className="flex flex-1 basis-0 items-center justify-end gap-1">
-          <WebTopBarCorner edge="trailing" fill={false} chrome={chrome} />
+          <WebTopBarCorner edge="trailing" chrome={chrome} />
         </div>
       </div>
     )
   }
   return (
     <div className="flex h-12 items-center gap-1 px-4">
-      <WebTopBarCorner edge="leading" fill chrome={chrome} />
+      <WebTopBarCorner edge="leading" chrome={chrome} />
       <div className="flex min-w-0 flex-1 items-center gap-1">{middle}</div>
-      <WebTopBarCorner edge="trailing" fill chrome={chrome} />
+      <WebTopBarCorner edge="trailing" chrome={chrome} />
     </div>
   )
 }
@@ -109,16 +104,18 @@ function WebSearchField({ search }: { search: ChromeSearch }): ReactElement {
 
 /**
  * One corner of a top bar as web buttons. The rail holds the leading
- * buttons, as the iOS shell's rail column does.
+ * buttons, as the iOS shell's rail column does. Next to a search field, the
+ * button at the row's edge reaches into the row's padding, so its icon lines
+ * up with the screen's content.
  */
-function WebTopBarCorner({ edge, fill, chrome }: TopBarCornerProps): ReactElement | null {
+function WebTopBarCorner({ edge, chrome }: TopBarCornerProps): ReactElement | null {
   const rail = useMobileForm() === 'rail'
   const back = edge === 'leading' ? chrome.back : undefined
   const buttons = (edge === 'leading' ? (rail ? undefined : chrome.leading) : chrome.trailing) ?? []
   if (back === undefined && buttons.length === 0) {
     return null
   }
-  const outer = fill ? edge : undefined
+  const outer = chrome.search === undefined ? undefined : edge
   return (
     <>
       {back === undefined ? null : (
@@ -130,29 +127,26 @@ function WebTopBarCorner({ edge, fill, chrome }: TopBarCornerProps): ReactElemen
         buttons={buttons}
         chrome={chrome}
         menuAlign={edge === 'leading' ? 'start' : 'end'}
-        outer={outer}
-        outerFirst={edge === 'leading' && back === undefined}
+        outer={back === undefined ? outer : undefined}
       />
     </>
   )
 }
 
 /**
- * The corner buttons of `chrome`. `outer` marks the button at the edge of
- * the row: the first one when `outerFirst`, else the last one.
+ * The corner buttons of `chrome`. `outer` marks the button at that edge of
+ * the row.
  */
 export function WebTopBarButtons({
   buttons,
   chrome,
   menuAlign,
   outer,
-  outerFirst,
 }: {
   buttons: ChromeButton[]
   chrome: ScreenChrome
   menuAlign: 'start' | 'end'
   outer: 'leading' | 'trailing' | undefined
-  outerFirst: boolean
 }): ReactElement {
   return (
     <>
@@ -162,7 +156,9 @@ export function WebTopBarButtons({
           button={button}
           chrome={chrome}
           menuAlign={menuAlign}
-          edge={(outerFirst ? index === 0 : index === buttons.length - 1) ? outer : undefined}
+          edge={
+            (outer === 'leading' ? index === 0 : index === buttons.length - 1) ? outer : undefined
+          }
         />
       ))}
     </>
@@ -193,7 +189,8 @@ function CornerButton({
   if (button.menu !== undefined) {
     return (
       <ChromeMenu
-        button={{ ...button, menu: button.menu }}
+        title={button.title}
+        items={button.menu}
         chrome={chrome}
         align={menuAlign}
         trigger={renderButtonFace(button, edge, hiddenProps)}

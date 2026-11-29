@@ -24,37 +24,14 @@ import { useRouterState } from '@/routing/router.tsx'
 const BAR_ROW_HEIGHT = 80
 
 /**
- * The width of the rail column, its margin included.
- */
-const RAIL_WIDTH = 64
-
-/**
- * The height of the pad's top tab bar, its margin included.
- */
-const PAD_TAB_BAR_HEIGHT = 80
-
-const INSET_SIDES = ['top', 'right', 'bottom'] as const
-
-/**
- * How far the bars of `form` reach past the device's safe area, as the iOS
- * shell adds its native bars to the safe area (`--web-chrome-inset-*`,
+ * The side and size by which the tab bar of each form grows the safe area,
+ * as the iOS shell adds its native bars to it (`--web-chrome-inset-*`,
  * `styles/index.css`).
  */
-function selectChromeInsets(
-  form: MobileForm,
-  tabBar: boolean,
-): Partial<Record<(typeof INSET_SIDES)[number], number>> {
-  if (!tabBar) {
-    return {}
-  }
-  switch (form) {
-    case 'bar':
-      return { bottom: BAR_ROW_HEIGHT }
-    case 'rail':
-      return { right: RAIL_WIDTH }
-    case 'pad':
-      return { top: PAD_TAB_BAR_HEIGHT }
-  }
+const CHROME_INSET: Record<MobileForm, readonly ['top' | 'right' | 'bottom', number]> = {
+  bar: ['bottom', BAR_ROW_HEIGHT],
+  rail: ['right', 64],
+  pad: ['top', 80],
 }
 
 /**
@@ -161,20 +138,14 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
   })
 
   useLayoutEffect(() => {
-    const style = document.documentElement.style
-    const insets = selectChromeInsets(form, tabBar)
-    for (const side of INSET_SIDES) {
-      const value = insets[side]
-      if (value === undefined) {
-        style.removeProperty(`--web-chrome-inset-${side}`)
-      } else {
-        style.setProperty(`--web-chrome-inset-${side}`, `${value}px`)
-      }
+    if (!tabBar) {
+      return
     }
+    const [side, px] = CHROME_INSET[form]
+    const name = `--web-chrome-inset-${side}`
+    document.documentElement.style.setProperty(name, `${px}px`)
     return () => {
-      for (const side of INSET_SIDES) {
-        style.removeProperty(`--web-chrome-inset-${side}`)
-      }
+      document.documentElement.style.removeProperty(name)
     }
   }, [form, tabBar])
 
@@ -183,20 +154,18 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
       <MobileFormattingToolbar />
     </div>
   ) : null
-  const tabs = (orientation: 'horizontal' | 'vertical'): ReactElement | null => {
-    return tabBar ? <TabCapsule tab={tab} onSelect={onSelectTab} orientation={orientation} /> : null
-  }
   switch (form) {
     case 'bar':
       return (
         toolbar ?? (
-          // The capsule at the leading edge, the page's `+` at the trailing edge.
           <div
-            className="safe pointer-events-none fixed inset-x-0 bottom-0 z-30 box-content flex items-center justify-between pb-safe px-safe-offset-3 *:pointer-events-auto"
+            className="safe pointer-events-none fixed inset-x-0 bottom-0 z-30 box-content flex items-center pb-safe px-safe-offset-3 *:pointer-events-auto"
             style={{ height: BAR_ROW_HEIGHT }}
           >
-            {tabs('horizontal') ?? <span />}
-            <PlusSlot hidden={!plus} />
+            {tabBar ? (
+              <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
+            ) : null}
+            <PlusSlot hidden={!plus} className="ml-auto" />
           </div>
         )
       )
@@ -211,7 +180,6 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
                 chrome={screen}
                 menuAlign="end"
                 outer={undefined}
-                outerFirst={false}
               />
             </div>
           )}
@@ -220,7 +188,7 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
             className="safe fixed right-safe-offset-2 bottom-above-keyboard-offset-2 z-30 flex flex-col items-center gap-3"
           >
             <PlusSlot hidden={!plus} />
-            {tabs('vertical')}
+            {tabBar ? <TabCapsule tab={tab} onSelect={onSelectTab} orientation="vertical" /> : null}
           </aside>
           {toolbar}
         </>
@@ -230,7 +198,7 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
         <>
           {tabBar ? (
             <div className="safe pointer-events-none fixed inset-x-0 top-safe-offset-2 z-30 flex justify-center *:pointer-events-auto">
-              {tabs('horizontal')}
+              <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
             </div>
           ) : null}
           <PlusSlot
