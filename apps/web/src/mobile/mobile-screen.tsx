@@ -2,7 +2,8 @@ import { lazy, type ReactElement } from 'react'
 import { useToday } from '@/lib/use-today.ts'
 import { MobileDaily } from '@/mobile/screens/daily.tsx'
 import { MobileNote } from '@/mobile/screens/note.tsx'
-import type { AllNotesFilters, Route } from '@reflect/app'
+import { useScreenEntry } from '@/routing/router.tsx'
+import type { AllNotesFilters } from '@reflect/app'
 
 const MobileAllNotes = lazy(async () => {
   const { MobileAllNotes } = await import('@/mobile/screens/all-notes.tsx')
@@ -30,12 +31,6 @@ const MobileTasks = lazy(async () => {
 })
 
 interface MobileScreenProps {
-  /**
-   * The route this screen renders. A prop rather than `useRouterState()` because
-   * the stack ({@link MobileStack}) keeps more than one screen mounted at a
-   * time — the current route plus the screen a back-swipe would reveal.
-   */
-  route: Route
   /** The All tab's search text (owned by the shell — survives navigation). */
   allQuery: string
   onAllQueryChange: (query: string) => void
@@ -58,7 +53,6 @@ interface MobileScreenProps {
  * of editing yesterday's.
  */
 export function MobileScreen({
-  route,
   allQuery,
   onAllQueryChange,
   allFilters,
@@ -66,6 +60,7 @@ export function MobileScreen({
   tasksQuery,
   onTasksQueryChange,
 }: MobileScreenProps): ReactElement {
+  const { route } = useScreenEntry()
   const today = useToday()
 
   switch (route.kind) {

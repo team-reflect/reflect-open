@@ -293,7 +293,7 @@ export function MobileStack(props: ScreenProps): ReactElement {
                         bumps arrivalSeq, which the daily surface would read as a
                         re-arrival and re-anchor its scroll while hidden. */}
                       <RouterFreeze frozen={!screen.focused}>
-                        <MobileScreen route={screen.entry.route} {...props} />
+                        <MobileScreen {...props} />
                       </RouterFreeze>
                     </Activity>
                   ))}
