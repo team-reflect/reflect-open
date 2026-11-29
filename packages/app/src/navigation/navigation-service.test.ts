@@ -563,9 +563,11 @@ describe('NavigationService', () => {
         entryId: 0,
         arrivalSeq: 0,
         arrivalFocusEditor: false,
+        arrivalReanchor: false,
         canBack: false,
         canForward: false,
         backRoute: null,
+        back: null,
         section: 'tasks',
       })
       expect(navigation.savedScroll()).toBeNull()
