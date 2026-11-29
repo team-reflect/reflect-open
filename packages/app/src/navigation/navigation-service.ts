@@ -194,6 +194,9 @@ interface HistoryEntry {
   id: number
   route: Route
   section: Section
+  arrivalSeq: number
+  focusEditor: boolean
+  reanchor: boolean
 }
 
 /**
@@ -348,7 +351,14 @@ class NavigationServiceImpl implements NavigationService {
         if (restored !== undefined) {
           this.#scrollById.set(id, restored) // seed the fresh entry with the surface position
         }
-        const entry = { id, route: target, section }
+        const entry: HistoryEntry = {
+          id,
+          route: target,
+          section,
+          arrivalSeq: 0,
+          focusEditor: false,
+          reanchor: false,
+        }
         if (replace) {
           this.#scrollById.delete(currentEntry.id)
           this.#stack = this.#stack.with(this.#index, entry)
@@ -475,7 +485,9 @@ class NavigationServiceImpl implements NavigationService {
     this.#nextId = 0
     const route = normalizeRoute(initialRoute)
     const section = initialSection ?? this.#sectionFor(route) ?? 'daily'
-    this.#stack = [{ id: this.#nextId++, route, section }]
+    this.#stack = [
+      { id: this.#nextId++, route, section, arrivalSeq: 0, focusEditor: false, reanchor: false },
+    ]
     this.#index = 0
     this.#arrivalSeq = 0
     this.#arrivalFocusEditor = false
