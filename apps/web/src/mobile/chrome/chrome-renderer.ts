@@ -11,7 +11,7 @@ import type { Unlisten } from '@reflect/core'
 import type { ChromePlus, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import type { MobileForm } from '@/mobile/mobile-form.ts'
 import type { MobileTab } from '@/mobile/mobile-tab-bar.tsx'
-import { useIsFocused, useRouterState } from '@/routing/router.tsx'
+import { useScreenEntry, useIsFocused } from '@/routing/router.tsx'
 
 export interface TopBarRowProps {
   chrome: ScreenChrome
@@ -103,7 +103,7 @@ export function useChromeRenderer(): ChromeRenderer {
  */
 export function useScreenChrome(chrome: ScreenChrome): void {
   const renderer = useChromeRenderer()
-  const { entryId } = useRouterState()
+  const { entryId } = useScreenEntry()
   const onTop = useIsFocused()
   const chromeRef = useRef(chrome)
   useLayoutEffect(() => {
