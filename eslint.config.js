@@ -248,6 +248,13 @@ const NO_CONSOLE = [
   },
 ]
 
+const WEB_SELECTORS = [
+  REACT_ACT_SELECTOR,
+  dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
+  ...SAFE_AREA_SELECTORS,
+  ...CODE_SHAPE_SELECTORS,
+]
+
 export default defineESLintConfig(
   {
     react: {
@@ -328,13 +335,7 @@ export default defineESLintConfig(
         'error',
         { patterns: [{ group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }] },
       ],
-      'no-restricted-syntax': [
-        'error',
-        REACT_ACT_SELECTOR,
-        dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
-        ...SAFE_AREA_SELECTORS,
-        ...CODE_SHAPE_SELECTORS,
-      ],
+      'no-restricted-syntax': ['error', ...WEB_SELECTORS],
     },
   },
   {
@@ -350,6 +351,33 @@ export default defineESLintConfig(
     rules: {
       'no-restricted-imports': 'off',
       'no-restricted-syntax': ['error', REACT_ACT_SELECTOR, ...CODE_SHAPE_SELECTORS],
+    },
+  },
+
+  // Rule: screen-level code reads the history entry of its own screen. The
+  // mobile stack keeps several screens mounted, and the router state is the
+  // entry of the one on top. A later `no-restricted-syntax` replaces an
+  // earlier one, so this block repeats the selectors of `apps/web/src`.
+  {
+    files: [
+      `apps/web/src/mobile/screens/**/*.${SOURCE_EXTENSIONS}`,
+      'apps/web/src/mobile/mobile-screen.tsx',
+      'apps/web/src/mobile/chat-composer.tsx',
+      'apps/web/src/components/daily-stream.tsx',
+      `apps/web/src/components/tasks/**/*.${SOURCE_EXTENSIONS}`,
+      'apps/web/src/lib/use-scroll-restoration.ts',
+      'apps/web/src/routing/scroll-restore.tsx',
+    ],
+    ignores: [`**/*.test.${SOURCE_EXTENSIONS}`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...WEB_SELECTORS,
+        {
+          selector: 'CallExpression[callee.name="useRouterState"]',
+          message: 'Screen-level code reads its own entry: use `useScreenEntry()`.',
+        },
+      ],
     },
   },
 
