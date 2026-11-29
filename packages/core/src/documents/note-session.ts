@@ -747,6 +747,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     // A discarded session writes nothing: `#save` refuses.
     const flushed = this.flush()
     this.#disposed = true
+    this.#store.set({ ...this.#snapshot(), status: 'closed' })
     return flushed
   }
 
