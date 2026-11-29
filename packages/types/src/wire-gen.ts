@@ -1159,9 +1159,9 @@ export type Commands = {
     }
     result: string[]
   }
-  index_embeddable_paths: {
+  index_embeddable_notes: {
     args: Record<string, never>
-    result: string[]
+    result: NoteFileFacts[]
   }
   index_list_notes: {
     args: {
@@ -2871,7 +2871,7 @@ export type IndexReadCommand =
   | 'index_path_taken'
   | 'index_asset_owners'
   | 'index_person_owners'
-  | 'index_embeddable_paths'
+  | 'index_embeddable_notes'
   | 'index_list_notes'
   | 'index_recent_notes'
   | 'index_note_tags'

@@ -66,22 +66,23 @@ export interface SemanticSearchService {
    *   automatic loop would hammer a broken download — recovery rides the
    *   explicit enable/retry actions instead (see
    *   {@link SemanticSearchService.retryFailedModel});
-   * - run one incremental backfill per (graph, model) once `ready` (hash-skip
-   *   makes this cheap when nothing changed);
+   * - run one backfill per follow once `ready`; it reads only the notes
+   *   that changed since an earlier backfill of the same graph and model;
    * - follow the index: changed notes re-embed, deleted notes drop vectors.
    *
    * Backfill and follow work need the runtime `ready` *and* the setting on:
    * disabling semantic search pauses embedding work immediately (the loaded
    * model just idles for the rest of the session), and re-enabling catches up
-   * via the cheap hash-skip backfill. Main window only: a secondary note
+   * via the follow's backfill. Main window only: a secondary note
    * window loading the model and re-embedding on the same watcher stream
    * would duplicate every write.
    *
    * With `unloadWhenHidden`, a hidden app counts as disabled, and it unloads
    * a `ready` model: iOS does not let a background app use the GPU, and a
-   * background app that holds less memory is killed later. While the first
-   * backfill of a follow runs, the screen stays on, so it does not lock
-   * itself and hide the app midway.
+   * background app that holds less memory is killed later. A resume starts a
+   * new follow, whose backfills read only the notes changed while hidden.
+   * While the first backfill of a follow runs, the screen stays on, so it
+   * does not lock itself and hide the app midway.
    *
    * Starting also carries the opt-in over from where it lived before the
    * settings document (`localStorage`), once, so those users keep semantic

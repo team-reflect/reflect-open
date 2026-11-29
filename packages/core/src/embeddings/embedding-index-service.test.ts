@@ -68,7 +68,7 @@ describe('embedNote', () => {
       generation: 1,
       fileGeneration: 1,
     })
-    expect(count).toBe(0)
+    expect(count).toBeNull()
     expect(embedded()).toHaveLength(0)
     expect(applied()).toHaveLength(0)
     expect(removed()).toHaveLength(0)
@@ -87,7 +87,7 @@ describe('embedNote', () => {
       generation: 1,
       fileGeneration: 1,
     })
-    expect(count).toBe(0)
+    expect(count).toBeNull()
     expect(embedded()).toHaveLength(0)
     expect(applied()).toHaveLength(0)
     expect(removed()).toHaveLength(0)
@@ -157,7 +157,7 @@ describe('embedNote', () => {
       generation: 1,
       fileGeneration: 1,
     })
-    expect(count).toBe(0)
+    expect(count).toBeNull()
     expect(embedded()).toHaveLength(0)
     expect(applied()).toHaveLength(0)
     expect(removed()).toHaveLength(0)
@@ -322,6 +322,22 @@ describe('backfill', () => {
     ])
   })
 
+  it('reads every note, even the notes a follow verified', async () => {
+    const { index } = setupGraph()
+    const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    await queueDrained()
+
+    await index.backfill({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+
+    expect(index.applied().map((apply) => apply.path)).toEqual([
+      'notes/a.md',
+      'notes/b.md',
+      'notes/a.md',
+      'notes/b.md',
+    ])
+    stop()
+  })
+
   it('logs one summary line per pass', async () => {
     const { index, logger } = setupGraph()
 
@@ -424,17 +440,47 @@ describe('follow', () => {
     stop()
   })
 
-  it('ignores a sync pass', async () => {
-    const { index, indexLifecycle } = setupGraph()
+  it('backfills after a sync pass, reading only the notes whose file changed', async () => {
+    const { index, indexLifecycle, database, noteFile } = setupGraph()
     const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
     await queueDrained()
-    const before = index.applied().length
+    const changed = { path: 'notes/b.md', markdown: '# B\n\nRewritten text.\n' }
+    noteFile.set(changed.path, changed.markdown)
+    seedNotes(database, [changed])
 
     indexLifecycle.emitApplied(null, 7)
     await queueDrained()
 
-    expect(index.applied()).toHaveLength(before)
-    expect(index.removed()).toEqual([])
+    expect(index.applied().map((apply) => apply.path)).toEqual([
+      'notes/a.md',
+      'notes/b.md',
+      'notes/b.md',
+    ])
+    stop()
+  })
+
+  it('re-reads a verified note once it was embedded or removed again', async () => {
+    const { index, indexLifecycle } = setupGraph()
+    const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    await queueDrained()
+
+    indexLifecycle.emitApplied(
+      [
+        { kind: 'upsert', path: 'notes/a.md' },
+        { kind: 'remove', path: 'notes/b.md' },
+      ],
+      7,
+    )
+    indexLifecycle.emitApplied(null, 7)
+    await queueDrained()
+
+    expect(index.applied().map((apply) => apply.path)).toEqual([
+      'notes/a.md',
+      'notes/b.md',
+      'notes/a.md',
+      'notes/a.md',
+      'notes/b.md',
+    ])
     stop()
   })
 

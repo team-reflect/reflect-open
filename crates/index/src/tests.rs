@@ -31,7 +31,7 @@ use super::read::lists::{
 use super::read::meta::meta;
 use super::read::notes::privacy;
 use super::read::notes::{
-    embeddable_paths, file_facts, note as note_row, note_ids, path_taken, person_owners,
+    embeddable_notes, file_facts, note as note_row, note_ids, path_taken, person_owners,
     pinned_notes, random_note, resolve_target, templates,
 };
 use super::read::search::{RankedOptions, ranked_query, ranked_query_plan, recall_query, search};
@@ -2752,10 +2752,12 @@ fn owner_reads_find_notes_by_asset_and_by_person_email() {
     assert_eq!(owners, ["notes/ada.md", "notes/other.md"]);
     assert!(path_taken(&conn, "notes/ada.md").unwrap());
     assert!(!path_taken(&conn, "notes/free.md").unwrap());
-    assert_eq!(
-        embeddable_paths(&conn).unwrap(),
-        ["notes/ada.md", "notes/other.md"]
-    );
+    let embeddable: Vec<String> = embeddable_notes(&conn)
+        .unwrap()
+        .into_iter()
+        .map(|facts| facts.path)
+        .collect();
+    assert_eq!(embeddable, ["notes/ada.md", "notes/other.md"]);
     assert_eq!(chunk_hashes(&conn, "notes/ada.md").unwrap(), []);
 }
 

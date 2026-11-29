@@ -217,9 +217,9 @@ impl<'a> IndexCommands<'a> {
         self.read(|conn| read::notes::person_owners(conn, &email_keys, &tag_key))
     }
 
-    /// The path of every note that gets embeddings, ascending.
-    fn index_embeddable_paths(&self) -> AppResult<Vec<String>> {
-        self.read(read::notes::embeddable_paths)
+    /// The file facts of every note that gets embeddings, by ascending path.
+    fn index_embeddable_notes(&self) -> AppResult<Vec<NoteFileFacts>> {
+        self.read(read::notes::embeddable_notes)
     }
 
     /// The All Notes list: every note, or the notes and dailies with a tag.
