@@ -8,13 +8,7 @@ import {
 } from '@reflect/core/testing'
 import { renderHookInApp, renderInApp } from '@/test-utils/render-in-app.tsx'
 import type { Route } from '@reflect/app'
-import {
-  ScreenProvider,
-  useRouterActions,
-  useRouterState,
-  useScreenEntry,
-  useScreenScroll,
-} from './router.tsx'
+import { ScreenProvider, useRouterActions, useRouterState, useScreenScroll } from './router.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -197,35 +191,33 @@ describe('router', () => {
     expect(result.current).toBe(actions)
   })
 
-  it('ScreenProvider gives a covered screen its own entry while the router moves on', async () => {
-    let router: ReturnType<typeof useRouterActions> | null = null
-    function Probe({ id }: { id: string }): ReactElement {
-      const { route, arrivalSeq } = useScreenEntry()
-      return <div data-testid={id}>{`${route.kind}:${arrivalSeq}`}</div>
+  it('ScreenProvider saves the scroll of a covered screen on its own entry', async () => {
+    let covered: ReturnType<typeof useScreenScroll> | null = null
+    function Probe(): null {
+      const scroll = useScreenScroll()
+      useEffect(() => {
+        covered = scroll
+      }, [scroll])
+      return null
     }
     function Harness(): ReactElement {
-      router = useRouterActions()
       const state = useRouterState()
       return (
-        <>
-          <Probe id="top" />
-          <ScreenProvider entry={state.back ?? state} focused={state.back === null}>
-            <Probe id="below" />
-          </ScreenProvider>
-        </>
+        <ScreenProvider entry={state.back ?? state} focused={state.back === null}>
+          <Probe />
+        </ScreenProvider>
       )
     }
 
-    const view = await renderInApp(<Harness />)
-    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
+    const { appServices } = await renderInApp(<Harness />)
+    const { navigation } = appServices
+    await act(() => navigation.navigate({ kind: 'note', path: 'notes/a.md' }))
+    covered!.saveScrollState(120)
+    expect(covered!.savedScroll()).toBe(120)
+    expect(navigation.savedScroll()).toBeNull()
 
-    router!.navigate({ kind: 'note', path: 'notes/a.md' })
-    await expect.element(view.getByTestId('top')).toMatchTextContent('note:1')
-    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
-
-    router!.back()
-    await expect.element(view.getByTestId('top')).toMatchTextContent('today:0')
-    await expect.element(view.getByTestId('below')).toMatchTextContent('today:0')
+    await act(() => navigation.back())
+    expect(navigation.savedScroll()).toBe(120)
   })
 
   describe('note moves (Plan 17)', () => {
