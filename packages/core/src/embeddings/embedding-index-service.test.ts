@@ -279,14 +279,14 @@ describe('removeNote', () => {
 describe('backfill', () => {
   it('embeds every indexed note but the templates, in path order, with progress', async () => {
     const { index, storedPaths } = setupGraph()
-    const progress: Array<[number, number, number]> = []
+    const progress: Array<[number, number, boolean]> = []
 
     const result = await index.backfill({
       generation: 3,
       fileGeneration: 1,
       modelId: TEST_EMBED_MODEL,
-      onProgress: (visited, total, reembedded) => {
-        progress.push([visited, total, reembedded])
+      onProgress: (visited, total, working) => {
+        progress.push([visited, total, working])
       },
     })
 
@@ -296,29 +296,29 @@ describe('backfill', () => {
       ['notes/b.md', 3],
     ])
     expect(progress).toEqual([
-      [1, 2, 1],
-      [2, 2, 2],
+      [1, 2, true],
+      [2, 2, true],
     ])
     expect(storedPaths()).toEqual(['notes/a.md', 'notes/b.md'])
   })
 
-  it('counts no re-embedded notes on a pass over unchanged notes', async () => {
+  it('reports a pass over unchanged notes as not working', async () => {
     const { index } = setupGraph()
     await index.backfill({ generation: 3, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
-    const progress: Array<[number, number, number]> = []
+    const progress: Array<[number, number, boolean]> = []
 
     await index.backfill({
       generation: 3,
       fileGeneration: 1,
       modelId: TEST_EMBED_MODEL,
-      onProgress: (visited, total, reembedded) => {
-        progress.push([visited, total, reembedded])
+      onProgress: (visited, total, working) => {
+        progress.push([visited, total, working])
       },
     })
 
     expect(progress).toEqual([
-      [1, 2, 0],
-      [2, 2, 0],
+      [1, 2, false],
+      [2, 2, false],
     ])
   })
 

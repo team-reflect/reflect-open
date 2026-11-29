@@ -42,12 +42,12 @@ export interface EmbedNoteOptions {
 }
 
 /**
- * Called after each note of a backfill with three counts: the notes the pass
- * visited so far, the notes it visits in all, and the visited notes it gave
- * new vectors. A pass over an embedded graph visits every note and
- * re-embeds none.
+ * Called after each note of a backfill with the notes the pass visited so
+ * far, the notes it visits in all, and whether it gave any visited note new
+ * vectors. A pass over an embedded graph visits every note and stays not
+ * `working`.
  */
-export type EmbeddingProgressListener = (visited: number, total: number, reembedded: number) => void
+export type EmbeddingProgressListener = (visited: number, total: number, working: boolean) => void
 
 /**
 
@@ -323,7 +323,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
         logger.error(`embedding backfill failed for ${path}:`, cause)
       }
       counts.done += 1
-      onProgress?.(counts.done, paths.length, counts.notesEmbedded)
+      onProgress?.(counts.done, paths.length, counts.notesEmbedded > 0)
     }
     return 'completed'
   }
