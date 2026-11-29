@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0-beta.8](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.7...v0.21.0-beta.8) (2026-11-29)
+
+
+### Features
+
+* **desktop:** keep the palette Ask row in view ([#2411](https://github.com/team-reflect/reflect-open/issues/2411)) ([a9b5f1b](https://github.com/team-reflect/reflect-open/commit/a9b5f1b3e6a3d537f3488621a6921e115c749d1e))
+* skip the loading screen on fast launches ([#2412](https://github.com/team-reflect/reflect-open/issues/2412)) ([66df38a](https://github.com/team-reflect/reflect-open/commit/66df38a870ea8a3d8d8d6344d82fecacc3dce3da))
+
+
+### Bug Fixes
+
+* **mobile:** re-read notes after a wipe or a skipped change ([#2407](https://github.com/team-reflect/reflect-open/issues/2407)) ([155a651](https://github.com/team-reflect/reflect-open/commit/155a65168af8bfdd69a7e199051f7238cf1e87e3))
+
 ## [0.21.0-beta.7](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.6...v0.21.0-beta.7) (2026-11-29)
 
 
