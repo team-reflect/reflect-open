@@ -72,7 +72,7 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
 export interface NoteEditorHandle {
   /**
    * Reconcile pending native input, then serialize the current document to
-   * Markdown. If reconciliation changes the document, `onChange` may run
+   * Markdown. If reconciliation changes the document, `onDocChange` may run
    * synchronously before this method returns.
    */
   getMarkdown(this: void): string
@@ -83,7 +83,7 @@ export interface NoteEditorHandle {
    * how commands add content to the focused note (Insert template…,
    * Attach file…). An active selection collapses first and is never deleted:
    * these are host-initiated inserts, not pastes. Unlike {@link setMarkdown},
-   * this fires `onChange`, so the insertion flows into the save pipeline like
+   * this fires `onDocChange`, so the insertion flows into the save pipeline like
    * typing. Empty/whitespace-only markdown is a no-op.
    */
   insertMarkdown(this: void, markdown: string): void
@@ -116,18 +116,14 @@ interface NoteEditorProps {
   /** Initial markdown, read only on first render (uncontrolled). */
   initialContent: string
   /**
-   * Called with the current markdown whenever the user edits the document.
-   * It serializes the document on every edit: use it for small documents.
-   */
-  onChange?: (markdown: string) => void
-  /**
-   * Called whenever the user edits the document.
+   * Called whenever the user edits the document. Read the Markdown with
+   * {@link NoteEditorHandle.getMarkdown}.
    */
   onDocChange?: () => void
   /**
    * Edit one paragraph of inline Markdown (the task editors). A typed block
    * prefix (`+ [ ] `, `# `, `- `, a fence) stays text, pasted blocks flatten
-   * into the paragraph, and `onChange` reports paragraph Markdown. Off by
+   * into the paragraph, and the document serializes to paragraph Markdown. Off by
    * default: a note is a whole document.
    */
   singleParagraph?: boolean
@@ -265,7 +261,6 @@ interface NoteEditorProps {
 export function NoteEditor({
   initialContent,
   singleParagraph = false,
-  onChange,
   onDocChange,
   markMode = 'hide',
   spellCheck = true,
@@ -310,7 +305,6 @@ export function NoteEditor({
   // Latest callbacks, read through refs so a changing prop identity never
   // rebuilds meowdown's extensions (the uncontrolled-editor contract).
   // TODO: This violates "Rule of hooks". Refactor this later.
-  const onChangeRef = useRef(onChange)
   const onDocChangeRef = useRef(onDocChange)
   const onWikiLinkClickRef = useRef(onWikiLinkClick)
   const onTagClickRef = useRef(onTagClick)
@@ -322,7 +316,6 @@ export function NoteEditor({
   const resolveFileInfoRef = useRef(resolveFileInfo)
   const onExitBoundaryRef = useRef(onExitBoundary)
   useLayoutEffect(() => {
-    onChangeRef.current = onChange
     onDocChangeRef.current = onDocChange
     onWikiLinkClickRef.current = onWikiLinkClick
     onTagClickRef.current = onTagClick
@@ -367,10 +360,6 @@ export function NoteEditor({
 
   const handleDocChange = useCallback(() => {
     onDocChangeRef.current?.()
-    const onChange = onChangeRef.current
-    if (onChange) {
-      onChange(innerRef.current?.getMarkdown() ?? '')
-    }
   }, [])
 
   const handleExitBoundary: ExitBoundaryHandler = useCallback(

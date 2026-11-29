@@ -104,6 +104,12 @@ export function MobileTaskEditSheet({
     setDraft(markdown)
     setTaskDraft(markdown)
   }
+  const onDocChange = (): void => {
+    const handle = editorRef.current
+    if (handle !== null) {
+      changeDraft(handle.getMarkdown())
+    }
+  }
   const handleOpenChange = (nextOpen: boolean): void => {
     if (!nextOpen) {
       void commands.commit(task)
@@ -204,7 +210,7 @@ export function MobileTaskEditSheet({
               key={editorSeed}
               initialContent={draft}
               singleParagraph
-              onChange={changeDraft}
+              onDocChange={onDocChange}
               markMode={markModeFromSyntax(editorMarkdownSyntax)}
               spellCheck={editorSpellCheck}
               smoothCaretAnimation={editorSmoothCaretAnimation}
