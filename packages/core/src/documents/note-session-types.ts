@@ -25,7 +25,10 @@ export interface NoteSessionSnapshot {
    * auto-rewritten, so no content can be silently lost.
    */
   protected: boolean
-  /** True while the buffer has changes not yet written to disk. */
+  /**
+   * True while the buffer has changes not yet written to disk. An edit sets
+   * it; the next save clears it when the edit left the content as on disk.
+   */
   dirty: boolean
   /**
    * The document's `private: true` frontmatter flag, as the session holds it:

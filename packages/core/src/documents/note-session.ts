@@ -79,14 +79,9 @@ class NoteSessionImpl implements ManagedNoteSession {
    */
   #buffer = ''
   /**
-   * True when the editor document changed after `#buffer` was last pulled.
+   * True when the user edited the editor document after `#buffer` was last pulled.
    */
   #bufferStale = false
-  /**
-   * True when the editor reported its serialization of content we pushed into
-   * it, and `#buffer` does not hold that serialization yet.
-   */
-  #appliedStale = false
   /**
    * The exact frontmatter bytes (with delimiters), `''` when none.
    */
@@ -204,8 +199,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   liveContent(): string | null {
-    this.#pullBuffer(false)
-    return this.#status === 'ready' ? this.#header + this.#buffer : null
+    return this.#status === 'ready' ? this.#content() : null
   }
 
   isDirty(): boolean {
@@ -259,11 +253,10 @@ class NoteSessionImpl implements ManagedNoteSession {
         // step can run behind a slow prior write, during which the user may
         // have reverted or kept typing, or the session may have been discarded
         // for a delete.
-        this.#pullBuffer(false)
-        if (this.#discarded || this.#deleting || !this.#dirty || this.#isProtected) {
+        if (this.#discarded || this.#deleting || !this.isDirty() || this.#isProtected) {
           return
         }
-        const content = this.#header + this.#buffer
+        const content = this.#content()
         this.#inFlightWrite = content
         try {
           const result = await this.#deps.noteFile.write(
@@ -278,8 +271,7 @@ class NoteSessionImpl implements ManagedNoteSession {
             this.#disk = content
             this.#diskHash = result.hash
             this.#writeBase = content
-            this.#pullBuffer(false)
-            this.#dirty = this.#header + this.#buffer !== content
+            this.#dirty = this.#content() !== content
             this.#emit()
             this.#onContent?.(content, 'saved')
           } else {
@@ -313,8 +305,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     // (it may still hold a pending rename); any other title comes from elsewhere.
     const keptTitle = this.#titleOf(merged) === this.#titleOf(sent)
     this.#onContent?.(merged, keptTitle ? 'saved' : 'external')
-    this.#pullBuffer(false)
-    if (this.#header + this.#buffer !== sent) {
+    if (this.#content() !== sent) {
       // Keystrokes arrived during the write. They were typed on `sent`, so the
       // next save names it as the base and merges them with the file again.
       this.#disk = merged
@@ -371,6 +362,11 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   editorChanged(): void {
+    const editor = this.#editor
+    if (editor === null) {
+      // No editor to read the change from.
+      return
+    }
     if (this.#applyingContent) {
       // This change is our own `#applyToEditor` pushing disk content, not a user
       // edit. The editor's serialization may normalize (trailing newline, loose
@@ -378,10 +374,11 @@ class NoteSessionImpl implements ManagedNoteSession {
       // or schedule a save, or a reload would rewrite a file the user never
       // touched. Track the serialized form; dirtiness resumes with the next
       // real edit.
-      this.#appliedStale = true
+      this.#buffer = editor.getMarkdown()
       return
     }
-    // The save pulls the Markdown; until then the note counts as dirty.
+    // The next read of the content pulls the Markdown and settles `#dirty`;
+    // until then the note counts as dirty.
     this.#bufferStale = true
     this.#dirty = true
     this.#emit()
@@ -389,27 +386,31 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * Read the editor's Markdown into `#buffer` when the editor changed since
-   * the last read, and settle `#dirty` against the disk after an edit. With `reconcile`, the
-   * editor first reports native input it has not reported yet.
+   * The whole note: the frontmatter and the editor's current Markdown.
+   */
+  #content(): string {
+    this.#pullBuffer(false)
+    return this.#header + this.#buffer
+  }
+
+  /**
+   * Read the editor's Markdown into `#buffer` when the user edited it since
+   * the last read, and settle `#dirty` against the disk. With `reconcile`,
+   * the editor first reports native input it has not reported yet.
    */
   #pullBuffer(reconcile: boolean): void {
-    if (!reconcile && !this.#bufferStale && !this.#appliedStale) {
+    const editor = this.#editor
+    if (editor === null || (!reconcile && !this.#bufferStale)) {
       return
     }
     // Pending native input arrives through `editorChanged` before this returns.
-    const markdown = this.#editor?.getMarkdown()
-    const edited = this.#bufferStale
-    const applied = this.#appliedStale
+    const markdown = editor.getMarkdown()
+    if (!this.#bufferStale) {
+      // A normalized but unchanged document is not an edit.
+      return
+    }
     this.#bufferStale = false
-    this.#appliedStale = false
-    if (markdown === undefined || (!edited && !applied)) {
-      return
-    }
     this.#buffer = markdown
-    if (!edited) {
-      return
-    }
     this.#dirty = this.#header + markdown !== this.#disk
     if (!this.#dirty) {
       this.#writeBase = this.#disk
@@ -446,8 +447,6 @@ class NoteSessionImpl implements ManagedNoteSession {
     const doc = splitDoc(content)
     this.#header = doc.header
     this.#buffer = doc.body
-    this.#bufferStale = false
-    this.#appliedStale = false
     this.#disk = content
     this.#diskHash = hash
     this.#writeBase = content
@@ -479,8 +478,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       ;({ content, hash } = await this.#read())
     } catch (cause) {
       if (isAppError(cause) && cause.kind === 'notFound') {
-        this.#pullBuffer(false)
-        if (resetIfGone && !this.#dirty && !this.#missing && !this.#disposed) {
+        if (resetIfGone && !this.isDirty() && !this.#missing && !this.#disposed) {
           this.#adoptGone(cause)
           return
         }
@@ -489,7 +487,6 @@ class NoteSessionImpl implements ManagedNoteSession {
       }
       return // preserve the buffer if the file disappeared or cannot be read
     }
-    this.#pullBuffer(false)
     if (content === this.#disk || content === this.#inFlightWrite) {
       // Nothing to reconcile (stale, or an echo of our own possibly
       // still-settling save) — but a successful read of a previously-missing
@@ -501,7 +498,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       }
       return
     }
-    if (this.#dirty) {
+    if (this.isDirty()) {
       // The file exists now, so the save is a checked write against the base
       // the buffer was typed on, and the write merges it with this content.
       if (this.#missing) {
@@ -652,11 +649,10 @@ class NoteSessionImpl implements ManagedNoteSession {
     if (this.#disposed || this.#isProtected || this.#status !== 'ready') {
       return false
     }
-    this.#pullBuffer(false)
     this.#header = splitDoc(
-      upsertFrontmatter(this.#header + this.#buffer, frontmatterPatchToYaml(patch)),
+      upsertFrontmatter(this.#content(), frontmatterPatchToYaml(patch)),
     ).header
-    this.#dirty = this.#header + this.#buffer !== this.#disk
+    this.#dirty = this.#content() !== this.#disk
     this.#emit()
     if (this.#dirty) {
       this.#scheduleSave()
@@ -682,8 +678,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       if (this.#header === attemptedHeader) {
         this.#header = previousHeader
       }
-      this.#pullBuffer(false)
-      this.#dirty = this.#header + this.#buffer !== this.#disk
+      this.#dirty = this.#content() !== this.#disk
       this.#emit()
       throw cause
     }
@@ -702,15 +697,14 @@ class NoteSessionImpl implements ManagedNoteSession {
     this.#pullBuffer(true)
     const previousHeader = this.#header
     const previousBuffer = this.#buffer
-    const source = this.#header + this.#buffer
+    const source = this.#content()
     const edited = transform(source, source === this.#disk ? this.#diskHash : null)
     const doc = splitDoc(edited)
     this.#header = doc.header
     this.#buffer = doc.body
     this.#applyToEditor(doc.body) // an already open editor shows the edited line
-    this.#pullBuffer(false)
     const applied = this.#buffer
-    this.#dirty = this.#header + this.#buffer !== this.#disk
+    this.#dirty = this.#content() !== this.#disk
     // A no-op edit (transform changed nothing) writes nothing, so a *prior*
     // surfaced save error must not be mistaken for this edit's failure.
     const shouldPersist = this.#dirty
@@ -726,7 +720,7 @@ class NoteSessionImpl implements ManagedNoteSession {
         this.#buffer = previousBuffer
         this.#applyToEditor(previousBuffer)
       }
-      this.#dirty = this.#header + this.#buffer !== this.#disk
+      this.#dirty = this.#content() !== this.#disk
       this.#error = null
       this.#emit()
       throw new Error(message)

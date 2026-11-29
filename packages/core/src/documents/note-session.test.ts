@@ -1,3 +1,4 @@
+import { noop } from '@ocavue/utils'
 import { sha256HexSync } from '@reflect/utils'
 import type { RoundTripFidelity } from '@meowdown/markdown'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,19 +61,6 @@ beforeEach(() => {
   logger = createTestLoggerService()
 })
 
-/**
- * The document of the editor that `harness` attaches to each session.
- */
-const editorDocuments = new WeakMap<NoteSession, string>()
-
-/**
- * Changes the document of the session's editor, the way typing does.
- */
-function type(session: NoteSession, markdown: string): void {
-  editorDocuments.set(session, markdown)
-  session.editorChanged()
-}
-
 interface Harness {
   snapshots: NoteSessionSnapshot[]
   expectedContents: (string | null | undefined)[]
@@ -94,6 +82,10 @@ interface Harness {
    */
   disk: () => string | undefined
   session: NoteSession
+  /**
+   * Changes the document of the attached editor, the way typing does.
+   */
+  type: (markdown: string) => void
   /**
    * The graph open when the session was created.
    */
@@ -124,9 +116,10 @@ function harness(options?: {
    */
   reconcilePendingEditorInput?: () => void
   /**
-   * Runs inside the attached editor's `setMarkdown`, the way an editor reports its serialization while it loads content.
+   * How the attached editor serializes content it loads. When set, the editor
+   * reports that serialization as a change inside `setMarkdown`.
    */
-  onApply?: (markdown: string) => void
+  normalize?: (markdown: string) => string
 }): Harness {
   const snapshots: NoteSessionSnapshot[] = []
   const expectedContents: (string | null | undefined)[] = []
@@ -173,18 +166,26 @@ function harness(options?: {
   session.subscribe(() => {
     snapshots.push(session.get())
   })
+  let editorDocument = ''
+  const type = (markdown: string): void => {
+    editorDocument = markdown
+    session.editorChanged()
+  }
   session.attachEditor({
     getMarkdown: () => {
       options?.reconcilePendingEditorInput?.()
-      return editorDocuments.get(session) ?? ''
+      return editorDocument
     },
     setMarkdown: (markdown) => {
       applied.push(markdown)
-      editorDocuments.set(session, markdown)
-      options?.onApply?.(markdown)
+      editorDocument = markdown
+      if (options?.normalize) {
+        type(options.normalize(markdown))
+      }
     },
   })
   return {
+    type,
     snapshots,
     expectedContents,
     writes,
@@ -216,11 +217,11 @@ async function settled(): Promise<void> {
 
 describe('createNoteSession', () => {
   it('dispose flushes the pending edit but emits no further snapshots', async () => {
-    const { session, writes, snapshots } = harness()
+    const { session, writes, snapshots, type } = harness()
     void session.revalidate()
     await settled()
 
-    type(session, '# Final\n')
+    type('# Final\n')
     const emittedBeforeDispose = snapshots.length
     void session.dispose()
     await settled()
@@ -247,18 +248,13 @@ describe('createNoteSession', () => {
   })
 
   it('reconciles pending editor input before a flush snapshots the buffer', async () => {
-    let target: NoteSession | null = null
-    const reconcilePendingEditorInput = vi.fn(() => {
-      if (target) {
-        type(target, '# 🧠 Business ideas\n')
-      }
-    })
-    const { session, writes } = harness({ reconcilePendingEditorInput })
-    target = session
+    const reconcilePendingEditorInput = vi.fn(() => h.type('# 🧠 Business ideas\n'))
+    const h = harness({ reconcilePendingEditorInput })
+    const { session, writes } = h
     void session.revalidate()
     await settled()
 
-    type(session, '# Business ideas\n')
+    h.type('# Business ideas\n')
     await session.flush()
 
     expect(reconcilePendingEditorInput).toHaveBeenCalledOnce()
@@ -267,13 +263,13 @@ describe('createNoteSession', () => {
 
   it('reads the editor Markdown once for a save, not once for each edit', async () => {
     const reconcilePendingEditorInput = vi.fn()
-    const { session, writes } = harness({ reconcilePendingEditorInput })
+    const { session, writes, type } = harness({ reconcilePendingEditorInput })
     void session.revalidate()
     await settled()
 
-    type(session, '# A\n')
-    type(session, '# AB\n')
-    type(session, '# ABC\n')
+    type('# A\n')
+    type('# AB\n')
+    type('# ABC\n')
     expect(reconcilePendingEditorInput).not.toHaveBeenCalled()
 
     await settled()
@@ -281,12 +277,25 @@ describe('createNoteSession', () => {
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# ABC\n' }])
   })
 
+  it('ignores a change reported while no editor is attached', async () => {
+    const { session, writes, snapshots } = harness()
+    void session.revalidate()
+    await settled()
+    const detach = session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
+    detach()
+
+    session.editorChanged()
+    await settled()
+    expect(snapshots.at(-1)?.dirty).toBe(false)
+    expect(writes).toEqual([])
+  })
+
   it('discard detaches without writing — even with a pending edit (delete path)', async () => {
-    const { session, writes } = harness()
+    const { session, writes, type } = harness()
     void session.revalidate()
     await settled()
 
-    type(session, '# Unsaved edit\n')
+    type('# Unsaved edit\n')
     session.discard()
     await settled()
 
@@ -302,11 +311,11 @@ describe('createNoteSession', () => {
   })
 
   it('resumes a paused pending save when prepared deletion fails', async () => {
-    const { session, writes } = harness()
+    const { session, writes, type } = harness()
     void session.revalidate()
     await settled()
 
-    type(session, '# Unsaved edit\n')
+    type('# Unsaved edit\n')
     await expect(session.prepareDelete()).resolves.toBe(false)
     expect(writes).toEqual([])
 
@@ -316,22 +325,22 @@ describe('createNoteSession', () => {
   })
 
   it('does not re-emit identical snapshots', async () => {
-    const { session, snapshots } = harness()
+    const { session, snapshots, type } = harness()
     void session.revalidate()
     await clock.advance(0)
 
     const afterLoad = snapshots.length
-    type(session, '# Same edit\n')
-    type(session, '# Same edit\n')
+    type('# Same edit\n')
+    type('# Same edit\n')
     expect(snapshots.length).toBe(afterLoad + 1) // one dirty transition, not two
   })
 
   it('an external change equal to the buffer saves cleanly', async () => {
-    const { session, writes, snapshots, setDisk } = harness()
+    const { session, writes, snapshots, setDisk, type } = harness()
     void session.revalidate()
     await settled()
 
-    type(session, '# Same on both\n')
+    type('# Same on both\n')
     setDisk('# Same on both\n')
     session.externalChanged()
     await settled()
@@ -400,7 +409,7 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     h.setDisk('# Hello\n\ntheirs\n')
     h.mergeNextWrite('# Hello\n\nmine\n\ntheirs\n')
     h.session.externalChanged()
@@ -415,7 +424,7 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     h.setDisk('# Hello\n\ntheirs\n')
     h.mergeNextWrite('# Hello\n\nmine\n\ntheirs\n')
     h.session.externalChanged()
@@ -426,7 +435,7 @@ describe('external changes and saves', () => {
     expect(h.session.liveContent()).toBe('# Hello\n\nmine\n\ntheirs\n')
     expect(h.snapshots.at(-1)).toMatchObject({ dirty: false, protected: false, error: null })
 
-    type(h.session, '# Hello\n\nmine\n\ntheirs\n\nmore\n')
+    h.type('# Hello\n\nmine\n\ntheirs\n\nmore\n')
     await settled()
     expect(h.expectedContents.at(-1)).toBe('# Hello\n\nmine\n\ntheirs\n')
     expect(h.disk()).toBe('# Hello\n\nmine\n\ntheirs\n\nmore\n')
@@ -440,7 +449,7 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     h.setDisk('# Hello\n\n+ [ ] theirs\n')
     h.mergeNextWrite('# Hello\n\nmine\n\n+ [ ] theirs\n')
     h.session.externalChanged()
@@ -452,7 +461,7 @@ describe('external changes and saves', () => {
       protected: true,
       loadedContent: '# Hello\n\nmine\n\n+ [ ] theirs\n',
     })
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     await settled()
     expect(h.disk()).toBe('# Hello\n\nmine\n\n+ [ ] theirs\n')
   })
@@ -462,12 +471,12 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Old title\n\nbody mine\n')
+    h.type('# Old title\n\nbody mine\n')
     h.setDisk('# Their title\n\nbody\n')
     h.mergeNextWrite('# Their title\n\nbody mine\n')
     h.session.externalChanged()
     await settled()
-    type(h.session, '# Their title\n\nbody mine more\n')
+    h.type('# Their title\n\nbody mine more\n')
     await settled()
 
     expect(h.contents).toEqual([
@@ -482,7 +491,7 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# New title\n\nbody\n')
+    h.type('# New title\n\nbody\n')
     h.setDisk('# Old title\n\nbody theirs\n')
     h.mergeNextWrite('# New title\n\nbody theirs\n')
     h.session.externalChanged()
@@ -499,9 +508,9 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# New title\n\nbody\n')
+    h.type('# New title\n\nbody\n')
     await settled()
-    type(h.session, '# New title\n\nbody mine\n')
+    h.type('# New title\n\nbody mine\n')
     h.setDisk('# New title\n\nbody theirs\n')
     h.mergeNextWrite('# New title\n\nbody mine theirs\n')
     h.session.externalChanged()
@@ -518,9 +527,9 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# New title\n\nbody\n')
+    h.type('# New title\n\nbody\n')
     await settled()
-    type(h.session, '# New title\n\nbody mine\n')
+    h.type('# New title\n\nbody mine\n')
     h.setDisk('# Their title\n\nbody\n')
     h.mergeNextWrite('# Their title\n\nbody mine\n')
     h.session.externalChanged()
@@ -541,12 +550,12 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     h.setDisk('# Hello\n\ntheirs\n')
     h.mergeNextWrite('# Hello\n\nmine\n\ntheirs\n')
     h.session.externalChanged()
     await started.promise
-    type(h.session, '# Hello\n\nmine typed on\n')
+    h.type('# Hello\n\nmine typed on\n')
     release.resolve()
     await clock.advance(0)
 
@@ -575,7 +584,7 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Hello\n\nmine\n')
+    h.type('# Hello\n\nmine\n')
     h.setDisk('# Hello\n\ntheirs\n')
     h.mergeNextWrite('# Hello\n\nmine\n\ntheirs\n')
     const flushed = h.session.flush()
@@ -596,11 +605,11 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Saved\n')
+    h.type('# Saved\n')
     await settled() // the file holds the bytes, the write promise is pending
 
     // The user keeps typing while the watcher reports our own write.
-    type(h.session, '# Saved and more\n')
+    h.type('# Saved and more\n')
     h.session.externalChanged()
     await settled()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Saved\n' }])
@@ -628,14 +637,14 @@ describe('external changes and saves', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# A\n')
+    h.type('# A\n')
     await settled() // write 1 (A) is dispatched and held
     expect(writeCount).toBe(1)
 
     // A second save queues behind it; the user reverts to A before write 1 settles.
-    type(h.session, '# B\n')
+    h.type('# B\n')
     await settled()
-    type(h.session, '# A\n')
+    h.type('# A\n')
     hold.resolve()
     await settled()
     await settled()
@@ -645,17 +654,11 @@ describe('external changes and saves', () => {
   })
 
   it('an external reload never dirties the buffer, even when the editor reports a normalized serialization', async () => {
-    let target: NoteSession | null = null
     const h = harness({
       // The editor’s change handler fires synchronously inside setMarkdown
       // and reports a normalized serialization (an extra trailing newline).
-      onApply: (markdown) => {
-        if (target) {
-          type(target, `${markdown}\n`)
-        }
-      },
+      normalize: (markdown) => `${markdown}\n`,
     })
-    target = h.session
     void h.session.revalidate()
     await settled()
 
@@ -716,10 +719,10 @@ describe('frontmatter ownership (Plan 07b)', () => {
     void h.session.revalidate()
     await settled()
     h.graph.setGraph({ generation: 2 })
-    type(h.session, '# Reopened\n')
+    h.type('# Reopened\n')
     await settled()
     h.graph.setGraph({ root: '/graphs/other', generation: 3 })
-    type(h.session, '# Switched\n')
+    h.type('# Switched\n')
     await settled()
 
     // The second write keeps the opening generation, so Rust rejects it.
@@ -730,7 +733,7 @@ describe('frontmatter ownership (Plan 07b)', () => {
     const h = harness({ disk: `${FM}# Hello\n` })
     void h.session.revalidate()
     await settled()
-    type(h.session, '# Hello edited\n')
+    h.type('# Hello edited\n')
     await settled()
     expect(h.writes.at(-1)?.contents).toBe(`${FM}# Hello edited\n`)
     expect(h.snapshots.at(-1)?.dirty).toBe(false)
@@ -788,7 +791,7 @@ describe('frontmatter ownership (Plan 07b)', () => {
     await settled()
     expect(h.snapshots.at(-1)?.dirty).toBe(false)
     // Next save preserves the adopted header.
-    type(h.session, '# Hello!\n')
+    h.type('# Hello!\n')
     await settled()
     expect(h.writes.at(-1)?.contents).toBe('---\naliases:\n  - Newer\n---\n\n# Hello!\n')
   })
@@ -819,7 +822,7 @@ describe('frontmatter ownership (Plan 07b)', () => {
       const commit = h.session.commitFrontmatter({ pinned: true })
       const rejected = expect(commit).rejects.toThrow('disk full')
       await writeStarted.promise
-      type(h.session, '# Typed during pin\n')
+      h.type('# Typed during pin\n')
       writeFinished.resolve()
       await rejected
 
@@ -865,7 +868,7 @@ describe('frontmatter ownership (Plan 07b)', () => {
     const h = harness({ disk: `${FM}# Hello\n` })
     void h.session.revalidate()
     await settled()
-    type(h.session, '# Renamed\n')
+    h.type('# Renamed\n')
     await settled()
     h.setDisk(`${FM}# External\n`)
     h.session.externalChanged()
@@ -903,7 +906,7 @@ describe('missing-note seed (new ordinary notes)', () => {
 
     // Mount-time serialization: the editor reports the document it was seeded
     // with. That is not a user edit and must not reach disk.
-    type(h.session, SEED)
+    h.type(SEED)
     await h.session.flush()
     await settled()
 
@@ -916,7 +919,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Draft\n')
+    h.type('# Draft\n')
     h.session.discard()
     await settled()
 
@@ -930,7 +933,7 @@ describe('missing-note seed (new ordinary notes)', () => {
 
     // The user deletes the seeded empty title without typing a replacement:
     // an empty unwritten note must not be created on disk.
-    type(h.session, '')
+    h.type('')
     await h.session.flush()
     await settled()
 
@@ -939,7 +942,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     expect(h.snapshots.at(-1)?.missing).toBe(true)
 
     // Typing real content afterwards still births the file.
-    type(h.session, '# Plans\n')
+    h.type('# Plans\n')
     await settled()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Plans\n' }])
     expect(h.snapshots.at(-1)?.missing).toBe(false)
@@ -950,7 +953,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# My Note\n\nFirst line.\n')
+    h.type('# My Note\n\nFirst line.\n')
     await settled()
 
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# My Note\n\nFirst line.\n' }])
@@ -1002,7 +1005,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Mine\n')
+    h.type('# Mine\n')
     h.setDisk('# Created elsewhere\n')
     h.mergeNextWrite('# Mine\n\nCreated elsewhere\n')
     h.session.externalChanged()
@@ -1048,7 +1051,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     expect(h.applied).toEqual([]) // nothing pushed into the editor
 
     // The next edit recreates the file through the normal save path.
-    type(h.session, '# Hello again\n')
+    h.type('# Hello again\n')
     await settled()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Hello again\n' }])
   })
@@ -1058,7 +1061,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Unsaved\n')
+    h.type('# Unsaved\n')
     h.setDisk(null)
     h.session.externalChanged() // read fails: nothing to merge against
     await settled()
@@ -1075,7 +1078,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     await settled()
 
     h.failWrites('disk full')
-    type(h.session, '# Edited\n')
+    h.type('# Edited\n')
     await settled()
 
     const failed = h.snapshots.at(-1)
@@ -1091,7 +1094,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     // The disk recovers; the next edit re-enters the pipeline and the
     // landed save resolves the surfaced error.
     h.failWrites(null)
-    type(h.session, '# Edited more\n')
+    h.type('# Edited more\n')
     await settled()
 
     const recovered = h.snapshots.at(-1)
@@ -1116,7 +1119,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     await settled()
 
     h.mergeNextWrite('# Other\n\nEdited\n')
-    type(h.session, '# Edited\n')
+    h.type('# Edited\n')
     await h.session.flush()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Edited\n' }])
     expect(h.disk()).toBe('# Other\n\nEdited\n')
@@ -1128,7 +1131,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     await settled()
 
     h.failWrites('disk full')
-    type(h.session, '# Edited\n')
+    h.type('# Edited\n')
     await settled()
     expect(h.snapshots.at(-1)?.error).toBe('disk full')
 
@@ -1156,7 +1159,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     await settled()
 
     h.mergeNextWrite('theirs\nmine\n')
-    type(h.session, 'mine\n')
+    h.type('mine\n')
     void h.session.dispose()
     await settled()
 
@@ -1169,7 +1172,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, 'mine\n')
+    h.type('mine\n')
     h.setDisk('')
     void h.session.dispose()
     await settled()
@@ -1184,7 +1187,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     await settled()
 
     h.failWrites('disk full')
-    type(h.session, '# Edited\n')
+    h.type('# Edited\n')
     await settled()
     h.failWrites(null)
 
@@ -1200,7 +1203,7 @@ describe('missing-note seed (new ordinary notes)', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '# Edited\n')
+    h.type('# Edited\n')
     h.setDisk(null)
     void h.session.dispose()
     await settled()
@@ -1222,7 +1225,7 @@ describe('default-bullet editor seed (daily notes)', () => {
     await settled()
     expect(h.snapshots.at(-1)?.missing).toBe(true)
 
-    type(h.session, '\n') // docToMarkdown of an unedited empty bullet
+    h.type('\n') // docToMarkdown of an unedited empty bullet
     await h.session.flush()
     await settled()
 
@@ -1231,7 +1234,7 @@ describe('default-bullet editor seed (daily notes)', () => {
     expect(h.snapshots.at(-1)?.dirty).toBe(false)
 
     // Typing into the bullet births the file with the real content.
-    type(h.session, '- groceries\n')
+    h.type('- groceries\n')
     await settled()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '- groceries\n' }])
     expect(h.snapshots.at(-1)?.missing).toBe(false)
@@ -1244,7 +1247,7 @@ describe('retarget (Plan 17)', () => {
     void h.session.revalidate()
     await vi.waitFor(() => expect(h.snapshots.at(-1)?.status).toBe('ready'))
 
-    type(h.session, '# Hello\n\nfirst edit\n')
+    h.type('# Hello\n\nfirst edit\n')
     await h.session.flush()
     expect(h.writes.at(-1)?.path).toBe('notes/a.md')
 
@@ -1255,7 +1258,7 @@ describe('retarget (Plan 17)', () => {
     // The buffer carried over: not dirty, nothing rewritten on retarget alone.
     expect(h.snapshots.at(-1)?.dirty).toBe(false)
 
-    type(h.session, '# Hello\n\nsecond edit\n')
+    h.type('# Hello\n\nsecond edit\n')
     await h.session.flush()
     expect(h.writes.at(-1)).toEqual({
       path: 'notes/hello.md',
@@ -1269,7 +1272,7 @@ describe('retarget (Plan 17)', () => {
     await vi.waitFor(() => expect(h.snapshots.at(-1)?.status).toBe('ready'))
 
     h.session.retarget('notes/hello.md')
-    type(h.session, '# Hello\n\nbody\n')
+    h.type('# Hello\n\nbody\n')
     await h.session.flush()
     // The exact header bytes ride along to the new path.
     expect(h.writes.at(-1)).toEqual({
@@ -1287,7 +1290,7 @@ describe('commitSourceEdit', () => {
     await settled()
 
     // The user appends a line below the task — unsaved when the toggle arrives.
-    type(h.session, '# Todo\n\n+ [ ] buy milk\n\njot\n')
+    h.type('# Todo\n\n+ [ ] buy milk\n\njot\n')
     expect(h.snapshots.at(-1)?.dirty).toBe(true)
 
     expect(await h.session.commitSourceEdit(toggleTransform(firstTask(source)))).toEqual({
@@ -1319,15 +1322,9 @@ describe('commitSourceEdit', () => {
 
   it('toggles the second of two equal tasks in a clean buffer the editor reformatted', async () => {
     const loose = '+ [ ] same\n\n+ [ ] same\n'
-    let target: NoteSession | null = null
     const h = harness({
-      onApply: (markdown) => {
-        if (target) {
-          type(target, markdown.replaceAll('\n\n+', '\n+'))
-        }
-      },
+      normalize: (markdown) => markdown.replaceAll('\n\n+', '\n+'),
     })
-    target = h.session
     void h.session.revalidate()
     await settled()
     h.setDisk(loose)
@@ -1347,7 +1344,7 @@ describe('commitSourceEdit', () => {
     const h = harness({ disk: source })
     void h.session.revalidate()
     await settled()
-    type(h.session, '+ [ ] ship it\n\njot\n')
+    h.type('+ [ ] ship it\n\njot\n')
 
     const transform = vi.fn(toggleTransform(firstTask(source)))
     await h.session.commitSourceEdit(transform)
@@ -1468,16 +1465,10 @@ describe('commitSourceEdit', () => {
 
   it('reverts a failed edit that the editor reformatted', async () => {
     const source = '+ [ ] x\n'
-    let target: NoteSession | null = null
     const h = harness({
       disk: source,
-      onApply: (markdown) => {
-        if (target) {
-          type(target, `${markdown}\n`)
-        }
-      },
+      normalize: (markdown) => `${markdown}\n`,
     })
-    target = h.session
     void h.session.revalidate()
     await settled()
 
@@ -1495,7 +1486,7 @@ describe('commitSourceEdit', () => {
     void h.session.revalidate()
     await settled()
 
-    type(h.session, '+ [ ] something else entirely\n')
+    h.type('+ [ ] something else entirely\n')
     await expect(
       h.session.commitSourceEdit(toggleTransform(firstTask(source))),
     ).rejects.toMatchObject({ kind: 'stale' })
@@ -1507,7 +1498,7 @@ describe('commitSourceEdit', () => {
     const h = harness()
     void h.session.revalidate()
     await settled()
-    type(h.session, '# My unsaved thought\n')
+    h.type('# My unsaved thought\n')
     expect(
       await h.session.commitSourceEdit(
         (source) => `---\nreceipt: saved\n---\n${source}\n[X post](https://x.com/i/status/20)\n`,
@@ -1525,9 +1516,9 @@ it.each([null, '# Hello\n'])(
     const h = harness({ disk, createIfMissing: true })
     void h.session.revalidate()
     await settled()
-    type(h.session, '# First edit\n')
+    h.type('# First edit\n')
     await h.session.flush()
-    type(h.session, '# Second edit\n')
+    h.type('# Second edit\n')
     await h.session.flush()
     expect(h.expectedContents).toEqual([disk, '# First edit\n'])
     h.session.discard()
@@ -1552,7 +1543,7 @@ it('a rejected source edit preserves typing made while its write was pending', a
     )
     const failure = expect(commit).rejects.toThrow('disk full')
     await started.promise
-    type(h.session, '# Typed during capture\n')
+    h.type('# Typed during capture\n')
     finished.resolve()
     await failure
     expect(h.session.liveContent()).toBe('# Typed during capture\n')
@@ -1576,7 +1567,7 @@ describe('frontmatter separator line', () => {
     const first = harness({ disk: '---\nid: x\n---\n# T\n' })
     void first.session.revalidate()
     await settled()
-    type(first.session, '\n# T\n')
+    first.type('\n# T\n')
     await first.session.flush()
 
     const saved = '---\nid: x\n---\n\n\n# T\n'
@@ -1589,10 +1580,10 @@ describe('frontmatter separator line', () => {
   })
 
   it('keeps a leading blank line through a source edit', async () => {
-    const { session, applied } = harness({ disk: '---\nid: x\n---\n# T\n' })
+    const { session, applied, type } = harness({ disk: '---\nid: x\n---\n# T\n' })
     void session.revalidate()
     await settled()
-    type(session, '\n+ [ ] a\n')
+    type('\n+ [ ] a\n')
 
     await session.commitSourceEdit(toggleTransform(firstTask(session.liveContent() ?? '')))
 
@@ -1600,10 +1591,10 @@ describe('frontmatter separator line', () => {
   })
 
   it('keeps the frontmatter when the file ends at the closing fence', async () => {
-    const { session, writes } = harness({ disk: '---\nid: x\n---' })
+    const { session, writes, type } = harness({ disk: '---\nid: x\n---' })
     void session.revalidate()
     await settled()
-    type(session, 'hello')
+    type('hello')
     await session.flush()
 
     expect(writes.at(-1)?.contents).toBe('---\nid: x\n---\n\nhello')
