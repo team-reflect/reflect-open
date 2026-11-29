@@ -18,7 +18,7 @@ import {
   useChatDraft,
   useChatStatus,
 } from '@/providers/chat-provider.tsx'
-import { useRouterState } from '@/routing/router.tsx'
+import { useScreenEntry } from '@/routing/router.tsx'
 
 /**
  * The mobile chat composer (Plan 23): a plain textarea bound to the
@@ -30,7 +30,7 @@ import { useRouterState } from '@/routing/router.tsx'
  * empty and the composer lands on the keyboard's top edge (contract 6).
  */
 export function MobileChatComposer(): ReactElement {
-  const { arrivalSeq, arrivalFocusEditor } = useRouterState()
+  const { arrivalSeq, arrivalFocusEditor } = useScreenEntry()
   const status = useChatStatus()
   const activeModel = useChatActiveModel()
   const draft = useChatDraft()
