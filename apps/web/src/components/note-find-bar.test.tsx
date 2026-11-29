@@ -4,7 +4,10 @@ import {
   unregisterNoteEditorHandle,
 } from '@/editor/editor-handle-registry.ts'
 import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
-import { FocusedDailyProvider } from '@/providers/focused-daily-provider.tsx'
+import {
+  FocusedDailyProvider,
+  useSetFocusedDailyDate,
+} from '@/providers/focused-daily-provider.tsx'
 import {
   NoteFindProvider,
   useNoteFindActions,
@@ -161,6 +164,44 @@ describe('NoteFindBar', () => {
     await expect.element(findBar).toBeInTheDocument()
     await expect.element(queryInput).toHaveValue('alpha')
     expect(handle.findNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('reopens when focus returns to the searched day of the daily stream', async () => {
+    function DayStream(): ReactElement {
+      const find = useNoteFindActions()
+      const setFocusedDate = useSetFocusedDailyDate()
+      return (
+        <>
+          <button type="button" onClick={() => find.openForPath('daily/2026-06-08.md')}>
+            Open find
+          </button>
+          <button type="button" onClick={() => setFocusedDate('2026-06-07')}>
+            Focus other day
+          </button>
+          <button type="button" onClick={() => setFocusedDate('2026-06-08')}>
+            Focus searched day
+          </button>
+          <NoteFindBar />
+        </>
+      )
+    }
+    await renderInApp(
+      <FocusedDailyProvider>
+        <NoteFindProvider>
+          <DayStream />
+        </NoteFindProvider>
+      </FocusedDailyProvider>,
+      { route: { kind: 'daily', date: '2026-06-08' } },
+    )
+
+    await page.getByRole('button', { name: 'Open find' }).click()
+    await expect.element(findBar).toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Focus other day' }).click()
+    await expect.element(findBar).not.toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Focus searched day' }).click()
+    await expect.element(findBar).toBeInTheDocument()
   })
 
   it('stays closed after leaving the note and coming back through history', async () => {

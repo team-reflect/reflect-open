@@ -72,7 +72,8 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
     session !== null && session.path === notePath && session.arrival === arrivalSeq
       ? session.path
       : null
-  if (session !== null && target === null) {
+  // A history move back to the entry shows the session's arrival again.
+  if (session !== null && session.arrival !== arrivalSeq) {
     setSession(null)
   }
 
