@@ -604,4 +604,43 @@ describe('NavigationService', () => {
       expect(notified).toBe(0)
     })
   })
+
+  describe('per-entry arrivals', () => {
+    it('keeps the arrival of the entry below while another entry arrives', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'today' }, { focusEditor: true })
+      const today = navigation.get()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      expect(navigation.get().arrivalSeq).toBe(today.arrivalSeq + 1)
+      expect(navigation.get().back).toMatchObject({
+        entryId: today.entryId,
+        arrivalSeq: today.arrivalSeq,
+        arrivalFocusEditor: true,
+        canBack: false,
+      })
+    })
+
+    it('a history move lands on the arrival of that entry and asks nothing', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'today' }, { focusEditor: true })
+      const today = navigation.get()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      navigation.back()
+      expect(navigation.get()).toMatchObject({
+        entryId: today.entryId,
+        arrivalSeq: today.arrivalSeq,
+        arrivalFocusEditor: false,
+        arrivalReanchor: false,
+      })
+    })
+
+    it('a section return does not ask to re-anchor, a navigate does', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      navigation.selectSection('daily')
+      expect(navigation.get().arrivalReanchor).toBe(false)
+      navigation.navigate({ kind: 'today' })
+      expect(navigation.get().arrivalReanchor).toBe(true)
+    })
+  })
 })
