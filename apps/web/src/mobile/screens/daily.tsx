@@ -48,9 +48,7 @@ export function MobileDaily({ date }: { date: string }): ReactElement {
 
   // An explicit re-arrival at the day already shown — the Daily tab tapped
   // while on today (V1's double-tap-to-today lands here) — re-anchors the
-  // surface, and a capture arrival focuses the day's editor; the arrival
-  // bookkeeping (including a focus request racing this surface's remount)
-  // lives in use-daily-arrivals.ts.
+  // surface, and a capture arrival focuses the day's editor.
   const capture = useDailyCapture()
   const { resetSeq, focusDate, consumeFocus } = useDailyArrivals(date)
 

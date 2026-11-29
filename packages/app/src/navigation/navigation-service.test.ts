@@ -266,7 +266,7 @@ describe('NavigationService', () => {
     expect(navigation.get().entryId).toBe(noteId)
   })
 
-  it('exposes the entry back() would land on (the mobile stack peeks it)', () => {
+  it('exposes the entry back() would land on', () => {
     const navigation = createNavigationService()
     expect(navigation.get().back).toBeNull()
     navigation.navigate({ kind: 'note', path: 'notes/a.md' })
