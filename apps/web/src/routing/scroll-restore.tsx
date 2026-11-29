@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { cn } from '@/lib/utils.ts'
-import { useRouterState, useScreenScroll } from './router.tsx'
+import { useScreenEntry, useScreenScroll } from './router.tsx'
 
 interface ScrollRestoredProps {
   className?: string
@@ -20,7 +20,7 @@ interface ScrollRestoredProps {
  * static offsets, overflowing the frame into a second scrollbar.
  */
 export function ScrollRestored({ className, style, children }: ScrollRestoredProps): ReactElement {
-  const { entryId } = useRouterState()
+  const { entryId } = useScreenEntry()
   const { saveScrollState, savedScroll } = useScreenScroll()
   const ref = useRef<HTMLDivElement | null>(null)
 

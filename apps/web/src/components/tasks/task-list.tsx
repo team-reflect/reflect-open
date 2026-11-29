@@ -22,7 +22,7 @@ import {
   type TaskListRow,
 } from '@/lib/tasks/task-list-items.ts'
 import { cn } from '@/lib/utils.ts'
-import { useScreenScroll, useRouterState } from '@/routing/router.tsx'
+import { useScreenScroll, useScreenEntry } from '@/routing/router.tsx'
 
 /**
  * Height (px) of a group header.
@@ -169,7 +169,7 @@ function useScrollMemory(
   items: readonly TaskListItem[],
   ready: boolean,
 ): (offset: number) => void {
-  const { arrivalSeq, entryId } = useRouterState()
+  const { arrivalSeq, entryId } = useScreenEntry()
   const { saveScrollState, savedScroll } = useScreenScroll()
 
   const restore = useEffectEvent(() => {
