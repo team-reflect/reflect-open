@@ -3,7 +3,7 @@ import type { Unlisten } from '../unlisten.ts'
 import type { FrontmatterPatch } from './note-session-frontmatter.ts'
 import type { RoundTripFidelity } from '@meowdown/markdown'
 
-export type NoteSessionStatus = 'loading' | 'ready' | 'error'
+export type NoteSessionStatus = 'loading' | 'ready' | 'error' | 'closed'
 
 /** The observable document state of a {@link NoteSession}. */
 export interface NoteSessionSnapshot {

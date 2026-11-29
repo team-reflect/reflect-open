@@ -236,6 +236,21 @@ describe('useNoteSession', () => {
     expect(again.result.current.snapshot.dirty).toBe(false)
   })
 
+  it('takes a new session when the service closed the one it holds', async () => {
+    const hook = await readyHook()
+    const first = hook.result.current.session
+
+    await act(() => core.noteSessions.releaseAll())
+    const second = hook.result.current.session
+    expect(second).not.toBe(first)
+    await vi.waitFor(() => expect(hook.result.current.snapshot.status).toBe('ready'))
+
+    await act(() => core.noteSessions.releaseAll())
+    expect(hook.result.current.session).not.toBe(second)
+    await vi.waitFor(() => expect(hook.result.current.snapshot.status).toBe('ready'))
+    await hook.unmount()
+  })
+
   it('a settled title change rewrites inbound links and records the alias (Plan 07b)', async () => {
     seedGraph(
       {

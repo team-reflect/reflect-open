@@ -219,7 +219,7 @@ async function settled(): Promise<void> {
 }
 
 describe('createNoteSession', () => {
-  it('dispose flushes the pending edit but emits no further snapshots', async () => {
+  it('dispose flushes the pending edit and emits only the closed snapshot', async () => {
     const { session, writes, snapshots, type } = harness()
     void session.revalidate()
     await settled()
@@ -230,7 +230,8 @@ describe('createNoteSession', () => {
     await settled()
 
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Final\n' }])
-    expect(snapshots.length).toBe(emittedBeforeDispose)
+    expect(snapshots.length).toBe(emittedBeforeDispose + 1)
+    expect(snapshots.at(-1)?.status).toBe('closed')
   })
 
   it('reports the private flag from the loaded header, then follows every header change', async () => {
