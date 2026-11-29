@@ -56,20 +56,21 @@ function Probe({
   return null
 }
 
+function hasRendered(result: {
+  current: DailyArrivals | null
+}): result is { current: DailyArrivals } {
+  return result.current !== null
+}
+
 async function mountArrivals(initial: ArrivalProps) {
-  let latest: DailyArrivals | null = null
+  const result: { current: DailyArrivals | null } = { current: null }
   const onArrivals = (arrivals: DailyArrivals): void => {
-    latest = arrivals
-  }
-  const result = {
-    get current(): DailyArrivals {
-      if (latest === null) {
-        throw new Error('useDailyArrivals has not rendered')
-      }
-      return latest
-    },
+    result.current = arrivals
   }
   const view = await renderInApp(<Harness props={initial} onArrivals={onArrivals} />)
+  if (!hasRendered(result)) {
+    throw new Error('useDailyArrivals has not rendered')
+  }
   return {
     result,
     rerender: (props: ArrivalProps) => {
