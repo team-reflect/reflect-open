@@ -112,9 +112,10 @@ function harness(options?: {
   createIfMissing?: boolean
   missingSeed?: string
   /**
-   * The attached editor's `getMarkdown`: how it reports pending native input.
+   * Runs inside the attached editor's `getMarkdown`, where an editor reports
+   * pending native input.
    */
-  reconcilePendingEditorInput?: () => void
+  onGetMarkdown?: () => void
   /**
    * How the attached editor serializes content it loads. When set, the editor
    * reports that serialization as a change inside `setMarkdown`.
@@ -173,7 +174,7 @@ function harness(options?: {
   }
   session.attachEditor({
     getMarkdown: () => {
-      options?.reconcilePendingEditorInput?.()
+      options?.onGetMarkdown?.()
       return editorDocument
     },
     setMarkdown: (markdown) => {
@@ -248,8 +249,8 @@ describe('createNoteSession', () => {
   })
 
   it('reconciles pending editor input before a flush snapshots the buffer', async () => {
-    const reconcilePendingEditorInput = vi.fn(() => h.type('# 🧠 Business ideas\n'))
-    const h = harness({ reconcilePendingEditorInput })
+    const onGetMarkdown = vi.fn(() => h.type('# 🧠 Business ideas\n'))
+    const h = harness({ onGetMarkdown })
     const { session, writes } = h
     void session.revalidate()
     await settled()
@@ -257,23 +258,23 @@ describe('createNoteSession', () => {
     h.type('# Business ideas\n')
     await session.flush()
 
-    expect(reconcilePendingEditorInput).toHaveBeenCalledOnce()
+    expect(onGetMarkdown).toHaveBeenCalledOnce()
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# 🧠 Business ideas\n' }])
   })
 
   it('reads the editor Markdown once for a save, not once for each edit', async () => {
-    const reconcilePendingEditorInput = vi.fn()
-    const { session, writes, type } = harness({ reconcilePendingEditorInput })
+    const onGetMarkdown = vi.fn()
+    const { session, writes, type } = harness({ onGetMarkdown })
     void session.revalidate()
     await settled()
 
     type('# A\n')
     type('# AB\n')
     type('# ABC\n')
-    expect(reconcilePendingEditorInput).not.toHaveBeenCalled()
+    expect(onGetMarkdown).not.toHaveBeenCalled()
 
     await settled()
-    expect(reconcilePendingEditorInput).toHaveBeenCalledOnce()
+    expect(onGetMarkdown).toHaveBeenCalledOnce()
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# ABC\n' }])
   })
 

@@ -135,19 +135,18 @@ export function TaskEditor({ task, ...handlers }: TaskEditorProps): ReactElement
   const { onWikilinkSearch, onTagSearch } = useEditorAutocomplete()
 
   const [initial] = useState(() => task.markdown)
-  const currentRef = useRef(initial)
   const setDraft = useTaskDraft(task)
   const editorRef = useRef<NoteEditorHandle | null>(null)
   const onDocChange = useCallback(() => {
     const handle = editorRef.current
-    if (handle === null) {
-      return
+    if (handle !== null) {
+      setDraft(handle.getMarkdown())
     }
-    const markdown = handle.getMarkdown()
-    currentRef.current = markdown
-    setDraft(markdown)
   }, [setDraft])
-  const isEmpty = useCallback(() => currentRef.current.trim() === '', [])
+  const isEmpty = useCallback(
+    () => (editorRef.current?.getMarkdown() ?? initial).trim() === '',
+    [initial],
+  )
   const handlersRef = useRef(handlers)
   useEffect(() => {
     handlersRef.current = handlers

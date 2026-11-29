@@ -174,8 +174,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   editorSeed(): string | null {
-    this.#pullBuffer(false)
-    return this.#status === 'ready' && !this.#isProtected ? this.#buffer : null
+    return this.#status === 'ready' && !this.#isProtected ? this.#body() : null
   }
 
   isSaving(): boolean {
@@ -188,11 +187,12 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   attachEditor(editor: NoteSessionEditor): Unlisten {
-    this.#pullBuffer(false)
+    this.#pullBuffer()
     this.#editor = editor
     return () => {
       if (this.#editor === editor) {
-        this.#pullBuffer(true)
+        this.#reconcileEditorInput()
+        this.#pullBuffer()
         this.#editor = null
       }
     }
@@ -203,7 +203,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   isDirty(): boolean {
-    this.#pullBuffer(false)
+    this.#pullBuffer()
     return this.#dirty
   }
 
@@ -344,7 +344,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   flush(): Promise<void> {
-    this.#pullBuffer(true)
+    this.#reconcileEditorInput()
     this.#cancelScheduledSave()
     this.#save(true)
     return this.#settleSaves()
@@ -386,29 +386,42 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * The whole note: the frontmatter and the editor's current Markdown.
+   * The body: the editor's current Markdown.
+   */
+  #body(): string {
+    this.#pullBuffer()
+    return this.#buffer
+  }
+
+  /**
+   * The whole note: the frontmatter and the body.
    */
   #content(): string {
-    this.#pullBuffer(false)
-    return this.#header + this.#buffer
+    return this.#header + this.#body()
+  }
+
+  /**
+   * Let the editor report native input it has not reported yet. The report
+   * arrives through `editorChanged` before this returns.
+   */
+  #reconcileEditorInput(): void {
+    if (!this.#bufferStale) {
+      // A stale buffer reconciles when it is pulled. The returned Markdown is
+      // discarded: a normalized but unchanged document is not an edit.
+      this.#editor?.getMarkdown()
+    }
   }
 
   /**
    * Read the editor's Markdown into `#buffer` when the user edited it since
-   * the last read, and settle `#dirty` against the disk. With `reconcile`,
-   * the editor first reports native input it has not reported yet.
+   * the last read, and settle `#dirty` against the disk.
    */
-  #pullBuffer(reconcile: boolean): void {
+  #pullBuffer(): void {
     const editor = this.#editor
-    if (editor === null || (!reconcile && !this.#bufferStale)) {
+    if (editor === null || !this.#bufferStale) {
       return
     }
-    // Pending native input arrives through `editorChanged` before this returns.
     const markdown = editor.getMarkdown()
-    if (!this.#bufferStale) {
-      // A normalized but unchanged document is not an edit.
-      return
-    }
     this.#bufferStale = false
     this.#buffer = markdown
     this.#dirty = this.#header + markdown !== this.#disk
@@ -694,10 +707,10 @@ class NoteSessionImpl implements ManagedNoteSession {
     if (this.#disposed || this.#isProtected || this.#status !== 'ready') {
       return null
     }
-    this.#pullBuffer(true)
+    this.#reconcileEditorInput()
     const previousHeader = this.#header
-    const previousBuffer = this.#buffer
-    const source = this.#content()
+    const previousBuffer = this.#body()
+    const source = previousHeader + previousBuffer
     const edited = transform(source, source === this.#disk ? this.#diskHash : null)
     const doc = splitDoc(edited)
     this.#header = doc.header
@@ -714,9 +727,9 @@ class NoteSessionImpl implements ManagedNoteSession {
     // thrown). Revert and surface the failure: it persists, or nothing changes.
     if (shouldPersist && this.#error !== null) {
       const message = this.#error
+      const keptBody = this.#body() === applied
       if (this.#header === doc.header) this.#header = previousHeader
-      this.#pullBuffer(false)
-      if (this.#buffer === applied) {
+      if (keptBody) {
         this.#buffer = previousBuffer
         this.#applyToEditor(previousBuffer)
       }

@@ -27,7 +27,8 @@ export interface NoteSessionSnapshot {
   protected: boolean
   /**
    * True while the buffer has changes not yet written to disk. An edit sets
-   * it; the next save clears it when the edit left the content as on disk.
+   * it; the next read of the content (the debounced save at the latest)
+   * clears it when the edit left the content as on disk.
    */
   dirty: boolean
   /**
@@ -155,8 +156,8 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    */
   editorSeed(): string | null
   /**
-   * Every editor document change enters the pipeline here. The session reads
-   * the Markdown from the attached editor when it needs it.
+   * Every document change of the attached editor enters the pipeline here.
+   * The session reads the Markdown from that editor when it needs it.
    */
   editorChanged(): void
   /**
@@ -164,6 +165,7 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    * at a time: a second attach replaces the first. The detach reconciles the
    * editor's pending input into the session first, so its last keystrokes
    * reach disk.
+   * Only the attached editor may call {@link NoteSession.editorChanged}.
    */
   attachEditor(editor: NoteSessionEditor): Unlisten
   /**
