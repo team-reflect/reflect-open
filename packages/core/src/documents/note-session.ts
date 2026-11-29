@@ -75,9 +75,14 @@ class NoteSessionImpl implements ManagedNoteSession {
 
   // Pipeline state.
   /**
-   * The **body** as of the last editor change (the editor never sees frontmatter).
+   * The **body** the session holds (the editor never sees frontmatter). It is
+   * behind the editor's document while `#bufferStale`.
    */
   #buffer = ''
+  /**
+   * True when the user edited the editor document after `#buffer` was last pulled.
+   */
+  #bufferStale = false
   /**
    * The exact frontmatter bytes (with delimiters), `''` when none.
    */
@@ -170,7 +175,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   editorSeed(): string | null {
-    return this.#status === 'ready' && !this.#isProtected ? this.#buffer : null
+    return this.#status === 'ready' && !this.#isProtected ? this.#body() : null
   }
 
   isSaving(): boolean {
@@ -183,20 +188,22 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   attachEditor(editor: NoteSessionEditor): Unlisten {
+    this.#pullBuffer(false)
     this.#editor = editor
     return () => {
       if (this.#editor === editor) {
-        this.#reconcilePendingEditorInput()
+        this.#pullBuffer(true)
         this.#editor = null
       }
     }
   }
 
   liveContent(): string | null {
-    return this.#status === 'ready' ? this.#header + this.#buffer : null
+    return this.#status === 'ready' ? this.#content() : null
   }
 
   isDirty(): boolean {
+    this.#pullBuffer(false)
     return this.#dirty
   }
 
@@ -236,7 +243,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   #save(retryOnFailure: boolean): void {
     // A discarded session never writes: its file is being deleted, so any
     // save, including an already-queued step, would recreate it.
-    if (this.#discarded || this.#deleting || !this.#dirty || this.#isProtected) {
+    if (this.#discarded || this.#deleting || !this.isDirty() || this.#isProtected) {
       return
     }
     this.#pendingSaves += 1
@@ -246,10 +253,10 @@ class NoteSessionImpl implements ManagedNoteSession {
         // step can run behind a slow prior write, during which the user may
         // have reverted or kept typing, or the session may have been discarded
         // for a delete.
-        if (this.#discarded || this.#deleting || !this.#dirty || this.#isProtected) {
+        if (this.#discarded || this.#deleting || !this.isDirty() || this.#isProtected) {
           return
         }
-        const content = this.#header + this.#buffer
+        const content = this.#content()
         this.#inFlightWrite = content
         try {
           const result = await this.#deps.noteFile.write(
@@ -264,7 +271,7 @@ class NoteSessionImpl implements ManagedNoteSession {
             this.#disk = content
             this.#diskHash = result.hash
             this.#writeBase = content
-            this.#dirty = this.#header + this.#buffer !== content
+            this.#dirty = this.#content() !== content
             this.#emit()
             this.#onContent?.(content, 'saved')
           } else {
@@ -298,7 +305,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     // (it may still hold a pending rename); any other title comes from elsewhere.
     const keptTitle = this.#titleOf(merged) === this.#titleOf(sent)
     this.#onContent?.(merged, keptTitle ? 'saved' : 'external')
-    if (this.#header + this.#buffer !== sent) {
+    if (this.#content() !== sent) {
       // Keystrokes arrived during the write. They were typed on `sent`, so the
       // next save names it as the base and merges them with the file again.
       this.#disk = merged
@@ -337,7 +344,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   flush(): Promise<void> {
-    this.#reconcilePendingEditorInput()
+    this.#pullBuffer(true)
     this.#cancelScheduledSave()
     this.#save(true)
     return this.#settleSaves()
@@ -354,7 +361,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     } while (chain !== this.#saveChain)
   }
 
-  editorChanged(markdown: string): void {
+  editorChanged(editor: NoteSessionEditor): void {
     if (this.#applyingContent) {
       // This change is our own `#applyToEditor` pushing disk content, not a user
       // edit. The editor's serialization may normalize (trailing newline, loose
@@ -362,9 +369,54 @@ class NoteSessionImpl implements ManagedNoteSession {
       // or schedule a save, or a reload would rewrite a file the user never
       // touched. Track the serialized form; dirtiness resumes with the next
       // real edit.
-      this.#buffer = markdown
+      this.#buffer = editor.getMarkdown()
       return
     }
+    if (editor !== this.#editor) {
+      // The session reads the editor that the user types in.
+      this.attachEditor(editor)
+    }
+    // The next read of the content pulls the Markdown and settles `#dirty`;
+    // until then the note counts as dirty.
+    this.#bufferStale = true
+    this.#dirty = true
+    this.#emit()
+    this.#scheduleSave()
+  }
+
+  /**
+   * The body, pulled from the editor first when it is stale.
+   */
+  #body(): string {
+    this.#pullBuffer(false)
+    return this.#buffer
+  }
+
+  /**
+   * The whole note: the frontmatter and the body.
+   */
+  #content(): string {
+    return this.#header + this.#body()
+  }
+
+  /**
+   * Read the editor's Markdown into `#buffer` when the user edited it since
+   * the last read, and settle `#dirty` against the disk. With `reconcile`,
+   * read the editor even when no edit is known, so it reports pending native
+   * input first.
+   */
+  #pullBuffer(reconcile: boolean): void {
+    const editor = this.#editor
+    if (editor === null || (!reconcile && !this.#bufferStale)) {
+      return
+    }
+    // Pending native input arrives through `editorChanged` before this returns.
+    const markdown = editor.getMarkdown()
+    if (!this.#bufferStale) {
+      // A normalized but unchanged document is not an edit.
+      return
+    }
+    this.#bufferStale = false
     this.#buffer = markdown
     this.#dirty = this.#header + markdown !== this.#disk
     if (!this.#dirty) {
@@ -378,9 +430,6 @@ class NoteSessionImpl implements ManagedNoteSession {
       this.#dirty = false
     }
     this.#emit()
-    if (this.#dirty) {
-      this.#scheduleSave()
-    }
   }
 
   /**
@@ -395,14 +444,6 @@ class NoteSessionImpl implements ManagedNoteSession {
     } finally {
       this.#applyingContent = false
     }
-  }
-
-  /**
-   * Let the editor report native input it has not reported yet. The returned
-   * Markdown is discarded: a normalized but unchanged document is not an edit.
-   */
-  #reconcilePendingEditorInput(): void {
-    this.#editor?.getMarkdown()
   }
 
   /**
@@ -444,7 +485,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       ;({ content, hash } = await this.#read())
     } catch (cause) {
       if (isAppError(cause) && cause.kind === 'notFound') {
-        if (resetIfGone && !this.#dirty && !this.#missing && !this.#disposed) {
+        if (resetIfGone && !this.isDirty() && !this.#missing && !this.#disposed) {
           this.#adoptGone(cause)
           return
         }
@@ -464,7 +505,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       }
       return
     }
-    if (this.#dirty) {
+    if (this.isDirty()) {
       // The file exists now, so the save is a checked write against the base
       // the buffer was typed on, and the write merges it with this content.
       if (this.#missing) {
@@ -616,9 +657,9 @@ class NoteSessionImpl implements ManagedNoteSession {
       return false
     }
     this.#header = splitDoc(
-      upsertFrontmatter(this.#header + this.#buffer, frontmatterPatchToYaml(patch)),
+      upsertFrontmatter(this.#content(), frontmatterPatchToYaml(patch)),
     ).header
-    this.#dirty = this.#header + this.#buffer !== this.#disk
+    this.#dirty = this.#content() !== this.#disk
     this.#emit()
     if (this.#dirty) {
       this.#scheduleSave()
@@ -644,7 +685,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       if (this.#header === attemptedHeader) {
         this.#header = previousHeader
       }
-      this.#dirty = this.#header + this.#buffer !== this.#disk
+      this.#dirty = this.#content() !== this.#disk
       this.#emit()
       throw cause
     }
@@ -660,17 +701,17 @@ class NoteSessionImpl implements ManagedNoteSession {
     if (this.#disposed || this.#isProtected || this.#status !== 'ready') {
       return null
     }
-    this.#reconcilePendingEditorInput()
+    this.#pullBuffer(true)
     const previousHeader = this.#header
     const previousBuffer = this.#buffer
-    const source = this.#header + this.#buffer
+    const source = previousHeader + previousBuffer
     const edited = transform(source, source === this.#disk ? this.#diskHash : null)
     const doc = splitDoc(edited)
     this.#header = doc.header
     this.#buffer = doc.body
     this.#applyToEditor(doc.body) // an already open editor shows the edited line
     const applied = this.#buffer
-    this.#dirty = this.#header + this.#buffer !== this.#disk
+    this.#dirty = this.#content() !== this.#disk
     // A no-op edit (transform changed nothing) writes nothing, so a *prior*
     // surfaced save error must not be mistaken for this edit's failure.
     const shouldPersist = this.#dirty
@@ -681,11 +722,11 @@ class NoteSessionImpl implements ManagedNoteSession {
     if (shouldPersist && this.#error !== null) {
       const message = this.#error
       if (this.#header === doc.header) this.#header = previousHeader
-      if (this.#buffer === applied) {
+      if (this.#body() === applied) {
         this.#buffer = previousBuffer
         this.#applyToEditor(previousBuffer)
       }
-      this.#dirty = this.#header + this.#buffer !== this.#disk
+      this.#dirty = this.#content() !== this.#disk
       this.#error = null
       this.#emit()
       throw new Error(message)
@@ -719,7 +760,7 @@ class NoteSessionImpl implements ManagedNoteSession {
       return
     }
     this.#deleting = false
-    if (!this.#disposed && this.#dirty) {
+    if (!this.#disposed && this.isDirty()) {
       this.#scheduleSave()
     }
   }

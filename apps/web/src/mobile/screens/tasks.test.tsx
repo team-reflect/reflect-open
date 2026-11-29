@@ -39,8 +39,8 @@ const editorProbe = vi.hoisted(() => ({ focusCalls: 0 }))
 // The sheet hosts the real markdown editor (desktop's inline task-editor
 // surface), which is covered separately. This stand-in is a
 // textarea over the same NoteEditor contract: uncontrolled seed from
-// `initialContent`, `onChange` with the markdown, a **silent** `setMarkdown`
-// (no onChange echo, matching meowdown), plus probes for focus and wiki-link
+// `initialContent`, `onDocChange` on each edit, a **silent** `setMarkdown`
+// (no `onDocChange` echo, matching meowdown), plus probes for focus and wiki-link
 // clicks. Children (the Enter keymap) need the ProseKit context, so they are
 // not rendered.
 vi.mock('@/editor/note-editor.tsx', async () => {
@@ -48,12 +48,12 @@ vi.mock('@/editor/note-editor.tsx', async () => {
   return {
     NoteEditor: ({
       initialContent,
-      onChange,
+      onDocChange,
       onWikiLinkClick,
       handleRef,
     }: {
       initialContent: string
-      onChange?: (markdown: string) => void
+      onDocChange?: () => void
       onWikiLinkClick?: (options: { target: string; openInNewWindow: boolean }) => void
       handleRef?: (
         handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
@@ -96,7 +96,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
             ref={areaRef}
             aria-label="Task text"
             defaultValue={initialContent}
-            onChange={(event) => onChange?.(event.target.value)}
+            onChange={() => onDocChange?.()}
           />
           {onWikiLinkClick !== undefined ? (
             <button

@@ -25,7 +25,11 @@ export interface NoteSessionSnapshot {
    * auto-rewritten, so no content can be silently lost.
    */
   protected: boolean
-  /** True while the buffer has changes not yet written to disk. */
+  /**
+   * True while the buffer has changes not yet written to disk. An edit sets
+   * it; the next read of the content (the debounced save at the latest)
+   * clears it when the edit left the content as on disk.
+   */
   dirty: boolean
   /**
    * The document's `private: true` frontmatter flag, as the session holds it:
@@ -151,8 +155,12 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    * the note shows no editor (not `ready`, or `protected`).
    */
   editorSeed(): string | null
-  /** Every editor document change enters the pipeline here. */
-  editorChanged(markdown: string): void
+  /**
+   * Every document change of `editor` enters the pipeline here. The session
+   * reads the Markdown from `editor` when it needs it; an editor that is not
+   * the attached one becomes the attached one.
+   */
+  editorChanged(editor: NoteSessionEditor): void
   /**
    * Attach the editor that shows this session; returns the detach. One editor
    * at a time: a second attach replaces the first. The detach reconciles the

@@ -50,15 +50,17 @@ and your test belongs there too.
 `NoteEditor` is **uncontrolled**: `initialContent` is read once, from
 `session.editorSeed()` when the editor mounts, and showing
 different content goes through the imperative `NoteEditorHandle` (or a remount
-via `key`), never a prop change. Edits flow out through `onEditorChange`; the
-session pushes content back in through `applyContent` and recognizes the
-editor's synchronous re-entrant change event so a programmatic reload is never
-mistaken for a user edit.
+via `key`), never a prop change. The editor reports each edit through
+`onDocChange` with no payload; the session reads the Markdown from the editor's
+handle (`getMarkdown`) when it saves or is asked for its content. The session
+pushes content back in through `setMarkdown`, which reports no change; if an
+editor does report one during that call, the session reads it without marking
+the note dirty.
 
 ## The save loop
 
 ```text
-keystroke → session.editorChanged() → debounce (800ms) → atomic write
+keystroke → session.editorChanged() → debounce (800ms) → read the editor's Markdown → atomic write
   → file watcher event / local-write echo → core reindex
   → the same event returns to the session → recognized as our echo → ignored
 ```
