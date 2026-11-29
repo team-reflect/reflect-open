@@ -40,7 +40,7 @@ pub(super) async fn fetch(
     progress(have);
     if have < download.size {
         // No total timeout: a slow connection may take many minutes for a large file.
-        let client = reqwest::Client::builder()
+        let client = reflect_utils::http::client_builder()
             .connect_timeout(Duration::from_secs(30))
             .read_timeout(Duration::from_secs(60))
             .build()

@@ -4,7 +4,7 @@ use crate::Core;
 use crate::web_fetch::{USER_AGENT, classify_fetch_status};
 use reflect_graph_io::x_archive_store::valid_id;
 use reflect_types::{AppError, AppResult};
-use reqwest::StatusCode;
+use reqwest::{StatusCode, Url};
 use serde_json::Value;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -110,7 +110,7 @@ fn client() -> AppResult<reqwest::Client> {
     static CLIENT: OnceLock<AppResult<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
+            reflect_utils::http::client_builder()
                 .timeout(TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
                 // The endpoint answers 400 to a request without a user agent.
@@ -136,14 +136,14 @@ impl Core {
             return Err(AppError::parse("invalid-post-id"));
         }
         let token = token(&post_id)?;
+        let mut url = Url::parse(ENDPOINT).map_err(|error| AppError::parse(error.to_string()))?;
+        url.query_pairs_mut()
+            .append_pair("id", &post_id)
+            .append_pair("lang", "en")
+            .append_pair("features", FEATURES)
+            .append_pair("token", &token);
         let mut response = client()?
-            .get(ENDPOINT)
-            .query(&[
-                ("id", post_id.as_str()),
-                ("lang", "en"),
-                ("features", FEATURES),
-                ("token", token.as_str()),
-            ])
+            .get(url)
             .header("Accept", "application/json")
             .send()
             .await?;

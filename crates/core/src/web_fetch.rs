@@ -245,7 +245,7 @@ fn client_for(scope: NetworkScope) -> AppResult<&'static Client> {
         return Ok(client);
     }
 
-    let mut builder = Client::builder()
+    let mut builder = reflect_utils::http::client_builder()
         .redirect(redirect::Policy::none())
         .user_agent(USER_AGENT);
     if matches!(scope, NetworkScope::PublicHttp) {

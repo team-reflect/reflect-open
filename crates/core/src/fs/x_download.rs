@@ -44,7 +44,7 @@ fn client() -> Result<reqwest::Client> {
     static CLIENT: OnceLock<Result<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
+            reflect_utils::http::client_builder()
                 .timeout(Duration::from_secs(180))
                 .redirect(reqwest::redirect::Policy::custom(|attempt| {
                     if attempt.previous().len() >= 5 || !allowed(attempt.url()) {

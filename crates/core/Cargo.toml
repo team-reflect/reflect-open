@@ -25,7 +25,7 @@ reflect-graph-io = { workspace = true }
 reflect-index = { workspace = true, features = ["native"] }
 reflect-index-schema = { workspace = true }
 reflect-types = { workspace = true, features = ["reqwest"] }
-reflect-utils = { workspace = true }
+reflect-utils = { workspace = true, features = ["http"] }
 reqwest = { workspace = true }
 image = { workspace = true, features = ["gif", "ico", "jpeg", "png", "webp"] }
 serde = { workspace = true }
