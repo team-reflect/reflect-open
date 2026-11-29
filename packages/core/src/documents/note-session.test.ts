@@ -307,7 +307,10 @@ describe('createNoteSession', () => {
     await session.commitSourceEdit((source) => source.replace('[ ]', '[x]'))
     const returning: string[] = []
     session.attachEditor(
-      { getMarkdown: () => '- [ ] task\n', setMarkdown: (markdown) => returning.push(markdown) },
+      {
+        getMarkdown: () => '- [ ] task\n',
+        setMarkdown: (markdown) => void returning.push(markdown),
+      },
       revision,
     )
 

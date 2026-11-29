@@ -82,12 +82,12 @@ async function renderPane(options: RenderPaneOptions) {
   })
   prepare?.(core)
   let setPath: (path: string) => void = noop
-  let setHidden: (hidden: boolean) => void = noop
+  let setPaneHidden: (hidden: boolean) => void = noop
   function Pane(): ReactElement {
     const [panePath, setPanePath] = useState(path)
-    const [hidden, setPaneHidden] = useState(false)
+    const [hidden, setHidden] = useState(false)
     setPath = setPanePath
-    setHidden = setPaneHidden
+    setPaneHidden = setHidden
     return (
       <Activity mode={hidden ? 'hidden' : 'visible'}>
         <NotePane path={panePath} autoFocus={autoFocus} />
@@ -117,7 +117,7 @@ async function renderPane(options: RenderPaneOptions) {
    * Hide the pane as a tab switch does, or show it again.
    */
   const hide = async (hidden: boolean): Promise<void> => {
-    await act(() => setHidden(hidden))
+    await act(() => setPaneHidden(hidden))
   }
   return { core, noteFile, clock, switchTo, hide }
 }
