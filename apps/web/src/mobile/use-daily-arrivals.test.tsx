@@ -1,7 +1,10 @@
 import { act } from '@/test-utils/act.ts'
-import { cleanup, renderHook } from 'vitest-browser-react'
+import { useLayoutEffect, type ReactElement } from 'react'
+import { cleanup } from 'vitest-browser-react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { useDailyArrivals, type DailyArrivalsOptions } from './use-daily-arrivals.ts'
+import { ScreenProvider, useScreenEntry } from '@/routing/router.tsx'
+import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { useDailyArrivals, type DailyArrivals } from './use-daily-arrivals.ts'
 
 /**
  * The daily surface's arrival bookkeeping (extracted from MobileDaily). The
@@ -11,10 +14,62 @@ import { useDailyArrivals, type DailyArrivalsOptions } from './use-daily-arrival
  * first commits, the from-another-tab bug) must still be honored.
  */
 
-async function mountArrivals(initial: DailyArrivalsOptions) {
-  return await renderHook((props: DailyArrivalsOptions = initial) => useDailyArrivals(props), {
-    initialProps: initial,
+interface ArrivalProps {
+  arrivalSeq: number
+  arrivalFocusEditor: boolean
+  /**
+   * Defaults to true: an arrival that asks for its target.
+   */
+  arrivalReanchor?: boolean
+  date: string
+}
+
+interface HarnessProps {
+  props: ArrivalProps
+  onArrivals: (arrivals: DailyArrivals) => void
+}
+
+function Harness({ props, onArrivals }: HarnessProps): ReactElement {
+  const entry = useScreenEntry()
+  const { date, arrivalReanchor = true, ...arrival } = props
+  return (
+    <ScreenProvider entry={{ ...entry, ...arrival, arrivalReanchor }} focused>
+      <Probe date={date} onArrivals={onArrivals} />
+    </ScreenProvider>
+  )
+}
+
+function Probe({
+  date,
+  onArrivals,
+}: Pick<ArrivalProps, 'date'> & Omit<HarnessProps, 'props'>): null {
+  const arrivals = useDailyArrivals(date)
+  useLayoutEffect(() => {
+    onArrivals(arrivals)
   })
+  return null
+}
+
+async function mountArrivals(initial: ArrivalProps) {
+  let latest: DailyArrivals | null = null
+  const onArrivals = (arrivals: DailyArrivals): void => {
+    latest = arrivals
+  }
+  const result = {
+    get current(): DailyArrivals {
+      if (latest === null) {
+        throw new Error('useDailyArrivals has not rendered')
+      }
+      return latest
+    },
+  }
+  const view = await renderInApp(<Harness props={initial} onArrivals={onArrivals} />)
+  return {
+    result,
+    rerender: (props: ArrivalProps) => {
+      return view.rerender(<Harness props={props} onArrivals={onArrivals} />)
+    },
+  }
 }
 
 afterEach(async () => {
