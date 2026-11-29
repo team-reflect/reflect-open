@@ -298,7 +298,7 @@ export function useIsFocused(): boolean {
 /**
  * The intents of one arrival at a screen's history entry.
  */
-export interface Arrival {
+interface Arrival {
   focusEditor: boolean
   reanchor: boolean
 }
