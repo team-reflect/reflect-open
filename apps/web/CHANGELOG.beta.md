@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.21.0-beta.9](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.8...v0.21.0-beta.9) (2026-11-29)
+
+
+### Features
+
+* **mobile:** keep tab roots mounted across tab switches ([#2415](https://github.com/team-reflect/reflect-open/issues/2415)) ([92ab269](https://github.com/team-reflect/reflect-open/commit/92ab2693b14c5e7d5f1f1d051112bb212eeaee64))
+* **mobile:** make the web chrome follow the iOS shell ([#2419](https://github.com/team-reflect/reflect-open/issues/2419)) ([bc57ecc](https://github.com/team-reflect/reflect-open/commit/bc57ecca4e7d8414f4461e0af5e6cf748b6370ae))
+
+
+### Bug Fixes
+
+* **desktop:** run `reveal_main_window` off the main thread ([#2417](https://github.com/team-reflect/reflect-open/issues/2417)) ([fe32f95](https://github.com/team-reflect/reflect-open/commit/fe32f950d044480c4ea13e4c1e6da4554f67be5f))
+* keep closing sheets and loading lists stable ([#2420](https://github.com/team-reflect/reflect-open/issues/2420)) ([8b3aa71](https://github.com/team-reflect/reflect-open/commit/8b3aa71197457cd14caef2f1a5f30b828ec80292))
+* **mobile:** small web chrome fixes ([#2421](https://github.com/team-reflect/reflect-open/issues/2421)) ([889ff0c](https://github.com/team-reflect/reflect-open/commit/889ff0ce947b27a55c05b17e838d2bcb090ed3e6))
+
 ## [0.21.0-beta.8](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.7...v0.21.0-beta.8) (2026-11-29)
 
 
