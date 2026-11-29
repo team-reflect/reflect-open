@@ -66,20 +66,20 @@ export interface NavigateOptions {
 }
 
 /**
-
- * An immutable snapshot of the history position; replaced on every change.
-
+ * An immutable snapshot of one history entry: what the screen that shows the
+ * entry needs to know about it.
  */
-export interface NavigationState {
+export interface NavigationEntry {
   readonly route: Route
   /**
-   * Stable identity of the current history entry (changes on back/forward).
+   * Stable identity of the history entry.
    */
   readonly entryId: number
   /**
-   * Increments on every `navigate` call — including a no-op re-navigation to
-   * the current route — so views can re-anchor on explicit intent (e.g. ⌘D
-   * while already on today re-scrolls the stream to today).
+   * The number of the latest `navigate` that landed on this entry — including
+   * a no-op re-navigation to its route — so views can re-anchor on explicit
+   * intent (e.g. ⌘D while already on today re-scrolls the stream to today).
+   * Every arrival takes a new number, so no two entries share one.
    */
   readonly arrivalSeq: number
   /**
@@ -93,7 +93,24 @@ export interface NavigationState {
    * moves clear it, so it can never leak onto a later, unrelated arrival.
    */
   readonly arrivalFocusEditor: boolean
+  /**
+   * True when the latest arrival asked the view to go to its target. False
+   * for a section return, where the view stays where the user left it, and
+   * after a history move.
+   */
+  readonly arrivalReanchor: boolean
   readonly canBack: boolean
+  /**
+   * The section of the history entry, fixed when the entry was pushed.
+   */
+  readonly section: Section
+}
+
+/**
+ * An immutable snapshot of the history position: the current entry and the
+ * state around it. Replaced on every change.
+ */
+export interface NavigationState extends NavigationEntry {
   readonly canForward: boolean
   /**
    * The route `back()` would land on — the entry just below the current one —
@@ -102,9 +119,9 @@ export interface NavigationState {
    */
   readonly backRoute: Route | null
   /**
-   * The section of the current history entry, fixed when the entry was pushed.
+   * The entry `back()` would land on, or `null` at the bottom of the stack.
    */
-  readonly section: Section
+  readonly back: NavigationEntry | null
 }
 
 /**
@@ -476,17 +493,26 @@ class NavigationServiceImpl implements NavigationService {
     return route.kind === 'chat' ? this.#chatSection : rootSectionForRoute(route)
   }
 
-  #snapshot(): NavigationState {
-    const entry = this.#stack[this.#index]!
+  #snapshotEntry(index: number): NavigationEntry {
+    const entry = this.#stack[index]!
     return {
       route: entry.route,
       entryId: entry.id,
       arrivalSeq: entry.arrivalSeq,
       arrivalFocusEditor: entry.focusEditor,
-      canBack: this.#index > 0,
-      canForward: this.#index < this.#stack.length - 1,
-      backRoute: this.#index > 0 ? this.#stack[this.#index - 1]!.route : null,
+      arrivalReanchor: entry.reanchor,
+      canBack: index > 0,
       section: entry.section,
+    }
+  }
+
+  #snapshot(): NavigationState {
+    const back = this.#index > 0 ? this.#snapshotEntry(this.#index - 1) : null
+    return {
+      ...this.#snapshotEntry(this.#index),
+      canForward: this.#index < this.#stack.length - 1,
+      backRoute: back?.route ?? null,
+      back,
     }
   }
 
