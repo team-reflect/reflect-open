@@ -102,9 +102,7 @@ export function RouterProvider({
 
   return (
     <RouterActionsProvider navigation={navigation}>
-      <RouterStateProvider navigation={navigation}>
-        <CurrentScreenProvider>{children}</CurrentScreenProvider>
-      </RouterStateProvider>
+      <RouterStateProvider navigation={navigation}>{children}</RouterStateProvider>
     </RouterActionsProvider>
   )
 }
@@ -158,7 +156,10 @@ function RouterActionsProvider({ navigation, children }: NavigationProviderProps
 }
 
 /**
- * Provides the service's state as rendered by React.
+ * Provides the service's state as rendered by React, and makes the current
+ * history entry the screen of everything below, for a shell that shows one
+ * screen at a time. A shell that keeps several screens mounted wraps each one
+ * in its own {@link ScreenProvider}.
  */
 function RouterStateProvider({ navigation, children }: NavigationProviderProps): ReactElement {
   const { noteMove, noteRows } = useCoreServices()
@@ -189,20 +190,12 @@ function RouterStateProvider({ navigation, children }: NavigationProviderProps):
     })
   }, [navigation, noteRows])
 
-  return <RouterStateContext value={state}>{children}</RouterStateContext>
-}
-
-/**
- * Makes the current history entry the screen of everything below, for a shell
- * that shows one screen at a time. A shell that keeps several screens mounted
- * wraps each one in its own {@link ScreenProvider}.
- */
-function CurrentScreenProvider({ children }: { children: ReactNode }): ReactElement {
-  const entry = useRouterState()
   return (
-    <ScreenProvider entry={entry} focused>
-      {children}
-    </ScreenProvider>
+    <RouterStateContext value={state}>
+      <ScreenProvider entry={state} focused>
+        {children}
+      </ScreenProvider>
+    </RouterStateContext>
   )
 }
 
