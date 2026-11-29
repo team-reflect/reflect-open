@@ -40,7 +40,9 @@ type RouterState = NavigationState
  * The scroll callbacks of a screen, bound to the history entry it shows.
  */
 interface ScreenScroll {
-  /** Record the view's scroll position on the history entry it renders. */
+  /**
+   * Record the view's scroll position on the history entry it renders.
+   */
   saveScrollState: (position: ScrollPosition) => void
   /**
    * Discard the current view's saved scroll positions — the active history
