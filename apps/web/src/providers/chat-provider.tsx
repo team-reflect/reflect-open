@@ -7,7 +7,7 @@ import type {
   ChatTurn,
 } from '@reflect/core'
 import { useSelector } from '@/lib/use-store.ts'
-import { useRouterActions, useRouterState } from '@/routing/router.tsx'
+import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 import { useMaybeGraphServices } from '@/services/services-provider.tsx'
 
 /**
@@ -173,7 +173,7 @@ export function useActiveConversationId(): string {
  */
 export function useSyncChatRoute(): void {
   const session = useChat()
-  const { route, entryId } = useRouterState()
+  const { route, entryId } = useScreenEntry()
   const { navigate } = useRouterActions()
   const activeId = useActiveConversationId()
   const routeId = route.kind === 'chat' ? route.conversationId : undefined
