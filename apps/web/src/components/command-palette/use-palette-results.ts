@@ -119,8 +119,8 @@ export function usePaletteResults(open: boolean, query: string): PaletteResults 
   const searchFailed = suggestionsError || hitsError
 
   const sections = useMemo(() => {
-    // The commands list only the handled ones, and the handlers change with
-    // the screen.
+    // Closed, nothing is listed. Open, the commands list only the handled
+    // ones, and the handlers change with the screen.
     if (!open) {
       return CLOSED_SECTIONS
     }
