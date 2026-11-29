@@ -51,7 +51,9 @@ interface ScreenScroll {
    * or a Daily section return alike).
    */
   clearScrollState: () => void
-  /** The rendered entry's recorded position (present when revisited), or `null`. */
+  /**
+   * The rendered entry's recorded position (present when revisited), or `null`.
+   */
   savedScroll: () => ScrollPosition | null
 }
 
