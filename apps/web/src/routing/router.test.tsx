@@ -8,7 +8,7 @@ import {
 } from '@reflect/core/testing'
 import { renderHookInApp, renderInApp } from '@/test-utils/render-in-app.tsx'
 import type { Route } from '@reflect/app'
-import { RouterFreeze, useRouterActions, useRouterHandlers, useRouterState } from './router.tsx'
+import { RouterFreeze, useRouterActions, useScreenScroll, useRouterState } from './router.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -22,7 +22,7 @@ function routerHook(
   return renderHookInApp(
     () => ({
       state: useRouterState(),
-      handlers: useRouterHandlers(),
+      handlers: useScreenScroll(),
       actions: useRouterActions(),
     }),
     {
@@ -138,11 +138,11 @@ describe('router', () => {
       suspended = true
       return then(...args)
     }
-    let committed: ReturnType<typeof useRouterHandlers> | null = null
+    let committed: ReturnType<typeof useScreenScroll> | null = null
     let actions: ReturnType<typeof useRouterActions> | null = null
     function Screen(): ReactElement {
       const state = useRouterState()
-      const handlers = useRouterHandlers()
+      const handlers = useScreenScroll()
       const routerActions = useRouterActions()
       useEffect(() => {
         committed = handlers

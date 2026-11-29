@@ -22,7 +22,7 @@ import {
   type TaskListRow,
 } from '@/lib/tasks/task-list-items.ts'
 import { cn } from '@/lib/utils.ts'
-import { useRouterHandlers, useRouterState } from '@/routing/router.tsx'
+import { useScreenScroll, useRouterState } from '@/routing/router.tsx'
 
 /**
  * Height (px) of a group header.
@@ -170,7 +170,7 @@ function useScrollMemory(
   ready: boolean,
 ): (offset: number) => void {
   const { arrivalSeq, entryId } = useRouterState()
-  const { saveScrollState, savedScroll } = useRouterHandlers()
+  const { saveScrollState, savedScroll } = useScreenScroll()
 
   const restore = useEffectEvent(() => {
     const virtualizer = virtualizerRef.current

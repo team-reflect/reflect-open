@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type {
   NavigateOptions,
+  NavigationEntry,
   NavigationService,
   NavigationState,
   Route,
@@ -34,10 +35,10 @@ export type RouterNavigate = (route: Route, options?: NavigateOptions) => void
 type RouterState = NavigationState
 
 /**
- * The scroll callbacks, bound to the history entry the subtree renders.
+ * The scroll callbacks of a screen, bound to the history entry it shows.
  */
-interface RouterHandlers {
-  /** Record the active view's scroll position on the history entry it renders. */
+interface ScreenScroll {
+  /** Record the view's scroll position on the history entry it renders. */
   saveScrollState: (position: ScrollPosition) => void
   /**
    * Discard the current view's saved scroll positions — the active history
@@ -61,7 +62,9 @@ interface RouterActions {
 }
 
 const RouterStateContext = createContext<RouterState | null>(null)
-const RouterHandlersContext = createContext<RouterHandlers | null>(null)
+const ScreenEntryContext = createContext<NavigationEntry | null>(null)
+const ScreenScrollContext = createContext<ScreenScroll | null>(null)
+const ScreenFocusedContext = createContext(true)
 const RouterActionsContext = createContext<RouterActions | null>(null)
 
 interface RouterProviderProps {
@@ -96,7 +99,7 @@ export function RouterProvider({
   return (
     <RouterActionsProvider navigation={navigation}>
       <RouterStateProvider navigation={navigation}>
-        <RouterHandlersProvider navigation={navigation}>{children}</RouterHandlersProvider>
+        <CurrentScreenProvider>{children}</CurrentScreenProvider>
       </RouterStateProvider>
     </RouterActionsProvider>
   )
@@ -186,14 +189,42 @@ function RouterStateProvider({ navigation, children }: NavigationProviderProps):
 }
 
 /**
- * Provides the scroll callbacks for the entry in the router state above it.
+ * Makes the current history entry the screen of everything below, for a shell
+ * that shows one screen at a time. A shell that keeps several screens mounted
+ * wraps each one in its own {@link ScreenProvider}.
  */
-function RouterHandlersProvider({ navigation, children }: NavigationProviderProps): ReactElement {
+function CurrentScreenProvider({ children }: { children: ReactNode }): ReactElement {
+  const entry = useRouterState()
+  return (
+    <ScreenProvider entry={entry} focused>
+      {children}
+    </ScreenProvider>
+  )
+}
+
+interface ScreenProviderProps {
+  /**
+   * The history entry the screen shows.
+   */
+  entry: NavigationEntry
+  /**
+   * Whether the screen is the one on top.
+   */
+  focused: boolean
+  children: ReactNode
+}
+
+/**
+ * Gives one mounted screen its own history entry: the entry's state, scroll
+ * callbacks bound to the entry, and whether the screen is on top.
+ */
+export function ScreenProvider({ entry, focused, children }: ScreenProviderProps): ReactElement {
+  const { navigation } = useAppServices()
   // The scroll callbacks are bound to the entry this render shows. The
   // service's current entry runs ahead of the screen while a transition is
   // pending, and a render that suspends never commits, so neither can tell
   // which entry the views on screen belong to.
-  const { entryId, route } = useRouterState()
+  const { entryId, route } = entry
   const position = useMemo(() => ({ entryId, route }), [entryId, route])
   const saveScrollState = useCallback(
     (scroll: ScrollPosition) => {
@@ -208,11 +239,17 @@ function RouterHandlersProvider({ navigation, children }: NavigationProviderProp
     return navigation.savedScroll(position)
   }, [navigation, position])
 
-  const routerHandlers = useMemo<RouterHandlers>(() => {
+  const scroll = useMemo<ScreenScroll>(() => {
     return { saveScrollState, clearScrollState, savedScroll }
   }, [saveScrollState, clearScrollState, savedScroll])
 
-  return <RouterHandlersContext value={routerHandlers}>{children}</RouterHandlersContext>
+  return (
+    <ScreenEntryContext value={entry}>
+      <ScreenScrollContext value={scroll}>
+        <ScreenFocusedContext value={focused}>{children}</ScreenFocusedContext>
+      </ScreenScrollContext>
+    </ScreenEntryContext>
+  )
 }
 
 /** Access the current route state. Use within a RouterProvider. */
@@ -225,15 +262,33 @@ export function useRouterState(): RouterState {
 }
 
 /**
- * Access the scroll callbacks for the history entry on screen. Use within a
- * RouterProvider.
+ * The history entry this screen shows. Use within a RouterProvider.
  */
-export function useRouterHandlers(): RouterHandlers {
-  const context = use(RouterHandlersContext)
+export function useScreenEntry(): NavigationEntry {
+  const context = use(ScreenEntryContext)
   if (!context) {
-    throw new Error('useRouterHandlers must be used within a RouterProvider')
+    throw new Error('useScreenEntry must be used within a RouterProvider')
   }
   return context
+}
+
+/**
+ * The scroll callbacks for the history entry this screen shows. Use within a
+ * RouterProvider.
+ */
+export function useScreenScroll(): ScreenScroll {
+  const context = use(ScreenScrollContext)
+  if (!context) {
+    throw new Error('useScreenScroll must be used within a RouterProvider')
+  }
+  return context
+}
+
+/**
+ * Whether this screen is the one on top.
+ */
+export function useIsFocused(): boolean {
+  return use(ScreenFocusedContext)
 }
 
 /**
@@ -261,29 +316,25 @@ interface RouterFreezeProps {
  * every navigation: a note push bumps `arrivalSeq`, which the daily surface
  * reads as a re-arrival and re-anchors its scroll while nobody is looking.
  * Frozen subtrees resume the live state the moment they surface again. The
- * scroll handlers are pinned with the state, so they keep pointing at the
- * entry the subtree shows. The navigation callbacks are not frozen: they are
- * stable for the provider's lifetime.
+ * pinned state is also the subtree's screen entry, so its scroll callbacks
+ * keep pointing at the entry the subtree shows. The navigation callbacks are
+ * not frozen: they are stable for the provider's lifetime.
  */
 export function RouterFreeze({ frozen, children }: RouterFreezeProps): ReactElement {
   const liveState = useRouterState()
-  const liveHandlers = useRouterHandlers()
 
-  // The capture tracks the live values only while unfrozen
+  // The capture tracks the live value only while unfrozen
   const [capturedState, setCapturedState] = useState(liveState)
-  const [capturedHandlers, setCapturedHandlers] = useState(liveHandlers)
   if (!frozen && capturedState !== liveState) {
     setCapturedState(liveState)
   }
-  if (!frozen && capturedHandlers !== liveHandlers) {
-    setCapturedHandlers(liveHandlers)
-  }
+  const state = frozen ? capturedState : liveState
 
   return (
-    <RouterStateContext value={frozen ? capturedState : liveState}>
-      <RouterHandlersContext value={frozen ? capturedHandlers : liveHandlers}>
+    <RouterStateContext value={state}>
+      <ScreenProvider entry={state} focused={!frozen}>
         {children}
-      </RouterHandlersContext>
+      </ScreenProvider>
     </RouterStateContext>
   )
 }

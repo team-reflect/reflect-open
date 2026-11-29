@@ -36,7 +36,7 @@ import { ShortcutsProvider, useShortcuts } from '@/providers/shortcuts-provider.
 import { SidebarProvider, useSidebar } from '@/providers/sidebar-provider.tsx'
 import { MOD_KEY, NON_MOD_KEY } from '@/test-utils/mod-key.ts'
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
-import { useRouterActions, useRouterHandlers, useRouterState } from '@/routing/router.tsx'
+import { useRouterActions, useScreenScroll, useRouterState } from '@/routing/router.tsx'
 import { useWorkspaceCommands } from './use-workspace-commands.ts'
 import { noop, returnFalse } from '@ocavue/utils'
 
@@ -120,7 +120,7 @@ async function shortcutsHook() {
       return {
         setFocusedDailyDate: useSetFocusedDailyDate(),
         routerState: useRouterState(),
-        routerHandlers: useRouterHandlers(),
+        routerHandlers: useScreenScroll(),
         routerActions: useRouterActions(),
         palette: usePalette(),
         noteFind: useNoteFind(),

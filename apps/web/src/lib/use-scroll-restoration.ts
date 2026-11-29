@@ -1,5 +1,5 @@
 import { useEffect, type RefObject, type UIEvent } from 'react'
-import { useRouterState, useRouterHandlers } from '@/routing/router.tsx'
+import { useRouterState, useScreenScroll } from '@/routing/router.tsx'
 
 /**
  * Per-entry scroll memory for a route that owns its own scroll container — the
@@ -18,7 +18,7 @@ export function useScrollRestoration(
   ready: boolean,
 ): { onScroll: (event: UIEvent<HTMLElement>) => void } {
   const { arrivalSeq, entryId } = useRouterState()
-  const { saveScrollState, savedScroll } = useRouterHandlers()
+  const { saveScrollState, savedScroll } = useScreenScroll()
   useEffect(() => {
     const element = elementRef.current
     if (!element) return
