@@ -543,10 +543,9 @@ html:root {
   mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
 }
 
-/* Loading placeholders hold their space silently, fading in only when a wait
-   is genuinely slow. Most loads resolve in milliseconds, and a loading hint
-   flashing on every launch or daily-stream row reads as flicker. Opacity
-   only, so a placeholder keeps its layout size either way. */
+/* Loading placeholders hold their space silently and fade in only for a slow
+   wait, so fast loads show no flicker. Opacity only, so a placeholder keeps
+   its layout size either way. */
 .reflect-loading {
   opacity: 0;
   animation: reflect-loading-reveal var(--duration-slow, 300ms) var(--ease-standard, ease) 400ms

@@ -205,6 +205,7 @@ export function MobileAllNotes({
           with no bridge/graph it never will, and the empty state is honest. */}
       {enabled && hits === undefined ? (
         <div
+          role="status"
           className="reflect-loading flex flex-1 items-center justify-center px-safe"
           aria-label="Loading notes"
         >

@@ -99,19 +99,16 @@ class GraphBootServiceImpl implements GraphBootService {
       // where the user left off, or park on the chooser. The window stays
       // hidden until then, so a fast launch shows no loading screen.
       void (async () => {
-        try {
-          const list = await graphSession.loadRecents({ surfaceErrors: true })
-          if (!active) {
-            return
-          }
-          if (list.length > 0) {
-            await this.openRecent(list[0]!.root)
-          } else {
-            graphSession.park(graphSession.get().error)
-          }
-        } finally {
-          await window.revealMainWindow()
+        const list = await graphSession.loadRecents({ surfaceErrors: true })
+        if (!active) {
+          return
         }
+        if (list.length > 0) {
+          await this.openRecent(list[0]!.root)
+        } else {
+          graphSession.park(graphSession.get().error)
+        }
+        void window.revealMainWindow()
       })()
     } else if (!this.#isMobile()) {
       // A secondary note window ADOPTS the main window's open session, never

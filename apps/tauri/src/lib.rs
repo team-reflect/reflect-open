@@ -190,7 +190,7 @@ pub fn run() {
     //
     // The main window is `create: false` in the config and built here, so it
     // can carry a new-window handler. It starts hidden (`visible: false`) and
-    // is revealed once its first screen is ready (see the page-load hook below).
+    // is revealed once its first screen is ready.
     let builder = builder.setup(|app| {
         logging::init(app.handle());
         let host = Arc::new(host::TauriHost::new(app.handle().clone()));
@@ -223,8 +223,6 @@ pub fn run() {
     // which avoids a visible jump. Visibility is
     // deliberately not persistent: shutdown and updater relaunches can observe
     // a transiently hidden window, which must not suppress every later launch.
-    // The frontend reveals it once its first screen is ready (see the
-    // page-load hook below).
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -253,7 +251,7 @@ pub fn run() {
         }
         let app = webview.app_handle();
         app.state::<windows::MainWindowReveal>()
-            .arm_fallback(app, windows::FIRST_SCREEN_DELAY);
+            .arm_fallback(app, windows::FIRST_SCREEN_FALLBACK_DELAY);
     });
 
     builder

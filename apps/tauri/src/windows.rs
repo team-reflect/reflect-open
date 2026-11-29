@@ -117,20 +117,19 @@ fn apply_theme_background<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     }
 }
 
-/// How long a window waits for its webview's first `PageLoadEvent::Finished`
-/// before revealing itself anyway.
+/// How long a window waits for its first reveal before revealing itself anyway.
 pub(crate) const REVEAL_FALLBACK_DELAY: Duration = Duration::from_secs(5);
 
 /// How long the main window waits, after its page loads, for the frontend to
 /// report its first screen before revealing itself anyway.
-pub(crate) const FIRST_SCREEN_DELAY: Duration = Duration::from_secs(1);
+pub(crate) const FIRST_SCREEN_FALLBACK_DELAY: Duration = Duration::from_secs(1);
 
 /// The one-time reveal of the main window at launch.
 ///
 /// The window stays hidden until the frontend reports its first screen (the
 /// open graph or the graph chooser) through [`reveal_main_window`], so a fast
 /// launch never shows a loading screen. Two fallbacks reveal it anyway:
-/// [`FIRST_SCREEN_DELAY`] after the page loads, for a slow graph open, and
+/// [`FIRST_SCREEN_FALLBACK_DELAY`] after the page loads, for a slow graph open, and
 /// [`REVEAL_FALLBACK_DELAY`] after `RunEvent::Ready`, for a page that never
 /// loads.
 #[derive(Default)]
@@ -171,20 +170,19 @@ pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>
     reveal.reveal(&app);
 }
 
-/// Reveal a window even if its webview's first `PageLoadEvent::Finished` never
-/// arrives.
+/// Reveal a window even if its regular reveal never arrives.
 ///
-/// Windows build hidden and reveal from that event, which trades the startup
-/// flash for a dependency on the load completing. Without this fallback a
-/// webview that never finishes loading strands its window hidden forever: the
+/// Windows build hidden and reveal once their content is ready, which trades
+/// the startup flash for a dependency on that moment arriving. Without this
+/// fallback a webview that never gets there strands its window hidden forever: the
 /// main window makes the launch look like it silently did nothing (macOS can
 /// recover through a Dock click, but Windows and Linux have no equivalent for
 /// a window with no taskbar entry), and a note window is worse still — the
 /// registry keeps its entry, so every later open of that target focuses a
 /// window nobody can see.
 ///
-/// `gate` is the same `Once` the page-load hook holds, so whichever path
-/// arrives first wins and the other becomes a no-op. Tauri window handles
+/// `gate` is the window's reveal `Once`, so whichever path arrives first wins
+/// and the others become no-ops. Tauri window handles
 /// proxy to the event loop, making the reveal safe from this thread; once the
 /// app has shut down the calls simply fail and are logged.
 pub(crate) fn arm_reveal_fallback<F>(gate: &Arc<Once>, label: &str, delay: Duration, reveal: F)
@@ -196,7 +194,7 @@ where
     std::thread::spawn(move || {
         std::thread::sleep(delay);
         gate.call_once(|| {
-            tracing::warn!(label = %label, "page load never finished; revealing window anyway");
+            tracing::warn!(label = %label, "window not revealed in time; revealing it anyway");
             reveal();
         });
     });

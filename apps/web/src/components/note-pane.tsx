@@ -105,11 +105,7 @@ export function NotePaneComponent({
   const xPostsReady = useXPostPreload(editorContent)
 
   if (snapshot.status === 'loading' || (editorContent !== null && !xPostsReady)) {
-    return (
-      <Loading className={cn('px-1 py-2', gutterClassName, editorClassName, className)}>
-        Loading note…
-      </Loading>
-    )
+    return <Loading className={cn('px-1 py-2', gutterClassName, editorClassName, className)} />
   }
 
   if (snapshot.status === 'error') {

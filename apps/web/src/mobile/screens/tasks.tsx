@@ -209,6 +209,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
         // archived flipping on, the open groups keep showing while the
         // completed history loads (desktop likewise gates only the message).
         <div
+          role="status"
           className="reflect-loading flex flex-1 items-center justify-center px-safe"
           aria-label="Loading tasks"
         >
