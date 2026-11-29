@@ -25,8 +25,8 @@ const BAR_ROW_HEIGHT = 80
 
 /**
  * The side and size by which the tab bar of each form grows the safe area,
- * as the iOS shell adds its native bars to it (`--web-chrome-inset-*`,
- * `styles/index.css`).
+ * as the iOS shell adds its native bars to it (`data-web-chrome` and
+ * `--web-chrome-inset-*`, `styles/index.css`).
  */
 const CHROME_INSET: Record<MobileForm, readonly ['top' | 'right' | 'bottom', number]> = {
   bar: ['bottom', BAR_ROW_HEIGHT],
@@ -141,11 +141,14 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
     if (!tabBar) {
       return
     }
+    const root = document.documentElement
     const [side, px] = CHROME_INSET[form]
     const name = `--web-chrome-inset-${side}`
-    document.documentElement.style.setProperty(name, `${px}px`)
+    root.dataset.webChrome = ''
+    root.style.setProperty(name, `${px}px`)
     return () => {
-      document.documentElement.style.removeProperty(name)
+      delete root.dataset.webChrome
+      root.style.removeProperty(name)
     }
   }, [form, tabBar])
 

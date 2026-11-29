@@ -22,6 +22,7 @@ describe('safe-area utilities', () => {
     ]) {
       root.style.removeProperty(name)
     }
+    delete root.dataset.webChrome
   })
 
   it('takes the larger of the inset and the floor', () => {
@@ -51,8 +52,10 @@ describe('safe-area utilities', () => {
     expect(styleOf('pb-chrome-safe-unless-keyboard-offset-2', 'padding-bottom')).toBe(8)
   })
 
-  it('adds the web chrome to the safe area, except under `safe`', () => {
+  it('adds the web chrome to the safe area only while it shows, except under `safe`', () => {
     root.style.setProperty('--web-chrome-inset-bottom', '80px')
+    expect(styleOf('pb-safe', 'padding-bottom')).toBe(0)
+    root.dataset.webChrome = ''
     expect(styleOf('pb-safe', 'padding-bottom')).toBe(80)
     expect(styleOf('safe pb-safe', 'padding-bottom')).toBe(0)
   })
