@@ -4,7 +4,9 @@ import {
   useCallback,
   use,
   useEffect,
+  useEffectEvent,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -289,6 +291,31 @@ export function useScreenScroll(): ScreenScroll {
  */
 export function useIsFocused(): boolean {
   return use(ScreenFocusedContext)
+}
+
+/**
+ * The intents of one arrival at a screen's history entry.
+ */
+export interface Arrival {
+  focusEditor: boolean
+  reanchor: boolean
+}
+
+/**
+ * Run `onArrive` once each time this screen shows a new arrival: a `navigate`
+ * that lands on its entry, the one that mounts the screen included, or a
+ * history move to another entry of the screen.
+ */
+export function useArrival(onArrive: (arrival: Arrival) => void): void {
+  const { arrivalSeq, arrivalFocusEditor, arrivalReanchor } = useScreenEntry()
+  const handledSeqRef = useRef<number | null>(null)
+  const handleArrival = useEffectEvent(onArrive)
+  useEffect(() => {
+    if (handledSeqRef.current !== arrivalSeq) {
+      handledSeqRef.current = arrivalSeq
+      handleArrival({ focusEditor: arrivalFocusEditor, reanchor: arrivalReanchor })
+    }
+  }, [arrivalSeq, arrivalFocusEditor, arrivalReanchor])
 }
 
 /**
