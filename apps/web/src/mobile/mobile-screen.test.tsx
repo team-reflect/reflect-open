@@ -1072,8 +1072,11 @@ describe('MobileShell', () => {
     expect(editor.isConnected).toBe(true)
   })
 
-  it('keeps the day scroll under a pushed note and after back', async () => {
-    const user = userEvent
+  /**
+   * Mounts today on a long daily note that is scrolled down, with a probe that
+   * opens a note.
+   */
+  async function mountScrolledDay() {
     core.noteFile.set(`daily/${getIsoToday()}.md`, 'long day '.repeat(2000))
     core.noteFile.set('notes/source.md', 'a source note')
     const view = await mount({ kind: 'today' }, { kind: 'note', path: 'notes/source.md' })
@@ -1085,6 +1088,12 @@ describe('MobileShell', () => {
     }
     await waitFor(() => expect(slide().scrollHeight).toBeGreaterThan(slide().clientHeight + 300))
     await scrollElement({ element: slide(), top: 300 })
+    return { view, slide }
+  }
+
+  it('keeps the day scroll under a pushed note and after back', async () => {
+    const user = userEvent
+    const { view, slide } = await mountScrolledDay()
 
     await user.click(view.getByRole('button', { name: 'probe-navigate' }))
     await waitFor(() => expect(stackLayers(view)).toHaveLength(2))
@@ -1101,17 +1110,7 @@ describe('MobileShell', () => {
 
   it('keeps the day scroll when the Daily tab closes a pushed note', async () => {
     const user = userEvent
-    core.noteFile.set(`daily/${getIsoToday()}.md`, 'long day '.repeat(2000))
-    core.noteFile.set('notes/source.md', 'a source note')
-    const view = await mount({ kind: 'today' }, { kind: 'note', path: 'notes/source.md' })
-    const slide = (): HTMLElement => {
-      return view
-        .getByText(/^long day/)
-        .element()
-        .closest<HTMLElement>('.overflow-y-auto')!
-    }
-    await waitFor(() => expect(slide().scrollHeight).toBeGreaterThan(slide().clientHeight + 300))
-    await scrollElement({ element: slide(), top: 300 })
+    const { view, slide } = await mountScrolledDay()
 
     await user.click(view.getByRole('button', { name: 'probe-navigate' }))
     await waitFor(() => expect(stackLayers(view)).toHaveLength(2))
