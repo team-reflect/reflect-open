@@ -193,9 +193,10 @@ describe('router', () => {
 
   it('RouterFreeze pins what a background subtree sees until it surfaces', async () => {
     let router: ReturnType<typeof useRouterActions> | null = null
-    function Capture(): null {
+    function Capture(): ReactElement {
       router = useRouterActions()
-      return null
+      const { route, arrivalSeq } = useRouterState()
+      return <div data-testid="top-probe">{`${route.kind}:${arrivalSeq}`}</div>
     }
     function Probe(): ReactElement {
       const { route, arrivalSeq } = useRouterState()
@@ -220,6 +221,7 @@ describe('router', () => {
     // re-arrival and re-anchor its scroll while hidden.
     await view.rerender(<Harness frozen={true} />)
     router!.navigate({ kind: 'note', path: 'notes/a.md' })
+    await expect.element(view.getByTestId('top-probe')).toMatchTextContent('note:1')
     await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('today:0')
 
     // Surfacing again resumes the live value.
