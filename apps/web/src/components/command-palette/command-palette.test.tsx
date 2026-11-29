@@ -16,10 +16,12 @@ import {
   createTestCoreServices,
   createTestEmbeddingRuntimeService,
   createTestNoteFileService,
+  createTestPlatformService,
   createTestRetrievalService,
 } from '@reflect/core/testing'
 import { useRouterState } from '@/routing/router.tsx'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
+import { MOD_KEY } from '@/test-utils/mod-key.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { CommandPalette } from './command-palette.tsx'
 import { PaletteProvider, usePalette } from './palette-provider.tsx'
@@ -92,6 +94,7 @@ function RouteProbe(): ReactNode {
 async function renderPalette(query: string, handlers?: Partial<Record<AppCommandId, () => void>>) {
   const core = createTestCoreServices({
     database: createTestDatabaseService(),
+    platform: createTestPlatformService({ isApplePlatform: MOD_KEY.metaKey }),
     suggestions: {
       suggestWikiTargets,
       suggestWikiLinkTargets: () => ({
