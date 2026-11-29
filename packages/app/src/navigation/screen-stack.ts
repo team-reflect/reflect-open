@@ -109,6 +109,10 @@ function layerKey(route: Route, section: Section): string {
   return isStacked(route, section) ? cardKey(route) : TABS_KEY
 }
 
+function findBelow(state: NavigationState): Route {
+  return state.back?.route ?? routeMeta(state.route).parent(state.route)
+}
+
 /**
  * The animation an arrival deserves, V1 semantics: entering the note stack
  * slides in, leaving it slides out, moving within it follows history order,
@@ -120,8 +124,9 @@ function layerKey(route: Route, section: Section): string {
  * history pop, or a move to the screen beneath it); a tab tap that leaves a
  * card for another tab's root is instant.
  */
-function chooseTransition(from: ScreenStack, to: NavigationState, below: Route): StackTransition {
+function chooseTransition(from: ScreenStack, to: NavigationState): StackTransition {
   const left = from.state
+  const below = findBelow(to)
   const fromStacked = isStacked(left.route, left.section)
   const toStacked = isStacked(to.route, to.section)
   const pop: StackTransition = {
@@ -149,11 +154,11 @@ function buildCard(key: string, entry: NavigationEntry, role: StackLayerRole): S
 
 function buildStack(
   state: NavigationState,
-  below: Route,
   transition: StackTransition,
   visited: ScreenStack['roots'],
 ): ScreenStack {
   const { route, section } = state
+  const below = findBelow(state)
   const currentKey = layerKey(route, section)
   const belowKey = currentKey === TABS_KEY ? null : layerKey(below, section)
   // At the bottom of the history no entry lies below: the revealed screen
@@ -190,15 +195,11 @@ function buildStack(
   return { state, below, transition, layers, roots, poppedByGesture: false }
 }
 
-function findBelow(state: NavigationState): Route {
-  return state.back?.route ?? routeMeta(state.route).parent(state.route)
-}
-
 /**
  * The stack for the first navigation state a shell shows.
  */
 export function startScreenStack(state: NavigationState): ScreenStack {
-  return buildStack(state, findBelow(state), NO_TRANSITION, {})
+  return buildStack(state, NO_TRANSITION, {})
 }
 
 /**
@@ -208,13 +209,12 @@ export function startScreenStack(state: NavigationState): ScreenStack {
  * the running transition.
  */
 export function advanceScreenStack(stack: ScreenStack, state: NavigationState): ScreenStack {
-  const below = findBelow(state)
   if (state.entryId === stack.state.entryId) {
     const { transition, roots, poppedByGesture } = stack
-    return { ...buildStack(state, below, transition, roots), poppedByGesture }
+    return { ...buildStack(state, transition, roots), poppedByGesture }
   }
-  const transition = stack.poppedByGesture ? NO_TRANSITION : chooseTransition(stack, state, below)
-  return buildStack(state, below, transition, stack.roots)
+  const transition = stack.poppedByGesture ? NO_TRANSITION : chooseTransition(stack, state)
+  return buildStack(state, transition, stack.roots)
 }
 
 /**
@@ -224,8 +224,8 @@ export function settleScreenStack(stack: ScreenStack): ScreenStack {
   if (stack.transition.kind === 'none') {
     return stack
   }
-  const { state, below, roots, poppedByGesture } = stack
-  return { ...buildStack(state, below, NO_TRANSITION, roots), poppedByGesture }
+  const { state, roots, poppedByGesture } = stack
+  return { ...buildStack(state, NO_TRANSITION, roots), poppedByGesture }
 }
 
 /**
