@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
 import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
 import type { ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
@@ -44,16 +45,15 @@ export function ChromeMenu({
   align,
 }: ChromeMenuProps): ReactElement {
   const toasts = useToastController()
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  // Kept after the drawer closes, so its content stays during the exit.
   const [confirming, setConfirming] = useState<{ id: string; confirm: MenuConfirm } | null>(null)
+  // The last confirmation, so the exit animation keeps its content.
+  const shownConfirming = useFrozen(confirming === null, confirming)
 
   const select = (item: ActionItem): void => {
     if (item.confirm === undefined) {
       void runChromeAction(chrome, item.id, toasts)
     } else {
       setConfirming({ id: item.id, confirm: item.confirm })
-      setConfirmOpen(true)
     }
   }
 
@@ -65,12 +65,16 @@ export function ChromeMenu({
           <MenuItems items={items} onSelect={select} />
         </DropdownMenuContent>
       </DropdownMenu>
-      {confirming === null ? null : (
+      {shownConfirming === null ? null : (
         <ConfirmDrawer
-          confirm={confirming.confirm}
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          onConfirm={() => chrome.onAction?.(confirming.id)}
+          confirm={shownConfirming.confirm}
+          open={confirming !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setConfirming(null)
+            }
+          }}
+          onConfirm={() => chrome.onAction?.(shownConfirming.id)}
         />
       )}
     </>

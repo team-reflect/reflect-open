@@ -28,6 +28,7 @@ import {
   SettingsValueRow,
   type SettingsMenuOption,
 } from '@/mobile/settings-list.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useStore } from '@/lib/use-store.ts'
 import {
   setMobileFormOverride,
@@ -258,6 +259,11 @@ export function MobileSettings(): ReactElement {
   const [sheet, setSheet] = useState<
     { kind: 'choose' } | { kind: 'github' } | { kind: 'host'; remoteUrl?: string } | null
   >(null)
+  // The host sheet's last remote, so its exit animation keeps the title.
+  const hostRemoteUrl = useFrozen(
+    sheet?.kind !== 'host',
+    sheet?.kind === 'host' ? sheet.remoteUrl : undefined,
+  )
   const { providers, defaultProvider, addProvider, removeProvider, makeDefault, setDefaultModel } =
     useAiProviders()
   const [addProviderOpen, setAddProviderOpen] = useState(false)
@@ -265,15 +271,17 @@ export function MobileSettings(): ReactElement {
   const [transcriptionPromptOpen, setTranscriptionPromptOpen] = useState(false)
   const [quickNoteParentOpen, setQuickNoteParentOpen] = useState(false)
   const { prompts, addPrompt, updatePrompt, removePrompt } = useAiPrompts()
-  // The edited prompt sticks around after close so the exit animation has
-  // content; `promptOpen` alone drives visibility (the edit-sheet pattern).
   const [editingPrompt, setEditingPrompt] = useState<AiPrompt | 'new' | null>(null)
-  const [promptOpen, setPromptOpen] = useState(false)
+  // The last edited prompt, so the exit animation keeps its content.
+  const shownPrompt = useFrozen(editingPrompt === null, editingPrompt)
   const audioMemoDescriptionId = useId()
-  // The managed provider sticks around after close so the exit animation has
-  // content; `manageOpen` alone drives visibility (the edit-sheet pattern).
   const [managedProvider, setManagedProvider] = useState<AiProviderConfig | null>(null)
-  const [manageOpen, setManageOpen] = useState(false)
+  // The last managed provider, so the exit animation keeps its content.
+  const shownProvider = useFrozen(managedProvider === null, managedProvider)
+  const shownIsDefault = useFrozen(
+    managedProvider === null,
+    managedProvider !== null && managedProvider.id === defaultProvider?.id,
+  )
 
   const { data: notes } = useQuery({
     queryKey: queryKeys.index.mobileNoteCount(graph?.root),
@@ -446,10 +454,7 @@ export function MobileSettings(): ReactElement {
                 key={provider.id}
                 label={aiProvider(provider.provider).label}
                 value={aiProviderValue(provider, defaultProvider?.id ?? null)}
-                onPress={() => {
-                  setManagedProvider(provider)
-                  setManageOpen(true)
-                }}
+                onPress={() => setManagedProvider(provider)}
               />
             ))}
             <SettingsActionRow label="Add AI provider" onPress={() => setAddProviderOpen(true)} />
@@ -468,19 +473,10 @@ export function MobileSettings(): ReactElement {
               <SettingsNavRow
                 key={prompt.id}
                 label={prompt.label}
-                onPress={() => {
-                  setEditingPrompt(prompt)
-                  setPromptOpen(true)
-                }}
+                onPress={() => setEditingPrompt(prompt)}
               />
             ))}
-            <SettingsActionRow
-              label="Add prompt"
-              onPress={() => {
-                setEditingPrompt('new')
-                setPromptOpen(true)
-              }}
-            />
+            <SettingsActionRow label="Add prompt" onPress={() => setEditingPrompt('new')} />
           </SettingsGroup>
 
           <SettingsGroup
@@ -691,7 +687,7 @@ export function MobileSettings(): ReactElement {
             setSheet(null)
           }
         }}
-        remoteUrl={sheet?.kind === 'host' ? sheet.remoteUrl : undefined}
+        remoteUrl={hostRemoteUrl}
       />
       <GithubSignInDrawer open={signInOpen} onOpenChange={setSignInOpen} />
       <AddAiProviderDrawer
@@ -700,10 +696,14 @@ export function MobileSettings(): ReactElement {
         onAdd={addProvider}
       />
       <AiProviderActionsDrawer
-        provider={managedProvider}
-        isDefault={managedProvider !== null && managedProvider.id === defaultProvider?.id}
-        open={manageOpen}
-        onOpenChange={setManageOpen}
+        provider={shownProvider}
+        isDefault={shownIsDefault}
+        open={managedProvider !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setManagedProvider(null)
+          }
+        }}
         onMakeDefault={makeDefault}
         onSetDefaultModel={setDefaultModel}
         onRemove={removeProvider}
@@ -748,9 +748,13 @@ export function MobileSettings(): ReactElement {
         onSave={(quickNoteParent) => settingsService.update({ quickNoteParent })}
       />
       <AiPromptDrawer
-        prompt={editingPrompt}
-        open={promptOpen}
-        onOpenChange={setPromptOpen}
+        prompt={shownPrompt}
+        open={editingPrompt !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingPrompt(null)
+          }
+        }}
         onSave={(draft) => {
           if (editingPrompt === 'new') {
             addPrompt(draft)

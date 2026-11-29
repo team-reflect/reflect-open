@@ -14,7 +14,7 @@ import {
 import { Textarea } from '@/components/ui/textarea.tsx'
 
 interface AiPromptDrawerProps {
-  /** The prompt being edited, `'new'` when adding; null renders nothing (exit animation). */
+  /** The prompt being edited, `'new'` when adding; null before the first open. */
   prompt: AiPrompt | 'new' | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -31,8 +31,8 @@ const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
  * {@link AiPromptDialog} as a Drawer: a label for the picker, the prompt body
  * (referencing the selection via `{{selectedText}}`), and whether the
  * accepted result replaces the selection or is inserted below it. The sheet
- * body mounts per open cycle, so a dismissed half-typed draft never leaks
- * into the next open.
+ * body unmounts once the sheet has finished closing, so a dismissed
+ * half-typed draft does not come back on the next open.
  */
 export function AiPromptDrawer({
   prompt,
@@ -44,8 +44,9 @@ export function AiPromptDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label={prompt === 'new' ? 'Add prompt' : 'Edit prompt'}>
-        {open && prompt !== null ? (
+        {prompt !== null ? (
           <AiPromptSheet
+            key={prompt === 'new' ? 'new' : prompt.id}
             prompt={prompt === 'new' ? null : prompt}
             onSave={onSave}
             onRemove={onRemove}

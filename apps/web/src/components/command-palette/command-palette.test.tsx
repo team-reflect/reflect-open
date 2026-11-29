@@ -358,6 +358,40 @@ describe('CommandPalette', () => {
     await expect.element(view.getByTestId('route')).toMatchTextContent('2026-06-08')
   })
 
+  it('keeps the previous rows while the next query is in flight', async () => {
+    suggestWikiTargets.mockResolvedValue([])
+    searchWithFilters.mockResolvedValue([
+      hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
+    ])
+    const { view } = await renderPalette('rust')
+    await expect.element(view.getByText('Rust Notes')).toBeInTheDocument()
+
+    const pending = Promise.withResolvers<never[]>()
+    searchWithFilters.mockImplementation(() => pending.promise)
+    await userEvent.keyboard('y')
+    await vi.waitFor(() => {
+      expect(searchWithFilters.mock.calls.at(-1)?.[0]).toMatchObject({ text: 'rusty' })
+    })
+    expect(view.getByText('Rust Notes').query()).not.toBeNull()
+  })
+
+  it('hides the filtered rows while the search for an unfiltered edit is in flight', async () => {
+    suggestWikiTargets.mockResolvedValue([])
+    searchWithFilters.mockResolvedValue([
+      hit({ path: 'notes/w.md', title: 'Work log', dailyDate: null, snippet: null }),
+    ])
+    const { view } = await renderPalette('is:daily')
+    await expect.element(view.getByText('Work log')).toBeInTheDocument()
+
+    const pending = Promise.withResolvers<never[]>()
+    searchWithFilters.mockImplementation(() => pending.promise)
+    await userEvent.keyboard('{Backspace}')
+    await vi.waitFor(() => {
+      expect(searchWithFilters.mock.calls.at(-1)?.[0]).toMatchObject({ filtered: false })
+    })
+    expect(view.getByText('Work log').query()).toBeNull()
+  })
+
   it('stays lexical when the model is ready but semantic search is disabled', async () => {
     embedReady = true
     semanticEnabled = false

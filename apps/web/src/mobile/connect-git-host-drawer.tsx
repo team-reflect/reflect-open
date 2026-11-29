@@ -15,8 +15,8 @@ interface ConnectGitHostDrawerProps {
 /**
  * The mobile "Other host" bottom sheet: a Drawer shell over
  * {@link useConnectGitHostForm}, the same form as desktop's dialog. The body
- * mounts per open cycle, so a dismissed half-filled form never leaks into
- * the next.
+ * unmounts once the sheet has finished closing, so a dismissed half-filled
+ * form does not come back on the next open.
  */
 export function ConnectGitHostDrawer({
   open,
@@ -35,13 +35,11 @@ export function ConnectGitHostDrawer({
       }}
     >
       <DrawerContent aria-label="Other host">
-        {open ? (
-          <ConnectGitHostSheet
-            remoteUrl={remoteUrl}
-            onClose={() => onOpenChange(false)}
-            onPendingChange={setPending}
-          />
-        ) : null}
+        <ConnectGitHostSheet
+          remoteUrl={remoteUrl}
+          onClose={() => onOpenChange(false)}
+          onPendingChange={setPending}
+        />
       </DrawerContent>
     </Drawer>
   )

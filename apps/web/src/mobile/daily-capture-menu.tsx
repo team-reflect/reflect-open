@@ -38,7 +38,11 @@ export function useDailyCapture(): { plus: ChromePlus; sheet: ReactElement | nul
           key={newTask.task.taskId}
           task={newTask.task}
           open={newTask.open}
-          onOpenChange={newTask.setOpen}
+          onOpenChange={(open) => {
+            if (!open) {
+              newTask.close()
+            }
+          }}
           today={newTask.today}
           onOpenNote={(path) => navigate(routeForPath(path))}
           autoFocusEditor

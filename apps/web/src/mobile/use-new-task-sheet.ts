@@ -1,5 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { todaysDailyTarget, type OpenTask, type Unlisten } from '@reflect/core'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToday } from '@/lib/use-today.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { noop } from '@ocavue/utils'
@@ -18,7 +19,7 @@ export interface NewTaskSheet {
    */
   task: OpenTask | null
   open: boolean
-  setOpen: (open: boolean) => void
+  close: () => void
   /**
    * Today's live ISO date: the insert target and the sheet's schedule anchor.
    */
@@ -37,7 +38,7 @@ export function useNewTaskSheet(): NewTaskSheet {
   const { tasks: taskService } = useCoreServices()
   const today = useToday()
   const [created, setCreated] = useState<OpenTask | null>(null)
-  const [open, setOpen] = useState(false)
+  const open = created !== null
 
   // Follow the task rows only while the sheet is up: a subscription reads
   // every open task in the graph and re-reads on each index change, which the
@@ -50,13 +51,17 @@ export function useNewTaskSheet(): NewTaskSheet {
   // The sheet edits the task's live row, like the Tasks tab: another change of
   // the note can rewrite the row while the sheet is up. Fall back to the
   // created row when the rows no longer hold the task.
-  const task =
+  const liveTask =
     created === null ? null : (rows?.find((row) => row.taskId === created.taskId) ?? created)
+  const task = useFrozen(!open, liveTask)
 
   const start = (): void => {
     setCreated(taskService.commands.add(todaysDailyTarget(today)))
-    setOpen(true)
   }
 
-  return { start, task, open, setOpen, today }
+  const close = (): void => {
+    setCreated(null)
+  }
+
+  return { start, task, open, close, today }
 }

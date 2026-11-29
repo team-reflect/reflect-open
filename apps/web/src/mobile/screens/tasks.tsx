@@ -15,6 +15,7 @@ import { TaskList } from '@/components/tasks/task-list.tsx'
 import type { TaskListRow } from '@/lib/tasks/task-list-items.ts'
 import { useTaskFilters } from '@/lib/tasks/task-filters.ts'
 import { useVisibleTaskGroups } from '@/lib/tasks/use-visible-task-groups.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToday } from '@/lib/use-today.ts'
 import { hapticImpactLight } from '@/mobile/haptics.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
@@ -63,10 +64,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The one row whose swipe actions are showing (its `taskId`), across all groups.
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
-  // The sheet's task sticks around after close so the exit animation has
-  // content; `sheetOpen` alone drives visibility.
   const [editingTask, setEditingTask] = useState<OpenTask | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
   // Whether the current sheet visit should open with the editor focused
   // (keyboard up) — set per visit: true for "+"-added tasks, false for row taps.
   const [autoFocusEditor, setAutoFocusEditor] = useState(false)
@@ -97,6 +95,8 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
     const key = editingTask.taskId
     return groups.flatMap((group) => group.tasks).find((row) => row.taskId === key) ?? editingTask
   }, [groups, editingTask])
+  // The last row the sheet edited, so the exit animation keeps its content.
+  const shownTask = useFrozen(editingTask === null, liveEditingTask)
 
   const editTask = useCallback(
     (task: OpenTask, options?: { autoFocus?: boolean; haptic?: boolean }): void => {
@@ -105,7 +105,6 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
       }
       setAutoFocusEditor(options?.autoFocus === true)
       setEditingTask(task)
-      setSheetOpen(true)
     },
     [haptics],
   )
@@ -233,12 +232,16 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
           renderRow={renderRow}
         />
       )}
-      {liveEditingTask !== null ? (
+      {shownTask !== null ? (
         <MobileTaskEditSheet
-          key={liveEditingTask.taskId}
-          task={liveEditingTask}
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
+          key={shownTask.taskId}
+          task={shownTask}
+          open={editingTask !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setEditingTask(null)
+            }
+          }}
           today={today}
           onOpenNote={openNote}
           autoFocusEditor={autoFocusEditor}

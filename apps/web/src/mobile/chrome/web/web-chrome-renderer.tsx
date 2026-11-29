@@ -28,10 +28,10 @@ const BAR_ROW_HEIGHT = 80
  * as the iOS shell adds its native bars to it (`data-web-chrome` and
  * `--web-chrome-inset-*`, `styles/index.css`).
  */
-const CHROME_INSET: Record<MobileForm, readonly ['top' | 'right' | 'bottom', number]> = {
-  bar: ['bottom', BAR_ROW_HEIGHT],
-  rail: ['right', 64],
-  pad: ['top', 80],
+const CHROME_INSET: Record<MobileForm, readonly ['top' | 'right' | 'bottom', string]> = {
+  bar: ['bottom', `${BAR_ROW_HEIGHT}px`],
+  rail: ['right', 'calc(var(--spacing) * 16)'],
+  pad: ['top', 'calc(var(--spacing) * 20)'],
 }
 
 /**
@@ -128,7 +128,8 @@ function useWebChromeRenderer(): WebChromeRenderer {
 function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProps): ReactElement {
   const renderer = useWebChromeRenderer()
   const { entryId } = useRouterState()
-  const screen = useStore(renderer.screens).get(entryId)?.current
+  const registered = useStore(renderer.screens).get(entryId)
+  const screen = registered?.current
   const { tabBar, plus } = selectWebChromeVisibility({
     form,
     modal: useStore(renderer.modal),
@@ -142,10 +143,10 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
       return
     }
     const root = document.documentElement
-    const [side, px] = CHROME_INSET[form]
+    const [side, size] = CHROME_INSET[form]
     const name = `--web-chrome-inset-${side}`
     root.dataset.webChrome = ''
-    root.style.setProperty(name, `${px}px`)
+    root.style.setProperty(name, size)
     return () => {
       delete root.dataset.webChrome
       root.style.removeProperty(name)
@@ -180,7 +181,9 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
             <div className="safe fixed top-safe-offset-2 right-safe-offset-2 z-30 flex flex-col items-center gap-1">
               <WebTopBarButtons
                 buttons={screen.leading}
-                chrome={screen}
+                // The handlers change without a new registration: read them
+                // when a button runs.
+                chrome={{ ...screen, onAction: (id) => registered?.current.onAction?.(id) }}
                 menuAlign="end"
                 outer={undefined}
               />
