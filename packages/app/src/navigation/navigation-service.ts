@@ -66,8 +66,7 @@ export interface NavigateOptions {
 }
 
 /**
- * An immutable snapshot of one history entry: what the screen that shows the
- * entry needs to know about it.
+ * An immutable snapshot of one history entry.
  */
 export interface NavigationEntry {
   readonly route: Route
