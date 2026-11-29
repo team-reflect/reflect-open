@@ -113,9 +113,6 @@ async function renderPane(options: RenderPaneOptions) {
     startTransition(() => setPath(nextPath))
     await expect.element(page.getByText(`${title} body`)).toBeVisible()
   }
-  /**
-   * Hide the pane as a tab switch does, or show it again.
-   */
   const hide = async (hidden: boolean): Promise<void> => {
     await act(() => setPaneHidden(hidden))
   }
