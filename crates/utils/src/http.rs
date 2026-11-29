@@ -3,7 +3,7 @@
 /// Returns a `reqwest` client builder whose TLS uses the ring crypto provider.
 ///
 /// It installs ring as the process-wide rustls provider if no provider is
-/// installed yet. Tauri and its updater install ring the same way.
+/// installed yet.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that creates a `reqwest` client builder"
