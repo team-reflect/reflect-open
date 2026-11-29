@@ -11,9 +11,6 @@ export type StackLayerRole = 'parked' | 'below' | 'current' | 'exiting'
  */
 export interface StackScreen {
   readonly key: string
-  /**
-   * The history entry the screen shows.
-   */
   readonly entry: NavigationEntry
   /**
    * False for the tab roots that stay mounted behind the shown one.
@@ -143,7 +140,8 @@ function chooseTransition(from: ScreenStack, to: NavigationState): StackTransiti
 
 /**
  * The entry of the screen under a card at the bottom of the history. No
- * history entry lies there, so it shares no id and no arrival with one.
+ * history entry lies there: the navigation service never gives out its id
+ * and its arrival number.
  */
 function createParentEntry(route: Route, section: Section): NavigationEntry {
   return {
