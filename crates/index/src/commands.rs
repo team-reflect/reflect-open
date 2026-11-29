@@ -6,10 +6,11 @@ use rusqlite::Connection;
 
 use reflect_types::{
     AppError, AppResult, Backlink, BacklinkPage, BacklinkSourceCursor, ChatConversation,
-    ChatMessageRow, ChunkHit, DailyNoteRow, GraphStats, IndexCommit, IndexTouch, IndexedNote,
-    MovedNoteAddress, NoteFileFacts, NoteId, NoteListEntry, NotePrivacy, NoteRow, PinnedNoteRow,
-    RecentNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote,
-    WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
+    ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, IndexCommit, IndexTouch,
+    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NoteListEntry, NotePrivacy, NoteRow,
+    PinnedNoteRow, RecentNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry,
+    VisitedNote, WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate,
+    WikiWinningAlias,
 };
 
 use reflect_types::events::IndexCommitted;
@@ -218,7 +219,7 @@ impl<'a> IndexCommands<'a> {
     }
 
     /// The file facts of every note that gets embeddings, by ascending path.
-    fn index_embeddable_notes(&self) -> AppResult<Vec<NoteFileFacts>> {
+    fn index_embeddable_notes(&self) -> AppResult<Vec<EmbeddableNote>> {
         self.read(read::notes::embeddable_notes)
     }
 

@@ -2752,12 +2752,19 @@ fn owner_reads_find_notes_by_asset_and_by_person_email() {
     assert_eq!(owners, ["notes/ada.md", "notes/other.md"]);
     assert!(path_taken(&conn, "notes/ada.md").unwrap());
     assert!(!path_taken(&conn, "notes/free.md").unwrap());
-    let embeddable: Vec<String> = embeddable_notes(&conn)
+    apply_chunks(&conn, "notes/other.md", &[chunk("o1", Some(vector(0.1)))]).unwrap();
+    let embeddable: Vec<(String, bool)> = embeddable_notes(&conn)
         .unwrap()
         .into_iter()
-        .map(|facts| facts.path)
+        .map(|note| (note.path, note.embedded))
         .collect();
-    assert_eq!(embeddable, ["notes/ada.md", "notes/other.md"]);
+    assert_eq!(
+        embeddable,
+        [
+            ("notes/ada.md".to_string(), false),
+            ("notes/other.md".to_string(), true),
+        ]
+    );
     assert_eq!(chunk_hashes(&conn, "notes/ada.md").unwrap(), []);
 }
 

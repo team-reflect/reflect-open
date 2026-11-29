@@ -322,10 +322,11 @@ describe('backfill', () => {
     ])
   })
 
-  it('reads every note, even the notes a follow verified', async () => {
-    const { index } = setupGraph()
-    const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
-    await queueDrained()
+  it('reads every note again after a rebuild wiped the embedding tables', async () => {
+    const { index, database } = setupGraph()
+    await index.backfill({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    database.invoke('index_clear', { generation: database.generation() })
+    seedNotes(database, NOTES)
 
     await index.backfill({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
 
@@ -335,7 +336,6 @@ describe('backfill', () => {
       'notes/a.md',
       'notes/b.md',
     ])
-    stop()
   })
 
   it('logs one summary line per pass', async () => {
@@ -482,6 +482,26 @@ describe('follow', () => {
       'notes/b.md',
     ])
     stop()
+  })
+
+  it('re-reads a changed note whose work a stopped follow skipped', async () => {
+    const { index, indexLifecycle } = setupGraph()
+    const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    await queueDrained()
+    // An asset description change re-indexes the note, its file hash unchanged.
+    indexLifecycle.emitApplied([{ kind: 'upsert', path: 'notes/a.md' }], 7)
+    stop()
+    await queueDrained()
+
+    const restart = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    await queueDrained()
+
+    expect(index.applied().map((apply) => apply.path)).toEqual([
+      'notes/a.md',
+      'notes/b.md',
+      'notes/a.md',
+    ])
+    restart()
   })
 
   it('ignores a delayed emit from a superseded index session', async () => {
