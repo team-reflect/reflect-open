@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { dailyArrivalIntent } from '@reflect/app'
+import { dailyArrivalIntent, type DailyArrival } from '@reflect/app'
 
 export interface DailyArrivalsOptions {
   /** The router's navigation counter — bumped on every `navigate`. */
@@ -36,6 +36,9 @@ export interface DailyArrivals {
  * switch unmounts it) first commits, so waiting for a *change* against a
  * mount-seeded seq would silently swallow the capture gesture. The initial
  * state reads the mounting arrival instead.
+ *
+ * The arrival that shows a hidden surface again is the same: its focus
+ * request counts, and the surface stays where the user left it.
  */
 export function useDailyArrivals({
   arrivalSeq,
@@ -46,10 +49,20 @@ export function useDailyArrivals({
   // The mounting arrival seeds the state directly — it never re-anchors
   // (there is no previously-shown day), but its focus request counts.
   const [focusDate, setFocusDate] = useState<string | null>(arrivalFocusEditor ? date : null)
-  const lastArrivalRef = useRef({ seq: arrivalSeq, date })
+  const lastArrivalRef = useRef<DailyArrival | null>(null)
+  useEffect(() => {
+    // The surface is hidden: the next arrival shows it again.
+    return () => {
+      lastArrivalRef.current = null
+    }
+  }, [])
   useEffect(() => {
     const last = lastArrivalRef.current
     lastArrivalRef.current = { seq: arrivalSeq, date }
+    if (last === null) {
+      setFocusDate(arrivalFocusEditor ? date : null)
+      return
+    }
     const intent = dailyArrivalIntent(last, lastArrivalRef.current, arrivalFocusEditor)
     if (intent.focus === 'request') {
       setFocusDate(date)

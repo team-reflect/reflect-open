@@ -1,4 +1,5 @@
 import {
+  Activity,
   Fragment,
   useCallback,
   useLayoutEffect,
@@ -31,13 +32,24 @@ type StackTransition =
   | { kind: 'push' }
   | { kind: 'pop'; exiting: { key: string; route: Route } }
 
-type LayerRole = 'below' | 'current' | 'exiting'
+/**
+ * `parked` is the tab layer while a card sits on another card: mounted, not shown.
+ */
+type LayerRole = 'parked' | 'below' | 'current' | 'exiting'
 
 interface StackLayer {
   key: string
-  route: Route
+  /**
+   * `null` on the parked tab layer.
+   */
+  route: Route | null
   role: LayerRole
 }
+
+/**
+ * The key of the layer that holds every tab root.
+ */
+const TABS_KEY = 'tabs'
 
 /**
  * Whether a route renders as a card pushed over a tab root: every route that
@@ -51,10 +63,8 @@ function isStacked(route: Route, section: Section): boolean {
 }
 
 /**
- * The mounted identity of a route's screen. Mirrors the keys MobileScreen's
- * switch has always used: one persistent daily surface (a day change scrolls
- * the carousel instead of remounting it), one All surface, one screen per
- * note path.
+ * The mounted identity of a stacked route's screen: one screen per note path,
+ * one Chat, one screen per settings page.
  */
 function layerKey(route: Route): string {
   switch (route.kind) {
@@ -69,6 +79,13 @@ function layerKey(route: Route): string {
     default:
       return 'daily'
   }
+}
+
+/**
+ * The key of the layer that shows `route`: the tab layer for a tab root.
+ */
+function stackKey(route: Route, section: Section): string {
+  return isStacked(route, section) ? layerKey(route) : TABS_KEY
 }
 
 /**
@@ -115,12 +132,11 @@ interface LayerPresentation {
 }
 
 function presentLayer(
-  role: LayerRole,
-  layerRoute: Route,
+  role: Exclude<LayerRole, 'parked'>,
+  stacked: boolean,
   transition: StackTransition,
-  section: Section,
 ): LayerPresentation {
-  const shadow = isStacked(layerRoute, section) ? CARD_SHADOW : undefined
+  const shadow = stacked ? CARD_SHADOW : undefined
   if (role === 'below') {
     return { style: { zIndex: 0 } }
   }
@@ -203,7 +219,7 @@ function presentScrim(transition: StackTransition): LayerPresentation {
   return { className: 'mobile-stack-dim-in', style: { zIndex: 5, opacity: 1 } }
 }
 
-interface MobileStackProps {
+interface ScreenProps {
   /** The All tab's search text (owned by the shell — survives navigation). */
   allQuery: string
   onAllQueryChange: (query: string) => void
@@ -217,13 +233,58 @@ interface MobileStackProps {
   onTasksQueryChange: (query: string) => void
 }
 
+interface TabRootsProps extends ScreenProps {
+  /**
+   * The tab root to show, or `null` while the layer is parked.
+   */
+  route: Route | null
+  section: Section
+  /**
+   * Whether a card covers the layer.
+   */
+  covered: boolean
+}
+
+/**
+ * The root screen of every tab the user has visited. The tabs that are not
+ * shown stay mounted and hidden, so a tab switch keeps their state: the
+ * editor, the scroll positions, the open rows.
+ */
+function TabRoots({ route, section, covered, ...props }: TabRootsProps): ReactElement {
+  const [roots, setRoots] = useState<Partial<Record<Section, Route>>>({})
+  if (route !== null && roots[section] !== route) {
+    setRoots({ ...roots, [section]: route })
+  }
+  return (
+    <>
+      {Object.entries(roots).map(([key, rootRoute]) => {
+        const shown = route !== null && key === section
+        const onTop = shown && !covered
+        return (
+          <Activity key={key} mode={shown ? 'visible' : 'hidden'}>
+            {/* A screen that is not on top must not observe navigation: a push
+              bumps arrivalSeq, which the daily surface would read as a
+              re-arrival and re-anchor its scroll while hidden. */}
+            <RouterFreeze frozen={!onTop}>
+              <ChromeLayerContext value={onTop}>
+                <MobileScreen route={rootRoute} {...props} />
+              </ChromeLayerContext>
+            </RouterFreeze>
+          </Activity>
+        )
+      })}
+    </>
+  )
+}
+
 /**
  * The mobile navigation stack: V1's native-feeling push/pop restored over the
  * typed-route history. A note screen is a card over its tab root: pushing
  * slides it in from the right and popping slides it out, both as CSS
  * keyframes. The screen underneath stays mounted (hidden and inert) while a
  * card covers it, so a pop reveals it live with scroll intact instead of
- * remounting it, bounded to the one screen `back()` would land on.
+ * remounting it, bounded to the one screen `back()` would land on. The tab
+ * roots share one layer that is always mounted ({@link TabRoots}).
  *
  * The layers are pages of a horizontal scroll-snap pager, each sticky at the
  * left edge with the current one last, after a spacer that puts the pop
@@ -250,7 +311,7 @@ interface MobileStackProps {
  * swap before animating, which would unmount the editor at gesture start and
  * remount it on a canceled swipe.
  */
-export function MobileStack(props: MobileStackProps): ReactElement {
+export function MobileStack(props: ScreenProps): ReactElement {
   const { route, entryId, backRoute, canBack, section } = useRouterState()
   const { back, navigate } = useRouterActions()
   const chromeRenderer = useChromeRenderer()
@@ -326,33 +387,37 @@ export function MobileStack(props: MobileStackProps): ReactElement {
     return () => controller.abort()
   }, [transition, finishTransition])
 
-  const currentKey = layerKey(route)
+  const currentKey = stackKey(route, section)
   // What the back gesture reveals.
   const belowRoute: Route | null = isStacked(route, section) ? below : null
-  const belowKey = belowRoute === null ? null : layerKey(belowRoute)
+  const belowKey = belowRoute === null ? null : stackKey(belowRoute, section)
 
-  const layers: StackLayer[] = []
+  const pages: StackLayer[] = []
   if (belowRoute !== null && belowKey !== null && belowKey !== currentKey) {
-    layers.push({ key: belowKey, route: belowRoute, role: 'below' })
+    pages.push({ key: belowKey, route: belowRoute, role: 'below' })
   }
-  layers.push({ key: currentKey, route, role: 'current' })
+  pages.push({ key: currentKey, route, role: 'current' })
   if (
     transition.kind === 'pop' &&
     transition.exiting.key !== currentKey &&
     transition.exiting.key !== belowKey
   ) {
-    layers.push({ key: transition.exiting.key, route: transition.exiting.route, role: 'exiting' })
+    pages.push({ key: transition.exiting.key, route: transition.exiting.route, role: 'exiting' })
   }
+  // The tab layer is always the first layer, so its screens stay mounted
+  // under any number of cards.
+  const layers: StackLayer[] =
+    pages[0]?.key === TABS_KEY ? pages : [{ key: TABS_KEY, route: null, role: 'parked' }, ...pages]
 
-  const hasBelow = layers.some((layer) => layer.role === 'below')
-  const currentIndex = layers.findIndex((layer) => layer.role === 'current')
+  const hasBelow = pages.some((layer) => layer.role === 'below')
+  const currentIndex = pages.findIndex((layer) => layer.role === 'current')
   const swipeEnabled = isStacked(route, section) && transition.kind === 'none' && hasBelow
 
   useBackPager({
     scrollerRef: pagerRef,
     scrimRef,
     edgeRef,
-    pagesKey: layers.map((layer) => layer.key).join('|'),
+    pagesKey: pages.map((layer) => layer.key).join('|'),
     enabled: swipeEnabled,
     onPop: popByGesture,
     onSwipe: reportSwipe,
@@ -370,7 +435,11 @@ export function MobileStack(props: MobileStackProps): ReactElement {
         )}
       >
         {layers.map((layer) => {
-          const { className, style } = presentLayer(layer.role, layer.route, transition, section)
+          const stacked = layer.key !== TABS_KEY
+          const { className, style } =
+            layer.role === 'parked'
+              ? { className: undefined, style: undefined }
+              : presentLayer(layer.role, stacked, transition)
           const hidden = layer.role !== 'current'
           return (
             <Fragment key={layer.key}>
@@ -383,30 +452,31 @@ export function MobileStack(props: MobileStackProps): ReactElement {
                 />
               ) : null}
               <div
-                className={cn(
-                  'mobile-stack-layer sticky left-0 h-full w-full shrink-0 bg-surface-canvas',
-                  hidden && 'pointer-events-none',
-                  className,
-                )}
+                className={
+                  layer.role === 'parked'
+                    ? 'hidden'
+                    : cn(
+                        'mobile-stack-layer sticky left-0 h-full w-full shrink-0 bg-surface-canvas',
+                        hidden && 'pointer-events-none',
+                        className,
+                      )
+                }
                 style={style}
                 data-stack-role={layer.role}
                 aria-hidden={hidden || undefined}
                 inert={hidden}
               >
-                <div
-                  className={cn(
-                    'h-full',
-                    isStacked(layer.route, section) && 'mobile-pager-content',
+                <div className={cn('h-full', stacked && 'mobile-pager-content')}>
+                  {layer.route === null || !stacked ? (
+                    <TabRoots route={layer.route} section={section} covered={hidden} {...props} />
+                  ) : (
+                    // A background card must not observe navigation.
+                    <RouterFreeze frozen={hidden}>
+                      <ChromeLayerContext value={!hidden}>
+                        <MobileScreen route={layer.route} {...props} />
+                      </ChromeLayerContext>
+                    </RouterFreeze>
                   )}
-                >
-                  {/* Background layers must not observe navigation: a push bumps
-                    arrivalSeq, which the daily surface under the note would read
-                    as a re-arrival and re-anchor its scroll while hidden. */}
-                  <RouterFreeze frozen={hidden}>
-                    <ChromeLayerContext value={!hidden}>
-                      <MobileScreen route={layer.route} {...props} />
-                    </ChromeLayerContext>
-                  </RouterFreeze>
                 </div>
                 {swipeEnabled && !hidden ? (
                   <>
@@ -430,7 +500,7 @@ export function MobileStack(props: MobileStackProps): ReactElement {
             </Fragment>
           )
         })}
-        {layers.map((layer, index) => {
+        {pages.map((layer, index) => {
           // The current layer and the layers after it sit after the spacer.
           const afterSpacer = hasBelow && index >= currentIndex
           return (
