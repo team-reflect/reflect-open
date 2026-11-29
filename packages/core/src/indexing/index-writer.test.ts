@@ -524,6 +524,35 @@ describe('createIndexWriter', () => {
     expect(reports).toEqual([])
   })
 
+  it('keeps the `bulk` paths it wrote until they are taken, without re-stamps', async () => {
+    const content = '# same content\n'
+    const { writer } = setup({
+      files: { 'notes/a.md': '# A', 'notes/same.md': content },
+      stored: [
+        {
+          path: 'notes/same.md',
+          markdown: content,
+          fileHash: await sha256Hex(content),
+          mtime: 1_000,
+        },
+        { path: 'notes/gone.md', markdown: '# gone', fileHash: 'gone', mtime: 1_000 },
+      ],
+    })
+
+    writer.mark('notes/a.md', { bulk: true, modifiedMs: 2_000 })
+    writer.mark('notes/same.md', { bulk: true, modifiedMs: 2_000 })
+    await writer.drained()
+    writer.mark('notes/gone.md', { bulk: true, kind: 'remove' })
+    await writer.write('notes/b.md')
+    await writer.drained()
+
+    expect(writer.takeBulkChanges()).toEqual([
+      { path: 'notes/a.md', kind: 'upsert', modifiedMs: 2_000 },
+      { path: 'notes/gone.md', kind: 'remove' },
+    ])
+    expect(writer.takeBulkChanges()).toEqual([])
+  })
+
   it('skips an upsert whose row already has the same old mtime, without a read', async () => {
     const { writer, reads, store } = setup({
       stored: [{ path: 'notes/a.md', markdown: '# Hello', fileHash: 'stored', mtime: 1_000 }],
