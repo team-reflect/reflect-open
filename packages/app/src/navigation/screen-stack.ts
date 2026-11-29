@@ -42,10 +42,7 @@ export interface StackLayer {
 export type StackTransition =
   | { readonly kind: 'none' }
   | { readonly kind: 'push' }
-  | {
-      readonly kind: 'pop'
-      readonly exiting: { readonly key: string; readonly entry: NavigationEntry }
-    }
+  | { readonly kind: 'pop'; readonly exiting: NavigationEntry }
 
 /**
  * The screens a shell that stacks cards over tab roots keeps mounted for one
@@ -129,10 +126,7 @@ function chooseTransition(from: ScreenStack, to: NavigationState): StackTransiti
   const below = findBelow(to)
   const fromStacked = isStacked(left.route, left.section)
   const toStacked = isStacked(to.route, to.section)
-  const pop: StackTransition = {
-    kind: 'pop',
-    exiting: { key: cardKey(left.route), entry: left },
-  }
+  const pop: StackTransition = { kind: 'pop', exiting: left }
   if (toStacked && !fromStacked) {
     return routesEqual(below, left.route) ? { kind: 'push' } : NO_TRANSITION
   }
@@ -187,9 +181,9 @@ function buildStack(
     layers.push(buildCard(currentKey, state, 'current'))
   }
   if (transition.kind === 'pop') {
-    const { key, entry } = transition.exiting
+    const key = cardKey(transition.exiting.route)
     if (key !== currentKey && key !== belowKey) {
-      layers.push(buildCard(key, entry, 'exiting'))
+      layers.push(buildCard(key, transition.exiting, 'exiting'))
     }
   }
   return { state, below, transition, layers, roots, poppedByGesture: false }
