@@ -26,7 +26,7 @@ import type { Focusable } from '@/mobile/chrome/screen-chrome.ts'
 import { useArrivalFocus } from '@/mobile/use-arrival-focus.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { routeForPath } from '@reflect/app'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface MobileTasksProps {
@@ -56,7 +56,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const { tasks: taskService } = useCoreServices()
   const { commands } = taskService
   const graph = useGraphInfo()
-  const { arrivalSeq, arrivalFocusEditor } = useRouterState()
+  const { arrivalSeq, arrivalFocusEditor } = useScreenEntry()
   const { navigate } = useRouterActions()
   const today = useToday()
   const { filters, toggle } = useTaskFilters()

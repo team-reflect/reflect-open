@@ -31,7 +31,7 @@ import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 import { useDateFormat, useSemanticSearchEnabled } from '@/providers/settings-provider.tsx'
 import { useNoteRows } from '@/hooks/note-row-overlay.ts'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
 /** A search hit resolved into the shared row shape. */
 export function rowForHit(hit: FilteredSearchHit, dateFormat: DateFormat): NoteRowModel {
@@ -99,7 +99,7 @@ export function MobileAllNotes({
   const { paletteSearch } = useAppServices()
   const semanticSearchEnabled = useSemanticSearchEnabled()
   const embed = useEmbedStatus()
-  const { arrivalSeq, arrivalFocusEditor, canBack } = useRouterState()
+  const { arrivalSeq, arrivalFocusEditor, canBack } = useScreenEntry()
   const { navigate, back } = useRouterActions()
   const enabled = graph !== null
 

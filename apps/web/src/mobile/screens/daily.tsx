@@ -5,7 +5,7 @@ import { useDailyCapture } from '@/mobile/daily-capture-menu.tsx'
 import { DayCarousel } from '@/mobile/day-carousel.tsx'
 import { useDailyArrivals } from '@/mobile/use-daily-arrivals.ts'
 import { useSwipeTarget } from '@/mobile/use-swipe-target.ts'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
 /**
  * The mobile spine (Plan 19, V1 parity): a month header + week calendar strip
@@ -19,7 +19,7 @@ import { useRouterState, useRouterActions } from '@/routing/router.tsx'
  * day change scrolls the carousel rather than remounting it.
  */
 export function MobileDaily({ date }: { date: string }): ReactElement {
-  const { entryId, arrivalSeq, arrivalFocusEditor } = useRouterState()
+  const { entryId, arrivalSeq, arrivalFocusEditor } = useScreenEntry()
   const { navigate } = useRouterActions()
   // One live `today` for the whole surface: the strip marks today's cell and
   // `goTo` below decide "is this today?" from the *same* value, so they

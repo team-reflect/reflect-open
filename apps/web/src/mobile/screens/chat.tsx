@@ -11,7 +11,7 @@ import {
   useHasChatTurns,
   useSyncChatRoute,
 } from '@/providers/chat-provider.tsx'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
 /**
  * The Chat screen (Plan 23): desktop's dedicated chat view as a card pushed
@@ -29,7 +29,7 @@ export function MobileChat(): ReactElement {
   useSyncChatRoute()
   const hasTurns = useHasChatTurns()
   const { newChat } = useChatActions()
-  const { canBack, section } = useRouterState()
+  const { canBack, section } = useScreenEntry()
   const { navigate, back } = useRouterActions()
   const [historyOpen, setHistoryOpen] = useState(false)
   const hasProvider = providers.length > 0
