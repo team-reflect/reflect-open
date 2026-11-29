@@ -173,4 +173,19 @@ describe('useDailyArrivals', () => {
     expect(hook.result.current.focusDate).toBeNull()
     expect(hook.result.current.resetSeq).toBe(0)
   })
+
+  it('a section return keeps the surface where it is', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 2,
+      arrivalFocusEditor: false,
+      arrivalReanchor: false,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
 })
