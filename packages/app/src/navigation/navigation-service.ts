@@ -224,7 +224,6 @@ class NavigationServiceImpl implements NavigationService {
   #chatSection: Section = 'chat'
   #index = 0
   #arrivalSeq = 0
-  #arrivalFocusEditor = false
   #nextId = 0
   #revision = 0
   /**
@@ -372,27 +371,37 @@ class NavigationServiceImpl implements NavigationService {
       }
     }
     this.#arrivalSeq += 1
-    this.#arrivalFocusEditor = options?.focusEditor === true
+    const arrived = this.#stack[this.#index]!
+    arrived.arrivalSeq = this.#arrivalSeq
+    arrived.focusEditor = options?.focusEditor ?? false
+    arrived.reanchor = !returning
+  }
+
+  /**
+   * Land on the entry at `index` through a history move, which asks nothing
+   * of the view.
+   */
+  #moveTo(index: number): void {
+    this.#revision += 1
+    this.#index = index
+    const landed = this.#stack[index]!
+    landed.focusEditor = false
+    landed.reanchor = false
+    this.#publish()
   }
 
   back(): void {
     if (this.#index === 0) {
       return // nothing behind us — must not advance the navigation revision
     }
-    this.#revision += 1
-    this.#arrivalFocusEditor = false // history moves are never focus arrivals
-    this.#index -= 1
-    this.#publish()
+    this.#moveTo(this.#index - 1)
   }
 
   forward(): void {
     if (this.#index >= this.#stack.length - 1) {
       return
     }
-    this.#revision += 1
-    this.#arrivalFocusEditor = false
-    this.#index += 1
-    this.#publish()
+    this.#moveTo(this.#index + 1)
   }
 
   navigationRevision(): number {
@@ -472,8 +481,8 @@ class NavigationServiceImpl implements NavigationService {
     return {
       route: entry.route,
       entryId: entry.id,
-      arrivalSeq: this.#arrivalSeq,
-      arrivalFocusEditor: this.#arrivalFocusEditor,
+      arrivalSeq: entry.arrivalSeq,
+      arrivalFocusEditor: entry.focusEditor,
       canBack: this.#index > 0,
       canForward: this.#index < this.#stack.length - 1,
       backRoute: this.#index > 0 ? this.#stack[this.#index - 1]!.route : null,
@@ -490,7 +499,6 @@ class NavigationServiceImpl implements NavigationService {
     ]
     this.#index = 0
     this.#arrivalSeq = 0
-    this.#arrivalFocusEditor = false
     this.#scrollById.clear()
     this.#scrollBySurface.clear()
     this.#lastBySection.clear()
