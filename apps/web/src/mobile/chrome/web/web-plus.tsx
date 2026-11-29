@@ -10,6 +10,7 @@ import { useStore } from '@/lib/use-store.ts'
 import { cn } from '@/lib/utils.ts'
 import type { ChromePlus } from '@/mobile/chrome/screen-chrome.ts'
 import { hapticImpactLight } from '@/mobile/haptics.ts'
+import { WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
 import { useMobileForm, type MobileForm } from '@/mobile/mobile-form.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
 import { useKeyboardVisible } from '@/mobile/use-keyboard.ts'
@@ -32,8 +33,14 @@ function setPlusSlot(element: HTMLElement | null): () => void {
 /**
  * Where the shell bars put the page's `+`.
  */
-export function PlusSlot({ className }: { className?: string }): ReactElement {
-  return <div ref={setPlusSlot} className={className} />
+export function PlusSlot({
+  hidden,
+  className,
+}: {
+  hidden: boolean
+  className?: string | undefined
+}): ReactElement {
+  return <div ref={setPlusSlot} hidden={hidden} className={className} />
 }
 
 /**
@@ -51,8 +58,9 @@ export function WebPlus({ plus }: { plus: ChromePlus }): ReactElement | null {
       {plus.kind === 'action' ? (
         <Button
           size="icon"
+          variant="ghost"
           aria-label={plus.label}
-          className={cn('size-full rounded-full shadow-lg', ACTION_BUTTON_MOTION)}
+          className={cn('size-full text-primary', WEB_STAND_IN, ACTION_BUTTON_MOTION)}
           onClick={plus.onTap}
         >
           <Plus className="size-6" />
@@ -88,10 +96,11 @@ function CaptureDial({ plus }: { plus: Extract<ChromePlus, { kind: 'capture' }> 
     <>
       <Button
         size="icon"
+        variant="ghost"
         aria-label={expanded ? 'Hide capture actions' : 'Show capture actions'}
         aria-controls={ACTIONS_ID}
         aria-expanded={expanded}
-        className={cn('relative z-10 size-full rounded-full shadow-lg', ACTION_BUTTON_MOTION)}
+        className={cn('relative z-10 size-full text-primary', WEB_STAND_IN, ACTION_BUTTON_MOTION)}
         onClick={() => {
           hapticImpactLight(haptics)
           setExpanded((current) => !current)
@@ -120,10 +129,10 @@ function CaptureDial({ plus }: { plus: Extract<ChromePlus, { kind: 'capture' }> 
         >
           <Button
             size="icon"
-            variant="secondary"
+            variant="ghost"
             aria-label="New note"
             tabIndex={expanded ? 0 : -1}
-            className={cn('size-full rounded-full shadow-lg', ACTION_BUTTON_MOTION)}
+            className={cn('size-full', WEB_STAND_IN, ACTION_BUTTON_MOTION)}
             onClick={() => run(plus.onNote)}
           >
             <PencilIcon className="size-6" />
@@ -141,10 +150,10 @@ function CaptureDial({ plus }: { plus: Extract<ChromePlus, { kind: 'capture' }> 
         >
           <Button
             size="icon"
-            variant="secondary"
+            variant="ghost"
             aria-label="New task"
             tabIndex={expanded ? 0 : -1}
-            className={cn('size-full rounded-full shadow-lg', ACTION_BUTTON_MOTION)}
+            className={cn('size-full', WEB_STAND_IN, ACTION_BUTTON_MOTION)}
             onClick={() => run(plus.onTask)}
           >
             <CircleCheck aria-hidden className="size-5" />
@@ -163,10 +172,10 @@ function CaptureDial({ plus }: { plus: Extract<ChromePlus, { kind: 'capture' }> 
           >
             <Button
               size="icon"
-              variant={recording || audio === 'error' ? 'destructive' : 'secondary'}
+              variant={recording || audio === 'error' ? 'destructive' : 'ghost'}
               aria-label={audioLabel}
               tabIndex={expanded ? 0 : -1}
-              className={cn('size-full rounded-full shadow-lg', ACTION_BUTTON_MOTION)}
+              className={cn('size-full', WEB_STAND_IN, ACTION_BUTTON_MOTION)}
               onClick={() => run(plus.onAudio)}
             >
               {audio === 'transcribing' ? (

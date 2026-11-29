@@ -16,8 +16,8 @@ describe('safe-area utilities', () => {
     for (const name of [
       '--twsa-inset-top',
       '--twsa-inset-right',
+      '--web-chrome-inset-bottom',
       '--keyboard-height',
-      '--mobile-tab-bar-height',
       '--chrome-safe-bottom',
     ]) {
       root.style.removeProperty(name)
@@ -51,9 +51,9 @@ describe('safe-area utilities', () => {
     expect(styleOf('pb-chrome-safe-unless-keyboard-offset-2', 'padding-bottom')).toBe(8)
   })
 
-  it('sits above the tab bar', () => {
-    expect(styleOf('fixed bottom-above-tab-bar-offset-3', 'bottom')).toBe(12)
-    root.style.setProperty('--mobile-tab-bar-height', '80px')
-    expect(styleOf('fixed bottom-above-tab-bar-offset-3', 'bottom')).toBe(92)
+  it('adds the web chrome to the safe area, except under `safe`', () => {
+    root.style.setProperty('--web-chrome-inset-bottom', '80px')
+    expect(styleOf('pb-safe', 'padding-bottom')).toBe(80)
+    expect(styleOf('safe pb-safe', 'padding-bottom')).toBe(0)
   })
 })
