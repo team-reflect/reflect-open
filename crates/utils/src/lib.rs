@@ -3,6 +3,8 @@
 //! more than one crate needs it.
 
 mod hash;
+#[cfg(feature = "http")]
+pub mod http;
 mod note_text;
 
 pub use hash::{hex, sha256_hex};

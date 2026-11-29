@@ -29,7 +29,7 @@ reqwest = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "fs", "io-util"] }
 reflect-graph-paths = { workspace = true }
 reflect-types = { workspace = true, features = ["git2", "reqwest"] }
-reflect-utils = { workspace = true }
+reflect-utils = { workspace = true, features = ["http"] }
 reflect-index-schema = { workspace = true }
 
 # Sync-exclusion marking on `.reflect/` and `.git/` (iCloud and backup resource

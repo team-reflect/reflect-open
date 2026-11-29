@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 reqwest = { workspace = true }
-reflect-utils = { workspace = true }
+reflect-utils = { workspace = true, features = ["http"] }
 sha2 = { workspace = true }
 tokio = { workspace = true, features = ["fs", "io-util", "rt"] }
 tracing = { workspace = true }

@@ -110,7 +110,7 @@ fn client() -> AppResult<reqwest::Client> {
     static CLIENT: OnceLock<AppResult<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
+            reflect_utils::http::client_builder()
                 .timeout(TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
                 // The endpoint answers 400 to a request without a user agent.

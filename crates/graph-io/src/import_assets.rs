@@ -177,7 +177,7 @@ pub async fn download_remote_assets(
         return Ok(HashMap::new());
     }
     let total = urls.len();
-    let client = reqwest::Client::builder()
+    let client = reflect_utils::http::client_builder()
         .redirect(reqwest::redirect::Policy::limited(5))
         .connect_timeout(CONNECT_TIMEOUT)
         .read_timeout(READ_TIMEOUT)
