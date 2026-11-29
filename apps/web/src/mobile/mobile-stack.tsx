@@ -22,7 +22,7 @@ import {
 } from '@reflect/app'
 import { useChromeRenderer } from '@/mobile/chrome/chrome-renderer.ts'
 import { BACK_PAGER_OVERSHOOT_PX, useBackPager } from '@/mobile/use-back-pager.ts'
-import { RouterFreeze, useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { ScreenProvider, useRouterState, useRouterActions } from '@/routing/router.tsx'
 import './mobile-stack.css'
 
 /** The stacked card's leading-edge shadow, visible while it slides. */
@@ -289,12 +289,9 @@ export function MobileStack(props: ScreenProps): ReactElement {
                 <div className={cn('h-full', layer.stacked && 'mobile-pager-content')}>
                   {layer.screens.map((screen) => (
                     <Activity key={screen.key} mode={screen.shown ? 'visible' : 'hidden'}>
-                      {/* A screen that is not on top must not observe navigation: a push
-                        bumps arrivalSeq, which the daily surface would read as a
-                        re-arrival and re-anchor its scroll while hidden. */}
-                      <RouterFreeze frozen={!screen.focused}>
+                      <ScreenProvider entry={screen.entry} focused={screen.focused}>
                         <MobileScreen {...props} />
-                      </RouterFreeze>
+                      </ScreenProvider>
                     </Activity>
                   ))}
                 </div>
