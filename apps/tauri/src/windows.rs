@@ -165,7 +165,11 @@ fn surface_hidden_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 }
 
 /// Reveal the main window once the frontend shows its first screen.
-#[tauri::command]
+///
+/// Async so it runs off the main thread: a fallback inside the gate waits on
+/// the main thread for `is_visible`, so blocking the main thread on the same
+/// gate would deadlock.
+#[tauri::command(async)]
 pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>) {
     reveal.reveal(&app);
 }
