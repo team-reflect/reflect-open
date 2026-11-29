@@ -80,6 +80,11 @@ export interface WindowService {
    */
   closeSecondaryWindows(): MaybePromise<void>
   /**
+   * Show the main window, hidden at launch until its first screen is ready.
+   * Later calls do nothing. Never rejects.
+   */
+  revealMainWindow(): MaybePromise<void>
+  /**
    * Adopt the main window's open graph and index sessions in a note window.
    */
   bootstrap(): MaybePromise<WindowBootstrap>
@@ -161,6 +166,18 @@ class WindowServiceImpl implements WindowService {
       await ipc.call('close_note_windows', {})
     } catch (cause) {
       logger.error('closing note windows failed:', errorMessage(cause))
+    }
+  }
+
+  async revealMainWindow(): Promise<void> {
+    const { ipc, host, logger } = this.#deps
+    if (!host.multiWindow) {
+      return
+    }
+    try {
+      await ipc.call('reveal_main_window', {})
+    } catch (cause) {
+      logger.error('revealing the main window failed:', errorMessage(cause))
     }
   }
 

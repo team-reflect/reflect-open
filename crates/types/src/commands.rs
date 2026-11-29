@@ -170,6 +170,7 @@ macro_rules! commands {
                 windows::open_note_window(deep_link: String) -> (),
                 windows::window_bootstrap() -> WindowBootstrap,
                 windows::close_note_windows() -> (),
+                windows::reveal_main_window() -> (),
                 devtools::toggle_devtools() -> (),
                 calendar::calendar_authorization_status() -> CalendarAuthorizationStatus,
                 calendar::calendar_request_access() -> bool,
