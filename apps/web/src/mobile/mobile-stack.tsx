@@ -46,9 +46,6 @@ interface StackLayer {
   role: LayerRole
 }
 
-/**
- * The key of the layer that holds every tab root.
- */
 const TABS_KEY = 'tabs'
 
 /**
@@ -81,9 +78,6 @@ function layerKey(route: Route): string {
   }
 }
 
-/**
- * The key of the layer that shows `route`: the tab layer for a tab root.
- */
 function stackKey(route: Route, section: Section): string {
   return isStacked(route, section) ? layerKey(route) : TABS_KEY
 }
@@ -239,9 +233,6 @@ interface TabRootsProps extends ScreenProps {
    */
   route: Route | null
   section: Section
-  /**
-   * Whether a card covers the layer.
-   */
   covered: boolean
 }
 
@@ -470,7 +461,6 @@ export function MobileStack(props: ScreenProps): ReactElement {
                   {layer.route === null || !stacked ? (
                     <TabRoots route={layer.route} section={section} covered={hidden} {...props} />
                   ) : (
-                    // A background card must not observe navigation.
                     <RouterFreeze frozen={hidden}>
                       <ChromeLayerContext value={!hidden}>
                         <MobileScreen route={layer.route} {...props} />
