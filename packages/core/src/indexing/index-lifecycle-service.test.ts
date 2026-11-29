@@ -420,7 +420,7 @@ describe('createIndexLifecycleService', () => {
             { path: 'notes/a.md', modifiedMs: 9, storedMtime: null, storedHash: null },
             { path: 'notes/b.md', modifiedMs: 9, storedMtime: null, storedHash: null },
           ],
-          orphans: [{ path: 'notes/gone.md' }],
+          orphans: [{ path: 'notes/gone.md', storedMtime: 1, storedHash: 'gone' }],
           stalePlaceholders: [],
         },
       },
