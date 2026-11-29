@@ -19,9 +19,6 @@ export interface NewTaskSheet {
    */
   task: OpenTask | null
   open: boolean
-  /**
-   * Close the sheet.
-   */
   close: () => void
   /**
    * Today's live ISO date: the insert target and the sheet's schedule anchor.

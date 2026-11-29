@@ -41,7 +41,7 @@ export function NoteWindowContent(): ReactElement {
           : null
         : null
   // The last known title while the next note's row loads.
-  const shownTitle = useFrozen(route.kind === 'note' && !settled, title)
+  const shownTitle = useFrozen(route.kind === 'note' && !settled && noteRow === null, title)
   useNoteWindowTitle(shownTitle)
 
   return (

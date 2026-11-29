@@ -110,6 +110,28 @@ describe('AiPromptDrawer', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it('keeps the form while the sheet closes', async () => {
+    const view = await renderInApp(
+      <AiPromptDrawer
+        prompt={SAVED_PROMPT}
+        open
+        onOpenChange={onOpenChange}
+        onSave={onSave}
+        onRemove={onRemove}
+      />,
+    )
+    await view.rerender(
+      <AiPromptDrawer
+        prompt={SAVED_PROMPT}
+        open={false}
+        onOpenChange={onOpenChange}
+        onSave={onSave}
+        onRemove={onRemove}
+      />,
+    )
+    await expect.element(page.getByLabelText('Label')).toHaveValue('Translate to French')
+  })
+
   it('offers no Remove on the add sheet', async () => {
     await renderSheet('new')
 
