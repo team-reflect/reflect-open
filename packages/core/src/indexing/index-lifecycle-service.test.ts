@@ -404,35 +404,7 @@ describe('createIndexLifecycleService', () => {
     index.sync(sessionAt(5))
     await index.settled() // settle without aborting: `stop()` would suppress it
     expect(order).toEqual(['applied', 'reconciled'])
-    expect(reconciled).toEqual([
-      { generation: 5, fileGeneration: FILE_GENERATION, source: 'sync', changes: [] },
-    ])
-  })
-
-  it('reports the files a pass wrote via onReconciled', async () => {
-    const { index, reconciled } = setup({
-      files: { 'notes/a.md': '# A', 'notes/b.md': '# B' },
-      indexed: [{ path: 'notes/b.md', markdown: '# B' }],
-      store: {
-        scan: {
-          total: 2,
-          candidates: [
-            { path: 'notes/a.md', modifiedMs: 9, storedMtime: null, storedHash: null },
-            { path: 'notes/b.md', modifiedMs: 9, storedMtime: null, storedHash: null },
-          ],
-          orphans: [{ path: 'notes/gone.md', storedMtime: 1, storedHash: 'gone' }],
-          stalePlaceholders: [],
-        },
-      },
-    })
-    index.sync(sessionAt(5))
-    await index.settled()
-    expect(reconciled.map((event) => event.changes)).toEqual([
-      [
-        { path: 'notes/a.md', kind: 'upsert', modifiedMs: 9 },
-        { path: 'notes/gone.md', kind: 'remove' },
-      ],
-    ])
+    expect(reconciled).toEqual([{ generation: 5, fileGeneration: FILE_GENERATION, source: 'sync' }])
   })
 
   it('logs a completed pass with its read counters', async () => {
@@ -923,12 +895,7 @@ describe('rebuildVisibly', () => {
     expect(store.calls()[0]).toEqual({ method: 'clear', generation: 7 })
     expect(operations.started()).toMatchObject([{ label: 'Rebuilding search index', ended: true }])
     expect(reconciled).toEqual([
-      {
-        generation: 7,
-        fileGeneration: FILE_GENERATION,
-        source: 'rebuild',
-        changes: [{ path: 'notes/a.md', kind: 'upsert', modifiedMs: 0 }],
-      },
+      { generation: 7, fileGeneration: FILE_GENERATION, source: 'rebuild' },
     ])
     expect(store.announced()).toEqual([{ seq: 2, paths: null }])
   })
@@ -1035,7 +1002,7 @@ describe('rebuildVisibly', () => {
       },
     ])
     expect(reconciled).toEqual([
-      { generation: 7, fileGeneration: FILE_GENERATION, source: 'rebuild', changes: [] },
+      { generation: 7, fileGeneration: FILE_GENERATION, source: 'rebuild' },
     ])
   })
 
@@ -1055,7 +1022,7 @@ describe('rebuildVisibly', () => {
     await index.rebuildVisibly()
     expect(clears(steps)).toBe(2)
     expect(reconciled).toEqual([
-      { generation: 7, fileGeneration: FILE_GENERATION, source: 'rebuild', changes: [] },
+      { generation: 7, fileGeneration: FILE_GENERATION, source: 'rebuild' },
     ])
   })
 

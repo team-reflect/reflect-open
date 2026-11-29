@@ -423,7 +423,7 @@ class TestEmbeddingIndexServiceImpl implements TestEmbeddingIndexService {
     })
   }
 
-  embedNote(options: EmbedNoteOptions): Promise<number> {
+  embedNote(options: EmbedNoteOptions): Promise<number | null> {
     return this.#inner.embedNote(options)
   }
 

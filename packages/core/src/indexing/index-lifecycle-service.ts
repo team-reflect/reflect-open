@@ -88,11 +88,6 @@ export interface IndexReconciledEvent {
    * table first, the embedding tables included.
    */
   readonly source: 'sync' | 'rebuild'
-  /**
-   * The note and asset files whose rows the pass wrote, with the writes of
-   * interrupted passes before it at the same generation.
-   */
-  readonly changes: readonly FileChange[]
 }
 
 /**
@@ -465,9 +460,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
         }
         this.#emitApplied({ generation, changes: null })
         this.#announce(generation, null)
-        const changes = writer.takeBulkChanges()
         for (const listener of this.#reconciledListeners) {
-          void listener({ generation, fileGeneration, source: 'sync', changes })
+          void listener({ generation, fileGeneration, source: 'sync' })
         }
         await fileChanges.startWatcher()
         if (controller.signal.aborted || isStale() || this.#isSuspended()) {
@@ -823,9 +817,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
     // A manual rebuild bypasses the watcher pipeline, and `index_clear` wiped
     // the embedding tables with everything else: followers refresh their
     // caches and re-embed off this, one after another.
-    const changes = writer.takeBulkChanges()
     for (const listener of this.#reconciledListeners) {
-      await listener({ generation, fileGeneration, source: 'rebuild', changes })
+      await listener({ generation, fileGeneration, source: 'rebuild' })
     }
   }
 }

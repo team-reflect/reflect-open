@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 use sea_query::{Expr, ExprTrait, Func, Order, Query};
 
 use reflect_types::{
@@ -99,14 +99,16 @@ pub(crate) fn file_facts(conn: &Connection, paths: &[String]) -> AppResult<Vec<N
             .columns([Notes::Path, Notes::FileHash, Notes::Mtime])
             .from(Notes::Table)
             .and_where(Expr::col(Notes::Path).in_subquery(sql::json_values(paths)?)),
-        |row| {
-            Ok(NoteFileFacts {
-                path: row.get(0)?,
-                file_hash: row.get(1)?,
-                mtime: row.get(2)?,
-            })
-        },
+        file_facts_row,
     )
+}
+
+fn file_facts_row(row: &Row<'_>) -> rusqlite::Result<NoteFileFacts> {
+    Ok(NoteFileFacts {
+        path: row.get(0)?,
+        file_hash: row.get(1)?,
+        mtime: row.get(2)?,
+    })
 }
 
 /// The frontmatter `id` of each indexed path in `paths`.
@@ -229,16 +231,17 @@ pub(crate) fn person_owners(
     )
 }
 
-/// The path of every note that gets embeddings, ascending: all but templates.
-pub(crate) fn embeddable_paths(conn: &Connection) -> AppResult<Vec<String>> {
+/// The file facts of every note that gets embeddings, by ascending path: all
+/// but templates.
+pub(crate) fn embeddable_notes(conn: &Connection) -> AppResult<Vec<NoteFileFacts>> {
     sql::query(
         conn,
         Query::select()
-            .column(Notes::Path)
+            .columns([Notes::Path, Notes::FileHash, Notes::Mtime])
             .from(Notes::Table)
             .and_where(Expr::col(Notes::Kind).ne(lit("template")))
             .order_by(Notes::Path, Order::Asc),
-        |row| row.get(0),
+        file_facts_row,
     )
 }
 

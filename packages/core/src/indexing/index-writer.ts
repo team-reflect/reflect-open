@@ -127,11 +127,6 @@ export interface IndexWriter {
    */
   seq(): number | null
   /**
-   * The files that `bulk` marks wrote since the last call, and forget them.
-   * Writes of a pass that was interrupted stay until a later call.
-   */
-  takeBulkChanges(): FileChange[]
-  /**
    * Resolve once no run is queued or in flight: every dirty path is settled,
    * or the writer may not write.
    */
@@ -198,7 +193,6 @@ class IndexWriterImpl implements IndexWriter {
   readonly #first = new Set<string>()
   #tail: Promise<void> = Promise.resolve()
   #seq: number | null = null
-  #bulkChanges = new Map<string, FileChange>()
   /**
    * The entries whose write failed, until the retry timer marks them dirty again.
    */
@@ -230,12 +224,6 @@ class IndexWriterImpl implements IndexWriter {
       this.#first.add(path)
     }
     return this.#waiterIn(this.#waiters, path).promise
-  }
-
-  takeBulkChanges(): FileChange[] {
-    const changes = [...this.#bulkChanges.values()]
-    this.#bulkChanges = new Map()
-    return changes
   }
 
   seq(): number | null {
@@ -528,7 +516,7 @@ class IndexWriterImpl implements IndexWriter {
     }
     try {
       const { seq } = await this.#commit(this.#deps.indexStore.remove(entry.path, this.generation))
-      this.#settleWritten(run, entry, seq)
+      this.#settle(run, entry, { status: 'applied', seq })
     } catch (error) {
       this.#settle(run, entry, { status: 'failed', stage: 'write', error })
     }
@@ -580,7 +568,7 @@ class IndexWriterImpl implements IndexWriter {
         }
         try {
           const { seq } = await this.#commit(indexStore.move(move.from, move.to, this.generation))
-          this.#settleWritten(run, from, seq)
+          this.#settle(run, from, { status: 'applied', seq })
           run.open.set(move.to, { ...to, force: true })
           this.#deps.emitMoved(move.from, move.to)
         } catch (error) {
@@ -646,7 +634,7 @@ class IndexWriterImpl implements IndexWriter {
         ),
       )
       for (const { entry } of applies) {
-        this.#settleWritten(run, entry, seq)
+        this.#settle(run, entry, { status: 'applied', seq })
       }
     } catch (error) {
       if (applies.length === 1) {
@@ -707,18 +695,6 @@ class IndexWriterImpl implements IndexWriter {
       this.#wake()
     }, this.#retryDelayMs)
     this.#retryDelayMs = Math.min(this.#retryDelayMs * 2, INDEX_RETRY_MAX_MS)
-  }
-
-  /**
-   * Settle `entry` as written by the commit `seq`, and keep it for
-   * {@link IndexWriter.takeBulkChanges} when it is `bulk`. An mtime re-stamp
-   * changes no row and settles through {@link #settle} alone.
-   */
-  #settleWritten(run: WriterRun, entry: DirtyEntry, seq: number | null): void {
-    if (entry.bulk) {
-      this.#bulkChanges.set(entry.path, toFileChange(entry))
-    }
-    this.#settle(run, entry, { status: 'applied', seq })
   }
 
   /**

@@ -35,10 +35,6 @@ export interface EmbedNoteOptions {
    * The file generation the note and asset description reads carry.
    */
   fileGeneration: number
-  /**
-   * Pre-loaded content (the watcher path has it); read from disk if absent.
-   */
-  content?: string
 }
 
 /**
@@ -75,25 +71,32 @@ export interface EmbeddingBackfillOptions {
 export interface EmbeddingIndexService {
   /**
    * Bring one note's embeddings up to date. Returns the number of chunks that
-   * were (re)embedded — 0 means the hash-skip caught everything.
+   * were (re)embedded (0 when the hash-skip caught everything), or `null`
+   * when the note was not read: a template, deleted, or iCloud-evicted.
    */
-  embedNote(options: EmbedNoteOptions): Promise<number>
+  embedNote(options: EmbedNoteOptions): Promise<number | null>
   /**
    * Drop a deleted note's chunks + vectors (generation-pinned).
    */
   removeNote(path: string, generation: number): Promise<void>
   /**
-   * Backfill every indexed note (initial enable, repair). Serialized; the
-   * hash-skip makes re-runs cheap. Reports per-note progress. One note's
-   * failure is logged and the pass goes on; the pass never rejects.
+   * Backfill every indexed note after the embedding tables were wiped (a
+   * rebuild). Serialized. Reports per-note progress. One note's failure is
+   * logged and the pass goes on; the pass never rejects.
    */
   backfill(options: EmbeddingBackfillOptions): Promise<EmbeddingBackfillResult>
   /**
    * Keep the index at `generation` embedded with `modelId`, reading files at
-   * `fileGeneration`, until the returned function is called: one backfill, then every applied index batch (changed
-   * notes re-embed, removed notes drop their vectors). The work runs on one
-   * serial queue that outlives each call, so passes never interleave; work
-   * still queued when the follow stops is skipped.
+   * `fileGeneration`, until the returned function is called: one backfill,
+   * then every applied index batch (changed notes re-embed, removed notes
+   * drop their vectors), and one more backfill after each sync pass. The work
+   * runs on one serial queue that outlives each call, so passes never
+   * interleave; work still queued when the follow stops is skipped.
+   *
+   * A backfill skips each note whose file hash matches the one an earlier
+   * backfill of the same index generation and model verified, unless the
+   * note was embedded or removed since. So a later pass reads only the notes
+   * that changed, and also the notes whose work a stopped follow skipped.
    *
    * The trigger is the post-apply signal, not the raw watcher stream.
    * Ordering: `embed_note_chunks` drops chunks for paths without a `notes` row, so
@@ -141,36 +144,39 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   readonly #deps: EmbeddingIndexServiceDeps
   readonly #assetDescriptionText: ReturnType<typeof createAssetDescriptionText>
   #queue: Promise<void> = Promise.resolve()
+  /**
+   * The file hash of each note a backfill verified, for `#verifiedFor`.
+   */
+  readonly #verified = new Map<string, string>()
+  #verifiedFor = ''
 
   constructor(deps: EmbeddingIndexServiceDeps) {
     this.#deps = deps
     this.#assetDescriptionText = createAssetDescriptionText({ noteFile: deps.noteFile })
   }
 
-  async embedNote(options: EmbedNoteOptions): Promise<number> {
+  async embedNote(options: EmbedNoteOptions): Promise<number | null> {
     const { noteFile } = this.#deps
     const { path, generation, fileGeneration } = options
+    this.#verified.delete(path)
     if (isTemplatePath(path)) {
-      return 0 // templates are boilerplate — never embedded, never retrieved
+      return null // templates are boilerplate — never embedded, never retrieved
     }
-    let content = options.content
-    if (content === undefined) {
-      let read: LocalNoteRead
-      try {
-        read = await noteFile.readLocal(path, fileGeneration)
-      } catch {
-        return 0 // deleted between event and read; the remove path handles it
-      }
-      if (read.kind === 'evicted') {
-        // iCloud-evicted: reading would force an on-demand download, and the
-        // backfill sweeping a whole evicted graph would turn into thousands of
-        // serial blocking downloads. The pre-eviction vectors stay valid (rows
-        // survive eviction); if the note re-materializes with new content, the
-        // index-applied follow-up re-embeds it then.
-        return 0
-      }
-      content = read.content
+    let read: LocalNoteRead
+    try {
+      read = await noteFile.readLocal(path, fileGeneration)
+    } catch {
+      return null // deleted between event and read; the remove path handles it
     }
+    if (read.kind === 'evicted') {
+      // iCloud-evicted: reading would force an on-demand download, and the
+      // backfill sweeping a whole evicted graph would turn into thousands of
+      // serial blocking downloads. The pre-eviction vectors stay valid (rows
+      // survive eviction); if the note re-materializes with new content, the
+      // index-applied follow-up re-embeds it then.
+      return null
+    }
+    const { content } = read
 
     const parsed = parseNote({ path, source: content })
     const gathered = await this.#assetDescriptionText.gatherBodies(
@@ -184,7 +190,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
       // untracked by the watcher, so nothing would ever restore them. Skip the
       // whole note this pass; the stored vectors stay valid until the sidecar
       // is local again.
-      return 0
+      return null
     }
     const chunks = [
       ...(await chunkNote(path, content, parsed)),
@@ -202,11 +208,15 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   }
 
   async removeNote(path: string, generation: number): Promise<void> {
+    this.#verified.delete(path)
     await this.#deps.ipc.call('embed_note_chunks', { path, chunks: [], generation })
   }
 
   backfill(options: EmbeddingBackfillOptions): Promise<EmbeddingBackfillResult> {
-    const pass = this.#queue.then(() => this.#runBackfill(options))
+    const pass = this.#queue.then(() => {
+      this.#verified.clear()
+      return this.#runBackfill(options)
+    })
     this.#queue = pass.then(noop)
     return pass
   }
@@ -216,28 +226,35 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     const { generation, fileGeneration, modelId, onProgress } = options
     const stopped = new AbortController()
 
-    this.#queue = this.#queue
-      .then(() => {
-        if (stopped.signal.aborted) {
-          return
-        }
-        return this.#runBackfill({
-          generation,
-          fileGeneration,
-          modelId,
-          signal: stopped.signal,
-          onProgress,
-        }).then(noop)
-      })
-      .catch((cause: unknown) => {
-        // A rejection here must not poison the queue (later change items
-        // chain off this promise) nor masquerade as a per-change failure.
-        logger.error('embedding backfill failed:', cause)
-      })
+    const queueBackfill = (progress: EmbeddingProgressListener | undefined): void => {
+      this.#queue = this.#queue
+        .then(() => {
+          if (stopped.signal.aborted) {
+            return
+          }
+          return this.#runBackfill({
+            generation,
+            fileGeneration,
+            modelId,
+            signal: stopped.signal,
+            onProgress: progress,
+          }).then(noop)
+        })
+        .catch((cause: unknown) => {
+          // A rejection here must not poison the queue (later change items
+          // chain off this promise) nor masquerade as a per-change failure.
+          logger.error('embedding backfill failed:', cause)
+        })
+    }
+    queueBackfill(onProgress)
 
     const unlisten = indexLifecycle.onApplied((event) => {
-      if (stopped.signal.aborted || event.generation !== generation || event.changes === null) {
-        return // torn down, a delayed emit from a superseded index session, or a sync pass
+      if (stopped.signal.aborted || event.generation !== generation) {
+        return // torn down, or a delayed emit from a superseded index session
+      }
+      if (event.changes === null) {
+        queueBackfill(undefined) // a sync pass reports no per-file list
+        return
       }
       for (const change of event.changes) {
         if (!isNotePath(change.path)) {
@@ -297,35 +314,61 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     options: EmbeddingBackfillOptions,
     counts: BackfillCounts,
   ): Promise<'completed' | 'aborted'> {
-    const { clock, database, logger } = this.#deps
-    const { generation, fileGeneration, onProgress, signal } = options
-    const paths = await database.read('index_embeddable_paths', {})
-    counts.notes = paths.length
-    for (const path of paths) {
+    const { database } = this.#deps
+    const { generation, modelId, onProgress, signal } = options
+    const verifiedFor = `${generation} ${modelId}`
+    if (verifiedFor !== this.#verifiedFor) {
+      this.#verified.clear()
+      this.#verifiedFor = verifiedFor
+    }
+    const notes = await database.read('index_embeddable_notes', {})
+    counts.notes = notes.length
+    for (const { path, fileHash } of notes) {
       if (signal?.aborted === true) {
         return 'aborted'
       }
-      try {
-        const started = clock.monotonicNow()
-        const chunks = await this.embedNote({ path, generation, fileGeneration })
-        if (chunks > 0) {
-          counts.notesEmbedded += 1
-          counts.chunksEmbedded += chunks
-          // The backfill is background work: rest as long as the note took,
-          // so the embedding runtime is busy at most half the time.
-          const elapsed = clock.monotonicNow() - started
-          if (elapsed > 0) {
-            await clock.sleep(elapsed)
-          }
-        }
-      } catch (cause) {
-        counts.failed += 1
-        logger.error(`embedding backfill failed for ${path}:`, cause)
+      if (this.#verified.get(path) !== fileHash) {
+        await this.#backfillNote(path, fileHash, options, counts)
       }
       counts.done += 1
-      onProgress?.(counts.done, paths.length, counts.notesEmbedded > 0)
+      onProgress?.(counts.done, notes.length, counts.notesEmbedded > 0)
     }
     return 'completed'
+  }
+
+  /**
+   * Embed one note of a backfill, and remember `fileHash` once its vectors
+   * are current.
+   */
+  async #backfillNote(
+    path: string,
+    fileHash: string,
+    options: EmbeddingBackfillOptions,
+    counts: BackfillCounts,
+  ): Promise<void> {
+    const { clock, logger } = this.#deps
+    const { generation, fileGeneration } = options
+    try {
+      const started = clock.monotonicNow()
+      const chunks = await this.embedNote({ path, generation, fileGeneration })
+      if (chunks === null) {
+        return
+      }
+      this.#verified.set(path, fileHash)
+      if (chunks > 0) {
+        counts.notesEmbedded += 1
+        counts.chunksEmbedded += chunks
+        // The backfill is background work: rest as long as the note took,
+        // so the embedding runtime is busy at most half the time.
+        const elapsed = clock.monotonicNow() - started
+        if (elapsed > 0) {
+          await clock.sleep(elapsed)
+        }
+      }
+    } catch (cause) {
+      counts.failed += 1
+      logger.error(`embedding backfill failed for ${path}:`, cause)
+    }
   }
 }
 
