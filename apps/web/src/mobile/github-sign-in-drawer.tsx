@@ -10,17 +10,21 @@ interface GithubSignInDrawerProps {
 /**
  * The mobile "Sign in to GitHub" bottom sheet: the connect wizard's own
  * sign-in step on its own, for the GitHub account group. It closes once
- * GitHub has confirmed the credential. The body unmounts once the sheet has
- * finished closing, so a dismissed device flow stops polling.
+ * GitHub has confirmed the credential. The body mounts per open cycle so a
+ * dismissed device flow stops polling.
  */
 export function GithubSignInDrawer({ open, onOpenChange }: GithubSignInDrawerProps): ReactElement {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Sign in to GitHub">
-        <DrawerTitle>Sign in to GitHub</DrawerTitle>
-        <DrawerBody>
-          <GithubAuthStep onAuthed={() => onOpenChange(false)} />
-        </DrawerBody>
+        {open ? (
+          <>
+            <DrawerTitle>Sign in to GitHub</DrawerTitle>
+            <DrawerBody>
+              <GithubAuthStep onAuthed={() => onOpenChange(false)} />
+            </DrawerBody>
+          </>
+        ) : null}
       </DrawerContent>
     </Drawer>
   )
