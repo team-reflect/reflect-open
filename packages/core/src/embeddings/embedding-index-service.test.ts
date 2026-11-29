@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { WritableStore } from '../store.ts'
 import {
   TEST_EMBED_MODEL,
   TEST_EMBED_DIMENSIONS,
@@ -436,6 +437,67 @@ describe('follow', () => {
     expect(index.applied()).toHaveLength(before)
     expect(index.removed()).toEqual([])
     stop()
+  })
+
+  it('embeds the notes a sync pass wrote, but not those of a rebuild', async () => {
+    const { index, indexLifecycle } = setupGraph()
+    const stop = index.follow({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
+    await queueDrained()
+    const before = index.applied().length
+
+    indexLifecycle.emitReconciled(
+      [
+        { kind: 'upsert', path: 'notes/a.md' },
+        { kind: 'upsert', path: 'assets/photo.png' },
+      ],
+      7,
+    )
+    await queueDrained()
+
+    expect(
+      index
+        .applied()
+        .slice(before)
+        .map((apply) => apply.path),
+    ).toEqual(['notes/a.md'])
+    stop()
+  })
+
+  it('holds its backfill and queued changes while paused', async () => {
+    const { index, indexLifecycle } = setupGraph()
+    const paused = new WritableStore(true)
+    const stop = index.follow({
+      generation: 7,
+      fileGeneration: 1,
+      modelId: TEST_EMBED_MODEL,
+      paused,
+    })
+    indexLifecycle.emitApplied([{ kind: 'remove', path: 'notes/b.md' }], 7)
+    await queueDrained()
+    expect(index.applied()).toEqual([])
+    expect(index.removed()).toEqual([])
+
+    paused.set(false)
+    await queueDrained()
+    expect(index.applied().map((apply) => apply.path)).toEqual(['notes/a.md', 'notes/b.md'])
+    expect(index.removed()).toEqual([{ path: 'notes/b.md', generation: 7 }])
+    stop()
+  })
+
+  it('drops its held work when it stops while paused', async () => {
+    const { index } = setupGraph()
+    const stop = index.follow({
+      generation: 7,
+      fileGeneration: 1,
+      modelId: TEST_EMBED_MODEL,
+      paused: new WritableStore(true),
+    })
+    await queueDrained()
+    stop()
+
+    await expect(
+      index.backfill({ generation: 7, fileGeneration: 1, modelId: TEST_EMBED_MODEL }),
+    ).resolves.toBe('completed')
   })
 
   it('ignores a delayed emit from a superseded index session', async () => {

@@ -77,11 +77,12 @@ export interface SemanticSearchService {
    * window loading the model and re-embedding on the same watcher stream
    * would duplicate every write.
    *
-   * With `unloadWhenHidden`, a hidden app counts as disabled, and it unloads
-   * a `ready` model: iOS does not let a background app use the GPU, and a
-   * background app that holds less memory is killed later. While the first
-   * backfill of a follow runs, the screen stays on, so it does not lock
-   * itself and hide the app midway.
+   * With `unloadWhenHidden`, a hidden app holds embedding work, and it
+   * unloads a `ready` model: iOS does not let a background app use the GPU,
+   * and a background app that holds less memory is killed later. The follow
+   * stays through the unload and the reload, so a resume embeds only what
+   * the resume reconcile wrote. While the first backfill of a follow runs,
+   * the screen stays on, so it does not lock itself and hide the app midway.
    *
    * Starting also carries the opt-in over from where it lived before the
    * settings document (`localStorage`), once, so those users keep semantic
@@ -165,6 +166,7 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
   readonly #waitingForNetwork = new WritableStore(false)
   readonly waitingForNetwork: Store<boolean> = this.#waitingForNetwork
   readonly #expensiveAllowed = new WritableStore(false)
+  readonly #paused = new WritableStore(true)
 
   constructor(deps: SemanticSearchServiceDeps) {
     this.#deps = deps
@@ -211,6 +213,9 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
     // inputs change, not on every notification of every source.
     let loadGate: string | null = null
     let followed: string | null = null
+    // The model of the last `ready` status. A follow outlives the unload and
+    // reload of that model, so a resume does not start a new backfill.
+    let followModel: string | null = null
     let stopFollowing: Unlisten | null = null
     // Identifies the current follow, so a stopped follow's late progress is dropped.
     let followId = 0
@@ -218,7 +223,7 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
 
     const syncScreenHold = (): void => {
       const progress = this.#progress.get()
-      const indexing = progress !== null && progress.done < progress.total
+      const indexing = progress !== null && progress.done < progress.total && !this.#paused.get()
       if (indexing && releaseScreen === null) {
         releaseScreen = screen.keepAwake()
       } else if (!indexing && releaseScreen !== null) {
@@ -232,8 +237,14 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
         return
       }
       const hidden = this.#deps.unloadWhenHidden && activity.isHidden()
-      const enabled = settings.get().semanticSearchEnabled && this.#mainWindow && !hidden
+      const following = settings.get().semanticSearchEnabled && this.#mainWindow
+      const enabled = following && !hidden
       const status = embeddingRuntime.get()
+      if (status.status === 'ready') {
+        followModel = status.model
+      } else if (status.status !== 'uninitialized' && status.status !== 'loading') {
+        followModel = null
+      }
 
       const nextLoadGate = `${enabled} ${hidden} ${status.status} ${network.expensive.get()} ${this.#expensiveAllowed.get()}`
       if (nextLoadGate !== loadGate) {
@@ -254,17 +265,19 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
       // the file-write generation in GraphInfo — the counters are independent.
       const { graph, indexGeneration: generation } = graphSession.get()
       const target =
-        enabled && status.status === 'ready' && generation !== null && graph !== null
+        following && followModel !== null && generation !== null && graph !== null
           ? {
               generation,
               fileGeneration: graph.generation,
-              modelId: status.model,
+              modelId: followModel,
               root: graph.root,
             }
           : null
       const next = target === null ? null : JSON.stringify(target)
+      // A hidden app or an unloaded model holds the follow's work.
+      this.#paused.set(!(enabled && status.status === 'ready'))
       if (next !== followed) {
-        // `enabled` is part of the gate so a mid-session disable tears the
+        // The setting is part of the gate so a mid-session disable tears the
         // follow down: its queued work skips and its subscription drops.
         followed = next
         stopFollowing?.()
@@ -277,6 +290,7 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
                 generation: target.generation,
                 fileGeneration: target.fileGeneration,
                 modelId: target.modelId,
+                paused: this.#paused,
                 // A pass that re-embeds no note stays silent.
                 onProgress: (visited, total, working) => {
                   if (id === followId && working) {
@@ -295,6 +309,7 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
       network.expensive.subscribe(react),
       this.#expensiveAllowed.subscribe(react),
       this.#progress.subscribe(syncScreenHold),
+      this.#paused.subscribe(syncScreenHold),
       network.watch(),
       activity.subscribeVisible(() => {
         react()

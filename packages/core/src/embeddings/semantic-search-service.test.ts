@@ -260,7 +260,7 @@ describe('start', () => {
     stop()
   })
 
-  it('unloads the model while the app is hidden and loads it again when visible', async () => {
+  it('unloads the model while the app is hidden and loads it again, keeping the follow', async () => {
     const { semanticSearch, runtime, embeddingIndex, activity } = await setup({
       unloadWhenHidden: true,
     })
@@ -282,7 +282,37 @@ describe('start', () => {
     activity.emitVisible()
     await vi.waitFor(() => expect(runtime.ensureCalls()).toBe(ensures + 1))
     runtime.setStatus(READY)
-    await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(2))
+    await flush()
+    expect(embeddingIndex.follows()).toHaveLength(1)
+    stop()
+  })
+
+  it('holds the work of a hidden app and embeds what the resume reconcile wrote', async () => {
+    const { semanticSearch, runtime, embeddingIndex, activity, indexLifecycle, logger } =
+      await setup({
+        unloadWhenHidden: true,
+        notes: [
+          { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+          { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+        ],
+      })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(embeddingIndex.applied()).toHaveLength(2))
+
+    activity.emitHidden()
+    await vi.waitFor(() => expect(runtime.get().status).toBe('uninitialized'))
+    indexLifecycle.emitReconciled([{ path: 'notes/a.md', kind: 'upsert' }], 7)
+    await flush()
+    expect(embeddingIndex.applied()).toHaveLength(2)
+
+    activity.emitVisible()
+    runtime.setStatus(READY)
+    await vi.waitFor(() => expect(embeddingIndex.applied()).toHaveLength(3))
+    expect(embeddingIndex.applied()[2]!.path).toBe('notes/a.md')
+    expect(embeddingIndex.follows()).toHaveLength(1)
+    expect(
+      logger.getInfos().filter((entry) => entry.message === 'embedding backfill finished'),
+    ).toHaveLength(1)
     stop()
   })
 

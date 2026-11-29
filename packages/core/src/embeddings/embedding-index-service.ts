@@ -5,8 +5,10 @@ import type { LocalNoteRead, NoteFileService } from '../graph/note-file-service.
 import { isNotePath, isTemplatePath } from '../graph/paths.ts'
 import { createAssetDescriptionText } from '../indexing/asset-description-text.ts'
 import type { DatabaseService } from '../indexing/database-service.ts'
+import type { FileChange } from '../indexing/file-change-service.ts'
 import type { IndexLifecycleService } from '../indexing/index-lifecycle-service.ts'
 import type { IpcBridgeService } from '../ipc/ipc-service.ts'
+import type { Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import { parseNote } from '../markdown/index.ts'
 import { chunkAssetDescriptions, chunkNote } from './chunk.ts'
@@ -65,6 +67,10 @@ export interface EmbeddingBackfillOptions {
    * Abort between notes (e.g. graph switch).
    */
   signal?: AbortSignal
+  /**
+   * While `true`, the pass waits before its next note.
+   */
+  paused?: Store<boolean> | undefined
 }
 
 /**
@@ -95,6 +101,9 @@ export interface EmbeddingIndexService {
    * serial queue that outlives each call, so passes never interleave; work
    * still queued when the follow stops is skipped.
    *
+   * A completed sync pass at `generation` re-embeds the notes it wrote, so
+   * the edits that a hidden app misses reach the follow on resume.
+   *
    * The trigger is the post-apply signal, not the raw watcher stream.
    * Ordering: `embed_note_chunks` drops chunks for paths without a `notes` row, so
    * embedding a brand-new note off the raw file event could race its index
@@ -115,6 +124,11 @@ export interface EmbeddingFollowOptions {
    * Called after each note of the first backfill.
    */
   onProgress?: EmbeddingProgressListener
+  /**
+   * While `true`, the follow holds its queued work, and the backfill waits
+   * before its next note.
+   */
+  paused?: Store<boolean> | undefined
 }
 
 export interface EmbeddingIndexServiceDeps {
@@ -213,7 +227,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
 
   follow(options: EmbeddingFollowOptions): Unlisten {
     const { indexLifecycle, logger } = this.#deps
-    const { generation, fileGeneration, modelId, onProgress } = options
+    const { generation, fileGeneration, modelId, onProgress, paused } = options
     const stopped = new AbortController()
 
     this.#queue = this.#queue
@@ -227,6 +241,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
           modelId,
           signal: stopped.signal,
           onProgress,
+          paused,
         }).then(noop)
       })
       .catch((cause: unknown) => {
@@ -235,16 +250,14 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
         logger.error('embedding backfill failed:', cause)
       })
 
-    const unlisten = indexLifecycle.onApplied((event) => {
-      if (stopped.signal.aborted || event.generation !== generation || event.changes === null) {
-        return // torn down, a delayed emit from a superseded index session, or a sync pass
-      }
-      for (const change of event.changes) {
+    const queueChanges = (changes: readonly FileChange[]): void => {
+      for (const change of changes) {
         if (!isNotePath(change.path)) {
           continue // asset-file changes ride the same batches — never embedded
         }
         this.#queue = this.#queue
-          .then(() => {
+          .then(async () => {
+            await waitWhilePaused(paused, stopped.signal)
             if (stopped.signal.aborted) {
               return
             }
@@ -256,11 +269,25 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
             logger.error(`embedding sync failed for ${change.path}:`, cause)
           })
       }
+    }
+
+    const unlistenApplied = indexLifecycle.onApplied((event) => {
+      if (stopped.signal.aborted || event.generation !== generation || event.changes === null) {
+        return // torn down, a delayed emit from a superseded index session, or a sync pass
+      }
+      queueChanges(event.changes)
+    })
+    // A rebuild re-embeds everything through its own backfill.
+    const unlistenReconciled = indexLifecycle.onReconciled((event) => {
+      if (!stopped.signal.aborted && event.generation === generation && event.source === 'sync') {
+        queueChanges(event.changes)
+      }
     })
 
     return () => {
       stopped.abort()
-      unlisten()
+      unlistenApplied()
+      unlistenReconciled()
     }
   }
 
@@ -298,10 +325,11 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     counts: BackfillCounts,
   ): Promise<'completed' | 'aborted'> {
     const { clock, database, logger } = this.#deps
-    const { generation, fileGeneration, onProgress, signal } = options
+    const { generation, fileGeneration, onProgress, signal, paused } = options
     const paths = await database.read('index_embeddable_paths', {})
     counts.notes = paths.length
     for (const path of paths) {
+      await waitWhilePaused(paused, signal)
       if (signal?.aborted === true) {
         return 'aborted'
       }
@@ -326,6 +354,40 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
       onProgress?.(counts.done, paths.length, counts.notesEmbedded > 0)
     }
     return 'completed'
+  }
+}
+
+/**
+ * Resolves once `paused` reads `false` or `signal` aborts.
+ */
+async function waitWhilePaused(
+  paused: Store<boolean> | undefined,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (paused === undefined || !paused.get() || signal?.aborted === true) {
+    return
+  }
+  const resumed = Promise.withResolvers<void>()
+  const done = new AbortController()
+  done.signal.addEventListener(
+    'abort',
+    paused.subscribe(() => {
+      if (!paused.get()) {
+        resumed.resolve()
+      }
+    }),
+  )
+  signal?.addEventListener(
+    'abort',
+    () => {
+      resumed.resolve()
+    },
+    { signal: done.signal },
+  )
+  try {
+    await resumed.promise
+  } finally {
+    done.abort()
   }
 }
 

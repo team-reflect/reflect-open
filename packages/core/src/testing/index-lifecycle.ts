@@ -88,6 +88,11 @@ export interface TestIndexLifecycleService extends IndexLifecycleService {
    * sync pass) does.
    */
   emitApplied(changes: readonly FileChange[] | null, generation: number): void
+  /**
+   * Report a completed sync pass that wrote `changes` at `generation` to this
+   * lifecycle's `onReconciled` listeners.
+   */
+  emitReconciled(changes: readonly FileChange[], generation: number): void
 }
 
 function selectSeededProgress(
@@ -102,6 +107,7 @@ class TestIndexLifecycleServiceImpl implements TestIndexLifecycleService {
   readonly #graphSession: IndexLifecycleDeps['graphSession']
   readonly #rebuildLog: number[] = []
   readonly #appliedListeners = new Set<(event: IndexAppliedEvent) => void>()
+  readonly #reconciledListeners = new Set<(event: IndexReconciledEvent) => MaybePromise<void>>()
   /**
    * The inner file progress, or a value seeded since it last changed.
    */
@@ -171,7 +177,12 @@ class TestIndexLifecycleServiceImpl implements TestIndexLifecycleService {
   }
 
   onReconciled(listener: (event: IndexReconciledEvent) => MaybePromise<void>): Unlisten {
-    return this.#inner.onReconciled(listener)
+    const unlisten = this.#inner.onReconciled(listener)
+    this.#reconciledListeners.add(listener)
+    return () => {
+      unlisten()
+      this.#reconciledListeners.delete(listener)
+    }
   }
 
   markDirty(changes: readonly FileChange[], generation: number, fileGeneration: number): void {
@@ -232,6 +243,12 @@ class TestIndexLifecycleServiceImpl implements TestIndexLifecycleService {
   emitApplied(changes: readonly FileChange[] | null, generation: number): void {
     for (const listener of this.#appliedListeners) {
       listener({ generation, changes })
+    }
+  }
+
+  emitReconciled(changes: readonly FileChange[], generation: number): void {
+    for (const listener of this.#reconciledListeners) {
+      void listener({ generation, fileGeneration: 1, source: 'sync', changes })
     }
   }
 }
