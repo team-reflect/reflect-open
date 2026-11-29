@@ -134,7 +134,7 @@ macro_rules! commands {
                 index_path_taken(path: String) -> bool,
                 index_asset_owners(asset_paths: Vec<String>) -> Vec<String>,
                 index_person_owners(email_keys: Vec<String>, tag_key: String) -> Vec<String>,
-                index_embeddable_notes() -> Vec<NoteFileFacts>,
+                index_embeddable_notes() -> Vec<EmbeddableNote>,
                 index_list_notes(tag_key: Option<String>) -> Vec<NoteListEntry>,
                 index_recent_notes(limit: u32, tag_key: Option<String>) -> Vec<RecentNoteRow>,
                 index_note_tags() -> Vec<TagFacet>,

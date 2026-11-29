@@ -1161,7 +1161,7 @@ export type Commands = {
   }
   index_embeddable_notes: {
     args: Record<string, never>
-    result: NoteFileFacts[]
+    result: EmbeddableNote[]
   }
   index_list_notes: {
     args: {
@@ -1580,6 +1580,14 @@ export type EmbedStatus =
   | { status: 'failed'; message: string }
   /**  This platform or CPU has no embedding runtime. */
   | { status: 'unsupported' }
+
+/**  One note that gets embeddings, with the state a backfill compares. */
+export type EmbeddableNote = {
+  path: string
+  fileHash: string
+  /**  Whether the note has embedding chunks. */
+  embedded: boolean
+}
 
 /**
  *  An event the native side broadcasts. The serde name is the wire name, and

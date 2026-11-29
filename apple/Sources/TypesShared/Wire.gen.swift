@@ -1903,6 +1903,39 @@ extension EmbedStatus: Codable {
 }
 
 
+/// One note that gets embeddings, with the state a backfill compares.
+public struct EmbeddableNote: Codable, Sendable, Equatable {
+    public let path: String
+    public let fileHash: String
+    public let embedded: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case path = "path"
+        case fileHash = "fileHash"
+        case embedded = "embedded"
+    }
+
+    public init(path: String, fileHash: String, embedded: Bool) {
+        self.path = path
+        self.fileHash = fileHash
+        self.embedded = embedded
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.path = try container.decode(String.self, forKey: .path)
+        self.fileHash = try container.decode(String.self, forKey: .fileHash)
+        self.embedded = try container.decode(Bool.self, forKey: .embedded)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(path, forKey: .path)
+        try container.encode(fileHash, forKey: .fileHash)
+        try container.encode(embedded, forKey: .embedded)
+    }
+}
+
 /// An event the native side broadcasts. The serde name is the wire name, and
 /// `pnpm gen:types` exports it to TypeScript and Swift.
 public enum EventName: String, Codable, Sendable, Equatable, CaseIterable {

@@ -1,4 +1,4 @@
-import type { ChunkToEmbed } from '@reflect/types'
+import type { ChunkToEmbed, EmbeddableNote } from '@reflect/types'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { LocalNoteRead, NoteFileService } from '../graph/note-file-service.ts'
@@ -93,10 +93,11 @@ export interface EmbeddingIndexService {
    * runs on one serial queue that outlives each call, so passes never
    * interleave; work still queued when the follow stops is skipped.
    *
-   * A backfill skips each note whose file hash matches the one an earlier
-   * backfill of the same index generation and model verified, unless the
-   * note was embedded or removed since. So a later pass reads only the notes
-   * that changed, and also the notes whose work a stopped follow skipped.
+   * A backfill skips each note whose file hash, and whether it has chunks,
+   * match what an earlier backfill of the same index generation and model
+   * verified, unless a follow accepted a change to the note since. So a later
+   * pass reads only the notes that changed, the notes whose work a stopped
+   * follow skipped, and every note after the embedding tables were wiped.
    *
    * The trigger is the post-apply signal, not the raw watcher stream.
    * Ordering: `embed_note_chunks` drops chunks for paths without a `notes` row, so
@@ -145,10 +146,15 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   readonly #assetDescriptionText: ReturnType<typeof createAssetDescriptionText>
   #queue: Promise<void> = Promise.resolve()
   /**
-   * The file hash of each note a backfill verified, for `#verifiedFor`.
+   * The {@link noteState} of each note a backfill verified, for `#verifiedFor`.
    */
   readonly #verified = new Map<string, string>()
   #verifiedFor = ''
+  /**
+   * Counts the note changes the follows accepted, so a backfill keeps no
+   * verification that a change made while it read the note.
+   */
+  #accepted = 0
 
   constructor(deps: EmbeddingIndexServiceDeps) {
     this.#deps = deps
@@ -158,7 +164,6 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   async embedNote(options: EmbedNoteOptions): Promise<number | null> {
     const { noteFile } = this.#deps
     const { path, generation, fileGeneration } = options
-    this.#verified.delete(path)
     if (isTemplatePath(path)) {
       return null // templates are boilerplate — never embedded, never retrieved
     }
@@ -208,15 +213,11 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   }
 
   async removeNote(path: string, generation: number): Promise<void> {
-    this.#verified.delete(path)
     await this.#deps.ipc.call('embed_note_chunks', { path, chunks: [], generation })
   }
 
   backfill(options: EmbeddingBackfillOptions): Promise<EmbeddingBackfillResult> {
-    const pass = this.#queue.then(() => {
-      this.#verified.clear()
-      return this.#runBackfill(options)
-    })
+    const pass = this.#queue.then(() => this.#runBackfill(options))
     this.#queue = pass.then(noop)
     return pass
   }
@@ -260,6 +261,9 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
         if (!isNotePath(change.path)) {
           continue // asset-file changes ride the same batches — never embedded
         }
+        // Now, not when the queued work runs: a stopped follow skips that work.
+        this.#verified.delete(change.path)
+        this.#accepted += 1
         this.#queue = this.#queue
           .then(() => {
             if (stopped.signal.aborted) {
@@ -323,12 +327,12 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     }
     const notes = await database.read('index_embeddable_notes', {})
     counts.notes = notes.length
-    for (const { path, fileHash } of notes) {
+    for (const note of notes) {
       if (signal?.aborted === true) {
         return 'aborted'
       }
-      if (this.#verified.get(path) !== fileHash) {
-        await this.#backfillNote(path, fileHash, options, counts)
+      if (this.#verified.get(note.path) !== noteState(note.fileHash, note.embedded)) {
+        await this.#backfillNote(note, options, counts)
       }
       counts.done += 1
       onProgress?.(counts.done, notes.length, counts.notesEmbedded > 0)
@@ -337,24 +341,27 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   }
 
   /**
-   * Embed one note of a backfill, and remember `fileHash` once its vectors
-   * are current.
+   * Embed one note of a backfill, and remember its state once its vectors are
+   * current.
    */
   async #backfillNote(
-    path: string,
-    fileHash: string,
+    note: EmbeddableNote,
     options: EmbeddingBackfillOptions,
     counts: BackfillCounts,
   ): Promise<void> {
     const { clock, logger } = this.#deps
     const { generation, fileGeneration } = options
+    const { path, fileHash, embedded } = note
     try {
       const started = clock.monotonicNow()
+      const accepted = this.#accepted
       const chunks = await this.embedNote({ path, generation, fileGeneration })
       if (chunks === null) {
         return
       }
-      this.#verified.set(path, fileHash)
+      if (this.#accepted === accepted) {
+        this.#verified.set(path, noteState(fileHash, embedded || chunks > 0))
+      }
       if (chunks > 0) {
         counts.notesEmbedded += 1
         counts.chunksEmbedded += chunks
@@ -370,6 +377,14 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
       logger.error(`embedding backfill failed for ${path}:`, cause)
     }
   }
+}
+
+/**
+ * What a backfill compares to skip a note: its file hash, and whether it has
+ * chunks, which turns false when `index_clear` wipes the embedding tables.
+ */
+function noteState(fileHash: string, embedded: boolean): string {
+  return `${fileHash} ${embedded}`
 }
 
 export function createEmbeddingIndexService(
