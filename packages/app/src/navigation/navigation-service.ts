@@ -76,8 +76,8 @@ export interface NavigationEntry {
    */
   readonly entryId: number
   /**
-   * The number of the latest `navigate` that landed on this entry — including
-   * a no-op re-navigation to its route — so views can re-anchor on explicit
+   * The number of the latest `navigate` that landed on this entry, including
+   * a no-op re-navigation to its route, so views can re-anchor on explicit
    * intent (e.g. ⌘D while already on today re-scrolls the stream to today).
    * Every arrival takes a new number, so no two entries share one.
    */
