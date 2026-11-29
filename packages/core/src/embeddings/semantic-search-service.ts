@@ -277,10 +277,10 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
                 generation: target.generation,
                 fileGeneration: target.fileGeneration,
                 modelId: target.modelId,
-                // A pass that only re-checks embedded notes stays silent.
-                onProgress: (done, total, embedded) => {
-                  if (id === followId && embedded > 0) {
-                    this.#progress.set({ done, total })
+                // A pass that re-embeds no note stays silent.
+                onProgress: (visited, total, reembedded) => {
+                  if (id === followId && reembedded > 0) {
+                    this.#progress.set({ done: visited, total })
                   }
                 },
               })

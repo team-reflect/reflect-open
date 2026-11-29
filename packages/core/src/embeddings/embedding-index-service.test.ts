@@ -285,8 +285,8 @@ describe('backfill', () => {
       generation: 3,
       fileGeneration: 1,
       modelId: TEST_EMBED_MODEL,
-      onProgress: (done, total, embedded) => {
-        progress.push([done, total, embedded])
+      onProgress: (visited, total, reembedded) => {
+        progress.push([visited, total, reembedded])
       },
     })
 
@@ -302,7 +302,7 @@ describe('backfill', () => {
     expect(storedPaths()).toEqual(['notes/a.md', 'notes/b.md'])
   })
 
-  it('counts no embedded notes on a pass over unchanged notes', async () => {
+  it('counts no re-embedded notes on a pass over unchanged notes', async () => {
     const { index } = setupGraph()
     await index.backfill({ generation: 3, fileGeneration: 1, modelId: TEST_EMBED_MODEL })
     const progress: Array<[number, number, number]> = []
@@ -311,8 +311,8 @@ describe('backfill', () => {
       generation: 3,
       fileGeneration: 1,
       modelId: TEST_EMBED_MODEL,
-      onProgress: (done, total, embedded) => {
-        progress.push([done, total, embedded])
+      onProgress: (visited, total, reembedded) => {
+        progress.push([visited, total, reembedded])
       },
     })
 

@@ -42,11 +42,12 @@ export interface EmbedNoteOptions {
 }
 
 /**
- * Called after each note of a backfill: notes visited, all notes, and notes
- * that needed new vectors. A pass over an embedded graph visits every note
- * and embeds none.
+ * Called after each note of a backfill with three counts: the notes the pass
+ * visited so far, the notes it visits in all, and the visited notes it gave
+ * new vectors. A pass over an embedded graph visits every note and
+ * re-embeds none.
  */
-export type EmbeddingProgressListener = (done: number, total: number, embedded: number) => void
+export type EmbeddingProgressListener = (visited: number, total: number, reembedded: number) => void
 
 /**
 
