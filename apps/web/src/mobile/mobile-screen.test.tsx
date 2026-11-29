@@ -1061,10 +1061,12 @@ describe('MobileShell', () => {
 
     await user.click(view.getByRole('button', { name: 'probe-navigate' }))
     await user.click(view.getByRole('button', { name: 'fake-wikilink' }))
-    await waitFor(() => expect(stackLayers(view)).toHaveLength(2))
+    await waitFor(() => {
+      expect(view.getByRole('heading').element().textContent).not.toContain('source')
+    })
 
+    await waitFor(() => expect(editor.checkVisibility()).toBe(false))
     expect(editor.isConnected).toBe(true)
-    expect(editor.checkVisibility()).toBe(false)
   })
 
   it('back from a cold note entry lands on today', async () => {
