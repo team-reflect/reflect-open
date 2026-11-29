@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.21.0-beta.6](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.5...v0.21.0-beta.6) (2026-11-29)
+
+
+### Bug Fixes
+
+* **mobile:** adjust swipe action animation ([#2397](https://github.com/team-reflect/reflect-open/issues/2397)) ([8451113](https://github.com/team-reflect/reflect-open/commit/84511131e478e6d8924cf6d633646f330b25f353))
+* **mobile:** hide semantic progress when no note needs embedding ([#2400](https://github.com/team-reflect/reflect-open/issues/2400)) ([8453978](https://github.com/team-reflect/reflect-open/commit/8453978e46d089b0597c06037a09b55fb542b2b2))
+* **mobile:** hide swipe pills until their animation starts ([#2395](https://github.com/team-reflect/reflect-open/issues/2395)) ([773f44a](https://github.com/team-reflect/reflect-open/commit/773f44aa33ba0f09047106e981b51034cbf56228))
+* **mobile:** report the files a reconcile wrote ([#2403](https://github.com/team-reflect/reflect-open/issues/2403)) ([ee07482](https://github.com/team-reflect/reflect-open/commit/ee074822e1d91cdbe4e7d1a0fb5a3a3a2a5ab332))
+* **mobile:** skip writes for unchanged embedding chunks ([#2402](https://github.com/team-reflect/reflect-open/issues/2402)) ([499ce2c](https://github.com/team-reflect/reflect-open/commit/499ce2c686ad76b2d69e956a47bec557d3d6baec))
+
 ## [0.21.0-beta.5](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.4...v0.21.0-beta.5) (2026-11-28)
 
 
