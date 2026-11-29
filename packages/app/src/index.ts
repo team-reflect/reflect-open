@@ -174,6 +174,17 @@ export {
   type ScrollPosition,
 } from './navigation/navigation-service.ts'
 export {
+  advanceScreenStack,
+  popScreenStackByGesture,
+  settleScreenStack,
+  startScreenStack,
+  type ScreenStack,
+  type StackLayer,
+  type StackLayerRole,
+  type StackScreen,
+  type StackTransition,
+} from './navigation/screen-stack.ts'
+export {
   effectiveDailyDate,
   focusedNotePathForRoute,
   normalizeRoute,
