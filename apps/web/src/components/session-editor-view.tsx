@@ -80,6 +80,8 @@ export function SessionEditorView({
   const graph = useGraphInfo()
   // The body the editor opens on: what the session holds when the editor mounts.
   const [initialContent] = useState(() => session.editorSeed() ?? '')
+  const [seedRevision] = useState(() => session.editorRevision())
+  const editorRevisionRef = useRef(seedRevision)
   const dateFormat = useDateFormat()
   const timeFormat = useTimeFormat()
   const editorMarkdownSyntax = useEditorMarkdownSyntax()
@@ -130,7 +132,7 @@ export function SessionEditorView({
 
   const handleRef = useCallback(
     (handle: NoteEditorHandle) => {
-      const detachEditor = session.attachEditor(handle)
+      const detachEditor = session.attachEditor(handle, editorRevisionRef.current)
       editorRef.current = handle
       registerNoteEditorHandle(path, handle)
       if (dailyDate !== undefined) {
@@ -150,6 +152,7 @@ export function SessionEditorView({
         // Runs while the handle is still live, so the session can still read
         // the editor's last input.
         detachEditor()
+        editorRevisionRef.current = session.editorRevision()
         editorRef.current = null
         unregisterNoteEditorHandle(path, handle)
         if (dailyDate !== undefined) {

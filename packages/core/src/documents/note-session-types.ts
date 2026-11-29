@@ -156,6 +156,12 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    */
   editorSeed(): string | null
   /**
+   * Counts the times the session replaced the content its editor shows. An
+   * editor holds the revision that was current when it read
+   * {@link NoteSession.editorSeed} or when it detached.
+   */
+  editorRevision(): number
+  /**
    * Every document change of `editor` enters the pipeline here. The session
    * reads the Markdown from `editor` when it needs it; an editor that is not
    * the attached one becomes the attached one.
@@ -163,11 +169,12 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
   editorChanged(editor: NoteSessionEditor): void
   /**
    * Attach the editor that shows this session; returns the detach. One editor
-   * at a time: a second attach replaces the first. The detach reconciles the
-   * editor's pending input into the session first, so its last keystrokes
-   * reach disk.
+   * at a time: a second attach replaces the first. `revision` is the
+   * {@link NoteSession.editorRevision} that `editor` holds: an editor with an
+   * older one gets the current body. The detach reconciles the editor's
+   * pending input into the session first, so its last keystrokes reach disk.
    */
-  attachEditor(editor: NoteSessionEditor): Unlisten
+  attachEditor(editor: NoteSessionEditor, revision: number): Unlisten
   /**
    * Persist pending edits now (e.g. on window blur). Resolves once the
    * flushed write has settled — quit-time teardown awaits this so the webview
