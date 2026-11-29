@@ -212,10 +212,6 @@ export function MobileStack(props: ScreenProps): ReactElement {
     [chromeRenderer],
   )
 
-  const finishTransition = useCallback((): void => {
-    setStack(settleScreenStack)
-  }, [])
-
   // A transition finishes when the CSS animations on the layers and the scrim
   // finish. Under reduced motion they have none, so it finishes before the
   // browser paints. Animations inside a screen (editor UI etc.) do not count.
@@ -228,17 +224,17 @@ export function MobileStack(props: ScreenProps): ReactElement {
       node.querySelectorAll('.mobile-stack-layer, .mobile-stack-scrim'),
     ).flatMap((element) => element.getAnimations())
     if (animations.length === 0) {
-      finishTransition()
+      setStack(settleScreenStack)
       return
     }
     const controller = new AbortController()
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
       if (!controller.signal.aborted) {
-        finishTransition()
+        setStack(settleScreenStack)
       }
     })
     return () => controller.abort()
-  }, [transition, finishTransition])
+  }, [transition])
 
   const pages = layers.filter((layer) => layer.role !== 'parked')
   const hasBelow = pages.some((layer) => layer.role === 'below')
