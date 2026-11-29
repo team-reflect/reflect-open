@@ -72,6 +72,9 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
     session !== null && session.path === notePath && session.arrival === arrivalSeq
       ? session.path
       : null
+  if (session !== null && target === null) {
+    setSession(null)
+  }
 
   const openForPath = useCallback(
     (path: string | null): boolean => {
