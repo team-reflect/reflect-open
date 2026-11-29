@@ -119,7 +119,6 @@ export function CalendarStrip({
 
   return (
     <ChromeTopBar
-      align="center"
       // On iPad the sidebar holds Settings, or the graph menu does while the
       // sidebar is hidden.
       leading={sidebar === null ? [{ id: 'settings', title: 'Settings', icon: 'settings' }] : []}

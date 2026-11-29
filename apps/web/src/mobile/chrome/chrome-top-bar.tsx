@@ -8,10 +8,6 @@ import type { ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 
 interface ChromeTopBarProps extends ScreenChrome {
   /**
-   * `center` puts the title at the center between equal corners.
-   */
-  align?: 'center' | 'start' | undefined
-  /**
    * Rows under the main row.
    */
   children?: ReactNode | undefined
@@ -22,15 +18,11 @@ interface ChromeTopBarProps extends ScreenChrome {
  * renderer draws the main row and the `+`, and the bar draws the rows under
  * the main row.
  */
-export function ChromeTopBar({
-  align = 'start',
-  children,
-  ...chrome
-}: ChromeTopBarProps): ReactElement {
+export function ChromeTopBar({ children, ...chrome }: ChromeTopBarProps): ReactElement {
   const chromeRenderer = useChromeRenderer()
   const onTop = use(ChromeLayerContext)
   useScreenChrome(chrome)
-  const row = <chromeRenderer.TopBarRow align={align} chrome={chrome} />
+  const row = <chromeRenderer.TopBarRow chrome={chrome} />
   return (
     <>
       {chromeRenderer.drawsTopBarRow || children !== undefined ? (

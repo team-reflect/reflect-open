@@ -1,40 +1,55 @@
 import type { MenuConfirm } from '@reflect/types'
-import { useState, type ReactElement } from 'react'
+import { Fragment, useState, type ReactElement } from 'react'
 import { Check } from 'lucide-react'
-import { Button } from '@/components/ui/button.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.tsx'
 import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
-import { cn } from '@/lib/utils.ts'
 import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
-import type { ChromeButton, ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
+import type { ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import { WEB_ICONS } from '@/mobile/chrome/web/web-icons.ts'
 import { ConfirmDrawer } from '@/mobile/confirm-drawer.tsx'
-import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/mobile/scroll-drawer.tsx'
 
-interface ChromeMenuDrawerProps {
-  button: ChromeButton & { menu: ChromeMenuItem[] }
+interface ChromeMenuProps {
+  title: string
+  items: ChromeMenuItem[]
   chrome: ScreenChrome
   /**
    * The button that opens the menu.
    */
   trigger: ReactElement
+  /**
+   * The edge of the button that the menu lines up with.
+   */
+  align: 'start' | 'end'
 }
 
 type ActionItem = Extract<ChromeMenuItem, { type: 'action' }>
 
 /**
- * A corner button that opens its menu as a bottom drawer. An item with a
- * confirmation asks in a second drawer before it runs.
+ * A corner button that opens its menu next to it, like the iOS shell's
+ * native menu. An item with a confirmation asks in a drawer before it runs.
  */
-export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerProps): ReactElement {
+export function ChromeMenu({
+  title,
+  items,
+  chrome,
+  trigger,
+  align,
+}: ChromeMenuProps): ReactElement {
   const toasts = useToastController()
-  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState<{ id: string; confirm: MenuConfirm } | null>(null)
   // The last confirmation, so the exit animation keeps its content.
   const shownConfirming = useFrozen(confirming === null, confirming)
 
   const select = (item: ActionItem): void => {
-    setOpen(false)
     if (item.confirm === undefined) {
       void runChromeAction(chrome, item.id, toasts)
     } else {
@@ -44,15 +59,12 @@ export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerPr
 
   return (
     <>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger render={trigger} />
-        <DrawerContent>
-          <DrawerTitle className="sr-only">{button.title}</DrawerTitle>
-          <div className="flex flex-col gap-1 p-4">
-            <MenuItems items={button.menu} onSelect={select} />
-          </div>
-        </DrawerContent>
-      </Drawer>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={trigger} />
+        <DropdownMenuContent aria-label={title} align={align} className="w-auto min-w-48">
+          <MenuItems items={items} onSelect={select} />
+        </DropdownMenuContent>
+      </DropdownMenu>
       {shownConfirming === null ? null : (
         <ConfirmDrawer
           confirm={shownConfirming.confirm}
@@ -70,8 +82,8 @@ export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerPr
 }
 
 /**
- * The rows of a menu. A section adds its title, when it has one, above its
- * rows.
+ * The rows of a menu. A section starts after a separator, under its title
+ * when it has one.
  */
 function MenuItems({
   items,
@@ -85,31 +97,30 @@ function MenuItems({
       {items.map((item, index) => {
         if (item.type === 'section') {
           return (
-            <div key={`section-${index}`} className="contents">
-              {item.title === undefined ? null : (
-                <p className="px-3 pt-2 text-xs font-medium text-text-muted">{item.title}</p>
-              )}
-              <MenuItems items={item.items} onSelect={onSelect} />
-            </div>
+            <Fragment key={`section-${index}`}>
+              {index === 0 ? null : <DropdownMenuSeparator />}
+              <DropdownMenuGroup>
+                {item.title === undefined ? null : (
+                  <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                )}
+                <MenuItems items={item.items} onSelect={onSelect} />
+              </DropdownMenuGroup>
+            </Fragment>
           )
         }
         const Icon = item.icon === undefined ? null : WEB_ICONS[item.icon]
         return (
-          <Button
+          <DropdownMenuItem
             key={item.id}
-            variant="ghost"
-            size="lg"
-            className={cn(
-              'h-12 justify-start gap-3 text-base',
-              item.destructive === true && 'text-destructive hover:text-destructive',
-            )}
+            variant={item.destructive === true ? 'destructive' : 'default'}
             disabled={item.disabled === true}
+            className="h-10 gap-3 text-base"
             onClick={() => onSelect(item)}
           >
             {Icon === null ? null : <Icon aria-hidden />}
             {item.title}
             {item.checked === true ? <Check aria-hidden className="ml-auto" /> : null}
-          </Button>
+          </DropdownMenuItem>
         )
       })}
     </>

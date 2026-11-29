@@ -347,7 +347,6 @@ export function MobileSettings(): ReactElement {
   return (
     <div className="flex h-full w-full flex-col pt-safe">
       <ChromeTopBar
-        align="center"
         back={() => (canBack ? back() : navigate({ kind: 'today' }))}
         title="Settings"
         hidesTabBar

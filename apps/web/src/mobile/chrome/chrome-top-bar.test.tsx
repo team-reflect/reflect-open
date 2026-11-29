@@ -11,7 +11,6 @@ import { renderInApp } from '@/test-utils/render-in-app.tsx'
 function bar(handlers: { back?: () => void; onAction?: (id: string) => void } = {}): ReactElement {
   return (
     <ChromeTopBar
-      align="center"
       back={handlers.back ?? vi.fn()}
       trailing={[{ id: 'more', title: 'More actions', icon: 'ellipsis' }]}
       onAction={handlers.onAction ?? vi.fn()}
@@ -87,7 +86,7 @@ describe('ChromeTopBar', () => {
 
     expect(view.getByRole('button', { name: 'Gone' }).query()).toBeNull()
     await view.getByRole('button', { name: 'Sort' }).click()
-    await expect.element(view.getByRole('button', { name: 'Newest' })).toBeVisible()
+    await expect.element(view.getByRole('menuitem', { name: 'Newest' })).toBeVisible()
   })
 
   it('draws the search field and the month title with the web renderer', async () => {

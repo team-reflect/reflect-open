@@ -14,11 +14,6 @@ import type { MobileTab } from '@/mobile/mobile-tab-bar.tsx'
 import { useRouterState } from '@/routing/router.tsx'
 
 export interface TopBarRowProps {
-  /**
-   * The layout of the bar: corners of equal width around a centered title,
-   * or corners at the edges of a title that fills the row.
-   */
-  align: 'center' | 'start'
   chrome: ScreenChrome
 }
 

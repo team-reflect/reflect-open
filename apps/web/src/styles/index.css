@@ -28,10 +28,20 @@ Cascade layer order, low to high priority.
   }
 }
 
-/* `tailwindcss-safe-area` knows neither the software keyboard nor the tab bar.
-   These clear the home indicator, or the keyboard while it is up
-   (`--keyboard-height`, mobile/use-keyboard.ts), or the tab bar
-   (`--mobile-tab-bar-height`, mobile/chrome/web/web-chrome-renderer.tsx). */
+/* While the web chrome renderer shows its bars (`data-web-chrome`,
+   mobile/chrome/web/web-chrome-renderer.tsx), the safe area grows by how far
+   they reach past the device's (`--web-chrome-inset-*`), as the iOS shell
+   adds its native bars to the safe area. Under `safe`, the bars read the
+   device's. */
+:root[data-web-chrome] {
+  --twsa-inset-top: calc(env(safe-area-inset-top) + var(--web-chrome-inset-top, 0px));
+  --twsa-inset-right: calc(env(safe-area-inset-right) + var(--web-chrome-inset-right, 0px));
+  --twsa-inset-bottom: calc(env(safe-area-inset-bottom) + var(--web-chrome-inset-bottom, 0px));
+}
+
+/* `tailwindcss-safe-area` knows nothing of the software keyboard. These
+   clear the home indicator, or the keyboard while it is up
+   (`--keyboard-height`, mobile/use-keyboard.ts). */
 @utility pb-above-keyboard {
   padding-bottom: max(var(--twsa-inset-bottom), var(--keyboard-height, 0px));
 }
@@ -51,11 +61,6 @@ Cascade layer order, low to high priority.
   padding-bottom: calc(
     max(var(--chrome-safe-bottom, 0px) - var(--keyboard-height, 0px), 0px) + var(--spacing) *
       --value(number)
-  );
-}
-@utility bottom-above-tab-bar-offset-* {
-  bottom: calc(
-    var(--mobile-tab-bar-height, var(--twsa-inset-bottom)) + var(--spacing) * --value(number)
   );
 }
 
