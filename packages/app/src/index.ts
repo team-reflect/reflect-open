@@ -94,7 +94,6 @@ export {
   showsDayEvents,
   type CalendarEventsService,
 } from './calendar/calendar-events-service.ts'
-export { dailyArrivalIntent, type DailyArrival } from './daily/daily-arrivals.ts'
 export {
   createDayWindow,
   dateAtIndex,
