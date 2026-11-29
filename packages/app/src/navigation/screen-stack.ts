@@ -141,6 +141,22 @@ function chooseTransition(from: ScreenStack, to: NavigationState): StackTransiti
   return NO_TRANSITION
 }
 
+/**
+ * The entry of the screen under a card at the bottom of the history. No
+ * history entry lies there, so it shares no id and no arrival with one.
+ */
+function createParentEntry(route: Route, section: Section): NavigationEntry {
+  return {
+    route,
+    entryId: -1,
+    arrivalSeq: -1,
+    arrivalFocusEditor: false,
+    arrivalReanchor: false,
+    canBack: false,
+    section,
+  }
+}
+
 function buildCard(key: string, entry: NavigationEntry, role: StackLayerRole): StackLayer {
   const screen: StackScreen = { key, entry, shown: true, focused: role === 'current' }
   return { key, role, stacked: true, screens: [screen] }
@@ -155,9 +171,7 @@ function buildStack(
   const below = findBelow(state)
   const currentKey = layerKey(route, section)
   const belowKey = currentKey === TABS_KEY ? null : layerKey(below, section)
-  // At the bottom of the history no entry lies below: the revealed screen
-  // shows the parent route on the current entry.
-  const belowEntry: NavigationEntry = state.back ?? { ...state, route: below, canBack: false }
+  const belowEntry = state.back ?? createParentEntry(below, section)
 
   const tabsRole: StackLayerRole =
     currentKey === TABS_KEY ? 'current' : belowKey === TABS_KEY ? 'below' : 'parked'

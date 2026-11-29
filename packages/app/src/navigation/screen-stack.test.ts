@@ -45,17 +45,12 @@ describe('startScreenStack', () => {
   })
 
   it('puts the parent route under a card at the bottom of the history', () => {
-    const { navigation, stack } = setup(NOTE_A)
+    const { stack } = setup(NOTE_A)
     expect(describeLayers(stack)).toEqual([
-      'tabs:below [daily:0+]',
+      'tabs:below [daily:-1+]',
       'note:notes/a.md:current [note:notes/a.md:0+*]',
     ])
     expect(stack.below).toEqual({ kind: 'today' })
-    expect(stack.layers[0]!.screens[0]!.entry).toEqual({
-      ...navigation.get(),
-      route: { kind: 'today' },
-      canBack: false,
-    })
     expect(stack.layers[1]!.stacked).toBe(true)
   })
 })
@@ -179,6 +174,15 @@ describe('advanceScreenStack', () => {
     const arrived = advance(pushed, navigation)
     expect(arrived.transition).toBe(pushed.transition)
     expect(arrived.layers[1]!.screens[0]!.entry).toBe(navigation.get())
+  })
+
+  it('keeps an arrival at the bottom card away from the parent screen under it', () => {
+    const { navigation, stack } = setup(NOTE_A)
+    navigation.navigate(NOTE_A, { focusEditor: true })
+    const arrived = advance(stack, navigation)
+    expect(arrived.layers[1]!.screens[0]!.entry.arrivalFocusEditor).toBe(true)
+    expect(arrived.layers[0]!.screens[0]!.entry).toEqual(stack.layers[0]!.screens[0]!.entry)
+    expect(arrived.layers[0]!.screens[0]!.entry.arrivalFocusEditor).toBe(false)
   })
 
   it('shows the moved note on the exiting card', () => {
