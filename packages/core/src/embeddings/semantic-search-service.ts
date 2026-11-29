@@ -108,7 +108,7 @@ export interface SemanticSearchService {
   similarNotes(path: string): Promise<RetrievalHit[]>
   /**
    * The progress of the current follow's first backfill, `null` while no
-   * follow runs.
+   * follow runs and until that backfill embeds a note.
    */
   readonly progress: Store<EmbeddingProgress | null>
   /**
@@ -277,9 +277,10 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
                 generation: target.generation,
                 fileGeneration: target.fileGeneration,
                 modelId: target.modelId,
-                onProgress: (done, total) => {
-                  if (id === followId) {
-                    this.#progress.set({ done, total })
+                // A pass that re-embeds no note stays silent.
+                onProgress: (visited, total, working) => {
+                  if (id === followId && working) {
+                    this.#progress.set({ done: visited, total })
                   }
                 },
               })
