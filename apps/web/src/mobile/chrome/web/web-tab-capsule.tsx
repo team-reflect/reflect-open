@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { CircleCheck, Files, SquarePen } from 'lucide-react'
 import { cn } from '@/lib/utils.ts'
-import { WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
+import { WEB_GLASS, WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
 import { hapticImpactLight } from '@/mobile/haptics.ts'
 import type { MobileTab } from '@/mobile/mobile-tab-bar.tsx'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
@@ -31,7 +31,7 @@ export function TabCapsule({ tab, onSelect, orientation }: TabCapsuleProps): Rea
   return (
     <nav
       aria-label="Sections"
-      className={cn('flex p-1', WEB_STAND_IN, orientation === 'vertical' && 'flex-col')}
+      className={cn('flex p-1', WEB_STAND_IN, WEB_GLASS, orientation === 'vertical' && 'flex-col')}
     >
       {TABS.map(({ id, label, Icon }) => (
         <TabButton

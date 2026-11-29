@@ -8,7 +8,7 @@ import type { TopBarRowProps } from '@/mobile/chrome/chrome-renderer.ts'
 import type { ChromeButton, ChromeSearch, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import { ChromeMenu } from '@/mobile/chrome/web/chrome-menu.tsx'
 import { WEB_ICONS } from '@/mobile/chrome/web/web-icons.ts'
-import { WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
+import { WEB_GLASS, WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
 import { useMobileForm } from '@/mobile/mobile-form.ts'
 import { MonthPicker } from '@/mobile/month-picker.tsx'
 import { MonthTitle } from '@/mobile/month-title.tsx'
@@ -90,7 +90,7 @@ function WebSearchField({ search }: { search: ChromeSearch }): ReactElement {
     [],
   )
   return (
-    <div className={cn('min-w-0 flex-1', WEB_STAND_IN)}>
+    <div className={cn('min-w-0 flex-1', WEB_STAND_IN, WEB_GLASS)}>
       <SearchInput
         ref={inputRef}
         placeholder={search.placeholder}
@@ -214,7 +214,12 @@ function renderButtonFace(
 ): ReactElement {
   if (button.icon === undefined) {
     return (
-      <Button variant="ghost" size="sm" {...props} className={cn(WEB_STAND_IN, props.className)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        {...props}
+        className={cn(WEB_STAND_IN, WEB_GLASS, props.className)}
+      >
         {button.title}
       </Button>
     )
@@ -243,6 +248,7 @@ function MobileTopBarIconButton({
       className={cn(
         'size-10 shrink-0',
         WEB_STAND_IN,
+        WEB_GLASS,
         edge === 'leading' && '-ml-3',
         edge === 'trailing' && '-mr-3',
         className,

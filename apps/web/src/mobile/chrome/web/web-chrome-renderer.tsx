@@ -11,7 +11,7 @@ import {
 import type { ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import { selectWebChromeVisibility } from '@/mobile/chrome/web/web-chrome-visibility.ts'
 import { PlusSlot, WebPlus } from '@/mobile/chrome/web/web-plus.tsx'
-import { WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
+import { WEB_GLASS, WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
 import { TabCapsule } from '@/mobile/chrome/web/web-tab-capsule.tsx'
 import { WebTopBarButtons, WebTopBarRow } from '@/mobile/chrome/web/web-top-bar-row.tsx'
 import { MobileFormattingToolbar } from '@/mobile/formatting-toolbar.tsx'
@@ -150,7 +150,7 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
   }, [form, tabBar])
 
   const toolbar = keyboardVisible ? (
-    <div className={cn('shrink-0', WEB_STAND_IN)}>
+    <div className={cn('shrink-0', WEB_STAND_IN, WEB_GLASS)}>
       <MobileFormattingToolbar />
     </div>
   ) : null
