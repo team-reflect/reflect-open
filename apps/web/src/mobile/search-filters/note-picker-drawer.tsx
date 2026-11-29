@@ -4,6 +4,7 @@ import { parseSearchQuery } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { queryKeys } from '@/lib/query-client.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { SearchInput } from '@/mobile/search-input.tsx'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
@@ -37,7 +38,10 @@ export function NotePickerDrawer({
   const graph = useGraphInfo()
   const { search } = useCoreServices()
   const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
+  // The last open search and filter, so the exit animation keeps its content.
+  const shownQuery = useFrozen(!open, query)
+  const shownCurrent = useFrozen(!open, current)
+  const deferredQuery = useDeferredValue(shownQuery)
 
   const { data: hits } = useQuery({
     queryKey: queryKeys.index.mobileNotePicker(graph?.root, deferredQuery),
@@ -77,7 +81,7 @@ export function NotePickerDrawer({
             <SearchInput
               placeholder="Find a note…"
               aria-label="Find a note"
-              value={query}
+              value={shownQuery}
               onValueChange={setQuery}
             />
           </div>
@@ -96,7 +100,7 @@ export function NotePickerDrawer({
               </button>
             ))}
           </div>
-          {current !== null && (
+          {shownCurrent !== null && (
             <Button variant="ghost" onClick={() => pick(null)}>
               Clear filter
             </Button>

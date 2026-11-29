@@ -40,8 +40,9 @@ const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
  * Selects) over the same {@link useAddAiProviderSubmit} flow: verify key →
  * inline rejection / save-anyway downgrade → persist. Hosted providers use
  * the curated model list; OpenAI-compatible endpoints expose free-form
- * endpoint and model inputs. The sheet body mounts per open cycle, so a
- * dismissed half-typed key never leaks into the next open.
+ * endpoint and model inputs. The sheet body unmounts once the sheet has
+ * finished closing, so a dismissed half-typed key does not come back on the
+ * next open.
  */
 export function AddAiProviderDrawer({
   open,
@@ -51,7 +52,7 @@ export function AddAiProviderDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Add AI provider">
-        {open ? <AddAiProviderSheet onAdd={onAdd} onClose={() => onOpenChange(false)} /> : null}
+        <AddAiProviderSheet onAdd={onAdd} onClose={() => onOpenChange(false)} />
       </DrawerContent>
     </Drawer>
   )

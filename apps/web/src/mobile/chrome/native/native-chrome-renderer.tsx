@@ -9,10 +9,8 @@ import {
 import { isDeepEqual, returnNull } from '@ocavue/utils'
 import type { NativeChromeService } from '@reflect/app'
 import { deriveStore, WritableStore, type Unlisten } from '@reflect/core'
-import {
-  useFormattingToolbar,
-  type FormattingToolbarCommands,
-} from '@/editor/formatting-toolbar-store.ts'
+import { useFormattingToolbar } from '@/editor/formatting-toolbar-store.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
 import {
@@ -316,12 +314,9 @@ function NativeShellBars({ tab, keyboardVisible, onSelectTab }: ShellBarsProps):
   }, [windowControlsWidth])
 
   // Kept while the photo picker holds focus, so the editor's toolbar is gone.
-  const attachRef = useRef<{ commands: FormattingToolbarCommands; entryId: number } | null>(null)
-  useLayoutEffect(() => {
-    if (toolbar?.capabilities.canAttachFiles === true) {
-      attachRef.current = { commands: toolbar.commands, entryId }
-    }
-  }, [toolbar, entryId])
+  const attachable = toolbar?.capabilities.canAttachFiles === true
+  const attachCommands = useFrozen(!attachable, attachable ? toolbar.commands : null)
+  const attachEntryId = useFrozen(!attachable, entryId)
 
   const moveHistory = (direction: 'back' | 'forward'): void => {
     if (direction === 'back') {
@@ -330,23 +325,29 @@ function NativeShellBars({ tab, keyboardVisible, onSelectTab }: ShellBarsProps):
       forward()
     }
   }
-  const contextRef = useRef<
-    Pick<IntentContext, 'entryId' | 'selectTab' | 'runSidebar' | 'moveHistory'>
-  >({ entryId, selectTab: onSelectTab, runSidebar: sidebar.run, moveHistory })
+  const context = {
+    entryId,
+    selectTab: onSelectTab,
+    runSidebar: sidebar.run,
+    moveHistory,
+    attachCommands: attachEntryId === entryId ? attachCommands : null,
+  }
+  const contextRef =
+    useRef<
+      Pick<IntentContext, 'entryId' | 'selectTab' | 'runSidebar' | 'moveHistory' | 'attachCommands'>
+    >(context)
   useLayoutEffect(() => {
-    contextRef.current = { entryId, selectTab: onSelectTab, runSidebar: sidebar.run, moveHistory }
+    contextRef.current = context
   })
 
   useEffect(() => {
     const unlisten = nativeChrome.listenIntent((payload) => {
       const intent = parseNativeIntent(payload)
       if (intent !== null) {
-        const attach = attachRef.current
         const context = contextRef.current
         runNativeIntent(intent, {
           ...context,
           screen: renderer.screenChrome(context.entryId),
-          attachCommands: attach?.entryId === context.entryId ? attach.commands : null,
           attachFiles: renderer.attachFiles,
           toasts,
           noteShellSearch: (id, text) => renderer.noteShellSearch(id, text),

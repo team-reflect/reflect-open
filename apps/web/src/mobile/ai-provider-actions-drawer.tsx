@@ -12,7 +12,7 @@ import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from '@/mobile/se
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface AiProviderActionsDrawerProps {
-  /** The provider the sheet manages; null renders nothing (exit animation). */
+  /** The provider the sheet manages; null before the first open. */
   provider: AiProviderConfig | null
   /** Whether that provider is the current app default. */
   isDefault: boolean
