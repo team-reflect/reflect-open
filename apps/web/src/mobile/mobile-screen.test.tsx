@@ -165,11 +165,14 @@ function mount(
   })
 }
 
-/** Stands in for a wiki-link tap: navigation arriving from inside a screen. */
+/**
+ * Stands in for a wiki-link tap: navigation arriving from inside a screen. It
+ * floats at the middle of the trailing edge, clear of the floating bars.
+ */
 function NavProbe({ to }: { to: Route }): ReactElement {
   const { navigate } = useRouterActions()
   return (
-    <button type="button" onClick={() => navigate(to)}>
+    <button type="button" className="fixed top-1/2 right-0 z-50" onClick={() => navigate(to)}>
       probe-navigate
     </button>
   )
