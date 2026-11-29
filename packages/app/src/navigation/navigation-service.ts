@@ -114,8 +114,6 @@ export interface NavigationState extends NavigationEntry {
   readonly canForward: boolean
   /**
    * The entry `back()` would land on, or `null` at the bottom of the stack.
-   * The mobile stack renders it beneath a pushed note so the back-swipe
-   * gesture reveals a live screen.
    */
   readonly back: NavigationEntry | null
 }
