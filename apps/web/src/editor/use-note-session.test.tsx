@@ -206,7 +206,10 @@ describe('useNoteSession', () => {
     })
     editor.getMarkdown = getMarkdown
 
-    const detachEditor = hook.result.current.session.attachEditor(editor)
+    const detachEditor = hook.result.current.session.attachEditor(
+      editor,
+      hook.result.current.session.editorRevision(),
+    )
     await act(() => detachEditor())
     await act(() => core.noteSessions.flushAll())
 
@@ -231,6 +234,21 @@ describe('useNoteSession', () => {
     expect(again.result.current.session.editorSeed()).toBe('# Hello\n\nEdited\n')
     await act(() => clock.advance(1000))
     expect(again.result.current.snapshot.dirty).toBe(false)
+  })
+
+  it('takes a new session when the service closed the one it holds', async () => {
+    const hook = await readyHook()
+    const first = hook.result.current.session
+
+    await act(() => core.noteSessions.releaseAll())
+    const second = hook.result.current.session
+    expect(second).not.toBe(first)
+    await vi.waitFor(() => expect(hook.result.current.snapshot.status).toBe('ready'))
+
+    await act(() => core.noteSessions.releaseAll())
+    expect(hook.result.current.session).not.toBe(second)
+    await vi.waitFor(() => expect(hook.result.current.snapshot.status).toBe('ready'))
+    await hook.unmount()
   })
 
   it('a settled title change rewrites inbound links and records the alias (Plan 07b)', async () => {
@@ -315,7 +333,7 @@ describe('useNoteSession', () => {
   it('reloads a clean buffer on a real external change', async () => {
     const { result } = await readyHook()
     const editor = fakeEditor()
-    result.current.session.attachEditor(editor)
+    result.current.session.attachEditor(editor, result.current.session.editorRevision())
 
     noteFile.set('notes/a.md', '# Changed outside\n')
     await act(() => emitChange([{ path: 'notes/a.md', kind: 'upsert' }]))

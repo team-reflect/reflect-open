@@ -22,10 +22,11 @@ export function useNoteSession(path: string): [NoteSessionActions, NoteSessionSn
   // While `path` is the same, the pane keeps its session: a rename moves the
   // session to its new path before the route follows.
   const [held, setHeld] = useState(() => ({ path, session: noteSessions.sessionFor(path) }))
-  let { session } = held
-  if (held.path !== path) {
-    session = noteSessions.sessionFor(path)
-    setHeld({ path, session })
+  const snapshot = useStore(held.session)
+  if (held.path !== path || snapshot.status === 'closed') {
+    // Call `sessionFor` inside the updater. The React Compiler caches a call
+    // made in render: with the same `path`, it returns the old closed session.
+    setHeld(() => ({ path, session: noteSessions.sessionFor(path) }))
   }
-  return [session, useStore(session)]
+  return [held.session, snapshot]
 }
