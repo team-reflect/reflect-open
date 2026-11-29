@@ -44,8 +44,9 @@ export function AiPromptDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label={prompt === 'new' ? 'Add prompt' : 'Edit prompt'}>
-        {open && prompt !== null ? (
+        {prompt !== null ? (
           <AiPromptSheet
+            key={prompt === 'new' ? 'new' : prompt.id}
             prompt={prompt === 'new' ? null : prompt}
             onSave={onSave}
             onRemove={onRemove}

@@ -51,7 +51,7 @@ export function AddAiProviderDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Add AI provider">
-        {open ? <AddAiProviderSheet onAdd={onAdd} onClose={() => onOpenChange(false)} /> : null}
+        <AddAiProviderSheet onAdd={onAdd} onClose={() => onOpenChange(false)} />
       </DrawerContent>
     </Drawer>
   )

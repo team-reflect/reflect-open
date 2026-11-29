@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
 import { useNoteTemplates } from '@/providers/note-templates-provider.tsx'
-import { lazy, Suspense, useState, type ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 
 /**
  * The "New template" dialog (docs/porting/note-templates.md): name it, and the
@@ -22,23 +22,12 @@ const TemplateCreateForm = lazy(async () => {
 
 export function TemplateCreateDialog(): ReactElement {
   const { createOpen, closeTemplateCreate } = useNoteTemplates()
-  const [showForm, setShowForm] = useState(createOpen)
-
-  if (createOpen && !showForm) {
-    setShowForm(true)
-  }
-
   return (
     <Dialog
       open={createOpen}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
           closeTemplateCreate()
-        }
-      }}
-      onOpenChangeComplete={(isOpen) => {
-        if (!isOpen) {
-          setShowForm(false)
         }
       }}
     >
@@ -51,7 +40,7 @@ export function TemplateCreateDialog(): ReactElement {
             </DialogDescription>
           </DialogHeader>
 
-          {showForm ? <TemplateCreateForm onClose={closeTemplateCreate} /> : null}
+          <TemplateCreateForm onClose={closeTemplateCreate} />
         </DialogContent>
       </Suspense>
     </Dialog>

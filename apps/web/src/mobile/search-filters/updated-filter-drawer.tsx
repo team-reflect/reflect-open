@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { Input } from '@/components/ui/input.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useDateFormat } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { UPDATED_PRESETS, type UpdatedFilter } from '@reflect/core'
@@ -30,6 +31,10 @@ export function UpdatedFilterDrawer({
   const { paletteSearch } = useAppServices()
   const [fromIso, setFromIso] = useState('')
   const [toIso, setToIso] = useState('')
+  // The last open range and filter, so the exit animation keeps its content.
+  const shownFromIso = useFrozen(!open, fromIso)
+  const shownToIso = useFrozen(!open, toIso)
+  const shownCurrent = useFrozen(!open, current)
 
   // Closing always drops the date inputs — a dismissed half-typed range must
   // not resurface on the next open as if it were still intended.
@@ -46,7 +51,7 @@ export function UpdatedFilterDrawer({
     setOpen(false)
   }
 
-  const range = updatedRangeFilter(fromIso, toIso, dateFormat)
+  const range = updatedRangeFilter(shownFromIso, shownToIso, dateFormat)
 
   return (
     <Drawer open={open} onOpenChange={setOpen}>
@@ -62,7 +67,7 @@ export function UpdatedFilterDrawer({
                 className="flex h-12 w-full items-center border-b border-border text-left text-base"
               >
                 <span className="min-w-0 flex-1">{label}</span>
-                {current?.label === label && <Check className="size-4 text-primary" />}
+                {shownCurrent?.label === label && <Check className="size-4 text-primary" />}
               </button>
             ))}
           </div>
@@ -70,7 +75,7 @@ export function UpdatedFilterDrawer({
             <Input
               type="date"
               aria-label="Updated from"
-              value={fromIso}
+              value={shownFromIso}
               onChange={(event) => setFromIso(event.target.value)}
               className="text-base"
             />
@@ -78,7 +83,7 @@ export function UpdatedFilterDrawer({
             <Input
               type="date"
               aria-label="Updated to"
-              value={toIso}
+              value={shownToIso}
               onChange={(event) => setToIso(event.target.value)}
               className="text-base"
             />
@@ -86,7 +91,7 @@ export function UpdatedFilterDrawer({
           <Button disabled={range === null} onClick={() => apply(range)}>
             Apply range
           </Button>
-          {current !== null && (
+          {shownCurrent !== null && (
             <Button variant="ghost" onClick={() => apply(null)}>
               Clear filter
             </Button>

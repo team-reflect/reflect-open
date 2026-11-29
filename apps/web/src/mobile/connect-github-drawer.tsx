@@ -48,7 +48,7 @@ export function ConnectGithubDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Connect GitHub">
-        {open && connector !== null ? (
+        {connector !== null ? (
           <ConnectWizardSheet
             connector={connector}
             onClose={() => onOpenChange(false)}

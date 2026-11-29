@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
 import { Progress } from '@/components/ui/progress.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 
 interface V1ImportDialogProps {
   state: V1ImportState
@@ -71,9 +72,12 @@ function stagePercent(progress: GraphImportProgress | null): number | undefined 
  */
 export function V1ImportDialog({ state, onCancel, onDismiss }: V1ImportDialogProps): ReactElement {
   const running = state.phase === 'running'
+  // The last shown state, so the exit animation keeps its content.
+  const shown = useFrozen(state.phase === 'idle', state)
   // Cancelling mid-write would leave a half-imported graph; the native side
   // only honours cancellation before writes start, so the button goes with it.
-  const cancellable = running && (state.progress === null || state.progress.stage === 'downloading')
+  const cancellable =
+    shown.phase === 'running' && (shown.progress === null || shown.progress.stage === 'downloading')
 
   return (
     <Dialog
@@ -90,33 +94,33 @@ export function V1ImportDialog({ state, onCancel, onDismiss }: V1ImportDialogPro
       }}
     >
       <DialogContent showCloseButton={false}>
-        {state.phase === 'running' ? (
+        {shown.phase === 'running' ? (
           <>
             <DialogTitle>Importing from Reflect V1</DialogTitle>
-            <DialogDescription role="status">{stageText(state.progress)}</DialogDescription>
-            <Progress value={stagePercent(state.progress) ?? null} />
+            <DialogDescription role="status">{stageText(shown.progress)}</DialogDescription>
+            <Progress value={stagePercent(shown.progress) ?? null} />
             {cancellable ? (
               <DialogFooter>
-                <Button variant="ghost" disabled={state.cancelling} onClick={onCancel}>
-                  {state.cancelling ? 'Cancelling…' : 'Cancel'}
+                <Button variant="ghost" disabled={shown.cancelling} onClick={onCancel}>
+                  {shown.cancelling ? 'Cancelling…' : 'Cancel'}
                 </Button>
               </DialogFooter>
             ) : null}
           </>
         ) : null}
-        {state.phase === 'done' ? (
+        {shown.phase === 'done' ? (
           <>
             <DialogTitle>Import complete</DialogTitle>
-            <DialogDescription role="status">{summaryText(state.summary)}</DialogDescription>
+            <DialogDescription role="status">{summaryText(shown.summary)}</DialogDescription>
             <DialogFooter>
               <Button onClick={onDismiss}>Done</Button>
             </DialogFooter>
           </>
         ) : null}
-        {state.phase === 'failed' ? (
+        {shown.phase === 'failed' ? (
           <>
             <DialogTitle>Import failed</DialogTitle>
-            <DialogDescription role="alert">{state.message}</DialogDescription>
+            <DialogDescription role="alert">{shown.message}</DialogDescription>
             <DialogFooter>
               <Button variant="ghost" onClick={onDismiss}>
                 Close

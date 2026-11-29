@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 
 interface NewGraphDrawerProps {
   open: boolean
@@ -46,7 +47,9 @@ export function NewGraphDrawer({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const name = typedName ?? (existingRoots.length > 0 ? '' : DEFAULT_GRAPH_NAME)
+  // The last open name and error, so the exit animation keeps its content.
+  const name = useFrozen(!open, typedName ?? (existingRoots.length > 0 ? '' : DEFAULT_GRAPH_NAME))
+  const shownError = useFrozen(!open, error)
   const cleanName = cleanGraphName(name)
   const nameTaken = cleanName !== null && isGraphNameTaken(cleanName, existingRoots)
   const canCreate = cleanName !== null && !nameTaken && !busy
@@ -104,7 +107,7 @@ export function NewGraphDrawer({
           {nameTaken ? (
             <p className="text-xs text-destructive">That name already exists in iCloud Drive.</p>
           ) : null}
-          {error !== null ? <p className="text-xs text-destructive">{error}</p> : null}
+          {shownError !== null ? <p className="text-xs text-destructive">{shownError}</p> : null}
           <Button type="button" disabled={!canCreate} onClick={create}>
             {busy ? <Spinner /> : null}
             <span>{busy ? 'Setting up…' : 'Create'}</span>

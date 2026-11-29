@@ -3,6 +3,7 @@ import { Square, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { formatElapsed } from '@reflect/utils'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useStore } from '@/lib/use-store.ts'
 import {
   useMobileAudioMemo,
@@ -55,7 +56,7 @@ export function RecordingDrawer(): ReactElement {
         ) : !hasTranscriptionConfig ? (
           <KeySetupControls memo={memo} />
         ) : (
-          <LiveRecordingControls key={drawerOpen ? 'open' : 'closed'} memo={memo} />
+          <LiveRecordingControls memo={memo} open={drawerOpen} />
         )}
       </DrawerContent>
     </Drawer>
@@ -64,11 +65,16 @@ export function RecordingDrawer(): ReactElement {
 
 type MobileAudioMemo = ReturnType<typeof useMobileAudioMemo>
 
-interface LiveRecordingControlsProps {
+interface KeySetupControlsProps {
   memo: MobileAudioMemo
 }
 
-function KeySetupControls({ memo }: LiveRecordingControlsProps): ReactElement {
+interface LiveRecordingControlsProps {
+  memo: MobileAudioMemo
+  open: boolean
+}
+
+function KeySetupControls({ memo }: KeySetupControlsProps): ReactElement {
   const { navigate } = useRouterActions()
 
   return (
@@ -89,8 +95,10 @@ function KeySetupControls({ memo }: LiveRecordingControlsProps): ReactElement {
   )
 }
 
-function LiveRecordingControls({ memo }: LiveRecordingControlsProps): ReactElement {
-  const phase = useMobileAudioMemoPhase()
+function LiveRecordingControls({ memo, open }: LiveRecordingControlsProps): ReactElement {
+  const livePhase = useMobileAudioMemoPhase()
+  // The last open phase, so the exit animation after a stop keeps the waveform.
+  const phase = useFrozen(!open, livePhase)
   const level = useStore(memo.session.level)
   const elapsedMs = useStore(memo.session.elapsedMs)
   const [discardArmed, setDiscardArmed] = useState(false)

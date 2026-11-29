@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { parseSearchQuery } from '@reflect/core'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useEmbedStatus } from '@/lib/use-embed-status.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToday } from '@/lib/use-today.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import {
@@ -99,6 +100,11 @@ export function usePaletteResults(open: boolean, query: string): PaletteResults 
     enabled: searching && trimmed !== '',
   })
 
+  // Typing re-keys both queries; the last answers stay up while the next load,
+  // so the list and the preview don't flash empty between keystrokes.
+  const shownSuggestions = useFrozen(suggestionsLoading, suggestions)
+  const shownHits = useFrozen(hitsLoading, hits)
+
   // "No results" must mean the index answered **the live query**: the active
   // fetches settled (isLoading, not isPending — a disabled query is forever
   // pending) *and* the deferred value has caught up. Opening pre-filled, the
@@ -117,11 +123,11 @@ export function usePaletteResults(open: boolean, query: string): PaletteResults 
     return paletteSearch.sections({
       query,
       dataQuery: trimmed,
-      suggestions: suggestions ?? [],
-      hits: hits ?? [],
+      suggestions: shownSuggestions ?? [],
+      hits: shownHits ?? [],
       filtered: parsed.filtered,
     })
-  }, [open, paletteSearch, query, trimmed, suggestions, hits, parsed.filtered])
+  }, [open, paletteSearch, query, trimmed, shownSuggestions, shownHits, parsed.filtered])
 
   return { sections, resultsSettled, searchFailed }
 }

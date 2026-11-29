@@ -2,6 +2,7 @@ import type { MenuConfirm } from '@reflect/types'
 import { useState, type ReactElement } from 'react'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
 import { cn } from '@/lib/utils.ts'
 import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
@@ -28,9 +29,9 @@ type ActionItem = Extract<ChromeMenuItem, { type: 'action' }>
 export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerProps): ReactElement {
   const toasts = useToastController()
   const [open, setOpen] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  // Kept after the drawer closes, so its content stays during the exit.
   const [confirming, setConfirming] = useState<{ id: string; confirm: MenuConfirm } | null>(null)
+  // The last confirmation, so the exit animation keeps its content.
+  const shownConfirming = useFrozen(confirming === null, confirming)
 
   const select = (item: ActionItem): void => {
     setOpen(false)
@@ -38,7 +39,6 @@ export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerPr
       void runChromeAction(chrome, item.id, toasts)
     } else {
       setConfirming({ id: item.id, confirm: item.confirm })
-      setConfirmOpen(true)
     }
   }
 
@@ -53,12 +53,16 @@ export function ChromeMenuDrawer({ button, chrome, trigger }: ChromeMenuDrawerPr
           </div>
         </DrawerContent>
       </Drawer>
-      {confirming === null ? null : (
+      {shownConfirming === null ? null : (
         <ConfirmDrawer
-          confirm={confirming.confirm}
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          onConfirm={() => chrome.onAction?.(confirming.id)}
+          confirm={shownConfirming.confirm}
+          open={confirming !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setConfirming(null)
+            }
+          }}
+          onConfirm={() => chrome.onAction?.(shownConfirming.id)}
         />
       )}
     </>

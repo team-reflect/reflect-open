@@ -16,6 +16,7 @@ import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useOpenNoteMenu } from '@/lib/notes/use-open-note-menu.ts'
 import { useListSelection } from '@/lib/selection/use-list-selection.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useScrollRestoration } from '@/lib/use-scroll-restoration.ts'
 import { useScrollToIndexBridge } from '@/lib/use-scroll-to-index-bridge.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
@@ -67,14 +68,17 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
     enabled,
   })
   // Unfiltered, the list holds every note that can be trashed.
-  const notes = useNoteRows(indexedNotes, { complete: tag === null })
+  const liveNotes = useNoteRows(indexedNotes, { complete: tag === null })
   const { data: facets } = useQuery({
     queryKey: queryKeys.index.allNotesTags(graph?.root),
     queryFn: () => noteList.listNoteTags(),
     enabled,
   })
 
-  const ready = notes !== undefined
+  const ready = liveNotes !== undefined
+  // The last loaded list while a tag switch loads the next, so the table
+  // doesn't flash empty. The scroll restore still waits for the live list.
+  const notes = useFrozen(!ready, liveNotes)
   const { onScroll } = useScrollRestoration(scrollRef, ready)
 
   // The flat, render-order paths the selection and its shortcuts act on.

@@ -33,9 +33,7 @@ export function TextSettingDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label={title}>
-        {open ? (
-          <TextSettingSheet title={title} onClose={() => onOpenChange(false)} {...sheet} />
-        ) : null}
+        <TextSettingSheet title={title} onClose={() => onOpenChange(false)} {...sheet} />
       </DrawerContent>
     </Drawer>
   )

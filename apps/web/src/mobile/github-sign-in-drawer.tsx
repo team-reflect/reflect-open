@@ -17,14 +17,10 @@ export function GithubSignInDrawer({ open, onOpenChange }: GithubSignInDrawerPro
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Sign in to GitHub">
-        {open ? (
-          <>
-            <DrawerTitle>Sign in to GitHub</DrawerTitle>
-            <DrawerBody>
-              <GithubAuthStep onAuthed={() => onOpenChange(false)} />
-            </DrawerBody>
-          </>
-        ) : null}
+        <DrawerTitle>Sign in to GitHub</DrawerTitle>
+        <DrawerBody>
+          <GithubAuthStep onAuthed={() => onOpenChange(false)} />
+        </DrawerBody>
       </DrawerContent>
     </Drawer>
   )

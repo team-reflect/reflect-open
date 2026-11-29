@@ -35,13 +35,11 @@ export function ConnectGitHostDrawer({
       }}
     >
       <DrawerContent aria-label="Other host">
-        {open ? (
-          <ConnectGitHostSheet
-            remoteUrl={remoteUrl}
-            onClose={() => onOpenChange(false)}
-            onPendingChange={setPending}
-          />
-        ) : null}
+        <ConnectGitHostSheet
+          remoteUrl={remoteUrl}
+          onClose={() => onOpenChange(false)}
+          onPendingChange={setPending}
+        />
       </DrawerContent>
     </Drawer>
   )

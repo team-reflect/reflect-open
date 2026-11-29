@@ -2,6 +2,7 @@ import type { MenuConfirm } from '@reflect/types'
 import { useState, type ReactElement } from 'react'
 import type { MaybePromise } from '@reflect/utils'
 import { Button } from '@/components/ui/button.tsx'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { describeActionError } from '@/mobile/chrome/chrome-action.ts'
 import {
   Drawer,
@@ -32,6 +33,8 @@ export function ConfirmDrawer({
 }: ConfirmDrawerProps): ReactElement {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ReturnType<typeof describeActionError> | null>(null)
+  // The last error, so the exit animation keeps its content.
+  const shownError = useFrozen(!open, error)
 
   const handleOpenChange = (next: boolean): void => {
     if (!pending) {
@@ -60,10 +63,10 @@ export function ConfirmDrawer({
           {confirm.message === undefined ? null : (
             <DrawerDescription>{confirm.message}</DrawerDescription>
           )}
-          {error === null ? null : (
+          {shownError === null ? null : (
             <div role="alert" className="text-sm text-destructive">
-              <p>{error.title}</p>
-              {error.description === undefined ? null : <p>{error.description}</p>}
+              <p>{shownError.title}</p>
+              {shownError.description === undefined ? null : <p>{shownError.description}</p>}
             </div>
           )}
           <div className="flex flex-col gap-2 pt-2">
