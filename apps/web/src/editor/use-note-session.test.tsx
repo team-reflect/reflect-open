@@ -206,7 +206,10 @@ describe('useNoteSession', () => {
     })
     editor.getMarkdown = getMarkdown
 
-    const detachEditor = hook.result.current.session.attachEditor(editor)
+    const detachEditor = hook.result.current.session.attachEditor(
+      editor,
+      hook.result.current.session.editorRevision(),
+    )
     await act(() => detachEditor())
     await act(() => core.noteSessions.flushAll())
 
@@ -315,7 +318,7 @@ describe('useNoteSession', () => {
   it('reloads a clean buffer on a real external change', async () => {
     const { result } = await readyHook()
     const editor = fakeEditor()
-    result.current.session.attachEditor(editor)
+    result.current.session.attachEditor(editor, result.current.session.editorRevision())
 
     noteFile.set('notes/a.md', '# Changed outside\n')
     await act(() => emitChange([{ path: 'notes/a.md', kind: 'upsert' }]))

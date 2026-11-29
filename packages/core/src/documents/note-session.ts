@@ -56,6 +56,7 @@ class NoteSessionImpl implements ManagedNoteSession {
    */
   #observed = false
   #editor: NoteSessionEditor | null = null
+  #editorRevision = 0
   readonly #createIfMissing: boolean
   readonly #missingSeed: NoteSessionOptions['missingSeed']
   readonly #saveDebounceMs: number
@@ -187,9 +188,16 @@ class NoteSessionImpl implements ManagedNoteSession {
     this.#emit()
   }
 
-  attachEditor(editor: NoteSessionEditor): Unlisten {
+  editorRevision(): number {
+    return this.#editorRevision
+  }
+
+  attachEditor(editor: NoteSessionEditor, revision: number): Unlisten {
     this.#pullBuffer(false)
     this.#editor = editor
+    if (revision !== this.#editorRevision) {
+      this.#applyToEditor(this.#buffer)
+    }
     return () => {
       if (this.#editor === editor) {
         this.#pullBuffer(true)
@@ -374,7 +382,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     }
     if (editor !== this.#editor) {
       // The session reads the editor that the user types in.
-      this.attachEditor(editor)
+      this.attachEditor(editor, this.#editorRevision)
     }
     // The next read of the content pulls the Markdown and settles `#dirty`;
     // until then the note counts as dirty.
@@ -436,6 +444,7 @@ class NoteSessionImpl implements ManagedNoteSession {
    * Apply external content to the live editor without entering the save path.
    */
   #applyToEditor(content: string): void {
+    this.#editorRevision += 1
     this.#applyingContent = true
     try {
       // The editor dispatches synchronously, so its change handler runs (and is

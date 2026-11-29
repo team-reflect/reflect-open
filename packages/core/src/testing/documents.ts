@@ -149,8 +149,12 @@ class TestNoteSessionImpl implements TestNoteSession {
     this.#record('editorChanged', editor)
   }
 
-  attachEditor(editor: NoteSessionEditor): Unlisten {
-    this.#record('attachEditor', editor)
+  editorRevision(): number {
+    return 0
+  }
+
+  attachEditor(editor: NoteSessionEditor, revision: number): Unlisten {
+    this.#record('attachEditor', editor, revision)
     return noop
   }
 

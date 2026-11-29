@@ -186,7 +186,7 @@ function harness(options?: {
     editorDocument = markdown
     session.editorChanged(editor)
   }
-  session.attachEditor(editor)
+  session.attachEditor(editor, session.editorRevision())
   return {
     type,
     snapshots,
@@ -290,9 +290,42 @@ describe('createNoteSession', () => {
     await settled()
 
     type('# Typed\n')
-    session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
+    session.attachEditor(
+      { getMarkdown: () => '# Other\n', setMarkdown: noop },
+      session.editorRevision(),
+    )
     await settled()
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Typed\n' }])
+  })
+
+  it('gives the current body to an editor that attaches with an old revision', async () => {
+    const { session } = harness({ disk: '- [ ] task\n' })
+    void session.revalidate()
+    await settled()
+    const revision = session.editorRevision()
+
+    await session.commitSourceEdit((source) => source.replace('[ ]', '[x]'))
+    const returning: string[] = []
+    session.attachEditor(
+      {
+        getMarkdown: () => '- [ ] task\n',
+        setMarkdown: (markdown) => void returning.push(markdown),
+      },
+      revision,
+    )
+
+    expect(returning).toEqual(['- [x] task\n'])
+  })
+
+  it('leaves an editor that attaches with the current revision as it is', async () => {
+    const { session } = harness()
+    void session.revalidate()
+    await settled()
+
+    const setMarkdown = vi.fn()
+    session.attachEditor({ getMarkdown: () => '# Hello\n', setMarkdown }, session.editorRevision())
+
+    expect(setMarkdown).not.toHaveBeenCalled()
   })
 
   it('seeds a mounting editor with an edit that is not read yet', async () => {
@@ -324,7 +357,10 @@ describe('createNoteSession', () => {
     const { session, writes, type } = harness()
     void session.revalidate()
     await settled()
-    session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
+    session.attachEditor(
+      { getMarkdown: () => '# Other\n', setMarkdown: noop },
+      session.editorRevision(),
+    )
 
     type('# Typed\n')
     await settled()
