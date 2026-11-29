@@ -305,14 +305,19 @@ interface Arrival {
  */
 export function useArrival(onArrive: (arrival: Arrival) => void): void {
   const { arrivalSeq, arrivalFocusEditor, arrivalReanchor } = useScreenEntry()
+  const focused = useIsFocused()
   const handledSeqRef = useRef<number | null>(null)
-  const handleArrival = useEffectEvent(onArrive)
+  const handleArrival = useEffectEvent(() => {
+    // The entry of a covered screen keeps the focus request of the arrival
+    // that came before the cover.
+    onArrive({ focusEditor: arrivalFocusEditor && focused, reanchor: arrivalReanchor })
+  })
   useEffect(() => {
     if (handledSeqRef.current !== arrivalSeq) {
       handledSeqRef.current = arrivalSeq
-      handleArrival({ focusEditor: arrivalFocusEditor, reanchor: arrivalReanchor })
+      handleArrival()
     }
-  }, [arrivalSeq, arrivalFocusEditor, arrivalReanchor])
+  }, [arrivalSeq])
 }
 
 /**

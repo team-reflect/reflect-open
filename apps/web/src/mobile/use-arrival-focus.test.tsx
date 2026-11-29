@@ -9,6 +9,7 @@ interface FocusProps {
   arrivalSeq: number
   arrivalFocusEditor: boolean
   selectText?: boolean
+  covered?: boolean
 }
 
 interface FocusTarget {
@@ -17,9 +18,9 @@ interface FocusTarget {
 
 function Harness({ props, target }: { props: FocusProps; target: FocusTarget }): ReactElement {
   const entry = useScreenEntry()
-  const { selectText = false, ...arrival } = props
+  const { selectText = false, covered = false, ...arrival } = props
   return (
-    <ScreenProvider entry={{ ...entry, ...arrival }} focused>
+    <ScreenProvider entry={{ ...entry, ...arrival }} focused={!covered}>
       <Probe target={target} selectText={selectText} />
     </ScreenProvider>
   )
@@ -82,6 +83,16 @@ describe('useArrivalFocus', () => {
       arrivalFocusEditor: false,
     })
     await hook.rerender({ arrivalSeq: 2, arrivalFocusEditor: false })
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('leaves the focus request of a covered screen alone, also once it is on top', async () => {
+    const { hook, focus } = await mountFocus({
+      arrivalSeq: 3,
+      arrivalFocusEditor: true,
+      covered: true,
+    })
+    await hook.rerender({ arrivalSeq: 3, arrivalFocusEditor: true })
     expect(focus).not.toHaveBeenCalled()
   })
 
