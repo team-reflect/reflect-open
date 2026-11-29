@@ -182,12 +182,33 @@ describe('GraphBootService desktop boot', () => {
     expect(context.routes).toEqual([])
   })
 
+  it('reveals the window once the most recent graph is ready', async () => {
+    const context = setup({
+      recents: [{ root: '/known', name: 'known', openedMs: 1 }],
+      holdOpens: true,
+    })
+    context.boot.boot()
+    await expect.poll(() => context.hasPendingOpen('/known')).toBe(true)
+    expect(context.window.revealMainWindowCalls()).toBe(0)
+    context.resolveOpen('/known')
+    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
+    expect(context.session.get().status).toBe('ready')
+  })
+
+  it('reveals the window on the chooser when there are no recents', async () => {
+    const context = setup()
+    context.boot.boot()
+    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
+    expect(context.session.get().status).toBe('choosing')
+  })
+
   it('surfaces a failed recents read', async () => {
     const context = setup()
     context.failures.recents = true
     context.boot.boot()
     await expect.poll(() => context.session.get().status).toBe('choosing')
     expect(context.session.get().error).toMatch(/recents are corrupt/)
+    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
   })
 
   it('opens nothing when the boot was stopped before the recents arrived', async () => {
@@ -198,6 +219,7 @@ describe('GraphBootService desktop boot', () => {
     await Promise.resolve()
     expect(context.session.get().status).toBe('loading')
     expect(context.commands()).not.toContain('graph_open')
+    expect(context.window.revealMainWindowCalls()).toBe(0)
   })
 
   it('waits for the host on mobile', async () => {

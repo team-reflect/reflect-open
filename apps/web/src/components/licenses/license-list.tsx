@@ -29,7 +29,7 @@ export function LicenseList({ className }: { className?: string | undefined }): 
   return (
     <Suspense
       fallback={
-        <div className={cn('flex items-center justify-center', className)}>
+        <div className={cn('reflect-loading flex items-center justify-center', className)}>
           <Spinner />
         </div>
       }

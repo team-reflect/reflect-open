@@ -61,7 +61,7 @@ function RouteContentBody(): ReactElement {
 
 export function RouteContent(): ReactElement {
   return (
-    <Suspense fallback={<LoadingScreen />}>
+    <Suspense fallback={<LoadingScreen className="h-full p-6" />}>
       <RouteContentBody />
     </Suspense>
   )

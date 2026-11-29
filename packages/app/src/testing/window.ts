@@ -32,6 +32,7 @@ class Listeners<Args extends unknown[] = []> {
 export interface TestWindowService extends WindowService {
   openedNoteWindows(): readonly string[]
   closeSecondaryWindowsCalls(): number
+  revealMainWindowCalls(): number
   /**
    * The last title set, or `null`.
    */
@@ -63,6 +64,7 @@ class TestWindowServiceImpl implements TestWindowService {
   readonly #windowEvents = new Map<string, Listeners<[payload: unknown]>>()
   readonly #closeHandlers = new Set<CloseRequestedHandler>()
   #closeCalls = 0
+  #revealCalls = 0
   #currentTitle: string | null = null
   #focused: string | null
   #isHidden = false
@@ -87,6 +89,10 @@ class TestWindowServiceImpl implements TestWindowService {
   async openNoteWindow(deepLink: string): Promise<boolean> {
     this.#opened.push(deepLink)
     return (await this.#options?.openNoteWindow?.(deepLink)) ?? true
+  }
+
+  revealMainWindow(): void {
+    this.#revealCalls += 1
   }
 
   closeSecondaryWindows(): void {
@@ -146,6 +152,10 @@ class TestWindowServiceImpl implements TestWindowService {
 
   closeSecondaryWindowsCalls(): number {
     return this.#closeCalls
+  }
+
+  revealMainWindowCalls(): number {
+    return this.#revealCalls
   }
 
   title(): string | null {

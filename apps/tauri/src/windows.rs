@@ -12,6 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, MutexGuard, Once};
+use std::time::Duration;
 
 use reflect_core::Core;
 use reflect_types::WindowBootstrap;
@@ -116,36 +117,84 @@ fn apply_theme_background<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     }
 }
 
-/// How long a window waits for its webview's first `PageLoadEvent::Finished`
-/// before revealing itself anyway.
-const REVEAL_FALLBACK_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
+/// How long a window waits for its first reveal before revealing itself anyway.
+pub(crate) const REVEAL_FALLBACK_DELAY: Duration = Duration::from_secs(5);
 
-/// Reveal a window even if its webview's first `PageLoadEvent::Finished` never
-/// arrives.
+/// How long the main window waits, after its page loads, for the frontend to
+/// report its first screen before revealing itself anyway.
+pub(crate) const FIRST_SCREEN_FALLBACK_DELAY: Duration = Duration::from_secs(1);
+
+/// The one-time reveal of the main window at launch.
 ///
-/// Windows build hidden and reveal from that event, which trades the startup
-/// flash for a dependency on the load completing. Without this fallback a
-/// webview that never finishes loading strands its window hidden forever: the
+/// The window stays hidden until the frontend reports its first screen (the
+/// open graph or the graph chooser) through [`reveal_main_window`], so a fast
+/// launch never shows a loading screen. Two fallbacks reveal it anyway:
+/// [`FIRST_SCREEN_FALLBACK_DELAY`] after the page loads, for a slow graph open, and
+/// [`REVEAL_FALLBACK_DELAY`] after `RunEvent::Ready`, for a page that never
+/// loads.
+#[derive(Default)]
+pub(crate) struct MainWindowReveal(Arc<Once>);
+
+impl MainWindowReveal {
+    pub(crate) fn reveal<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
+        self.0.call_once(|| surface_hidden_main_window(app));
+    }
+
+    pub(crate) fn arm_fallback<R: tauri::Runtime>(
+        &self,
+        app: &tauri::AppHandle<R>,
+        delay: Duration,
+    ) {
+        let app = app.clone();
+        arm_reveal_fallback(&self.0, MAIN_WINDOW_LABEL, delay, move || {
+            surface_hidden_main_window(&app);
+        });
+    }
+}
+
+/// Surface the main window unless it is already on screen: a Dock click may
+/// have shown it before the launch reveal, which must not steal focus back.
+fn surface_hidden_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        return;
+    }
+    surface_window(&window);
+}
+
+/// Reveal the main window once the frontend shows its first screen.
+#[tauri::command]
+pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>) {
+    reveal.reveal(&app);
+}
+
+/// Reveal a window even if its regular reveal never arrives.
+///
+/// Windows build hidden and reveal once their content is ready, which trades
+/// the startup flash for a dependency on that moment arriving. Without this
+/// fallback a webview that never gets there strands its window hidden forever: the
 /// main window makes the launch look like it silently did nothing (macOS can
 /// recover through a Dock click, but Windows and Linux have no equivalent for
 /// a window with no taskbar entry), and a note window is worse still — the
 /// registry keeps its entry, so every later open of that target focuses a
 /// window nobody can see.
 ///
-/// `gate` is the same `Once` the page-load hook holds, so whichever path
-/// arrives first wins and the other becomes a no-op. Tauri window handles
+/// `gate` is the window's reveal `Once`, so whichever path arrives first wins
+/// and the others become no-ops. Tauri window handles
 /// proxy to the event loop, making the reveal safe from this thread; once the
 /// app has shut down the calls simply fail and are logged.
-pub(crate) fn arm_reveal_fallback<F>(gate: &Arc<Once>, label: &str, reveal: F)
+pub(crate) fn arm_reveal_fallback<F>(gate: &Arc<Once>, label: &str, delay: Duration, reveal: F)
 where
     F: FnOnce() + Send + 'static,
 {
     let gate = Arc::clone(gate);
     let label = label.to_owned();
     std::thread::spawn(move || {
-        std::thread::sleep(REVEAL_FALLBACK_DELAY);
+        std::thread::sleep(delay);
         gate.call_once(|| {
-            tracing::warn!(label = %label, "page load never finished; revealing window anyway");
+            tracing::warn!(label = %label, "window not revealed in time; revealing it anyway");
             reveal();
         });
     });
@@ -412,7 +461,7 @@ pub(crate) fn build_secondary_window(
     // A webview that never finishes loading would otherwise leave its window
     // hidden forever.
     let fallback_window = note_window.clone();
-    arm_reveal_fallback(&revealed, label, move || {
+    arm_reveal_fallback(&revealed, label, REVEAL_FALLBACK_DELAY, move || {
         reveal_note_window(&fallback_window)
     });
     Ok(note_window)

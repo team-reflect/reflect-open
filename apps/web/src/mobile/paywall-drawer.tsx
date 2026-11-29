@@ -153,7 +153,7 @@ function PaywallContent({
       {mode === 'skippable' ? <SkippableHeader onLater={onLater} /> : <RequiredHeader />}
 
       {products.status === 'pending' ? (
-        <div className="flex justify-center py-8">
+        <div className="reflect-loading flex justify-center py-8">
           <Spinner className="size-5" />
         </div>
       ) : null}

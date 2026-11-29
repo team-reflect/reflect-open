@@ -96,7 +96,8 @@ class GraphBootServiceImpl implements GraphBootService {
 
     if (!this.#isMobile() && window.isMainWindow()) {
       // Desktop main window: reopen the most recent graph so the app resumes
-      // where the user left off, or park on the chooser.
+      // where the user left off, or park on the chooser. The window stays
+      // hidden until then, so a fast launch shows no loading screen.
       void (async () => {
         const list = await graphSession.loadRecents({ surfaceErrors: true })
         if (!active) {
@@ -107,6 +108,7 @@ class GraphBootServiceImpl implements GraphBootService {
         } else {
           graphSession.park(graphSession.get().error)
         }
+        void window.revealMainWindow()
       })()
     } else if (!this.#isMobile()) {
       // A secondary note window ADOPTS the main window's open session, never

@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { isDaily } from '@reflect/core'
 import { BacklinksPanel } from '@/components/backlinks-panel.tsx'
-import { NoteLoading } from '@/components/note-loading.tsx'
+import { Loading } from '@/components/loading-screen.tsx'
 import { NoteOpenError } from '@/components/note-open-error.tsx'
 import { ProtectedNoteView } from '@/components/protected-note-view.tsx'
 import { SessionEditorView } from '@/components/session-editor-view.tsx'
@@ -105,7 +105,7 @@ export function NotePaneComponent({
   const xPostsReady = useXPostPreload(editorContent)
 
   if (snapshot.status === 'loading' || (editorContent !== null && !xPostsReady)) {
-    return <NoteLoading className={cn(gutterClassName, editorClassName, className)} />
+    return <Loading className={cn('px-1 py-2', gutterClassName, editorClassName, className)} />
   }
 
   if (snapshot.status === 'error') {

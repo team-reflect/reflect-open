@@ -189,8 +189,8 @@ pub fn run() {
     // — a headless Linux box without xdg-mime must not fail the launch.
     //
     // The main window is `create: false` in the config and built here, so it
-    // can carry a new-window handler. It starts hidden (`visible: false`); the
-    // page-load hook below reveals it after restoring geometry.
+    // can carry a new-window handler. It starts hidden (`visible: false`) and
+    // is revealed once its first screen is ready.
     let builder = builder.setup(|app| {
         logging::init(app.handle());
         let host = Arc::new(host::TauriHost::new(app.handle().clone()));
@@ -223,10 +223,6 @@ pub fn run() {
     // which avoids a visible jump. Visibility is
     // deliberately not persistent: shutdown and updater relaunches can observe
     // a transiently hidden window, which must not suppress every later launch.
-    // The page-load hook below reveals it once the webview paints its first
-    // frame, so `theme-init.js` has applied the OS-preferred `.dark` scope
-    // before the window becomes visible — otherwise WKWebView flashes its
-    // default white backing between show() and the first HTML paint.
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -240,33 +236,23 @@ pub fn run() {
                 .build(),
         );
 
-    // Reveal the main window on `PageLoadEvent::Finished`, not on
-    // `RunEvent::Ready`. Ready only guarantees plugin init + window-state
-    // geometry restore have finished — it does not wait for the webview to
-    // load the frontend, so on warm launches WKWebView is still on its
-    // default white backing when show() runs, producing the intermittent
-    // startup flash. Note windows already gate on Finished the same way
-    // (see `open_note_window` in windows.rs). `Once` fires exactly on the
-    // first Finished so reloads (⌘R, dev HMR, webview crash recovery)
-    // never re-steal focus. `on_page_load` also fires for note windows;
-    // filter by label so this handler only reveals the main one. Ready still
-    // matters as the point where the fallback reveal is armed, below.
-    let revealed_main = std::sync::Arc::new(std::sync::Once::new());
-
-    let builder = {
-        let revealed = std::sync::Arc::clone(&revealed_main);
-        builder.on_page_load(move |webview, payload| {
-            if webview.label() != windows::MAIN_WINDOW_LABEL {
-                return;
-            }
-            if !matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                return;
-            }
-            revealed.call_once(|| {
-                windows::surface_main_window(webview.app_handle());
-            });
-        })
-    };
+    // The main window stays hidden until the frontend reports its first screen
+    // (`reveal_main_window`). `PageLoadEvent::Finished` arms the fallback for a
+    // slow graph open rather than revealing: it is the first moment
+    // `theme-init.js` has painted, so even the fallback never shows WKWebView's
+    // default white backing. `on_page_load` also fires for note windows and on
+    // every reload (⌘R, dev HMR, webview crash recovery); a fallback armed after
+    // the reveal is a no-op.
+    let builder = builder.on_page_load(|webview, payload| {
+        if webview.label() != windows::MAIN_WINDOW_LABEL
+            || !matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+        {
+            return;
+        }
+        let app = webview.app_handle();
+        app.state::<windows::MainWindowReveal>()
+            .arm_fallback(app, windows::FIRST_SCREEN_FALLBACK_DELAY);
+    });
 
     builder
         // Serves note images (`assets/…`) to the webview. Registered as an
@@ -281,6 +267,7 @@ pub fn run() {
         )
         .manage(quit::QuitState::default())
         .manage(windows::WindowInit::default())
+        .manage(windows::MainWindowReveal::default())
         .invoke_handler({
             let desktop_commands: fn(tauri::ipc::Invoke) -> bool =
                 reflect_types::commands!(desktop_handler);
@@ -296,10 +283,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(move |app, event| match &event {
-            // Ready no longer reveals the main window — the page-load hook
-            // above does, once the webview has painted. It is still the first
-            // point where the window and an app handle both exist, so arm the
-            // fallback that reveals it anyway if that load never finishes.
+            // Ready is the first point where the window and an app handle both
+            // exist, so arm the fallback that reveals the main window anyway if
+            // its page never finishes loading.
             // (Arming from `.setup()` would silently replace the deep-link
             // registration hook, which Tauri stores as a single callback.)
             tauri::RunEvent::Ready => {
@@ -309,14 +295,8 @@ pub fn run() {
                 // (wake.rs).
                 #[cfg(target_os = "macos")]
                 wake::install(app);
-                let app = app.clone();
-                windows::arm_reveal_fallback(
-                    &revealed_main,
-                    windows::MAIN_WINDOW_LABEL,
-                    move || {
-                        windows::surface_main_window(&app);
-                    },
-                );
+                app.state::<windows::MainWindowReveal>()
+                    .arm_fallback(app, windows::REVEAL_FALLBACK_DELAY);
             }
             // Clicking the Dock icon is macOS's recovery path when an app has
             // no visible windows. Surface the hidden/minimized main window,
