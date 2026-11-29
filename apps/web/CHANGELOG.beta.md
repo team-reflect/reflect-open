@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0-beta.7](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.6...v0.21.0-beta.7) (2026-11-29)
+
+
+### Bug Fixes
+
+* **mobile:** skip notes a backfill already verified ([#2406](https://github.com/team-reflect/reflect-open/issues/2406)) ([481b1d9](https://github.com/team-reflect/reflect-open/commit/481b1d9e5a5fbbf272e4c49d569a41d310f9b860))
+
 ## [0.21.0-beta.6](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.5...v0.21.0-beta.6) (2026-11-29)
 
 
