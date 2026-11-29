@@ -1008,6 +1008,67 @@ describe('MobileShell', () => {
     await waitFor(() => expect(list().scrollTop).toBe(300))
   })
 
+  it('keeps a visited tab root mounted and hidden while another tab shows', async () => {
+    const user = userEvent
+    const today = getIsoToday()
+    core.noteFile.set(`daily/${today}.md`, 'captured on the go')
+    const view = await mount({ kind: 'today' })
+    await expect.element(view.getByText('captured on the go')).toBeVisible()
+    const editor = view.getByText('captured on the go').element()
+    // A tab that was never shown has no screen.
+    expect(view.container.querySelector('input[aria-label="Search notes"]')).toBeNull()
+
+    await user.click(view.getByRole('button', { name: 'All' }))
+    await expect.element(view.getByRole('searchbox', { name: 'Search notes' })).toBeVisible()
+    expect(editor.isConnected).toBe(true)
+    expect(editor.checkVisibility()).toBe(false)
+    expect(view.getByRole('button', { name: dayCellLabel(today) }).query()).toBeNull()
+
+    await user.click(view.getByRole('button', { name: 'Daily', exact: true }))
+    await waitFor(() => expect(editor.checkVisibility()).toBe(true))
+    expect(view.getByText('captured on the go').element()).toBe(editor)
+  })
+
+  it('keeps the day scroll position when switching tabs and back', async () => {
+    const user = userEvent
+    core.noteFile.set(`daily/${getIsoToday()}.md`, 'long day '.repeat(2000))
+    const view = await mount({ kind: 'today' })
+    const slide = (): HTMLElement => {
+      return view
+        .getByText(/^long day/)
+        .element()
+        .closest<HTMLElement>('.overflow-y-auto')!
+    }
+    await waitFor(() => expect(slide().scrollHeight).toBeGreaterThan(slide().clientHeight + 300))
+    await scrollElement({ element: slide(), top: 300 })
+
+    await user.click(view.getByRole('button', { name: 'Tasks' }))
+    await expect.element(view.getByRole('searchbox', { name: 'Search tasks' })).toBeVisible()
+    await user.click(view.getByRole('button', { name: 'Daily', exact: true }))
+
+    await waitFor(() => expect(slide().checkVisibility()).toBe(true))
+    await act(noop)
+    expect(slide().scrollTop).toBe(300)
+  })
+
+  it('keeps the tab roots mounted under a note that opens from a note', async () => {
+    const user = userEvent
+    core.noteFile.set(`daily/${getIsoToday()}.md`, 'captured on the go')
+    core.noteFile.set('notes/source.md', 'see [[Target Note]]')
+    const view = await mount({ kind: 'today' }, { kind: 'note', path: 'notes/source.md' })
+    await expect.element(view.getByText('captured on the go')).toBeVisible()
+    const editor = view.getByText('captured on the go').element()
+
+    await user.click(view.getByRole('button', { name: 'probe-navigate' }))
+    await user.click(view.getByRole('button', { name: 'fake-wikilink' }))
+    await waitFor(() => {
+      expect(view.getByRole('heading').element().textContent).not.toContain('source')
+    })
+
+    await waitFor(() => expect(editor.checkVisibility()).toBe(false))
+    expect(editor.isConnected).toBe(true)
+  })
+
   it('back from a cold note entry lands on today', async () => {
     const user = userEvent
     core.noteFile.set('notes/meeting-notes.md', 'agenda')

@@ -268,16 +268,22 @@ interface RouterFreezeProps {
 export function RouterFreeze({ frozen, children }: RouterFreezeProps): ReactElement {
   const liveState = useRouterState()
   const liveHandlers = useRouterHandlers()
-  // The capture tracks the live values only while unfrozen — state adjusted
-  // during render, so freezing pins exactly what the last unfrozen commit saw.
-  const [captured, setCaptured] = useState({ state: liveState, handlers: liveHandlers })
-  if (!frozen && (captured.state !== liveState || captured.handlers !== liveHandlers)) {
-    setCaptured({ state: liveState, handlers: liveHandlers })
+
+  // The capture tracks the live values only while unfrozen
+  const [capturedState, setCapturedState] = useState(liveState)
+  const [capturedHandlers, setCapturedHandlers] = useState(liveHandlers)
+  if (!frozen && capturedState !== liveState) {
+    setCapturedState(liveState)
   }
-  const pinned = frozen ? captured : { state: liveState, handlers: liveHandlers }
+  if (!frozen && capturedHandlers !== liveHandlers) {
+    setCapturedHandlers(liveHandlers)
+  }
+
   return (
-    <RouterStateContext value={pinned.state}>
-      <RouterHandlersContext value={pinned.handlers}>{children}</RouterHandlersContext>
+    <RouterStateContext value={frozen ? capturedState : liveState}>
+      <RouterHandlersContext value={frozen ? capturedHandlers : liveHandlers}>
+        {children}
+      </RouterHandlersContext>
     </RouterStateContext>
   )
 }
