@@ -266,17 +266,17 @@ describe('NavigationService', () => {
     expect(navigation.get().entryId).toBe(noteId)
   })
 
-  it('exposes the route back() would land on (the mobile stack peeks it)', () => {
+  it('exposes the entry back() would land on (the mobile stack peeks it)', () => {
     const navigation = createNavigationService()
-    expect(navigation.get().backRoute).toBeNull()
+    expect(navigation.get().back).toBeNull()
     navigation.navigate({ kind: 'note', path: 'notes/a.md' })
-    expect(navigation.get().backRoute).toEqual({ kind: 'today' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'today' })
     navigation.navigate({ kind: 'note', path: 'notes/b.md' })
-    expect(navigation.get().backRoute).toEqual({ kind: 'note', path: 'notes/a.md' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'note', path: 'notes/a.md' })
     navigation.back()
-    expect(navigation.get().backRoute).toEqual({ kind: 'today' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'today' })
     navigation.back()
-    expect(navigation.get().backRoute).toBeNull()
+    expect(navigation.get().back).toBeNull()
   })
 
   it('normalizes a malformed daily date to the today route on navigate', () => {
@@ -345,7 +345,7 @@ describe('NavigationService', () => {
 
       expect(navigation.get().route).toEqual({ kind: 'note', path: 'notes/a.md' })
       expect(navigation.get().section).toBe('tasks')
-      expect(navigation.get().backRoute).toEqual({ kind: 'tasks' })
+      expect(navigation.get().back?.route).toEqual({ kind: 'tasks' })
     })
 
     it('goes to the default root from within the section, and re-anchors there', () => {
@@ -371,7 +371,7 @@ describe('NavigationService', () => {
       navigation.navigate({ kind: 'tasks' })
 
       navigation.selectSection('all')
-      expect(navigation.get().backRoute).toEqual({ kind: 'allNotes', tag: 'work' })
+      expect(navigation.get().back?.route).toEqual({ kind: 'allNotes', tag: 'work' })
     })
 
     it('pushes the current route again when a navigation moves it to another section', () => {

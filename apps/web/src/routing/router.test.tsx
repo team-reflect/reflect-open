@@ -56,7 +56,7 @@ describe('router', () => {
     expect(result.current.state.route).toEqual({ kind: 'note', path: 'notes/a.md' })
     expect(result.current.state.arrivalSeq).toBe(2)
     expect(result.current.state.arrivalFocusEditor).toBe(true)
-    expect(result.current.state.backRoute).toEqual({ kind: 'daily', date: '2026-06-08' })
+    expect(result.current.state.back?.route).toEqual({ kind: 'daily', date: '2026-06-08' })
     expect(appServices.navigation.get().route).toEqual({ kind: 'note', path: 'notes/a.md' })
 
     await act(() => result.current.actions.back())
