@@ -17,6 +17,7 @@ import type {
   ScrollPosition,
   Section,
 } from '@reflect/app'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 export type RouterNavigate = (route: Route, options?: NavigateOptions) => void
@@ -269,21 +270,12 @@ export function RouterFreeze({ frozen, children }: RouterFreezeProps): ReactElem
   const liveState = useRouterState()
   const liveHandlers = useRouterHandlers()
 
-  // The capture tracks the live values only while unfrozen
-  const [capturedState, setCapturedState] = useState(liveState)
-  const [capturedHandlers, setCapturedHandlers] = useState(liveHandlers)
-  if (!frozen && capturedState !== liveState) {
-    setCapturedState(liveState)
-  }
-  if (!frozen && capturedHandlers !== liveHandlers) {
-    setCapturedHandlers(liveHandlers)
-  }
+  const state = useFrozen(frozen, liveState)
+  const handlers = useFrozen(frozen, liveHandlers)
 
   return (
-    <RouterStateContext value={frozen ? capturedState : liveState}>
-      <RouterHandlersContext value={frozen ? capturedHandlers : liveHandlers}>
-        {children}
-      </RouterHandlersContext>
+    <RouterStateContext value={state}>
+      <RouterHandlersContext value={handlers}>{children}</RouterHandlersContext>
     </RouterStateContext>
   )
 }

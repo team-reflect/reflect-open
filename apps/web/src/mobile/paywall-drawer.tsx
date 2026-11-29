@@ -14,6 +14,7 @@ import appIcon from '@/assets/app-icon.png'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { mutationKeys, mutationScopeIds, queryKeys } from '@/lib/query-client.ts'
+import { useFrozen } from '@/lib/use-frozen.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { cn } from '@/lib/utils.ts'
 import { ClassicMemberDrawer } from '@/mobile/classic-member-drawer.tsx'
@@ -58,11 +59,9 @@ interface PaywallDrawerProps {
  * sheet and Escape do nothing, and a swipe scrolls the sheet back open.
  */
 export function PaywallDrawer({ gate, onDismiss }: PaywallDrawerProps): ReactElement {
+  const openMode: PaywallMode = gate === 'hidden' ? 'required' : gate
   // The last open mode, so the exit animation keeps its content.
-  const [mode, setMode] = useState<PaywallMode>(gate === 'skippable' ? 'skippable' : 'required')
-  if (gate !== 'hidden' && gate !== mode) {
-    setMode(gate)
-  }
+  const mode = useFrozen(gate === 'hidden', openMode)
   return (
     <Drawer
       open={gate !== 'hidden'}
