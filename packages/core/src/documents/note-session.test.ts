@@ -17,6 +17,7 @@ import { createNoteSession } from './note-session.ts'
 import type {
   ManagedNoteSession as NoteSession,
   NoteSessionCommit,
+  NoteSessionEditor,
   NoteSessionSnapshot,
   NoteSourceTransform,
 } from './note-session-types.ts'
@@ -168,11 +169,7 @@ function harness(options?: {
     snapshots.push(session.get())
   })
   let editorDocument = ''
-  const type = (markdown: string): void => {
-    editorDocument = markdown
-    session.editorChanged()
-  }
-  session.attachEditor({
+  const editor: NoteSessionEditor = {
     getMarkdown: () => {
       options?.onGetMarkdown?.()
       return editorDocument
@@ -184,7 +181,12 @@ function harness(options?: {
         type(options.normalize(markdown))
       }
     },
-  })
+  }
+  const type = (markdown: string): void => {
+    editorDocument = markdown
+    session.editorChanged(editor)
+  }
+  session.attachEditor(editor)
   return {
     type,
     snapshots,
@@ -288,17 +290,15 @@ describe('createNoteSession', () => {
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# ABC\n' }])
   })
 
-  it('ignores a change reported while no editor is attached', async () => {
-    const { session, writes, snapshots } = harness()
+  it('reads an edit from the editor that reports it, in place of the attached one', async () => {
+    const { session, writes, type } = harness()
     void session.revalidate()
     await settled()
-    const detach = session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
-    detach()
+    session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
 
-    session.editorChanged()
+    type('# Typed\n')
     await settled()
-    expect(snapshots.at(-1)?.dirty).toBe(false)
-    expect(writes).toEqual([])
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Typed\n' }])
   })
 
   it('discard detaches without writing — even with a pending edit (delete path)', async () => {

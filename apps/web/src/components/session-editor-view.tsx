@@ -159,7 +159,12 @@ export function SessionEditorView({
     },
     [session, path, dailyDate, registerHandle, autoFocus, autoFocusSelection, onAutoFocused],
   )
-  const onDocChange = useCallback(() => session.editorChanged(), [session])
+  const onDocChange = useCallback(() => {
+    const handle = editorRef.current
+    if (handle !== null) {
+      session.editorChanged(handle)
+    }
+  }, [session])
 
   const handleExitBoundary: ExitBoundaryHandler | undefined = useMemo(() => {
     if (!dailyDate || !onExitBoundary) {

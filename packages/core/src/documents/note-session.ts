@@ -361,12 +361,7 @@ class NoteSessionImpl implements ManagedNoteSession {
     } while (chain !== this.#saveChain)
   }
 
-  editorChanged(): void {
-    const editor = this.#editor
-    if (editor === null) {
-      // No editor to read the change from.
-      return
-    }
+  editorChanged(editor: NoteSessionEditor): void {
     if (this.#applyingContent) {
       // This change is our own `#applyToEditor` pushing disk content, not a user
       // edit. The editor's serialization may normalize (trailing newline, loose
@@ -376,6 +371,10 @@ class NoteSessionImpl implements ManagedNoteSession {
       // real edit.
       this.#buffer = editor.getMarkdown()
       return
+    }
+    if (editor !== this.#editor) {
+      // The session reads the editor that the user types in.
+      this.attachEditor(editor)
     }
     // The next read of the content pulls the Markdown and settles `#dirty`;
     // until then the note counts as dirty.
@@ -403,7 +402,8 @@ class NoteSessionImpl implements ManagedNoteSession {
   /**
    * Read the editor's Markdown into `#buffer` when the user edited it since
    * the last read, and settle `#dirty` against the disk. With `reconcile`,
-   * the editor first reports native input it has not reported yet.
+   * read the editor even when no edit is known, so it reports pending native
+   * input first.
    */
   #pullBuffer(reconcile: boolean): void {
     const editor = this.#editor

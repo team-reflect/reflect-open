@@ -37,14 +37,13 @@ import { createTestNoteFileService } from './graph.ts'
 import { createTestIndexLifecycleService } from './index-lifecycle.ts'
 
 /**
- * Reports `markdown` to `session` as an edit, through a new attached editor that holds it.
+ * Reports an edit to `session` from a new editor that holds `markdown`.
  */
 export function typeIntoSession(
-  session: Pick<NoteSession, 'attachEditor' | 'editorChanged'>,
+  session: Pick<NoteSession, 'editorChanged'>,
   markdown: string,
 ): void {
-  session.attachEditor({ getMarkdown: () => markdown, setMarkdown: noop })
-  session.editorChanged()
+  session.editorChanged({ getMarkdown: () => markdown, setMarkdown: noop })
 }
 
 export interface TestNoteSessionOptions {
@@ -146,8 +145,8 @@ class TestNoteSessionImpl implements TestNoteSession {
     this.#store.set({ ...this.#store.get(), path: to })
   }
 
-  editorChanged(): void {
-    this.#record('editorChanged')
+  editorChanged(editor: NoteSessionEditor): void {
+    this.#record('editorChanged', editor)
   }
 
   attachEditor(editor: NoteSessionEditor): Unlisten {

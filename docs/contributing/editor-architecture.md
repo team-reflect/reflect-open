@@ -51,11 +51,11 @@ and your test belongs there too.
 `session.editorSeed()` when the editor mounts, and showing
 different content goes through the imperative `NoteEditorHandle` (or a remount
 via `key`), never a prop change. The editor reports each edit through
-`onDocChange` with no payload; the session reads the Markdown from the attached
+`onDocChange` with no payload; the session reads the Markdown from the editor's
 handle (`getMarkdown`) when it saves or is asked for its content. The session
-pushes content back in through `setMarkdown` and recognizes the editor's
-synchronous re-entrant change event so a programmatic reload is never mistaken
-for a user edit.
+pushes content back in through `setMarkdown`, which reports no change; if an
+editor does report one during that call, the session reads it without marking
+the note dirty.
 
 ## The save loop
 

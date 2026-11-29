@@ -201,7 +201,7 @@ describe('useNoteSession', () => {
     const hook = await readyHook()
     const editor = fakeEditor()
     const getMarkdown = vi.fn(() => {
-      hook.result.current.session.editorChanged()
+      hook.result.current.session.editorChanged(editor)
       return '# Hello\n\n🧠 Business ideas\n'
     })
     editor.getMarkdown = getMarkdown
