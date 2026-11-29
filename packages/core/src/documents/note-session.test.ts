@@ -250,7 +250,7 @@ describe('createNoteSession', () => {
     expect(h.snapshots.at(-1)?.isPrivate).toBe(true)
   })
 
-  it('reconciles pending editor input before a flush snapshots the buffer', async () => {
+  it('a flush reads the editor once, with the input it reports during the read', async () => {
     const onGetMarkdown = vi.fn(() => h.type('# 🧠 Business ideas\n'))
     const h = harness({ onGetMarkdown })
     const { session, writes } = h
@@ -272,6 +272,36 @@ describe('createNoteSession', () => {
 
     await h.session.flush()
     expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# 🧠 Business ideas\n' }])
+  })
+
+  it('a source edit transforms native input that the editor reports only when it is read', async () => {
+    const onGetMarkdown = vi.fn().mockImplementationOnce(() => h.type('# Reported\n'))
+    const h = harness({ onGetMarkdown })
+    void h.session.revalidate()
+    await settled()
+
+    await h.session.commitSourceEdit((source) => `${source}more\n`)
+    expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Reported\nmore\n' }])
+  })
+
+  it('a second attach reads the unread edit of the first editor', async () => {
+    const { session, writes, type } = harness()
+    void session.revalidate()
+    await settled()
+
+    type('# Typed\n')
+    session.attachEditor({ getMarkdown: () => '# Other\n', setMarkdown: noop })
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Typed\n' }])
+  })
+
+  it('seeds a mounting editor with an edit that is not read yet', async () => {
+    const { session, type } = harness()
+    void session.revalidate()
+    await settled()
+
+    type('# Typed\n')
+    expect(session.editorSeed()).toBe('# Typed\n')
   })
 
   it('reads the editor Markdown once for a save, not once for each edit', async () => {

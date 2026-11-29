@@ -116,7 +116,8 @@ interface NoteEditorProps {
   /** Initial markdown, read only on first render (uncontrolled). */
   initialContent: string
   /**
-   * Called whenever the user edits the document. Read the Markdown with
+   * Called on each document change, except one made by
+   * {@link NoteEditorHandle.setMarkdown}. Read the Markdown with
    * {@link NoteEditorHandle.getMarkdown}.
    */
   onDocChange?: () => void
