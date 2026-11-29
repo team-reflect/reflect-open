@@ -168,6 +168,7 @@ export {
 export {
   type NavigateOptions,
   type NavigationService,
+  type NavigationEntry,
   type NavigationState,
   type ItemScrollPosition,
   type ScrollPosition,
