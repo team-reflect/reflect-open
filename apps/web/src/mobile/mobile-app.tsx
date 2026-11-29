@@ -3,6 +3,7 @@ import { MobileAudioMemoProvider } from '@/mobile/audio-memo-provider.tsx'
 import { AllSearchProvider } from '@/mobile/all-search.tsx'
 import { MobileDeepLinks } from '@/mobile/mobile-deep-links.tsx'
 import { AppErrorBoundary } from '@/components/app-error-boundary.tsx'
+import { LoadingScreen } from '@/components/loading-screen.tsx'
 import { EmbeddingsSync } from '@/components/embeddings-sync.tsx'
 import { MobileOnboardingScreen } from '@/mobile/onboarding-screen.tsx'
 import { PaywallDrawer } from '@/mobile/paywall-drawer.tsx'
@@ -167,13 +168,5 @@ function MobileSurface(): ReactElement {
 
   // No `NoChrome`: the shell's bars stay through the loading screen, so the
   // shell's first paint has its final safe area.
-  return <LoadingScreen />
-}
-
-function LoadingScreen(): ReactElement {
-  return (
-    <div className="flex h-dvh w-screen items-center justify-center px-safe text-sm text-text-muted">
-      Loading…
-    </div>
-  )
+  return <LoadingScreen className="h-dvh w-screen px-safe" />
 }

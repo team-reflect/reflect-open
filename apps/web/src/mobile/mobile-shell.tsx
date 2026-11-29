@@ -83,7 +83,7 @@ export function MobileShell(): ReactElement {
       >
         <div className="min-h-0 flex-1">
           {/* A stable boundary lets route transitions retain the current screen while lazy code loads. */}
-          <Suspense fallback={<LoadingScreen />}>
+          <Suspense fallback={<LoadingScreen className="h-full p-6" />}>
             <MobileStack
               allQuery={allQuery}
               onAllQueryChange={setAllQuery}

@@ -1,5 +1,6 @@
 import { GraphChooser } from '@/components/graph-chooser.tsx'
 import { GraphWorkspace } from '@/components/graph-workspace.tsx'
+import { LoadingScreen } from '@/components/loading-screen.tsx'
 import { useGraphError, useGraphInfo, useGraphStatus } from '@/providers/graph-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { useEffect, type ReactElement } from 'react'
@@ -42,9 +43,5 @@ export function App(): ReactElement {
   }
 
   // 'loading' | 'opening'
-  return (
-    <div className="flex h-screen w-screen items-center justify-center text-sm text-text-muted">
-      Loading…
-    </div>
-  )
+  return <LoadingScreen className="h-screen w-screen" />
 }

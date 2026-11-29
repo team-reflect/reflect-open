@@ -358,12 +358,12 @@ describe('DailyStream', () => {
     const view = await renderStream(<DailyStream target={{ kind: 'today' }} />)
 
     await vi.waitFor(() => {
-      expect(document.querySelectorAll('.reflect-note-loading').length).toBeGreaterThan(0)
+      expect(document.querySelectorAll('.reflect-loading').length).toBeGreaterThan(0)
     })
-    const placeholders = document.querySelectorAll('.reflect-note-loading')
+    const placeholders = document.querySelectorAll('.reflect-loading')
     expect(placeholders.length).toBeGreaterThan(0)
     for (const placeholder of placeholders) {
-      expect(placeholder.className).toContain('reflect-note-loading')
+      expect(placeholder.className).toContain('reflect-loading')
       expect(placeholder.className).toMatch(/min-h-/)
     }
     await view.unmount()

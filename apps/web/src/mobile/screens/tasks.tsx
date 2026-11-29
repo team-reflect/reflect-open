@@ -208,7 +208,10 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
         // Loading only gates what would otherwise be a false empty state: with
         // archived flipping on, the open groups keep showing while the
         // completed history loads (desktop likewise gates only the message).
-        <div className="flex flex-1 items-center justify-center px-safe" aria-label="Loading tasks">
+        <div
+          className="reflect-loading flex flex-1 items-center justify-center px-safe"
+          aria-label="Loading tasks"
+        >
           <Spinner className="size-5 text-text-muted" />
         </div>
       ) : groups.length === 0 ? (

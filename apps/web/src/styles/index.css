@@ -543,18 +543,17 @@ html:root {
   mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
 }
 
-/* NotePane's loading placeholder: hold the editor's reserved space silently,
-   revealing the hint text only when a load is genuinely slow. Local note
-   reads resolve in milliseconds, and "Loading note…" flashing on every
-   daily-stream row reads as flicker while the stream anchors. Opacity only,
-   so the placeholder must keep its layout size either way. */
-.reflect-note-loading {
+/* Loading placeholders hold their space silently, fading in only when a wait
+   is genuinely slow. Most loads resolve in milliseconds, and a loading hint
+   flashing on every launch or daily-stream row reads as flicker. Opacity
+   only, so a placeholder keeps its layout size either way. */
+.reflect-loading {
   opacity: 0;
-  animation: reflect-note-loading-reveal var(--duration-slow, 300ms) var(--ease-standard, ease)
-    400ms forwards;
+  animation: reflect-loading-reveal var(--duration-slow, 300ms) var(--ease-standard, ease) 400ms
+    forwards;
 }
 
-@keyframes reflect-note-loading-reveal {
+@keyframes reflect-loading-reveal {
   to {
     opacity: 1;
   }
