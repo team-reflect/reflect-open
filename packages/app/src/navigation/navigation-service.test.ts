@@ -566,7 +566,6 @@ describe('NavigationService', () => {
         arrivalReanchor: false,
         canBack: false,
         canForward: false,
-        backRoute: null,
         back: null,
         section: 'tasks',
       })

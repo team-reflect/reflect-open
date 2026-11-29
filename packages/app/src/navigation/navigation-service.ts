@@ -113,13 +113,9 @@ export interface NavigationEntry {
 export interface NavigationState extends NavigationEntry {
   readonly canForward: boolean
   /**
-   * The route `back()` would land on — the entry just below the current one —
-   * or `null` at the bottom of the stack. The mobile stack renders it beneath
-   * a pushed note so the back-swipe gesture reveals a live screen.
-   */
-  readonly backRoute: Route | null
-  /**
    * The entry `back()` would land on, or `null` at the bottom of the stack.
+   * The mobile stack renders it beneath a pushed note so the back-swipe
+   * gesture reveals a live screen.
    */
   readonly back: NavigationEntry | null
 }
@@ -511,7 +507,6 @@ class NavigationServiceImpl implements NavigationService {
     return {
       ...this.#snapshotEntry(this.#index),
       canForward: this.#index < this.#stack.length - 1,
-      backRoute: back?.route ?? null,
       back,
     }
   }
