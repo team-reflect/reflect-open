@@ -1384,6 +1384,17 @@ fn unchanged_chunks_keep_vectors_but_refresh_positions() {
 }
 
 #[test]
+fn reapplying_an_unchanged_chunk_set_changes_no_row() {
+    let conn = migrated();
+    index_note(&conn, "notes/a.md");
+    apply_chunks(&conn, "notes/a.md", &[chunk("h1", Some(vector(0.5)))]).unwrap();
+    let before = conn.total_changes();
+    apply_chunks(&conn, "notes/a.md", &[chunk("h1", None)]).unwrap();
+    assert_eq!(conn.total_changes(), before);
+    assert_eq!(vector_count(&conn), 1);
+}
+
+#[test]
 fn an_unchanged_chunk_without_a_stored_row_is_a_loud_error() {
     let conn = migrated();
     index_note(&conn, "notes/a.md");
