@@ -177,10 +177,7 @@ export {
   popScreenStackByGesture,
   settleScreenStack,
   startScreenStack,
-  type ScreenStack,
-  type StackLayer,
   type StackLayerRole,
-  type StackScreen,
   type StackTransition,
 } from './navigation/screen-stack.ts'
 export {
