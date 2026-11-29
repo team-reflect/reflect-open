@@ -1,5 +1,5 @@
 import { act } from '@/test-utils/act.ts'
-import { useLayoutEffect, type ReactElement } from 'react'
+import { Activity, useLayoutEffect, type ReactElement } from 'react'
 import { cleanup } from 'vitest-browser-react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ScreenProvider, useScreenEntry } from '@/routing/router.tsx'
@@ -22,6 +22,10 @@ interface ArrivalProps {
    */
   arrivalReanchor?: boolean
   date: string
+  /**
+   * Defaults to false: the surface is the shown tab.
+   */
+  hidden?: boolean
 }
 
 interface HarnessProps {
@@ -31,11 +35,13 @@ interface HarnessProps {
 
 function Harness({ props, onArrivals }: HarnessProps): ReactElement {
   const entry = useScreenEntry()
-  const { date, arrivalReanchor = true, ...arrival } = props
+  const { date, arrivalReanchor = true, hidden = false, ...arrival } = props
   return (
-    <ScreenProvider entry={{ ...entry, ...arrival, arrivalReanchor }} focused>
-      <Probe date={date} onArrivals={onArrivals} />
-    </ScreenProvider>
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      <ScreenProvider entry={{ ...entry, ...arrival, arrivalReanchor }} focused={!hidden}>
+        <Probe date={date} onArrivals={onArrivals} />
+      </ScreenProvider>
+    </Activity>
   )
 }
 
@@ -186,6 +192,64 @@ describe('useDailyArrivals', () => {
       arrivalReanchor: false,
       date: '2026-07-06',
     })
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
+
+  it('a focus arrival that shows the hidden surface again re-anchors and focuses', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+      hidden: true,
+    })
+    await hook.rerender({
+      arrivalSeq: 3,
+      arrivalFocusEditor: true,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.resetSeq).toBe(1)
+    expect(hook.result.current.focusDate).toBe('2026-07-06')
+  })
+
+  it('a history move to the entry of another day clears a pending focus request', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 2,
+      arrivalFocusEditor: true,
+      date: '2026-07-07',
+    })
+    expect(hook.result.current.focusDate).toBe('2026-07-07')
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      arrivalReanchor: false,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.focusDate).toBeNull()
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
+
+  it('the first arrival after the shown day rolled over focuses without re-anchoring', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-07',
+    })
+    await hook.rerender({
+      arrivalSeq: 2,
+      arrivalFocusEditor: true,
+      date: '2026-07-07',
+    })
+    expect(hook.result.current.focusDate).toBe('2026-07-07')
     expect(hook.result.current.resetSeq).toBe(0)
   })
 })
