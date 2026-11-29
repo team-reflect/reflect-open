@@ -11,6 +11,7 @@ import {
   useNoteSearchQuery,
   useNoteSearchReport,
 } from '@/providers/note-find-provider.tsx'
+import { act } from '@/test-utils/act.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { useEffect, type ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -160,5 +161,20 @@ describe('NoteFindBar', () => {
     await expect.element(findBar).toBeInTheDocument()
     await expect.element(queryInput).toHaveValue('alpha')
     expect(handle.findNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays closed after leaving the note and coming back through history', async () => {
+    registerHandle()
+    const { appServices } = await renderFindBar()
+
+    await page.getByRole('button', { name: 'Open find' }).click()
+    await expect.element(findBar).toBeInTheDocument()
+
+    await act(() => appServices.navigation.navigate({ kind: 'note', path: 'notes/other.md' }))
+    await expect.element(findBar).not.toBeInTheDocument()
+
+    await act(() => appServices.navigation.back())
+    expect(appServices.navigation.get().route).toEqual({ kind: 'note', path: NOTE_PATH })
+    await expect.element(findBar).not.toBeInTheDocument()
   })
 })
