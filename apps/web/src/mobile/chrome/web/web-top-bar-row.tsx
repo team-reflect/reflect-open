@@ -6,41 +6,43 @@ import { cn } from '@/lib/utils.ts'
 import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
 import type { TopBarRowProps } from '@/mobile/chrome/chrome-renderer.ts'
 import type { ChromeButton, ChromeSearch, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
-import { ChromeMenuDrawer } from '@/mobile/chrome/web/chrome-menu-drawer.tsx'
+import { ChromeMenu } from '@/mobile/chrome/web/chrome-menu.tsx'
 import { WEB_ICONS } from '@/mobile/chrome/web/web-icons.ts'
+import { WEB_GLASS, WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
+import { useMobileForm } from '@/mobile/mobile-form.ts'
 import { MonthPicker } from '@/mobile/month-picker.tsx'
 import { MonthTitle } from '@/mobile/month-title.tsx'
 import { SearchInput } from '@/mobile/search-input.tsx'
-import { MobileTopBarIconButton } from '@/mobile/top-bar.tsx'
 
 interface TopBarCornerProps extends TopBarRowProps {
   edge: 'leading' | 'trailing'
 }
 
 /**
- * The main row of a top bar as web elements: the corners around the search
- * field or the title.
+ * The main row of a top bar as web elements: the corners around a search
+ * field that fills the row, or around a centered title, as in the iOS
+ * shell's navigation bar.
  */
-export function WebTopBarRow({ align, chrome }: TopBarRowProps): ReactElement {
+export function WebTopBarRow({ chrome }: TopBarRowProps): ReactElement {
   const middle = <WebTopBarMiddle chrome={chrome} />
-  if (align === 'center') {
+  if (chrome.search === undefined) {
     return (
       <div className="flex h-12 items-center gap-2 px-1">
         <div className="flex flex-1 basis-0 items-center justify-start gap-1">
-          <WebTopBarCorner edge="leading" align={align} chrome={chrome} />
+          <WebTopBarCorner edge="leading" chrome={chrome} />
         </div>
         <div className="min-w-0 text-center">{middle}</div>
         <div className="flex flex-1 basis-0 items-center justify-end gap-1">
-          <WebTopBarCorner edge="trailing" align={align} chrome={chrome} />
+          <WebTopBarCorner edge="trailing" chrome={chrome} />
         </div>
       </div>
     )
   }
   return (
     <div className="flex h-12 items-center gap-1 px-4">
-      <WebTopBarCorner edge="leading" align={align} chrome={chrome} />
+      <WebTopBarCorner edge="leading" chrome={chrome} />
       <div className="flex min-w-0 flex-1 items-center gap-1">{middle}</div>
-      <WebTopBarCorner edge="trailing" align={align} chrome={chrome} />
+      <WebTopBarCorner edge="trailing" chrome={chrome} />
     </div>
   )
 }
@@ -88,28 +90,32 @@ function WebSearchField({ search }: { search: ChromeSearch }): ReactElement {
     [],
   )
   return (
-    <SearchInput
-      ref={inputRef}
-      placeholder={search.placeholder}
-      aria-label={search.label}
-      value={search.value}
-      onValueChange={search.onChange}
-    />
+    <div className={cn('min-w-0 flex-1', WEB_STAND_IN, WEB_GLASS)}>
+      <SearchInput
+        ref={inputRef}
+        placeholder={search.placeholder}
+        aria-label={search.label}
+        value={search.value}
+        onValueChange={search.onChange}
+      />
+    </div>
   )
 }
 
 /**
- * One corner of a top bar as web buttons. In a `start` bar the outer
- * buttons reach into the row's padding, so their icons line up with the
- * screen's content.
+ * One corner of a top bar as web buttons. The rail holds the leading
+ * buttons, as the iOS shell's rail column does. Next to a search field, the
+ * button at the row's edge reaches into the row's padding, so its icon lines
+ * up with the screen's content.
  */
-function WebTopBarCorner({ edge, align, chrome }: TopBarCornerProps): ReactElement | null {
+function WebTopBarCorner({ edge, chrome }: TopBarCornerProps): ReactElement | null {
+  const rail = useMobileForm() === 'rail'
   const back = edge === 'leading' ? chrome.back : undefined
-  const buttons = (edge === 'leading' ? chrome.leading : chrome.trailing) ?? []
+  const buttons = (edge === 'leading' ? (rail ? undefined : chrome.leading) : chrome.trailing) ?? []
   if (back === undefined && buttons.length === 0) {
     return null
   }
-  const outer = align === 'start' ? edge : undefined
+  const outer = chrome.search === undefined ? undefined : edge
   return (
     <>
       {back === undefined ? null : (
@@ -117,16 +123,41 @@ function WebTopBarCorner({ edge, align, chrome }: TopBarCornerProps): ReactEleme
           <ChevronLeft aria-hidden />
         </MobileTopBarIconButton>
       )}
+      <WebTopBarButtons
+        buttons={buttons}
+        chrome={chrome}
+        menuAlign={edge === 'leading' ? 'start' : 'end'}
+        outer={back === undefined ? outer : undefined}
+      />
+    </>
+  )
+}
+
+/**
+ * The corner buttons of `chrome`. `outer` marks the button at that edge of
+ * the row.
+ */
+export function WebTopBarButtons({
+  buttons,
+  chrome,
+  menuAlign,
+  outer,
+}: {
+  buttons: ChromeButton[]
+  chrome: ScreenChrome
+  menuAlign: 'start' | 'end'
+  outer: 'leading' | 'trailing' | undefined
+}): ReactElement {
+  return (
+    <>
       {buttons.map((button, index) => (
         <CornerButton
           key={button.id}
           button={button}
           chrome={chrome}
+          menuAlign={menuAlign}
           edge={
-            (edge === 'leading' && back === undefined && index === 0) ||
-            (edge === 'trailing' && index === buttons.length - 1)
-              ? outer
-              : undefined
+            (outer === 'leading' ? index === 0 : index === buttons.length - 1) ? outer : undefined
           }
         />
       ))}
@@ -137,10 +168,12 @@ function WebTopBarCorner({ edge, align, chrome }: TopBarCornerProps): ReactEleme
 function CornerButton({
   button,
   chrome,
+  menuAlign,
   edge,
 }: {
   button: ChromeButton
   chrome: ScreenChrome
+  menuAlign: 'start' | 'end'
   edge: 'leading' | 'trailing' | undefined
 }): ReactElement {
   const toasts = useToastController()
@@ -155,9 +188,11 @@ function CornerButton({
   }
   if (button.menu !== undefined) {
     return (
-      <ChromeMenuDrawer
-        button={{ ...button, menu: button.menu }}
+      <ChromeMenu
+        title={button.title}
+        items={button.menu}
         chrome={chrome}
+        align={menuAlign}
         trigger={renderButtonFace(button, edge, hiddenProps)}
       />
     )
@@ -179,7 +214,12 @@ function renderButtonFace(
 ): ReactElement {
   if (button.icon === undefined) {
     return (
-      <Button variant="ghost" size="sm" {...props}>
+      <Button
+        variant="ghost"
+        size="sm"
+        {...props}
+        className={cn(WEB_STAND_IN, WEB_GLASS, props.className)}
+      >
         {button.title}
       </Button>
     )
@@ -189,5 +229,31 @@ function renderButtonFace(
     <MobileTopBarIconButton edge={edge} aria-label={button.title} {...props}>
       <Icon aria-hidden />
     </MobileTopBarIconButton>
+  )
+}
+
+/**
+ * An icon button of a top bar. `edge` pulls the button at the row's edge
+ * into the row's padding.
+ */
+function MobileTopBarIconButton({
+  edge,
+  className,
+  ...props
+}: ComponentProps<typeof Button> & { edge: 'leading' | 'trailing' | undefined }): ReactElement {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn(
+        'size-10 shrink-0',
+        WEB_STAND_IN,
+        WEB_GLASS,
+        edge === 'leading' && '-ml-3',
+        edge === 'trailing' && '-mr-3',
+        className,
+      )}
+      {...props}
+    />
   )
 }

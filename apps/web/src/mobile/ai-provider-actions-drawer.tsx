@@ -25,10 +25,10 @@ interface AiProviderActionsDrawerProps {
 }
 
 /**
- * The per-provider management sheet (the `ChromeMenuDrawer` pattern):
- * tapping a configured provider row in Settings offers make-default and
- * remove. Removing deletes the keychain entry first, exactly like desktop —
- * both actions come from `useAiProviders`, this is only the touch shell.
+ * The per-provider management sheet: tapping a configured provider row in
+ * Settings offers make-default and remove. Removing deletes the keychain
+ * entry first, exactly like desktop — both actions come from
+ * `useAiProviders`, this is only the touch shell.
  */
 export function AiProviderActionsDrawer({
   provider,

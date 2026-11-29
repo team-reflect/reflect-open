@@ -132,24 +132,24 @@ async function openActions(): Promise<void> {
 }
 
 /**
- * The note actions through the web menu drawer of the top bar: privacy
+ * The note actions through the web menu of the top bar: privacy
  * parity against mocked index state and canonical toggle helpers, so
  * close/reopen and failure rollback are exercised directly. The graph comes
  * from a mutable store so the no-graph failure path can be exercised too.
  */
 describe('useNoteActions', () => {
-  it('offers Lock Note for a public note, toggles canonically, and closes the drawer', async () => {
+  it('offers Lock Note for a public note, toggles canonically, and closes the menu', async () => {
     const { view } = await mount()
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Lock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Lock Note' })).toBeInTheDocument()
 
-    await view.getByRole('button', { name: 'Lock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Lock Note' }).click()
 
     await vi.waitFor(() => {
       expect(commitNoteFrontmatter).toHaveBeenCalledWith('notes/meeting.md', { private: true }, 7)
     })
-    await expect.element(view.getByRole('button', { name: 'Lock Note' })).not.toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Lock Note' })).not.toBeInTheDocument()
   })
 
   it('offers Unlock Note for a private daily note and toggles canonically', async () => {
@@ -158,9 +158,9 @@ describe('useNoteActions', () => {
     const { view } = await mount('daily/2026-06-10.md')
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Unlock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Unlock Note' })).toBeInTheDocument()
 
-    await view.getByRole('button', { name: 'Unlock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Unlock Note' }).click()
 
     await vi.waitFor(() => {
       expect(commitNoteFrontmatter).toHaveBeenCalledWith(
@@ -175,18 +175,18 @@ describe('useNoteActions', () => {
     const { view } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Lock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Lock Note' }).click()
     await vi.waitFor(() => expect(commitNoteFrontmatter).toHaveBeenCalledTimes(1))
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Unlock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Unlock Note' })).toBeInTheDocument()
 
     noteSource.value = '---\nprivate: true\n---\n# A\n'
-    await view.getByRole('button', { name: 'Unlock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Unlock Note' }).click()
     await vi.waitFor(() => expect(commitNoteFrontmatter).toHaveBeenCalledTimes(2))
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Lock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Lock Note' })).toBeInTheDocument()
   })
 
   it('shows shared privacy on reopening while a menu write is still pending', async () => {
@@ -194,9 +194,9 @@ describe('useNoteActions', () => {
     commitNoteFrontmatter.mockReturnValueOnce(write.promise)
     const { view } = await mount()
     await openActions()
-    await view.getByRole('button', { name: 'Lock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Lock Note' }).click()
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Unlock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Unlock Note' })).toBeInTheDocument()
     write.resolve()
     await write.promise
   })
@@ -206,7 +206,7 @@ describe('useNoteActions', () => {
     const { view } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Lock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Lock Note' }).click()
 
     await vi.waitFor(() => {
       expect(core.progress.findByLabel('Updating privacy')).toMatchObject({
@@ -214,10 +214,10 @@ describe('useNoteActions', () => {
         message: 'disk on fire',
       })
     })
-    await expect.element(view.getByRole('button', { name: 'Lock Note' })).not.toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Lock Note' })).not.toBeInTheDocument()
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Lock Note' })).toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Lock Note' })).toBeInTheDocument()
   })
 
   it('disables the privacy action until the note row query settles', async () => {
@@ -226,7 +226,9 @@ describe('useNoteActions', () => {
     const { view } = await mount()
 
     await openActions()
-    await expect.element(view.getByRole('button', { name: 'Loading Privacy…' })).toBeDisabled()
+    await expect
+      .element(view.getByRole('menuitem', { name: 'Loading Privacy…' }))
+      .toHaveAttribute('aria-disabled', 'true')
     expect(commitNoteFrontmatter).not.toHaveBeenCalled()
   })
 
@@ -235,7 +237,7 @@ describe('useNoteActions', () => {
     const { view } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Lock Note' }).click()
+    await view.getByRole('menuitem', { name: 'Lock Note' }).click()
 
     await vi.waitFor(() => {
       expect(commitNoteFrontmatter).toHaveBeenCalledWith('notes/meeting.md', { private: true }, 7)
@@ -247,7 +249,7 @@ describe('useNoteActions', () => {
     commitNoteFrontmatter.mockReturnValueOnce(write.promise)
     const { view } = await mount()
     await openActions()
-    await view.getByRole('button', { name: 'Pin', exact: true }).click()
+    await view.getByRole('menuitem', { name: 'Pin', exact: true }).click()
     await vi.waitFor(() => {
       expect(view.core.noteRows.get().get('notes/meeting.md')).toMatchObject({
         isPinned: true,
@@ -255,40 +257,40 @@ describe('useNoteActions', () => {
     })
     await openActions()
     await expect
-      .element(view.getByRole('button', { name: 'Unpin', exact: true }))
+      .element(view.getByRole('menuitem', { name: 'Unpin', exact: true }))
       .toBeInTheDocument()
     write.resolve()
     await write.promise
   })
 
-  it('keeps the pin action intact and closes the drawer', async () => {
+  it('keeps the pin action intact and closes the menu', async () => {
     const { view } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Pin' }).click()
+    await view.getByRole('menuitem', { name: 'Pin' }).click()
 
     await vi.waitFor(() => {
       expect(commitNoteFrontmatter).toHaveBeenCalledWith('notes/meeting.md', { pinned: 1024 }, 7)
     })
-    await expect.element(view.getByRole('button', { name: 'Pin' })).not.toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Pin' })).not.toBeInTheDocument()
   })
 
-  it('keeps the share action intact and closes the drawer', async () => {
+  it('keeps the share action intact and closes the menu', async () => {
     const { view } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Share' }).click()
+    await view.getByRole('menuitem', { name: 'Share' }).click()
 
     await vi.waitFor(() => expect(shareMock).toHaveBeenCalledWith(SHARED))
     expect(noteContent).toHaveBeenCalledWith('notes/meeting.md')
-    await expect.element(view.getByRole('button', { name: 'Share' })).not.toBeInTheDocument()
+    await expect.element(view.getByRole('menuitem', { name: 'Share' })).not.toBeInTheDocument()
   })
 
   it('deletes after confirmation and notifies the screen', async () => {
     const { view, onDeleted } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Delete' }).click()
+    await view.getByRole('menuitem', { name: 'Delete' }).click()
 
     const dialog = page.getByRole('dialog')
     await expect.element(dialog).toHaveAttribute('data-slot', 'drawer-content')
@@ -322,7 +324,7 @@ describe('useNoteActions', () => {
     const { view, onDeleted } = await mount()
 
     await openActions()
-    await view.getByRole('button', { name: 'Delete' }).click()
+    await view.getByRole('menuitem', { name: 'Delete' }).click()
 
     const dialog = page.getByRole('dialog')
     // The real trash reports the missing graph.

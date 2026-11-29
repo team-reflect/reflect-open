@@ -1,32 +1,197 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactElement } from 'react'
+import { useLayoutEffect, type CSSProperties, type ReactElement } from 'react'
 import { noop, returnNull } from '@ocavue/utils'
-import type { ChromeRenderer, ShellBarsProps } from '@/mobile/chrome/chrome-renderer.ts'
+import { deriveStore, WritableStore, type Unlisten } from '@reflect/core'
+import { useStore } from '@/lib/use-store.ts'
+import { cn } from '@/lib/utils.ts'
+import {
+  useChromeRenderer,
+  type ChromeRenderer,
+  type ShellBarsProps,
+} from '@/mobile/chrome/chrome-renderer.ts'
+import type { ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
+import { selectWebChromeVisibility } from '@/mobile/chrome/web/web-chrome-visibility.ts'
 import { PlusSlot, WebPlus } from '@/mobile/chrome/web/web-plus.tsx'
-import { WebTopBarRow } from '@/mobile/chrome/web/web-top-bar-row.tsx'
+import { WEB_GLASS, WEB_STAND_IN } from '@/mobile/chrome/web/web-stand-in.ts'
+import { TabCapsule } from '@/mobile/chrome/web/web-tab-capsule.tsx'
+import { WebTopBarButtons, WebTopBarRow } from '@/mobile/chrome/web/web-top-bar-row.tsx'
 import { MobileFormattingToolbar } from '@/mobile/formatting-toolbar.tsx'
 import type { MobileForm } from '@/mobile/mobile-form.ts'
-import { TabCapsule } from '@/mobile/mobile-tab-bar.tsx'
+import { useRouterState } from '@/routing/router.tsx'
 
 /**
- * The shell's bottom chrome in each form. While the keyboard is up the
- * formatting toolbar takes the bottom of the shell root, which ends at the
- * keyboard's top. The rail and the pad's top capsule stay on screen with the
- * keyboard.
+ * The height of the `bar` row above the bottom safe area.
+ */
+const BAR_ROW_HEIGHT = 80
+
+/**
+ * The side and size by which the tab bar of each form grows the safe area,
+ * as the iOS shell adds its native bars to it (`data-web-chrome` and
+ * `--web-chrome-inset-*`, `styles/index.css`).
+ */
+const CHROME_INSET: Record<MobileForm, readonly ['top' | 'right' | 'bottom', number]> = {
+  bar: ['bottom', BAR_ROW_HEIGHT],
+  rail: ['right', 64],
+  pad: ['top', 80],
+}
+
+/**
+ * The chrome the web page draws itself, in place of the iOS shell's native
+ * bars. It hides its bars by the shell's rules and floats them over the
+ * content, which clears them through the safe area.
+ */
+class WebChromeRenderer implements ChromeRenderer {
+  readonly TopBarRow = WebTopBarRow
+  readonly drawsTopBarRow = true
+  readonly ShellBars = WebShellBars
+  readonly Plus = WebPlus
+  readonly NoChrome = returnNull
+  readonly reportStackMotion = noop
+  readonly #modalCount = new WritableStore(0)
+  readonly #fullscreenCount = new WritableStore(0)
+  /**
+   * Whether a web drawer is open.
+   */
+  readonly modal = deriveStore(this.#modalCount, (count) => count > 0)
+  /**
+   * Whether a surface covers the whole screen.
+   */
+  readonly fullscreen = deriveStore(this.#fullscreenCount, (count) => count > 0)
+  /**
+   * The chrome of every registered screen, keyed by the history entry the
+   * screen shows.
+   */
+  readonly screens = new WritableStore<ReadonlyMap<number, { readonly current: ScreenChrome }>>(
+    new Map(),
+  )
+
+  // The bars float, so the page clears them through the safe area.
+  shellStyle(): CSSProperties {
+    return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' } as CSSProperties
+  }
+
+  registerScreen(entryId: number, chrome: { readonly current: ScreenChrome }): Unlisten {
+    this.#updateScreens((screens) => {
+      screens.set(entryId, chrome)
+    })
+    return () => {
+      if (this.screens.get().get(entryId) !== chrome) {
+        return
+      }
+      this.#updateScreens((screens) => {
+        screens.delete(entryId)
+      })
+    }
+  }
+
+  openModal(): Unlisten {
+    this.#modalCount.set(this.#modalCount.get() + 1)
+    return () => {
+      this.#modalCount.set(this.#modalCount.get() - 1)
+    }
+  }
+
+  openFullscreen(): Unlisten {
+    this.#fullscreenCount.set(this.#fullscreenCount.get() + 1)
+    return () => {
+      this.#fullscreenCount.set(this.#fullscreenCount.get() - 1)
+    }
+  }
+
+  #updateScreens(update: (screens: Map<number, { readonly current: ScreenChrome }>) => void): void {
+    const next = new Map(this.screens.get())
+    update(next)
+    this.screens.set(next)
+  }
+}
+
+/**
+ * The renderer for a page that draws its own chrome.
+ */
+export function createWebChromeRenderer(): ChromeRenderer {
+  return new WebChromeRenderer()
+}
+
+function useWebChromeRenderer(): WebChromeRenderer {
+  const renderer = useChromeRenderer()
+  if (!(renderer instanceof WebChromeRenderer)) {
+    throw new TypeError('The web chrome renders only under its own renderer')
+  }
+  return renderer
+}
+
+/**
+ * The shell's bars in each form, and the safe area that clears them. While
+ * the keyboard is up the formatting toolbar takes the bottom of the shell
+ * root, which ends at the keyboard's top. The bars read the device's safe
+ * area (`safe`); the page reads the one that clears them.
  */
 function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProps): ReactElement {
-  const toolbar = keyboardVisible ? <MobileFormattingToolbar /> : null
+  const renderer = useWebChromeRenderer()
+  const { entryId } = useRouterState()
+  const screen = useStore(renderer.screens).get(entryId)?.current
+  const { tabBar, plus } = selectWebChromeVisibility({
+    form,
+    modal: useStore(renderer.modal),
+    fullscreen: useStore(renderer.fullscreen),
+    hidesTabBar: screen?.hidesTabBar ?? false,
+    keyboardVisible,
+  })
+
+  useLayoutEffect(() => {
+    if (!tabBar) {
+      return
+    }
+    const root = document.documentElement
+    const [side, px] = CHROME_INSET[form]
+    const name = `--web-chrome-inset-${side}`
+    root.dataset.webChrome = ''
+    root.style.setProperty(name, `${px}px`)
+    return () => {
+      delete root.dataset.webChrome
+      root.style.removeProperty(name)
+    }
+  }, [form, tabBar])
+
+  const toolbar = keyboardVisible ? (
+    <div className={cn('shrink-0', WEB_STAND_IN, WEB_GLASS)}>
+      <MobileFormattingToolbar />
+    </div>
+  ) : null
   switch (form) {
     case 'bar':
-      return toolbar ?? <BarRow tab={tab} onSelectTab={onSelectTab} />
+      return (
+        toolbar ?? (
+          <div
+            className="safe pointer-events-none fixed inset-x-0 bottom-0 z-30 box-content flex items-center pb-safe px-safe-offset-3 *:pointer-events-auto"
+            style={{ height: BAR_ROW_HEIGHT }}
+          >
+            {tabBar ? (
+              <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
+            ) : null}
+            <PlusSlot hidden={!plus} className="ml-auto" />
+          </div>
+        )
+      )
     case 'rail':
       return (
         <>
+          {/* The iOS rail column holds the leading buttons of the screen. */}
+          {screen?.leading === undefined ? null : (
+            <div className="safe fixed top-safe-offset-2 right-safe-offset-2 z-30 flex flex-col items-center gap-1">
+              <WebTopBarButtons
+                buttons={screen.leading}
+                chrome={screen}
+                menuAlign="end"
+                outer={undefined}
+              />
+            </div>
+          )}
           <aside
             // Above the keyboard while it is up, so the tabs stay reachable.
-            className="fixed right-safe-offset-2 bottom-above-keyboard-offset-2 z-30 flex flex-col items-center gap-3"
+            className="safe fixed right-safe-offset-2 bottom-above-keyboard-offset-2 z-30 flex flex-col items-center gap-3"
           >
-            <PlusSlot />
-            <TabCapsule tab={tab} onSelect={onSelectTab} orientation="vertical" />
+            <PlusSlot hidden={!plus} />
+            {tabBar ? <TabCapsule tab={tab} onSelect={onSelectTab} orientation="vertical" /> : null}
           </aside>
           {toolbar}
         </>
@@ -34,89 +199,17 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
     case 'pad':
       return (
         <>
-          <div className="pointer-events-none fixed inset-x-0 top-safe-offset-2 z-30 flex justify-center *:pointer-events-auto">
-            <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
-          </div>
-          <PlusSlot className="fixed right-safe-offset-6 bottom-safe-offset-6 z-30" />
+          {tabBar ? (
+            <div className="safe pointer-events-none fixed inset-x-0 top-safe-offset-2 z-30 flex justify-center *:pointer-events-auto">
+              <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
+            </div>
+          ) : null}
+          <PlusSlot
+            hidden={!plus}
+            className="safe fixed right-safe-offset-6 bottom-safe-offset-6 z-30"
+          />
           {toolbar}
         </>
       )
   }
-}
-
-/**
- * The iPhone bar: the capsule at the leading edge of a row at the bottom of
- * the shell, with the page's `+` at the trailing edge. The row publishes its height as `--mobile-tab-bar-height` on the
- * document root, so viewport-anchored elements (the sync status pill) sit
- * above it. The variable clears on unmount, leaving consumers their fallback.
- */
-function BarRow({ tab, onSelectTab }: Pick<ShellBarsProps, 'tab' | 'onSelectTab'>): ReactElement {
-  const rowRef = useRef<HTMLDivElement | null>(null)
-
-  useLayoutEffect(() => {
-    const row = rowRef.current
-    const root = document.documentElement
-    if (row === null) {
-      return
-    }
-    const publish = (): void => {
-      root.style.setProperty('--mobile-tab-bar-height', `${row.offsetHeight}px`)
-    }
-    publish()
-    // Content-sized: the height moves with rotation (safe-area padding).
-    const observer = new ResizeObserver(publish)
-    observer.observe(row)
-    return () => {
-      observer.disconnect()
-      root.style.removeProperty('--mobile-tab-bar-height')
-    }
-  }, [])
-
-  return (
-    <div
-      ref={rowRef}
-      className="flex shrink-0 items-center justify-between pt-2 pb-safe-offset-2 px-safe-offset-3"
-    >
-      <TabCapsule tab={tab} onSelect={onSelectTab} orientation="horizontal" />
-      <PlusSlot />
-    </div>
-  )
-}
-
-/**
- * The bar row is in the shell's flow. The rail and the top capsule float, so
- * the shell pads for them and the page clears the bottom safe area itself.
- */
-function webShellStyle(form: MobileForm): CSSProperties {
-  switch (form) {
-    case 'bar':
-      // The row pads the bottom safe area itself.
-      return { '--chrome-safe-bottom': '0px' } as CSSProperties
-    case 'rail':
-      return {
-        '--chrome-safe-bottom': 'var(--twsa-inset-bottom)',
-        paddingRight: 'calc(var(--spacing) * 16)',
-      } as CSSProperties
-    case 'pad':
-      return {
-        '--chrome-safe-bottom': 'var(--twsa-inset-bottom)',
-        paddingTop: 'calc(var(--spacing) * 20)',
-      } as CSSProperties
-  }
-}
-
-/**
- * The chrome the web page draws itself.
- */
-export const WEB_CHROME_RENDERER: ChromeRenderer = {
-  TopBarRow: WebTopBarRow,
-  drawsTopBarRow: true,
-  ShellBars: WebShellBars,
-  Plus: WebPlus,
-  NoChrome: returnNull,
-  shellStyle: webShellStyle,
-  registerScreen: () => noop,
-  openModal: () => noop,
-  openFullscreen: () => noop,
-  reportStackMotion: noop,
 }

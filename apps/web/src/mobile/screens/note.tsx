@@ -79,7 +79,6 @@ function MobileNoteHeader({
   const actions = useNoteActions(path, close)
   return (
     <ChromeTopBar
-      align="center"
       back={close}
       trailing={[
         { id: 'note-actions', title: 'Note actions', icon: 'ellipsis', menu: actions.items },

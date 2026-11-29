@@ -15,7 +15,10 @@ export type MobileForm = 'bar' | 'rail' | 'pad'
  */
 export type MobileFormOverride = MobileForm | 'auto'
 
-const PAD_QUERY = '(min-width: 768px)'
+/**
+ * The narrowest full-screen iPad, which the iOS shell lays out as `pad`.
+ */
+const PAD_QUERY = '(min-width: 744px)'
 
 /**
  * Reads `?mobile-form=bar|rail|pad`. A web page cannot tell an iPhone Duo
@@ -51,7 +54,7 @@ function readPad(): boolean {
 
 /**
  * The form of the shell's bottom chrome: the pinned one, else `pad` in a
- * window at least 768 px wide and `bar` in a narrower one.
+ * window at least 744 px wide and `bar` in a narrower one.
  */
 export function useMobileForm(): MobileForm {
   const pinned = useStore(override)
