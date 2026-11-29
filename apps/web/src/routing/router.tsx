@@ -202,13 +202,7 @@ function RouterStateProvider({ navigation, children }: NavigationProviderProps):
 }
 
 interface ScreenProviderProps {
-  /**
-   * The history entry the screen shows.
-   */
   entry: NavigationEntry
-  /**
-   * Whether the screen is the one on top.
-   */
   focused: boolean
   children: ReactNode
 }
@@ -308,8 +302,8 @@ export function useArrival(onArrive: (arrival: Arrival) => void): void {
   const focused = useIsFocused()
   const handledSeqRef = useRef<number | null>(null)
   const handleArrival = useEffectEvent(() => {
-    // The entry of a covered screen keeps the focus request of the arrival
-    // that came before the cover.
+    // A screen that mounts under a card shows an entry that still holds the
+    // focus request it took while on top.
     onArrive({ focusEditor: arrivalFocusEditor && focused, reanchor: arrivalReanchor })
   })
   useEffect(() => {
