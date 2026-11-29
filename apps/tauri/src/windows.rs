@@ -170,8 +170,9 @@ fn surface_hidden_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 /// the main thread for `is_visible`, so blocking the main thread on the same
 /// gate would deadlock.
 #[tauri::command(async)]
-pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>) {
+pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>) -> AppResult<()> {
     reveal.reveal(&app);
+    Ok(())
 }
 
 /// Reveal a window even if its regular reveal never arrives.
