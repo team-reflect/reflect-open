@@ -24,8 +24,9 @@ export function useNoteSession(path: string): [NoteSessionActions, NoteSessionSn
   const [held, setHeld] = useState(() => ({ path, session: noteSessions.sessionFor(path) }))
   const snapshot = useStore(held.session)
   if (held.path !== path || snapshot.status === 'closed') {
-    // React discards this render. The lookup runs in the updater, where the
-    // compiler caches nothing.
+    // `setHeld` during render makes React render again with the new session.
+    // `sessionFor` is called in the updater: called here, the React Compiler
+    // caches its result by `path` and returns the closed session again.
     setHeld(() => ({ path, session: noteSessions.sessionFor(path) }))
   }
   return [held.session, snapshot]
