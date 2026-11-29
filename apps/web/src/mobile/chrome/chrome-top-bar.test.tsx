@@ -1,8 +1,8 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { createTestNativeChromeHost } from '@reflect/app/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { ChromeLayerContext } from '@/mobile/chrome/chrome-renderer.ts'
+import { ScreenProvider, useScreenEntry } from '@/routing/router.tsx'
 import { ChromeTopBar } from '@/mobile/chrome/chrome-top-bar.tsx'
 import type { NativeBarButton } from '@/mobile/chrome/native/protocol.ts'
 import { lastChromeState, nativeChromeOptions } from '@/test-utils/native-chrome.tsx'
@@ -54,6 +54,15 @@ describe('ChromeTopBar with the web renderer', () => {
     }
   })
 })
+
+function BelowScreen({ children }: { children: ReactNode }): ReactElement {
+  const entry = useScreenEntry()
+  return (
+    <ScreenProvider entry={entry} focused={false}>
+      {children}
+    </ScreenProvider>
+  )
+}
 
 describe('ChromeTopBar', () => {
   it('draws the corner buttons with the web renderer', async () => {
@@ -145,7 +154,7 @@ describe('ChromeTopBar', () => {
       <>
         {withOlder && header('older')}
         {header('top')}
-        <ChromeLayerContext value={false}>{header('below')}</ChromeLayerContext>
+        <BelowScreen>{header('below')}</BelowScreen>
       </>
     )
     const view = await renderInApp(screens(true), nativeChromeOptions(host))

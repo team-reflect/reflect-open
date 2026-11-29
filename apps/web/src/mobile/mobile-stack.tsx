@@ -20,7 +20,7 @@ import {
   type StackLayerRole,
   type StackTransition,
 } from '@reflect/app'
-import { ChromeLayerContext, useChromeRenderer } from '@/mobile/chrome/chrome-renderer.ts'
+import { useChromeRenderer } from '@/mobile/chrome/chrome-renderer.ts'
 import { BACK_PAGER_OVERSHOOT_PX, useBackPager } from '@/mobile/use-back-pager.ts'
 import { RouterFreeze, useRouterState, useRouterActions } from '@/routing/router.tsx'
 import './mobile-stack.css'
@@ -293,9 +293,7 @@ export function MobileStack(props: ScreenProps): ReactElement {
                         bumps arrivalSeq, which the daily surface would read as a
                         re-arrival and re-anchor its scroll while hidden. */}
                       <RouterFreeze frozen={!screen.focused}>
-                        <ChromeLayerContext value={screen.focused}>
-                          <MobileScreen route={screen.entry.route} {...props} />
-                        </ChromeLayerContext>
+                        <MobileScreen route={screen.entry.route} {...props} />
                       </RouterFreeze>
                     </Activity>
                   ))}

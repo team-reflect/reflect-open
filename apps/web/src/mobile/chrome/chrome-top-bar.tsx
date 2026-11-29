@@ -1,9 +1,6 @@
-import { use, type ReactElement, type ReactNode } from 'react'
-import {
-  ChromeLayerContext,
-  useChromeRenderer,
-  useScreenChrome,
-} from '@/mobile/chrome/chrome-renderer.ts'
+import type { ReactElement, ReactNode } from 'react'
+import { useChromeRenderer, useScreenChrome } from '@/mobile/chrome/chrome-renderer.ts'
+import { useIsFocused } from '@/routing/router.tsx'
 import type { ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 
 interface ChromeTopBarProps extends ScreenChrome {
@@ -20,7 +17,7 @@ interface ChromeTopBarProps extends ScreenChrome {
  */
 export function ChromeTopBar({ children, ...chrome }: ChromeTopBarProps): ReactElement {
   const chromeRenderer = useChromeRenderer()
-  const onTop = use(ChromeLayerContext)
+  const onTop = useIsFocused()
   useScreenChrome(chrome)
   const row = <chromeRenderer.TopBarRow chrome={chrome} />
   return (
