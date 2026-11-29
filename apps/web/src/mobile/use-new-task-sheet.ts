@@ -19,7 +19,10 @@ export interface NewTaskSheet {
    */
   task: OpenTask | null
   open: boolean
-  setOpen: (open: boolean) => void
+  /**
+   * Close the sheet.
+   */
+  close: () => void
   /**
    * Today's live ISO date: the insert target and the sheet's schedule anchor.
    */
@@ -59,11 +62,9 @@ export function useNewTaskSheet(): NewTaskSheet {
     setCreated(taskService.commands.add(todaysDailyTarget(today)))
   }
 
-  const setOpen = (next: boolean): void => {
-    if (!next) {
-      setCreated(null)
-    }
+  const close = (): void => {
+    setCreated(null)
   }
 
-  return { start, task, open, setOpen, today }
+  return { start, task, open, close, today }
 }

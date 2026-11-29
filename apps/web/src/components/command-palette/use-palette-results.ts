@@ -100,10 +100,14 @@ export function usePaletteResults(open: boolean, query: string): PaletteResults 
     enabled: searching && trimmed !== '',
   })
 
-  // Typing re-keys both queries; the last answers stay up while the next load,
-  // so the list and the preview don't flash empty between keystrokes.
-  const shownSuggestions = useFrozen(suggestionsLoading, suggestions)
-  const shownHits = useFrozen(hitsLoading, hits)
+  // Typing re-keys both queries; the last answers stay up, with the query they
+  // answer, while the next load, so the list and the preview don't flash empty
+  // between keystrokes.
+  const loading = suggestionsLoading || hitsLoading
+  const shownSuggestions = useFrozen(loading, suggestions)
+  const shownHits = useFrozen(loading, hits)
+  const shownDataQuery = useFrozen(loading, trimmed)
+  const shownFiltered = useFrozen(loading, parsed.filtered)
 
   // "No results" must mean the index answered **the live query**: the active
   // fetches settled (isLoading, not isPending — a disabled query is forever
@@ -116,18 +120,18 @@ export function usePaletteResults(open: boolean, query: string): PaletteResults 
 
   const sections = useMemo(() => {
     // The commands list only the handled ones, and the handlers change with
-    // the screen. Computing nothing while closed makes each open start fresh.
+    // the screen.
     if (!open) {
       return CLOSED_SECTIONS
     }
     return paletteSearch.sections({
       query,
-      dataQuery: trimmed,
+      dataQuery: shownDataQuery,
       suggestions: shownSuggestions ?? [],
       hits: shownHits ?? [],
-      filtered: parsed.filtered,
+      filtered: shownFiltered,
     })
-  }, [open, paletteSearch, query, trimmed, shownSuggestions, shownHits, parsed.filtered])
+  }, [open, paletteSearch, query, shownDataQuery, shownSuggestions, shownHits, shownFiltered])
 
   return { sections, resultsSettled, searchFailed }
 }

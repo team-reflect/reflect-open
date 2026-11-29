@@ -34,9 +34,9 @@ const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
  * through the container, and a Git remote and iCloud sync are mutually
  * exclusive per graph (Plan 21).
  *
- * The wizard body mounts per open cycle, so a dismissed half-finished run
- * never leaks its step/state into the next open — and unmounting also stops
- * the wizard's repo polls and the auth step's device-flow poll.
+ * The wizard body unmounts once the sheet has finished closing, so a
+ * dismissed half-finished run does not bring its step back on the next open,
+ * and its repo polls and the auth step's device-flow poll stop.
  */
 export function ConnectGithubDrawer({
   open,
