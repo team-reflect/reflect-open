@@ -1099,6 +1099,29 @@ describe('MobileShell', () => {
     expect([under, slide().scrollTop]).toEqual([300, 300])
   })
 
+  it('keeps the day scroll when the Daily tab closes a pushed note', async () => {
+    const user = userEvent
+    core.noteFile.set(`daily/${getIsoToday()}.md`, 'long day '.repeat(2000))
+    core.noteFile.set('notes/source.md', 'a source note')
+    const view = await mount({ kind: 'today' }, { kind: 'note', path: 'notes/source.md' })
+    const slide = (): HTMLElement => {
+      return view
+        .getByText(/^long day/)
+        .element()
+        .closest<HTMLElement>('.overflow-y-auto')!
+    }
+    await waitFor(() => expect(slide().scrollHeight).toBeGreaterThan(slide().clientHeight + 300))
+    await scrollElement({ element: slide(), top: 300 })
+
+    await user.click(view.getByRole('button', { name: 'probe-navigate' }))
+    await waitFor(() => expect(stackLayers(view)).toHaveLength(2))
+    await user.click(view.getByRole('button', { name: 'Daily', exact: true }))
+    await waitFor(() => expect(stackLayers(view)).toHaveLength(1))
+    await sleep(800)
+    await act(noop)
+    expect(slide().scrollTop).toBe(300)
+  })
+
   it('back from a cold note entry lands on today', async () => {
     const user = userEvent
     core.noteFile.set('notes/meeting-notes.md', 'agenda')
