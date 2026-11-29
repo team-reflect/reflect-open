@@ -6,7 +6,7 @@ import { Kbd } from '@/components/kbd.tsx'
 import { ShortcutKeys } from '@/components/shortcut-keys.tsx'
 import { useNoteLinkNavigation } from '@/hooks/use-note-link-navigation.ts'
 import { displayNoteTitle, parseHighlights, formatDayLabel, type DateFormat } from '@reflect/core'
-import { type Command, routeForPath, type NoteEntry } from '@reflect/app'
+import { APP_COMMANDS, type Command, routeForPath, type NoteEntry } from '@reflect/app'
 import { cn } from '@/lib/utils.ts'
 import { useChatActions, useChatProviders } from '@/providers/chat-provider.tsx'
 import { useDateFormat } from '@/providers/settings-provider.tsx'
@@ -22,11 +22,16 @@ import { usePaletteResults } from './use-palette-results.ts'
  * Base UI's inline Autocomplete owns traversal (↑/↓/Enter) and we own
  * ranking (`mode="none"` — the index already ordered everything). Empty
  * query = recent notes (the recall feed, decided); `>` filters to commands.
- * A typed query ends with an Ask row that asks Chat the query as typed.
+ * A typed query pins an Ask row under the results that asks Chat the query
+ * as typed; the Chat shortcut asks it from any highlight.
  *
  * Note modes render two panes — results beside a live preview of the
  * highlighted note. Command mode (`>`) stays the original single narrow column.
  */
+
+const CHAT_BINDING = APP_COMMANDS['chat.open'].keybinding
+
+const ASK_GROUP = 'Ask'
 
 type PaletteItem =
   | { kind: 'note'; entry: NoteEntry }
@@ -66,6 +71,10 @@ export function CommandPalette(): ReactElement | null {
   const { ask } = useChatActions()
   const question = query.trim()
 
+  const askItem = useMemo((): Extract<PaletteItem, { kind: 'ask' }> | null => {
+    return question !== '' && !sections.commandsOnly ? { kind: 'ask', question } : null
+  }, [question, sections.commandsOnly])
+
   const groups = useMemo((): PaletteGroup[] => {
     const result: PaletteGroup[] = []
     if (sections.notes.length > 0) {
@@ -80,11 +89,11 @@ export function CommandPalette(): ReactElement | null {
         items: sections.commands.map((command) => ({ kind: 'command', command })),
       })
     }
-    if (question !== '' && !sections.commandsOnly) {
-      result.push({ value: 'Ask', items: [{ kind: 'ask', question }] })
+    if (askItem !== null) {
+      result.push({ value: ASK_GROUP, items: [askItem] })
     }
     return result
-  }, [sections, query, question])
+  }, [sections, query, askItem])
 
   if (!open) {
     return null
@@ -165,6 +174,13 @@ export function CommandPalette(): ReactElement | null {
                 event.preventDefault()
                 activate(highlighted, true)
               }
+              if (
+                askItem !== null &&
+                commands.commandForKeyDown(event.nativeEvent) === 'chat.open'
+              ) {
+                event.preventDefault()
+                activate(askItem, false)
+              }
               if (event.key === 'Escape') {
                 event.preventDefault()
                 closePalette()
@@ -188,10 +204,16 @@ export function CommandPalette(): ReactElement | null {
                 <div className="reflect-palette-empty">No results</div>
               ) : null}
               {groups.map((group) => (
-                <Autocomplete.Group key={group.value} items={group.items}>
-                  <Autocomplete.GroupLabel className="reflect-palette-group-label">
-                    {group.value}
-                  </Autocomplete.GroupLabel>
+                <Autocomplete.Group
+                  key={group.value}
+                  items={group.items}
+                  className={cn(group.value === ASK_GROUP && 'reflect-palette-ask')}
+                >
+                  {group.value === ASK_GROUP ? null : (
+                    <Autocomplete.GroupLabel className="reflect-palette-group-label">
+                      {group.value}
+                    </Autocomplete.GroupLabel>
+                  )}
                   <Autocomplete.Collection>
                     {(item: PaletteItem) => {
                       switch (item.kind) {
@@ -258,6 +280,11 @@ export function CommandPalette(): ReactElement | null {
           {splitLayout ? (
             <span className="flex items-center gap-1.5">
               <ShortcutKeys binding="Mod-Enter" /> Open in new window
+            </span>
+          ) : null}
+          {askItem !== null && CHAT_BINDING ? (
+            <span className="flex items-center gap-1.5">
+              <ShortcutKeys binding={CHAT_BINDING} /> Ask
             </span>
           ) : null}
           <span className="flex items-center gap-1.5">
@@ -343,6 +370,7 @@ function AskItem({ item, hasProvider, onClick }: AskItemProps): ReactElement {
             {hasProvider ? 'Answer from your notes' : 'Add an AI provider in Settings to ask'}
           </span>
         </span>
+        {CHAT_BINDING ? <ShortcutKeys binding={CHAT_BINDING} /> : null}
       </span>
     </Autocomplete.Item>
   )

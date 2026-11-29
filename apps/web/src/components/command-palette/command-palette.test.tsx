@@ -190,12 +190,26 @@ describe('CommandPalette', () => {
     expect(view.getByText('Note B').query()).toBeNull()
   })
 
-  it('ends a typed query with an Ask row that leads to Settings with no AI provider', async () => {
+  it('pins an Ask row under a typed query that leads to Settings with no AI provider', async () => {
     suggestWikiTargets.mockResolvedValue([])
     searchWithFilters.mockResolvedValue([])
     const { view } = await renderPalette('pricing plans')
     await expect.element(view.getByText('No results')).toBeInTheDocument()
     await view.getByText('Ask “pricing plans”').click()
+    await expect
+      .element(view.getByTestId('route'))
+      .toMatchTextContent(JSON.stringify({ kind: 'settings', page: 'main' }))
+    expect(view.getByTestId('palette-overlay').query()).toBeNull()
+  })
+
+  it('the Chat shortcut activates the Ask row while a note is highlighted', async () => {
+    suggestWikiTargets.mockResolvedValue([])
+    searchWithFilters.mockResolvedValue([
+      hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
+    ])
+    const { view } = await renderPalette('rust')
+    await expect.element(view.getByText('Rust Notes')).toBeInTheDocument()
+    await userEvent.keyboard('{ControlOrMeta>}j{/ControlOrMeta}')
     await expect
       .element(view.getByTestId('route'))
       .toMatchTextContent(JSON.stringify({ kind: 'settings', page: 'main' }))
