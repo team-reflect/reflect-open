@@ -143,10 +143,7 @@ export function TaskEditor({ task, ...handlers }: TaskEditorProps): ReactElement
       setDraft(handle.getMarkdown())
     }
   }, [setDraft])
-  const isEmpty = useCallback(
-    () => (editorRef.current?.getMarkdown() ?? initial).trim() === '',
-    [initial],
-  )
+  const isEmpty = useCallback(() => editorRef.current?.getMarkdown().trim() === '', [])
   const handlersRef = useRef(handlers)
   useEffect(() => {
     handlersRef.current = handlers

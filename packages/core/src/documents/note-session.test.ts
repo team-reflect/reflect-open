@@ -262,6 +262,16 @@ describe('createNoteSession', () => {
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# 🧠 Business ideas\n' }])
   })
 
+  it('a flush saves native input that the editor reports only when it is read', async () => {
+    const onGetMarkdown = vi.fn().mockImplementationOnce(() => h.type('# 🧠 Business ideas\n'))
+    const h = harness({ onGetMarkdown })
+    void h.session.revalidate()
+    await settled()
+
+    await h.session.flush()
+    expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# 🧠 Business ideas\n' }])
+  })
+
   it('reads the editor Markdown once for a save, not once for each edit', async () => {
     const onGetMarkdown = vi.fn()
     const { session, writes, type } = harness({ onGetMarkdown })
@@ -325,14 +335,27 @@ describe('createNoteSession', () => {
     expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Unsaved edit\n' }])
   })
 
-  it('does not re-emit identical snapshots', async () => {
+  it('an edit that leaves the document as on disk settles clean without a write', async () => {
+    const { session, writes, snapshots, type } = harness()
+    void session.revalidate()
+    await settled()
+
+    type('# Hello\n')
+    expect(snapshots.at(-1)?.dirty).toBe(true)
+    expect(session.isDirty()).toBe(false)
+    expect(snapshots.at(-1)?.dirty).toBe(false)
+    await settled()
+    expect(writes).toEqual([])
+  })
+
+  it('consecutive edits emit one dirty transition', async () => {
     const { session, snapshots, type } = harness()
     void session.revalidate()
     await clock.advance(0)
 
     const afterLoad = snapshots.length
-    type('# Same edit\n')
-    type('# Same edit\n')
+    type('# First edit\n')
+    type('# Second edit\n')
     expect(snapshots.length).toBe(afterLoad + 1) // one dirty transition, not two
   })
 

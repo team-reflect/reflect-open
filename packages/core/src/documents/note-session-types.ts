@@ -157,7 +157,8 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
   editorSeed(): string | null
   /**
    * Every document change of the attached editor enters the pipeline here.
-   * The session reads the Markdown from that editor when it needs it.
+   * The session reads the Markdown from that editor when it needs it. Only
+   * the attached editor may call this.
    */
   editorChanged(): void
   /**
@@ -165,7 +166,6 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    * at a time: a second attach replaces the first. The detach reconciles the
    * editor's pending input into the session first, so its last keystrokes
    * reach disk.
-   * Only the attached editor may call {@link NoteSession.editorChanged}.
    */
   attachEditor(editor: NoteSessionEditor): Unlisten
   /**

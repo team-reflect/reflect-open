@@ -93,14 +93,9 @@ export function MobileTaskEditSheet({
     }
   }
   const editorRef = useRef<NoteEditorHandle | null>(null)
-  // The editor's latest Markdown, ahead of the `draft` state by one render.
-  // It is tagged with the editor instance, so the text of an earlier visit
-  // reads as absent.
-  const liveDraftRef = useRef<{ seed: number; markdown: string } | null>(null)
   const dueDate = getTaskDueDate(draft)
 
   const changeDraft = (markdown: string): void => {
-    liveDraftRef.current = { seed: editorSeed, markdown }
     setDraft(markdown)
     setTaskDraft(markdown)
   }
@@ -181,9 +176,7 @@ export function MobileTaskEditSheet({
   const schedule = (isoDate: string | null): void => {
     hapticImpactLight(haptics)
     // `setMarkdown` reports no change, so the draft is updated by hand.
-    const live = liveDraftRef.current
-    const current = live !== null && live.seed === editorSeed ? live.markdown : draft
-    const next = withDraftDueDate(current, isoDate)
+    const next = withDraftDueDate(editorRef.current?.getMarkdown() ?? draft, isoDate)
     changeDraft(next)
     editorRef.current?.setMarkdown(next)
   }

@@ -75,7 +75,8 @@ class NoteSessionImpl implements ManagedNoteSession {
 
   // Pipeline state.
   /**
-   * The **body** as of the last pull from the editor (the editor never sees frontmatter).
+   * The **body** the session holds (the editor never sees frontmatter). It is
+   * behind the editor's document while `#bufferStale`.
    */
   #buffer = ''
   /**
@@ -187,12 +188,11 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   attachEditor(editor: NoteSessionEditor): Unlisten {
-    this.#pullBuffer()
+    this.#pullBuffer(false)
     this.#editor = editor
     return () => {
       if (this.#editor === editor) {
-        this.#reconcileEditorInput()
-        this.#pullBuffer()
+        this.#pullBuffer(true)
         this.#editor = null
       }
     }
@@ -203,7 +203,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   isDirty(): boolean {
-    this.#pullBuffer()
+    this.#pullBuffer(false)
     return this.#dirty
   }
 
@@ -243,7 +243,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   #save(retryOnFailure: boolean): void {
     // A discarded session never writes: its file is being deleted, so any
     // save, including an already-queued step, would recreate it.
-    if (this.#discarded || this.#deleting || !this.#dirty || this.#isProtected) {
+    if (this.#discarded || this.#deleting || !this.isDirty() || this.#isProtected) {
       return
     }
     this.#pendingSaves += 1
@@ -344,7 +344,7 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   flush(): Promise<void> {
-    this.#reconcileEditorInput()
+    this.#pullBuffer(true)
     this.#cancelScheduledSave()
     this.#save(true)
     return this.#settleSaves()
@@ -386,10 +386,10 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * The body: the editor's current Markdown.
+   * The body, pulled from the editor first when it is stale.
    */
   #body(): string {
-    this.#pullBuffer()
+    this.#pullBuffer(false)
     return this.#buffer
   }
 
@@ -401,27 +401,21 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * Let the editor report native input it has not reported yet. The report
-   * arrives through `editorChanged` before this returns.
-   */
-  #reconcileEditorInput(): void {
-    if (!this.#bufferStale) {
-      // A stale buffer reconciles when it is pulled. The returned Markdown is
-      // discarded: a normalized but unchanged document is not an edit.
-      this.#editor?.getMarkdown()
-    }
-  }
-
-  /**
    * Read the editor's Markdown into `#buffer` when the user edited it since
-   * the last read, and settle `#dirty` against the disk.
+   * the last read, and settle `#dirty` against the disk. With `reconcile`,
+   * the editor first reports native input it has not reported yet.
    */
-  #pullBuffer(): void {
+  #pullBuffer(reconcile: boolean): void {
     const editor = this.#editor
-    if (editor === null || !this.#bufferStale) {
+    if (editor === null || (!reconcile && !this.#bufferStale)) {
       return
     }
+    // Pending native input arrives through `editorChanged` before this returns.
     const markdown = editor.getMarkdown()
+    if (!this.#bufferStale) {
+      // A normalized but unchanged document is not an edit.
+      return
+    }
     this.#bufferStale = false
     this.#buffer = markdown
     this.#dirty = this.#header + markdown !== this.#disk
@@ -707,9 +701,9 @@ class NoteSessionImpl implements ManagedNoteSession {
     if (this.#disposed || this.#isProtected || this.#status !== 'ready') {
       return null
     }
-    this.#reconcileEditorInput()
+    this.#pullBuffer(true)
     const previousHeader = this.#header
-    const previousBuffer = this.#body()
+    const previousBuffer = this.#buffer
     const source = previousHeader + previousBuffer
     const edited = transform(source, source === this.#disk ? this.#diskHash : null)
     const doc = splitDoc(edited)
@@ -727,9 +721,8 @@ class NoteSessionImpl implements ManagedNoteSession {
     // thrown). Revert and surface the failure: it persists, or nothing changes.
     if (shouldPersist && this.#error !== null) {
       const message = this.#error
-      const keptBody = this.#body() === applied
       if (this.#header === doc.header) this.#header = previousHeader
-      if (keptBody) {
+      if (this.#body() === applied) {
         this.#buffer = previousBuffer
         this.#applyToEditor(previousBuffer)
       }
