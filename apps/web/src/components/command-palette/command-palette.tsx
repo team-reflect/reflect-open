@@ -282,7 +282,7 @@ export function CommandPalette(): ReactElement | null {
               <ShortcutKeys binding="Mod-Enter" /> Open in new window
             </span>
           ) : null}
-          {askItem !== null && CHAT_BINDING ? (
+          {askItem !== null ? (
             <span className="flex items-center gap-1.5">
               <ShortcutKeys binding={CHAT_BINDING} /> Ask
             </span>
@@ -370,7 +370,7 @@ function AskItem({ item, hasProvider, onClick }: AskItemProps): ReactElement {
             {hasProvider ? 'Answer from your notes' : 'Add an AI provider in Settings to ask'}
           </span>
         </span>
-        {CHAT_BINDING ? <ShortcutKeys binding={CHAT_BINDING} /> : null}
+        <ShortcutKeys binding={CHAT_BINDING} />
       </span>
     </Autocomplete.Item>
   )
