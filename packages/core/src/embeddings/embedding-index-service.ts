@@ -262,8 +262,8 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
               return
             }
             return change.kind === 'remove'
-              ? this.removeNote(change.path, generation)
-              : this.embedNote({ path: change.path, generation, fileGeneration }).then(noop)
+              ? await this.removeNote(change.path, generation)
+              : await this.embedNote({ path: change.path, generation, fileGeneration }).then(noop)
           })
           .catch((cause: unknown) => {
             logger.error(`embedding sync failed for ${change.path}:`, cause)
