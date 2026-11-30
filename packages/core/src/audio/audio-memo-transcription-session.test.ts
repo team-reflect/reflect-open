@@ -246,7 +246,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     expect(kit.progress.get()).toHaveLength(1)
   })
 
-  it('keeps expected stops silent — offline heals on the next trigger', async () => {
+  it('keeps expected stops silent', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)
     kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))

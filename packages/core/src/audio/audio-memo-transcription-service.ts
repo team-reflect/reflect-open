@@ -94,7 +94,7 @@ export interface ReconcileAudioMemosOutcome {
    */
   transcribed: number
   /**
-   * Memos whose recording the provider refused — tombstoned with a failure note.
+   * Memos whose every segment failed for good — tombstoned with a failure note.
    */
   rejected: number
   /**
@@ -153,7 +153,7 @@ export interface AudioMemoTranscriptionSessionOptions {
 /**
  * The transcription half of the audio-memo pipeline, which is raw-first like
  * the capture-inbox spool: the recording itself is the durable artifact, and
- * transcription is async enrichment that can fail and retry freely.
+ * transcription is async enrichment that can fail and retry a few times.
  *
  * A memo's transcription is a note with the **same basename**
  * (`notes/<base>.md`). Any memo without one resolves or creates the
@@ -359,8 +359,8 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
       this.#surfacedStop = null
       return
     }
-    // Expected, self-healing stops (network/config/stale) stay silent: offline
-    // retries on the next trigger, and a missing provider/key already disables
+    // Expected stops (network/config/stale) stay silent: offline retries on a
+    // later pass, and a missing provider/key already disables
     // the mic with the reason as its tooltip.
     if (isSilentStop(stopped) || this.#surfacedStop === stopped.message) {
       return
