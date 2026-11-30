@@ -35,12 +35,16 @@ export function SwipeActionButton({
     >
       <span
         className={cn(
-          'flex h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-text-on-brand',
+          'flex h-9 items-center rounded-full px-3 text-sm font-medium text-text-on-brand',
           className,
         )}
       >
-        {icon}
-        <span aria-hidden>{label}</span>
+        <span className="swipe-action-label-flip flex">
+          <span className="swipe-action-label flex items-center gap-1">
+            {icon}
+            <span aria-hidden>{label}</span>
+          </span>
+        </span>
       </span>
     </button>
   )

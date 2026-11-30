@@ -149,11 +149,66 @@
   animation-timeline: scroll(nearest inline);
 }
 
-/* An armed row shows only the stretched action. */
-.swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
-  transition: opacity 150ms;
+/* Past the open position the other actions fade, and the label of the last
+   action stays in the center of its stretched pill: the pill's center moves at
+   half the scroll speed. The range is a length around the open position, so
+   the slope needs no width. */
+@keyframes swipe-action-dim {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    opacity: 0.4;
+  }
 }
 
-.swipe-row[data-armed] .swipe-action:not(:last-child) > * {
-  opacity: 0;
+@keyframes swipe-label-center {
+  0%,
+  50% {
+    translate: 0;
+  }
+  100% {
+    translate: 200px;
+  }
+}
+
+/* The same keyframes under two names, so that each change restarts them. */
+@keyframes swipe-label-arm {
+  from {
+    translate: var(--swipe-row-label-from);
+  }
+}
+
+@keyframes swipe-label-disarm {
+  from {
+    translate: var(--swipe-row-label-from);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .swipe-row[data-full-swipe][data-active] .swipe-action:not(:last-child) > * {
+    animation: swipe-action-dim linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+
+  .swipe-row[data-full-swipe][data-active] .swipe-action:last-child .swipe-action-label {
+    animation: swipe-label-center linear both;
+    animation-timeline: scroll(nearest inline);
+    animation-range: calc(50% - 400px) calc(50% + 400px);
+  }
+
+  /* The label of an armed row rests at the leading edge of its pill. */
+  .swipe-row[data-armed] .swipe-action:last-child .swipe-action-label {
+    animation: none;
+  }
+
+  .swipe-row[data-label-flip='arm'] .swipe-action:last-child .swipe-action-label-flip {
+    animation: swipe-label-arm 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .swipe-row[data-label-flip='disarm'] .swipe-action:last-child .swipe-action-label-flip {
+    animation: swipe-label-disarm 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
