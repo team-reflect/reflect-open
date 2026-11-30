@@ -749,6 +749,41 @@ describe('AudioMemoTranscriptionService.reconcile with a forced memo', () => {
     expect(kit.noteFile.getWrites(MEMO.notePath)).toHaveLength(noteWrites)
   })
 
+  it('rewrites the note when a forced retry recovers one of two failed segments', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    kit.transcription.setResult(() => Promise.reject(new TranscriptionRejectedError('bad bytes')))
+    await kit.reconcile()
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 2) {
+        throw new TranscriptionRejectedError('bad bytes')
+      }
+      return 'first part'
+    })
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    const note = kit.noteFile.getWrites(MEMO.notePath).at(-1)
+    expect(note).toContain('first part')
+    expect(note).toContain('Part 2 transcription failed: bad bytes')
+  })
+
+  it('counts a failed forced retry of a waiting memo as one more failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(await kit.service.listFailed(3)).toMatchObject([{ message: null }])
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toEqual([])
+  })
+
   it('retries a waiting memo before its hour is over', async () => {
     const kit = await createAudioMemoTestKit()
     kit.addRecording(MEMO.audioPath)

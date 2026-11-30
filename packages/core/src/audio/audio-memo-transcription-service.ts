@@ -286,16 +286,17 @@ interface TranscribeSessionPartsInput {
   isStale: () => boolean
   onWork: (() => void) | undefined
   /**
-   * Transcribe failed segments again. Every segment without a transcript gets one attempt.
+   * Attempt failed segments now: skip the wait, and give a settled segment one more attempt.
    */
   force: boolean
 }
 
 type TranscribeSessionPartsOutcome =
   /**
-   * Every segment has a terminal result, in part order.
+   * Every segment has a terminal result, in part order. `gained` is true when this call
+   * produced a transcript.
    */
-  | { status: 'done'; results: AudioMemoPartResult[] }
+  | { status: 'done'; results: AudioMemoPartResult[]; gained: boolean }
   /**
    * A segment's bytes aren't locally readable yet; assembly must wait.
    */
@@ -607,15 +608,15 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           // cached; assembly waits for a later pass.
           continue
         }
-        const anyRejected = parts.results.some((result) => 'rejected' in result)
         if (
           input.forced.has(memo.base) &&
-          anyRejected &&
+          !parts.gained &&
           (await this.#deps.noteFile.exists(memo.notePath))
         ) {
-          // A retry that failed again keeps the note the memo already has.
+          // A retry that gained no transcript keeps the note the memo already has.
           continue
         }
+        const anyRejected = parts.results.some((result) => 'rejected' in result)
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
@@ -885,6 +886,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   ): Promise<TranscribeSessionPartsOutcome> {
     const { assetStore, transcription, clock } = this.#deps
     const results: AudioMemoPartResult[] = []
+    let gained = false
     for (const part of input.session.parts) {
       if (input.isStale()) {
         return { status: 'stale' }
@@ -899,7 +901,8 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           return { status: 'waiting' }
         }
       }
-      const previousFailures = input.force ? MAX_PART_FAILURES - 1 : (cached?.failures ?? 0)
+      const previousFailures =
+        cached?.rejected === undefined ? (cached?.failures ?? 0) : MAX_PART_FAILURES - 1
       if (part.placeholder) {
         return { status: 'partial' }
       }
@@ -955,9 +958,10 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         return { status: 'stale' }
       }
       await this.#writePartTranscript(part, result, input.generation)
+      gained ||= result.text !== undefined
       results.push(result)
     }
-    return { status: 'done', results }
+    return { status: 'done', results, gained }
   }
 }
 
