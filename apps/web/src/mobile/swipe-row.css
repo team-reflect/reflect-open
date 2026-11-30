@@ -200,7 +200,7 @@
   }
 
   /* The label of an armed row rests at the leading edge of its pill. */
-  .swipe-row[data-armed] .swipe-action:last-child .swipe-action-label {
+  .swipe-row[data-full-swipe][data-armed] .swipe-action:last-child .swipe-action-label {
     animation: none;
   }
 
