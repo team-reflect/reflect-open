@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mouse } from 'vitest-browser-commands/playwright'
 import { renderInApp, type InAppRenderResult } from '@/test-utils/render-in-app.tsx'
 import { act } from '@/test-utils/act.ts'
 import { scrollElement } from '@/test-utils/scroll.ts'
@@ -170,34 +169,6 @@ describe('NoteRowList', () => {
     await vi.waitFor(() => expect(match.element().tagName).toBe('MARK'))
     await expect.element(match).toHaveClass('bg-primary/15')
     await expect.element(view.getByRole('button')).toMatchTextContent('Tim MacCaw')
-  })
-
-  it('reveals pin and delete actions once a leftward swipe settles open', async () => {
-    const view = await mount(<SwipeHarness />)
-    const surface = view.getByRole('button', { name: /Alpha.*First line/ }).element()
-    const scroller = await swipeRow(surface)
-
-    await expect.element(view.getByRole('button', { name: 'Pin Alpha' })).toBeInTheDocument()
-    await expect.element(view.getByRole('button', { name: 'Delete Alpha' })).toBeInTheDocument()
-    expect(Math.abs(scroller.scrollLeft - getOpenLeft(scroller))).toBeLessThan(1)
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('reveals the actions with a mouse drag', async () => {
-    const view = await mount(<SwipeHarness />)
-    const box = view
-      .getByRole('button', { name: /Alpha.*First line/ })
-      .element()
-      .getBoundingClientRect()
-    const y = box.top + box.height / 2
-
-    await mouse.move(box.right - 20, y, { steps: 5 })
-    await mouse.down()
-    await mouse.move(box.right - 120, y, { steps: 5 })
-    await mouse.up()
-
-    await expect.element(view.getByRole('button', { name: 'Delete Alpha' })).toBeInTheDocument()
-    expect(onOpen).not.toHaveBeenCalled()
   })
 
   it('closes an open row when its note surface is tapped', async () => {

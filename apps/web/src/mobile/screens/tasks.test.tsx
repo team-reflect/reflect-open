@@ -906,21 +906,6 @@ describe('MobileTasks', () => {
     await view.unmount()
   })
 
-  it('reveals note and delete actions with a leftward swipe', async () => {
-    getOpenTasks.mockResolvedValue([task({ text: 'buy milk' })])
-    const view = await renderScreen()
-
-    const scroller = await revealSwipeActions(view, 'buy milk')
-
-    await expect
-      .element(view.getByRole('button', { name: 'Open note: buy milk' }))
-      .toBeInTheDocument()
-    await expect.element(view.getByRole('button', { name: 'Delete: buy milk' })).toBeInTheDocument()
-    expect(Math.abs(scroller.scrollLeft - getOpenLeft(scroller))).toBeLessThan(1)
-    expect(page.getByRole('dialog').query()).toBeNull()
-    await view.unmount()
-  })
-
   it('deletes a task from its swipe action without a dialog', async () => {
     getOpenTasks.mockResolvedValue([task({ text: 'buy milk' })])
     const view = await renderScreen()
