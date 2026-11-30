@@ -120,7 +120,7 @@ async function shortcutsHook() {
       return {
         setFocusedDailyDate: useSetFocusedDailyDate(),
         routerState: useRouterState(),
-        routerHandlers: useScreenScroll(),
+        screenScroll: useScreenScroll(),
         routerActions: useRouterActions(),
         palette: usePalette(),
         noteFind: useNoteFind(),
@@ -257,15 +257,15 @@ describe('workspace commands', () => {
 
   it('⌘N from today makes back re-anchor Daily instead of restoring stale scroll', async () => {
     const { result } = await shortcutsHook()
-    await act(() => result.current.routerHandlers.saveScrollState(735))
-    expect(result.current.routerHandlers.savedScroll()).toBe(735)
+    await act(() => result.current.screenScroll.saveScrollState(735))
+    expect(result.current.screenScroll.savedScroll()).toBe(735)
 
     await act(() => press('n'))
     expect(result.current.routerState.route.kind).toBe('note')
 
     await act(() => press('['))
     expect(result.current.routerState.route).toEqual({ kind: 'today' })
-    expect(result.current.routerHandlers.savedScroll()).toBeNull()
+    expect(result.current.screenScroll.savedScroll()).toBeNull()
   })
 
   it('⌘⇧O opens the current note in a new window', async () => {
