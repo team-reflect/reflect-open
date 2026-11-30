@@ -16,7 +16,7 @@ const ACTION_WIDTH = 136
 const onBeginInteraction = vi.fn()
 const onAction = vi.fn()
 const onFullSwipe = vi.fn()
-const onFullSwipeArm = vi.fn()
+const onFullSwipeArmChange = vi.fn()
 
 function Harness({
   initiallyRevealed = false,
@@ -37,7 +37,7 @@ function Harness({
         onClose={() => setRevealed(false)}
         onBeginInteraction={onBeginInteraction}
         onFullSwipe={fullSwipe ? onFullSwipe : undefined}
-        onFullSwipeArm={fullSwipe ? onFullSwipeArm : undefined}
+        onFullSwipeArmChange={fullSwipe ? onFullSwipeArmChange : undefined}
         className="h-12"
         surfaceClassName="bg-background"
         actions={
@@ -83,7 +83,7 @@ beforeEach(() => {
   onBeginInteraction.mockClear()
   onAction.mockClear()
   onFullSwipe.mockClear()
-  onFullSwipeArm.mockClear()
+  onFullSwipeArmChange.mockClear()
 })
 
 describe('SwipeRow', () => {
@@ -249,7 +249,7 @@ describe('SwipeRow', () => {
     await mouse.down()
     await mouse.move(box.left + 40, box.top + 10, { steps: 10 })
     await vi.waitFor(() => expect(scroller).toHaveAttribute('data-armed'))
-    expect(onFullSwipeArm).toHaveBeenCalledOnce()
+    expect(onFullSwipeArmChange).toHaveBeenCalledOnce()
     expect(onFullSwipe).not.toHaveBeenCalled()
 
     await mouse.up()
@@ -285,6 +285,7 @@ describe('SwipeRow', () => {
     await vi.waitFor(() => expect(scroller).toHaveAttribute('data-armed'))
     await mouse.move(box.left + 180, box.top + 10, { steps: 10 })
     await vi.waitFor(() => expect(scroller).not.toHaveAttribute('data-armed'))
+    expect(onFullSwipeArmChange).toHaveBeenCalledTimes(2)
     await mouse.up()
 
     await vi.waitFor(() => expect(scroller.scrollLeft).toBe(ACTION_WIDTH))

@@ -88,7 +88,7 @@ export function MobileTaskRow({
         onBeginInteraction={beginInteraction}
         surfaceClassName="bg-surface-canvas"
         onFullSwipe={remove}
-        onFullSwipeArm={() => hapticImpactLight(haptics)}
+        onFullSwipeArmChange={() => hapticImpactLight(haptics)}
         fullSwipeClassName="bg-destructive"
         actions={
           <>

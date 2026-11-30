@@ -33,9 +33,10 @@ interface SwipeRowProps {
    */
   onFullSwipe?: (() => void) | undefined
   /**
-   * Called when the finger moves the row over the full-swipe threshold.
+   * Called when the finger moves the row over the full-swipe threshold, in
+   * either direction.
    */
-  onFullSwipeArm?: (() => void) | undefined
+  onFullSwipeArmChange?: (() => void) | undefined
   /**
    * The background of the stretched last action, e.g. `bg-destructive`.
    */
@@ -67,7 +68,7 @@ export function SwipeRow({
   onBeginInteraction,
   actions,
   onFullSwipe,
-  onFullSwipeArm,
+  onFullSwipeArmChange,
   fullSwipeClassName,
   className,
   surfaceClassName,
@@ -98,9 +99,7 @@ export function SwipeRow({
       return
     }
     setArmed(scroller, actions, armed)
-    if (armed) {
-      onFullSwipeArm?.()
-    }
+    onFullSwipeArmChange?.()
   })
 
   const reportSettled = useEffectEvent((scroller: HTMLElement, actions: HTMLElement) => {
