@@ -15,8 +15,16 @@ const ACTION_WIDTH = 136
 
 const onBeginInteraction = vi.fn()
 const onAction = vi.fn()
+const onFullSwipe = vi.fn()
+const onFullSwipeArm = vi.fn()
 
-function Harness({ initiallyRevealed = false }: { initiallyRevealed?: boolean }): ReactElement {
+function Harness({
+  initiallyRevealed = false,
+  fullSwipe = false,
+}: {
+  initiallyRevealed?: boolean
+  fullSwipe?: boolean
+}): ReactElement {
   const [revealed, setRevealed] = useState(initiallyRevealed)
   return (
     <div style={{ width: 360 }}>
@@ -28,6 +36,8 @@ function Harness({ initiallyRevealed = false }: { initiallyRevealed?: boolean })
         onReveal={() => setRevealed(true)}
         onClose={() => setRevealed(false)}
         onBeginInteraction={onBeginInteraction}
+        onFullSwipe={fullSwipe ? onFullSwipe : undefined}
+        onFullSwipeArm={fullSwipe ? onFullSwipeArm : undefined}
         className="h-12"
         surfaceClassName="bg-background"
         actions={
@@ -72,6 +82,8 @@ async function toggle(view: Awaited<ReturnType<typeof mount>>): Promise<void> {
 beforeEach(() => {
   onBeginInteraction.mockClear()
   onAction.mockClear()
+  onFullSwipe.mockClear()
+  onFullSwipeArm.mockClear()
 })
 
 describe('SwipeRow', () => {
@@ -226,6 +238,57 @@ describe('SwipeRow', () => {
     await pointer(view.getByText('Row').element(), 'pointerdown', 10, 10)
 
     expect(onBeginInteraction).toHaveBeenCalledOnce()
+  })
+
+  it('runs the full swipe when a drag past the threshold is released, then closes', async () => {
+    const view = await mount(<Harness fullSwipe />)
+    const scroller = getScroller(view.getByText('Row').element())
+    const box = scroller.getBoundingClientRect()
+
+    await mouse.move(box.left + 340, box.top + 10)
+    await mouse.down()
+    await mouse.move(box.left + 40, box.top + 10, { steps: 10 })
+    await vi.waitFor(() => expect(scroller).toHaveAttribute('data-armed'))
+    expect(onFullSwipeArm).toHaveBeenCalledOnce()
+    expect(onFullSwipe).not.toHaveBeenCalled()
+
+    await mouse.up()
+    await vi.waitFor(() => expect(onFullSwipe).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(0))
+    await vi.waitFor(() => expect(scroller).not.toHaveAttribute('data-armed'))
+  })
+
+  it('opens the row when a drag past the open position ends before the threshold', async () => {
+    const view = await mount(<Harness fullSwipe />)
+    const scroller = getScroller(view.getByText('Row').element())
+    const box = scroller.getBoundingClientRect()
+
+    await mouse.move(box.left + 340, box.top + 10)
+    await mouse.down()
+    await mouse.move(box.left + 160, box.top + 10, { steps: 10 })
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(ACTION_WIDTH))
+    await mouse.up()
+
+    await expect.element(view.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(ACTION_WIDTH))
+    expect(onFullSwipe).not.toHaveBeenCalled()
+  })
+
+  it('disarms the full swipe when the drag moves back before the release', async () => {
+    const view = await mount(<Harness fullSwipe />)
+    const scroller = getScroller(view.getByText('Row').element())
+    const box = scroller.getBoundingClientRect()
+
+    await mouse.move(box.left + 340, box.top + 10)
+    await mouse.down()
+    await mouse.move(box.left + 40, box.top + 10, { steps: 10 })
+    await vi.waitFor(() => expect(scroller).toHaveAttribute('data-armed'))
+    await mouse.move(box.left + 180, box.top + 10, { steps: 10 })
+    await vi.waitFor(() => expect(scroller).not.toHaveAttribute('data-armed'))
+    await mouse.up()
+
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(ACTION_WIDTH))
+    expect(onFullSwipe).not.toHaveBeenCalled()
   })
 
   it('reports the start of a horizontal wheel, and not of a vertical one', async () => {

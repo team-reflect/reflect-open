@@ -37,6 +37,95 @@
 .swipe-row[data-active] .swipe-action {
   animation: swipe-action-grow linear both;
   animation-timeline: scroll(nearest inline);
-  animation-range: calc((sibling-count() - sibling-index()) / sibling-count() * 100%)
-    calc((sibling-count() - sibling-index() + 1) / sibling-count() * 100%);
+  animation-range: calc(
+      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open-share, 100%)
+    )
+    calc(
+      (sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open-share, 100%)
+    );
+}
+
+/* Full swipe. The scroll range goes on past the open position by the width of
+   the actions, so the open position is at half of the range. */
+.swipe-row[data-full-swipe] {
+  --swipe-row-open-share: 50%;
+}
+
+.swipe-row[data-full-swipe] .swipe-row-actions::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100%;
+  height: 1px;
+}
+
+/* Only an armed row snaps to the end of the range. */
+.swipe-row[data-armed] .swipe-row-actions::after {
+  scroll-snap-align: end;
+}
+
+/* Past the open position the actions move with the surface. The fill is a bar
+   as tall as a pill that stays under the whole row, and ends where the last
+   pill ends. The surface and the cover hide it up to the last pill, so the
+   last pill looks stretched to its resting end. */
+.swipe-row-fill {
+  position: sticky;
+  left: 0;
+  flex: none;
+  align-self: center;
+  width: calc(100% - var(--spacing) * 2);
+  height: calc(var(--spacing) * 9);
+  margin-right: calc(var(--spacing) * 2);
+  margin-left: -100%;
+  border-radius: calc(infinity * 1px);
+  pointer-events: none;
+}
+
+.swipe-row:not([data-active]) .swipe-row-fill {
+  visibility: hidden;
+}
+
+/* The cover ends at the center of the last pill's trailing cap. */
+.swipe-row[data-full-swipe] .swipe-row-actions::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: calc(var(--spacing) * 6.5);
+  bottom: 0;
+  width: 200vw;
+  background: var(--surface-canvas);
+}
+
+/* The fill shows from the open position on: before it, the last pill is still
+   growing and would not hide the fill's end. */
+@keyframes swipe-fill-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .swipe-row-fill {
+    opacity: 0;
+  }
+
+  .swipe-row[data-active] .swipe-row-fill {
+    animation: swipe-fill-show step-end both;
+    animation-timeline: scroll(nearest inline);
+    animation-range: 0% 50%;
+  }
+}
+
+/* An armed row shows only the stretched action. */
+.swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
+  transition: opacity 150ms;
+}
+
+.swipe-row[data-armed] .swipe-action:not(:last-child) > * {
+  opacity: 0;
 }

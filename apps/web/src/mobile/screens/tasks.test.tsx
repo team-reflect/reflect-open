@@ -246,12 +246,15 @@ async function revealSwipeActions(
 ): Promise<HTMLElement> {
   const body = await view.findByRole('button', { name: `Edit: ${label}` })
   const scroller = body.closest<HTMLElement>('[data-slot="swipe-row"]')!
-  await scrollElement({
-    element: scroller,
-    left: scroller.scrollWidth - scroller.clientWidth,
-    touch: true,
-  })
+  await scrollElement({ element: scroller, left: getOpenLeft(scroller), touch: true })
   return scroller
+}
+
+/**
+ * The scroll position of an open row: the width of its actions.
+ */
+function getOpenLeft(scroller: HTMLElement): number {
+  return scroller.querySelector<HTMLElement>('[data-slot="swipe-row-actions"]')!.offsetWidth
 }
 
 let storage: TestStorageService
@@ -913,9 +916,7 @@ describe('MobileTasks', () => {
       .element(view.getByRole('button', { name: 'Open note: buy milk' }))
       .toBeInTheDocument()
     await expect.element(view.getByRole('button', { name: 'Delete: buy milk' })).toBeInTheDocument()
-    expect(
-      Math.abs(scroller.scrollLeft - (scroller.scrollWidth - scroller.clientWidth)),
-    ).toBeLessThan(1)
+    expect(Math.abs(scroller.scrollLeft - getOpenLeft(scroller))).toBeLessThan(1)
     expect(page.getByRole('dialog').query()).toBeNull()
     await view.unmount()
   })
