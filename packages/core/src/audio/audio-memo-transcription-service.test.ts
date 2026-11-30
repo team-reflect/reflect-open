@@ -38,11 +38,11 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     kit.addRecording(MEMO.audioPath)
     kit.noteFile.set(MEMO.notePath, '# Done\n')
 
-    const onPending = vi.fn()
-    const outcome = await kit.reconcile({ onPending })
+    const onWork = vi.fn()
+    const outcome = await kit.reconcile({ onWork })
 
     expect(outcome).toEqual(NOTHING)
-    expect(onPending).toHaveBeenCalledWith(0)
+    expect(onWork).not.toHaveBeenCalled()
     expect(kit.transcription.calls()).toEqual([])
     expect(kit.getSecretMock).not.toHaveBeenCalled()
   })
@@ -291,11 +291,11 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     kit.addRecording(MEMO.audioPath)
     kit.noteFile.set(DAILY, 'notes\n\n[[audio-memo-2026-06-11-153022-845|Audio memo 15:30]]\n')
 
-    const onPending = vi.fn()
-    const outcome = await kit.reconcile({ onPending })
+    const onWork = vi.fn()
+    const outcome = await kit.reconcile({ onWork })
 
     expect(outcome).toEqual(NOTHING)
-    expect(onPending).toHaveBeenCalledWith(0)
+    expect(onWork).not.toHaveBeenCalled()
     expect(kit.transcription.calls()).toEqual([])
     expect(kit.noteFile.writes()).toEqual([])
   })
