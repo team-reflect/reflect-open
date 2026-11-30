@@ -18,8 +18,6 @@ use std::collections::{HashMap, VecDeque};
 #[cfg(target_os = "macos")]
 use std::process::Stdio;
 #[cfg(target_os = "macos")]
-use std::sync::atomic::{AtomicU32, Ordering};
-#[cfg(target_os = "macos")]
 use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
@@ -36,10 +34,52 @@ const EARLY_CANCEL_TTL: Duration = Duration::from_secs(60);
 #[cfg(target_os = "macos")]
 const EARLY_CANCEL_CAP: usize = 128;
 
+/// Synchronizes a spawned child's Unix process group ID between the runner
+/// (which owns and reaps `Child`) and concurrent cancellation callers.
+///
+/// Signals are sent only while holding the inner mutex and finding `Some(pgid)`.
+/// The runner clears the slot to `None` under the same mutex *before* reaping
+/// the child with `wait()`. On Unix, an unreaped child (including a zombie)
+/// retains its PID/PGID until reaped, so cancellation can never signal a
+/// recycled PID.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+pub(crate) struct ProcessGroupSlot {
+    pgid: Mutex<Option<u32>>,
+}
+
+#[cfg(target_os = "macos")]
+impl ProcessGroupSlot {
+    pub(crate) fn set(&self, pgid: u32) {
+        if pgid == 0 {
+            return;
+        }
+        if let Ok(mut guard) = self.pgid.lock() {
+            *guard = Some(pgid);
+        }
+    }
+
+    /// Sends `SIGTERM` to the process group if it has not yet been disarmed for
+    /// reaping.
+    pub(crate) fn signal_terminate(&self) {
+        if let Ok(guard) = self.pgid.lock()
+            && let Some(pgid) = *guard
+        {
+            signal_process_group(pgid, "-TERM");
+        }
+    }
+
+    /// Disarms the slot before reaping `child.wait()`, returning the previous
+    /// PGID if it was still armed.
+    pub(crate) fn disarm(&self) -> Option<u32> {
+        self.pgid.lock().ok().and_then(|mut guard| guard.take())
+    }
+}
+
 #[cfg(target_os = "macos")]
 struct ActiveRun {
     cancel_tx: tokio::sync::watch::Sender<bool>,
-    pgid: Arc<AtomicU32>,
+    pgid: Arc<ProcessGroupSlot>,
 }
 
 #[cfg(target_os = "macos")]
@@ -109,32 +149,35 @@ impl LocalCliRegistry {
     pub(crate) fn register(
         &self,
         request_id: &str,
-    ) -> (tokio::sync::watch::Receiver<bool>, Arc<AtomicU32>) {
-        let pgid = Arc::new(AtomicU32::new(0));
-        if let Ok(mut guard) = self.state.lock() {
+    ) -> (tokio::sync::watch::Receiver<bool>, Arc<ProcessGroupSlot>) {
+        let pgid = Arc::new(ProcessGroupSlot::default());
+        let mut previous_run: Option<ActiveRun> = None;
+        let result = if let Ok(mut guard) = self.state.lock() {
             let now = Instant::now();
             if guard.take_early_cancel(request_id, now) {
                 let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(true);
-                return (cancel_rx, pgid);
+                (cancel_rx, pgid)
+            } else {
+                let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+                previous_run = guard.active.insert(
+                    request_id.to_owned(),
+                    ActiveRun {
+                        cancel_tx,
+                        pgid: Arc::clone(&pgid),
+                    },
+                );
+                (cancel_rx, pgid)
             }
-            let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-            if let Some(previous) = guard.active.insert(
-                request_id.to_owned(),
-                ActiveRun {
-                    cancel_tx,
-                    pgid: Arc::clone(&pgid),
-                },
-            ) {
-                let _ = previous.cancel_tx.send(true);
-                let prev_pgid = previous.pgid.load(Ordering::SeqCst);
-                if prev_pgid > 0 {
-                    kill_process_group(prev_pgid);
-                }
-            }
-            return (cancel_rx, pgid);
+        } else {
+            let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+            (cancel_rx, pgid)
+        };
+
+        if let Some(previous) = previous_run {
+            let _ = previous.cancel_tx.send(true);
+            previous.pgid.signal_terminate();
         }
-        let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-        (cancel_rx, pgid)
+        result
     }
 
     pub(crate) fn cancel(&self, request_id: &str) {
@@ -150,10 +193,7 @@ impl LocalCliRegistry {
         };
         if let Some(run) = handle {
             let _ = run.cancel_tx.send(true);
-            let pgid = run.pgid.load(Ordering::SeqCst);
-            if pgid > 0 {
-                kill_process_group(pgid);
-            }
+            run.pgid.signal_terminate();
         }
     }
 
@@ -164,18 +204,25 @@ impl LocalCliRegistry {
     }
 }
 
-/// Sends `SIGKILL` to the entire Unix process group `pgid`.
+/// Sends `signal` (e.g. `"-TERM"` or `"-KILL"`) to the entire Unix process
+/// group `pgid`.
 #[cfg(target_os = "macos")]
-pub(crate) fn kill_process_group(pgid: u32) {
+pub(crate) fn signal_process_group(pgid: u32, signal: &str) {
     if pgid == 0 {
         return;
     }
     let _ = std::process::Command::new("/bin/kill")
-        .args(["-KILL", &format!("-{pgid}")])
+        .args([signal, &format!("-{pgid}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+}
+
+/// Sends `SIGKILL` to the entire Unix process group `pgid`.
+#[cfg(target_os = "macos")]
+pub(crate) fn kill_process_group(pgid: u32) {
+    signal_process_group(pgid, "-KILL");
 }
 
 /// Command: detect locally installed AI CLIs and their authentication status.

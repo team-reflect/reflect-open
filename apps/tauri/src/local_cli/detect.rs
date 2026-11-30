@@ -10,10 +10,12 @@
 //!   (never returning or logging token values) in <5ms.
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use reflect_types::{LocalCliProvider, LocalCliStatus};
 use serde_json::Value;
@@ -34,14 +36,31 @@ pub(crate) struct ClaudeCapabilities {
     pub setting_sources: bool,
 }
 
-static CLAUDE_CAPS_CACHE: OnceLock<Mutex<HashMap<PathBuf, ClaudeCapabilities>>> = OnceLock::new();
+type ClaudeCapsCacheKey = (PathBuf, Option<SystemTime>);
 
-fn caps_cache() -> &'static Mutex<HashMap<PathBuf, ClaudeCapabilities>> {
+static CLAUDE_CAPS_CACHE: OnceLock<Mutex<HashMap<ClaudeCapsCacheKey, ClaudeCapabilities>>> =
+    OnceLock::new();
+
+fn caps_cache() -> &'static Mutex<HashMap<ClaudeCapsCacheKey, ClaudeCapabilities>> {
     CLAUDE_CAPS_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn claude_caps_cache_key(binary: &Path) -> ClaudeCapsCacheKey {
+    let modified = std::fs::metadata(binary)
+        .and_then(|meta| meta.modified())
+        .ok();
+    (binary.to_path_buf(), modified)
+}
+
+fn clear_claude_caps_cache() {
+    if let Ok(mut guard) = caps_cache().lock() {
+        guard.clear();
+    }
 }
 
 /// Detects all 3 local AI CLIs concurrently.
 pub(crate) async fn detect_all() -> Vec<LocalCliStatus> {
+    clear_claude_caps_cache();
     let resolved_path = resolve_path().await;
     let (claude, codex, gemini) = tokio::join!(
         detect_claude(&resolved_path),
@@ -51,11 +70,15 @@ pub(crate) async fn detect_all() -> Vec<LocalCliStatus> {
     vec![claude, codex, gemini]
 }
 
-/// Returns cached `claude --help` capability flags for `binary`, probing once
-/// if not yet cached.
+/// Returns cached `claude --help` capability flags for `binary`, probing if
+/// not yet cached or if the binary's modification time changed.
+///
+/// Failed or empty probes are never cached so a transient error or timeout
+/// cannot poison later invocations.
 pub(crate) async fn claude_capabilities(binary: &Path, resolved_path: &str) -> ClaudeCapabilities {
+    let key = claude_caps_cache_key(binary);
     if let Ok(guard) = caps_cache().lock()
-        && let Some(&caps) = guard.get(binary)
+        && let Some(&caps) = guard.get(&key)
     {
         return caps;
     }
@@ -69,22 +92,22 @@ pub(crate) async fn claude_capabilities(binary: &Path, resolved_path: &str) -> C
         .stderr(Stdio::piped())
         .process_group(0);
 
-    let caps = match run_bounded_output(command, PROBE_TIMEOUT).await {
-        Some(output) => {
+    match run_bounded_output(command, PROBE_TIMEOUT).await {
+        Some(output) if output.status.success() && !output.stdout.is_empty() => {
             let combined = format!(
                 "{}\n{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr)
             );
-            parse_claude_help_capabilities(&combined)
+            let caps = parse_claude_help_capabilities(&combined);
+            if let Ok(mut guard) = caps_cache().lock() {
+                guard.retain(|(cached_path, _), _| cached_path != binary);
+                guard.insert(key, caps);
+            }
+            caps
         }
-        None => ClaudeCapabilities::default(),
-    };
-
-    if let Ok(mut guard) = caps_cache().lock() {
-        guard.insert(binary.to_path_buf(), caps);
+        _ => ClaudeCapabilities::default(),
     }
-    caps
 }
 
 async fn detect_claude(resolved_path: &str) -> LocalCliStatus {
@@ -178,47 +201,65 @@ async fn read_codex_models_cache() -> Vec<String> {
     parse_codex_models_cache(&raw)
 }
 
+/// Unified Gemini CLI authentication resolution shared by detection and
+/// execution so both always agree on auth status and API-key stripping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GeminiAuthResolution {
+    OAuth { auth_method: &'static str },
+    ApiKey,
+    VertexAi,
+    GoogleCloud,
+    Unauthenticated,
+}
+
+impl GeminiAuthResolution {
+    /// Returns true only when Gemini should authenticate via OAuth and strip
+    /// ambient `GEMINI_API_KEY` / `GOOGLE_API_KEY` environment variables.
+    pub(crate) fn should_strip_api_keys(self) -> bool {
+        matches!(self, Self::OAuth { .. })
+    }
+
+    /// Maps the resolved auth mode into `(authenticated, auth_method, subscription_label)`
+    /// for `LocalCliStatus`.
+    pub(crate) fn detection_fields(self) -> (bool, Option<String>, Option<String>) {
+        match self {
+            Self::OAuth { auth_method } => (
+                true,
+                Some(auth_method.to_owned()),
+                Some("Google".to_owned()),
+            ),
+            Self::ApiKey => (true, Some("API key".to_owned()), None),
+            Self::VertexAi => (true, Some("Vertex AI".to_owned()), None),
+            Self::GoogleCloud => (true, Some("Google Cloud".to_owned()), None),
+            Self::Unauthenticated => (false, None, None),
+        }
+    }
+}
+
+/// Resolves the home directory under which Gemini CLI stores `.gemini/`,
+/// respecting a non-empty `GEMINI_CLI_HOME` override and falling back to the
+/// user's home directory.
+pub(crate) fn gemini_home_dir() -> Option<PathBuf> {
+    gemini_home_dir_from(std::env::var_os("GEMINI_CLI_HOME"), dirs::home_dir())
+}
+
+fn gemini_home_dir_from(
+    env_override: Option<OsString>,
+    fallback_home: Option<PathBuf>,
+) -> Option<PathBuf> {
+    env_override
+        .filter(|value| !value.to_string_lossy().trim().is_empty())
+        .map(PathBuf::from)
+        .or(fallback_home)
+}
+
 async fn detect_gemini(resolved_path: &str) -> LocalCliStatus {
     let Some(binary) = find_binary("gemini", resolved_path) else {
         return not_installed(LocalCliProvider::GeminiCli);
     };
 
-    let gemini_dir = dirs::home_dir().map(|home| home.join(".gemini"));
-    let (settings_json, oauth_creds_json, google_accounts_json) = match gemini_dir {
-        Some(dir) => tokio::join!(
-            read_optional_file(dir.join("settings.json")),
-            read_optional_file(dir.join("oauth_creds.json")),
-            read_optional_file(dir.join("google_accounts.json")),
-        ),
-        None => (None, None, None),
-    };
-
-    let file_has_oauth = has_gemini_oauth_creds(oauth_creds_json.as_deref())
-        || has_gemini_google_account(google_accounts_json.as_deref());
-    let keychain_has_oauth = if file_has_oauth {
-        false
-    } else {
-        check_gemini_keychain_exists().await
-    };
-
-    let has_env_api_key = std::env::var("GEMINI_API_KEY")
-        .ok()
-        .is_some_and(|value| !value.trim().is_empty())
-        || std::env::var("GOOGLE_API_KEY")
-            .ok()
-            .is_some_and(|value| !value.trim().is_empty());
-    let has_cloud_project = std::env::var("GOOGLE_CLOUD_PROJECT")
-        .ok()
-        .is_some_and(|value| !value.trim().is_empty());
-
-    let (authenticated, auth_method, subscription_label) = parse_gemini_auth_state(
-        settings_json.as_deref(),
-        oauth_creds_json.as_deref(),
-        google_accounts_json.as_deref(),
-        keychain_has_oauth,
-        has_env_api_key,
-        has_cloud_project,
-    );
+    let (authenticated, auth_method, subscription_label) =
+        resolve_gemini_auth().await.detection_fields();
 
     LocalCliStatus {
         provider: LocalCliProvider::GeminiCli,
@@ -231,18 +272,71 @@ async fn detect_gemini(resolved_path: &str) -> LocalCliStatus {
     }
 }
 
-/// Returns true if Gemini CLI should strip ambient API keys and use OAuth.
-pub(crate) async fn gemini_uses_oauth() -> bool {
-    let Some(path) = dirs::home_dir().map(|home| home.join(".gemini/settings.json")) else {
-        return true;
+/// Resolves Gemini CLI authentication mode using one unified decision path for
+/// both `detect_gemini` and `runner::prepare_invocation`.
+pub(crate) async fn resolve_gemini_auth() -> GeminiAuthResolution {
+    let has_env_api_key = std::env::var("GEMINI_API_KEY")
+        .ok()
+        .is_some_and(|value| !value.trim().is_empty())
+        || std::env::var("GOOGLE_API_KEY")
+            .ok()
+            .is_some_and(|value| !value.trim().is_empty());
+    let has_cloud_project = std::env::var("GOOGLE_CLOUD_PROJECT")
+        .ok()
+        .is_some_and(|value| !value.trim().is_empty());
+    let home = gemini_home_dir();
+    resolve_gemini_auth_for_home(
+        home.as_deref(),
+        has_env_api_key,
+        has_cloud_project,
+        check_gemini_keychain_exists,
+    )
+    .await
+}
+
+async fn resolve_gemini_auth_for_home<F, Fut>(
+    gemini_home: Option<&Path>,
+    has_env_api_key: bool,
+    has_cloud_project: bool,
+    check_keychain: F,
+) -> GeminiAuthResolution
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = bool>,
+{
+    let gemini_dir = gemini_home.map(|home| home.join(".gemini"));
+    let (settings_json, oauth_creds_json) = match gemini_dir {
+        Some(dir) => tokio::join!(
+            read_optional_file(dir.join("settings.json")),
+            read_optional_file(dir.join("oauth_creds.json")),
+        ),
+        None => (None, None),
     };
-    let settings = read_optional_file(path).await;
-    let selected = settings
+
+    let selected_type = settings_json
         .as_deref()
         .and_then(extract_gemini_selected_auth_type);
-    !matches!(
-        selected.as_deref(),
-        Some("gemini-api-key" | "api-key" | "vertex-ai")
+    let file_has_oauth = has_gemini_oauth_creds(oauth_creds_json.as_deref());
+    let needs_keychain = !file_has_oauth
+        && match selected_type.as_deref() {
+            Some("gemini-api-key" | "api-key" | "compute-default-credentials" | "cloud-shell") => {
+                false
+            }
+            Some("vertex-ai") => !has_cloud_project,
+            _ => true,
+        };
+    let keychain_has_oauth = if needs_keychain {
+        check_keychain().await
+    } else {
+        false
+    };
+
+    resolve_gemini_auth_from_inputs(
+        settings_json.as_deref(),
+        oauth_creds_json.as_deref(),
+        keychain_has_oauth,
+        has_env_api_key,
+        has_cloud_project,
     )
 }
 
@@ -455,74 +549,56 @@ fn has_gemini_oauth_creds(oauth_creds_json: Option<&str>) -> bool {
     has_refresh || has_access
 }
 
-fn has_gemini_google_account(google_accounts_json: Option<&str>) -> bool {
-    let Some(raw) = google_accounts_json else {
-        return false;
-    };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
-        return false;
-    };
-    value
-        .get("active")
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|account| !account.trim().is_empty())
-}
-
-/// Evaluates local Gemini CLI auth state without making any network call or
-/// returning secret token strings.
-pub(crate) fn parse_gemini_auth_state(
+/// Evaluates local Gemini CLI auth resolution without making any network call
+/// or returning secret token strings.
+///
+/// Only actual OAuth credential evidence (`oauth_creds.json` tokens or macOS
+/// Keychain `gemini-cli-oauth`) counts as OAuth authentication; account
+/// metadata files such as `google_accounts.json` are not credentials.
+pub(crate) fn resolve_gemini_auth_from_inputs(
     settings_json: Option<&str>,
     oauth_creds_json: Option<&str>,
-    google_accounts_json: Option<&str>,
     keychain_has_oauth: bool,
     has_env_api_key: bool,
     has_cloud_project: bool,
-) -> (bool, Option<String>, Option<String>) {
+) -> GeminiAuthResolution {
     let selected_type = settings_json.and_then(extract_gemini_selected_auth_type);
-    let has_oauth = has_gemini_oauth_creds(oauth_creds_json)
-        || has_gemini_google_account(google_accounts_json)
-        || keychain_has_oauth;
+    let has_oauth = has_gemini_oauth_creds(oauth_creds_json) || keychain_has_oauth;
 
     match selected_type.as_deref() {
         Some("oauth-personal" | "login-with-google") => {
             if has_oauth {
-                (
-                    true,
-                    Some("Google OAuth".to_owned()),
-                    Some("Google".to_owned()),
-                )
+                GeminiAuthResolution::OAuth {
+                    auth_method: "Google OAuth",
+                }
             } else {
-                (false, None, None)
+                GeminiAuthResolution::Unauthenticated
             }
         }
         Some("gemini-api-key" | "api-key") => {
             if has_env_api_key {
-                (true, Some("API key".to_owned()), None)
+                GeminiAuthResolution::ApiKey
             } else {
-                (false, None, None)
+                GeminiAuthResolution::Unauthenticated
             }
         }
         Some("vertex-ai") => {
             if has_cloud_project || has_oauth {
-                (true, Some("Vertex AI".to_owned()), None)
+                GeminiAuthResolution::VertexAi
             } else {
-                (false, None, None)
+                GeminiAuthResolution::Unauthenticated
             }
         }
-        Some("compute-default-credentials" | "cloud-shell") => {
-            (true, Some("Google Cloud".to_owned()), None)
-        }
+        Some("compute-default-credentials" | "cloud-shell") => GeminiAuthResolution::GoogleCloud,
         _ => {
             if has_oauth {
-                (
-                    true,
-                    Some("Google OAuth".to_owned()),
-                    Some("Google".to_owned()),
-                )
+                GeminiAuthResolution::OAuth {
+                    auth_method: "Google OAuth",
+                }
             } else if has_env_api_key {
-                (true, Some("API key".to_owned()), None)
+                GeminiAuthResolution::ApiKey
             } else {
-                (false, None, None)
+                GeminiAuthResolution::Unauthenticated
             }
         }
     }
@@ -530,9 +606,16 @@ pub(crate) fn parse_gemini_auth_state(
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
+
     use super::{
-        ClaudeCapabilities, detect_all, parse_claude_auth_status, parse_claude_help_capabilities,
-        parse_codex_login_status, parse_codex_models_cache, parse_gemini_auth_state,
+        ClaudeCapabilities, GeminiAuthResolution, claude_capabilities, clear_claude_caps_cache,
+        detect_all, gemini_home_dir_from, parse_claude_auth_status, parse_claude_help_capabilities,
+        parse_codex_login_status, parse_codex_models_cache, resolve_gemini_auth_for_home,
+        resolve_gemini_auth_from_inputs,
     };
 
     #[test]
@@ -588,6 +671,94 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn claude_capabilities_does_not_cache_failures_and_invalidates_on_mtime_change() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let binary = temp.path().join("claude");
+        let counter_file = temp.path().join("invocations");
+
+        // 1. Failed probe (non-zero exit) must NOT be cached.
+        std::fs::write(&binary, "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let failed = claude_capabilities(&binary, "/usr/bin:/bin").await;
+        assert_eq!(failed, ClaudeCapabilities::default());
+
+        // 2. Replace binary with a working probe (same path, bumped mtime) -> must re-probe and cache.
+        let script_v1 = format!(
+            "#!/bin/sh\necho x >> \"{}\"\necho \"--setting-sources\"\n",
+            counter_file.display()
+        );
+        std::fs::write(&binary, script_v1).unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let file = std::fs::File::options().write(true).open(&binary).unwrap();
+        file.set_modified(SystemTime::now() + Duration::from_secs(10))
+            .unwrap();
+        drop(file);
+
+        let caps_v1 = claude_capabilities(&binary, "/usr/bin:/bin").await;
+        assert_eq!(
+            caps_v1,
+            ClaudeCapabilities {
+                safe_mode: false,
+                permission_prompts: false,
+                setting_sources: true,
+            }
+        );
+
+        // Second call with unchanged mtime hits cache (counter stays at 1 line).
+        let caps_v1_cached = claude_capabilities(&binary, "/usr/bin:/bin").await;
+        assert_eq!(caps_v1_cached, caps_v1);
+        assert_eq!(
+            std::fs::read_to_string(&counter_file)
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+
+        // 3. Upgrade binary at same path with newer mtime -> cache invalidates and re-probes.
+        let script_v2 = format!(
+            "#!/bin/sh\necho x >> \"{}\"\necho \"--safe-mode --permission-prompts --setting-sources\"\n",
+            counter_file.display()
+        );
+        std::fs::write(&binary, script_v2).unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let file = std::fs::File::options().write(true).open(&binary).unwrap();
+        file.set_modified(SystemTime::now() + Duration::from_secs(20))
+            .unwrap();
+        drop(file);
+
+        let caps_v2 = claude_capabilities(&binary, "/usr/bin:/bin").await;
+        assert_eq!(
+            caps_v2,
+            ClaudeCapabilities {
+                safe_mode: true,
+                permission_prompts: true,
+                setting_sources: true,
+            }
+        );
+        assert_eq!(
+            std::fs::read_to_string(&counter_file)
+                .unwrap()
+                .lines()
+                .count(),
+            2
+        );
+
+        // 4. Clearing cache (as `detect_all()` does) forces a fresh probe even at same mtime.
+        clear_claude_caps_cache();
+        let caps_v2_refreshed = claude_capabilities(&binary, "/usr/bin:/bin").await;
+        assert_eq!(caps_v2_refreshed, caps_v2);
+        assert_eq!(
+            std::fs::read_to_string(&counter_file)
+                .unwrap()
+                .lines()
+                .count(),
+            3
+        );
+    }
+
     #[test]
     fn parses_codex_login_status_from_stderr() {
         assert_eq!(
@@ -626,57 +797,155 @@ mod tests {
     }
 
     #[test]
-    fn parses_gemini_auth_state_from_files_and_keychain() {
-        let settings = r#"{"security":{"auth":{"selectedType":"oauth-personal"}}}"#;
+    fn gemini_home_dir_prefers_non_empty_env_override() {
+        let fallback = Some(PathBuf::from("/Users/alex"));
+        assert_eq!(
+            gemini_home_dir_from(
+                Some(OsString::from("/custom/gemini-home")),
+                fallback.clone()
+            ),
+            Some(PathBuf::from("/custom/gemini-home"))
+        );
+        assert_eq!(
+            gemini_home_dir_from(Some(OsString::from("")), fallback.clone()),
+            fallback
+        );
+        assert_eq!(
+            gemini_home_dir_from(Some(OsString::from("   ")), fallback.clone()),
+            fallback
+        );
+        assert_eq!(gemini_home_dir_from(None, fallback.clone()), fallback);
+    }
+
+    #[test]
+    fn resolves_gemini_auth_consistently_for_detection_and_execution() {
+        let oauth_settings = r#"{"security":{"auth":{"selectedType":"oauth-personal"}}}"#;
         let creds = r#"{"refresh_token":"super-secret-value","access_token":""}"#;
-        let accounts = r#"{"active":"alex@example.com"}"#;
 
-        // OAuth via oauth_creds.json
+        // Explicit OAuth via oauth_creds.json -> authenticated + strips API keys.
+        let via_creds =
+            resolve_gemini_auth_from_inputs(Some(oauth_settings), Some(creds), false, true, false);
         assert_eq!(
-            parse_gemini_auth_state(Some(settings), Some(creds), None, false, false, false),
+            via_creds,
+            GeminiAuthResolution::OAuth {
+                auth_method: "Google OAuth",
+            }
+        );
+        assert_eq!(
+            via_creds.detection_fields(),
             (
                 true,
                 Some("Google OAuth".to_owned()),
                 Some("Google".to_owned())
             )
         );
+        assert!(via_creds.should_strip_api_keys());
 
-        // OAuth via google_accounts.json
+        // Explicit OAuth via macOS Keychain -> authenticated + strips API keys.
+        let via_keychain =
+            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, true, false, false);
         assert_eq!(
-            parse_gemini_auth_state(Some(settings), None, Some(accounts), false, false, false),
-            (
-                true,
-                Some("Google OAuth".to_owned()),
-                Some("Google".to_owned())
-            )
+            via_keychain,
+            GeminiAuthResolution::OAuth {
+                auth_method: "Google OAuth",
+            }
         );
+        assert!(via_keychain.should_strip_api_keys());
 
-        // OAuth via macOS Keychain presence check
-        assert_eq!(
-            parse_gemini_auth_state(Some(settings), None, None, true, false, false),
-            (
-                true,
-                Some("Google OAuth".to_owned()),
-                Some("Google".to_owned())
-            )
-        );
+        // Selected OAuth with no actual creds anywhere -> unauthenticated, does NOT strip.
+        let no_creds =
+            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, false, false, false);
+        assert_eq!(no_creds, GeminiAuthResolution::Unauthenticated);
+        assert_eq!(no_creds.detection_fields(), (false, None, None));
+        assert!(!no_creds.should_strip_api_keys());
 
-        // Selected OAuth with no creds anywhere
+        // Unset selectedType + GEMINI_API_KEY only -> ApiKey (authenticated, does NOT strip!).
+        let unset_with_key = resolve_gemini_auth_from_inputs(None, None, false, true, false);
+        assert_eq!(unset_with_key, GeminiAuthResolution::ApiKey);
         assert_eq!(
-            parse_gemini_auth_state(Some(settings), None, None, false, false, false),
-            (false, None, None)
-        );
-
-        // Legacy top-level selectedAuthType = gemini-api-key
-        let api_settings = r#"{"selectedAuthType":"gemini-api-key"}"#;
-        assert_eq!(
-            parse_gemini_auth_state(Some(api_settings), None, None, false, true, false),
+            unset_with_key.detection_fields(),
             (true, Some("API key".to_owned()), None)
         );
+        assert!(!unset_with_key.should_strip_api_keys());
+
+        // Unset selectedType + OAuth creds + GEMINI_API_KEY -> OAuth (authenticated, strips keys).
+        let unset_with_oauth_and_key =
+            resolve_gemini_auth_from_inputs(None, Some(creds), false, true, false);
         assert_eq!(
-            parse_gemini_auth_state(Some(api_settings), None, None, false, false, false),
-            (false, None, None)
+            unset_with_oauth_and_key,
+            GeminiAuthResolution::OAuth {
+                auth_method: "Google OAuth",
+            }
         );
+        assert!(unset_with_oauth_and_key.should_strip_api_keys());
+
+        // Legacy top-level selectedAuthType = gemini-api-key.
+        let api_settings = r#"{"selectedAuthType":"gemini-api-key"}"#;
+        let explicit_api_key =
+            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, true, false);
+        assert_eq!(explicit_api_key, GeminiAuthResolution::ApiKey);
+        assert_eq!(
+            explicit_api_key.detection_fields(),
+            (true, Some("API key".to_owned()), None)
+        );
+        assert!(!explicit_api_key.should_strip_api_keys());
+
+        let missing_api_key =
+            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, false, false);
+        assert_eq!(missing_api_key, GeminiAuthResolution::Unauthenticated);
+        assert_eq!(missing_api_key.detection_fields(), (false, None, None));
+        assert!(!missing_api_key.should_strip_api_keys());
+
+        // Vertex AI does not strip API keys.
+        let vertex_settings = r#"{"security":{"auth":{"selectedType":"vertex-ai"}}}"#;
+        let vertex =
+            resolve_gemini_auth_from_inputs(Some(vertex_settings), None, false, false, true);
+        assert_eq!(vertex, GeminiAuthResolution::VertexAi);
+        assert_eq!(
+            vertex.detection_fields(),
+            (true, Some("Vertex AI".to_owned()), None)
+        );
+        assert!(!vertex.should_strip_api_keys());
+    }
+
+    #[tokio::test]
+    async fn gemini_account_only_without_creds_or_keychain_is_unauthenticated() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let gemini_dir = temp.path().join(".gemini");
+        std::fs::create_dir_all(&gemini_dir).unwrap();
+        std::fs::write(
+            gemini_dir.join("settings.json"),
+            r#"{"security":{"auth":{"selectedType":"oauth-personal"}}}"#,
+        )
+        .unwrap();
+        // `google_accounts.json` only identifies the account; it is not an OAuth credential.
+        std::fs::write(
+            gemini_dir.join("google_accounts.json"),
+            r#"{"active":"alex@example.com"}"#,
+        )
+        .unwrap();
+
+        let account_only =
+            resolve_gemini_auth_for_home(Some(temp.path()), false, false, || async { false }).await;
+        assert_eq!(account_only, GeminiAuthResolution::Unauthenticated);
+        assert_eq!(account_only.detection_fields(), (false, None, None));
+        assert!(!account_only.should_strip_api_keys());
+
+        // Adding real OAuth tokens in the same GEMINI_CLI_HOME authenticates OAuth.
+        std::fs::write(
+            gemini_dir.join("oauth_creds.json"),
+            r#"{"refresh_token":"real-refresh-token"}"#,
+        )
+        .unwrap();
+        let with_creds =
+            resolve_gemini_auth_for_home(Some(temp.path()), false, false, || async { false }).await;
+        assert_eq!(
+            with_creds,
+            GeminiAuthResolution::OAuth {
+                auth_method: "Google OAuth",
+            }
+        );
+        assert!(with_creds.should_strip_api_keys());
     }
 
     #[tokio::test]

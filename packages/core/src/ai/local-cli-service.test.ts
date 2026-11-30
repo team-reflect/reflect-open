@@ -125,6 +125,33 @@ describe('LocalCliService', () => {
     expect(service.get()).toEqual({ status: 'ready', clis: [CLAUDE_STATUS] })
   })
 
+  it('coalesces a synchronous refresh() triggered by a store subscriber during detecting', async () => {
+    let releaseDetect!: (value: LocalCliStatus[]) => void
+    const { service, ipc } = createHarness({
+      settings: { localCliEnabled: false },
+      detect: () => {
+        return new Promise<LocalCliStatus[]>((resolve) => {
+          releaseDetect = resolve
+        })
+      },
+    })
+
+    let nestedRefresh: Promise<readonly LocalCliStatus[]> | null = null
+    const unsubscribe = service.subscribe(() => {
+      if (service.get().status === 'detecting' && nestedRefresh === null) {
+        nestedRefresh = service.refresh()
+      }
+    })
+
+    const outerRefresh = service.refresh()
+    expect(nestedRefresh).toBe(outerRefresh)
+    expect(ipc.calls().filter((call) => call.command === 'local_cli_detect')).toHaveLength(1)
+
+    releaseDetect([CLAUDE_STATUS])
+    await expect(outerRefresh).resolves.toEqual([CLAUDE_STATUS])
+    unsubscribe()
+  })
+
   it('degrades gracefully to ready + empty list and logs a warning when detection fails', async () => {
     const { service, logger } = createHarness({
       settings: { localCliEnabled: false },
@@ -196,6 +223,11 @@ describe('LocalCliService', () => {
     }
     expect(doneEvents).toEqual([
       {
+        type: 'textDelta',
+        requestId: id.issued()[0]!,
+        delta: 'from return value',
+      },
+      {
         type: 'done',
         requestId: id.issued()[0]!,
         text: 'from return value',
@@ -218,6 +250,35 @@ describe('LocalCliService', () => {
         requestId: id.issued()[1]!,
         kind: 'auth',
         message: 'not logged in',
+      },
+    ])
+  })
+
+  it('reconciles missing text suffix when local_cli_run resolves before final textDelta events arrive', async () => {
+    const { service, ipc, id } = createHarness({ settings: { localCliEnabled: false } })
+
+    ipc.onCommand('local_cli_run', (args) => {
+      const request = args['request'] as { requestId: string }
+      ipc.emit(LOCAL_CLI_EVENT, { type: 'textDelta', requestId: request.requestId, delta: 'Hel' })
+      // Invoke resolves with full text before the remaining "lo" delta or done event arrives.
+      return { text: 'Hello', inputTokens: 12, outputTokens: 5 }
+    })
+
+    const events: LocalCliStreamEvent[] = []
+    for await (const event of service.runStream({ provider: 'claude-code', prompt: 'hi' })) {
+      events.push(event)
+    }
+
+    const expectedRequestId = id.issued()[0]!
+    expect(events).toEqual([
+      { type: 'textDelta', requestId: expectedRequestId, delta: 'Hel' },
+      { type: 'textDelta', requestId: expectedRequestId, delta: 'lo' },
+      {
+        type: 'done',
+        requestId: expectedRequestId,
+        text: 'Hello',
+        inputTokens: 12,
+        outputTokens: 5,
       },
     ])
   })

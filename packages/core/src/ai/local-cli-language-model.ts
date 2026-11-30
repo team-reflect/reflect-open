@@ -293,22 +293,29 @@ export function serializeCliPrompt(prompt: LanguageModelV3Prompt): SerializedCli
   }
 }
 
-function extractFencedBody(text: string, fenceStart: number): string | null {
-  const afterOpen = text.slice(fenceStart + 3)
-  const newlineIndex = afterOpen.indexOf('\n')
-  if (newlineIndex === -1) {
+const OPEN_FENCE_PATTERN = /^```[\w-]*[ \t]*\r?\n/m
+const CLOSE_FENCE_END_PATTERN = /\r?\n```[ \t]*$/
+const CLOSE_FENCE_LINE_PATTERN = /\r?\n```[ \t]*(?=\r?\n|$)/g
+
+function extractFencedBody(text: string): string | null {
+  const openMatch = OPEN_FENCE_PATTERN.exec(text)
+  if (openMatch === null) {
     return null
   }
-  const infoString = afterOpen.slice(0, newlineIndex).trim().toLowerCase()
-  if (infoString !== '' && infoString !== 'json') {
+  const bodyStart = openMatch.index + openMatch[0].length
+  const remainder = text.slice(bodyStart)
+  const endMatch = CLOSE_FENCE_END_PATTERN.exec(remainder)
+  if (endMatch !== null) {
+    return remainder.slice(0, endMatch.index).trim()
+  }
+  let lastCloseIndex = -1
+  for (const closeMatch of remainder.matchAll(CLOSE_FENCE_LINE_PATTERN)) {
+    lastCloseIndex = closeMatch.index
+  }
+  if (lastCloseIndex === -1) {
     return null
   }
-  const bodyStart = fenceStart + 3 + newlineIndex + 1
-  const closeIndex = text.indexOf('```', bodyStart)
-  if (closeIndex === -1) {
-    return null
-  }
-  return text.slice(bodyStart, closeIndex).trim()
+  return remainder.slice(0, lastCloseIndex).trim()
 }
 
 /**
@@ -317,22 +324,10 @@ function extractFencedBody(text: string, fenceStart: number): string | null {
  */
 export function stripJsonCodeFence(text: string): string {
   const trimmed = text.trim()
-  if (trimmed.startsWith('```') && trimmed.endsWith('```')) {
-    const inner = extractFencedBody(trimmed, 0)
-    if (inner !== null) {
-      return inner
-    }
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    return trimmed
   }
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
-    const fenceStart = trimmed.indexOf('```')
-    if (fenceStart !== -1) {
-      const inner = extractFencedBody(trimmed, fenceStart)
-      if (inner !== null) {
-        return inner
-      }
-    }
-  }
-  return trimmed
+  return extractFencedBody(trimmed) ?? trimmed
 }
 
 function buildJsonFormatInstruction(
@@ -367,12 +362,17 @@ function buildToolInstructions(
     `When you need to call a tool, output a tag in the exact format: ${TOOL_CALL_OPEN_TAG}{"name":"<tool_name>","arguments":{...}}${TOOL_CALL_CLOSE_TAG}`,
     'Emit one tag per tool call. You may emit multiple tool call tags in a single turn.',
     'After emitting tool call tags, stop immediately and wait for the tool results — never fabricate tool results.',
-    `When no tool is needed (or once tool results answer the question), reply directly in plain Markdown without any ${TOOL_CALL_OPEN_TAG} tags.`,
   ]
   if (toolChoice?.type === 'required') {
     lines.push('You MUST call at least one tool in this response.')
   } else if (toolChoice?.type === 'tool') {
-    lines.push(`You MUST call the tool "${toolChoice.toolName}" in this response.`)
+    lines.push(
+      `You MUST call the tool "${toolChoice.toolName}" in this response. Do not call any other tool.`,
+    )
+  } else {
+    lines.push(
+      `When no tool is needed (or once tool results answer the question), reply directly in plain Markdown without any ${TOOL_CALL_OPEN_TAG} tags.`,
+    )
   }
   lines.push('Available tools:')
   for (const tool of tools) {
@@ -391,6 +391,34 @@ function partialOpenTagSuffixLength(text: string): number {
     }
   }
   return 0
+}
+
+function findClosingToolTagOutsideJsonString(buffer: string, startIndex: number): number {
+  let inString = false
+  let escaped = false
+
+  for (let index = startIndex; index < buffer.length; index += 1) {
+    const char = buffer[index]
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (char === '\\') {
+        escaped = true
+      } else if (char === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (char === '"') {
+      inString = true
+      continue
+    }
+    if (char === '<' && buffer.startsWith(TOOL_CALL_CLOSE_TAG, index)) {
+      return index
+    }
+  }
+
+  return -1
 }
 
 /**
@@ -433,7 +461,7 @@ export function createToolCallStreamParser(
           break
         }
 
-        const closeIndex = buffer.indexOf(TOOL_CALL_CLOSE_TAG)
+        const closeIndex = findClosingToolTagOutsideJsonString(buffer, 0)
         if (closeIndex === -1) {
           break
         }
@@ -561,6 +589,28 @@ async function mapLocalCliError(
   return new AppError('unknown', message.trim() || `${label} failed.`)
 }
 
+type RequiredToolChoice = Extract<LanguageModelV3ToolChoice, { type: 'required' | 'tool' }>
+
+function missingDoneText(streamedText: string, doneText: string): string {
+  if (doneText.length > streamedText.length && doneText.startsWith(streamedText)) {
+    return doneText.slice(streamedText.length)
+  }
+  return ''
+}
+
+async function missingRequiredToolCallError(
+  provider: LocalCliProviderId,
+  toolChoice: RequiredToolChoice,
+): Promise<Error> {
+  const { NoOutputGeneratedError } = await import('@reflect/modules/ai')
+  const label = aiProvider(provider).label
+  const message =
+    toolChoice.type === 'tool'
+      ? `${label} did not invoke required tool "${toolChoice.toolName}".`
+      : `${label} did not invoke any required tool.`
+  return new NoOutputGeneratedError({ message })
+}
+
 function prepareCall(
   provider: LocalCliProviderId,
   model: string,
@@ -569,13 +619,30 @@ function prepareCall(
   readonly runRequest: LocalCliRunInput
   readonly allowedToolNames: ReadonlySet<string>
   readonly toolsEnabled: boolean
+  readonly requiredToolChoice: RequiredToolChoice | null
 } {
   const serialized = serializeCliPrompt(options.prompt)
   const functionTools = (options.tools ?? []).filter(
     (tool): tool is LanguageModelV3FunctionTool => tool.type === 'function',
   )
-  const toolsEnabled = functionTools.length > 0 && options.toolChoice?.type !== 'none'
-  const allowedToolNames = new Set(functionTools.map((tool) => tool.name))
+  const allToolNames = new Set(functionTools.map((tool) => tool.name))
+  const toolChoice = options.toolChoice
+
+  let allowedToolNames: ReadonlySet<string>
+  if (toolChoice?.type === 'none') {
+    allowedToolNames = new Set<string>()
+  } else if (toolChoice?.type === 'tool') {
+    allowedToolNames = allToolNames.has(toolChoice.toolName)
+      ? new Set([toolChoice.toolName])
+      : new Set<string>()
+  } else {
+    allowedToolNames = allToolNames
+  }
+
+  const toolsEnabled = allowedToolNames.size > 0
+  const requiredToolChoice: RequiredToolChoice | null =
+    toolChoice?.type === 'required' || toolChoice?.type === 'tool' ? toolChoice : null
+  const promptTools = functionTools.filter((tool) => allowedToolNames.has(tool.name))
 
   const systemSections: string[] = []
   if (serialized.systemPrompt !== null) {
@@ -585,7 +652,7 @@ function prepareCall(
     systemSections.push(buildJsonFormatInstruction(options.responseFormat))
   }
   if (toolsEnabled) {
-    systemSections.push(buildToolInstructions(functionTools, options.toolChoice))
+    systemSections.push(buildToolInstructions(promptTools, toolChoice))
   }
 
   const systemPrompt = systemSections.length > 0 ? systemSections.join('\n\n') : null
@@ -597,7 +664,7 @@ function prepareCall(
     ...(serialized.attachments.length > 0 ? { attachments: serialized.attachments } : {}),
   }
 
-  return { runRequest, allowedToolNames, toolsEnabled }
+  return { runRequest, allowedToolNames, toolsEnabled, requiredToolChoice }
 }
 
 /**
@@ -619,20 +686,23 @@ export function createLocalCliLanguageModel(
       if (isAborted(options.abortSignal)) {
         throw abortError(options.abortSignal!)
       }
-      const { runRequest, allowedToolNames, toolsEnabled } = prepareCall(provider, model, options)
+      const { runRequest, allowedToolNames, toolsEnabled, requiredToolChoice } = prepareCall(
+        provider,
+        model,
+        options,
+      )
 
       let rawText = ''
-      let sawDelta = false
       let inputTokens: number | null = null
       let outputTokens: number | null = null
 
       for await (const event of localCli.runStream(runRequest, options.abortSignal)) {
         if (event.type === 'textDelta') {
-          sawDelta = true
           rawText += event.delta
         } else if (event.type === 'done') {
-          if (!sawDelta && event.text !== '') {
-            rawText = event.text
+          const suffix = missingDoneText(rawText, event.text)
+          if (suffix !== '') {
+            rawText += suffix
           }
           inputTokens = event.inputTokens
           outputTokens = event.outputTokens
@@ -680,6 +750,10 @@ export function createLocalCliLanguageModel(
         content.push({ type: 'text', text: finalText })
       }
 
+      if (requiredToolChoice !== null && !hasToolCalls) {
+        throw await missingRequiredToolCallError(provider, requiredToolChoice)
+      }
+
       return {
         content,
         finishReason: { unified: hasToolCalls ? 'tool-calls' : 'stop', raw: undefined },
@@ -692,7 +766,11 @@ export function createLocalCliLanguageModel(
       if (options.abortSignal?.aborted === true) {
         return Promise.reject(abortError(options.abortSignal))
       }
-      const { runRequest, allowedToolNames, toolsEnabled } = prepareCall(provider, model, options)
+      const { runRequest, allowedToolNames, toolsEnabled, requiredToolChoice } = prepareCall(
+        provider,
+        model,
+        options,
+      )
       const streamAbort = new AbortController()
       const onParentAbort = (): void => {
         streamAbort.abort(options.abortSignal?.reason)
@@ -704,7 +782,7 @@ export function createLocalCliLanguageModel(
           let textStarted = false
           let textId = id.uuid()
           let hasToolCalls = false
-          let sawDelta = false
+          let streamedText = ''
           let finished = false
           const parser = toolsEnabled ? createToolCallStreamParser(allowedToolNames) : null
 
@@ -751,24 +829,34 @@ export function createLocalCliLanguageModel(
                 break
               }
               if (event.type === 'textDelta') {
-                sawDelta = true
+                streamedText += event.delta
                 emitItems(
                   parser !== null
                     ? parser.push(event.delta)
                     : [{ type: 'text', text: event.delta }],
                 )
               } else if (event.type === 'done') {
-                if (!sawDelta && event.text !== '') {
+                const suffix = missingDoneText(streamedText, event.text)
+                if (suffix !== '') {
+                  streamedText += suffix
                   emitItems(
-                    parser !== null
-                      ? parser.push(event.text)
-                      : [{ type: 'text', text: event.text }],
+                    parser !== null ? parser.push(suffix) : [{ type: 'text', text: suffix }],
                   )
                 }
                 if (parser !== null) {
                   emitItems(parser.flush())
                 }
                 closeTextIfOpen()
+                if (requiredToolChoice !== null && !hasToolCalls) {
+                  const missingError = await missingRequiredToolCallError(
+                    provider,
+                    requiredToolChoice,
+                  )
+                  controller.enqueue({ type: 'error', error: missingError })
+                  finished = true
+                  controller.close()
+                  return
+                }
                 controller.enqueue({
                   type: 'finish',
                   finishReason: { unified: hasToolCalls ? 'tool-calls' : 'stop', raw: undefined },
@@ -804,6 +892,13 @@ export function createLocalCliLanguageModel(
               emitItems(parser.flush())
             }
             closeTextIfOpen()
+            if (requiredToolChoice !== null && !hasToolCalls) {
+              const missingError = await missingRequiredToolCallError(provider, requiredToolChoice)
+              controller.enqueue({ type: 'error', error: missingError })
+              finished = true
+              controller.close()
+              return
+            }
             controller.enqueue({
               type: 'finish',
               finishReason: { unified: hasToolCalls ? 'tool-calls' : 'stop', raw: undefined },

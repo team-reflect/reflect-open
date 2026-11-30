@@ -134,9 +134,9 @@ class LocalCliServiceImpl implements LocalCliService {
       return this.#inFlight
     }
     const previousClis = this.#store.get().clis
-    this.#store.set({ status: 'detecting', clis: previousClis })
     const promise = this.#detect()
     this.#inFlight = promise
+    this.#store.set({ status: 'detecting', clis: previousClis })
     return promise
   }
 
@@ -253,13 +253,33 @@ class LocalCliServiceImpl implements LocalCliService {
     )
 
     try {
+      let emittedText = ''
       while (true) {
         while (queue.length > 0) {
           const nextEvent = queue.shift()!
-          yield nextEvent
-          if (nextEvent.type === 'done' || nextEvent.type === 'error') {
+          if (nextEvent.type === 'textDelta') {
+            emittedText += nextEvent.delta
+            yield nextEvent
+            continue
+          }
+          if (nextEvent.type === 'done') {
+            if (
+              nextEvent.text.length > emittedText.length &&
+              nextEvent.text.startsWith(emittedText)
+            ) {
+              const missingDelta = nextEvent.text.slice(emittedText.length)
+              emittedText = nextEvent.text
+              yield {
+                type: 'textDelta',
+                requestId,
+                delta: missingDelta,
+              }
+            }
+            yield nextEvent
             return
           }
+          yield nextEvent
+          return
         }
         if (ended) {
           return

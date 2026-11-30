@@ -44,12 +44,32 @@ pub(crate) async fn resolve_path() -> String {
 }
 
 /// Locates an executable binary by name along `resolved_path`.
+///
+/// Relative `PATH` entries are resolved against the current working directory
+/// so spawning the returned path with a different `current_dir(...)` never
+/// fails on a relative executable path.
 pub(crate) fn find_binary(name: &str, resolved_path: &str) -> Option<PathBuf> {
+    let cwd = std::env::current_dir().ok();
+    find_binary_with_cwd(name, resolved_path, cwd.as_deref())
+}
+
+fn find_binary_with_cwd(name: &str, resolved_path: &str, cwd: Option<&Path>) -> Option<PathBuf> {
     for dir in std::env::split_paths(resolved_path) {
         if dir.as_os_str().is_empty() {
             continue;
         }
-        let candidate = dir.join(name);
+        let resolved_dir = if dir.is_absolute() {
+            dir
+        } else if let Some(cwd) = cwd {
+            if dir == Path::new(".") {
+                cwd.to_path_buf()
+            } else {
+                cwd.join(dir)
+            }
+        } else {
+            dir
+        };
+        let candidate = resolved_dir.join(name);
         if is_executable_file(&candidate) {
             return Some(candidate);
         }
@@ -318,5 +338,48 @@ mod tests {
         let path_str = bin_dir.to_string_lossy().into_owned();
         assert_eq!(find_binary("plain", &path_str), None);
         assert_eq!(find_binary("tool", &path_str), Some(exec));
+    }
+
+    #[test]
+    fn find_binary_resolves_relative_path_entries_to_absolute() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let bin_dir = temp.path().join("bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+
+        let exec = bin_dir.join("rel-tool");
+        std::fs::write(&exec, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&exec, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // Build a genuine relative path from the process cwd to `bin_dir` without
+        // mutating the process-global cwd.
+        let cwd = std::env::current_dir().expect("cwd");
+        let mut relative_dir = PathBuf::new();
+        for component in cwd.components() {
+            if matches!(component, std::path::Component::Normal(_)) {
+                relative_dir.push("..");
+            }
+        }
+        for component in bin_dir.components() {
+            if let std::path::Component::Normal(part) = component {
+                relative_dir.push(part);
+            }
+        }
+        assert!(!relative_dir.is_absolute());
+
+        let found = find_binary("rel-tool", &relative_dir.to_string_lossy())
+            .expect("should find executable via relative PATH entry");
+        assert!(
+            found.is_absolute(),
+            "returned path should be absolute, got {}",
+            found.display()
+        );
+
+        // Verify the resolved absolute path executes cleanly from an unrelated cwd.
+        let other_dir = tempfile::tempdir().expect("other tempdir");
+        let status = std::process::Command::new(&found)
+            .current_dir(other_dir.path())
+            .status()
+            .expect("spawn resolved binary");
+        assert!(status.success());
     }
 }
