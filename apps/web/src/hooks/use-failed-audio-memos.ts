@@ -32,9 +32,10 @@ export function useFailedAudioMemos(): FailedAudioMemos {
     try {
       await audioMemo.retryTranscription(base)
       await refetch()
-    } finally {
-      setRetryingBase(null)
+    } catch {
+      // The list keeps its last state.
     }
+    setRetryingBase(null)
   }
 
   return {
