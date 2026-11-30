@@ -1734,6 +1734,15 @@
       ]
     },
     {
+      "name": "collapse-white-space",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "url": "https://github.com/wooorm/collapse-white-space#readme",
+      "texts": [
+        "w3oy"
+      ]
+    },
+    {
       "name": "color_quant",
       "ecosystem": "cargo",
       "license": "MIT",
