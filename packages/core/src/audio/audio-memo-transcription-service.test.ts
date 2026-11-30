@@ -667,15 +667,11 @@ describe('AudioMemoTranscriptionService.listFailed', () => {
       {
         base: later.base,
         title: later.title,
-        date: later.date,
-        notePath: later.notePath,
         message: null,
       },
       {
         base: earlier.base,
         title: earlier.title,
-        date: earlier.date,
-        notePath: earlier.notePath,
         message: 'bad container',
       },
     ])
@@ -712,6 +708,19 @@ describe('AudioMemoTranscriptionService.reconcile with a forced memo', () => {
 
     expect(kit.transcription.calls()).toHaveLength(2)
     expect(await kit.service.listFailed(3)).toMatchObject([{ message: 'provider down' }])
+  })
+
+  it('leaves the note of a forced memo that has no failed segment', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult('memo transcript')
+    await kit.reconcile()
+    const noteWrites = kit.noteFile.getWrites(MEMO.notePath).length
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual({ pending: 0, transcribed: 0, rejected: 0, stopped: null })
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toHaveLength(noteWrites)
   })
 
   it('retries a waiting memo before its hour is over', async () => {

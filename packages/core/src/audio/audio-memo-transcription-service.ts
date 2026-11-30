@@ -83,7 +83,7 @@ export interface ReconcileAudioMemosInput {
    */
   onWork?: () => void
   /**
-   * Session bases to transcribe again now, whatever their failures or notes.
+   * Session bases whose failed segments are transcribed again now, without the wait.
    */
   forced: ReadonlySet<string>
 }
@@ -94,8 +94,6 @@ export interface ReconcileAudioMemosInput {
 export interface FailedAudioMemo {
   base: string
   title: string
-  date: string
-  notePath: string
   /**
    * Why a segment was settled as failed, or `null` while a retry is still due.
    */
@@ -430,6 +428,11 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
     this.#forced.clear()
     try {
       await this.#runPass(isStale, forced)
+    } catch (cause) {
+      // The loop ends on a throw, so no later pass settles the queued retries.
+      this.#forced.clear()
+      this.#settleRetries(this.#retrySettlers.splice(0))
+      throw cause
     } finally {
       this.#settleRetries(settlers)
     }
@@ -667,19 +670,34 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   }
 
   async listFailed(generation: number): Promise<FailedAudioMemo[]> {
+    const sessions = await this.#listSessions(generation)
+    const failures = await Promise.all(
+      sessions.map((session) => this.#readFailedParts(session, generation)),
+    )
     const failed: FailedAudioMemo[] = []
-    for (const session of await this.#listSessions(generation)) {
-      const caches = await Promise.all(
-        session.parts.map((part) => this.#readPartTranscript(part, generation)),
-      )
-      const rejected = caches.find((cache) => cache?.rejected !== undefined)
-      if (rejected === undefined && !caches.some((cache) => cache?.failures !== undefined)) {
+    for (const [i, session] of sessions.entries()) {
+      const parts = failures[i] ?? []
+      if (parts.length === 0) {
         continue
       }
-      const { base, title, date, notePath } = session.memo
-      failed.push({ base, title, date, notePath, message: rejected?.rejected ?? null })
+      const { base, title } = session.memo
+      const message = parts.find((part) => part.rejected !== undefined)?.rejected ?? null
+      failed.push({ base, title, message })
     }
     return failed.reverse()
+  }
+
+  /**
+   * The segment caches of `session` that hold a failure.
+   */
+  async #readFailedParts(
+    session: AudioMemoSession,
+    generation: number,
+  ): Promise<Array<Exclude<AudioMemoPartCache, { text: string }>>> {
+    const caches = await Promise.all(
+      session.parts.map((part) => this.#readPartTranscript(part, generation)),
+    )
+    return caches.filter((cache) => cache !== null).filter((cache) => cache.text === undefined)
   }
 
   openSession(options: AudioMemoTranscriptionSessionOptions): AudioMemoTranscriptionSession {
@@ -733,7 +751,10 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
     const existingNotes = new Set(notes.map((file) => file.path))
     const pending: AudioMemoSession[] = []
     for (const session of sessions) {
-      if (forced.has(session.memo.base)) {
+      if (
+        forced.has(session.memo.base) &&
+        (await this.#readFailedParts(session, generation)).length > 0
+      ) {
         pending.push(session)
         continue
       }

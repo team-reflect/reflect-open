@@ -30,6 +30,7 @@ export function FailedTranscriptionsField(): ReactElement | null {
             <Button
               size="xs"
               variant="secondary"
+              aria-label={`Retry ${memo.title}`}
               disabled={retryingBase !== null}
               onClick={() => retry(memo.base)}
             >

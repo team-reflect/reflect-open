@@ -147,8 +147,6 @@ describe('SettingsScreen', () => {
       {
         base: '2026-12-01-0900',
         title: 'Audio memo 9:00 AM',
-        date: '2026-12-01',
-        notePath: 'audio-memos/2026-12-01-0900.md',
         message: 'The audio file is corrupt',
       },
     ]

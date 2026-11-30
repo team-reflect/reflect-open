@@ -271,6 +271,7 @@ export function SettingsButtonRow({
         <button
           type="button"
           data-back-swipe="on"
+          aria-label={`${buttonLabel} ${label}`}
           className="-my-2 -mr-2 shrink-0 p-2 text-primary transition-opacity active:opacity-60 disabled:opacity-50"
           onClick={onPress}
           disabled={disabled}
