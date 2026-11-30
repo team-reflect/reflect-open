@@ -9,14 +9,14 @@ import type {
   LocalCliStreamEvent,
 } from '@reflect/types'
 import { z } from 'zod'
-import { errorMessage, isAppError } from '../errors.ts'
-import type { IpcBridgeService } from '../ipc/ipc-service.ts'
-import type { IdService } from '../ports/id-service.ts'
-import type { LoggerService } from '../ports/logger-service.ts'
-import type { PlatformFacts } from '../ports/platform-facts.ts'
-import type { SettingsService } from '../settings/settings-service.ts'
-import { WritableStore, type Store } from '../store.ts'
-import type { Unlisten } from '../unlisten.ts'
+import { errorMessage, isAppError } from '../../errors.ts'
+import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
+import type { IdService } from '../../ports/id-service.ts'
+import type { LoggerService } from '../../ports/logger-service.ts'
+import type { PlatformFacts } from '../../ports/platform-facts.ts'
+import type { SettingsService } from '../../settings/settings-service.ts'
+import { WritableStore, type Store } from '../../store.ts'
+import type { Unlisten } from '../../unlisten.ts'
 
 export type {
   LocalCliAttachment,
@@ -95,8 +95,70 @@ export interface LocalCliService extends Store<LocalCliState> {
   runStream(request: LocalCliRunInput, signal?: AbortSignal): AsyncGenerator<LocalCliStreamEvent>
 }
 
+/**
+ * Return any trailing text present in `finalText` that has not yet been
+ * emitted in `streamedText`, or `''` if `streamedText` already covers it.
+ */
+export function reconcileTrailingText(streamedText: string, finalText: string): string {
+  if (finalText.length > streamedText.length && finalText.startsWith(streamedText)) {
+    return finalText.slice(streamedText.length)
+  }
+  return ''
+}
+
 function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true
+}
+
+interface StreamEventQueue {
+  readonly push: (event: LocalCliStreamEvent) => void
+  readonly finish: () => void
+  readonly hasTerminal: () => boolean
+  readonly isEnded: () => boolean
+  readonly next: () => Promise<LocalCliStreamEvent | null>
+}
+
+function createStreamEventQueue(): StreamEventQueue {
+  const queue: LocalCliStreamEvent[] = []
+  let wake: (() => void) | null = null
+  let ended = false
+  let terminalSeen = false
+
+  const notify = (): void => {
+    const resolve = wake
+    wake = null
+    resolve?.()
+  }
+
+  return {
+    push(event: LocalCliStreamEvent): void {
+      if (ended) {
+        return
+      }
+      queue.push(event)
+      if (event.type === 'done' || event.type === 'error') {
+        terminalSeen = true
+      }
+      notify()
+    },
+    finish(): void {
+      ended = true
+      notify()
+    },
+    hasTerminal: () => terminalSeen,
+    isEnded: () => ended,
+    async next(): Promise<LocalCliStreamEvent | null> {
+      while (queue.length === 0) {
+        if (ended) {
+          return null
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve
+        })
+      }
+      return queue.shift()!
+    },
+  }
 }
 
 class LocalCliServiceImpl implements LocalCliService {
@@ -159,33 +221,8 @@ class LocalCliServiceImpl implements LocalCliService {
       return
     }
 
-    const queue: LocalCliStreamEvent[] = []
-    let wake: (() => void) | null = null
-    let ended = false
-    let terminalSeen = false
+    const eventQueue = createStreamEventQueue()
     let cancelled = false
-
-    const notify = (): void => {
-      const resolve = wake
-      wake = null
-      resolve?.()
-    }
-
-    const push = (event: LocalCliStreamEvent): void => {
-      if (ended) {
-        return
-      }
-      queue.push(event)
-      if (event.type === 'done' || event.type === 'error') {
-        terminalSeen = true
-      }
-      notify()
-    }
-
-    const finish = (): void => {
-      ended = true
-      notify()
-    }
 
     // Subscribe BEFORE starting `local_cli_run` so early deltas or fast errors
     // emitted by the backend cannot race past our listener.
@@ -198,7 +235,7 @@ class LocalCliServiceImpl implements LocalCliService {
       if (parsed.data.requestId !== requestId) {
         return
       }
-      push(parsed.data)
+      eventQueue.push(parsed.data)
     })
 
     if (isAborted(signal)) {
@@ -216,7 +253,7 @@ class LocalCliServiceImpl implements LocalCliService {
 
     const onAbort = (): void => {
       cancelBackend()
-      finish()
+      eventQueue.finish()
     }
 
     signal?.addEventListener('abort', onAbort, { once: true })
@@ -228,8 +265,8 @@ class LocalCliServiceImpl implements LocalCliService {
 
     void ipc.call('local_cli_run', { request: wireRequest }).then(
       (result: LocalCliRunResult) => {
-        if (!cancelled && !terminalSeen) {
-          push({
+        if (!cancelled && !eventQueue.hasTerminal()) {
+          eventQueue.push({
             type: 'done',
             requestId,
             text: result.text,
@@ -237,59 +274,47 @@ class LocalCliServiceImpl implements LocalCliService {
             outputTokens: result.outputTokens,
           })
         }
-        finish()
+        eventQueue.finish()
       },
       (error: unknown) => {
-        if (!cancelled && !terminalSeen) {
-          push({
+        if (!cancelled && !eventQueue.hasTerminal()) {
+          eventQueue.push({
             type: 'error',
             requestId,
             kind: isAppError(error) ? error.kind : 'unknown',
             message: errorMessage(error),
           })
         }
-        finish()
+        eventQueue.finish()
       },
     )
 
     try {
       let emittedText = ''
       while (true) {
-        while (queue.length > 0) {
-          const nextEvent = queue.shift()!
-          if (nextEvent.type === 'textDelta') {
-            emittedText += nextEvent.delta
-            yield nextEvent
-            continue
-          }
-          if (nextEvent.type === 'done') {
-            if (
-              nextEvent.text.length > emittedText.length &&
-              nextEvent.text.startsWith(emittedText)
-            ) {
-              const missingDelta = nextEvent.text.slice(emittedText.length)
-              emittedText = nextEvent.text
-              yield {
-                type: 'textDelta',
-                requestId,
-                delta: missingDelta,
-              }
-            }
-            yield nextEvent
-            return
+        const nextEvent = await eventQueue.next()
+        if (nextEvent === null) {
+          return
+        }
+        if (nextEvent.type === 'textDelta') {
+          emittedText += nextEvent.delta
+          yield nextEvent
+          continue
+        }
+        if (nextEvent.type === 'done') {
+          const missingDelta = reconcileTrailingText(emittedText, nextEvent.text)
+          if (missingDelta !== '') {
+            emittedText = nextEvent.text
+            yield { type: 'textDelta', requestId, delta: missingDelta }
           }
           yield nextEvent
           return
         }
-        if (ended) {
-          return
-        }
-        await new Promise<void>((resolve) => {
-          wake = resolve
-        })
+        yield nextEvent
+        return
       }
     } finally {
-      if (!ended && !terminalSeen && !cancelled) {
+      if (!eventQueue.isEnded() && !eventQueue.hasTerminal() && !cancelled) {
         cancelBackend()
       }
       signal?.removeEventListener('abort', onAbort)

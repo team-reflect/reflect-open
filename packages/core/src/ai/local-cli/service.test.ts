@@ -1,16 +1,16 @@
 import { returnNull } from '@ocavue/utils'
 import type { LocalCliStatus, LocalCliStreamEvent } from '@reflect/types'
 import { describe, expect, it, vi } from 'vitest'
-import { AppError } from '../errors.ts'
-import type { Settings } from '../settings/schema.ts'
+import { AppError } from '../../errors.ts'
+import type { Settings } from '../../settings/schema.ts'
 import {
   createTestIdService,
   createTestIpcBridgeService,
   createTestLoggerService,
   createTestPlatformService,
   createTestSettingsService,
-} from '../testing/index.ts'
-import { createLocalCliService, LOCAL_CLI_EVENT } from './local-cli-service.ts'
+} from '../../testing/index.ts'
+import { createLocalCliService, LOCAL_CLI_EVENT, reconcileTrailingText } from './service.ts'
 
 const CLAUDE_STATUS: LocalCliStatus = {
   provider: 'claude-code',
@@ -56,6 +56,15 @@ function createHarness(
   const service = createLocalCliService({ ipc, platform, settings, id, logger })
   return { service, ipc, settings, platform, id, logger }
 }
+
+describe('reconcileTrailingText', () => {
+  it('returns only the unemitted suffix when finalText extends streamedText', () => {
+    expect(reconcileTrailingText('Hel', 'Hello')).toBe('lo')
+    expect(reconcileTrailingText('Hello', 'Hello')).toBe('')
+    expect(reconcileTrailingText('Hello', '')).toBe('')
+    expect(reconcileTrailingText('Hello', 'World')).toBe('')
+  })
+})
 
 describe('LocalCliService', () => {
   it('stays unavailable and never calls local_cli_detect on non-macOS platforms', async () => {

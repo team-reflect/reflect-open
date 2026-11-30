@@ -34,7 +34,7 @@ import {
   createLazyAiSdkLoader,
   type LanguageModelService,
 } from './ai/language-model-service.ts'
-import { createLocalCliService, type LocalCliService } from './ai/local-cli-service.ts'
+import { createLocalCliService, type LocalCliService } from './ai/local-cli/service.ts'
 import { createChatEngineService, type ChatEngineService } from './ai/chat/chat-engine-service.ts'
 import {
   createChatGraphContextService,

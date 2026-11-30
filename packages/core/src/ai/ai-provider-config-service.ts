@@ -18,7 +18,7 @@ import type { AiCredentialService, AiKeyReader } from './ai-credential-service.t
 import type { AiKeyValidationService } from './ai-key-validation-service.ts'
 import { pickAudioMemoEnrichmentConfig } from './transcript-enrichment-service.ts'
 import { chatModelOptions, resolveChatModel, type ChatModelOption } from './chat/model-options.ts'
-import type { LocalCliService, LocalCliState } from './local-cli-service.ts'
+import type { LocalCliService, LocalCliState, LocalCliStatus } from './local-cli/service.ts'
 import {
   aiProvider,
   aiProviderRequiresApiKey,
@@ -163,6 +163,40 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
   audioMemoEnrichmentConfig(): AiProviderConfig | null
 }
 
+function collectDiscoveredCliModels(
+  clis: readonly LocalCliStatus[],
+): Partial<Record<LocalCliProviderId, readonly string[]>> {
+  const discovered: Partial<Record<LocalCliProviderId, readonly string[]>> = {}
+  for (const cli of clis) {
+    if (cli.models.length > 0) {
+      discovered[cli.provider] = cli.models
+    }
+  }
+  return discovered
+}
+
+function buildDetectedCliConfigs(
+  settings: Settings,
+  localCliState: LocalCliState,
+): LocalCliProviderConfig[] {
+  if (!settings.localCliEnabled) {
+    return []
+  }
+  const authenticatedProviders = new Set(
+    localCliState.clis
+      .filter((cli) => cli.installed && cli.authenticated)
+      .map((cli) => cli.provider),
+  )
+  return LOCAL_CLI_PROVIDER_IDS.filter((providerId) => authenticatedProviders.has(providerId)).map(
+    (providerId) => ({
+      id: localCliConfigId(providerId),
+      provider: providerId,
+      model: settings.localCliModels[providerId] ?? LOCAL_CLI_DEFAULT_MODEL,
+      keyHint: '',
+    }),
+  )
+}
+
 class AiProviderConfigServiceImpl implements AiProviderConfigService {
   readonly #deps: AiProviderConfigServiceDeps
   readonly #store: Store<AiProvidersState>
@@ -178,35 +212,19 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
     this.chatModelOptionsStore = combineStores(
       [this.#store, deps.localCli],
       (providersState, localCliState): ChatModelOption[] => {
-        const discoveredCliModels: Partial<Record<LocalCliProviderId, readonly string[]>> = {}
-        for (const cli of localCliState.clis) {
-          if (cli.models.length > 0) {
-            discoveredCliModels[cli.provider] = cli.models
-          }
-        }
-        return chatModelOptions(providersState.providers, discoveredCliModels)
+        return chatModelOptions(
+          providersState.providers,
+          collectDiscoveredCliModels(localCliState.clis),
+        )
       },
       isDeepEqual,
     )
   }
 
   #deriveState(settings: Settings, localCliState: LocalCliState): AiProvidersState {
-    const detectedCliConfigs: LocalCliProviderConfig[] = []
-    if (this.#deps.platform.isMacosDesktop && settings.localCliEnabled) {
-      for (const providerId of LOCAL_CLI_PROVIDER_IDS) {
-        const detected = localCliState.clis.find(
-          (cli) => cli.provider === providerId && cli.installed && cli.authenticated,
-        )
-        if (detected !== undefined) {
-          detectedCliConfigs.push({
-            id: localCliConfigId(providerId),
-            provider: providerId,
-            model: settings.localCliModels[providerId] ?? LOCAL_CLI_DEFAULT_MODEL,
-            keyHint: '',
-          })
-        }
-      }
-    }
+    const detectedCliConfigs = this.#deps.platform.isMacosDesktop
+      ? buildDetectedCliConfigs(settings, localCliState)
+      : []
     return {
       providers: [...settings.aiProviders, ...detectedCliConfigs],
       defaultProviderId: settings.defaultAiProviderId,

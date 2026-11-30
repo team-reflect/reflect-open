@@ -9,7 +9,7 @@ import type {
   ApiKeyValidationInput,
 } from '../ai/ai-key-validation-service.ts'
 import type { LanguageModelService } from '../ai/language-model-service.ts'
-import type { LocalCliRunInput, LocalCliService, LocalCliState } from '../ai/local-cli-service.ts'
+import type { LocalCliRunInput, LocalCliService, LocalCliState } from '../ai/local-cli/service.ts'
 import type { AssetDescriberService, DescribeAssetRequest } from '../ai/asset-describer-service.ts'
 import type {
   DescribePageRequest,

@@ -388,11 +388,11 @@ export {
   type LocalCliState,
   type LocalCliStatus,
   type LocalCliStreamEvent,
-} from './ai/local-cli-service.ts'
+} from './ai/local-cli/service.ts'
 export {
   createLocalCliLanguageModel,
   type LocalCliLanguageModelOptions,
-} from './ai/local-cli-language-model.ts'
+} from './ai/local-cli/language-model.ts'
 export { aiKeySecretName } from './ai/ai-credential-service.ts'
 export {
   DEFAULT_OPENAI_COMPATIBLE_BASE_URL,

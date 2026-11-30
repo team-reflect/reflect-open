@@ -7,7 +7,13 @@
 //! `@reflect/core`.
 
 #[cfg(target_os = "macos")]
+mod claude;
+#[cfg(target_os = "macos")]
+mod codex;
+#[cfg(target_os = "macos")]
 mod detect;
+#[cfg(target_os = "macos")]
+mod gemini;
 #[cfg(target_os = "macos")]
 mod path;
 #[cfg(target_os = "macos")]
@@ -46,13 +52,13 @@ const EARLY_CANCEL_CAP: usize = 128;
 /// recycled PID.
 #[cfg(target_os = "macos")]
 #[derive(Default)]
-pub(crate) struct ProcessGroupSlot {
+struct ProcessGroupSlot {
     pgid: Mutex<Option<u32>>,
 }
 
 #[cfg(target_os = "macos")]
 impl ProcessGroupSlot {
-    pub(crate) fn set(&self, pgid: u32) {
+    fn set(&self, pgid: u32) {
         if pgid == 0 {
             return;
         }
@@ -63,7 +69,7 @@ impl ProcessGroupSlot {
 
     /// Sends `SIGTERM` to the process group if it has not yet been disarmed for
     /// reaping.
-    pub(crate) fn signal_terminate(&self) {
+    fn signal_terminate(&self) {
         if let Ok(guard) = self.pgid.lock()
             && let Some(pgid) = *guard
         {
@@ -73,7 +79,7 @@ impl ProcessGroupSlot {
 
     /// Disarms the slot before reaping `child.wait()`, returning the previous
     /// PGID if it was still armed.
-    pub(crate) fn disarm(&self) -> Option<u32> {
+    fn disarm(&self) -> Option<u32> {
         self.pgid.lock().ok().and_then(|mut guard| guard.take())
     }
 }
@@ -151,7 +157,7 @@ pub struct LocalCliRegistry {
 
 #[cfg(target_os = "macos")]
 impl LocalCliRegistry {
-    pub(crate) fn register(
+    fn register(
         &self,
         request_id: &str,
     ) -> (
@@ -194,7 +200,7 @@ impl LocalCliRegistry {
         result
     }
 
-    pub(crate) fn cancel(&self, request_id: &str) {
+    fn cancel(&self, request_id: &str) {
         let handle = if let Ok(mut guard) = self.state.lock() {
             if let Some(run) = guard.active.remove(request_id) {
                 Some(run)
@@ -211,7 +217,7 @@ impl LocalCliRegistry {
         }
     }
 
-    pub(crate) fn remove(&self, request_id: &str, registration_id: u64) {
+    fn remove(&self, request_id: &str, registration_id: u64) {
         if let Ok(mut guard) = self.state.lock()
             && guard
                 .active
@@ -226,7 +232,7 @@ impl LocalCliRegistry {
 /// Checks whether direct child `pid` has exited WITHOUT reaping it (`WNOWAIT`),
 /// so its PID/PGID remains reserved by the OS while process-group cleanup runs.
 #[cfg(target_os = "macos")]
-pub(crate) fn child_exited_unreaped(pid: u32) -> bool {
+fn child_exited_unreaped(pid: u32) -> bool {
     const P_PID: std::ffi::c_int = 1;
     const WNOHANG: std::ffi::c_int = 0x0000_0001;
     const WEXITED: std::ffi::c_int = 0x0000_0004;
@@ -282,7 +288,7 @@ pub(crate) fn child_exited_unreaped(pid: u32) -> bool {
 /// Sends `signal` (e.g. `"-TERM"` or `"-KILL"`) to the entire Unix process
 /// group `pgid`.
 #[cfg(target_os = "macos")]
-pub(crate) fn signal_process_group(pgid: u32, signal: &str) {
+fn signal_process_group(pgid: u32, signal: &str) {
     if pgid == 0 {
         return;
     }
@@ -296,7 +302,7 @@ pub(crate) fn signal_process_group(pgid: u32, signal: &str) {
 
 /// Sends `SIGKILL` to the entire Unix process group `pgid`.
 #[cfg(target_os = "macos")]
-pub(crate) fn kill_process_group(pgid: u32) {
+fn kill_process_group(pgid: u32) {
     signal_process_group(pgid, "-KILL");
 }
 

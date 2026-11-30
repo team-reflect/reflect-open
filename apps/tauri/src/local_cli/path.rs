@@ -7,15 +7,15 @@
 //! lookup and `#!/usr/bin/env node` shebangs work reliably.
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use tokio::process::Command;
 use tokio::sync::OnceCell;
 
-use super::kill_process_group;
+use super::detect::{new_probe_command, run_probe_with_timeout};
 
 const PATH_SENTINEL: &str = "__REFLECT_PATH__";
 const SHELL_PROBE_TIMEOUT: Duration = Duration::from_millis(2500);
@@ -23,7 +23,7 @@ const SHELL_PROBE_TIMEOUT: Duration = Duration::from_millis(2500);
 static SHELL_PATH_CACHE: OnceCell<Option<String>> = OnceCell::const_new();
 
 /// Resolves the effective `PATH` for discovering and spawning local AI CLIs.
-pub(crate) async fn resolve_path() -> String {
+pub(super) async fn resolve_path() -> String {
     let shell_path = SHELL_PATH_CACHE
         .get_or_init(probe_login_shell_path)
         .await
@@ -48,9 +48,19 @@ pub(crate) async fn resolve_path() -> String {
 /// Relative `PATH` entries are resolved against the current working directory
 /// so spawning the returned path with a different `current_dir(...)` never
 /// fails on a relative executable path.
-pub(crate) fn find_binary(name: &str, resolved_path: &str) -> Option<PathBuf> {
+pub(super) fn find_binary(name: &str, resolved_path: &str) -> Option<PathBuf> {
     let cwd = std::env::current_dir().ok();
     find_binary_with_cwd(name, resolved_path, cwd.as_deref())
+}
+
+/// Resolves a non-empty environment path override into an absolute path
+/// against `cwd`. Returns `None` when unset or whitespace-only.
+pub(super) fn resolve_path_override(
+    env_override: Option<OsString>,
+    cwd: Option<&Path>,
+) -> Option<PathBuf> {
+    let raw = env_override.filter(|value| !value.to_string_lossy().trim().is_empty())?;
+    normalize_path_entry(&PathBuf::from(raw), cwd)
 }
 
 fn normalize_path_entry(entry: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
@@ -99,7 +109,7 @@ fn split_colon_paths(raw: &str) -> Vec<PathBuf> {
 
 /// Extracts the `$PATH` payload bracketed by `__REFLECT_PATH__` sentinels.
 /// Login shells often print banners/MOTDs before or after our `printf`.
-pub(crate) fn extract_sentinel_path(stdout: &str) -> Option<String> {
+fn extract_sentinel_path(stdout: &str) -> Option<String> {
     let start = stdout.find(PATH_SENTINEL)? + PATH_SENTINEL.len();
     let rest = &stdout[start..];
     let end = rest.find(PATH_SENTINEL)?;
@@ -113,7 +123,7 @@ pub(crate) fn extract_sentinel_path(stdout: &str) -> Option<String> {
 
 /// Merges ordered path groups while normalizing relative entries against `cwd`
 /// and deduplicating entries (first occurrence wins).
-pub(crate) fn merge_path_entries_with_cwd(groups: &[Vec<PathBuf>], cwd: Option<&Path>) -> String {
+fn merge_path_entries_with_cwd(groups: &[Vec<PathBuf>], cwd: Option<&Path>) -> String {
     let mut seen: HashSet<PathBuf> = HashSet::new();
     let mut merged: Vec<PathBuf> = Vec::new();
     for group in groups {
@@ -139,14 +149,14 @@ pub(crate) fn merge_path_entries_with_cwd(groups: &[Vec<PathBuf>], cwd: Option<&
 
 /// Merges ordered path groups while normalizing relative entries against the
 /// current working directory and deduplicating entries (first occurrence wins).
-pub(crate) fn merge_path_entries(groups: &[Vec<PathBuf>]) -> String {
+fn merge_path_entries(groups: &[Vec<PathBuf>]) -> String {
     let cwd = std::env::current_dir().ok();
     merge_path_entries_with_cwd(groups, cwd.as_deref())
 }
 
 /// Static macOS fallback directories in priority order, including the highest
 /// installed semver node bin under `~/.nvm` and `~/.fnm`.
-pub(crate) fn static_fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
+fn static_fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(home) = home {
         dirs.push(home.join(".local/bin"));
@@ -178,7 +188,7 @@ pub(crate) fn static_fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
 
 /// Picks the child directory under `root` with the highest semver name whose
 /// `suffix` subpath exists as a directory.
-pub(crate) fn highest_semver_bin(root: &Path, suffix: &[&str]) -> Option<PathBuf> {
+fn highest_semver_bin(root: &Path, suffix: &[&str]) -> Option<PathBuf> {
     let entries = std::fs::read_dir(root).ok()?;
     let mut best: Option<((u64, u64, u64), PathBuf)> = None;
     for entry in entries.flatten() {
@@ -204,7 +214,7 @@ pub(crate) fn highest_semver_bin(root: &Path, suffix: &[&str]) -> Option<PathBuf
     best.map(|(_, path)| path)
 }
 
-pub(crate) fn parse_semver_dir(name: &str) -> Option<(u64, u64, u64)> {
+fn parse_semver_dir(name: &str) -> Option<(u64, u64, u64)> {
     let trimmed = name
         .trim()
         .strip_prefix('v')
@@ -234,34 +244,21 @@ async fn probe_login_shell_path() -> Option<String> {
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "/bin/zsh".to_owned());
 
-    let mut command = Command::new(&shell);
+    let mut command = new_probe_command(&shell, None);
     command
         .args([
             "-ilc",
             r#"printf "__REFLECT_PATH__%s__REFLECT_PATH__" "$PATH""#,
         ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .env("TERM", "dumb")
-        .process_group(0);
+        .env("TERM", "dumb");
 
-    let child = command.spawn().ok()?;
-    let pid = child.id();
-
-    match tokio::time::timeout(SHELL_PROBE_TIMEOUT, child.wait_with_output()).await {
-        Ok(Ok(output)) if output.status.success() => {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            extract_sentinel_path(&stdout)
-        }
-        Ok(Ok(_)) | Ok(Err(_)) => None,
-        Err(_) => {
-            if let Some(pid) = pid {
-                kill_process_group(pid);
-            }
-            None
-        }
+    let output = run_probe_with_timeout(command, SHELL_PROBE_TIMEOUT).await?;
+    if !output.status.success() {
+        return None;
     }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    extract_sentinel_path(&stdout)
 }
 
 #[cfg(test)]
