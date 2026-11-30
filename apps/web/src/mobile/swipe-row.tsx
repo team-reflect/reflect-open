@@ -140,6 +140,14 @@ export function SwipeRow({
       },
       { passive: true, signal: controller.signal },
     )
+    // A cancelled touch never runs the full swipe.
+    scroller.addEventListener(
+      'touchcancel',
+      () => {
+        scroller.removeAttribute('data-armed')
+      },
+      { passive: true, signal: controller.signal },
+    )
     // A horizontal trackpad swipe starts an interaction like a press does.
     scroller.addEventListener(
       'wheel',

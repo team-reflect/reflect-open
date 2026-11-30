@@ -291,6 +291,23 @@ describe('SwipeRow', () => {
     expect(onFullSwipe).not.toHaveBeenCalled()
   })
 
+  it('opens the row when the touch is cancelled past the threshold', async () => {
+    const view = await mount(<Harness fullSwipe />)
+    const scroller = getScroller(view.getByText('Row').element())
+    const box = scroller.getBoundingClientRect()
+
+    await mouse.move(box.left + 340, box.top + 10)
+    await mouse.down()
+    await mouse.move(box.left + 40, box.top + 10, { steps: 10 })
+    await vi.waitFor(() => expect(scroller).toHaveAttribute('data-armed'))
+    scroller.dispatchEvent(new TouchEvent('touchcancel', { bubbles: true }))
+    expect(scroller).not.toHaveAttribute('data-armed')
+    await mouse.up()
+
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(ACTION_WIDTH))
+    expect(onFullSwipe).not.toHaveBeenCalled()
+  })
+
   it('reports the start of a horizontal wheel, and not of a vertical one', async () => {
     const view = await mount(<Harness />)
     const scroller = getScroller(view.getByText('Row').element())
