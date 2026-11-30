@@ -39,6 +39,7 @@ export const APP_MENU_LAYOUT: readonly AppSubmenuLayout[] = [
     text: 'Reflect',
     entries: [
       predefined({ About: null }, 'About Reflect'),
+      command('whatsNew.show'),
       separator(),
       command('settings.open', 'Settings…'),
       separator(),
@@ -56,6 +57,9 @@ export const APP_MENU_LAYOUT: readonly AppSubmenuLayout[] = [
     entries: [
       command('note.new'),
       command('note.attachFile'),
+      separator(),
+      command('note.copyPath'),
+      command('note.copyDeepLink'),
       separator(),
       command('note.print'),
       separator(),
@@ -84,6 +88,7 @@ export const APP_MENU_LAYOUT: readonly AppSubmenuLayout[] = [
       command('palette.open'),
       command('nav.today'),
       command('nav.allNotes'),
+      command('nav.tasks'),
       command('chat.open'),
       separator(),
       command('history.back'),
