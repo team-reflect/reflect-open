@@ -11,28 +11,48 @@ use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Mutex;
 use std::time::Duration;
-
-use tokio::sync::OnceCell;
 
 use super::detect::{new_probe_command, run_probe_with_timeout};
 
 const PATH_SENTINEL: &str = "__REFLECT_PATH__";
 const SHELL_PROBE_TIMEOUT: Duration = Duration::from_millis(2500);
 
-static SHELL_PATH_CACHE: OnceCell<Option<String>> = OnceCell::const_new();
+static SHELL_PATH_CACHE: Mutex<Option<String>> = Mutex::new(None);
+
+/// Returns the cached login-shell `PATH`, or runs `probe` outside the lock and
+/// caches the result only when it succeeds with a non-empty value. Failed or
+/// timed-out probes leave the cache empty so subsequent calls can retry.
+async fn get_or_probe_shell_path<F, Fut>(cache: &Mutex<Option<String>>, probe: F) -> Option<String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Option<String>>,
+{
+    if let Ok(guard) = cache.lock()
+        && let Some(cached) = guard.as_ref()
+    {
+        return Some(cached.clone());
+    }
+
+    let probed = probe().await.filter(|value| !value.trim().is_empty())?;
+    if let Ok(mut guard) = cache.lock() {
+        if let Some(existing) = guard.as_ref() {
+            return Some(existing.clone());
+        }
+        *guard = Some(probed.clone());
+    }
+    Some(probed)
+}
 
 /// Resolves the effective `PATH` for discovering and spawning local AI CLIs.
 pub(super) async fn resolve_path() -> String {
-    let shell_path = SHELL_PATH_CACHE
-        .get_or_init(probe_login_shell_path)
-        .await
-        .as_deref();
+    let shell_path = get_or_probe_shell_path(&SHELL_PATH_CACHE, probe_login_shell_path).await;
     let home = dirs::home_dir();
     let env_path = std::env::var("PATH").ok();
 
     let mut groups: Vec<Vec<PathBuf>> = Vec::with_capacity(3);
-    if let Some(raw) = shell_path {
+    if let Some(raw) = shell_path.as_deref() {
         groups.push(split_colon_paths(raw));
     }
     groups.push(static_fallback_dirs(home.as_deref()));
@@ -264,11 +284,13 @@ async fn probe_login_shell_path() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        extract_sentinel_path, find_binary, highest_semver_bin, merge_path_entries,
-        merge_path_entries_with_cwd, parse_semver_dir,
+        extract_sentinel_path, find_binary, get_or_probe_shell_path, highest_semver_bin,
+        merge_path_entries, merge_path_entries_with_cwd, parse_semver_dir,
     };
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
     fn extracts_path_between_sentinels_ignoring_shell_noise() {
@@ -438,5 +460,43 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "interp-ok");
+    }
+
+    #[tokio::test]
+    async fn shell_path_cache_retries_after_failure_and_caches_success() {
+        let cache: Mutex<Option<String>> = Mutex::new(None);
+        let calls = AtomicUsize::new(0);
+
+        let failed = get_or_probe_shell_path(&cache, || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            async { None }
+        })
+        .await;
+        assert_eq!(failed, None);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        let empty = get_or_probe_shell_path(&cache, || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            async { Some("   ".to_owned()) }
+        })
+        .await;
+        assert_eq!(empty, None);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+        let succeeded = get_or_probe_shell_path(&cache, || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            async { Some("/opt/homebrew/bin:/usr/bin".to_owned()) }
+        })
+        .await;
+        assert_eq!(succeeded.as_deref(), Some("/opt/homebrew/bin:/usr/bin"));
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+        let cached = get_or_probe_shell_path(&cache, || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            async { Some("/should/not/be/called".to_owned()) }
+        })
+        .await;
+        assert_eq!(cached.as_deref(), Some("/opt/homebrew/bin:/usr/bin"));
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
     }
 }

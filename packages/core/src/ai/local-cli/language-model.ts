@@ -194,6 +194,9 @@ function buildGenerateContent(
       })
     }
   }
+  if (!hasToolCalls && jsonMode) {
+    pendingText = stripJsonCodeFence(pendingText)
+  }
   flushText()
   return { content, hasToolCalls }
 }
@@ -254,8 +257,9 @@ export function createLocalCliLanguageModel(
       if (options.abortSignal?.aborted === true) {
         return Promise.reject(abortError(options.abortSignal))
       }
-      const { runInput, toolPlan } = prepareCliCall(provider, model, options)
+      const { runInput, toolPlan, jsonMode } = prepareCliCall(provider, model, options)
       const streamAbort = new AbortController()
+      let cancelled = false
       const onParentAbort = (): void => {
         streamAbort.abort(options.abortSignal?.reason)
       }
@@ -268,6 +272,7 @@ export function createLocalCliLanguageModel(
           let hasToolCalls = false
           let streamedText = ''
           let finished = false
+          const bufferedItems: ToolCallStreamItem[] = []
           const parser = toolPlan.toolsEnabled
             ? createToolCallStreamParser(toolPlan.allowedToolNames)
             : null
@@ -302,17 +307,56 @@ export function createLocalCliLanguageModel(
 
           const emitTextDelta = (delta: string): void => {
             streamedText += delta
-            emitItems(parser !== null ? parser.push(delta) : [{ type: 'text', text: delta }])
+            const items: readonly ToolCallStreamItem[] =
+              parser !== null ? parser.push(delta) : [{ type: 'text', text: delta }]
+            if (jsonMode) {
+              bufferedItems.push(...items)
+            } else {
+              emitItems(items)
+            }
           }
 
-          const flushOpenOutput = (): void => {
-            if (parser !== null) {
+          const flushOpenOutput = (emitBufferedJson: boolean): void => {
+            if (jsonMode) {
+              if (parser !== null) {
+                bufferedItems.push(...parser.flush())
+              }
+              if (emitBufferedJson) {
+                const bufferedHasToolCalls = bufferedItems.some((item) => item.type === 'tool-call')
+                if (bufferedHasToolCalls) {
+                  emitItems(bufferedItems)
+                } else {
+                  const combinedText = bufferedItems
+                    .map((item) => (item.type === 'text' ? item.text : ''))
+                    .join('')
+                  emitItems([{ type: 'text', text: stripJsonCodeFence(combinedText) }])
+                }
+              }
+              bufferedItems.length = 0
+            } else if (parser !== null) {
               emitItems(parser.flush())
             }
             if (textStarted) {
               controller.enqueue({ type: 'text-end', id: textId })
               textStarted = false
             }
+          }
+
+          const abortIfNeeded = (): boolean => {
+            if (cancelled) {
+              finished = true
+              return true
+            }
+            if (options.abortSignal?.aborted === true) {
+              controller.error(abortError(options.abortSignal))
+              finished = true
+              return true
+            }
+            if (streamAbort.signal.aborted) {
+              finished = true
+              return true
+            }
+            return false
           }
 
           const finishWithError = (error: Error): void => {
@@ -325,11 +369,19 @@ export function createLocalCliLanguageModel(
             inputTokens: number | null,
             outputTokens: number | null,
           ): Promise<void> => {
-            flushOpenOutput()
+            if (abortIfNeeded()) {
+              return
+            }
+            flushOpenOutput(true)
             if (toolPlan.requiredToolChoice !== null && !hasToolCalls) {
-              finishWithError(
-                await missingRequiredToolCallError(provider, toolPlan.requiredToolChoice),
+              const error = await missingRequiredToolCallError(
+                provider,
+                toolPlan.requiredToolChoice,
               )
+              if (abortIfNeeded()) {
+                return
+              }
+              finishWithError(error)
               return
             }
             controller.enqueue({
@@ -358,25 +410,22 @@ export function createLocalCliLanguageModel(
                 await finalizeStream(event.inputTokens, event.outputTokens)
                 return
               } else {
-                flushOpenOutput()
-                finishWithError(await mapCliStreamError(provider, event.kind, event.message))
+                flushOpenOutput(false)
+                const mappedError = await mapCliStreamError(provider, event.kind, event.message)
+                if (abortIfNeeded()) {
+                  return
+                }
+                finishWithError(mappedError)
                 return
               }
             }
 
-            if (finished) {
-              return
-            }
-            if (options.abortSignal?.aborted === true) {
-              controller.error(abortError(options.abortSignal))
-              return
-            }
-            if (streamAbort.signal.aborted) {
+            if (finished || abortIfNeeded()) {
               return
             }
             await finalizeStream(null, null)
           } catch (cause) {
-            if (!finished) {
+            if (!finished && !cancelled) {
               controller.error(cause)
             }
           } finally {
@@ -384,6 +433,7 @@ export function createLocalCliLanguageModel(
           }
         },
         cancel() {
+          cancelled = true
           options.abortSignal?.removeEventListener('abort', onParentAbort)
           streamAbort.abort()
         },

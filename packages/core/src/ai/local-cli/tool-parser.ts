@@ -125,35 +125,26 @@ export function resolveToolPlan(
   }
 }
 
-type ParsedToolCallBody =
-  | {
-      readonly kind: 'tool-call'
-      readonly item: Extract<ToolCallStreamItem, { type: 'tool-call' }>
-    }
-  | { readonly kind: 'invalid-json' }
-  | { readonly kind: 'rejected' }
+type ParsedToolCallItem = Extract<ToolCallStreamItem, { type: 'tool-call' }>
 
 function parseToolCallBody(
   rawBody: string,
   allowedToolNames: ReadonlySet<string>,
-): ParsedToolCallBody {
+): ParsedToolCallItem | null {
   let decoded: unknown
   try {
     decoded = JSON.parse(rawBody.trim())
   } catch {
-    return { kind: 'invalid-json' }
+    return null
   }
   const parsed = rawToolCallPayloadSchema.safeParse(decoded)
   if (!parsed.success || !allowedToolNames.has(parsed.data.name)) {
-    return { kind: 'rejected' }
+    return null
   }
   return {
-    kind: 'tool-call',
-    item: {
-      type: 'tool-call',
-      toolName: parsed.data.name,
-      input: JSON.stringify(parsed.data.arguments ?? {}),
-    },
+    type: 'tool-call',
+    toolName: parsed.data.name,
+    input: JSON.stringify(parsed.data.arguments ?? {}),
   }
 }
 
@@ -167,31 +158,10 @@ function partialOpenTagSuffixLength(text: string): number {
   return 0
 }
 
-interface MalformedSplit {
-  readonly literalPrefix: string
-  readonly remainder: string
-}
-
-// Find the earliest nested closing or opening tag inside a malformed tool-call
-// body so the broken envelope can be emitted literally and scanning can resume.
-function splitMalformedBody(body: string): MalformedSplit | null {
-  const closeIndex = body.indexOf(TOOL_CALL_CLOSE_TAG)
-  const openIndex = body.indexOf(TOOL_CALL_OPEN_TAG)
-  if (closeIndex !== -1 && (openIndex === -1 || closeIndex < openIndex)) {
-    const consumedEnd = closeIndex + TOOL_CALL_CLOSE_TAG.length
-    return {
-      literalPrefix: body.slice(0, consumedEnd),
-      remainder: body.slice(consumedEnd),
-    }
-  }
-  if (openIndex !== -1) {
-    return {
-      literalPrefix: body.slice(0, openIndex),
-      remainder: body.slice(openIndex),
-    }
-  }
-  return null
-}
+type TagScanMatch =
+  | { readonly kind: 'incomplete' }
+  | { readonly kind: 'close'; readonly index: number }
+  | { readonly kind: 'open'; readonly index: number }
 
 /**
  * Create a stateful streaming parser that emits prose deltas live while
@@ -208,21 +178,27 @@ export function createToolCallStreamParser(
   let inString = false
   let escaped = false
 
-  const resetTagScan = (): void => {
-    scanOffset = 0
+  const resetTagScan = (offset: number): void => {
+    scanOffset = offset
     inString = false
     escaped = false
   }
 
-  // Incremental O(n) scan for `</reflect_tool_call>` outside JSON string
+  // Incremental O(n) scan inside a tool-call envelope for the next top-level
+  // `</reflect_tool_call>` or `<reflect_tool_call>` outside JSON string
   // literals. Pauses at a `<` whose trailing suffix could still grow into a
-  // full closing tag when more chunks arrive.
-  const advanceToClosingTag = (): number => {
+  // full tag when more chunks arrive.
+  const advanceInsideTag = (): TagScanMatch => {
     let index = scanOffset
     while (index < buffer.length) {
       const char = buffer[index]
       if (inString) {
-        if (escaped) {
+        if (char === '\n' || char === '\r') {
+          // Raw line breaks cannot appear inside valid JSON string literals;
+          // treat the string as broken so a later top-level tag can recover.
+          inString = false
+          escaped = false
+        } else if (escaped) {
           escaped = false
         } else if (char === '\\') {
           escaped = true
@@ -239,72 +215,89 @@ export function createToolCallStreamParser(
       }
       if (char === '<') {
         const remaining = buffer.length - index
-        if (remaining < TOOL_CALL_CLOSE_TAG.length) {
-          if (TOOL_CALL_CLOSE_TAG.startsWith(buffer.slice(index))) {
-            scanOffset = index
-            return -1
+        if (remaining >= TOOL_CALL_CLOSE_TAG.length) {
+          if (buffer.startsWith(TOOL_CALL_CLOSE_TAG, index)) {
+            return { kind: 'close', index }
           }
-        } else if (buffer.startsWith(TOOL_CALL_CLOSE_TAG, index)) {
-          return index
+        } else if (TOOL_CALL_CLOSE_TAG.startsWith(buffer.slice(index))) {
+          scanOffset = index
+          return { kind: 'incomplete' }
+        }
+        if (remaining >= TOOL_CALL_OPEN_TAG.length) {
+          if (buffer.startsWith(TOOL_CALL_OPEN_TAG, index)) {
+            return { kind: 'open', index }
+          }
+        } else if (TOOL_CALL_OPEN_TAG.startsWith(buffer.slice(index))) {
+          scanOffset = index
+          return { kind: 'incomplete' }
         }
       }
       index += 1
     }
     scanOffset = index
-    return -1
+    return { kind: 'incomplete' }
   }
 
   const drain = (items: ToolCallStreamItem[]): void => {
-    while (buffer.length > 0) {
+    let cursor = 0
+    while (cursor < buffer.length) {
       if (!insideTag) {
-        const openIndex = buffer.indexOf(TOOL_CALL_OPEN_TAG)
+        const openIndex = buffer.indexOf(TOOL_CALL_OPEN_TAG, cursor)
         if (openIndex !== -1) {
-          if (openIndex > 0) {
-            items.push({ type: 'text', text: buffer.slice(0, openIndex) })
+          if (openIndex > cursor) {
+            items.push({ type: 'text', text: buffer.slice(cursor, openIndex) })
           }
-          buffer = buffer.slice(openIndex + TOOL_CALL_OPEN_TAG.length)
+          cursor = openIndex + TOOL_CALL_OPEN_TAG.length
           insideTag = true
-          resetTagScan()
+          resetTagScan(cursor)
           continue
         }
-        const keepLength = partialOpenTagSuffixLength(buffer)
-        const safeLength = buffer.length - keepLength
+        const tail = cursor === 0 ? buffer : buffer.slice(cursor)
+        const keepLength = partialOpenTagSuffixLength(tail)
+        const safeLength = tail.length - keepLength
         if (safeLength > 0) {
-          items.push({ type: 'text', text: buffer.slice(0, safeLength) })
-          buffer = buffer.slice(safeLength)
+          items.push({ type: 'text', text: tail.slice(0, safeLength) })
         }
+        cursor = buffer.length - keepLength
         break
       }
 
-      const closeIndex = advanceToClosingTag()
-      if (closeIndex === -1) {
+      const match = advanceInsideTag()
+      if (match.kind === 'incomplete') {
         break
       }
-      const rawBody = buffer.slice(0, closeIndex)
-      buffer = buffer.slice(closeIndex + TOOL_CALL_CLOSE_TAG.length)
+      if (match.kind === 'open') {
+        // A top-level opening tag cannot appear inside valid JSON, so emit the
+        // malformed prefix literally and start scanning the new envelope once.
+        items.push({
+          type: 'text',
+          text: `${TOOL_CALL_OPEN_TAG}${buffer.slice(cursor, match.index)}`,
+        })
+        cursor = match.index + TOOL_CALL_OPEN_TAG.length
+        insideTag = true
+        resetTagScan(cursor)
+        continue
+      }
+
+      const rawBody = buffer.slice(cursor, match.index)
+      cursor = match.index + TOOL_CALL_CLOSE_TAG.length
       insideTag = false
-      resetTagScan()
+      resetTagScan(cursor)
 
       const parsed = parseToolCallBody(rawBody, allowedToolNames)
-      if (parsed.kind === 'tool-call') {
-        items.push(parsed.item)
-      } else if (parsed.kind === 'invalid-json') {
-        const split = splitMalformedBody(rawBody)
-        if (split !== null) {
-          items.push({ type: 'text', text: `${TOOL_CALL_OPEN_TAG}${split.literalPrefix}` })
-          buffer = `${split.remainder}${TOOL_CALL_CLOSE_TAG}${buffer}`
-        } else {
-          items.push({
-            type: 'text',
-            text: `${TOOL_CALL_OPEN_TAG}${rawBody}${TOOL_CALL_CLOSE_TAG}`,
-          })
-        }
+      if (parsed !== null) {
+        items.push(parsed)
       } else {
         items.push({
           type: 'text',
           text: `${TOOL_CALL_OPEN_TAG}${rawBody}${TOOL_CALL_CLOSE_TAG}`,
         })
       }
+    }
+
+    if (cursor > 0) {
+      buffer = buffer.slice(cursor)
+      scanOffset = Math.max(0, scanOffset - cursor)
     }
   }
 
@@ -321,25 +314,14 @@ export function createToolCallStreamParser(
 
     flush(): ToolCallStreamItem[] {
       const items: ToolCallStreamItem[] = []
-      while (insideTag || buffer.length > 0) {
-        if (insideTag) {
-          const split = splitMalformedBody(buffer)
-          if (split !== null) {
-            items.push({ type: 'text', text: `${TOOL_CALL_OPEN_TAG}${split.literalPrefix}` })
-            buffer = split.remainder
-            insideTag = false
-            resetTagScan()
-            drain(items)
-            continue
-          }
-          items.push({ type: 'text', text: `${TOOL_CALL_OPEN_TAG}${buffer}` })
-          insideTag = false
-          resetTagScan()
-          buffer = ''
-        } else {
-          items.push({ type: 'text', text: buffer })
-          buffer = ''
-        }
+      if (insideTag) {
+        items.push({ type: 'text', text: `${TOOL_CALL_OPEN_TAG}${buffer}` })
+        insideTag = false
+        resetTagScan(0)
+        buffer = ''
+      } else if (buffer.length > 0) {
+        items.push({ type: 'text', text: buffer })
+        buffer = ''
       }
       return items
     },

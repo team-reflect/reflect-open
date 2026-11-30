@@ -172,4 +172,47 @@ describe('createToolCallStreamParser', () => {
       { type: 'tool-call', toolName: 'search_notes', input: '{"query":"tea"}' },
     ])
   })
+
+  it('keeps an unterminated JSON string containing a quoted closing tag literal through flush()', () => {
+    const unterminatedWithQuotedClose = `${TOOL_CALL_OPEN_TAG}{"name":"write_note","arguments":{"body":"quoted ${TOOL_CALL_CLOSE_TAG} before eof`
+
+    for (const chunkSize of [unterminatedWithQuotedClose.length, 1]) {
+      const parser = createToolCallStreamParser(new Set(['write_note', 'search_notes']))
+      const items: ToolCallStreamItem[] = []
+      for (let index = 0; index < unterminatedWithQuotedClose.length; index += chunkSize) {
+        items.push(...parser.push(unterminatedWithQuotedClose.slice(index, index + chunkSize)))
+      }
+      items.push(...parser.flush())
+
+      expect(items).toEqual([{ type: 'text', text: unterminatedWithQuotedClose }])
+    }
+
+    const unterminatedWithQuotedToolCall =
+      `${TOOL_CALL_OPEN_TAG}{"name":"write_note","arguments":{"body":"quoted ${TOOL_CALL_CLOSE_TAG} and ` +
+      `${TOOL_CALL_OPEN_TAG}{\\"name\\":\\"search_notes\\",\\"arguments\\":{\\"query\\":\\"tea\\"}}` +
+      `${TOOL_CALL_CLOSE_TAG} still inside string`
+
+    const parser = createToolCallStreamParser(new Set(['write_note', 'search_notes']))
+    const items = [...parser.push(unterminatedWithQuotedToolCall), ...parser.flush()]
+    expect(items).toEqual([{ type: 'text', text: unterminatedWithQuotedToolCall }])
+  })
+
+  it('handles many repeated malformed opening tags in linear time and still recovers a trailing valid tool call', () => {
+    const repeatCount = 10_000
+    const repeatedMalformed = `${TOOL_CALL_OPEN_TAG}bad `.repeat(repeatCount)
+    const valid = `${TOOL_CALL_OPEN_TAG}{"name":"search_notes","arguments":{"query":"tea"}}${TOOL_CALL_CLOSE_TAG}`
+    const full = `${repeatedMalformed}${valid} Done.`
+
+    const startTime = performance.now()
+    const parser = createToolCallStreamParser(allowed)
+    const items = [...parser.push(full), ...parser.flush()]
+    const elapsedMs = performance.now() - startTime
+
+    expect(elapsedMs).toBeLessThan(500)
+    expect(coalesceTextItems(items)).toEqual([
+      { type: 'text', text: repeatedMalformed },
+      { type: 'tool-call', toolName: 'search_notes', input: '{"query":"tea"}' },
+      { type: 'text', text: ' Done.' },
+    ])
+  })
 })

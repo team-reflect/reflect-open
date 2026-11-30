@@ -172,6 +172,316 @@ describe('createLocalCliLanguageModel', () => {
     expect(result.output).toEqual({ title: 'Morning Walk', score: 5 })
   })
 
+  it('strips markdown code fences in doGenerate JSON mode even when optional tools are provided, while preserving actual tool calls', async () => {
+    const optionalTools: LanguageModelV3FunctionTool[] = [
+      {
+        type: 'function',
+        name: 'search_notes',
+        description: 'Search notes',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        },
+      },
+    ]
+
+    const fencedJsonCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield {
+          type: 'textDelta',
+          requestId: 'r1',
+          delta: '```json\n{"title":"Evening Tea","score":4}\n```',
+        }
+        yield { type: 'done', requestId: 'r1', text: '', inputTokens: 12, outputTokens: 9 }
+      },
+    })
+    const fencedJsonModel = createLocalCliLanguageModel({
+      localCli: fencedJsonCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: createTestIdService(),
+    })
+
+    const jsonResult = await fencedJsonModel.doGenerate({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Rate this note' }] }],
+      tools: optionalTools,
+      responseFormat: { type: 'json' },
+    })
+
+    expect(jsonResult.finishReason.unified).toBe('stop')
+    expect(jsonResult.content).toEqual([
+      { type: 'text', text: '{"title":"Evening Tea","score":4}' },
+    ])
+
+    const toolCallResponse =
+      'Let me check first.\n' +
+      `${TOOL_CALL_OPEN_TAG}{"name":"search_notes","arguments":{"query":"tea"}}${TOOL_CALL_CLOSE_TAG}`
+    const toolCallCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r2', delta: toolCallResponse }
+        yield {
+          type: 'done',
+          requestId: 'r2',
+          text: toolCallResponse,
+          inputTokens: 12,
+          outputTokens: 14,
+        }
+      },
+    })
+    const toolCallId = createTestIdService()
+    const toolCallModel = createLocalCliLanguageModel({
+      localCli: toolCallCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: toolCallId,
+    })
+
+    const toolCallResult = await toolCallModel.doGenerate({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Rate my tea note' }] }],
+      tools: optionalTools,
+      responseFormat: { type: 'json' },
+    })
+
+    expect(toolCallResult.finishReason.unified).toBe('tool-calls')
+    expect(toolCallResult.content).toEqual([
+      { type: 'text', text: 'Let me check first.\n' },
+      {
+        type: 'tool-call',
+        toolCallId: toolCallId.issued()[0]!,
+        toolName: 'search_notes',
+        input: '{"query":"tea"}',
+      },
+    ])
+  })
+
+  it('strips JSON code fences in doStream JSON mode while keeping plain-text streaming live', async () => {
+    const fencedCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r1', delta: '```json\n' }
+        yield { type: 'textDelta', requestId: 'r1', delta: '{"title":"Walk","score":5}' }
+        yield { type: 'textDelta', requestId: 'r1', delta: '\n```' }
+        yield { type: 'done', requestId: 'r1', text: '', inputTokens: 14, outputTokens: 9 }
+      },
+    })
+    const fencedModel = createLocalCliLanguageModel({
+      localCli: fencedCli,
+      provider: 'gemini-cli',
+      model: 'flash',
+      id: createTestIdService(),
+    })
+
+    const jsonStreamed = await fencedModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Return JSON' }] }],
+      responseFormat: { type: 'json' },
+    })
+    const jsonParts = await collectStream(jsonStreamed.stream)
+    const jsonText = jsonParts
+      .filter((part) => part.type === 'text-delta')
+      .map((part) => part.delta)
+      .join('')
+    expect(jsonText).toBe('{"title":"Walk","score":5}')
+    expect(jsonParts.at(-1)).toMatchObject({
+      type: 'finish',
+      finishReason: { unified: 'stop' },
+    })
+
+    const optionalTools: LanguageModelV3FunctionTool[] = [
+      {
+        type: 'function',
+        name: 'search_notes',
+        description: 'Search notes',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        },
+      },
+    ]
+    const jsonWithToolsStreamed = await fencedModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Return JSON' }] }],
+      tools: optionalTools,
+      responseFormat: { type: 'json' },
+    })
+    const jsonWithToolsParts = await collectStream(jsonWithToolsStreamed.stream)
+    const jsonWithToolsText = jsonWithToolsParts
+      .filter((part) => part.type === 'text-delta')
+      .map((part) => part.delta)
+      .join('')
+    expect(jsonWithToolsText).toBe('{"title":"Walk","score":5}')
+
+    // Verify plain-text mode still emits deltas live before the stream completes.
+    let releaseSecondDelta!: () => void
+    const secondDeltaGate = new Promise<void>((resolve) => {
+      releaseSecondDelta = resolve
+    })
+    const liveCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r2', delta: 'First ' }
+        await secondDeltaGate
+        yield { type: 'textDelta', requestId: 'r2', delta: 'second' }
+        yield {
+          type: 'done',
+          requestId: 'r2',
+          text: 'First second',
+          inputTokens: 8,
+          outputTokens: 2,
+        }
+      },
+    })
+    const liveModel = createLocalCliLanguageModel({
+      localCli: liveCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: createTestIdService(),
+    })
+
+    const liveResult = await liveModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Stream live' }] }],
+    })
+    const reader = liveResult.stream.getReader()
+    expect((await reader.read()).value).toEqual({ type: 'stream-start', warnings: [] })
+    expect((await reader.read()).value).toMatchObject({ type: 'text-start' })
+    // Must arrive before releaseSecondDelta() is called.
+    expect((await reader.read()).value).toMatchObject({ type: 'text-delta', delta: 'First ' })
+
+    releaseSecondDelta()
+    expect((await reader.read()).value).toMatchObject({ type: 'text-delta', delta: 'second' })
+    expect((await reader.read()).value).toMatchObject({ type: 'text-end' })
+    expect((await reader.read()).value).toMatchObject({ type: 'finish' })
+    expect((await reader.read()).done).toBe(true)
+  })
+
+  it('does not emit an error part if aborted or cancelled while awaiting stream error mapping', async () => {
+    // 1. Parent AbortSignal aborts while awaiting mapCliStreamError.
+    let releaseErrorEvent!: () => void
+    const errorEventGate = new Promise<void>((resolve) => {
+      releaseErrorEvent = resolve
+    })
+    const errorCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r1', delta: 'Partial ' }
+        await errorEventGate
+        yield { type: 'error', requestId: 'r1', kind: 'auth', message: 'token expired' }
+      },
+    })
+    const errorModel = createLocalCliLanguageModel({
+      localCli: errorCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: createTestIdService(),
+    })
+
+    const abortController = new AbortController()
+    const streamResult = await errorModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+      abortSignal: abortController.signal,
+    })
+    const reader = streamResult.stream.getReader()
+    expect((await reader.read()).value).toEqual({ type: 'stream-start', warnings: [] })
+    expect((await reader.read()).value).toMatchObject({ type: 'text-start' })
+    expect((await reader.read()).value).toMatchObject({ type: 'text-delta', delta: 'Partial ' })
+
+    // Queue reader.read() before yielding the CLI error so `text-end` (flushed right
+    // before `await mapCliStreamError`) wakes the test while error mapping is pending.
+    const textEndRead = reader.read()
+    releaseErrorEvent()
+    expect((await textEndRead).value).toMatchObject({ type: 'text-end' })
+    abortController.abort()
+
+    await expect(reader.read()).rejects.toSatisfy(
+      (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+    )
+
+    // 2. Consumer cancels the reader while awaiting mapCliStreamError.
+    let releaseCancelError!: () => void
+    const cancelErrorGate = new Promise<void>((resolve) => {
+      releaseCancelError = resolve
+    })
+    const cancelCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r2', delta: 'Partial ' }
+        await cancelErrorGate
+        yield { type: 'error', requestId: 'r2', kind: 'auth', message: 'token expired' }
+      },
+    })
+    const cancelModel = createLocalCliLanguageModel({
+      localCli: cancelCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: createTestIdService(),
+    })
+    const cancelStream = await cancelModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+    })
+    const cancelReader = cancelStream.stream.getReader()
+    await cancelReader.read()
+    await cancelReader.read()
+    await cancelReader.read()
+    const cancelTextEnd = cancelReader.read()
+    releaseCancelError()
+    expect((await cancelTextEnd).value).toMatchObject({ type: 'text-end' })
+    await expect(cancelReader.cancel()).resolves.toBeUndefined()
+
+    // 3. Parent AbortSignal aborts while awaiting missingRequiredToolCallError in finalizeStream.
+    let releaseDoneEvent!: () => void
+    const doneEventGate = new Promise<void>((resolve) => {
+      releaseDoneEvent = resolve
+    })
+    const requiredToolCli = createTestLocalCliService({
+      async *runStream() {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'r3', delta: 'Plain prose only' }
+        await doneEventGate
+        yield {
+          type: 'done',
+          requestId: 'r3',
+          text: 'Plain prose only',
+          inputTokens: 5,
+          outputTokens: 3,
+        }
+      },
+    })
+    const requiredToolModel = createLocalCliLanguageModel({
+      localCli: requiredToolCli,
+      provider: 'claude-code',
+      model: 'default',
+      id: createTestIdService(),
+    })
+    const requiredAbort = new AbortController()
+    const requiredStream = await requiredToolModel.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Search' }] }],
+      tools: [
+        {
+          type: 'function',
+          name: 'search_notes',
+          description: 'Search notes',
+          inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+        },
+      ],
+      toolChoice: { type: 'required' },
+      abortSignal: requiredAbort.signal,
+    })
+    const requiredReader = requiredStream.stream.getReader()
+    await requiredReader.read()
+    await requiredReader.read()
+    await requiredReader.read()
+    const requiredTextEnd = requiredReader.read()
+    releaseDoneEvent()
+    expect((await requiredTextEnd).value).toMatchObject({ type: 'text-end' })
+    requiredAbort.abort()
+
+    await expect(requiredReader.read()).rejects.toSatisfy(
+      (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+    )
+  })
+
   it('maps auth, unsupported, and timeout CLI errors to SDK/DOM error types', async () => {
     const makeModel = (kind: string, message: string) => {
       const localCli = createTestLocalCliService({

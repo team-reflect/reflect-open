@@ -40,7 +40,9 @@ describe('serializeCliPrompt', () => {
       },
     ])
 
-    expect(serialized.prompt).toBe('Describe these files.')
+    expect(serialized.prompt).toBe(
+      'Describe these files.\n\n[Attached file #1: shot.png]\n\n[Attached file #2: doc.pdf]',
+    )
     expect(serialized.attachments).toEqual([
       { mediaType: 'image/png', dataBase64: bytesToBase64(bytes), filename: 'shot.png' },
       { mediaType: 'application/pdf', dataBase64: 'JVBERi0x', filename: 'doc.pdf' },
@@ -48,7 +50,7 @@ describe('serializeCliPrompt', () => {
     expect(serialized.attachments[0]!.dataBase64).toBe('SGVsbG8=')
   })
 
-  it('emits a non-empty attachment placeholder for single-turn photo-only messages', () => {
+  it('emits an indexed attachment marker for single-turn photo-only messages', () => {
     const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
     const noText = serializeCliPrompt([
       {
@@ -56,7 +58,7 @@ describe('serializeCliPrompt', () => {
         content: [{ type: 'file', data: bytes, mediaType: 'image/png', filename: 'photo.png' }],
       },
     ])
-    expect(noText.prompt).toBe('[Attached 1 file(s)]')
+    expect(noText.prompt).toBe('[Attached file #1: photo.png]')
     expect(noText.attachments).toHaveLength(1)
 
     const blankText = serializeCliPrompt([
@@ -68,8 +70,83 @@ describe('serializeCliPrompt', () => {
         ],
       },
     ])
-    expect(blankText.prompt).toBe('[Attached 1 file(s)]')
+    expect(blankText.prompt).toBe('[Attached file #1: photo.png]')
     expect(blankText.attachments).toHaveLength(1)
+  })
+
+  it('aligns 1-based attachment indices across multi-turn user, assistant, and tool messages', () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    const jpgBytes = new Uint8Array([0xff, 0xd8, 0xff])
+    const svgBytes = new Uint8Array([0x3c, 0x73, 0x76, 0x67])
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46])
+
+    const serialized = serializeCliPrompt([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Compare these two images.' },
+          { type: 'file', data: pngBytes, mediaType: 'image/png', filename: 'report.png' },
+          { type: 'file', data: jpgBytes, mediaType: 'image/jpeg' },
+        ],
+      },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Generated a chart.' },
+          { type: 'file', data: svgBytes, mediaType: 'image/svg+xml', filename: 'chart.svg' },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call-1',
+            toolName: 'export_data',
+            output: {
+              type: 'content',
+              value: [
+                {
+                  type: 'file-data',
+                  data: 'data:text/csv;base64,YSxi',
+                  mediaType: 'text/csv',
+                  filename: 'export.csv',
+                },
+                {
+                  type: 'image-data',
+                  data: 'data:image/webp;base64,UklGRg==',
+                  mediaType: 'image/webp',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        role: 'user',
+        content: [
+          { type: 'file', data: pdfBytes, mediaType: 'application/pdf', filename: 'final.pdf' },
+        ],
+      },
+    ])
+
+    expect(serialized.attachments).toEqual([
+      { mediaType: 'image/png', dataBase64: bytesToBase64(pngBytes), filename: 'report.png' },
+      { mediaType: 'image/jpeg', dataBase64: bytesToBase64(jpgBytes) },
+      { mediaType: 'image/svg+xml', dataBase64: bytesToBase64(svgBytes), filename: 'chart.svg' },
+      { mediaType: 'text/csv', dataBase64: 'YSxi', filename: 'export.csv' },
+      { mediaType: 'image/webp', dataBase64: 'UklGRg==' },
+      { mediaType: 'application/pdf', dataBase64: bytesToBase64(pdfBytes), filename: 'final.pdf' },
+    ])
+
+    expect(serialized.prompt).toBe(
+      [
+        'User:\nCompare these two images.\n\n[Attached file #1: report.png]\n\n[Attached file #2 (image/jpeg)]',
+        'Assistant:\nGenerated a chart.\n[Attached file #3: chart.svg]',
+        'Tool result (export_data, call call-1):\n[Attached file #4: export.csv]\n[Attached file #5 (image/webp)]',
+        'User:\n[Attached file #6: final.pdf]',
+      ].join('\n\n'),
+    )
   })
 
   it('formats multi-turn conversation and tool-call / tool-result history cleanly', () => {

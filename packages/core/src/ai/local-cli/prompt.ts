@@ -52,6 +52,19 @@ function filePartToAttachment(part: LanguageModelV3FilePart): LocalCliAttachment
   }
 }
 
+function pushAttachmentMarker(
+  attachments: LocalCliAttachment[],
+  attachment: LocalCliAttachment,
+): string {
+  attachments.push(attachment)
+  const attachmentNumber = attachments.length
+  const filename = attachment.filename?.trim()
+  if (filename !== undefined && filename !== '') {
+    return `[Attached file #${attachmentNumber}: ${filename}]`
+  }
+  return `[Attached file #${attachmentNumber} (${attachment.mediaType})]`
+}
+
 function formatToolResultOutput(
   output: LanguageModelV3ToolResultOutput,
   attachments: LocalCliAttachment[],
@@ -75,19 +88,21 @@ function formatToolResultOutput(
             segments.push(item.text)
             break
           case 'file-data':
-            attachments.push({
-              mediaType: item.mediaType,
-              dataBase64: stripDataUrlPrefix(item.data),
-              ...(item.filename !== undefined ? { filename: item.filename } : {}),
-            })
-            segments.push(`[Attached ${item.filename ?? item.mediaType}]`)
+            segments.push(
+              pushAttachmentMarker(attachments, {
+                mediaType: item.mediaType,
+                dataBase64: stripDataUrlPrefix(item.data),
+                ...(item.filename !== undefined ? { filename: item.filename } : {}),
+              }),
+            )
             break
           case 'image-data':
-            attachments.push({
-              mediaType: item.mediaType,
-              dataBase64: stripDataUrlPrefix(item.data),
-            })
-            segments.push(`[Attached ${item.mediaType}]`)
+            segments.push(
+              pushAttachmentMarker(attachments, {
+                mediaType: item.mediaType,
+                dataBase64: stripDataUrlPrefix(item.data),
+              }),
+            )
             break
           case 'file-url':
           case 'image-url':
@@ -117,25 +132,25 @@ function serializeUserContent(
   attachments: LocalCliAttachment[],
 ): string {
   const segments: string[] = []
-  let addedAttachments = 0
+  let hasAttachmentSegments = false
   for (const part of content) {
     if (part.type === 'text') {
       segments.push(part.text)
     } else {
       const attachment = filePartToAttachment(part)
       if (attachment !== null) {
-        attachments.push(attachment)
-        addedAttachments += 1
+        segments.push(pushAttachmentMarker(attachments, attachment))
+        hasAttachmentSegments = true
       } else if (part.data instanceof URL) {
         segments.push(`[Attached file URL: ${part.data.href}]`)
+        hasAttachmentSegments = true
       }
     }
   }
-  const hasText = segments.some((segment) => segment.trim() !== '')
-  if (!hasText && addedAttachments > 0) {
-    return `[Attached ${addedAttachments} file(s)]`
-  }
-  return segments.join('\n\n')
+  const filteredSegments = hasAttachmentSegments
+    ? segments.filter((segment) => segment.trim() !== '')
+    : segments
+  return filteredSegments.join('\n\n')
 }
 
 function serializeAssistantTurn(
@@ -163,7 +178,9 @@ function serializeAssistantTurn(
       case 'file': {
         const attachment = filePartToAttachment(part)
         if (attachment !== null) {
-          attachments.push(attachment)
+          segments.push(pushAttachmentMarker(attachments, attachment))
+        } else if (part.data instanceof URL) {
+          segments.push(`[Attached file URL: ${part.data.href}]`)
         }
         break
       }

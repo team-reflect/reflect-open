@@ -271,6 +271,12 @@ fn build_args(
         args.push(model.to_owned());
     }
 
+    if !image_paths.is_empty() {
+        // `-i <FILE>...` is variadic; terminate options before the `-` stdin
+        // prompt marker so clap never swallows `-` as another image path.
+        args.push("--".into());
+    }
+
     args.push("-".into());
     args
 }
@@ -481,6 +487,44 @@ mod tests {
         );
         assert!(args.windows(2).any(|window| window == ["-m", "gpt-5.4"]));
         assert_eq!(args.last().map(String::as_str), Some("-"));
+    }
+
+    #[test]
+    fn codex_args_terminate_variadic_image_flag_without_model_and_omit_separator_without_images() {
+        let mut request_no_model = sample_request(LocalCliProvider::Codex);
+        request_no_model.model = None;
+        let args_with_image = build_args(
+            &request_no_model,
+            Path::new("/tmp/reflect-test"),
+            None,
+            &[PathBuf::from("/tmp/reflect-test/attachment-0.png")],
+        );
+        assert!(!args_with_image.contains(&"-m".to_owned()));
+        assert_eq!(&args_with_image[args_with_image.len() - 2..], ["--", "-"]);
+        assert!(
+            args_with_image.windows(4).any(|window| {
+                window == ["-i", "/tmp/reflect-test/attachment-0.png", "--", "-"]
+            })
+        );
+
+        let mut request_default_model = sample_request(LocalCliProvider::Codex);
+        request_default_model.model = Some("default".into());
+        let args_default_model = build_args(
+            &request_default_model,
+            Path::new("/tmp/reflect-test"),
+            None,
+            &[PathBuf::from("/tmp/reflect-test/attachment-0.png")],
+        );
+        assert!(!args_default_model.contains(&"-m".to_owned()));
+        assert_eq!(
+            &args_default_model[args_default_model.len() - 2..],
+            ["--", "-"]
+        );
+
+        let args_no_images =
+            build_args(&request_no_model, Path::new("/tmp/reflect-test"), None, &[]);
+        assert!(!args_no_images.contains(&"--".to_owned()));
+        assert_eq!(args_no_images.last().map(String::as_str), Some("-"));
     }
 
     #[test]
