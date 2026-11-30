@@ -227,7 +227,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     await flush()
   })
 
-  it('surfaces a stop that needs attention once, deduped across retries', async () => {
+  it('surfaces a stop that needs attention once while the memo waits for its retry', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)
     kit.transcription.setResult(() => {
@@ -242,7 +242,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
 
     kit.activity.emitWake()
     await flush()
-    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(kit.transcription.calls()).toHaveLength(1)
     expect(kit.progress.get()).toHaveLength(1)
   })
 

@@ -132,7 +132,14 @@ export function isSessionReady(session: AudioMemoSession, nowMs: number): boolea
 }
 
 /** A segment's terminal transcription result, as cached and as stitched. */
-export type AudioMemoPartResult = { text: string } | { rejected: string }
+export type AudioMemoPartResult =
+  | { text: string; failures?: undefined }
+  | { rejected: string; failures?: undefined }
+
+/**
+ * What the cache holds for a segment: its result, or its failed attempts so far.
+ */
+export type AudioMemoPartCache = AudioMemoPartResult | { failures: number; failedAt: number }
 
 /**
  * Per-part transcript cache, inside the graph but under `.reflect/` so the
@@ -147,15 +154,16 @@ export function partTranscriptName(part: AudioMemoPart): string {
 const partResultSchema = z.union([
   z.object({ text: z.string() }),
   z.object({ rejected: z.string() }),
+  z.object({ failures: z.number(), failedAt: z.number() }),
 ])
 
-/** Parse a cached result, or `null` for anything unrecognizable. */
-export function decodePartResult(raw: string): AudioMemoPartResult | null {
+/** Parse a cache entry, or `null` for anything unrecognizable. */
+export function decodePartResult(raw: string): AudioMemoPartCache | null {
   const parsed = partResultSchema.safeParse(safeParseJson(raw))
   return parsed.success ? parsed.data : null
 }
 
-export function encodePartResult(result: AudioMemoPartResult): string {
+export function encodePartResult(result: AudioMemoPartCache): string {
   return JSON.stringify(result)
 }
 
