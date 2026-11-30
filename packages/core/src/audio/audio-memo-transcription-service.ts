@@ -115,7 +115,7 @@ export interface AudioMemoTranscriptionServiceDeps {
  * descriptions): the single-flight loop, focus/online retries, and teardown live
  * there; this adds the transcription pass, the config gate (no IO without a
  * transcription-capable model), and the `transcribing` flag the mic spinner
- * reads: true while a pass reads a recording or writes a note.
+ * reads: true from the first recording read or note write of a pass until the loop drains.
  */
 export interface AudioMemoTranscriptionSession extends Store<boolean> {
   /**
