@@ -116,4 +116,31 @@ describe('DescribeAssetsField', () => {
 
     await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeDisabled()
   })
+
+  it('enables backfill when only Codex CLI (image-capable) is signed in', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'codex',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/opt/homebrew/bin/codex',
+            authMethod: 'ChatGPT Plus',
+            subscriptionLabel: 'Plus',
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeEnabled()
+  })
 })

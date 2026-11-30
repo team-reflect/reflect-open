@@ -53,21 +53,28 @@ pub(crate) fn find_binary(name: &str, resolved_path: &str) -> Option<PathBuf> {
     find_binary_with_cwd(name, resolved_path, cwd.as_deref())
 }
 
+fn normalize_path_entry(entry: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
+    if entry.as_os_str().is_empty() {
+        return None;
+    }
+    if entry.is_absolute() {
+        Some(entry.to_path_buf())
+    } else if let Some(cwd) = cwd {
+        let trimmed = entry.strip_prefix(".").unwrap_or(entry);
+        if trimmed.as_os_str().is_empty() {
+            Some(cwd.to_path_buf())
+        } else {
+            Some(cwd.join(trimmed))
+        }
+    } else {
+        Some(entry.to_path_buf())
+    }
+}
+
 fn find_binary_with_cwd(name: &str, resolved_path: &str, cwd: Option<&Path>) -> Option<PathBuf> {
     for dir in std::env::split_paths(resolved_path) {
-        if dir.as_os_str().is_empty() {
+        let Some(resolved_dir) = normalize_path_entry(&dir, cwd) else {
             continue;
-        }
-        let resolved_dir = if dir.is_absolute() {
-            dir
-        } else if let Some(cwd) = cwd {
-            if dir == Path::new(".") {
-                cwd.to_path_buf()
-            } else {
-                cwd.join(dir)
-            }
-        } else {
-            dir
         };
         let candidate = resolved_dir.join(name);
         if is_executable_file(&candidate) {
@@ -104,17 +111,18 @@ pub(crate) fn extract_sentinel_path(stdout: &str) -> Option<String> {
     }
 }
 
-/// Merges ordered path groups while deduplicating entries (first occurrence wins).
-pub(crate) fn merge_path_entries(groups: &[Vec<PathBuf>]) -> String {
+/// Merges ordered path groups while normalizing relative entries against `cwd`
+/// and deduplicating entries (first occurrence wins).
+pub(crate) fn merge_path_entries_with_cwd(groups: &[Vec<PathBuf>], cwd: Option<&Path>) -> String {
     let mut seen: HashSet<PathBuf> = HashSet::new();
     let mut merged: Vec<PathBuf> = Vec::new();
     for group in groups {
         for entry in group {
-            if entry.as_os_str().is_empty() {
+            let Some(normalized) = normalize_path_entry(entry, cwd) else {
                 continue;
-            }
-            if seen.insert(entry.clone()) {
-                merged.push(entry.clone());
+            };
+            if seen.insert(normalized.clone()) {
+                merged.push(normalized);
             }
         }
     }
@@ -127,6 +135,13 @@ pub(crate) fn merge_path_entries(groups: &[Vec<PathBuf>]) -> String {
                 .collect::<Vec<_>>()
                 .join(":")
         })
+}
+
+/// Merges ordered path groups while normalizing relative entries against the
+/// current working directory and deduplicating entries (first occurrence wins).
+pub(crate) fn merge_path_entries(groups: &[Vec<PathBuf>]) -> String {
+    let cwd = std::env::current_dir().ok();
+    merge_path_entries_with_cwd(groups, cwd.as_deref())
 }
 
 /// Static macOS fallback directories in priority order, including the highest
@@ -253,7 +268,7 @@ async fn probe_login_shell_path() -> Option<String> {
 mod tests {
     use super::{
         extract_sentinel_path, find_binary, highest_semver_bin, merge_path_entries,
-        parse_semver_dir,
+        merge_path_entries_with_cwd, parse_semver_dir,
     };
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
@@ -381,5 +396,50 @@ mod tests {
             .status()
             .expect("spawn resolved binary");
         assert!(status.success());
+    }
+
+    #[test]
+    fn merge_path_entries_normalizes_relative_entries_for_env_shebangs() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let interp_dir = temp.path().join("interp-bin");
+        std::fs::create_dir_all(&interp_dir).unwrap();
+
+        let interp = interp_dir.join("reflect-test-interp");
+        std::fs::write(&interp, "#!/bin/sh\necho interp-ok\n").unwrap();
+        std::fs::set_permissions(&interp, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let script = temp.path().join("cli-wrapper");
+        std::fs::write(&script, "#!/usr/bin/env reflect-test-interp\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let merged = merge_path_entries_with_cwd(
+            &[
+                vec![PathBuf::from("./interp-bin"), PathBuf::from(".")],
+                vec![PathBuf::from("/usr/bin"), PathBuf::from("/bin")],
+            ],
+            Some(temp.path()),
+        );
+        let parsed: Vec<PathBuf> = std::env::split_paths(&merged).collect();
+        assert!(
+            parsed.iter().all(|entry| entry.is_absolute()),
+            "all merged PATH entries must be absolute, got {merged}"
+        );
+        assert_eq!(parsed[0], interp_dir);
+        assert_eq!(parsed[1], temp.path());
+
+        // Spawn from an unrelated working directory using the merged PATH so
+        // `#!/usr/bin/env reflect-test-interp` proves relative PATH normalization.
+        let other_dir = tempfile::tempdir().expect("other tempdir");
+        let output = std::process::Command::new(&script)
+            .current_dir(other_dir.path())
+            .env("PATH", &merged)
+            .output()
+            .expect("spawn shebang script");
+        assert!(
+            output.status.success(),
+            "shebang script failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "interp-ok");
     }
 }

@@ -18,6 +18,8 @@ use std::collections::{HashMap, VecDeque};
 #[cfg(target_os = "macos")]
 use std::process::Stdio;
 #[cfg(target_os = "macos")]
+use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(target_os = "macos")]
 use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
@@ -78,6 +80,7 @@ impl ProcessGroupSlot {
 
 #[cfg(target_os = "macos")]
 struct ActiveRun {
+    registration_id: u64,
     cancel_tx: tokio::sync::watch::Sender<bool>,
     pgid: Arc<ProcessGroupSlot>,
 }
@@ -142,6 +145,8 @@ impl RegistryState {
 pub struct LocalCliRegistry {
     #[cfg(target_os = "macos")]
     state: Mutex<RegistryState>,
+    #[cfg(target_os = "macos")]
+    next_registration_id: AtomicU64,
 }
 
 #[cfg(target_os = "macos")]
@@ -149,28 +154,37 @@ impl LocalCliRegistry {
     pub(crate) fn register(
         &self,
         request_id: &str,
-    ) -> (tokio::sync::watch::Receiver<bool>, Arc<ProcessGroupSlot>) {
+    ) -> (
+        u64,
+        tokio::sync::watch::Receiver<bool>,
+        Arc<ProcessGroupSlot>,
+    ) {
+        let registration_id = self
+            .next_registration_id
+            .fetch_add(1, Ordering::Relaxed)
+            .wrapping_add(1);
         let pgid = Arc::new(ProcessGroupSlot::default());
         let mut previous_run: Option<ActiveRun> = None;
         let result = if let Ok(mut guard) = self.state.lock() {
             let now = Instant::now();
             if guard.take_early_cancel(request_id, now) {
                 let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(true);
-                (cancel_rx, pgid)
+                (registration_id, cancel_rx, pgid)
             } else {
                 let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
                 previous_run = guard.active.insert(
                     request_id.to_owned(),
                     ActiveRun {
+                        registration_id,
                         cancel_tx,
                         pgid: Arc::clone(&pgid),
                     },
                 );
-                (cancel_rx, pgid)
+                (registration_id, cancel_rx, pgid)
             }
         } else {
             let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-            (cancel_rx, pgid)
+            (registration_id, cancel_rx, pgid)
         };
 
         if let Some(previous) = previous_run {
@@ -197,11 +211,72 @@ impl LocalCliRegistry {
         }
     }
 
-    pub(crate) fn remove(&self, request_id: &str) {
-        if let Ok(mut guard) = self.state.lock() {
+    pub(crate) fn remove(&self, request_id: &str, registration_id: u64) {
+        if let Ok(mut guard) = self.state.lock()
+            && guard
+                .active
+                .get(request_id)
+                .is_some_and(|entry| entry.registration_id == registration_id)
+        {
             guard.active.remove(request_id);
         }
     }
+}
+
+/// Checks whether direct child `pid` has exited WITHOUT reaping it (`WNOWAIT`),
+/// so its PID/PGID remains reserved by the OS while process-group cleanup runs.
+#[cfg(target_os = "macos")]
+pub(crate) fn child_exited_unreaped(pid: u32) -> bool {
+    const P_PID: std::ffi::c_int = 1;
+    const WNOHANG: std::ffi::c_int = 0x0000_0001;
+    const WEXITED: std::ffi::c_int = 0x0000_0004;
+    const WNOWAIT: std::ffi::c_int = 0x0000_0020;
+
+    #[repr(C)]
+    struct MacOsSigInfo {
+        si_signo: std::ffi::c_int,
+        si_errno: std::ffi::c_int,
+        si_code: std::ffi::c_int,
+        si_pid: i32,
+        si_uid: u32,
+        si_status: std::ffi::c_int,
+        si_addr: *mut std::ffi::c_void,
+        si_value: usize,
+        si_band: std::ffi::c_long,
+        _pad: [std::ffi::c_ulong; 7],
+    }
+
+    const _: () = assert!(std::mem::size_of::<MacOsSigInfo>() == 104);
+    const _: () = assert!(std::mem::offset_of!(MacOsSigInfo, si_pid) == 12);
+
+    unsafe extern "C" {
+        fn waitid(
+            idtype: std::ffi::c_int,
+            id: u32,
+            infop: *mut MacOsSigInfo,
+            options: std::ffi::c_int,
+        ) -> std::ffi::c_int;
+    }
+
+    if pid == 0 {
+        return true;
+    }
+    let mut info = MacOsSigInfo {
+        si_signo: 0,
+        si_errno: 0,
+        si_code: 0,
+        si_pid: 0,
+        si_uid: 0,
+        si_status: 0,
+        si_addr: std::ptr::null_mut(),
+        si_value: 0,
+        si_band: 0,
+        _pad: [0; 7],
+    };
+    // SAFETY: `waitid` writes at most `sizeof(siginfo_t)` bytes (104 bytes on
+    // 64-bit macOS) into `info`. `WNOWAIT` leaves the child unreaped.
+    let rc = unsafe { waitid(P_PID, pid, &mut info, WEXITED | WNOHANG | WNOWAIT) };
+    if rc == 0 { info.si_pid != 0 } else { true }
 }
 
 /// Sends `signal` (e.g. `"-TERM"` or `"-KILL"`) to the entire Unix process

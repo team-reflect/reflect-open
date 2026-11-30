@@ -27,6 +27,7 @@ import {
   LOCAL_CLI_PROVIDER_IDS,
   localCliConfigId,
   localCliProviderFromConfigId,
+  type AiAttachmentKind,
 } from './provider-catalog.ts'
 import {
   apiKeyHint,
@@ -96,11 +97,12 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
    */
   defaultProvider: () => AiProviderConfig | null
   /**
-   * The entry attachment-backed AI features (image/PDF OCR) should use: the
-   * app-wide default when it supports binary attachments, otherwise the first
-   * capable provider, or `null` when none can handle attachments.
+   * The entry attachment-backed AI features (image/PDF OCR) should use for
+   * `kind` (defaults to `'image'`): the app-wide default when it supports that
+   * kind, otherwise the first capable provider, or `null` when none can handle
+   * it.
    */
-  attachmentProvider: () => AiProviderConfig | null
+  attachmentProvider: (kind?: AiAttachmentKind) => AiProviderConfig | null
   /**
    * Store the key in the keychain, then add the settings entry. Rejects (and
    * adds nothing) if the keychain write fails, so an entry can never point
@@ -216,7 +218,9 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
 
   readonly defaultProvider = (): AiProviderConfig | null => defaultAiProvider(this.get())
 
-  readonly attachmentProvider = (): AiProviderConfig | null => pickAttachmentProvider(this.get())
+  readonly attachmentProvider = (kind?: AiAttachmentKind): AiProviderConfig | null => {
+    return pickAttachmentProvider(this.get(), kind)
+  }
 
   // Every write goes through `updateWith` so the state is rebuilt from the
   // settings as they are when the update applies, not from a snapshot. The

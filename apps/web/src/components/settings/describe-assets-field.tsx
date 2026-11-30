@@ -33,7 +33,9 @@ export function DescribeAssetsField(): ReactElement {
   const [confirming, setConfirming] = useState(false)
   const backfill = useAsyncAction()
 
-  const hasProvider = providers.some((provider) => aiProviderSupportsAttachments(provider.provider))
+  const hasProvider = providers.some((provider) => {
+    return aiProviderSupportsAttachments(provider.provider, 'image')
+  })
 
   const { run: runAction } = backfill
   const runBackfill = useCallback((): void => {

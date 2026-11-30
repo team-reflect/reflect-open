@@ -236,21 +236,81 @@ impl GeminiAuthResolution {
     }
 }
 
+/// Environment-variable authentication inputs for Gemini CLI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct GeminiAuthEnv {
+    pub has_gemini_api_key: bool,
+    pub has_google_api_key: bool,
+    pub has_vertex_project: bool,
+    pub has_vertex_location: bool,
+}
+
+impl GeminiAuthEnv {
+    pub(crate) fn from_process_env() -> Self {
+        Self {
+            has_gemini_api_key: has_non_empty_env("GEMINI_API_KEY"),
+            has_google_api_key: has_non_empty_env("GOOGLE_API_KEY"),
+            has_vertex_project: has_non_empty_env("GOOGLE_CLOUD_PROJECT"),
+            has_vertex_location: has_non_empty_env("GOOGLE_CLOUD_LOCATION"),
+        }
+    }
+
+    pub(crate) fn has_vertex_auth(self) -> bool {
+        self.has_google_api_key || (self.has_vertex_project && self.has_vertex_location)
+    }
+}
+
+fn has_non_empty_env(name: &str) -> bool {
+    std::env::var(name)
+        .ok()
+        .is_some_and(|value| !value.trim().is_empty())
+}
+
+/// Resolves a non-empty `GEMINI_CLI_HOME` override into an absolute path
+/// against the current working directory. Returns `None` when unset or blank.
+pub(crate) fn gemini_cli_home_override() -> Option<PathBuf> {
+    let cwd = std::env::current_dir().ok();
+    resolve_gemini_home_override(std::env::var_os("GEMINI_CLI_HOME"), cwd.as_deref())
+}
+
+fn resolve_gemini_home_override(
+    env_override: Option<OsString>,
+    cwd: Option<&Path>,
+) -> Option<PathBuf> {
+    let raw = env_override.filter(|value| !value.to_string_lossy().trim().is_empty())?;
+    let path = PathBuf::from(raw);
+    if path.is_absolute() {
+        Some(path)
+    } else if let Some(cwd) = cwd {
+        let trimmed = path.strip_prefix(".").unwrap_or(&path);
+        if trimmed.as_os_str().is_empty() {
+            Some(cwd.to_path_buf())
+        } else {
+            Some(cwd.join(trimmed))
+        }
+    } else {
+        Some(path)
+    }
+}
+
 /// Resolves the home directory under which Gemini CLI stores `.gemini/`,
-/// respecting a non-empty `GEMINI_CLI_HOME` override and falling back to the
-/// user's home directory.
+/// respecting a non-empty `GEMINI_CLI_HOME` override (resolved to an absolute
+/// path when relative) and falling back to the user's home directory.
 pub(crate) fn gemini_home_dir() -> Option<PathBuf> {
-    gemini_home_dir_from(std::env::var_os("GEMINI_CLI_HOME"), dirs::home_dir())
+    let cwd = std::env::current_dir().ok();
+    gemini_home_dir_from(
+        std::env::var_os("GEMINI_CLI_HOME"),
+        cwd.as_deref(),
+        dirs::home_dir(),
+    )
 }
 
 fn gemini_home_dir_from(
     env_override: Option<OsString>,
+    cwd: Option<&Path>,
     fallback_home: Option<PathBuf>,
 ) -> Option<PathBuf> {
-    env_override
-        .filter(|value| !value.to_string_lossy().trim().is_empty())
-        .map(PathBuf::from)
-        .or(fallback_home)
+    resolve_gemini_home_override(env_override, cwd).or(fallback_home)
 }
 
 async fn detect_gemini(resolved_path: &str) -> LocalCliStatus {
@@ -275,29 +335,14 @@ async fn detect_gemini(resolved_path: &str) -> LocalCliStatus {
 /// Resolves Gemini CLI authentication mode using one unified decision path for
 /// both `detect_gemini` and `runner::prepare_invocation`.
 pub(crate) async fn resolve_gemini_auth() -> GeminiAuthResolution {
-    let has_env_api_key = std::env::var("GEMINI_API_KEY")
-        .ok()
-        .is_some_and(|value| !value.trim().is_empty())
-        || std::env::var("GOOGLE_API_KEY")
-            .ok()
-            .is_some_and(|value| !value.trim().is_empty());
-    let has_cloud_project = std::env::var("GOOGLE_CLOUD_PROJECT")
-        .ok()
-        .is_some_and(|value| !value.trim().is_empty());
+    let env = GeminiAuthEnv::from_process_env();
     let home = gemini_home_dir();
-    resolve_gemini_auth_for_home(
-        home.as_deref(),
-        has_env_api_key,
-        has_cloud_project,
-        check_gemini_keychain_exists,
-    )
-    .await
+    resolve_gemini_auth_for_home(home.as_deref(), env, check_gemini_keychain_exists).await
 }
 
 async fn resolve_gemini_auth_for_home<F, Fut>(
     gemini_home: Option<&Path>,
-    has_env_api_key: bool,
-    has_cloud_project: bool,
+    env: GeminiAuthEnv,
     check_keychain: F,
 ) -> GeminiAuthResolution
 where
@@ -319,11 +364,15 @@ where
     let file_has_oauth = has_gemini_oauth_creds(oauth_creds_json.as_deref());
     let needs_keychain = !file_has_oauth
         && match selected_type.as_deref() {
-            Some("gemini-api-key" | "api-key" | "compute-default-credentials" | "cloud-shell") => {
-                false
-            }
-            Some("vertex-ai") => !has_cloud_project,
-            _ => true,
+            Some("oauth-personal" | "login-with-google") => true,
+            Some(
+                "gemini-api-key"
+                | "api-key"
+                | "vertex-ai"
+                | "compute-default-credentials"
+                | "cloud-shell",
+            ) => false,
+            _ => !env.has_gemini_api_key && !env.has_vertex_auth(),
         };
     let keychain_has_oauth = if needs_keychain {
         check_keychain().await
@@ -335,8 +384,7 @@ where
         settings_json.as_deref(),
         oauth_creds_json.as_deref(),
         keychain_has_oauth,
-        has_env_api_key,
-        has_cloud_project,
+        env,
     )
 }
 
@@ -559,8 +607,7 @@ pub(crate) fn resolve_gemini_auth_from_inputs(
     settings_json: Option<&str>,
     oauth_creds_json: Option<&str>,
     keychain_has_oauth: bool,
-    has_env_api_key: bool,
-    has_cloud_project: bool,
+    env: GeminiAuthEnv,
 ) -> GeminiAuthResolution {
     let selected_type = settings_json.and_then(extract_gemini_selected_auth_type);
     let has_oauth = has_gemini_oauth_creds(oauth_creds_json) || keychain_has_oauth;
@@ -576,14 +623,14 @@ pub(crate) fn resolve_gemini_auth_from_inputs(
             }
         }
         Some("gemini-api-key" | "api-key") => {
-            if has_env_api_key {
+            if env.has_gemini_api_key {
                 GeminiAuthResolution::ApiKey
             } else {
                 GeminiAuthResolution::Unauthenticated
             }
         }
         Some("vertex-ai") => {
-            if has_cloud_project || has_oauth {
+            if env.has_vertex_auth() {
                 GeminiAuthResolution::VertexAi
             } else {
                 GeminiAuthResolution::Unauthenticated
@@ -591,12 +638,16 @@ pub(crate) fn resolve_gemini_auth_from_inputs(
         }
         Some("compute-default-credentials" | "cloud-shell") => GeminiAuthResolution::GoogleCloud,
         _ => {
-            if has_oauth {
+            // When `selectedType` is unset, Gemini's headless validator selects
+            // env-based API key / Vertex AI auth before falling back to OAuth.
+            if env.has_gemini_api_key {
+                GeminiAuthResolution::ApiKey
+            } else if env.has_vertex_auth() {
+                GeminiAuthResolution::VertexAi
+            } else if has_oauth {
                 GeminiAuthResolution::OAuth {
                     auth_method: "Google OAuth",
                 }
-            } else if has_env_api_key {
-                GeminiAuthResolution::ApiKey
             } else {
                 GeminiAuthResolution::Unauthenticated
             }
@@ -608,14 +659,15 @@ pub(crate) fn resolve_gemini_auth_from_inputs(
 mod tests {
     use std::ffi::OsString;
     use std::os::unix::fs::PermissionsExt;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::time::{Duration, SystemTime};
 
     use super::{
-        ClaudeCapabilities, GeminiAuthResolution, claude_capabilities, clear_claude_caps_cache,
-        detect_all, gemini_home_dir_from, parse_claude_auth_status, parse_claude_help_capabilities,
-        parse_codex_login_status, parse_codex_models_cache, resolve_gemini_auth_for_home,
-        resolve_gemini_auth_from_inputs,
+        ClaudeCapabilities, GeminiAuthEnv, GeminiAuthResolution, claude_capabilities,
+        clear_claude_caps_cache, detect_all, gemini_home_dir_from, parse_claude_auth_status,
+        parse_claude_help_capabilities, parse_codex_login_status, parse_codex_models_cache,
+        resolve_gemini_auth_for_home, resolve_gemini_auth_from_inputs,
+        resolve_gemini_home_override,
     };
 
     #[test]
@@ -797,34 +849,64 @@ mod tests {
     }
 
     #[test]
-    fn gemini_home_dir_prefers_non_empty_env_override() {
+    fn gemini_home_dir_prefers_non_empty_env_override_and_resolves_relative_paths() {
+        let cwd = Path::new("/Users/alex/workspace");
         let fallback = Some(PathBuf::from("/Users/alex"));
         assert_eq!(
             gemini_home_dir_from(
                 Some(OsString::from("/custom/gemini-home")),
+                Some(cwd),
                 fallback.clone()
             ),
             Some(PathBuf::from("/custom/gemini-home"))
         );
         assert_eq!(
-            gemini_home_dir_from(Some(OsString::from("")), fallback.clone()),
+            gemini_home_dir_from(
+                Some(OsString::from("profiles/work")),
+                Some(cwd),
+                fallback.clone()
+            ),
+            Some(PathBuf::from("/Users/alex/workspace/profiles/work"))
+        );
+        assert_eq!(
+            resolve_gemini_home_override(Some(OsString::from("./profiles/work")), Some(cwd)),
+            Some(PathBuf::from("/Users/alex/workspace/profiles/work"))
+        );
+        assert_eq!(
+            resolve_gemini_home_override(Some(OsString::from(".")), Some(cwd)),
+            Some(PathBuf::from("/Users/alex/workspace"))
+        );
+        assert_eq!(
+            gemini_home_dir_from(Some(OsString::from("")), Some(cwd), fallback.clone()),
             fallback
         );
         assert_eq!(
-            gemini_home_dir_from(Some(OsString::from("   ")), fallback.clone()),
+            gemini_home_dir_from(Some(OsString::from("   ")), Some(cwd), fallback.clone()),
             fallback
         );
-        assert_eq!(gemini_home_dir_from(None, fallback.clone()), fallback);
+        assert_eq!(
+            gemini_home_dir_from(None, Some(cwd), fallback.clone()),
+            fallback
+        );
     }
 
     #[test]
     fn resolves_gemini_auth_consistently_for_detection_and_execution() {
         let oauth_settings = r#"{"security":{"auth":{"selectedType":"oauth-personal"}}}"#;
         let creds = r#"{"refresh_token":"super-secret-value","access_token":""}"#;
+        let empty_env = GeminiAuthEnv::default();
+        let gemini_key_env = GeminiAuthEnv {
+            has_gemini_api_key: true,
+            ..empty_env
+        };
 
         // Explicit OAuth via oauth_creds.json -> authenticated + strips API keys.
-        let via_creds =
-            resolve_gemini_auth_from_inputs(Some(oauth_settings), Some(creds), false, true, false);
+        let via_creds = resolve_gemini_auth_from_inputs(
+            Some(oauth_settings),
+            Some(creds),
+            false,
+            gemini_key_env,
+        );
         assert_eq!(
             via_creds,
             GeminiAuthResolution::OAuth {
@@ -843,7 +925,7 @@ mod tests {
 
         // Explicit OAuth via macOS Keychain -> authenticated + strips API keys.
         let via_keychain =
-            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, true, false, false);
+            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, true, empty_env);
         assert_eq!(
             via_keychain,
             GeminiAuthResolution::OAuth {
@@ -854,13 +936,13 @@ mod tests {
 
         // Selected OAuth with no actual creds anywhere -> unauthenticated, does NOT strip.
         let no_creds =
-            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, false, false, false);
+            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, false, empty_env);
         assert_eq!(no_creds, GeminiAuthResolution::Unauthenticated);
         assert_eq!(no_creds.detection_fields(), (false, None, None));
         assert!(!no_creds.should_strip_api_keys());
 
         // Unset selectedType + GEMINI_API_KEY only -> ApiKey (authenticated, does NOT strip!).
-        let unset_with_key = resolve_gemini_auth_from_inputs(None, None, false, true, false);
+        let unset_with_key = resolve_gemini_auth_from_inputs(None, None, false, gemini_key_env);
         assert_eq!(unset_with_key, GeminiAuthResolution::ApiKey);
         assert_eq!(
             unset_with_key.detection_fields(),
@@ -868,21 +950,29 @@ mod tests {
         );
         assert!(!unset_with_key.should_strip_api_keys());
 
-        // Unset selectedType + OAuth creds + GEMINI_API_KEY -> OAuth (authenticated, strips keys).
+        // Unset selectedType + leftover oauth_creds.json + GEMINI_API_KEY ->
+        // headless Gemini selects GEMINI_API_KEY first, so must resolve to ApiKey
+        // and MUST NOT strip GEMINI_API_KEY.
         let unset_with_oauth_and_key =
-            resolve_gemini_auth_from_inputs(None, Some(creds), false, true, false);
+            resolve_gemini_auth_from_inputs(None, Some(creds), false, gemini_key_env);
+        assert_eq!(unset_with_oauth_and_key, GeminiAuthResolution::ApiKey);
+        assert!(!unset_with_oauth_and_key.should_strip_api_keys());
+
+        // Unset selectedType + leftover oauth_creds.json + no env keys -> OAuth.
+        let unset_with_oauth_only =
+            resolve_gemini_auth_from_inputs(None, Some(creds), false, empty_env);
         assert_eq!(
-            unset_with_oauth_and_key,
+            unset_with_oauth_only,
             GeminiAuthResolution::OAuth {
                 auth_method: "Google OAuth",
             }
         );
-        assert!(unset_with_oauth_and_key.should_strip_api_keys());
+        assert!(unset_with_oauth_only.should_strip_api_keys());
 
         // Legacy top-level selectedAuthType = gemini-api-key.
         let api_settings = r#"{"selectedAuthType":"gemini-api-key"}"#;
         let explicit_api_key =
-            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, true, false);
+            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, gemini_key_env);
         assert_eq!(explicit_api_key, GeminiAuthResolution::ApiKey);
         assert_eq!(
             explicit_api_key.detection_fields(),
@@ -891,21 +981,85 @@ mod tests {
         assert!(!explicit_api_key.should_strip_api_keys());
 
         let missing_api_key =
-            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, false, false);
+            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, empty_env);
         assert_eq!(missing_api_key, GeminiAuthResolution::Unauthenticated);
         assert_eq!(missing_api_key.detection_fields(), (false, None, None));
         assert!(!missing_api_key.should_strip_api_keys());
+    }
 
-        // Vertex AI does not strip API keys.
+    #[test]
+    fn resolves_gemini_vertex_ai_auth_accurately() {
         let vertex_settings = r#"{"security":{"auth":{"selectedType":"vertex-ai"}}}"#;
-        let vertex =
-            resolve_gemini_auth_from_inputs(Some(vertex_settings), None, false, false, true);
-        assert_eq!(vertex, GeminiAuthResolution::VertexAi);
+        let creds = r#"{"refresh_token":"super-secret-value"}"#;
+
+        // Vertex express mode: GOOGLE_API_KEY -> authenticated, does not strip API keys.
+        let express = resolve_gemini_auth_from_inputs(
+            Some(vertex_settings),
+            None,
+            false,
+            GeminiAuthEnv {
+                has_google_api_key: true,
+                ..GeminiAuthEnv::default()
+            },
+        );
+        assert_eq!(express, GeminiAuthResolution::VertexAi);
         assert_eq!(
-            vertex.detection_fields(),
+            express.detection_fields(),
             (true, Some("Vertex AI".to_owned()), None)
         );
-        assert!(!vertex.should_strip_api_keys());
+        assert!(!express.should_strip_api_keys());
+
+        // Vertex project + location -> authenticated.
+        let project_and_location = resolve_gemini_auth_from_inputs(
+            Some(vertex_settings),
+            None,
+            false,
+            GeminiAuthEnv {
+                has_vertex_project: true,
+                has_vertex_location: true,
+                ..GeminiAuthEnv::default()
+            },
+        );
+        assert_eq!(project_and_location, GeminiAuthResolution::VertexAi);
+        assert!(!project_and_location.should_strip_api_keys());
+
+        // Vertex project alone without GOOGLE_CLOUD_LOCATION -> unauthenticated.
+        let project_only = resolve_gemini_auth_from_inputs(
+            Some(vertex_settings),
+            Some(creds),
+            true,
+            GeminiAuthEnv {
+                has_vertex_project: true,
+                ..GeminiAuthEnv::default()
+            },
+        );
+        assert_eq!(project_only, GeminiAuthResolution::Unauthenticated);
+        assert_eq!(project_only.detection_fields(), (false, None, None));
+
+        // Vertex with only GEMINI_API_KEY (wrong key for Vertex) -> unauthenticated.
+        let gemini_key_only = resolve_gemini_auth_from_inputs(
+            Some(vertex_settings),
+            None,
+            false,
+            GeminiAuthEnv {
+                has_gemini_api_key: true,
+                ..GeminiAuthEnv::default()
+            },
+        );
+        assert_eq!(gemini_key_only, GeminiAuthResolution::Unauthenticated);
+
+        // Unset selectedType + GOOGLE_API_KEY + leftover OAuth creds -> VertexAi, does not strip.
+        let unset_vertex = resolve_gemini_auth_from_inputs(
+            None,
+            Some(creds),
+            false,
+            GeminiAuthEnv {
+                has_google_api_key: true,
+                ..GeminiAuthEnv::default()
+            },
+        );
+        assert_eq!(unset_vertex, GeminiAuthResolution::VertexAi);
+        assert!(!unset_vertex.should_strip_api_keys());
     }
 
     #[tokio::test]
@@ -926,7 +1080,10 @@ mod tests {
         .unwrap();
 
         let account_only =
-            resolve_gemini_auth_for_home(Some(temp.path()), false, false, || async { false }).await;
+            resolve_gemini_auth_for_home(Some(temp.path()), GeminiAuthEnv::default(), || async {
+                false
+            })
+            .await;
         assert_eq!(account_only, GeminiAuthResolution::Unauthenticated);
         assert_eq!(account_only.detection_fields(), (false, None, None));
         assert!(!account_only.should_strip_api_keys());
@@ -938,7 +1095,10 @@ mod tests {
         )
         .unwrap();
         let with_creds =
-            resolve_gemini_auth_for_home(Some(temp.path()), false, false, || async { false }).await;
+            resolve_gemini_auth_for_home(Some(temp.path()), GeminiAuthEnv::default(), || async {
+                false
+            })
+            .await;
         assert_eq!(
             with_creds,
             GeminiAuthResolution::OAuth {

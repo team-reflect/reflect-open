@@ -160,6 +160,33 @@ describe('stripJsonCodeFence', () => {
     const rawUnfenced = '{"code":"```ts\\nconst count = 1\\n```"}'
     expect(stripJsonCodeFence(rawUnfenced)).toBe(rawUnfenced)
   })
+
+  it('ends the JSON body at its own closing fence when followed by another code block', () => {
+    const withTrailingBlock = [
+      '```json',
+      '{"title":"Hello","ok":true}',
+      '```',
+      '',
+      '```text',
+      'Trailing commentary block',
+      '```',
+    ].join('\n')
+    expect(stripJsonCodeFence(withTrailingBlock)).toBe('{"title":"Hello","ok":true}')
+
+    const crlfWithTrailingBlock = [
+      'Here is the output:',
+      '```json',
+      '{"code":"```ts\\nconst count = 1\\n```","ok":true}',
+      '```',
+      '',
+      '```text',
+      'Extra notes',
+      '```',
+    ].join('\r\n')
+    expect(stripJsonCodeFence(crlfWithTrailingBlock)).toBe(
+      '{"code":"```ts\\nconst count = 1\\n```","ok":true}',
+    )
+  })
 })
 
 describe('createToolCallStreamParser', () => {
@@ -247,6 +274,57 @@ describe('createToolCallStreamParser', () => {
         input: JSON.stringify(payload.arguments),
       },
       { type: 'text', text: ' After' },
+    ])
+  })
+
+  it('recovers a later valid tool call after a malformed envelope with an unterminated quote', () => {
+    const malformed = `${TOOL_CALL_OPEN_TAG}{"name":"search_notes","arguments":{"query":"unterminated}${TOOL_CALL_CLOSE_TAG}`
+    const valid = `${TOOL_CALL_OPEN_TAG}{"name":"search_notes","arguments":{"query":"tea"}}${TOOL_CALL_CLOSE_TAG}`
+
+    // Case 1: unclosed quote carries through to flush(), then recovers the valid call.
+    const full = `${malformed}\n${valid} Done.`
+    for (const chunkSize of [full.length, 1]) {
+      const parser = createToolCallStreamParser(allowed)
+      const items = []
+      for (let index = 0; index < full.length; index += chunkSize) {
+        items.push(...parser.push(full.slice(index, index + chunkSize)))
+      }
+      items.push(...parser.flush())
+
+      const coalesced = items.reduce<typeof items>((accumulator, item) => {
+        const previous = accumulator.at(-1)
+        if (item.type === 'text' && previous?.type === 'text') {
+          accumulator[accumulator.length - 1] = { type: 'text', text: previous.text + item.text }
+        } else {
+          accumulator.push(item)
+        }
+        return accumulator
+      }, [])
+
+      expect(coalesced).toEqual([
+        { type: 'text', text: `${malformed}\n` },
+        { type: 'tool-call', toolName: 'search_notes', input: '{"query":"tea"}' },
+        { type: 'text', text: ' Done.' },
+      ])
+    }
+
+    // Case 2: an odd quote in intervening prose flips string parity before the valid call's closing tag.
+    const oddParity = `${malformed} note: "oops ${valid}`
+    const oddParser = createToolCallStreamParser(allowed)
+    const oddItems = [...oddParser.push(oddParity), ...oddParser.flush()]
+    const oddCoalesced = oddItems.reduce<typeof oddItems>((accumulator, item) => {
+      const previous = accumulator.at(-1)
+      if (item.type === 'text' && previous?.type === 'text') {
+        accumulator[accumulator.length - 1] = { type: 'text', text: previous.text + item.text }
+      } else {
+        accumulator.push(item)
+      }
+      return accumulator
+    }, [])
+
+    expect(oddCoalesced).toEqual([
+      { type: 'text', text: `${malformed} note: "oops ` },
+      { type: 'tool-call', toolName: 'search_notes', input: '{"query":"tea"}' },
     ])
   })
 })
@@ -655,5 +733,41 @@ describe('createLocalCliLanguageModel', () => {
     })
     expect(noneGenerated.finishReason.unified).toBe('stop')
     expect(noneGenerated.content).toEqual([{ type: 'text', text: rightToolResponse }])
+
+    // 5. toolChoice: { type: 'required' } still recovers a valid tool call after a malformed unterminated-quote envelope.
+    const malformedPrefix = `${TOOL_CALL_OPEN_TAG}{"name":"search_notes","arguments":{"query":"unterminated}${TOOL_CALL_CLOSE_TAG}\n`
+    const recoveredHarness = makeModel(`${malformedPrefix}${rightToolResponse}`)
+    const recoveredGenerated = await recoveredHarness.model.doGenerate({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Find tea' }] }],
+      tools: sampleTools,
+      toolChoice: { type: 'required' },
+    })
+    expect(recoveredGenerated.finishReason.unified).toBe('tool-calls')
+    expect(recoveredGenerated.content).toEqual([
+      { type: 'text', text: malformedPrefix },
+      {
+        type: 'tool-call',
+        toolCallId: recoveredHarness.id.issued()[0]!,
+        toolName: 'search_notes',
+        input: '{"query":"tea"}',
+      },
+    ])
+
+    const recoveredStreamed = await recoveredHarness.model.doStream({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'Find tea' }] }],
+      tools: sampleTools,
+      toolChoice: { type: 'required' },
+    })
+    const recoveredStreamParts = await collectStream(recoveredStreamed.stream)
+    expect(recoveredStreamParts).toContainEqual({
+      type: 'tool-call',
+      toolCallId: recoveredHarness.id.issued().at(-1)!,
+      toolName: 'search_notes',
+      input: '{"query":"tea"}',
+    })
+    expect(recoveredStreamParts.at(-1)).toMatchObject({
+      type: 'finish',
+      finishReason: { unified: 'tool-calls' },
+    })
   })
 })

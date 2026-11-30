@@ -205,7 +205,10 @@ class PageDescriberServiceImpl implements PageDescriberService {
   async describe(request: DescribePageRequest): Promise<PageEnrichment> {
     const sdk = await import('@reflect/modules/ai')
     const content: UserContent = [{ type: 'text', text: describePrompt(request) }]
-    if (request.screenshotBase64 && aiProviderSupportsAttachments(request.config.provider)) {
+    if (
+      request.screenshotBase64 &&
+      aiProviderSupportsAttachments(request.config.provider, 'image')
+    ) {
       content.push({
         type: 'file',
         data: request.screenshotBase64,

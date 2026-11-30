@@ -1,4 +1,5 @@
 import { sha256Hex } from '@reflect/utils'
+import type { LocalCliStatus } from '@reflect/types'
 import { describe, expect, it, vi } from 'vitest'
 import { AssetDescriptionRejectedError } from '../ai/asset-describer-service.ts'
 import { createBackgroundReconcilerFactory } from '../reconcile/background-reconciler.ts'
@@ -29,6 +30,7 @@ import {
 } from '../testing/index.ts'
 import { createAiCredentialService } from '../ai/ai-credential-service.ts'
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
+import { localCliConfigId } from '../ai/provider-catalog.ts'
 import { createAssetPrivacyService } from './asset-privacy-service.ts'
 import {
   assetTypeFor,
@@ -82,13 +84,30 @@ async function settle(): Promise<void> {
   }
 }
 
+function cliStatus(provider: LocalCliStatus['provider']): LocalCliStatus {
+  return {
+    provider,
+    installed: true,
+    authenticated: true,
+    binaryPath: `/opt/homebrew/bin/${provider}`,
+    authMethod: 'subscription',
+    subscriptionLabel: 'Pro',
+    models: [],
+  }
+}
+
 /**
  * The service over test doubles: an in-memory graph (notes and descriptions
  * in `files`, asset bytes added with `addAsset`), the index references in
  * `refs`, one configured provider with its key, and a describer that answers
  * "A flow diagram.".
  */
-function setup(options?: { provider?: AiProviderConfig | null; secretStore?: SecretStoreService }) {
+function setup(options?: {
+  provider?: AiProviderConfig | null
+  secretStore?: SecretStoreService
+  clis?: readonly LocalCliStatus[]
+  defaultAiProviderId?: string | null
+}) {
   const files = createTestNoteFileService()
   const assetStore = createTestAssetStoreService()
   const refs = createTestAssetReferences()
@@ -148,16 +167,22 @@ function setup(options?: { provider?: AiProviderConfig | null; secretStore?: Sec
       options?.secretStore ??
       createTestSecretStoreService({ 'ai-api-key:cfg-anthropic': 'sk-live' }),
   })
+  const settings = createTestSettingsService()
+  if (options?.defaultAiProviderId !== undefined) {
+    settings.update({ defaultAiProviderId: options.defaultAiProviderId })
+  }
   const aiProviderConfig = createAiProviderConfigService({
-    settings: createTestSettingsService(),
+    settings,
     credentials: aiCredentials,
     keyValidation: createTestAiKeyValidationService(),
-    localCli: createTestLocalCliService(),
-    platform: createTestPlatformService(),
+    localCli: createTestLocalCliService({ clis: options?.clis ?? [] }),
+    platform: createTestPlatformService({ isMacosDesktop: true }),
     id: createTestIdService(),
   })
-  vi.spyOn(aiProviderConfig, 'defaultProvider').mockImplementation(() => provider)
-  vi.spyOn(aiProviderConfig, 'attachmentProvider').mockImplementation(() => provider)
+  if (options?.clis === undefined) {
+    vi.spyOn(aiProviderConfig, 'defaultProvider').mockImplementation(() => provider)
+    vi.spyOn(aiProviderConfig, 'attachmentProvider').mockImplementation(() => provider)
+  }
   const indexLifecycle = createTestIndexLifecycleService()
   vi.spyOn(indexLifecycle, 'onApplied').mockImplementation((listener) => {
     appliedListeners.add(listener)
@@ -481,8 +506,83 @@ describe('AssetDescriptionService.reconcile', () => {
 
     const outcome = await reconcile()
 
-    expect(outcome.stopped?.reason).toBe('config')
+    expect(outcome.stopped).toEqual({
+      reason: 'config',
+      message: 'No AI provider is configured.',
+    })
     expect(describer.calls()).toEqual([])
+  })
+
+  it('distinguishes unavailable attachment support (Gemini CLI only) from missing configuration', async () => {
+    const { files, refs, addAsset, describer, reconcile } = setup({
+      clis: [cliStatus('gemini-cli')],
+    })
+    await addAsset('assets/a.png', 'aGVsbG8=')
+    await addAsset('assets/b.svg', btoa('<svg></svg>'))
+    files.set('notes/pub.md', `# Assets\n\n![](assets/a.png)\n![](assets/b.svg)\n`)
+    refs.set('assets/a.png', ['notes/pub.md'])
+    refs.set('assets/b.svg', ['notes/pub.md'])
+
+    const imageOnly = await reconcile({ changed: ['assets/a.png'] })
+    expect(imageOnly.stopped).toEqual({
+      reason: 'config',
+      message: 'No AI provider that supports attachments is configured.',
+    })
+    expect(describer.calls()).toEqual([])
+
+    // SVGs are sent as plain text, so Gemini CLI can still describe them.
+    const svgOnly = await reconcile({ changed: ['assets/b.svg'] })
+    expect(svgOnly.stopped).toBeNull()
+    expect(svgOnly.described).toBe(1)
+    expect(describer.calls()).toHaveLength(1)
+    expect(describer.calls()[0]!.config.provider).toBe('gemini-cli')
+  })
+
+  it('describes images with Codex-only while refusing PDFs cleanly without aborting the pass', async () => {
+    const { files, refs, addAsset, describer, reconcile } = setup({
+      clis: [cliStatus('codex')],
+    })
+    await addAsset('assets/a.png', 'aGVsbG8=')
+    await addAsset('assets/b.pdf', 'JVBERg==')
+    files.set('notes/pub.md', `# Both\n\n![](assets/a.png)\n![](assets/b.pdf)\n`)
+    refs.set('assets/a.png', ['notes/pub.md'])
+    refs.set('assets/b.pdf', ['notes/pub.md'])
+
+    const outcome = await reconcile({ changed: ['assets/a.png', 'assets/b.pdf'] })
+
+    expect(outcome.stopped).toBeNull()
+    expect(outcome.described).toBe(1)
+    expect(outcome.refused).toBe(1)
+    expect(outcome.describedAssetPaths).toEqual(['assets/a.png'])
+    expect(describer.calls()).toHaveLength(1)
+    expect(describer.calls()[0]!.filename).toBe('a.png')
+    expect(describer.calls()[0]!.config.provider).toBe('codex')
+    expect(files.files().has('assets/a.png.reflect.md')).toBe(true)
+    expect(files.files().has('assets/b.pdf.reflect.md')).toBe(false)
+  })
+
+  it('routes images to Codex default and falls back to Claude Code for PDFs', async () => {
+    const { files, refs, addAsset, describer, reconcile } = setup({
+      clis: [cliStatus('claude-code'), cliStatus('codex')],
+      defaultAiProviderId: localCliConfigId('codex'),
+    })
+    await addAsset('assets/a.png', 'aGVsbG8=')
+    await addAsset('assets/b.pdf', 'JVBERg==')
+    files.set('notes/pub.md', `# Both\n\n![](assets/a.png)\n![](assets/b.pdf)\n`)
+    refs.set('assets/a.png', ['notes/pub.md'])
+    refs.set('assets/b.pdf', ['notes/pub.md'])
+
+    const outcome = await reconcile({ changed: ['assets/a.png', 'assets/b.pdf'] })
+
+    expect(outcome.stopped).toBeNull()
+    expect(outcome.described).toBe(2)
+    expect(outcome.refused).toBe(0)
+    expect(describer.calls().map((call) => [call.filename, call.config.provider])).toEqual([
+      ['a.png', 'codex'],
+      ['b.pdf', 'claude-code'],
+    ])
+    expect(files.files().get('assets/a.png.reflect.md')).toContain('provider: codex')
+    expect(files.files().get('assets/b.pdf.reflect.md')).toContain('provider: claude-code')
   })
 
   it('stops with a config reason when the API key is missing from the keychain', async () => {

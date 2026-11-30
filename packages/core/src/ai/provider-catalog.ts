@@ -257,12 +257,28 @@ export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
 }
 
 /**
- * Whether a provider supports binary image/document attachments (for example
- * asset OCR and link-capture screenshots). Gemini CLI headless mode runs with
- * tools disabled and text-only stdin, so it does not accept binary attachments.
+ * Binary attachment kinds supported by AI workflows (for example asset OCR and
+ * link-capture screenshots).
  */
-export function aiProviderSupportsAttachments(id: AiProviderId): boolean {
-  return id !== 'gemini-cli'
+export type AiAttachmentKind = 'image' | 'pdf'
+
+/**
+ * Whether a provider supports binary attachments of `kind` (defaults to
+ * `'image'`). Gemini CLI headless mode runs with tools disabled and text-only
+ * stdin, so it accepts no binary attachments. Codex CLI attaches image files
+ * via `--image`, so it accepts `'image'` attachments but not `'pdf'`.
+ */
+export function aiProviderSupportsAttachments(
+  id: AiProviderId,
+  kind: AiAttachmentKind = 'image',
+): boolean {
+  if (id === 'gemini-cli') {
+    return false
+  }
+  if (id === 'codex') {
+    return kind === 'image'
+  }
+  return true
 }
 
 /**

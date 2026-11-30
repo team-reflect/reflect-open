@@ -608,6 +608,8 @@ describe('AiProviderConfigService', () => {
       const geminiOnly = await createService({}, { clis: [cliStatus('gemini-cli')] })
       expect(geminiOnly.service.defaultProvider()?.provider).toBe('gemini-cli')
       expect(geminiOnly.service.attachmentProvider()).toBeNull()
+      expect(geminiOnly.service.attachmentProvider('image')).toBeNull()
+      expect(geminiOnly.service.attachmentProvider('pdf')).toBeNull()
 
       const geminiDefaultWithClaude = await createService(
         { defaultAiProviderId: localCliConfigId('gemini-cli') },
@@ -615,6 +617,24 @@ describe('AiProviderConfigService', () => {
       )
       expect(geminiDefaultWithClaude.service.defaultProvider()?.provider).toBe('gemini-cli')
       expect(geminiDefaultWithClaude.service.attachmentProvider()?.provider).toBe('claude-code')
+      expect(geminiDefaultWithClaude.service.attachmentProvider('pdf')?.provider).toBe(
+        'claude-code',
+      )
+    })
+
+    it('uses Codex CLI for image attachments but excludes it for PDFs and falls back when possible', async () => {
+      const codexOnly = await createService({}, { clis: [cliStatus('codex')] })
+      expect(codexOnly.service.attachmentProvider()?.provider).toBe('codex')
+      expect(codexOnly.service.attachmentProvider('image')?.provider).toBe('codex')
+      expect(codexOnly.service.attachmentProvider('pdf')).toBeNull()
+
+      const codexDefaultWithClaude = await createService(
+        { defaultAiProviderId: localCliConfigId('codex') },
+        { clis: [cliStatus('claude-code'), cliStatus('codex')] },
+      )
+      expect(codexDefaultWithClaude.service.defaultProvider()?.provider).toBe('codex')
+      expect(codexDefaultWithClaude.service.attachmentProvider('image')?.provider).toBe('codex')
+      expect(codexDefaultWithClaude.service.attachmentProvider('pdf')?.provider).toBe('claude-code')
     })
   })
 })

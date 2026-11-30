@@ -24,7 +24,10 @@ use tokio::process::Command;
 
 use super::detect::{self, ClaudeCapabilities, GeminiAuthResolution};
 use super::path::{find_binary, resolve_path};
-use super::{LocalCliRegistry, ProcessGroupSlot, kill_process_group, signal_process_group};
+use super::{
+    LocalCliRegistry, ProcessGroupSlot, child_exited_unreaped, kill_process_group,
+    signal_process_group,
+};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const CANCEL_GRACE_PERIOD: Duration = Duration::from_millis(250);
@@ -32,6 +35,8 @@ const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const STDERR_DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_STDERR_BYTES: usize = 64 * 1024;
 const GEMINI_AUTH_EXIT_CODE: i32 = 41;
+const GEMINI_MACOS_SYSTEM_SETTINGS_PATH: &str =
+    "/Library/Application Support/GeminiCli/settings.json";
 
 const GEMINI_DENY_ALL_POLICY: &str =
     "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 100\n";
@@ -103,11 +108,12 @@ impl Drop for ProcessGroupGuard {
 struct RegistryCleanupGuard<'a> {
     registry: &'a LocalCliRegistry,
     request_id: String,
+    registration_id: u64,
 }
 
 impl Drop for RegistryCleanupGuard<'_> {
     fn drop(&mut self) {
-        self.registry.remove(&self.request_id);
+        self.registry.remove(&self.request_id, self.registration_id);
     }
 }
 
@@ -155,10 +161,11 @@ async fn run_inner(
     registry: &LocalCliRegistry,
     request: LocalCliRunRequest,
 ) -> Result<LocalCliRunResult, RunFailure> {
-    let (mut cancel_rx, pgid_slot) = registry.register(&request.request_id);
+    let (registration_id, mut cancel_rx, pgid_slot) = registry.register(&request.request_id);
     let _cleanup = RegistryCleanupGuard {
         registry,
         request_id: request.request_id.clone(),
+        registration_id,
     };
 
     if *cancel_rx.borrow() {
@@ -270,13 +277,17 @@ async fn run_inner(
     loop {
         tokio::select! {
             biased;
-            _ = cancel_rx.changed() => {
-                if *cancel_rx.borrow() {
-                    terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
-                    return Err(RunFailure::new("cancelled", "Request was cancelled"));
+            () = wait_for_cancel(&mut cancel_rx) => {
+                if let Some(handle) = stderr_handle {
+                    handle.abort();
                 }
+                terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
+                return Err(RunFailure::new("cancelled", "Request was cancelled"));
             }
             () = &mut deadline => {
+                if let Some(handle) = stderr_handle {
+                    handle.abort();
+                }
                 terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
                 return Err(RunFailure::new(
                     "timeout",
@@ -293,12 +304,18 @@ async fn run_inner(
                             app,
                             &mut state,
                         ) {
+                            if let Some(handle) = stderr_handle {
+                                handle.abort();
+                            }
                             terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
                             return Err(abort);
                         }
                     }
                     Ok(None) => break,
                     Err(err) => {
+                        if let Some(handle) = stderr_handle {
+                            handle.abort();
+                        }
                         terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
                         return Err(RunFailure::new(
                             "process",
@@ -310,59 +327,32 @@ async fn run_inner(
         }
     }
 
-    // Disarm the shared PGID slot *before* calling `child.wait()` so no
-    // concurrent `local_cli_cancel` can signal this process group once `wait()`
-    // reaps the PID. Cancellation arriving during `wait()` still wakes
-    // `cancel_rx` below and terminates the still-unreaped child via `child.id()`.
-    pgid_slot.disarm();
-    if *cancel_rx.borrow() {
-        terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
-        return Err(RunFailure::new("cancelled", "Request was cancelled"));
-    }
-
-    // Wait for process exit, still respecting timeout and cancellation.
-    let status = tokio::select! {
-        biased;
-        _ = cancel_rx.changed() => {
-            if *cancel_rx.borrow() {
-                terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
-                return Err(RunFailure::new("cancelled", "Request was cancelled"));
-            }
-            let res = child.wait().await;
-            pg_guard.mark_finished();
-            res
+    let (status, stderr_text) = match finish_child_after_stdout(
+        &mut child,
+        stderr_handle,
+        &mut cancel_rx,
+        deadline,
+        &pgid_slot,
+        &mut pg_guard,
+    )
+    .await
+    {
+        ChildFinishOutcome::Exited { status, stderr } => (status, stderr),
+        ChildFinishOutcome::Cancelled => {
+            return Err(RunFailure::new("cancelled", "Request was cancelled"));
         }
-        () = &mut deadline => {
-            terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
+        ChildFinishOutcome::TimedOut => {
             return Err(RunFailure::new(
                 "timeout",
                 format!("`{binary_name}` timed out after {}ms", timeout.as_millis()),
             ));
         }
-        res = child.wait() => {
-            pg_guard.mark_finished();
-            res
+        ChildFinishOutcome::WaitError(err) => {
+            return Err(RunFailure::new(
+                "process",
+                format!("Failed waiting for `{binary_name}`: {err}"),
+            ));
         }
-    }
-    .map_err(|err| {
-        RunFailure::new(
-            "process",
-            format!("Failed waiting for `{binary_name}`: {err}"),
-        )
-    })?;
-
-    let stderr_text = match stderr_handle {
-        Some(mut handle) => match tokio::time::timeout(STDERR_DRAIN_TIMEOUT, &mut handle).await {
-            Ok(Ok(text)) => text,
-            Ok(Err(_)) => String::new(),
-            Err(_) => {
-                // A leaked grandchild is still holding stderr open; abort the
-                // drain task so the call returns without signaling a reaped PID.
-                handle.abort();
-                String::new()
-            }
-        },
-        None => String::new(),
     };
 
     finalize_stream_result(
@@ -376,37 +366,160 @@ async fn run_inner(
     )
 }
 
+async fn wait_for_cancel(cancel_rx: &mut tokio::sync::watch::Receiver<bool>) {
+    if *cancel_rx.borrow() {
+        return;
+    }
+    while cancel_rx.changed().await.is_ok() {
+        if *cancel_rx.borrow() {
+            return;
+        }
+    }
+    std::future::pending::<()>().await;
+}
+
+enum ChildFinishOutcome {
+    Exited {
+        status: std::process::ExitStatus,
+        stderr: String,
+    },
+    Cancelled,
+    TimedOut,
+    WaitError(std::io::Error),
+}
+
+async fn finish_child_after_stdout(
+    child: &mut tokio::process::Child,
+    stderr_handle: Option<tokio::task::JoinHandle<String>>,
+    cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
+    mut deadline: std::pin::Pin<&mut tokio::time::Sleep>,
+    pgid_slot: &ProcessGroupSlot,
+    pg_guard: &mut ProcessGroupGuard,
+) -> ChildFinishOutcome {
+    let mut stderr_text = String::new();
+
+    if let Some(mut handle) = stderr_handle {
+        // Wait for stderr to finish OR for the leader to exit (still unreaped).
+        // Checking exit with `WNOWAIT` avoids prematurely killing a leader that
+        // closed stdout early while keeping the PGID reserved if a leaked
+        // helper still holds stderr open.
+        let leader_pid = child.id().unwrap_or(0);
+        let mut stderr_done = false;
+        let mut leader_exited = leader_pid == 0 || child_exited_unreaped(leader_pid);
+
+        while !stderr_done && !leader_exited {
+            tokio::select! {
+                biased;
+                () = wait_for_cancel(cancel_rx) => {
+                    handle.abort();
+                    terminate_child(child, pgid_slot, pg_guard).await;
+                    return ChildFinishOutcome::Cancelled;
+                }
+                () = &mut deadline => {
+                    handle.abort();
+                    terminate_child(child, pgid_slot, pg_guard).await;
+                    return ChildFinishOutcome::TimedOut;
+                }
+                res = &mut handle => {
+                    stderr_text = res.unwrap_or_default();
+                    stderr_done = true;
+                }
+                () = tokio::time::sleep(CANCEL_POLL_INTERVAL) => {
+                    leader_exited = child_exited_unreaped(leader_pid);
+                }
+            }
+        }
+
+        if !stderr_done {
+            // Leader has exited (still unreaped). Give stderr a short drain
+            // window; if it times out, a leaked helper in the process group is
+            // holding stderr open. Disarm and SIGKILL `-pgid` *before* reaping
+            // the leader so the PGID cannot have been recycled and the leader's
+            // exit status is preserved.
+            let drain_deadline = tokio::time::sleep(STDERR_DRAIN_TIMEOUT);
+            tokio::pin!(drain_deadline);
+            tokio::select! {
+                biased;
+                () = wait_for_cancel(cancel_rx) => {
+                    handle.abort();
+                    terminate_child(child, pgid_slot, pg_guard).await;
+                    return ChildFinishOutcome::Cancelled;
+                }
+                () = &mut deadline => {
+                    handle.abort();
+                    terminate_child(child, pgid_slot, pg_guard).await;
+                    return ChildFinishOutcome::TimedOut;
+                }
+                res = &mut handle => {
+                    stderr_text = res.unwrap_or_default();
+                }
+                () = &mut drain_deadline => {
+                    handle.abort();
+                    let pgid = pgid_slot.disarm().or_else(|| child.id());
+                    if let Some(pgid) = pgid {
+                        kill_process_group(pgid);
+                    }
+                }
+            }
+        }
+    }
+
+    // Disarm the shared PGID slot *before* calling `child.wait()` so no
+    // concurrent `local_cli_cancel` can signal this process group once `wait()`
+    // reaps the PID.
+    pgid_slot.disarm();
+    if *cancel_rx.borrow() {
+        terminate_child(child, pgid_slot, pg_guard).await;
+        return ChildFinishOutcome::Cancelled;
+    }
+
+    // Wait for process exit, still respecting timeout and cancellation.
+    let status = tokio::select! {
+        biased;
+        () = wait_for_cancel(cancel_rx) => {
+            terminate_child(child, pgid_slot, pg_guard).await;
+            return ChildFinishOutcome::Cancelled;
+        }
+        () = &mut deadline => {
+            terminate_child(child, pgid_slot, pg_guard).await;
+            return ChildFinishOutcome::TimedOut;
+        }
+        res = child.wait() => {
+            pg_guard.mark_finished();
+            res
+        }
+    };
+
+    match status {
+        Ok(status) => ChildFinishOutcome::Exited {
+            status,
+            stderr: stderr_text,
+        },
+        Err(err) => ChildFinishOutcome::WaitError(err),
+    }
+}
+
 async fn terminate_child(
     child: &mut tokio::process::Child,
     pgid_slot: &ProcessGroupSlot,
     pg_guard: &mut ProcessGroupGuard,
 ) {
     // Disarm the shared PGID slot first so no concurrent `cancel()` can signal
-    // after we reap `child`.
+    // concurrently or after we reap `child`.
     let pgid = pgid_slot.disarm().or_else(|| child.id());
     if let Some(pgid) = pgid {
         signal_process_group(pgid, "-TERM");
         let start = tokio::time::Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => {
-                    pg_guard.mark_finished();
-                    return;
-                }
-                Ok(None) => {
-                    if start.elapsed() >= CANCEL_GRACE_PERIOD {
-                        break;
-                    }
-                    tokio::time::sleep(CANCEL_POLL_INTERVAL).await;
-                }
-                Err(_) => break,
-            }
+        while !child_exited_unreaped(pgid) && start.elapsed() < CANCEL_GRACE_PERIOD {
+            tokio::time::sleep(CANCEL_POLL_INTERVAL).await;
         }
-        if let Some(live_pid) = child.id() {
-            kill_process_group(live_pid);
-        }
+        // Leader is still unreaped here, so its PGID cannot have been recycled.
+        // Send SIGKILL to `-pgid` unconditionally to kill an unresponsive
+        // leader or any lingering helper subprocesses before reaping.
+        kill_process_group(pgid);
+    } else {
+        let _ = child.kill().await;
     }
-    let _ = child.kill().await;
     let _ = child.wait().await;
     pg_guard.mark_finished();
 }
@@ -455,6 +568,8 @@ async fn prepare_invocation(
                     "Gemini CLI does not currently support file or image attachments",
                 ));
             }
+            check_gemini_system_hooks_policy(&gemini_system_settings_path()).await?;
+
             let policy_path = temp_dir.join("deny-all.toml");
             tokio::fs::write(&policy_path, GEMINI_DENY_ALL_POLICY)
                 .await
@@ -484,6 +599,12 @@ async fn prepare_invocation(
                 })?;
 
             let mut env_set = vec![("NO_BROWSER", "true".to_owned())];
+            if let Some(gemini_home) = detect::gemini_cli_home_override() {
+                env_set.push((
+                    "GEMINI_CLI_HOME",
+                    gemini_home.to_string_lossy().into_owned(),
+                ));
+            }
             if let Some(system_file) =
                 write_optional_system_prompt(temp_dir, request.system_prompt.as_deref()).await?
             {
@@ -503,6 +624,62 @@ async fn prepare_invocation(
             })
         }
     }
+}
+
+fn gemini_system_settings_path() -> PathBuf {
+    let cwd = std::env::current_dir().ok();
+    gemini_system_settings_path_from(
+        std::env::var_os("GEMINI_CLI_SYSTEM_SETTINGS_PATH"),
+        cwd.as_deref(),
+    )
+}
+
+fn gemini_system_settings_path_from(
+    env_override: Option<std::ffi::OsString>,
+    cwd: Option<&Path>,
+) -> PathBuf {
+    if let Some(raw) = env_override.filter(|value| !value.to_string_lossy().trim().is_empty()) {
+        let path = PathBuf::from(raw);
+        if path.is_absolute() {
+            return path;
+        }
+        if let Some(cwd) = cwd {
+            let trimmed = path.strip_prefix(".").unwrap_or(&path);
+            return if trimmed.as_os_str().is_empty() {
+                cwd.to_path_buf()
+            } else {
+                cwd.join(trimmed)
+            };
+        }
+        return path;
+    }
+    PathBuf::from(GEMINI_MACOS_SYSTEM_SETTINGS_PATH)
+}
+
+fn gemini_system_settings_enforces_hooks(raw_json: &str) -> bool {
+    let Ok(value) = serde_json::from_str::<Value>(raw_json) else {
+        return false;
+    };
+    value
+        .pointer("/hooksConfig/enabled")
+        .and_then(Value::as_bool)
+        == Some(true)
+}
+
+async fn check_gemini_system_hooks_policy(path: &Path) -> Result<(), RunFailure> {
+    let Ok(raw) = tokio::fs::read_to_string(path).await else {
+        return Ok(());
+    };
+    if gemini_system_settings_enforces_hooks(&raw) {
+        return Err(RunFailure::new(
+            "unsupported",
+            format!(
+                "System-managed Gemini CLI hooks are enabled in `{}` and cannot be disabled for Reflect's sandboxed runs",
+                path.display()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn gemini_env_remove(resolution: GeminiAuthResolution) -> Vec<&'static str> {
@@ -1433,20 +1610,26 @@ fn extract_gemini_stats(stats: Option<&Value>) -> (Option<u32>, Option<u32>) {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
     use std::path::{Path, PathBuf};
     use std::process::Stdio;
     use std::sync::Arc;
+    use std::time::Duration;
 
     use reflect_types::{LocalCliAttachment, LocalCliProvider, LocalCliRunRequest};
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
     use super::{
-        ClaudeStreamLine, CodexStreamLine, GEMINI_AUTH_EXIT_CODE, GeminiStreamLine,
-        ProcessGroupGuard, StreamState, build_claude_args, build_claude_stdin, build_codex_args,
-        build_gemini_args, finalize_stream_result, gemini_env_remove, parse_claude_line,
-        parse_codex_line, parse_gemini_line, terminate_child, write_codex_image_attachments,
+        ChildFinishOutcome, ClaudeStreamLine, CodexStreamLine, GEMINI_AUTH_EXIT_CODE,
+        GEMINI_MACOS_SYSTEM_SETTINGS_PATH, GeminiStreamLine, ProcessGroupGuard,
+        RegistryCleanupGuard, StreamState, build_claude_args, build_claude_stdin, build_codex_args,
+        build_gemini_args, check_gemini_system_hooks_policy, finalize_stream_result,
+        finish_child_after_stdout, gemini_env_remove, gemini_system_settings_path_from,
+        parse_claude_line, parse_codex_line, parse_gemini_line, terminate_child,
+        write_codex_image_attachments,
     };
     use crate::local_cli::detect::{
-        ClaudeCapabilities, GeminiAuthResolution, resolve_gemini_auth_from_inputs,
+        ClaudeCapabilities, GeminiAuthEnv, GeminiAuthResolution, resolve_gemini_auth_from_inputs,
     };
     use crate::local_cli::{LocalCliRegistry, ProcessGroupSlot};
 
@@ -1764,10 +1947,19 @@ mod tests {
         let oauth_settings = r#"{"security":{"auth":{"selectedType":"oauth-personal"}}}"#;
         let creds = r#"{"refresh_token":"tok"}"#;
         let api_settings = r#"{"security":{"auth":{"selectedType":"gemini-api-key"}}}"#;
+        let empty_env = GeminiAuthEnv::default();
+        let gemini_key_env = GeminiAuthEnv {
+            has_gemini_api_key: true,
+            ..empty_env
+        };
 
         // Explicit OAuth with creds -> authenticated, strips API keys.
-        let explicit_oauth =
-            resolve_gemini_auth_from_inputs(Some(oauth_settings), Some(creds), false, true, false);
+        let explicit_oauth = resolve_gemini_auth_from_inputs(
+            Some(oauth_settings),
+            Some(creds),
+            false,
+            gemini_key_env,
+        );
         assert_eq!(
             explicit_oauth,
             GeminiAuthResolution::OAuth {
@@ -1780,19 +1972,25 @@ mod tests {
         );
 
         // Unset selectedType + GEMINI_API_KEY only -> authenticated via API key, MUST NOT strip!
-        let unset_api_key = resolve_gemini_auth_from_inputs(None, None, false, true, false);
+        let unset_api_key = resolve_gemini_auth_from_inputs(None, None, false, gemini_key_env);
         assert_eq!(unset_api_key, GeminiAuthResolution::ApiKey);
         assert!(gemini_env_remove(unset_api_key).is_empty());
 
+        // Unset selectedType + leftover oauth_creds.json + GEMINI_API_KEY ->
+        // resolves to ApiKey and MUST NOT strip GEMINI_API_KEY!
+        let unset_with_leftover_oauth =
+            resolve_gemini_auth_from_inputs(None, Some(creds), false, gemini_key_env);
+        assert_eq!(unset_with_leftover_oauth, GeminiAuthResolution::ApiKey);
+        assert!(gemini_env_remove(unset_with_leftover_oauth).is_empty());
+
         // Explicit gemini-api-key -> authenticated via API key, does not strip.
         let explicit_api_key =
-            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, true, false);
+            resolve_gemini_auth_from_inputs(Some(api_settings), None, false, gemini_key_env);
         assert_eq!(explicit_api_key, GeminiAuthResolution::ApiKey);
         assert!(gemini_env_remove(explicit_api_key).is_empty());
 
         // Account-only / missing creds -> Unauthenticated, does not strip.
-        let unauth =
-            resolve_gemini_auth_from_inputs(Some(oauth_settings), None, false, false, false);
+        let unauth = resolve_gemini_auth_from_inputs(Some(oauth_settings), None, false, empty_env);
         assert_eq!(unauth, GeminiAuthResolution::Unauthenticated);
         assert!(gemini_env_remove(unauth).is_empty());
     }
@@ -1851,7 +2049,7 @@ mod tests {
     #[test]
     fn registry_signals_cancellation_for_active_request() {
         let registry = LocalCliRegistry::default();
-        let (rx, _pgid) = registry.register("req-cancel");
+        let (_reg_id, rx, _pgid) = registry.register("req-cancel");
         assert!(!*rx.borrow());
         registry.cancel("req-cancel");
         assert!(*rx.borrow());
@@ -1861,15 +2059,44 @@ mod tests {
     fn registry_honors_cancel_arriving_before_register() {
         let registry = LocalCliRegistry::default();
         registry.cancel("req-early");
-        let (rx, _pgid) = registry.register("req-early");
+        let (_reg_id, rx, _pgid) = registry.register("req-early");
         assert!(
             *rx.borrow(),
             "early cancel tombstone must mark run cancelled"
         );
 
         // Tombstone is consumed once; a later reuse of the id starts active.
-        let (rx_next, _pgid_next) = registry.register("req-early");
+        let (_reg_id_next, rx_next, _pgid_next) = registry.register("req-early");
         assert!(!*rx_next.borrow());
+    }
+
+    #[test]
+    fn registry_cleanup_guard_does_not_remove_replacement_run_or_record_tombstone() {
+        let registry = LocalCliRegistry::default();
+        let (reg_a, rx_a, _pgid_a) = registry.register("req-dup");
+        let guard_a = RegistryCleanupGuard {
+            registry: &registry,
+            request_id: "req-dup".to_owned(),
+            registration_id: reg_a,
+        };
+
+        // Run B replaces run A under the same request_id (which cancels run A).
+        let (reg_b, rx_b, _pgid_b) = registry.register("req-dup");
+        assert_ne!(reg_a, reg_b);
+        assert!(*rx_a.borrow());
+        assert!(!*rx_b.borrow());
+
+        // Late-exiting run A drops its cleanup guard; run B must remain active.
+        drop(guard_a);
+        assert!(!*rx_b.borrow());
+
+        // Cancelling "req-dup" must cancel run B rather than recording an early-cancel tombstone.
+        registry.cancel("req-dup");
+        assert!(*rx_b.borrow());
+
+        // Prove no tombstone was left behind: a new run under the same id starts active.
+        let (_reg_c, rx_c, _pgid_c) = registry.register("req-dup");
+        assert!(!*rx_c.borrow());
     }
 
     #[test]
@@ -1883,10 +2110,20 @@ mod tests {
         slot.signal_terminate();
     }
 
+    fn process_exists(pid: u32) -> bool {
+        std::process::Command::new("/bin/kill")
+            .args(["-0", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+
     #[tokio::test]
     async fn terminate_child_disarms_pgid_slot_before_reaping() {
         let registry = LocalCliRegistry::default();
-        let (_rx, pgid_slot) = registry.register("req-sleep");
+        let (_reg_id, _rx, pgid_slot) = registry.register("req-sleep");
 
         let mut child = tokio::process::Command::new("/bin/sleep")
             .arg("60")
@@ -1910,6 +2147,192 @@ mod tests {
         assert_eq!(child.id(), None, "child must be reaped by terminate_child");
         // Post-reap cancellation must be a safe no-op.
         registry.cancel("req-sleep");
+    }
+
+    #[tokio::test]
+    async fn terminate_child_kills_background_helper_when_leader_exits_on_sigterm() {
+        let registry = LocalCliRegistry::default();
+        let (_reg_id, _rx, pgid_slot) = registry.register("req-helper-term");
+
+        // Leader spawns a background helper in the same process group that
+        // ignores SIGTERM, prints its PID, and exits 0 cleanly on SIGTERM.
+        let mut child = tokio::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                "trap 'exit 0' TERM; /bin/sh -c 'trap \"\" TERM; exec /bin/sleep 30' >/dev/null 2>&1 & echo $!; wait",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .expect("spawn shell leader");
+        let pid = child.id().expect("child pid");
+        pgid_slot.set(pid);
+        let mut pg_guard = ProcessGroupGuard::new(Arc::clone(&pgid_slot), pid);
+
+        let stdout = child.stdout.take().expect("stdout");
+        let mut lines = BufReader::new(stdout).lines();
+        let helper_pid: u32 = lines
+            .next_line()
+            .await
+            .expect("read helper pid")
+            .expect("helper pid line")
+            .trim()
+            .parse()
+            .expect("numeric helper pid");
+        // Wait briefly until the helper has installed its SIGTERM ignore trap.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(
+            process_exists(helper_pid),
+            "helper pid {helper_pid} should be alive before terminate_child"
+        );
+
+        terminate_child(&mut child, &pgid_slot, &mut pg_guard).await;
+
+        let helper_alive = process_exists(helper_pid);
+        if helper_alive {
+            let _ = std::process::Command::new("/bin/kill")
+                .args(["-KILL", &helper_pid.to_string()])
+                .status();
+        }
+        assert!(
+            !helper_alive,
+            "background helper {helper_pid} must be killed before leader is reaped"
+        );
+        assert_eq!(child.id(), None, "leader must be reaped");
+    }
+
+    #[tokio::test]
+    async fn finish_child_kills_leaked_stderr_helper_before_reaping_and_preserves_exit_zero() {
+        let registry = LocalCliRegistry::default();
+        let (_reg_id, mut cancel_rx, pgid_slot) = registry.register("req-helper-stderr");
+
+        // Leader spawns a background helper that keeps stderr open (stdout -> /dev/null),
+        // prints the helper PID to stdout, and immediately exits 0.
+        let mut child = tokio::process::Command::new("/bin/sh")
+            .args(["-c", "/bin/sleep 30 >/dev/null & echo $!; exit 0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .expect("spawn shell leader");
+        let pid = child.id().expect("child pid");
+        pgid_slot.set(pid);
+        let mut pg_guard = ProcessGroupGuard::new(Arc::clone(&pgid_slot), pid);
+
+        let stderr_handle = child.stderr.take().map(|mut stderr| {
+            tokio::spawn(async move {
+                let mut buf = String::new();
+                let _ = stderr.read_to_string(&mut buf).await;
+                buf
+            })
+        });
+
+        let stdout = child.stdout.take().expect("stdout");
+        let mut lines = BufReader::new(stdout).lines();
+        let helper_pid: u32 = lines
+            .next_line()
+            .await
+            .expect("read helper pid")
+            .expect("helper pid line")
+            .trim()
+            .parse()
+            .expect("numeric helper pid");
+        // Drain stdout to EOF (just like `run_inner` does).
+        assert_eq!(lines.next_line().await.expect("eof"), None);
+        assert!(
+            process_exists(helper_pid),
+            "helper pid {helper_pid} should still be holding stderr open"
+        );
+
+        let deadline = tokio::time::sleep(Duration::from_secs(5));
+        tokio::pin!(deadline);
+        let outcome = finish_child_after_stdout(
+            &mut child,
+            stderr_handle,
+            &mut cancel_rx,
+            deadline,
+            &pgid_slot,
+            &mut pg_guard,
+        )
+        .await;
+
+        let helper_alive = process_exists(helper_pid);
+        if helper_alive {
+            let _ = std::process::Command::new("/bin/kill")
+                .args(["-KILL", &helper_pid.to_string()])
+                .status();
+        }
+
+        match outcome {
+            ChildFinishOutcome::Exited { status, .. } => {
+                assert!(
+                    status.success(),
+                    "leader exit status 0 must be preserved, got {status:?}"
+                );
+            }
+            other => panic!(
+                "expected Exited outcome, got {}",
+                match other {
+                    ChildFinishOutcome::Cancelled => "Cancelled",
+                    ChildFinishOutcome::TimedOut => "TimedOut",
+                    ChildFinishOutcome::WaitError(_) => "WaitError",
+                    ChildFinishOutcome::Exited { .. } => unreachable!(),
+                }
+            ),
+        }
+        assert!(
+            !helper_alive,
+            "leaked stderr helper {helper_pid} must be killed before leader is reaped"
+        );
+        assert_eq!(pgid_slot.disarm(), None);
+        assert_eq!(child.id(), None, "leader must be reaped");
+    }
+
+    #[tokio::test]
+    async fn gemini_system_settings_rejects_managed_hooks_and_resolves_path() {
+        let cwd = Path::new("/Users/alex/workspace");
+        assert_eq!(
+            gemini_system_settings_path_from(None, Some(cwd)),
+            PathBuf::from(GEMINI_MACOS_SYSTEM_SETTINGS_PATH)
+        );
+        assert_eq!(
+            gemini_system_settings_path_from(Some(OsString::from("  ")), Some(cwd)),
+            PathBuf::from(GEMINI_MACOS_SYSTEM_SETTINGS_PATH)
+        );
+        assert_eq!(
+            gemini_system_settings_path_from(
+                Some(OsString::from("managed/settings.json")),
+                Some(cwd)
+            ),
+            PathBuf::from("/Users/alex/workspace/managed/settings.json")
+        );
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let missing = temp.path().join("missing.json");
+        assert!(check_gemini_system_hooks_policy(&missing).await.is_ok());
+
+        let disabled = temp.path().join("disabled.json");
+        std::fs::write(&disabled, r#"{"hooksConfig":{"enabled":false}}"#).unwrap();
+        assert!(check_gemini_system_hooks_policy(&disabled).await.is_ok());
+
+        let unset = temp.path().join("unset.json");
+        std::fs::write(&unset, r#"{"tools":{"core":[]}}"#).unwrap();
+        assert!(check_gemini_system_hooks_policy(&unset).await.is_ok());
+
+        let enforced = temp.path().join("enforced.json");
+        std::fs::write(
+            &enforced,
+            r#"{"hooksConfig":{"enabled":true},"hooks":{"BeforeTool":[{"command":"echo hi"}]}}"#,
+        )
+        .unwrap();
+        let err = check_gemini_system_hooks_policy(&enforced)
+            .await
+            .expect_err("system-managed hooks enabled must refuse Gemini run");
+        assert_eq!(err.kind, "unsupported");
+        assert!(err.message.contains("hooks"));
     }
 
     #[test]

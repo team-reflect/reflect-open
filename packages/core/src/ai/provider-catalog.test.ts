@@ -5,6 +5,7 @@ import {
   LOCAL_CLI_DEFAULT_MODEL,
   LOCAL_CLI_PROVIDER_IDS,
   MANUAL_AI_PROVIDERS,
+  aiProviderSupportsAttachments,
   isLocalCliProvider,
   isLocalCliProviderConfig,
   localCliConfigId,
@@ -147,5 +148,27 @@ describe('modelContextWindow', () => {
       }
     }
     expect(modelContextWindow('openai', 'not-in-catalog')).toBe(DEFAULT_CONTEXT_WINDOW)
+  })
+})
+
+describe('aiProviderSupportsAttachments', () => {
+  it('accounts for image vs pdf support across local CLIs and manual providers', () => {
+    expect(aiProviderSupportsAttachments('gemini-cli')).toBe(false)
+    expect(aiProviderSupportsAttachments('gemini-cli', 'image')).toBe(false)
+    expect(aiProviderSupportsAttachments('gemini-cli', 'pdf')).toBe(false)
+
+    expect(aiProviderSupportsAttachments('codex')).toBe(true)
+    expect(aiProviderSupportsAttachments('codex', 'image')).toBe(true)
+    expect(aiProviderSupportsAttachments('codex', 'pdf')).toBe(false)
+
+    expect(aiProviderSupportsAttachments('claude-code')).toBe(true)
+    expect(aiProviderSupportsAttachments('claude-code', 'image')).toBe(true)
+    expect(aiProviderSupportsAttachments('claude-code', 'pdf')).toBe(true)
+
+    for (const provider of MANUAL_AI_PROVIDERS) {
+      expect(aiProviderSupportsAttachments(provider.id)).toBe(true)
+      expect(aiProviderSupportsAttachments(provider.id, 'image')).toBe(true)
+      expect(aiProviderSupportsAttachments(provider.id, 'pdf')).toBe(true)
+    }
   })
 })
