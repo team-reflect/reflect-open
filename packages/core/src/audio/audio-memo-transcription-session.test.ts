@@ -260,6 +260,19 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('memo transcript')
   })
 
+  it('settles a retry when the session is disposed', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => new Promise<string>(() => {}))
+    subject.start()
+    await flush()
+
+    const retried = subject.retry(MEMO.base)
+    subject.dispose()
+
+    await expect(retried).resolves.toBeUndefined()
+  })
+
   it('keeps expected stops silent', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)

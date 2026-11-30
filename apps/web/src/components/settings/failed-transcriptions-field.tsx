@@ -23,7 +23,10 @@ export function FailedTranscriptionsField(): ReactElement | null {
           <li key={memo.base} className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm text-text">{memo.title}</div>
-              <p className="mt-0.5 truncate text-xs text-text-muted">
+              <p
+                className="mt-0.5 truncate text-xs text-text-muted"
+                title={memo.message ?? undefined}
+              >
                 {memo.message ?? 'Retrying automatically'}
               </p>
             </div>

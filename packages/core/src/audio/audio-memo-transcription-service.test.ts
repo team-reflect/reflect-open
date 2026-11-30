@@ -704,10 +704,36 @@ describe('AudioMemoTranscriptionService.reconcile with a forced memo', () => {
     const kit = await createFailedKit()
     kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
 
+    const noteWrites = kit.noteFile.getWrites(MEMO.notePath).length
+
     await kit.reconcile({ forced: new Set([MEMO.base]) })
 
     expect(kit.transcription.calls()).toHaveLength(2)
     expect(await kit.service.listFailed(3)).toMatchObject([{ message: 'provider down' }])
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toHaveLength(noteWrites)
+  })
+
+  it('sends only the failed segment of a forced memo again', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 2) {
+        throw new TranscriptionRejectedError('bad bytes')
+      }
+      return 'first part'
+    })
+    await kit.reconcile()
+    kit.transcription.setResult('second part')
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(3)
+    const note = kit.noteFile.getWrites(MEMO.notePath).at(-1)
+    expect(note).toContain('first part')
+    expect(note).toContain('second part')
   })
 
   it('leaves the note of a forced memo that has no failed segment', async () => {

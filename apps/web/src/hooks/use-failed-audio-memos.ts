@@ -25,16 +25,13 @@ export function useFailedAudioMemos(): FailedAudioMemos {
     queryKey: queryKeys.audioMemo.failed(graph?.root),
     queryFn: () => audioMemo.listFailedTranscriptions(),
     enabled: graph !== null,
+    refetchOnWindowFocus: true,
   })
 
   const retry = async (base: string): Promise<void> => {
     setRetryingBase(base)
-    try {
-      await audioMemo.retryTranscription(base)
-      await refetch()
-    } catch {
-      // The list keeps its last state.
-    }
+    await audioMemo.retryTranscription(base)
+    await refetch()
     setRetryingBase(null)
   }
 

@@ -286,7 +286,7 @@ interface TranscribeSessionPartsInput {
   isStale: () => boolean
   onWork: (() => void) | undefined
   /**
-   * Transcribe failed segments again, one attempt each.
+   * Transcribe failed segments again. Every segment without a transcript gets one attempt.
    */
   force: boolean
 }
@@ -607,10 +607,18 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           // cached; assembly waits for a later pass.
           continue
         }
+        const anyRejected = parts.results.some((result) => 'rejected' in result)
+        if (
+          input.forced.has(memo.base) &&
+          anyRejected &&
+          (await this.#deps.noteFile.exists(memo.notePath))
+        ) {
+          // A retry that failed again keeps the note the memo already has.
+          continue
+        }
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
-        const anyRejected = parts.results.some((result) => 'rejected' in result)
         const allRejected = parts.results.every((result) => 'rejected' in result)
         const stitched = stitchSessionTranscript(parts.results)
         let title = memo.title
