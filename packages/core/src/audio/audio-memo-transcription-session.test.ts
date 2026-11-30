@@ -11,7 +11,7 @@ import {
   type AudioMemoTestKitOptions,
 } from './audio-memo-test-kit.ts'
 import type { AudioMemoTranscriptionSession } from './audio-memo-transcription-service.ts'
-import { sleep } from '@ocavue/utils'
+import { sleep, noop } from '@ocavue/utils'
 
 const LATER = audioMemoIdentity(new Date(2026, 5, 12, 9, 0, 0, 0), 'audio/mp4')
 
@@ -263,7 +263,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
   it('settles a retry when the session is disposed', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)
-    kit.transcription.setResult(() => new Promise<string>(() => {}))
+    kit.transcription.setResult(() => new Promise<string>(noop))
     subject.start()
     await flush()
 
