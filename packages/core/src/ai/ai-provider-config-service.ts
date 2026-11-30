@@ -31,6 +31,7 @@ import {
 import {
   apiKeyHint,
   defaultAiProvider,
+  pickAttachmentProvider,
   pickTranscriptionConfig,
   resolveTranscriptionTarget,
   withAiProviderAdded,
@@ -94,6 +95,12 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
    * The entry AI features use by default (`null` only when the list is empty).
    */
   defaultProvider: () => AiProviderConfig | null
+  /**
+   * The entry attachment-backed AI features (image/PDF OCR) should use: the
+   * app-wide default when it supports binary attachments, otherwise the first
+   * capable provider, or `null` when none can handle attachments.
+   */
+  attachmentProvider: () => AiProviderConfig | null
   /**
    * Store the key in the keychain, then add the settings entry. Rejects (and
    * adds nothing) if the keychain write fails, so an entry can never point
@@ -208,6 +215,8 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
   readonly subscribe = (listener: () => void): Unlisten => this.#store.subscribe(listener)
 
   readonly defaultProvider = (): AiProviderConfig | null => defaultAiProvider(this.get())
+
+  readonly attachmentProvider = (): AiProviderConfig | null => pickAttachmentProvider(this.get())
 
   // Every write goes through `updateWith` so the state is rebuilt from the
   // settings as they are when the update applies, not from a snapshot. The

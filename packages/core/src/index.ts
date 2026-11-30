@@ -370,6 +370,7 @@ export {
   aiProvider,
   aiModelLabel,
   aiProviderRequiresApiKey,
+  aiProviderSupportsAttachments,
   type AiProviderInfo,
   type AiModelOption,
 } from './ai/provider-catalog.ts'

@@ -157,6 +157,7 @@ function setup(options?: { provider?: AiProviderConfig | null; secretStore?: Sec
     id: createTestIdService(),
   })
   vi.spyOn(aiProviderConfig, 'defaultProvider').mockImplementation(() => provider)
+  vi.spyOn(aiProviderConfig, 'attachmentProvider').mockImplementation(() => provider)
   const indexLifecycle = createTestIndexLifecycleService()
   vi.spyOn(indexLifecycle, 'onApplied').mockImplementation((listener) => {
     appliedListeners.add(listener)

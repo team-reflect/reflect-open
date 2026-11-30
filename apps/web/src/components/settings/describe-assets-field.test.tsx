@@ -89,4 +89,31 @@ describe('DescribeAssetsField', () => {
 
     await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeEnabled()
   })
+
+  it('keeps backfill disabled when only Gemini CLI (text-only) is signed in', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'gemini-cli',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/opt/homebrew/bin/gemini',
+            authMethod: 'Google OAuth',
+            subscriptionLabel: null,
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeDisabled()
+  })
 })

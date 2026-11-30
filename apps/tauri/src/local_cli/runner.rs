@@ -33,7 +33,8 @@ const GEMINI_AUTH_EXIT_CODE: i32 = 41;
 
 const GEMINI_DENY_ALL_POLICY: &str =
     "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 100\n";
-const GEMINI_SETTINGS_JSON: &str = r#"{"tools":{"core":[]}}"#;
+const GEMINI_SETTINGS_JSON: &str =
+    r#"{"tools":{"core":[]},"mcp":{"allowed":[]},"admin":{"mcp":{"enabled":false}}}"#;
 
 #[derive(Debug)]
 struct RunFailure {
@@ -727,6 +728,8 @@ pub(crate) fn build_gemini_args(request: &LocalCliRunRequest, policy_file: &Path
         "--output-format".into(),
         "stream-json".into(),
         "--extensions".into(),
+        "".into(),
+        "--allowed-mcp-server-names".into(),
         "".into(),
         "--approval-mode".into(),
         "plan".into(),
@@ -1496,7 +1499,18 @@ mod tests {
                 .any(|w| w == ["--output-format", "stream-json"])
         );
         assert!(args.windows(2).any(|w| w == ["--extensions", ""]));
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["--allowed-mcp-server-names", ""])
+        );
         assert!(args.windows(2).any(|w| w == ["--approval-mode", "plan"]));
+        let gemini_settings: serde_json::Value =
+            serde_json::from_str(super::GEMINI_SETTINGS_JSON).expect("valid gemini settings");
+        assert_eq!(gemini_settings["mcp"]["allowed"], serde_json::json!([]));
+        assert_eq!(
+            gemini_settings["admin"]["mcp"]["enabled"],
+            serde_json::json!(false)
+        );
         assert!(
             args.windows(2)
                 .any(|w| w == ["--policy", "/tmp/reflect-gemini/deny-all.toml"])

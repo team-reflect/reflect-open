@@ -257,6 +257,15 @@ export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
 }
 
 /**
+ * Whether a provider supports binary image/document attachments (for example
+ * asset OCR and link-capture screenshots). Gemini CLI headless mode runs with
+ * tools disabled and text-only stdin, so it does not accept binary attachments.
+ */
+export function aiProviderSupportsAttachments(id: AiProviderId): boolean {
+  return id !== 'gemini-cli'
+}
+
+/**
  * Display name for a model, falling back to the raw id for models outside the
  * curated list (a settings document may carry ids added by a newer version).
  */

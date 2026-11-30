@@ -603,5 +603,18 @@ describe('AiProviderConfigService', () => {
         keyHint: '',
       })
     })
+
+    it('excludes text-only Gemini CLI from attachmentProvider() and falls back to capable providers', async () => {
+      const geminiOnly = await createService({}, { clis: [cliStatus('gemini-cli')] })
+      expect(geminiOnly.service.defaultProvider()?.provider).toBe('gemini-cli')
+      expect(geminiOnly.service.attachmentProvider()).toBeNull()
+
+      const geminiDefaultWithClaude = await createService(
+        { defaultAiProviderId: localCliConfigId('gemini-cli') },
+        { clis: [cliStatus('claude-code'), cliStatus('gemini-cli')] },
+      )
+      expect(geminiDefaultWithClaude.service.defaultProvider()?.provider).toBe('gemini-cli')
+      expect(geminiDefaultWithClaude.service.attachmentProvider()?.provider).toBe('claude-code')
+    })
   })
 })

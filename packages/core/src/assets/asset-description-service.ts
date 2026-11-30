@@ -530,8 +530,8 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
 
     // Re-resolved every pass: a provider added in Settings mid-session must be
     // seen by the very next pass. Unlike capture there is no non-AI fallback —
-    // no provider means nothing can be described, so the pass stops.
-    const config = aiProviderConfig.defaultProvider()
+    // no attachment-capable provider means nothing can be described, so the pass stops.
+    const config = aiProviderConfig.attachmentProvider()
     if (config === null) {
       return outcome(total, { reason: 'config', message: 'No AI provider is configured.' })
     }

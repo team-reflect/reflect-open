@@ -1,4 +1,5 @@
 import type { AiProviderConfig } from '../settings/schema.ts'
+import { aiProviderSupportsAttachments } from './provider-catalog.ts'
 
 /**
  * Pure transforms over the configured-AI-provider state (Plan 10). The
@@ -69,6 +70,21 @@ export function defaultAiProvider(state: AiProvidersState): AiProviderConfig | n
     state.providers.find((provider) => provider.id === state.defaultProviderId) ??
     state.providers[0] ??
     null
+  )
+}
+
+/**
+ * The entry attachment-backed AI features (image/PDF OCR) should use: the
+ * app-wide default when it supports binary attachments, otherwise the first
+ * configured provider that does, or `null` when none can handle attachments.
+ */
+export function pickAttachmentProvider(state: AiProvidersState): AiProviderConfig | null {
+  const preferred = defaultAiProvider(state)
+  if (preferred !== null && aiProviderSupportsAttachments(preferred.provider)) {
+    return preferred
+  }
+  return (
+    state.providers.find((provider) => aiProviderSupportsAttachments(provider.provider)) ?? null
   )
 }
 

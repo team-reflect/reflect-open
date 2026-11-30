@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactElement } from 'react'
+import { aiProviderSupportsAttachments } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
   Dialog,
@@ -32,7 +33,7 @@ export function DescribeAssetsField(): ReactElement {
   const [confirming, setConfirming] = useState(false)
   const backfill = useAsyncAction()
 
-  const hasProvider = providers.length > 0
+  const hasProvider = providers.some((provider) => aiProviderSupportsAttachments(provider.provider))
 
   const { run: runAction } = backfill
   const runBackfill = useCallback((): void => {
