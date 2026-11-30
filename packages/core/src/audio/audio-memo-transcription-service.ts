@@ -98,7 +98,8 @@ export interface ReconcileAudioMemosOutcome {
    */
   rejected: number
   /**
-   * The first failure of the pass, or `null` when no memo failed.
+   * Why memos remain pending: the first failure of the pass or another stop. `null` when
+   * there is none.
    */
   stopped: ReconcileStop | null
 }

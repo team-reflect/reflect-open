@@ -556,6 +556,21 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     expect(kit.transcription.calls()).toHaveLength(1)
   })
 
+  it('a call that fails during a graph switch is not counted as a failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    let closed = false
+    kit.transcription.setResult(() => {
+      closed = true
+      throw new AppError('network', 'gate closed')
+    })
+
+    const outcome = await kit.reconcile({ isStale: () => closed })
+
+    expect(outcome).toMatchObject({ stopped: { reason: 'stale' } })
+    expect(kit.assetStore.transcripts().size).toBe(0)
+  })
+
   it('a graph switch during transcription stops before any write', async () => {
     const kit = await createAudioMemoTestKit()
     kit.addRecording(MEMO.audioPath)
