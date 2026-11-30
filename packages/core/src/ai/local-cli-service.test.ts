@@ -67,10 +67,14 @@ describe('LocalCliService', () => {
     expect(ipc.calls()).toEqual([])
   })
 
-  it('auto-detects once on startup on macOS desktop when localCliEnabled is true', async () => {
+  it('stays lazy on construction and auto-detects on first read on macOS desktop', async () => {
     const { service, ipc, settings } = createHarness({
       detect: () => [CLAUDE_STATUS, CODEX_STATUS],
     })
+    await Promise.resolve()
+    expect(ipc.calls()).toEqual([])
+
+    expect(service.get()).toEqual({ status: 'idle', clis: [] })
     await settings.whenLoaded()
 
     await vi.waitFor(() => {

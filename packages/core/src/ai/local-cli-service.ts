@@ -102,6 +102,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 class LocalCliServiceImpl implements LocalCliService {
   readonly #deps: LocalCliServiceDeps
   readonly #store: WritableStore<LocalCliState>
+  #started = false
   #inFlight: Promise<readonly LocalCliStatus[]> | null = null
 
   constructor(deps: LocalCliServiceDeps) {
@@ -113,14 +114,17 @@ class LocalCliServiceImpl implements LocalCliService {
       },
       isDeepEqual,
     )
-    if (deps.platform.isMacosDesktop) {
-      this.#watchStartupAndToggle()
-    }
   }
 
-  readonly get = (): LocalCliState => this.#store.get()
+  readonly get = (): LocalCliState => {
+    this.#ensureStarted()
+    return this.#store.get()
+  }
 
-  readonly subscribe = (listener: VoidFunction): Unlisten => this.#store.subscribe(listener)
+  readonly subscribe = (listener: VoidFunction): Unlisten => {
+    this.#ensureStarted()
+    return this.#store.subscribe(listener)
+  }
 
   refresh(): Promise<readonly LocalCliStatus[]> {
     if (!this.#deps.platform.isMacosDesktop) {
@@ -273,7 +277,11 @@ class LocalCliServiceImpl implements LocalCliService {
     }
   }
 
-  #watchStartupAndToggle(): void {
+  #ensureStarted(): void {
+    if (this.#started || !this.#deps.platform.isMacosDesktop) {
+      return
+    }
+    this.#started = true
     const { settings } = this.#deps
     const triggerIfEnabledAndIdle = (): void => {
       if (settings.get().localCliEnabled && this.#store.get().status === 'idle') {
