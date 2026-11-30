@@ -642,6 +642,91 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
   })
 })
 
+describe('AudioMemoTranscriptionService.listFailed', () => {
+  it('lists memos with a failed segment, newest first, and no others', async () => {
+    const kit = await createAudioMemoTestKit()
+    const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
+    const later = audioMemoIdentity(new Date(2026, 5, 12, 9, 0, 0, 0), 'audio/mp4')
+    kit.addRecording(earlier.audioPath)
+    kit.addRecording(MEMO.audioPath)
+    kit.addRecording(later.audioPath)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new TranscriptionRejectedError('bad container')
+      }
+      if (call === 2) {
+        return 'memo transcript'
+      }
+      throw new AppError('network', 'provider down')
+    })
+    await kit.reconcile()
+
+    expect(await kit.service.listFailed(3)).toEqual([
+      {
+        base: later.base,
+        title: later.title,
+        date: later.date,
+        notePath: later.notePath,
+        message: null,
+      },
+      {
+        base: earlier.base,
+        title: earlier.title,
+        date: earlier.date,
+        notePath: earlier.notePath,
+        message: 'bad container',
+      },
+    ])
+  })
+})
+
+describe('AudioMemoTranscriptionService.reconcile with a forced memo', () => {
+  async function createFailedKit(): Promise<Awaited<ReturnType<typeof createAudioMemoTestKit>>> {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new TranscriptionRejectedError('bad bytes')))
+    await kit.reconcile()
+    return kit
+  }
+
+  it('transcribes a failed memo again and rewrites its note', async () => {
+    const kit = await createFailedKit()
+    const dailyWrites = kit.noteFile.getWrites(DAILY).length
+    kit.transcription.setResult('memo transcript')
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual(DONE)
+    expect(kit.noteFile.getWrites(MEMO.notePath).at(-1)).toContain('memo transcript')
+    expect(kit.noteFile.getWrites(DAILY)).toHaveLength(dailyWrites)
+    expect(await kit.service.listFailed(3)).toEqual([])
+  })
+
+  it('settles a forced memo as failed again after one failed attempt', async () => {
+    const kit = await createFailedKit()
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(await kit.service.listFailed(3)).toMatchObject([{ message: 'provider down' }])
+  })
+
+  it('retries a waiting memo before its hour is over', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+    kit.transcription.setResult('memo transcript')
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual(DONE)
+  })
+})
+
 describe('AudioMemoTranscriptionService.reconcile with the App Review demo key', () => {
   /**
    * 2026-06-12 09:00:00 local: the moment the canned transcript stamps.

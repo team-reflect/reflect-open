@@ -246,6 +246,20 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     expect(kit.progress.get()).toHaveLength(1)
   })
 
+  it('retry forces one pass on a failed memo', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    subject.start()
+    await flush()
+    kit.transcription.setResult('memo transcript')
+
+    await subject.retry(MEMO.base)
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('memo transcript')
+  })
+
   it('keeps expected stops silent', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)

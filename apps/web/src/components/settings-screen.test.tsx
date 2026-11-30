@@ -14,6 +14,7 @@ import {
 } from '@reflect/core/testing'
 import {
   DEFAULT_SETTINGS,
+  type FailedAudioMemo,
   type GraphSessionService,
   type Settings,
   formatFullDate,
@@ -31,11 +32,13 @@ import { SettingsScreen } from './settings-screen.tsx'
 let stored: Partial<Settings>
 let openGraph: TestOpenGraph
 let embedRuntime: TestEmbeddingRuntimeService
+let failedMemos: FailedAudioMemo[]
 
 // The services of the rendered app; set by `renderScreen`.
 let core: ReturnType<typeof createCore>
 let forget: MockInstance<GraphSessionService['forgetRecent']>
 let deleteGraph: MockInstance<GraphSessionService['deleteGraph']>
+let retryTranscription: MockInstance<(base: string) => Promise<void>>
 
 /**
  * Every settings document the app persisted, oldest first.
@@ -59,6 +62,8 @@ async function renderScreen(): Promise<void> {
   core = createCore()
   forget = vi.spyOn(core.graphSession, 'forgetRecent').mockResolvedValue()
   deleteGraph = vi.spyOn(core.graphSession, 'deleteGraph').mockResolvedValue()
+  vi.spyOn(core.audioMemo, 'listFailedTranscriptions').mockResolvedValue(failedMemos)
+  retryTranscription = vi.spyOn(core.audioMemo, 'retryTranscription').mockResolvedValue()
   await renderInApp(
     <>
       <SettingsScreen />
@@ -104,6 +109,7 @@ async function pickRadio(name: RegExp): Promise<void> {
 
 beforeEach(() => {
   stored = {}
+  failedMemos = []
   openGraph = { root: '/graphs/work', name: 'Work', generation: 1, indexGeneration: 7 }
   embedRuntime = createTestEmbeddingRuntimeService({ status: { status: 'uninitialized' } })
 })
@@ -134,6 +140,35 @@ describe('SettingsScreen', () => {
 
     await expect.element(toggle).toHaveAttribute('aria-checked', 'false')
     await vi.waitFor(() => expect(saved().at(-1)).toMatchObject({ transcriptionFormat: false }))
+  })
+
+  it('lists a failed transcription and retries it', async () => {
+    failedMemos = [
+      {
+        base: '2026-12-01-0900',
+        title: 'Audio memo 9:00 AM',
+        date: '2026-12-01',
+        notePath: 'audio-memos/2026-12-01-0900.md',
+        message: 'The audio file is corrupt',
+      },
+    ]
+    await renderScreen()
+
+    await expect.element(page.getByText('Audio memo 9:00 AM')).toBeInTheDocument()
+    await expect.element(page.getByText('The audio file is corrupt')).toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Retry' }).click()
+
+    await vi.waitFor(() => expect(retryTranscription).toHaveBeenCalledWith('2026-12-01-0900'))
+  })
+
+  it('hides the failed transcriptions when every memo transcribed', async () => {
+    await renderScreen()
+
+    await expect
+      .element(page.getByRole('switch', { name: /transcription auto-format/i }))
+      .toBeInTheDocument()
+    await expect.element(page.getByText('Failed transcriptions')).not.toBeInTheDocument()
   })
 
   it('reflects a persisted transcription auto-format opt-out', async () => {

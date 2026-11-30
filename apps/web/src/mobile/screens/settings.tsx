@@ -82,6 +82,7 @@ import {
 import { CountdownText } from '@/components/countdown-text.tsx'
 import { useGitSyncActions, useGitSyncState } from '@/providers/sync-provider.tsx'
 import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
+import { FailedTranscriptionsGroup } from '@/mobile/failed-transcriptions-group.tsx'
 import { SemanticSearchGroup } from '@/mobile/semantic-search-group.tsx'
 
 const PAYWALL_PHASE_OPTIONS: readonly SettingsMenuOption<PaywallPhase | 'off'>[] = [
@@ -498,6 +499,8 @@ export function MobileSettings(): ReactElement {
               onPress={() => setTranscriptionPromptOpen(true)}
             />
           </SettingsGroup>
+
+          <FailedTranscriptionsGroup />
 
           {remote !== null || canConnect ? (
             <SettingsGroup

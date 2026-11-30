@@ -202,6 +202,7 @@ export async function createAudioMemoTestKit(
         generation: 3,
         formatTranscript: false,
         transcriptionPrompt: '',
+        forced: new Set(),
         ...overrides,
       })
     },

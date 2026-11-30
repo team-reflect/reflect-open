@@ -133,13 +133,15 @@ export function isSessionReady(session: AudioMemoSession, nowMs: number): boolea
 
 /** A segment's terminal transcription result, as cached and as stitched. */
 export type AudioMemoPartResult =
-  | { text: string; failures?: undefined }
-  | { rejected: string; failures?: undefined }
+  | { text: string; rejected?: undefined; failures?: undefined }
+  | { rejected: string; text?: undefined; failures?: undefined }
 
 /**
  * What the cache holds for a segment: its result, or its failed attempts so far.
  */
-export type AudioMemoPartCache = AudioMemoPartResult | { failures: number; failedAt: number }
+export type AudioMemoPartCache =
+  | AudioMemoPartResult
+  | { failures: number; failedAt: number; text?: undefined; rejected?: undefined }
 
 /**
  * Per-part transcript cache, inside the graph but under `.reflect/` so the
