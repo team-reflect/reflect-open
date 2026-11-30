@@ -6,7 +6,7 @@ import { useNoteTemplates } from '@/providers/note-templates-provider.tsx'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 import { useSidebar } from '@/providers/sidebar-provider.tsx'
 import { useFocusedNotePath } from '@/routing/use-focused-note-path.ts'
-import { useRouterActions, useRouterHandlers, useRouterState } from '@/routing/router.tsx'
+import { useRouterActions, useScreenScroll, useRouterState } from '@/routing/router.tsx'
 import {
   useAppServices,
   useCoreServices,
@@ -35,7 +35,7 @@ export function useWorkspaceCommands(): void {
   } = useCoreServices()
   const app = useAppServices()
   const { route } = useRouterState()
-  const { clearScrollState } = useRouterHandlers()
+  const { clearScrollState } = useScreenScroll()
   const { navigate, selectSection, back, forward } = useRouterActions()
   const notePath = useFocusedNotePath()
   const { openPalette, open: paletteOpen } = usePalette()

@@ -8,7 +8,7 @@ import {
 } from '@reflect/core/testing'
 import { renderHookInApp, renderInApp } from '@/test-utils/render-in-app.tsx'
 import type { Route } from '@reflect/app'
-import { RouterFreeze, useRouterActions, useRouterHandlers, useRouterState } from './router.tsx'
+import { ScreenProvider, useRouterActions, useRouterState, useScreenScroll } from './router.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -22,7 +22,7 @@ function routerHook(
   return renderHookInApp(
     () => ({
       state: useRouterState(),
-      handlers: useRouterHandlers(),
+      handlers: useScreenScroll(),
       actions: useRouterActions(),
     }),
     {
@@ -56,7 +56,7 @@ describe('router', () => {
     expect(result.current.state.route).toEqual({ kind: 'note', path: 'notes/a.md' })
     expect(result.current.state.arrivalSeq).toBe(2)
     expect(result.current.state.arrivalFocusEditor).toBe(true)
-    expect(result.current.state.backRoute).toEqual({ kind: 'daily', date: '2026-06-08' })
+    expect(result.current.state.back?.route).toEqual({ kind: 'daily', date: '2026-06-08' })
     expect(appServices.navigation.get().route).toEqual({ kind: 'note', path: 'notes/a.md' })
 
     await act(() => result.current.actions.back())
@@ -138,11 +138,11 @@ describe('router', () => {
       suspended = true
       return then(...args)
     }
-    let committed: ReturnType<typeof useRouterHandlers> | null = null
+    let committed: ReturnType<typeof useScreenScroll> | null = null
     let actions: ReturnType<typeof useRouterActions> | null = null
     function Screen(): ReactElement {
       const state = useRouterState()
-      const handlers = useRouterHandlers()
+      const handlers = useScreenScroll()
       const routerActions = useRouterActions()
       useEffect(() => {
         committed = handlers
@@ -191,40 +191,33 @@ describe('router', () => {
     expect(result.current).toBe(actions)
   })
 
-  it('RouterFreeze pins what a background subtree sees until it surfaces', async () => {
-    let router: ReturnType<typeof useRouterActions> | null = null
-    function Capture(): null {
-      router = useRouterActions()
+  it('ScreenProvider saves the scroll of a covered screen on its own entry', async () => {
+    let covered: ReturnType<typeof useScreenScroll> | null = null
+    function Probe(): null {
+      const scroll = useScreenScroll()
+      useEffect(() => {
+        covered = scroll
+      }, [scroll])
       return null
     }
-    function Probe(): ReactElement {
-      const { route, arrivalSeq } = useRouterState()
-      return <div data-testid="frozen-probe">{`${route.kind}:${arrivalSeq}`}</div>
-    }
-    function Harness({ frozen }: { frozen: boolean }): ReactElement {
+    function Harness(): ReactElement {
+      const state = useRouterState()
       return (
-        <>
-          <Capture />
-          <RouterFreeze frozen={frozen}>
-            <Probe />
-          </RouterFreeze>
-        </>
+        <ScreenProvider entry={state.back ?? state} focused={state.back === null}>
+          <Probe />
+        </ScreenProvider>
       )
     }
 
-    const view = await renderInApp(<Harness frozen={false} />)
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('today:0')
+    const { appServices } = await renderInApp(<Harness />)
+    const { navigation } = appServices
+    await act(() => navigation.navigate({ kind: 'note', path: 'notes/a.md' }))
+    covered!.saveScrollState(120)
+    expect(covered!.savedScroll()).toBe(120)
+    expect(navigation.savedScroll()).toBeNull()
 
-    // Covered by a pushed note (the mobile stack hides it): navigations must
-    // not reach it — the daily surface would read the arrivalSeq bump as a
-    // re-arrival and re-anchor its scroll while hidden.
-    await view.rerender(<Harness frozen={true} />)
-    router!.navigate({ kind: 'note', path: 'notes/a.md' })
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('today:0')
-
-    // Surfacing again resumes the live value.
-    await view.rerender(<Harness frozen={false} />)
-    await expect.element(view.getByTestId('frozen-probe')).toMatchTextContent('note:1')
+    await act(() => navigation.back())
+    expect(navigation.savedScroll()).toBe(120)
   })
 
   describe('note moves (Plan 17)', () => {

@@ -6,7 +6,7 @@ import { MOBILE_CONTENT_GUTTER } from '@/mobile/mobile-content-gutter.ts'
 import { ChromeTopBar } from '@/mobile/chrome/chrome-top-bar.tsx'
 import { useNoteActions } from '@/mobile/note-actions-menu.tsx'
 import { cn } from '@/lib/utils.ts'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
 /**
  * One note, opened from a wiki link, the new-note action, or (later) search
@@ -20,7 +20,7 @@ import { useRouterState, useRouterActions } from '@/routing/router.tsx'
  * lands on today instead.
  */
 export function MobileNote({ path }: { path: string }): ReactElement {
-  const { canBack } = useRouterState()
+  const { canBack } = useScreenEntry()
   const { back, navigate } = useRouterActions()
   const untitled = isUntitledNotePath(path)
   const close = (): void => (canBack ? back() : navigate({ kind: 'today' }))

@@ -81,7 +81,7 @@ import {
 } from '@/providers/settings-provider.tsx'
 import { CountdownText } from '@/components/countdown-text.tsx'
 import { useGitSyncActions, useGitSyncState } from '@/providers/sync-provider.tsx'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 import { SemanticSearchGroup } from '@/mobile/semantic-search-group.tsx'
 
 const PAYWALL_PHASE_OPTIONS: readonly SettingsMenuOption<PaywallPhase | 'off'>[] = [
@@ -215,7 +215,7 @@ function SyncDetail({ detail }: { detail: MobileSyncDetail }): ReactNode {
  * device's GitHub sign-in, independent of the graph.
  */
 export function MobileSettings(): ReactElement {
-  const { canBack } = useRouterState()
+  const { canBack } = useScreenEntry()
   const { back, navigate } = useRouterActions()
   const graph = useGraphInfo()
   const { platform } = useGraphActions()

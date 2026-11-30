@@ -1,7 +1,10 @@
 import { act } from '@/test-utils/act.ts'
-import { cleanup, renderHook } from 'vitest-browser-react'
+import { Activity, useLayoutEffect, type ReactElement } from 'react'
+import { cleanup } from 'vitest-browser-react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { useDailyArrivals, type DailyArrivalsOptions } from './use-daily-arrivals.ts'
+import { ScreenProvider, useScreenEntry } from '@/routing/router.tsx'
+import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { useDailyArrivals, type DailyArrivals } from './use-daily-arrivals.ts'
 
 /**
  * The daily surface's arrival bookkeeping (extracted from MobileDaily). The
@@ -11,10 +14,69 @@ import { useDailyArrivals, type DailyArrivalsOptions } from './use-daily-arrival
  * first commits, the from-another-tab bug) must still be honored.
  */
 
-async function mountArrivals(initial: DailyArrivalsOptions) {
-  return await renderHook((props: DailyArrivalsOptions = initial) => useDailyArrivals(props), {
-    initialProps: initial,
+interface ArrivalProps {
+  arrivalSeq: number
+  arrivalFocusEditor: boolean
+  /**
+   * Defaults to true: an arrival that asks for its target.
+   */
+  arrivalReanchor?: boolean
+  date: string
+  /**
+   * Defaults to false: the surface is the shown tab.
+   */
+  hidden?: boolean
+}
+
+interface HarnessProps {
+  props: ArrivalProps
+  onArrivals: (arrivals: DailyArrivals) => void
+}
+
+function Harness({ props, onArrivals }: HarnessProps): ReactElement {
+  const entry = useScreenEntry()
+  const { date, arrivalReanchor = true, hidden = false, ...arrival } = props
+  return (
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      <ScreenProvider entry={{ ...entry, ...arrival, arrivalReanchor }} focused={!hidden}>
+        <Probe date={date} onArrivals={onArrivals} />
+      </ScreenProvider>
+    </Activity>
+  )
+}
+
+function Probe({
+  date,
+  onArrivals,
+}: Pick<ArrivalProps, 'date'> & Omit<HarnessProps, 'props'>): null {
+  const arrivals = useDailyArrivals(date)
+  useLayoutEffect(() => {
+    onArrivals(arrivals)
   })
+  return null
+}
+
+function hasRendered(result: {
+  current: DailyArrivals | null
+}): result is { current: DailyArrivals } {
+  return result.current !== null
+}
+
+async function mountArrivals(initial: ArrivalProps) {
+  const result: { current: DailyArrivals | null } = { current: null }
+  const onArrivals = (arrivals: DailyArrivals): void => {
+    result.current = arrivals
+  }
+  const view = await renderInApp(<Harness props={initial} onArrivals={onArrivals} />)
+  if (!hasRendered(result)) {
+    throw new Error('useDailyArrivals has not rendered')
+  }
+  return {
+    result,
+    rerender: (props: ArrivalProps) => {
+      return view.rerender(<Harness props={props} onArrivals={onArrivals} />)
+    },
+  }
 }
 
 afterEach(async () => {
@@ -116,6 +178,79 @@ describe('useDailyArrivals', () => {
       hook.result.current.consumeFocus()
     })
     expect(hook.result.current.focusDate).toBeNull()
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
+
+  it('a section return keeps the surface where it is', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 2,
+      arrivalFocusEditor: false,
+      arrivalReanchor: false,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
+
+  it('a focus arrival that shows the hidden surface again re-anchors and focuses', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+      hidden: true,
+    })
+    await hook.rerender({
+      arrivalSeq: 3,
+      arrivalFocusEditor: true,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.resetSeq).toBe(1)
+    expect(hook.result.current.focusDate).toBe('2026-07-06')
+  })
+
+  it('a history move to the entry of another day clears a pending focus request', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 2,
+      arrivalFocusEditor: true,
+      date: '2026-07-07',
+    })
+    expect(hook.result.current.focusDate).toBe('2026-07-07')
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      arrivalReanchor: false,
+      date: '2026-07-06',
+    })
+    expect(hook.result.current.focusDate).toBeNull()
+    expect(hook.result.current.resetSeq).toBe(0)
+  })
+
+  it('the first arrival after the shown day rolled over focuses without re-anchoring', async () => {
+    const hook = await mountArrivals({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-06',
+    })
+    await hook.rerender({
+      arrivalSeq: 1,
+      arrivalFocusEditor: false,
+      date: '2026-07-07',
+    })
+    await hook.rerender({
+      arrivalSeq: 2,
+      arrivalFocusEditor: true,
+      date: '2026-07-07',
+    })
+    expect(hook.result.current.focusDate).toBe('2026-07-07')
     expect(hook.result.current.resetSeq).toBe(0)
   })
 })

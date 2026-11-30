@@ -1,41 +1,29 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Focusable } from '@/mobile/chrome/screen-chrome.ts'
+import { useArrival } from '@/routing/router.tsx'
 
 export interface ArrivalFocusOptions {
-  /** The router's navigation counter — bumped on every `navigate`. */
-  arrivalSeq: number
-  /** Whether the latest navigation asked the destination to focus its input. */
-  arrivalFocusEditor: boolean
-  /** What a focus arrival should focus. */
-  target: RefObject<Focusable | null>
   /** Select existing text after focusing text controls. */
   selectText?: boolean
 }
 
 /**
- * Focus `target` on capture arrivals (`navigate(..., { focusEditor: true })`
- * — e.g. tab double-taps landing on search/composer inputs). Mirrors
- * `useDailyArrivals`' bookkeeping: each arrival is consumed once, and the
- * arrival that mounts the screen still counts — a double-tap's second
- * navigate can land before the remounting screen first commits, so waiting
- * for a seq *change* would silently swallow the gesture.
+ * Focus `target` on capture arrivals at this screen (`navigate(..., {
+ * focusEditor: true })`, e.g. tab double-taps landing on search/composer
+ * inputs).
  */
-export function useArrivalFocus({
-  arrivalSeq,
-  arrivalFocusEditor,
-  target,
-  selectText = false,
-}: ArrivalFocusOptions): void {
-  const seenSeqRef = useRef<number | null>(null)
-  useEffect(() => {
-    const newArrival = seenSeqRef.current !== arrivalSeq
-    seenSeqRef.current = arrivalSeq
-    if (newArrival && arrivalFocusEditor) {
+export function useArrivalFocus(
+  target: RefObject<Focusable | null>,
+  options?: ArrivalFocusOptions,
+): void {
+  const selectText = options?.selectText ?? false
+  useArrival((arrival) => {
+    if (arrival.focusEditor) {
       const element = target.current
       element?.focus()
       if (selectText) {
         element?.select?.()
       }
     }
-  }, [arrivalSeq, arrivalFocusEditor, selectText, target])
+  })
 }

@@ -42,7 +42,7 @@ import {
 } from '@/mobile/chrome/native/protocol.ts'
 import { sidebarVisible, useSidebar } from '@/mobile/sidebar.ts'
 import { useThemeSetting } from '@/providers/settings-provider.tsx'
-import { useRouterActions, useRouterState } from '@/routing/router.tsx'
+import { useRouterActions, useRouterState, useScreenEntry } from '@/routing/router.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 /**
@@ -233,7 +233,7 @@ function useNativeChromeRenderer(): NativeChromeRenderer {
  */
 function NativeTopBarRow({ chrome }: TopBarRowProps): null {
   const renderer = useNativeChromeRenderer()
-  const { entryId } = useRouterState()
+  const { entryId } = useScreenEntry()
   useImperativeHandle(chrome.search?.ref, () => ({ focus: () => renderer.focusSearch(entryId) }), [
     renderer,
     entryId,

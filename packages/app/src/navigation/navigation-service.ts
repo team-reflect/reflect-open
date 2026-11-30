@@ -66,20 +66,19 @@ export interface NavigateOptions {
 }
 
 /**
-
- * An immutable snapshot of the history position; replaced on every change.
-
+ * An immutable snapshot of one history entry.
  */
-export interface NavigationState {
+export interface NavigationEntry {
   readonly route: Route
   /**
-   * Stable identity of the current history entry (changes on back/forward).
+   * Stable identity of the history entry.
    */
   readonly entryId: number
   /**
-   * Increments on every `navigate` call — including a no-op re-navigation to
-   * the current route — so views can re-anchor on explicit intent (e.g. ⌘D
-   * while already on today re-scrolls the stream to today).
+   * The number of the latest `navigate` that landed on this entry, including
+   * a no-op re-navigation to its route, so views can re-anchor on explicit
+   * intent (e.g. ⌘D while already on today re-scrolls the stream to today).
+   * Every arrival takes a new number, so no two entries share one.
    */
   readonly arrivalSeq: number
   /**
@@ -93,18 +92,29 @@ export interface NavigationState {
    * moves clear it, so it can never leak onto a later, unrelated arrival.
    */
   readonly arrivalFocusEditor: boolean
-  readonly canBack: boolean
-  readonly canForward: boolean
   /**
-   * The route `back()` would land on — the entry just below the current one —
-   * or `null` at the bottom of the stack. The mobile stack renders it beneath
-   * a pushed note so the back-swipe gesture reveals a live screen.
+   * True when the latest arrival asked the view to go to its target. False
+   * for a section return, where the view stays where the user left it, and
+   * after a history move.
    */
-  readonly backRoute: Route | null
+  readonly arrivalReanchor: boolean
+  readonly canBack: boolean
   /**
-   * The section of the current history entry, fixed when the entry was pushed.
+   * The section of the history entry, fixed when the entry was pushed.
    */
   readonly section: Section
+}
+
+/**
+ * An immutable snapshot of the history position: the current entry and the
+ * state around it. Replaced on every change.
+ */
+export interface NavigationState extends NavigationEntry {
+  readonly canForward: boolean
+  /**
+   * The entry `back()` would land on, or `null` at the bottom of the stack.
+   */
+  readonly back: NavigationEntry | null
 }
 
 /**
@@ -194,6 +204,13 @@ interface HistoryEntry {
   id: number
   route: Route
   section: Section
+  arrivalSeq: number
+  focusEditor: boolean
+  reanchor: boolean
+}
+
+function createEntry(id: number, route: Route, section: Section): HistoryEntry {
+  return { id, route, section, arrivalSeq: 0, focusEditor: false, reanchor: false }
 }
 
 /**
@@ -221,7 +238,6 @@ class NavigationServiceImpl implements NavigationService {
   #chatSection: Section = 'chat'
   #index = 0
   #arrivalSeq = 0
-  #arrivalFocusEditor = false
   #nextId = 0
   #revision = 0
   /**
@@ -348,7 +364,7 @@ class NavigationServiceImpl implements NavigationService {
         if (restored !== undefined) {
           this.#scrollById.set(id, restored) // seed the fresh entry with the surface position
         }
-        const entry = { id, route: target, section }
+        const entry = createEntry(id, target, section)
         if (replace) {
           this.#scrollById.delete(currentEntry.id)
           this.#stack = this.#stack.with(this.#index, entry)
@@ -362,27 +378,37 @@ class NavigationServiceImpl implements NavigationService {
       }
     }
     this.#arrivalSeq += 1
-    this.#arrivalFocusEditor = options?.focusEditor === true
+    const arrived = this.#stack[this.#index]!
+    arrived.arrivalSeq = this.#arrivalSeq
+    arrived.focusEditor = options?.focusEditor ?? false
+    arrived.reanchor = !returning
+  }
+
+  /**
+   * Land on the entry at `index` through a history move, which asks nothing
+   * of the view.
+   */
+  #moveTo(index: number): void {
+    this.#revision += 1
+    this.#index = index
+    const landed = this.#stack[index]!
+    landed.focusEditor = false
+    landed.reanchor = false
+    this.#publish()
   }
 
   back(): void {
     if (this.#index === 0) {
       return // nothing behind us — must not advance the navigation revision
     }
-    this.#revision += 1
-    this.#arrivalFocusEditor = false // history moves are never focus arrivals
-    this.#index -= 1
-    this.#publish()
+    this.#moveTo(this.#index - 1)
   }
 
   forward(): void {
     if (this.#index >= this.#stack.length - 1) {
       return
     }
-    this.#revision += 1
-    this.#arrivalFocusEditor = false
-    this.#index += 1
-    this.#publish()
+    this.#moveTo(this.#index + 1)
   }
 
   navigationRevision(): number {
@@ -457,17 +483,25 @@ class NavigationServiceImpl implements NavigationService {
     return route.kind === 'chat' ? this.#chatSection : rootSectionForRoute(route)
   }
 
-  #snapshot(): NavigationState {
-    const entry = this.#stack[this.#index]!
+  #snapshotEntry(index: number): NavigationEntry {
+    const entry = this.#stack[index]!
     return {
       route: entry.route,
       entryId: entry.id,
-      arrivalSeq: this.#arrivalSeq,
-      arrivalFocusEditor: this.#arrivalFocusEditor,
-      canBack: this.#index > 0,
-      canForward: this.#index < this.#stack.length - 1,
-      backRoute: this.#index > 0 ? this.#stack[this.#index - 1]!.route : null,
+      arrivalSeq: entry.arrivalSeq,
+      arrivalFocusEditor: entry.focusEditor,
+      arrivalReanchor: entry.reanchor,
+      canBack: index > 0,
       section: entry.section,
+    }
+  }
+
+  #snapshot(): NavigationState {
+    const back = this.#index > 0 ? this.#snapshotEntry(this.#index - 1) : null
+    return {
+      ...this.#snapshotEntry(this.#index),
+      canForward: this.#index < this.#stack.length - 1,
+      back,
     }
   }
 
@@ -475,10 +509,9 @@ class NavigationServiceImpl implements NavigationService {
     this.#nextId = 0
     const route = normalizeRoute(initialRoute)
     const section = initialSection ?? this.#sectionFor(route) ?? 'daily'
-    this.#stack = [{ id: this.#nextId++, route, section }]
+    this.#stack = [createEntry(this.#nextId++, route, section)]
     this.#index = 0
     this.#arrivalSeq = 0
-    this.#arrivalFocusEditor = false
     this.#scrollById.clear()
     this.#scrollBySurface.clear()
     this.#lastBySection.clear()

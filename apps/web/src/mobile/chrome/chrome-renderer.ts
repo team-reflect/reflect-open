@@ -11,7 +11,7 @@ import type { Unlisten } from '@reflect/core'
 import type { ChromePlus, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import type { MobileForm } from '@/mobile/mobile-form.ts'
 import type { MobileTab } from '@/mobile/mobile-tab-bar.tsx'
-import { useRouterState } from '@/routing/router.tsx'
+import { useScreenEntry, useIsFocused } from '@/routing/router.tsx'
 
 export interface TopBarRowProps {
   chrome: ScreenChrome
@@ -85,13 +85,6 @@ export interface ChromeRenderer {
 export const ChromeRendererContext = createContext<ChromeRenderer | null>(null)
 
 /**
- * Whether the subtree is the screen on top of the mobile stack. Only that
- * screen registers its chrome: a hidden layer can mount with the router state
- * of the screen on top, so it would register under the wrong entry.
- */
-export const ChromeLayerContext = createContext(true)
-
-/**
  * The chrome renderer of the app.
  */
 export function useChromeRenderer(): ChromeRenderer {
@@ -110,8 +103,8 @@ export function useChromeRenderer(): ChromeRenderer {
  */
 export function useScreenChrome(chrome: ScreenChrome): void {
   const renderer = useChromeRenderer()
-  const { entryId } = useRouterState()
-  const onTop = use(ChromeLayerContext)
+  const { entryId } = useScreenEntry()
+  const onTop = useIsFocused()
   const chromeRef = useRef(chrome)
   useLayoutEffect(() => {
     chromeRef.current = chrome

@@ -5,7 +5,7 @@ import { useDailyCapture } from '@/mobile/daily-capture-menu.tsx'
 import { DayCarousel } from '@/mobile/day-carousel.tsx'
 import { useDailyArrivals } from '@/mobile/use-daily-arrivals.ts'
 import { useSwipeTarget } from '@/mobile/use-swipe-target.ts'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 
 /**
  * The mobile spine (Plan 19, V1 parity): a month header + week calendar strip
@@ -19,7 +19,7 @@ import { useRouterState, useRouterActions } from '@/routing/router.tsx'
  * day change scrolls the carousel rather than remounting it.
  */
 export function MobileDaily({ date }: { date: string }): ReactElement {
-  const { entryId, arrivalSeq, arrivalFocusEditor } = useRouterState()
+  const { arrivalSeq } = useScreenEntry()
   const { navigate } = useRouterActions()
   // One live `today` for the whole surface: the strip marks today's cell and
   // `goTo` below decide "is this today?" from the *same* value, so they
@@ -27,11 +27,11 @@ export function MobileDaily({ date }: { date: string }): ReactElement {
   // tap on the highlighted today cell to a frozen `daily` date). Selecting
   // today routes to the live `today` route, keeping the spine rolling over.
   const today = useToday()
-  // The identity of the current router arrival. Every navigate bumps
-  // `arrivalSeq` (history moves change `entryId`), so any arrival — including
-  // a date-preserving Today tap — mints a new key, which supersedes the swipe
-  // state scoped to the old one.
-  const navigationKey = `${entryId}:${arrivalSeq}:${date}`
+  // The identity of the arrival this screen shows. Every navigate and every
+  // history move to another entry gives a new `arrivalSeq`, so any arrival,
+  // including a date-preserving Today tap, mints a new key, which supersedes
+  // the swipe state scoped to the old one.
+  const navigationKey = `${arrivalSeq}:${date}`
   // The day a swipe is heading toward, announced mid-swipe — the strip (and
   // its rolling month title) follows it while the carousel still moves,
   // instead of waiting for the settle-time route change.
@@ -48,15 +48,9 @@ export function MobileDaily({ date }: { date: string }): ReactElement {
 
   // An explicit re-arrival at the day already shown — the Daily tab tapped
   // while on today (V1's double-tap-to-today lands here) — re-anchors the
-  // surface, and a capture arrival focuses the day's editor; the arrival
-  // bookkeeping (including a focus request racing this surface's remount)
-  // lives in use-daily-arrivals.ts.
+  // surface, and a capture arrival focuses the day's editor.
   const capture = useDailyCapture()
-  const { resetSeq, focusDate, consumeFocus } = useDailyArrivals({
-    arrivalSeq,
-    arrivalFocusEditor,
-    date,
-  })
+  const { resetSeq, focusDate, consumeFocus } = useDailyArrivals(date)
 
   return (
     <div className="flex h-full w-full flex-col pt-safe">

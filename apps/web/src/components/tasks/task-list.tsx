@@ -2,7 +2,6 @@ import {
   createContext,
   use,
   useCallback,
-  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -22,7 +21,7 @@ import {
   type TaskListRow,
 } from '@/lib/tasks/task-list-items.ts'
 import { cn } from '@/lib/utils.ts'
-import { useRouterHandlers, useRouterState } from '@/routing/router.tsx'
+import { useEntryScroll } from '@/routing/use-entry-scroll.ts'
 
 /**
  * Height (px) of a group header.
@@ -169,15 +168,13 @@ function useScrollMemory(
   items: readonly TaskListItem[],
   ready: boolean,
 ): (offset: number) => void {
-  const { arrivalSeq, entryId } = useRouterState()
-  const { saveScrollState, savedScroll } = useRouterHandlers()
-
-  const restore = useEffectEvent(() => {
+  // An arrival restores its saved position once, and a new one starts at the
+  // top. A saved item that is gone leaves the list where it is.
+  const saveScrollState = useEntryScroll((saved) => {
     const virtualizer = virtualizerRef.current
     if (virtualizer === null) {
       return
     }
-    const saved = savedScroll()
     const position = typeof saved === 'object' ? saved : null
     if (position === null) {
       // A scroll job of virtua outlives the call, so none starts at the top.
@@ -190,18 +187,7 @@ function useScrollMemory(
     if (index !== -1) {
       virtualizer.scrollToIndex(index, { align: 'start', offset: position.offset })
     }
-  })
-
-  // An arrival restores its saved position once, and a new one starts at the
-  // top. A saved item that is gone leaves the list where it is.
-  const restoredArrivalRef = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    const arrival = `${entryId}:${arrivalSeq}`
-    if (ready && restoredArrivalRef.current !== arrival) {
-      restoredArrivalRef.current = arrival
-      restore()
-    }
-  }, [arrivalSeq, entryId, ready])
+  }, ready)
 
   return useCallback(
     (offset: number) => {

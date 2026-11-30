@@ -27,7 +27,7 @@ import type { Focusable } from '@/mobile/chrome/screen-chrome.ts'
 import { useArrivalFocus } from '@/mobile/use-arrival-focus.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { routeForPath } from '@reflect/app'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useRouterActions } from '@/routing/router.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface MobileTasksProps {
@@ -57,7 +57,6 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const { tasks: taskService } = useCoreServices()
   const { commands } = taskService
   const graph = useGraphInfo()
-  const { arrivalSeq, arrivalFocusEditor } = useRouterState()
   const { navigate } = useRouterActions()
   const today = useToday()
   const { filters, toggle } = useTaskFilters()
@@ -73,12 +72,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
 
   // The Tasks-tab double-tap lands in the tab's capture surface: its live
   // search filter, selected so a replacement query can start immediately.
-  useArrivalFocus({
-    arrivalSeq,
-    arrivalFocusEditor,
-    target: searchInputRef,
-    selectText: true,
-  })
+  useArrivalFocus(searchInputRef, { selectText: true })
 
   // Defer the needle like the All tab defers its query: fast typing coalesces
   // while the input stays live. A cleared query applies immediately — the "+"

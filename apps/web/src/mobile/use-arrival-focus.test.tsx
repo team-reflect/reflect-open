@@ -1,15 +1,44 @@
-import { cleanup, renderHook } from 'vitest-browser-react'
+import type { ReactElement } from 'react'
+import { cleanup } from 'vitest-browser-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useArrivalFocus, type ArrivalFocusOptions } from './use-arrival-focus.ts'
+import { ScreenProvider, useScreenEntry } from '@/routing/router.tsx'
+import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { useArrivalFocus } from './use-arrival-focus.ts'
 
-async function mountFocus(initial: Omit<ArrivalFocusOptions, 'target'>) {
+interface FocusProps {
+  arrivalSeq: number
+  arrivalFocusEditor: boolean
+  selectText?: boolean
+  covered?: boolean
+}
+
+interface FocusTarget {
+  current: { focus: () => void; select: () => void }
+}
+
+function Harness({ props, target }: { props: FocusProps; target: FocusTarget }): ReactElement {
+  const entry = useScreenEntry()
+  const { selectText = false, covered = false, ...arrival } = props
+  return (
+    <ScreenProvider entry={{ ...entry, ...arrival }} focused={!covered}>
+      <Probe target={target} selectText={selectText} />
+    </ScreenProvider>
+  )
+}
+
+function Probe({ target, selectText }: { target: FocusTarget; selectText: boolean }): null {
+  useArrivalFocus(target, { selectText })
+  return null
+}
+
+async function mountFocus(initial: FocusProps) {
   const focus = vi.fn()
   const select = vi.fn()
   const target = { current: { focus, select } }
-  const hook = await renderHook(
-    (props: Omit<ArrivalFocusOptions, 'target'> = initial) => useArrivalFocus({ ...props, target }),
-    { initialProps: initial },
-  )
+  const view = await renderInApp(<Harness props={initial} target={target} />)
+  const hook = {
+    rerender: (props: FocusProps) => view.rerender(<Harness props={props} target={target} />),
+  }
   return { hook, focus, select }
 }
 
@@ -54,6 +83,16 @@ describe('useArrivalFocus', () => {
       arrivalFocusEditor: false,
     })
     await hook.rerender({ arrivalSeq: 2, arrivalFocusEditor: false })
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('leaves the focus request of a covered screen alone, also once it is on top', async () => {
+    const { hook, focus } = await mountFocus({
+      arrivalSeq: 3,
+      arrivalFocusEditor: true,
+      covered: true,
+    })
+    await hook.rerender({ arrivalSeq: 3, arrivalFocusEditor: true })
     expect(focus).not.toHaveBeenCalled()
   })
 

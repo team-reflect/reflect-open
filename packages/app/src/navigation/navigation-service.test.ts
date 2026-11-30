@@ -266,17 +266,17 @@ describe('NavigationService', () => {
     expect(navigation.get().entryId).toBe(noteId)
   })
 
-  it('exposes the route back() would land on (the mobile stack peeks it)', () => {
+  it('exposes the entry back() would land on', () => {
     const navigation = createNavigationService()
-    expect(navigation.get().backRoute).toBeNull()
+    expect(navigation.get().back).toBeNull()
     navigation.navigate({ kind: 'note', path: 'notes/a.md' })
-    expect(navigation.get().backRoute).toEqual({ kind: 'today' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'today' })
     navigation.navigate({ kind: 'note', path: 'notes/b.md' })
-    expect(navigation.get().backRoute).toEqual({ kind: 'note', path: 'notes/a.md' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'note', path: 'notes/a.md' })
     navigation.back()
-    expect(navigation.get().backRoute).toEqual({ kind: 'today' })
+    expect(navigation.get().back?.route).toEqual({ kind: 'today' })
     navigation.back()
-    expect(navigation.get().backRoute).toBeNull()
+    expect(navigation.get().back).toBeNull()
   })
 
   it('normalizes a malformed daily date to the today route on navigate', () => {
@@ -345,7 +345,7 @@ describe('NavigationService', () => {
 
       expect(navigation.get().route).toEqual({ kind: 'note', path: 'notes/a.md' })
       expect(navigation.get().section).toBe('tasks')
-      expect(navigation.get().backRoute).toEqual({ kind: 'tasks' })
+      expect(navigation.get().back?.route).toEqual({ kind: 'tasks' })
     })
 
     it('goes to the default root from within the section, and re-anchors there', () => {
@@ -371,7 +371,7 @@ describe('NavigationService', () => {
       navigation.navigate({ kind: 'tasks' })
 
       navigation.selectSection('all')
-      expect(navigation.get().backRoute).toEqual({ kind: 'allNotes', tag: 'work' })
+      expect(navigation.get().back?.route).toEqual({ kind: 'allNotes', tag: 'work' })
     })
 
     it('pushes the current route again when a navigation moves it to another section', () => {
@@ -563,9 +563,10 @@ describe('NavigationService', () => {
         entryId: 0,
         arrivalSeq: 0,
         arrivalFocusEditor: false,
+        arrivalReanchor: false,
         canBack: false,
         canForward: false,
-        backRoute: null,
+        back: null,
         section: 'tasks',
       })
       expect(navigation.savedScroll()).toBeNull()
@@ -600,6 +601,45 @@ describe('NavigationService', () => {
 
       expect(navigation.navigationRevision()).toBe(revision + 1)
       expect(notified).toBe(0)
+    })
+  })
+
+  describe('per-entry arrivals', () => {
+    it('keeps the arrival of the entry below while another entry arrives', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'today' }, { focusEditor: true })
+      const today = navigation.get()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      expect(navigation.get().arrivalSeq).toBe(today.arrivalSeq + 1)
+      expect(navigation.get().back).toMatchObject({
+        entryId: today.entryId,
+        arrivalSeq: today.arrivalSeq,
+        arrivalFocusEditor: true,
+        canBack: false,
+      })
+    })
+
+    it('a history move lands on the arrival of that entry and asks nothing', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'today' }, { focusEditor: true })
+      const today = navigation.get()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      navigation.back()
+      expect(navigation.get()).toMatchObject({
+        entryId: today.entryId,
+        arrivalSeq: today.arrivalSeq,
+        arrivalFocusEditor: false,
+        arrivalReanchor: false,
+      })
+    })
+
+    it('a section return does not ask to re-anchor, a navigate does', () => {
+      const navigation = createNavigationService()
+      navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+      navigation.selectSection('daily')
+      expect(navigation.get().arrivalReanchor).toBe(false)
+      navigation.navigate({ kind: 'today' })
+      expect(navigation.get().arrivalReanchor).toBe(true)
     })
   })
 })
