@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRef, useLayoutEffect, useState, type ReactElement, type RefObject } from 'react'
-import { aiKeySecretName, type AiProviderConfig, type ChatStreamEvent } from '@reflect/core'
+import { aiKeySecretName, type ChatStreamEvent, type ManualAiProviderConfig } from '@reflect/core'
 import {
   TEST_EMBED_MODEL,
   createTestDatabaseService,
@@ -29,14 +29,19 @@ import { MobileChat } from './chat.tsx'
 
 // The settings document each test starts from.
 const settingsState = {
-  models: [] as AiProviderConfig[],
+  models: [] as ManualAiProviderConfig[],
   defaultId: null as string | null,
   semanticSearchEnabled: false,
 }
 
 const GRAPH = { root: '/graphs/test', name: 'test-graph', generation: 1 }
 
-const MODEL: AiProviderConfig = { id: 'm1', provider: 'openai', model: 'gpt-5.1', keyHint: '12345' }
+const MODEL: ManualAiProviderConfig = {
+  id: 'm1',
+  provider: 'openai',
+  model: 'gpt-5.1',
+  keyHint: '12345',
+}
 
 let chatEngine: TestChatEngineService
 

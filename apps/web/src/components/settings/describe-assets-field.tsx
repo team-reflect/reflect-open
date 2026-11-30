@@ -9,13 +9,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
+import { useAiProviders } from '@/hooks/use-ai-providers.ts'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import {
-  useAiProvidersSetting,
-  useDescribeAssets,
-  useSettingsService,
-} from '@/providers/settings-provider.tsx'
+import { useDescribeAssets, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { SettingsField } from './field.tsx'
 
@@ -28,14 +25,14 @@ import { SettingsField } from './field.tsx'
  */
 export function DescribeAssetsField(): ReactElement {
   const graph = useGraphInfo()
-  const aiProviders = useAiProvidersSetting()
+  const { providers } = useAiProviders()
   const describeAssets = useDescribeAssets()
   const settingsService = useSettingsService()
   const { assetDescription } = useCoreServices()
   const [confirming, setConfirming] = useState(false)
   const backfill = useAsyncAction()
 
-  const hasProvider = aiProviders.length > 0
+  const hasProvider = providers.length > 0
 
   const { run: runAction } = backfill
   const runBackfill = useCallback((): void => {

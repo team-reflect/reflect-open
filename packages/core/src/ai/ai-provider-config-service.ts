@@ -1,15 +1,33 @@
 import type { IdService } from '../ports/id-service.ts'
+import type { PlatformFacts } from '../ports/platform-facts.ts'
 import { AppError } from '../errors.ts'
-import { deriveStore, type Store } from '../store.ts'
+import { combineStores, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import { isHttpBaseUrl, normalizeOpenAICompatibleBaseUrl } from '../lib/http-url.ts'
-import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../settings/schema.ts'
+import type {
+  AiProviderConfig,
+  ChatModelSelection,
+  LocalCliProviderConfig,
+  LocalCliProviderId,
+  ManualAiProviderConfig,
+  ManualAiProviderId,
+  Settings,
+} from '../settings/schema.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 import type { AiCredentialService, AiKeyReader } from './ai-credential-service.ts'
 import type { AiKeyValidationService } from './ai-key-validation-service.ts'
 import { pickAudioMemoEnrichmentConfig } from './transcript-enrichment-service.ts'
 import { chatModelOptions, resolveChatModel, type ChatModelOption } from './chat/model-options.ts'
-import { aiProvider, aiProviderRequiresApiKey } from './provider-catalog.ts'
+import type { LocalCliService, LocalCliState } from './local-cli-service.ts'
+import {
+  aiProvider,
+  aiProviderRequiresApiKey,
+  isLocalCliProviderConfig,
+  LOCAL_CLI_DEFAULT_MODEL,
+  LOCAL_CLI_PROVIDER_IDS,
+  localCliConfigId,
+  localCliProviderFromConfigId,
+} from './provider-catalog.ts'
 import {
   apiKeyHint,
   defaultAiProvider,
@@ -28,7 +46,7 @@ import { isDeepEqual } from '@ocavue/utils'
  * What the add-provider dialog collects; the key goes to the keychain only.
  */
 export interface NewAiProvider {
-  provider: AiProviderId
+  provider: ManualAiProviderId
   model: string
   baseUrl?: string | undefined
   apiKey: string
@@ -56,6 +74,8 @@ export interface AiProviderConfigServiceDeps {
   readonly settings: SettingsService
   readonly credentials: AiCredentialService
   readonly keyValidation: AiKeyValidationService
+  readonly localCli: LocalCliService
+  readonly platform: PlatformFacts
   readonly id: IdService
 }
 
@@ -102,6 +122,11 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
    */
   checkDraft(draft: NewAiProvider, options: { unverified: boolean }): Promise<AiProviderDraftCheck>
   /**
+   * Every model the chat picker offers, as a reactive store (includes
+   * dynamically discovered local CLI models such as Codex `models_cache.json`).
+   */
+  readonly chatModelOptionsStore: Store<ChatModelOption[]>
+  /**
    * Every model the chat picker offers; see {@link chatModelOptions}.
    */
   chatModelOptions(): ChatModelOption[]
@@ -132,17 +157,51 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
 class AiProviderConfigServiceImpl implements AiProviderConfigService {
   readonly #deps: AiProviderConfigServiceDeps
   readonly #store: Store<AiProvidersState>
+  readonly chatModelOptionsStore: Store<ChatModelOption[]>
 
   constructor(deps: AiProviderConfigServiceDeps) {
     this.#deps = deps
-    this.#store = deriveStore(
-      deps.settings,
-      (settings) => ({
-        providers: settings.aiProviders,
-        defaultProviderId: settings.defaultAiProviderId,
-      }),
+    this.#store = combineStores(
+      [deps.settings, deps.localCli],
+      (settings, localCliState): AiProvidersState => this.#deriveState(settings, localCliState),
       isDeepEqual,
     )
+    this.chatModelOptionsStore = combineStores(
+      [this.#store, deps.localCli],
+      (providersState, localCliState): ChatModelOption[] => {
+        const discoveredCliModels: Partial<Record<LocalCliProviderId, readonly string[]>> = {}
+        for (const cli of localCliState.clis) {
+          if (cli.models.length > 0) {
+            discoveredCliModels[cli.provider] = cli.models
+          }
+        }
+        return chatModelOptions(providersState.providers, discoveredCliModels)
+      },
+      isDeepEqual,
+    )
+  }
+
+  #deriveState(settings: Settings, localCliState: LocalCliState): AiProvidersState {
+    const detectedCliConfigs: LocalCliProviderConfig[] = []
+    if (this.#deps.platform.isMacosDesktop && settings.localCliEnabled) {
+      for (const providerId of LOCAL_CLI_PROVIDER_IDS) {
+        const detected = localCliState.clis.find(
+          (cli) => cli.provider === providerId && cli.installed && cli.authenticated,
+        )
+        if (detected !== undefined) {
+          detectedCliConfigs.push({
+            id: localCliConfigId(providerId),
+            provider: providerId,
+            model: settings.localCliModels[providerId] ?? LOCAL_CLI_DEFAULT_MODEL,
+            keyHint: '',
+          })
+        }
+      }
+    }
+    return {
+      providers: [...settings.aiProviders, ...detectedCliConfigs],
+      defaultProviderId: settings.defaultAiProviderId,
+    }
   }
 
   readonly get = (): AiProvidersState => this.#store.get()
@@ -175,7 +234,8 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
       await credentials.store(id, apiKey)
     }
     settings.updateWith((current) => {
-      const entry: AiProviderConfig =
+      const activeDefault = defaultAiProvider(this.#deriveState(current, this.#deps.localCli.get()))
+      const entry: ManualAiProviderConfig =
         draft.provider === 'openai-compatible'
           ? {
               id,
@@ -195,11 +255,22 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
         entry,
         draft.isDefault,
       )
-      return { aiProviders: next.providers, defaultAiProviderId: next.defaultProviderId }
+      const preserveLocalCliDefault =
+        !draft.isDefault &&
+        current.aiProviders.length === 0 &&
+        activeDefault !== null &&
+        isLocalCliProviderConfig(activeDefault)
+      return {
+        aiProviders: next.providers,
+        defaultAiProviderId: preserveLocalCliDefault ? activeDefault.id : next.defaultProviderId,
+      }
     })
   }
 
   async remove(id: string): Promise<void> {
+    if (localCliProviderFromConfigId(id) !== null) {
+      return
+    }
     const { settings, credentials } = this.#deps
     // Keychain first, deliberately. The two stores can't be updated
     // transactionally; interrupted in this order, the leftover is a
@@ -224,6 +295,13 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
   setDefaultModel(id: string, model: string): void {
     const normalizedModel = model.trim()
     if (normalizedModel === '') {
+      return
+    }
+    const cliProvider = localCliProviderFromConfigId(id)
+    if (cliProvider !== null) {
+      this.#deps.settings.updateWith((current) => ({
+        localCliModels: { ...current.localCliModels, [cliProvider]: normalizedModel },
+      }))
       return
     }
     this.#deps.settings.updateWith((current) => ({
@@ -276,7 +354,7 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
   }
 
   chatModelOptions(): ChatModelOption[] {
-    return chatModelOptions(this.#deps.settings.get().aiProviders)
+    return this.chatModelOptionsStore.get()
   }
 
   chatModel(): AiProviderConfig | null {

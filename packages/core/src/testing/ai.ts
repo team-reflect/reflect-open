@@ -1,12 +1,15 @@
+import { isDeepEqual } from '@ocavue/utils'
 import type { MaybePromise } from '@reflect/utils'
 import type { LanguageModel } from '@reflect/modules/ai'
 import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type { LocalCliStatus, LocalCliStreamEvent } from '@reflect/types'
 import type {
   AiKeyValidationService,
   ApiKeyValidation,
   ApiKeyValidationInput,
 } from '../ai/ai-key-validation-service.ts'
 import type { LanguageModelService } from '../ai/language-model-service.ts'
+import type { LocalCliRunInput, LocalCliService, LocalCliState } from '../ai/local-cli-service.ts'
 import type { AssetDescriberService, DescribeAssetRequest } from '../ai/asset-describer-service.ts'
 import type {
   DescribePageRequest,
@@ -19,6 +22,8 @@ import {
   type TranscriptionService,
 } from '../ai/transcription-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
+import { WritableStore } from '../store.ts'
+import type { Unlisten } from '../unlisten.ts'
 
 /**
  * A model, or a function that answers each `create` call.
@@ -284,4 +289,119 @@ export function createTestTranscriptionService(
   result: TestTranscriptionSource = '',
 ): TestTranscriptionService {
   return new TestTranscriptionServiceImpl(result)
+}
+
+/**
+ * Custom stream responder for {@link TestLocalCliService.runStream}.
+ */
+export type TestLocalCliRunHandler = (
+  request: LocalCliRunInput,
+  signal?: AbortSignal,
+) => AsyncGenerator<LocalCliStreamEvent>
+
+export interface TestLocalCliServiceOptions {
+  readonly status?: LocalCliState['status'] | undefined
+  readonly clis?: readonly LocalCliStatus[] | undefined
+  readonly runStream?: TestLocalCliRunHandler | undefined
+}
+
+export interface TestLocalCliService extends LocalCliService {
+  /**
+   * Replace the detected CLI list and mark the store `'ready'`.
+   */
+  setClis(clis: readonly LocalCliStatus[]): void
+  /**
+   * Replace the full {@link LocalCliState}.
+   */
+  setState(state: LocalCliState): void
+  /**
+   * Replace the `runStream` handler used by subsequent invocations.
+   */
+  setRunHandler(handler: TestLocalCliRunHandler): void
+  /**
+   * Number of times `refresh()` was called.
+   */
+  refreshCalls(): number
+  /**
+   * Every request passed to `runStream()`, in order.
+   */
+  runCalls(): readonly LocalCliRunInput[]
+}
+
+async function* defaultTestCliStream(
+  request: LocalCliRunInput,
+): AsyncGenerator<LocalCliStreamEvent> {
+  await Promise.resolve()
+  yield {
+    type: 'done',
+    requestId: `test-${request.provider}`,
+    text: '',
+    inputTokens: null,
+    outputTokens: null,
+  }
+}
+
+class TestLocalCliServiceImpl implements TestLocalCliService {
+  readonly #store: WritableStore<LocalCliState>
+  #runHandler: TestLocalCliRunHandler
+  #refreshCount = 0
+  readonly #runLog: LocalCliRunInput[] = []
+
+  constructor(options: TestLocalCliServiceOptions | undefined) {
+    this.#store = new WritableStore<LocalCliState>(
+      {
+        status: options?.status ?? 'ready',
+        clis: options?.clis ?? [],
+      },
+      isDeepEqual,
+    )
+    this.#runHandler = options?.runStream ?? defaultTestCliStream
+  }
+
+  readonly get = (): LocalCliState => this.#store.get()
+
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#store.subscribe(listener)
+
+  refresh(): Promise<readonly LocalCliStatus[]> {
+    this.#refreshCount += 1
+    return Promise.resolve(this.#store.get().clis)
+  }
+
+  async *runStream(
+    request: LocalCliRunInput,
+    signal?: AbortSignal,
+  ): AsyncGenerator<LocalCliStreamEvent> {
+    this.#runLog.push(request)
+    yield* this.#runHandler(request, signal)
+  }
+
+  setClis(clis: readonly LocalCliStatus[]): void {
+    this.#store.set({ status: 'ready', clis: [...clis] })
+  }
+
+  setState(state: LocalCliState): void {
+    this.#store.set(state)
+  }
+
+  setRunHandler(handler: TestLocalCliRunHandler): void {
+    this.#runHandler = handler
+  }
+
+  refreshCalls(): number {
+    return this.#refreshCount
+  }
+
+  runCalls(): readonly LocalCliRunInput[] {
+    return [...this.#runLog]
+  }
+}
+
+/**
+ * An in-memory {@link LocalCliService} that never touches IPC. Defaults to
+ * `{ status: 'ready', clis: [] }` so unrelated tests start without detected CLIs.
+ */
+export function createTestLocalCliService(
+  options?: TestLocalCliServiceOptions,
+): TestLocalCliService {
+  return new TestLocalCliServiceImpl(options)
 }

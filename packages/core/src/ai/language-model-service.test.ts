@@ -6,6 +6,7 @@ import {
   ANTHROPIC_DIRECT_BROWSER_ACCESS_VALUE,
 } from './anthropic-headers.ts'
 import { APP_REVIEW_STUB_KEY, DEMO_REPLY_TEXT } from './app-review-demo.ts'
+import { createTestIdService, createTestLocalCliService } from '../testing/index.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from './language-model-service.ts'
 
 /**
@@ -15,6 +16,8 @@ async function languageModel(config: AiProviderConfig, apiKey: string, fetchFn: 
   const service = createLanguageModelService({
     http: { fetch: fetchFn },
     sdk: createLazyAiSdkLoader(),
+    localCli: createTestLocalCliService(),
+    id: createTestIdService(),
   })
   return await service.create(config, apiKey)
 }
@@ -282,10 +285,54 @@ describe('create with the App Review demo key', () => {
         google: unexpected,
         openaiCompatible: unexpected,
       },
+      localCli: createTestLocalCliService(),
+      id: createTestIdService(),
     })
 
     const model = await service.create(ANTHROPIC_CONFIG, APP_REVIEW_STUB_KEY)
 
     expect(model).toMatchObject({ specificationVersion: 'v3', provider: 'reflect-demo' })
+  })
+
+  it('creates a local CLI LanguageModelV3 without loading any provider SDK', async () => {
+    const unexpected = () => Promise.reject(new Error('unexpected SDK load'))
+    const localCli = createTestLocalCliService({
+      async *runStream(request) {
+        await Promise.resolve()
+        yield { type: 'textDelta', requestId: 'req-1', delta: `echo:${request.prompt}` }
+        yield {
+          type: 'done',
+          requestId: 'req-1',
+          text: `echo:${request.prompt}`,
+          inputTokens: 4,
+          outputTokens: 2,
+        }
+      },
+    })
+    const service = createLanguageModelService({
+      http: { fetch: () => Promise.reject(new Error('unexpected fetch')) },
+      sdk: {
+        openai: unexpected,
+        anthropic: unexpected,
+        google: unexpected,
+        openaiCompatible: unexpected,
+      },
+      localCli,
+      id: createTestIdService(),
+    })
+
+    const model = await service.create(
+      { id: 'local-cli:claude-code', provider: 'claude-code', model: 'sonnet', keyHint: '' },
+      '',
+    )
+    expect(model).toMatchObject({
+      specificationVersion: 'v3',
+      provider: 'claude-code',
+      modelId: 'sonnet',
+    })
+
+    const result = await generateText({ model, prompt: 'hello cli', maxRetries: 0 })
+    expect(result.text).toBe('echo:hello cli')
+    expect(localCli.runCalls()).toHaveLength(1)
   })
 })

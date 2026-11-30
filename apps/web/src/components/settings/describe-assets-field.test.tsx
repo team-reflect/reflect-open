@@ -1,6 +1,11 @@
 import { page } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import type { Settings } from '@reflect/core'
+import {
+  createTestCoreServices,
+  createTestDatabaseService,
+  createTestLocalCliService,
+} from '@reflect/core/testing'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { DescribeAssetsField } from './describe-assets-field.tsx'
 
@@ -56,5 +61,32 @@ describe('DescribeAssetsField', () => {
     await page.getByRole('button', { name: /scan existing files/i }).click()
     await page.getByRole('button', { name: /cancel/i }).click()
     expect(backfill).toHaveBeenCalledTimes(0)
+  })
+
+  it('enables backfill when a signed-in local CLI is active with no manual API keys', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'claude-code',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/usr/local/bin/claude',
+            authMethod: 'claude.ai',
+            subscriptionLabel: 'Claude Max',
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeEnabled()
   })
 })

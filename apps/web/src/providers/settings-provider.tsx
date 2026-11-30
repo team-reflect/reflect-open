@@ -124,6 +124,10 @@ function selectAiProviders(settings: Settings): Settings['aiProviders'] {
   return settings.aiProviders
 }
 
+function selectLocalCliModels(settings: Settings): Settings['localCliModels'] {
+  return settings.localCliModels
+}
+
 export function useDateFormat(): DateFormat {
   return useSettingsSelector(selectDateFormat)
 }
@@ -222,4 +226,8 @@ export function useDescribeAssets(): Settings['describeAssets'] {
 
 export function useAiProvidersSetting(): Settings['aiProviders'] {
   return useSettingsSelector(selectAiProviders)
+}
+
+export function useLocalCliModels(): Settings['localCliModels'] {
+  return useSettingsSelector(selectLocalCliModels)
 }

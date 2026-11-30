@@ -3,6 +3,7 @@ import { AppError } from '../errors.ts'
 import type { GraphRole } from '../graph/graph-session.ts'
 import { audioMemoIdentity, audioMemoPartPath } from './audio-memo.ts'
 import type { AiProvidersState } from '../ai/provider-config.ts'
+import type { ManualAiProviderConfig } from '../settings/schema.ts'
 import { AUDIO_MEMOS_DIR } from '../graph/paths.ts'
 import { createAiCredentialService } from '../ai/ai-credential-service.ts'
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
@@ -18,6 +19,7 @@ import {
   createTestGraphSessionService,
   createTestIdService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   createTestActivityPort,
   createTestLoggerService,
   createTestNoteCreationService,
@@ -33,14 +35,14 @@ import { createAudioMemoService, type AudioMemoSurface } from './audio-memo-serv
 import type { AudioRecorderFinalSegment } from './audio-recorder-service.ts'
 import { sleep, returnTrue } from '@ocavue/utils'
 
-const PROVIDERS: AiProvidersState = {
+const PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
   providers: [{ id: 'cfg-openai', provider: 'openai', model: 'gpt-5.1', keyHint: 'wxyz1' }],
   defaultProviderId: 'cfg-openai',
 }
 /**
  * Configured, but with no model that can transcribe.
  */
-const ANTHROPIC_ONLY: AiProvidersState = {
+const ANTHROPIC_ONLY: AiProvidersState<ManualAiProviderConfig> = {
   providers: [{ id: 'claude', provider: 'anthropic', model: 'claude-fable-5', keyHint: 'wxyz1' }],
   defaultProviderId: 'claude',
 }
@@ -68,7 +70,7 @@ const SECOND_BLOB = new Blob(['second'], { type: 'audio/mp4' })
 const RECORDING = finalSegment(RECORDING_BLOB)
 
 interface SetupOptions {
-  providers?: AiProvidersState
+  providers?: AiProvidersState<ManualAiProviderConfig>
   supported?: boolean
   surfaceHidden?: boolean
   role?: GraphRole
@@ -112,6 +114,8 @@ async function setup(options?: SetupOptions) {
       settings,
       credentials: aiCredentials,
       keyValidation: createTestAiKeyValidationService(),
+      localCli: createTestLocalCliService(),
+      platform: createTestPlatformService({ isMacosDesktop: options?.isMacosDesktop ?? true }),
       id: createTestIdService(),
     }),
     aiCredentials,

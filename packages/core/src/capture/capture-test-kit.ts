@@ -6,6 +6,7 @@ import { aiKeySecretName, createAiCredentialService } from '../ai/ai-credential-
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
 import type { PageDescriberService } from '../ai/page-describer-service.ts'
 import type { AiProvidersState } from '../ai/provider-config.ts'
+import type { ManualAiProviderConfig } from '../settings/schema.ts'
 import type { WebFetchService } from '../link-preview/web-fetch-service.ts'
 import type { AssetStoreService } from '../graph/asset-store-service.ts'
 import type { CaptureInboxService } from '../graph/capture-inbox-service.ts'
@@ -18,9 +19,11 @@ import {
   createTestCaptureInboxService,
   createTestClockService,
   createTestIdService,
+  createTestLocalCliService,
   createTestNoteDocumentService,
   createTestNoteFileService,
   createTestPageDescriberService,
+  createTestPlatformService,
   createTestSecretStoreService,
   createTestSettingsService,
   createTestWebFetchService,
@@ -53,11 +56,14 @@ import type { PageMetaService } from './page-meta-service.ts'
  * behavior the contracts are about.
  */
 
-export const PROVIDERS: AiProvidersState = {
+export const PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
   providers: [{ id: 'cfg-openai', provider: 'openai', model: 'gpt-5.5', keyHint: 'wxyz1' }],
   defaultProviderId: 'cfg-openai',
 }
-export const NO_PROVIDERS: AiProvidersState = { providers: [], defaultProviderId: null }
+export const NO_PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
+  providers: [],
+  defaultProviderId: null,
+}
 
 /**
  * The keychain entry holding the API key of the provider in {@link PROVIDERS}.
@@ -227,7 +233,9 @@ class CaptureTestKitImpl implements CaptureTestKit {
   }
 
   async reconcile(
-    overrides: Partial<ReconcileCaptureEnrichmentInput> & { providers?: AiProvidersState } = {},
+    overrides: Partial<ReconcileCaptureEnrichmentInput> & {
+      providers?: AiProvidersState<ManualAiProviderConfig>
+    } = {},
   ): Promise<ReconcileCaptureEnrichmentOutcome> {
     const { providers = PROVIDERS, ...input } = overrides
     const settings = createTestSettingsService({
@@ -246,6 +254,8 @@ class CaptureTestKitImpl implements CaptureTestKit {
         settings,
         credentials: createAiCredentialService({ secretStore: createTestSecretStoreService() }),
         keyValidation: createTestAiKeyValidationService(),
+        localCli: createTestLocalCliService(),
+        platform: createTestPlatformService(),
         id: createTestIdService(),
       }),
       aiCredentials: createAiCredentialService({ secretStore: this.#secretStore }),

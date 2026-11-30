@@ -1,14 +1,14 @@
 import type { ReactElement } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import {
-  AI_PROVIDERS,
   DEFAULT_OPENAI_COMPATIBLE_BASE_URL,
+  MANUAL_AI_PROVIDERS,
   aiProvider,
-  aiProviderIdSchema,
   aiProviderRequiresApiKey,
   isHttpBaseUrl,
   isPlainHttpRemoteBaseUrl,
-  type AiProviderId,
+  manualAiProviderIdSchema,
+  type ManualAiProviderId,
   type NewAiProvider,
 } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
@@ -26,13 +26,17 @@ import { useAddAiProviderSubmit } from '@/hooks/use-add-ai-provider-submit.ts'
 import { ModelCombobox } from './model-combobox.tsx'
 
 interface AddAiProviderFormProps {
+  /** Whether at least one manual API-key provider is already configured. */
+  hasManualProviders?: boolean
+  /** Whether any provider (manual API key or active local CLI) is currently active. */
+  hasActiveProviders?: boolean
   /** Persists the new provider (keychain + settings); rejects on failure. */
   onAdd: (draft: NewAiProvider) => Promise<void>
   onClose: () => void
 }
 
 interface AddAiProviderValues {
-  provider: AiProviderId
+  provider: ManualAiProviderId
   model: string
   baseUrl: string
   apiKey: string
@@ -46,14 +50,19 @@ const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
  * inline, unreachable providers downgrading to "Save anyway") is
  * {@link useAddAiProviderSubmit}, shared with the mobile sheet.
  */
-export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): ReactElement {
+export function AddAiProviderForm({
+  hasManualProviders = true,
+  hasActiveProviders = hasManualProviders,
+  onAdd,
+  onClose,
+}: AddAiProviderFormProps): ReactElement {
   const { register, control, handleSubmit, setValue, formState } = useForm<AddAiProviderValues>({
     defaultValues: {
-      provider: AI_PROVIDERS[0].id,
-      model: AI_PROVIDERS[0].models[0].id,
+      provider: MANUAL_AI_PROVIDERS[0].id,
+      model: MANUAL_AI_PROVIDERS[0].models[0].id,
       baseUrl: '',
       apiKey: '',
-      isDefault: false,
+      isDefault: !hasManualProviders,
     },
   })
   const { submitError, unverified, resetUnverified, submit } = useAddAiProviderSubmit({
@@ -83,17 +92,18 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
         <span className={FIELD_LABEL_CLASS}>Provider</span>
         <Select
           value={provider.id}
-          items={AI_PROVIDERS.map((candidate) => ({
+          items={MANUAL_AI_PROVIDERS.map((candidate) => ({
             value: candidate.id,
             label: candidate.label,
           }))}
           onValueChange={(value) => {
-            const next = aiProvider(aiProviderIdSchema.parse(value))
-            setValue('provider', next.id)
+            const nextId = manualAiProviderIdSchema.parse(value)
+            const next = aiProvider(nextId)
+            setValue('provider', nextId)
             setValue('model', next.models[0].id)
             setValue(
               'baseUrl',
-              next.id === 'openai-compatible' ? DEFAULT_OPENAI_COMPATIBLE_BASE_URL : '',
+              nextId === 'openai-compatible' ? DEFAULT_OPENAI_COMPATIBLE_BASE_URL : '',
             )
             resetUnverified()
           }}
@@ -103,7 +113,7 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              {AI_PROVIDERS.map((candidate) => (
+              {MANUAL_AI_PROVIDERS.map((candidate) => (
                 <SelectItem key={candidate.id} value={candidate.id}>
                   {candidate.label}
                 </SelectItem>
@@ -198,7 +208,12 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
       </label>
 
       <label className="flex items-center gap-2">
-        <input type="checkbox" className="accent-accent" {...register('isDefault')} />
+        <input
+          type="checkbox"
+          className="accent-accent"
+          disabled={!hasActiveProviders}
+          {...register('isDefault')}
+        />
         <span className="text-sm text-text">Use as the default provider</span>
       </label>
 

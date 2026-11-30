@@ -9,9 +9,10 @@ use reflect_types::events::{EventName, IndexCommitted};
 use reflect_types::{
     APP_GROUP_KEY, AppError, AssetResolveReply, CaptureAck, CapturePointer, CaptureWireMessage,
     ChromeIntent, ChromeMessage, CoreStartConfig, FileChange, GraphImportProgress,
-    INBOX_SPOOL_MAX_BYTES, LinkCaptureEnvelope, QUICK_NOTE_DEFAULTS_FILE, QuickNoteDefaultsFile,
-    RecordingLevelEvent, RecordingNativeActionEvent, RecordingSegmentEvent, RecordingStoppedEvent,
-    SHARED_ENVELOPE_MAX_BYTES, SHARED_INBOX_DIR, SHARED_SCREENSHOT_MAX_BYTES, TextCaptureEnvelope,
+    INBOX_SPOOL_MAX_BYTES, LinkCaptureEnvelope, LocalCliStreamEvent, QUICK_NOTE_DEFAULTS_FILE,
+    QuickNoteDefaultsFile, RecordingLevelEvent, RecordingNativeActionEvent, RecordingSegmentEvent,
+    RecordingStoppedEvent, SHARED_ENVELOPE_MAX_BYTES, SHARED_INBOX_DIR,
+    SHARED_SCREENSHOT_MAX_BYTES, TextCaptureEnvelope,
 };
 use specta::Types;
 use specta::datatype::{DataType, Primitive};
@@ -45,7 +46,8 @@ fn main() {
             .register::<RecordingStoppedEvent>()
             .register::<RecordingNativeActionEvent>()
             .register::<ChromeMessage>()
-            .register::<ChromeIntent>(),
+            .register::<ChromeIntent>()
+            .register::<LocalCliStreamEvent>(),
     );
     // The manifest maps each command to its inline arguments and result, which
     // specta-swift cannot render, so only TypeScript gets it.

@@ -17,7 +17,7 @@ import { readChatAttachment } from './chat-attachments.ts'
 import type { ChatEngineService, ChatStreamEvent } from './chat-engine-service.ts'
 import type { ChatGraphContextService } from './chat-graph-context-service.ts'
 import type { ChatConversation, ChatHistoryService } from './chat-history-service.ts'
-import { chatModelOptions, resolveChatModel, type ChatModelOption } from './model-options.ts'
+import { resolveChatModel, type ChatModelOption } from './model-options.ts'
 import {
   appendEvent,
   buildHistory,
@@ -265,11 +265,8 @@ class ChatSessionImpl implements ChatSession {
       (settings) => settings.chatModelSelection,
       isDeepEqual,
     )
-    const modelOptions = deriveStore(deps.providerConfig, (providers) => {
-      return chatModelOptions(providers.providers)
-    })
     const models = combineStores(
-      [deps.providerConfig, modelOptions, selection],
+      [deps.providerConfig, deps.providerConfig.chatModelOptionsStore, selection],
       (
         providers: AiProvidersState,
         options: ChatModelOption[],

@@ -7,6 +7,8 @@ import { APP_REVIEW_STUB_KEY, createDemoModel, DEMO_REPLY_TEXT } from './app-rev
 import {
   createTestDatabaseService,
   createTestHttpService,
+  createTestIdService,
+  createTestLocalCliService,
   createTestLoggerService,
   createTestNoteFileService,
   createTestRetrievalService,
@@ -58,7 +60,12 @@ describe('createDemoModel', () => {
     const assetReferences = { notePaths: () => [] }
     const engine = createChatEngineService({
       logger: createTestLoggerService(),
-      languageModel: createLanguageModelService({ http, sdk: createLazyAiSdkLoader() }),
+      languageModel: createLanguageModelService({
+        http,
+        sdk: createLazyAiSdkLoader(),
+        localCli: createTestLocalCliService(),
+        id: createTestIdService(),
+      }),
       noteTools: createNoteToolsService({
         retrieval: createTestRetrievalService(),
         noteFile,

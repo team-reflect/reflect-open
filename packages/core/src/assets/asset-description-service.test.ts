@@ -18,8 +18,10 @@ import {
   createTestAiKeyValidationService,
   createTestIdService,
   createTestIndexLifecycleService,
+  createTestLocalCliService,
   createTestLoggerService,
   createTestNoteFileService,
+  createTestPlatformService,
   createTestProgressPort,
   createTestSecretStoreService,
   createTestSettingsService,
@@ -150,6 +152,8 @@ function setup(options?: { provider?: AiProviderConfig | null; secretStore?: Sec
     settings: createTestSettingsService(),
     credentials: aiCredentials,
     keyValidation: createTestAiKeyValidationService(),
+    localCli: createTestLocalCliService(),
+    platform: createTestPlatformService(),
     id: createTestIdService(),
   })
   vi.spyOn(aiProviderConfig, 'defaultProvider').mockImplementation(() => provider)

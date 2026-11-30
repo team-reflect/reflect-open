@@ -34,6 +34,7 @@ import {
   createLazyAiSdkLoader,
   type LanguageModelService,
 } from './ai/language-model-service.ts'
+import { createLocalCliService, type LocalCliService } from './ai/local-cli-service.ts'
 import { createChatEngineService, type ChatEngineService } from './ai/chat/chat-engine-service.ts'
 import {
   createChatGraphContextService,
@@ -466,6 +467,10 @@ export interface CoreServices {
    */
   readonly aiPrompts: AiPromptService
   /**
+   * Auto-detected local AI CLIs on macOS desktop and isolated single-turn CLI runs.
+   */
+  readonly localCli: LocalCliService
+  /**
    * The configured AI provider entries, and which entry each AI feature uses.
    */
   readonly aiProviderConfig: AiProviderConfigService
@@ -637,6 +642,7 @@ export const coreServiceFactories = {
   xArchive: createXArchiveService,
   aiCredentials: createAiCredentialService,
   aiKeyValidation: createAiKeyValidationService,
+  localCli: createLocalCliService,
   languageModel: createLanguageModelService,
   aiProviderConfig: createAiProviderConfigService,
   noteLinkResolver: createNoteLinkResolverService,
@@ -960,11 +966,19 @@ export function composeCoreServices(
   const xArchive = create.xArchive({ ipc })
   const aiCredentials = create.aiCredentials({ secretStore })
   const aiKeyValidation = create.aiKeyValidation({ http: adapters.http })
-  const languageModel = create.languageModel({ http: adapters.http, sdk: createLazyAiSdkLoader() })
+  const localCli = create.localCli({ ipc, platform, settings, id, logger })
+  const languageModel = create.languageModel({
+    http: adapters.http,
+    sdk: createLazyAiSdkLoader(),
+    localCli,
+    id,
+  })
   const aiProviderConfig = create.aiProviderConfig({
     settings,
     credentials: aiCredentials,
     keyValidation: aiKeyValidation,
+    localCli,
+    platform,
     id,
   })
   const noteLinkResolver = create.noteLinkResolver({ wikiResolver, noteFile })
@@ -1340,6 +1354,7 @@ export function composeCoreServices(
       logger,
     }),
     aiPrompts: create.aiPrompts({ settings, id }),
+    localCli,
     aiProviderConfig,
     selectionTransform: create.selectionTransform({
       logger,

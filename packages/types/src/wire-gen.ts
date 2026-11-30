@@ -1388,6 +1388,22 @@ export type Commands = {
     }
     result: CalendarEvent[]
   }
+  local_cli_detect: {
+    args: Record<string, never>
+    result: LocalCliStatus[]
+  }
+  local_cli_run: {
+    args: {
+      request: LocalCliRunRequest
+    }
+    result: LocalCliRunResult
+  }
+  local_cli_cancel: {
+    args: {
+      requestId: string
+    }
+    result: null
+  }
   'plugin:recording|start_recording': {
     args: RecordingStartArgs
     result: RecordingSessionStart
@@ -1612,6 +1628,11 @@ export type EventName =
    *  id-healed external one), with `{ "from": ..., "to": ... }`.
    */
   | 'note:moved'
+  /**
+   *  Streamed output and lifecycle events from a local AI CLI run, with a
+   *  [`crate::LocalCliStreamEvent`] payload.
+   */
+  | 'local-cli:event'
 
 /**  One changed graph file. */
 export type FileChange = {
@@ -2045,6 +2066,72 @@ export type LinkPreviewHtml = {
   html: string
   finalUrl: string
 }
+
+/**  Binary attachment forwarded to a local AI CLI invocation. */
+export type LocalCliAttachment = {
+  mediaType: string
+  dataBase64: string
+  filename?: string | null | undefined
+}
+
+/**  A locally installed AI CLI that Reflect can invoke on the user's behalf. */
+export type LocalCliProvider = 'claude-code' | 'codex' | 'gemini-cli'
+
+/**  Arguments for a single streaming local AI CLI invocation. */
+export type LocalCliRunRequest = {
+  requestId: string
+  provider: LocalCliProvider
+  model?: string | null | undefined
+  systemPrompt?: string | null | undefined
+  prompt: string
+  attachments?: LocalCliAttachment[] | undefined
+  timeoutMs?: number | null | undefined
+}
+
+/**  Final text and token usage returned by `local_cli_run`. */
+export type LocalCliRunResult = {
+  text: string
+  inputTokens: number | null
+  outputTokens: number | null
+}
+
+/**  Detection result for one local AI CLI binary and its auth state. */
+export type LocalCliStatus = {
+  provider: LocalCliProvider
+  installed: boolean
+  authenticated: boolean
+  binaryPath: string | null
+  /**  Non-secret display label (e.g. `"claude.ai"`, `"ChatGPT"`, `"Google OAuth"`, `"API key"`). */
+  authMethod: string | null
+  /**  Non-secret plan / subscription label (e.g. `"Claude Max"`, `"Claude Pro"`, `"ChatGPT"`). */
+  subscriptionLabel: string | null
+  /**  Discovered model slugs (e.g. from `~/.codex/models_cache.json` for Codex; empty otherwise). */
+  models: string[]
+}
+
+/**
+ *  Streamed lifecycle event emitted on [`crate::events::EventName::LocalCliEvent`]
+ *  (`"local-cli:event"`).
+ */
+export type LocalCliStreamEvent =
+  | { type: 'textDelta'; requestId: string; delta: string }
+  | {
+      type: 'done'
+      requestId: string
+      text: string
+      inputTokens: number | null
+      outputTokens: number | null
+    }
+  | {
+      type: 'error'
+      requestId: string
+      /**
+       *  One of `"auth"`, `"not_found"`, `"timeout"`, `"cancelled"`,
+       *  `"unsupported"`, or `"process"`.
+       */
+      kind: string
+      message: string
+    }
 
 /**
  *  How a local note read (the desktop `note_read_local` command) found the

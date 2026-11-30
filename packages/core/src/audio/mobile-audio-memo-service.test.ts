@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
 import { audioMemoIdentity, audioMemoPartPath } from './audio-memo.ts'
 import type { AiProvidersState } from '../ai/provider-config.ts'
+import type { ManualAiProviderConfig } from '../settings/schema.ts'
 import { AUDIO_MEMOS_DIR } from '../graph/paths.ts'
 import { createAiCredentialService } from '../ai/ai-credential-service.ts'
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
@@ -21,6 +22,7 @@ import {
   createTestHapticsService,
   createTestIdService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   createTestActivityPort,
   createTestLoggerService,
   createTestNoteCreationService,
@@ -36,14 +38,14 @@ import type { AudioRecorderFinalSegment, AudioRecorderSegment } from './audio-re
 import type { StagedRecordingFile } from '../ipc/recording-plugin.ts'
 import { sleep } from '@ocavue/utils'
 
-const PROVIDERS: AiProvidersState = {
+const PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
   providers: [{ id: 'cfg-openai', provider: 'openai', model: 'gpt-5.1', keyHint: 'wxyz1' }],
   defaultProviderId: 'cfg-openai',
 }
 /**
  * Configured, but with no model that can transcribe.
  */
-const ANTHROPIC_ONLY: AiProvidersState = {
+const ANTHROPIC_ONLY: AiProvidersState<ManualAiProviderConfig> = {
   providers: [{ id: 'claude', provider: 'anthropic', model: 'claude-fable-5', keyHint: 'wxyz1' }],
   defaultProviderId: 'claude',
 }
@@ -79,7 +81,7 @@ function stagedFile(path: string, sessionStartedMs: number, end: boolean): Stage
 }
 
 interface SetupOptions {
-  providers?: AiProvidersState
+  providers?: AiProvidersState<ManualAiProviderConfig>
   isNativeShell?: boolean
 }
 
@@ -129,6 +131,8 @@ async function setup(options?: SetupOptions) {
       settings,
       credentials: aiCredentials,
       keyValidation: createTestAiKeyValidationService(),
+      localCli: createTestLocalCliService(),
+      platform,
       id: createTestIdService(),
     }),
     aiCredentials,

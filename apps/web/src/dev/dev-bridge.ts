@@ -320,7 +320,12 @@ class DevBridgeImpl implements IpcBridge {
       case 'calendar_list_events':
       case 'contacts_lookup_by_email':
       case 'contacts_lookup_by_name':
+      case 'local_cli_detect':
         return []
+      case 'local_cli_run':
+        throw new AppError('unknown', 'Local AI CLIs are only supported on macOS desktop.')
+      case 'local_cli_cancel':
+        return null
 
       default:
         if (index.has(command)) {

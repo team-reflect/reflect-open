@@ -151,6 +151,7 @@ export {
   createTestPageDescriberService,
   createTestTranscriptionService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   type TestAiKeyValidationService,
   type TestAssetDescriberService,
   type TestAssetDescriberSource,
@@ -161,6 +162,9 @@ export {
   type TestLanguageModelCall,
   type TestLanguageModelService,
   type TestLanguageModelSource,
+  type TestLocalCliRunHandler,
+  type TestLocalCliService,
+  type TestLocalCliServiceOptions,
 } from './ai.ts'
 export { createTestSecretStoreService, type TestSecretStoreService } from './secrets.ts'
 export {

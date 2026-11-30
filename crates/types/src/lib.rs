@@ -25,6 +25,7 @@ mod import;
 mod index;
 mod index_read;
 mod link_preview;
+mod local_cli;
 mod settings;
 #[cfg(feature = "codegen")]
 mod shell;
@@ -72,6 +73,10 @@ pub use index_read::{
     WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
 };
 pub use link_preview::LinkPreviewHtml;
+pub use local_cli::{
+    LocalCliAttachment, LocalCliProvider, LocalCliRunRequest, LocalCliRunResult, LocalCliStatus,
+    LocalCliStreamEvent,
+};
 pub use settings::SettingsDoc;
 #[cfg(feature = "codegen")]
 pub use shell::*;

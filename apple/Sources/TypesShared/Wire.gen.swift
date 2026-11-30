@@ -1943,6 +1943,7 @@ public enum EventName: String, Codable, Sendable, Equatable, CaseIterable {
     case indexReconcile = "index:reconcile"
     case indexCommitted = "index:committed"
     case noteMoved = "note:moved"
+    case localCliEvent = "local-cli:event"
 }
 
 /// One changed graph file.
@@ -3215,6 +3216,295 @@ public struct LinkPreviewHtml: Codable, Sendable, Equatable {
         try container.encode(finalUrl, forKey: .finalUrl)
     }
 }
+
+/// Binary attachment forwarded to a local AI CLI invocation.
+public struct LocalCliAttachment: Codable, Sendable, Equatable {
+    public let mediaType: String
+    public let dataBase64: String
+    public let filename: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case mediaType = "mediaType"
+        case dataBase64 = "dataBase64"
+        case filename = "filename"
+    }
+
+    public init(mediaType: String, dataBase64: String, filename: String?) {
+        self.mediaType = mediaType
+        self.dataBase64 = dataBase64
+        self.filename = filename
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.mediaType = try container.decode(String.self, forKey: .mediaType)
+        self.dataBase64 = try container.decode(String.self, forKey: .dataBase64)
+        self.filename = try container.decodeIfPresent(String.self, forKey: .filename)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(mediaType, forKey: .mediaType)
+        try container.encode(dataBase64, forKey: .dataBase64)
+        if let filename = filename {
+            try container.encode(filename, forKey: .filename)
+        }
+    }
+}
+
+/// A locally installed AI CLI that Reflect can invoke on the user's behalf.
+public enum LocalCliProvider: String, Codable, Sendable, Equatable, CaseIterable {
+    case claudeCode = "claude-code"
+    case codex = "codex"
+    case geminiCli = "gemini-cli"
+}
+
+/// Arguments for a single streaming local AI CLI invocation.
+public struct LocalCliRunRequest: Codable, Sendable, Equatable {
+    public let requestId: String
+    public let provider: LocalCliProvider
+    public let model: String?
+    public let systemPrompt: String?
+    public let prompt: String
+    public let attachments: [LocalCliAttachment]?
+    public let timeoutMs: UInt64?
+
+    private enum CodingKeys: String, CodingKey {
+        case requestId = "requestId"
+        case provider = "provider"
+        case model = "model"
+        case systemPrompt = "systemPrompt"
+        case prompt = "prompt"
+        case attachments = "attachments"
+        case timeoutMs = "timeoutMs"
+    }
+
+    public init(requestId: String, provider: LocalCliProvider, model: String?, systemPrompt: String?, prompt: String, attachments: [LocalCliAttachment]?, timeoutMs: UInt64?) {
+        self.requestId = requestId
+        self.provider = provider
+        self.model = model
+        self.systemPrompt = systemPrompt
+        self.prompt = prompt
+        self.attachments = attachments
+        self.timeoutMs = timeoutMs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.requestId = try container.decode(String.self, forKey: .requestId)
+        self.provider = try container.decode(LocalCliProvider.self, forKey: .provider)
+        self.model = try container.decodeIfPresent(String.self, forKey: .model)
+        self.systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt)
+        self.prompt = try container.decode(String.self, forKey: .prompt)
+        self.attachments = try container.decodeIfPresent([LocalCliAttachment].self, forKey: .attachments)
+        self.timeoutMs = try container.decodeIfPresent(UInt64.self, forKey: .timeoutMs)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(requestId, forKey: .requestId)
+        try container.encode(provider, forKey: .provider)
+        if let model = model {
+            try container.encode(model, forKey: .model)
+        }
+        if let systemPrompt = systemPrompt {
+            try container.encode(systemPrompt, forKey: .systemPrompt)
+        }
+        try container.encode(prompt, forKey: .prompt)
+        if let attachments = attachments {
+            try container.encode(attachments, forKey: .attachments)
+        }
+        if let timeoutMs = timeoutMs {
+            try container.encode(timeoutMs, forKey: .timeoutMs)
+        }
+    }
+}
+
+/// Final text and token usage returned by `local_cli_run`.
+public struct LocalCliRunResult: Codable, Sendable, Equatable {
+    public let text: String
+    public let inputTokens: UInt32?
+    public let outputTokens: UInt32?
+
+    private enum CodingKeys: String, CodingKey {
+        case text = "text"
+        case inputTokens = "inputTokens"
+        case outputTokens = "outputTokens"
+    }
+
+    public init(text: String, inputTokens: UInt32?, outputTokens: UInt32?) {
+        self.text = text
+        self.inputTokens = inputTokens
+        self.outputTokens = outputTokens
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.text = try container.decode(String.self, forKey: .text)
+        self.inputTokens = try container.decodeIfPresent(UInt32.self, forKey: .inputTokens)
+        self.outputTokens = try container.decodeIfPresent(UInt32.self, forKey: .outputTokens)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(text, forKey: .text)
+        try container.encode(inputTokens, forKey: .inputTokens)
+        try container.encode(outputTokens, forKey: .outputTokens)
+    }
+}
+
+/// Detection result for one local AI CLI binary and its auth state.
+public struct LocalCliStatus: Codable, Sendable, Equatable {
+    public let provider: LocalCliProvider
+    public let installed: Bool
+    public let authenticated: Bool
+    public let binaryPath: String?
+    public let authMethod: String?
+    public let subscriptionLabel: String?
+    public let models: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case provider = "provider"
+        case installed = "installed"
+        case authenticated = "authenticated"
+        case binaryPath = "binaryPath"
+        case authMethod = "authMethod"
+        case subscriptionLabel = "subscriptionLabel"
+        case models = "models"
+    }
+
+    public init(provider: LocalCliProvider, installed: Bool, authenticated: Bool, binaryPath: String?, authMethod: String?, subscriptionLabel: String?, models: [String]) {
+        self.provider = provider
+        self.installed = installed
+        self.authenticated = authenticated
+        self.binaryPath = binaryPath
+        self.authMethod = authMethod
+        self.subscriptionLabel = subscriptionLabel
+        self.models = models
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.provider = try container.decode(LocalCliProvider.self, forKey: .provider)
+        self.installed = try container.decode(Bool.self, forKey: .installed)
+        self.authenticated = try container.decode(Bool.self, forKey: .authenticated)
+        self.binaryPath = try container.decodeIfPresent(String.self, forKey: .binaryPath)
+        self.authMethod = try container.decodeIfPresent(String.self, forKey: .authMethod)
+        self.subscriptionLabel = try container.decodeIfPresent(String.self, forKey: .subscriptionLabel)
+        self.models = try container.decode([String].self, forKey: .models)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(provider, forKey: .provider)
+        try container.encode(installed, forKey: .installed)
+        try container.encode(authenticated, forKey: .authenticated)
+        try container.encode(binaryPath, forKey: .binaryPath)
+        try container.encode(authMethod, forKey: .authMethod)
+        try container.encode(subscriptionLabel, forKey: .subscriptionLabel)
+        try container.encode(models, forKey: .models)
+    }
+}
+
+/// Streamed lifecycle event emitted on [`crate::events::EventName::LocalCliEvent`]
+/// (`"local-cli:event"`).
+public enum LocalCliStreamEvent: Sendable, Equatable {
+    case textDelta(LocalCliStreamEventTextdeltaData)
+    case done(LocalCliStreamEventDoneData)
+    case error(LocalCliStreamEventErrorData)
+}
+public struct LocalCliStreamEventTextdeltaData: Codable, Sendable, Equatable {
+    public let requestId: String
+    public let delta: String
+
+    public init(requestId: String, delta: String) {
+        self.requestId = requestId
+        self.delta = delta
+    }
+}
+
+public struct LocalCliStreamEventDoneData: Codable, Sendable, Equatable {
+    public let requestId: String
+    public let text: String
+    public let inputTokens: UInt32?
+    public let outputTokens: UInt32?
+
+    public init(requestId: String, text: String, inputTokens: UInt32?, outputTokens: UInt32?) {
+        self.requestId = requestId
+        self.text = text
+        self.inputTokens = inputTokens
+        self.outputTokens = outputTokens
+    }
+}
+
+public struct LocalCliStreamEventErrorData: Codable, Sendable, Equatable {
+    public let requestId: String
+    public let kind: String
+    public let message: String
+
+    public init(requestId: String, kind: String, message: String) {
+        self.requestId = requestId
+        self.kind = kind
+        self.message = message
+    }
+}
+
+// MARK: - LocalCliStreamEvent Codable Implementation
+extension LocalCliStreamEvent: Codable {
+    private struct CodingKeys: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(_ stringValue: String) { self.stringValue = stringValue }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: CodingKeys("type"))
+        switch tag {
+        case "textDelta":
+            let requestIdValue = try container.decode(String.self, forKey: CodingKeys("requestId"))
+            let deltaValue = try container.decode(String.self, forKey: CodingKeys("delta"))
+            self = .textDelta(LocalCliStreamEventTextdeltaData(requestId: requestIdValue, delta: deltaValue))
+        case "done":
+            let requestIdValue = try container.decode(String.self, forKey: CodingKeys("requestId"))
+            let textValue = try container.decode(String.self, forKey: CodingKeys("text"))
+            let inputTokensValue = try container.decodeIfPresent(UInt32.self, forKey: CodingKeys("inputTokens"))
+            let outputTokensValue = try container.decodeIfPresent(UInt32.self, forKey: CodingKeys("outputTokens"))
+            self = .done(LocalCliStreamEventDoneData(requestId: requestIdValue, text: textValue, inputTokens: inputTokensValue, outputTokens: outputTokensValue))
+        case "error":
+            let requestIdValue = try container.decode(String.self, forKey: CodingKeys("requestId"))
+            let kindValue = try container.decode(String.self, forKey: CodingKeys("kind"))
+            let messageValue = try container.decode(String.self, forKey: CodingKeys("message"))
+            self = .error(LocalCliStreamEventErrorData(requestId: requestIdValue, kind: kindValue, message: messageValue))
+        default:
+            throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown variant \(tag)"))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .textDelta(let data):
+            try container.encode("textDelta", forKey: CodingKeys("type"))
+            try container.encode(data.requestId, forKey: CodingKeys("requestId"))
+            try container.encode(data.delta, forKey: CodingKeys("delta"))
+        case .done(let data):
+            try container.encode("done", forKey: CodingKeys("type"))
+            try container.encode(data.requestId, forKey: CodingKeys("requestId"))
+            try container.encode(data.text, forKey: CodingKeys("text"))
+            try container.encode(data.inputTokens, forKey: CodingKeys("inputTokens"))
+            try container.encode(data.outputTokens, forKey: CodingKeys("outputTokens"))
+        case .error(let data):
+            try container.encode("error", forKey: CodingKeys("type"))
+            try container.encode(data.requestId, forKey: CodingKeys("requestId"))
+            try container.encode(data.kind, forKey: CodingKeys("kind"))
+            try container.encode(data.message, forKey: CodingKeys("message"))
+        }
+    }
+}
+
 
 /// How a local note read (the desktop `note_read_local` command) found the
 /// note on disk.

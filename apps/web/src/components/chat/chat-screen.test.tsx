@@ -5,10 +5,10 @@ import { createRef, useLayoutEffect, type ReactElement, type RefObject } from 'r
 import {
   aiKeySecretName,
   aiProvider,
-  type AiProviderConfig,
   type ChatModelSelection,
   type ChatStreamEvent,
   type CloudGraphContext,
+  type ManualAiProviderConfig,
 } from '@reflect/core'
 import {
   createTestDatabaseService,
@@ -39,7 +39,7 @@ import { noop, sleep } from '@ocavue/utils'
 
 // The settings document and the keychain each test starts from.
 const settingsState = {
-  models: [] as AiProviderConfig[],
+  models: [] as ManualAiProviderConfig[],
   defaultId: null as string | null,
   selection: null as ChatModelSelection | null,
   apiKey: 'sk-test' as string | null,
@@ -70,7 +70,12 @@ beforeEach(() => {
   chatGraphContext = createTestChatGraphContextService(GRAPH_CONTEXT)
 })
 
-const MODEL: AiProviderConfig = { id: 'm1', provider: 'openai', model: 'gpt-5.1', keyHint: '12345' }
+const MODEL: ManualAiProviderConfig = {
+  id: 'm1',
+  provider: 'openai',
+  model: 'gpt-5.1',
+  keyHint: '12345',
+}
 
 function configureModel() {
   settingsState.models = [MODEL]

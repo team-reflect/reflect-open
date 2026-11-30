@@ -1,10 +1,14 @@
 import type { LanguageModel } from '@reflect/modules/ai'
 import type { HttpService } from '../ports/http-service.ts'
+import type { IdService } from '../ports/id-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { anthropicDirectBrowserAccessHeaders } from './anthropic-headers.ts'
 import { APP_REVIEW_STUB_KEY, createDemoModel } from './app-review-demo.ts'
+import { createLocalCliLanguageModel } from './local-cli-language-model.ts'
+import type { LocalCliService } from './local-cli-service.ts'
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from './openai-compatible.ts'
 import { OPENROUTER_BASE_URL, openRouterAttributionHeaders } from './openrouter.ts'
+import { isLocalCliProvider } from './provider-catalog.ts'
 
 /**
  * Loads each provider SDK on first use, so no SDK is in the startup bundle.
@@ -46,6 +50,8 @@ export interface LanguageModelService {
 export interface LanguageModelServiceDeps {
   readonly http: HttpService
   readonly sdk: AiSdkLoader
+  readonly localCli: LocalCliService
+  readonly id: IdService
 }
 
 class LanguageModelServiceImpl implements LanguageModelService {
@@ -58,10 +64,18 @@ class LanguageModelServiceImpl implements LanguageModelService {
   }
 
   async create(config: AiProviderConfig, apiKey: string): Promise<LanguageModel> {
-    const { sdk } = this.#deps
+    const { sdk, localCli, id } = this.#deps
     const fetchFn = this.#fetch
     if (apiKey === APP_REVIEW_STUB_KEY) {
       return createDemoModel()
+    }
+    if (isLocalCliProvider(config.provider)) {
+      return createLocalCliLanguageModel({
+        localCli,
+        provider: config.provider,
+        model: config.model,
+        id,
+      })
     }
     switch (config.provider) {
       case 'openai': {

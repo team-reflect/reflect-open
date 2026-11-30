@@ -19,6 +19,7 @@ mod devtools;
 mod error;
 mod fs;
 mod host;
+mod local_cli;
 mod logging;
 mod menu;
 mod quit;
@@ -268,6 +269,7 @@ pub fn run() {
         .manage(quit::QuitState::default())
         .manage(windows::WindowInit::default())
         .manage(windows::MainWindowReveal::default())
+        .manage(local_cli::LocalCliRegistry::default())
         .invoke_handler({
             let desktop_commands: fn(tauri::ipc::Invoke) -> bool =
                 reflect_types::commands!(desktop_handler);

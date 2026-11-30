@@ -26,6 +26,12 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
+      id: 'local-cli-ai-providers',
+      title: 'Use local AI CLIs on Mac',
+      body: 'Reflect now auto-detects signed-in Claude Code, Codex, and Gemini CLIs on macOS so AI works out of the box with your subscription.',
+      platforms: ['darwin'],
+    },
+    {
       id: 'mobile-semantic-search',
       title: 'Semantic search on iPhone and iPad',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',

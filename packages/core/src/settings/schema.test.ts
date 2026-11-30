@@ -32,6 +32,8 @@ describe('settingsSchema', () => {
       graphColors: {},
       aiProviders: [],
       defaultAiProviderId: null,
+      localCliEnabled: true,
+      localCliModels: {},
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
@@ -63,6 +65,8 @@ describe('settingsSchema', () => {
     expect(DEFAULT_SETTINGS.graphColors).toEqual({})
     expect(DEFAULT_SETTINGS.aiProviders).toEqual([])
     expect(DEFAULT_SETTINGS.defaultAiProviderId).toBeNull()
+    expect(DEFAULT_SETTINGS.localCliEnabled).toBe(true)
+    expect(DEFAULT_SETTINGS.localCliModels).toEqual({})
     expect(DEFAULT_SETTINGS.chatModelSelection).toBeNull()
     expect(DEFAULT_SETTINGS.chatSystemPrompt).toBe('')
     expect(DEFAULT_SETTINGS.aiPrompts).toEqual([])
@@ -271,6 +275,8 @@ describe('settingsSchema', () => {
       graphColors: {},
       aiProviders: [],
       defaultAiProviderId: null,
+      localCliEnabled: true,
+      localCliModels: {},
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
@@ -370,6 +376,16 @@ describe('settingsSchema', () => {
       expect(parsed.aiProviders).toEqual([valid])
     })
 
+    it('drops local CLI provider entries if hand-edited into persisted aiProviders', () => {
+      const parsed = settingsSchema.parse({
+        aiProviders: [
+          valid,
+          { id: 'local-cli:claude-code', provider: 'claude-code', model: 'default', keyHint: '' },
+        ],
+      })
+      expect(parsed.aiProviders).toEqual([valid])
+    })
+
     it('degrades a non-array value to the empty list', () => {
       expect(settingsSchema.parse({ aiProviders: 'nope' }).aiProviders).toEqual([])
       expect(settingsSchema.parse({ aiProviders: { id: 'x' } }).aiProviders).toEqual([])
@@ -416,6 +432,32 @@ describe('settingsSchema', () => {
       expect(settingsSchema.parse({ defaultAiProviderId: 'abc' }).defaultAiProviderId).toBe('abc')
       expect(settingsSchema.parse({ defaultAiProviderId: null }).defaultAiProviderId).toBeNull()
       expect(settingsSchema.parse({ defaultAiProviderId: 42 }).defaultAiProviderId).toBeNull()
+    })
+  })
+
+  describe('localCliEnabled and localCliModels', () => {
+    it('defaults localCliEnabled to true and degrades invalid values', () => {
+      expect(settingsSchema.parse({}).localCliEnabled).toBe(true)
+      expect(settingsSchema.parse({ localCliEnabled: false }).localCliEnabled).toBe(false)
+      expect(settingsSchema.parse({ localCliEnabled: 'no' }).localCliEnabled).toBe(true)
+    })
+
+    it('parses localCliModels resiliently per entry', () => {
+      expect(
+        settingsSchema.parse({
+          localCliModels: {
+            'claude-code': ' sonnet ',
+            codex: 'gpt-5.4',
+            blank: '   ',
+            bad: 123,
+          },
+        }).localCliModels,
+      ).toEqual({
+        'claude-code': 'sonnet',
+        codex: 'gpt-5.4',
+      })
+      expect(settingsSchema.parse({ localCliModels: 'nope' }).localCliModels).toEqual({})
+      expect(settingsSchema.parse({ localCliModels: ['sonnet'] }).localCliModels).toEqual({})
     })
   })
 

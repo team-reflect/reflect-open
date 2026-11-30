@@ -43,6 +43,12 @@ export function audioMemoEnrichmentConfig(config: AiProviderConfig): AiProviderC
       return null
     case 'openai-compatible':
       return config
+    case 'claude-code':
+      return { ...config, model: 'haiku' }
+    case 'codex':
+      return config
+    case 'gemini-cli':
+      return { ...config, model: 'flash' }
   }
 }
 

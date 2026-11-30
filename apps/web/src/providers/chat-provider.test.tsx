@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRef, useLayoutEffect, type ReactElement, type RefObject } from 'react'
 import {
   aiKeySecretName,
-  type AiProviderConfig,
   type ChatSessionState,
   type ChatTurn,
+  type ManualAiProviderConfig,
   type Settings,
 } from '@reflect/core'
 import {
@@ -36,7 +36,12 @@ import { noop } from '@ocavue/utils'
  * `create-graph-services.test.ts`.
  */
 
-const MODEL: AiProviderConfig = { id: 'm1', provider: 'openai', model: 'gpt-5.4', keyHint: '12345' }
+const MODEL: ManualAiProviderConfig = {
+  id: 'm1',
+  provider: 'openai',
+  model: 'gpt-5.4',
+  keyHint: '12345',
+}
 
 const GRAPH: TestOpenGraph = { root: '/g', name: 'test-graph', generation: 1, indexGeneration: 7 }
 

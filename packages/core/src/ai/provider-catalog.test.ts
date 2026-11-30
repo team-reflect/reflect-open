@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PROVIDERS, DEFAULT_CONTEXT_WINDOW, modelContextWindow } from './provider-catalog.ts'
+import {
+  AI_PROVIDERS,
+  DEFAULT_CONTEXT_WINDOW,
+  LOCAL_CLI_DEFAULT_MODEL,
+  LOCAL_CLI_PROVIDER_IDS,
+  MANUAL_AI_PROVIDERS,
+  isLocalCliProvider,
+  isLocalCliProviderConfig,
+  localCliConfigId,
+  localCliProviderFromConfigId,
+  modelContextWindow,
+} from './provider-catalog.ts'
 
 describe('AI_PROVIDERS', () => {
   it('orders each provider’s models from most to least capable', () => {
@@ -70,7 +81,60 @@ describe('AI_PROVIDERS', () => {
         id: 'openai-compatible',
         models: ['local-model'],
       },
+      {
+        id: 'claude-code',
+        models: ['default', 'sonnet', 'opus', 'haiku'],
+      },
+      {
+        id: 'codex',
+        models: ['default'],
+      },
+      {
+        id: 'gemini-cli',
+        models: ['default', 'pro', 'flash'],
+      },
     ])
+  })
+
+  it('keeps MANUAL_AI_PROVIDERS restricted to the 5 manually added BYOK providers', () => {
+    expect(MANUAL_AI_PROVIDERS.map((provider) => provider.id)).toEqual([
+      'openai',
+      'anthropic',
+      'google',
+      'openrouter',
+      'openai-compatible',
+    ])
+  })
+})
+
+describe('local CLI catalog helpers', () => {
+  it('maps synthetic config ids and narrows local CLI types', () => {
+    expect(LOCAL_CLI_DEFAULT_MODEL).toBe('default')
+    for (const providerId of LOCAL_CLI_PROVIDER_IDS) {
+      const configId = localCliConfigId(providerId)
+      expect(configId).toBe(`local-cli:${providerId}`)
+      expect(localCliProviderFromConfigId(configId)).toBe(providerId)
+      expect(isLocalCliProvider(providerId)).toBe(true)
+      expect(
+        isLocalCliProviderConfig({
+          id: configId,
+          provider: providerId,
+          model: 'default',
+          keyHint: '',
+        }),
+      ).toBe(true)
+    }
+    expect(localCliProviderFromConfigId('local-cli:unknown')).toBeNull()
+    expect(localCliProviderFromConfigId('manual-uuid')).toBeNull()
+    expect(isLocalCliProvider('openai')).toBe(false)
+    expect(
+      isLocalCliProviderConfig({
+        id: 'manual',
+        provider: 'anthropic',
+        model: 'claude-opus-5',
+        keyHint: '12345',
+      }),
+    ).toBe(false)
   })
 })
 
