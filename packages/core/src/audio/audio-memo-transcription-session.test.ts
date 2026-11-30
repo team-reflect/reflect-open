@@ -196,6 +196,20 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     expect(notifications).toHaveBeenCalledTimes(2)
   })
 
+  it('leaves the transcribing flag off when the only pending memo is not downloaded', async () => {
+    const { kit, subject, passes } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.noteFile.evict(MEMO.audioPath)
+    const notifications = vi.fn()
+    subject.subscribe(notifications)
+    subject.start()
+    await flush()
+
+    expect(passes()).toBe(1)
+    expect(subject.get()).toBe(false)
+    expect(notifications).not.toHaveBeenCalled()
+  })
+
   it('stops notifying a subscriber once it unsubscribes', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)

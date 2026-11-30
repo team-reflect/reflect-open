@@ -68,9 +68,9 @@ export interface ReconcileAudioMemosInput {
    */
   isStale?: () => boolean
   /**
-   * Observes how many memos need transcription, before work starts.
+   * Runs before the pass reads a recording or writes a note.
    */
-  onPending?: (count: number) => void
+  onWork?: () => void
 }
 
 export interface ReconcileAudioMemosOutcome {
@@ -115,7 +115,7 @@ export interface AudioMemoTranscriptionServiceDeps {
  * descriptions): the single-flight loop, focus/online retries, and teardown live
  * there; this adds the transcription pass, the config gate (no IO without a
  * transcription-capable model), and the `transcribing` flag the mic spinner
- * reads: true while a pass has memos to transcribe.
+ * reads: true while a pass reads a recording or writes a note.
  */
 export interface AudioMemoTranscriptionSession extends Store<boolean> {
   /**
@@ -246,6 +246,7 @@ interface TranscribeSessionPartsInput {
    * Abort gate, consulted before and after every slow await.
    */
   isStale: () => boolean
+  onWork: (() => void) | undefined
 }
 
 type TranscribeSessionPartsOutcome =
@@ -370,8 +371,8 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
       formatTranscript: current.transcriptionFormat,
       transcriptionPrompt: current.transcriptionPrompt,
       isStale,
-      onPending: (count) => {
-        this.#transcribing.set(count > 0)
+      onWork: () => {
+        this.#transcribing.set(true)
       },
     })
     this.#surfaceStop(outcome.stopped)
@@ -405,7 +406,6 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         stopped: { reason: toAppError(cause).kind, message: errorMessage(cause) },
       }
     }
-    input.onPending?.(sessions.length)
     if (sessions.length === 0) {
       return { pending: 0, transcribed: 0, rejected: 0, stopped: null }
     }
@@ -482,6 +482,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           if (!isSessionReady(session, nowMs)) {
             continue
           }
+          input.onWork?.()
           memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
           if (stale()) return stalled()
           const note = transcriptionNote(
@@ -502,6 +503,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           prompt: input.transcriptionPrompt,
           generation: input.generation,
           isStale: stale,
+          onWork: input.onWork,
         })
         if (parts.status === 'stale') {
           return stalled()
@@ -515,6 +517,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           // finished segments are cached; assembly waits for a later pass.
           continue
         }
+        input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
         const anyRejected = parts.results.some((result) => 'rejected' in result)
@@ -759,6 +762,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         results.push({ text: '' })
         continue
       }
+      input.onWork?.()
       const bytes = await assetStore.readBytes(part.path, input.generation)
       if (input.isStale()) {
         return { status: 'stale' }
