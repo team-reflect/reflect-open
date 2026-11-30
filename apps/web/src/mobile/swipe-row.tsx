@@ -97,7 +97,7 @@ export function SwipeRow({
     if (armed === scroller.hasAttribute('data-armed')) {
       return
     }
-    scroller.toggleAttribute('data-armed', armed)
+    setArmed(scroller, actions, armed)
     if (armed) {
       onFullSwipeArm?.()
     }
@@ -114,7 +114,7 @@ export function SwipeRow({
       setLifts((count) => count + 1)
       return
     }
-    scroller.removeAttribute('data-armed')
+    setArmed(scroller, actions, false)
     const open = scroller.scrollLeft >= actions.offsetWidth / 2
     if (open && !revealed) {
       onReveal()
@@ -144,7 +144,7 @@ export function SwipeRow({
     scroller.addEventListener(
       'touchcancel',
       () => {
-        scroller.removeAttribute('data-armed')
+        setArmed(scroller, actions, false)
       },
       { passive: true, signal: controller.signal },
     )
@@ -278,4 +278,19 @@ export function SwipeRow({
  */
 function getFullSwipeLeft(scroller: HTMLElement, actions: HTMLElement): number {
   return (actions.offsetWidth + scroller.scrollWidth - scroller.clientWidth) / 2
+}
+
+/**
+ * Arms or disarms the full swipe. The label of the last action jumps between
+ * the center and the leading edge of its pill, so the row gets the distance of
+ * that jump for the transition in `swipe-row.css`.
+ */
+function setArmed(scroller: HTMLElement, actions: HTMLElement, armed: boolean): void {
+  if (armed === scroller.hasAttribute('data-armed')) {
+    return
+  }
+  const centerOffset = Math.max(0, scroller.scrollLeft - actions.offsetWidth) / 2
+  scroller.style.setProperty('--swipe-row-label-from', `${armed ? centerOffset : -centerOffset}px`)
+  scroller.dataset.labelFlip = armed ? 'arm' : 'disarm'
+  scroller.toggleAttribute('data-armed', armed)
 }
