@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0-beta.10](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.9...v0.21.0-beta.10) (2026-11-30)
+
+
+### Bug Fixes
+
+* **mobile:** keep the Daily scroll position across navigation ([#2422](https://github.com/team-reflect/reflect-open/issues/2422)) ([c3b5b12](https://github.com/team-reflect/reflect-open/commit/c3b5b123b32a9a0e597b1b065343686ae84fdd8e))
+
 ## [0.21.0-beta.9](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.8...v0.21.0-beta.9) (2026-11-29)
 
 
