@@ -37,6 +37,123 @@
 .swipe-row[data-active] .swipe-action {
   animation: swipe-action-grow linear both;
   animation-timeline: scroll(nearest inline);
-  animation-range: calc((sibling-count() - sibling-index()) / sibling-count() * 100%)
-    calc((sibling-count() - sibling-index() + 1) / sibling-count() * 100%);
+  animation-range: calc(
+      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open-share, 100%)
+    )
+    calc(
+      (sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open-share, 100%)
+    );
+}
+
+/* Full swipe. The scroll range goes on past the open position by the width of
+   the actions, so the open position is at half of the range. */
+.swipe-row[data-full-swipe] {
+  --swipe-row-open-share: 50%;
+}
+
+.swipe-row[data-full-swipe] .swipe-row-actions::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100%;
+  height: 1px;
+}
+
+/* Only an armed row snaps to the end of the range. */
+.swipe-row[data-armed] .swipe-row-actions::after {
+  scroll-snap-align: end;
+}
+
+/* Past the open position the actions move with the surface. A slice grows
+   from the last pill by the distance moved, and a cap moves back by the same
+   distance, so the last pill looks stretched to its resting end. The box clips
+   them: a transformed slice would widen the scroll range. */
+.swipe-row-stretch {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Starts at the center of the last pill's trailing cap, as wide as the actions. */
+.swipe-row-stretch-slice {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--spacing) * 6.5);
+  width: 50%;
+  height: calc(var(--spacing) * 9);
+  margin-top: calc(var(--spacing) * -4.5);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+/* As wide as the actions, so `translate: 100%` is the range past the open position. */
+.swipe-row-stretch-cap {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--spacing) * 11);
+  width: 50%;
+  height: calc(var(--spacing) * 9);
+  margin-top: calc(var(--spacing) * -4.5);
+  opacity: 0;
+}
+
+.swipe-row-stretch-cap > * {
+  display: block;
+  width: calc(var(--spacing) * 9);
+  height: 100%;
+  border-radius: calc(infinity * 1px);
+}
+
+/* Both animations cover the whole scroll range and hold their first value up
+   to the open position: an animation that starts later waits for the main
+   thread when the scroll position enters its range. */
+@keyframes swipe-stretch-slice {
+  0%,
+  50% {
+    scale: 0 1;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+
+@keyframes swipe-stretch-cap {
+  0%,
+  49.99% {
+    opacity: 0;
+    translate: 0;
+  }
+  50% {
+    opacity: 1;
+    translate: 0;
+  }
+  100% {
+    opacity: 1;
+    translate: 100%;
+  }
+}
+
+.swipe-row[data-active] .swipe-row-stretch-slice {
+  animation: swipe-stretch-slice linear both;
+  animation-timeline: scroll(nearest inline);
+}
+
+.swipe-row[data-active] .swipe-row-stretch-cap {
+  animation: swipe-stretch-cap linear both;
+  animation-timeline: scroll(nearest inline);
+}
+
+/* An armed row shows only the stretched action. */
+.swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
+  transition: opacity 150ms;
+}
+
+.swipe-row[data-armed] .swipe-action:not(:last-child) > * {
+  opacity: 0;
 }

@@ -69,6 +69,11 @@ export function MobileTaskRow({
   const { revealed, reveal, close, beginInteraction } = useRevealedRow(revealedRow, key)
   const label = task.text || 'Empty task'
   const edit = (): void => onEdit(task)
+  const remove = (): void => {
+    hapticImpactLight(haptics)
+    close()
+    onDelete(task)
+  }
 
   return (
     <div
@@ -82,6 +87,9 @@ export function MobileTaskRow({
         onClose={close}
         onBeginInteraction={beginInteraction}
         surfaceClassName="bg-surface-canvas"
+        onFullSwipe={remove}
+        onFullSwipeArm={() => hapticImpactLight(haptics)}
+        fullSwipeClassName="bg-destructive"
         actions={
           <>
             <SwipeActionButton
@@ -100,11 +108,7 @@ export function MobileTaskRow({
               label="Delete"
               ariaLabel={`Delete: ${label}`}
               className="bg-destructive"
-              onClick={() => {
-                hapticImpactLight(haptics)
-                close()
-                onDelete(task)
-              }}
+              onClick={remove}
             />
           </>
         }
