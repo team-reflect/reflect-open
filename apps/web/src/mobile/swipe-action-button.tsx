@@ -39,11 +39,9 @@ export function SwipeActionButton({
           className,
         )}
       >
-        <span className="swipe-action-label-flip flex">
-          <span className="swipe-action-label flex items-center gap-1">
-            {icon}
-            <span aria-hidden>{label}</span>
-          </span>
+        <span className="swipe-action-label flex items-center gap-1">
+          {icon}
+          <span aria-hidden>{label}</span>
         </span>
       </span>
     </button>

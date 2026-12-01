@@ -149,10 +149,8 @@
   animation-timeline: scroll(nearest inline);
 }
 
-/* Past the open position the other actions fade, and the label of the last
-   action stays in the center of its stretched pill: the pill's center moves at
-   half the scroll speed. The range is a length around the open position, so
-   the slope needs no width. */
+/* Past the open position the other actions fade. The range is a length around
+   the open position, so the slope needs no width. */
 @keyframes swipe-action-dim {
   0%,
   50% {
@@ -164,26 +162,29 @@
   }
 }
 
+/* The label of the last action sits at `center * (1 - lead)` from the leading
+   edge of its pill. The scroll position sets `center`: the center of the
+   stretched pill moves at half the scroll speed. An armed row moves `lead` to
+   1, so the label goes to the leading edge. */
+@property --swipe-label-center {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --swipe-label-lead {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @keyframes swipe-label-center {
   0%,
   50% {
-    translate: 0;
+    --swipe-label-center: 0px;
   }
   100% {
-    translate: 200px;
-  }
-}
-
-/* The same keyframes under two names, so that each change restarts them. */
-@keyframes swipe-label-arm {
-  from {
-    translate: var(--swipe-row-label-from);
-  }
-}
-
-@keyframes swipe-label-disarm {
-  from {
-    translate: var(--swipe-row-label-from);
+    --swipe-label-center: 200px;
   }
 }
 
@@ -194,23 +195,14 @@
   }
 
   .swipe-row[data-full-swipe][data-active] .swipe-action:last-child .swipe-action-label {
+    translate: calc(var(--swipe-label-center) * (1 - var(--swipe-label-lead)));
+    transition: --swipe-label-lead 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
     animation: swipe-label-center linear both;
     animation-timeline: scroll(nearest inline);
     animation-range: calc(50% - 400px) calc(50% + 400px);
   }
 
-  /* The label of an armed row rests at the leading edge of its pill. The
-     animation keeps running under the override: an animation that restarts
-     on disarm leaves the label without its offset for a frame. */
   .swipe-row[data-full-swipe][data-armed] .swipe-action:last-child .swipe-action-label {
-    translate: none !important;
-  }
-
-  .swipe-row[data-label-flip='arm'] .swipe-action:last-child .swipe-action-label-flip {
-    animation: swipe-label-arm 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .swipe-row[data-label-flip='disarm'] .swipe-action:last-child .swipe-action-label-flip {
-    animation: swipe-label-disarm 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --swipe-label-lead: 1;
   }
 }
