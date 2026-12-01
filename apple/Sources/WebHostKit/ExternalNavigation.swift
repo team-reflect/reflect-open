@@ -1,10 +1,12 @@
 public import Foundation
+import ObjectiveC
 public import WebKit
 
 /// Keeps the web view on the web app: a main-frame navigation to any other
 /// page opens with the system handler. A `target=_blank` link does the same,
 /// or loads in this web view when it stays in the web app. When the system
-/// ends the web content process, the page loads again.
+/// ends the web content process, the page loads again. As the web view's UI
+/// delegate, it also lets the page take the keyboard focus.
 @MainActor
 public final class ExternalNavigation: NSObject, WKNavigationDelegate, WKUIDelegate {
   private let startURL: URL
@@ -21,6 +23,7 @@ public final class ExternalNavigation: NSObject, WKNavigationDelegate, WKUIDeleg
     self.startURL = startURL
     self.openURL = openURL
     self.warn = warn
+    _ = Self.addCanBecomeFocused
   }
 
   /// Whether a main-frame navigation to `url` leaves the web app. The app's
@@ -64,4 +67,19 @@ public final class ExternalNavigation: NSObject, WKNavigationDelegate, WKUIDeleg
     warn("the web content process ended (\(terminations) in this launch)")
     webView.reload()
   }
+
+  /// Lets the page take the keyboard focus, so hardware-keyboard arrows, Tab,
+  /// Return and Delete reach the editor instead of a sidebar row. WebKit's
+  /// content view is focusable only when its UI delegate answers
+  /// `_webViewCanBecomeFocused:` of `WKUIDelegatePrivate` (iOS 15+):
+  /// https://github.com/WebKit/WebKit/blob/e148dd221054294ec8fd9def7e32cf739eb0e03e/Source/WebKit/UIProcess/ios/WKContentView.mm#L857-L864
+  ///
+  /// Like the private API in `KeyboardKit`, the method is added at runtime,
+  /// so the private selector is not in the binary's method list.
+  private static let addCanBecomeFocused: Void = {
+    let selector = NSSelectorFromString("_webViewCanBecomeFocused:")
+    let canBecomeFocused: @convention(block) (AnyObject, WKWebView) -> Bool = { _, _ in true }
+    class_addMethod(
+      ExternalNavigation.self, selector, imp_implementationWithBlock(canBecomeFocused), "B@:@")
+  }()
 }

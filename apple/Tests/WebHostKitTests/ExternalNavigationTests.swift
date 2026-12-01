@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 
 @testable import WebHostKit
@@ -24,5 +25,18 @@ final class ExternalNavigationTests: XCTestCase {
     XCTAssertTrue(isExternal("mailto:a@example.com"))
     XCTAssertTrue(isExternal("http://localhost:3000/", start: "http://localhost:1420"))
     XCTAssertTrue(isExternal("https://localhost:1420/", start: "http://localhost:1420"))
+  }
+
+  /// WebKit's content view takes the keyboard focus only when its UI delegate
+  /// answers `_webViewCanBecomeFocused:` with `true`.
+  func testLetsThePageTakeTheKeyboardFocus() throws {
+    let start = try XCTUnwrap(URL(string: AppSchemeHandler.indexURL))
+    let navigation = ExternalNavigation(startURL: start, openURL: { _ in }, warn: { _ in })
+    let selector = NSSelectorFromString("_webViewCanBecomeFocused:")
+    let method = try XCTUnwrap(class_getInstanceMethod(ExternalNavigation.self, selector))
+    typealias CanBecomeFocused = @convention(c) (AnyObject, Selector, WKWebView) -> Bool
+    let canBecomeFocused = unsafeBitCast(
+      method_getImplementation(method), to: CanBecomeFocused.self)
+    XCTAssertTrue(canBecomeFocused(navigation, selector, WKWebView()))
   }
 }
