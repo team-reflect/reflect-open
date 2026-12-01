@@ -708,8 +708,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
     return caches
       .filter((cache) => cache !== null)
       .filter(
-        (cache) =>
-          cache.text === undefined && (cache.rejected !== undefined || (cache.failures ?? 0) > 0),
+        (cache) => { return cache.text === undefined && (cache.rejected !== undefined || (cache.failures ?? 0) > 0) },
       )
   }
 
