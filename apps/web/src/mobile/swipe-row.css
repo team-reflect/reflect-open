@@ -49,6 +49,12 @@
 .swipe-row[data-full-swipe] {
   container-type: inline-size;
   --swipe-row-past-open: calc(2 * var(--swipe-row-open) - 100%) 100%;
+  /* How far a label of the last action moves in. A share of the range past the
+     open position keeps the label inside the pill of a row with little room. */
+  --swipe-row-label-shift: min(
+    calc(var(--spacing) * 10),
+    calc((100cqw - var(--swipe-row-open)) / 5)
+  );
 }
 
 .swipe-row[data-full-swipe] .swipe-row-actions::after {
@@ -183,15 +189,12 @@
 
 /* The last action has two labels that act as one label, which moves between
    the center of the pill and its leading edge when the row arms or disarms.
-   The label that leaves keeps its speed while it fades out, and the label that
-   arrives slows to a stop. The centered label moves inside its box: the box
-   follows the scroll. */
+   One label disappears, and the other moves in from that side and slows to a
+   stop. The centered label moves inside its box: the box follows the scroll. */
 .swipe-action-armed-label,
 .swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) > * {
   opacity: 0;
-  transition:
-    opacity var(--duration-fast) linear,
-    translate var(--duration-fast) linear;
+  transition: none;
 }
 
 .swipe-action-label:has(+ .swipe-action-armed-label) > *,
@@ -199,14 +202,14 @@
   opacity: 1;
   translate: 0;
   transition:
-    opacity var(--duration-slow) var(--ease-sheet) calc(var(--duration-fast) / 2),
-    translate var(--duration-slow) var(--ease-sheet) calc(var(--duration-fast) / 2);
+    opacity var(--duration-slow) var(--ease-sheet),
+    translate var(--duration-slow) var(--ease-sheet);
 }
 
 .swipe-action-armed-label {
-  translate: calc(var(--spacing) * 10);
+  translate: var(--swipe-row-label-shift);
 }
 
 .swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) > * {
-  translate: calc(var(--spacing) * -10);
+  translate: calc(var(--swipe-row-label-shift) * -1);
 }
