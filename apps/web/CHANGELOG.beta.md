@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0-beta.13](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.12...v0.21.0-beta.13) (2026-12-01)
+
+
+### Features
+
+* **mobile:** add full swipe to task rows ([#2430](https://github.com/team-reflect/reflect-open/issues/2430)) ([a28cfa2](https://github.com/team-reflect/reflect-open/commit/a28cfa2f0ff56e0b9f5adc45eebe94c9451393de))
+
 ## [0.21.0-beta.12](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.11...v0.21.0-beta.12) (2026-12-01)
 
 
