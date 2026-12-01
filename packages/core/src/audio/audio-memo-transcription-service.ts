@@ -7,7 +7,6 @@ import {
   stitchSessionTranscript,
   type AudioMemoIdentity,
   type AudioMemoPart,
-  type AudioMemoPartCache,
   type AudioMemoPartResult,
   type AudioMemoSession,
 } from './audio-memo-session.ts'
@@ -543,8 +542,8 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
-        const anyRejected = parts.results.some((result) => 'rejected' in result)
-        const allRejected = parts.results.every((result) => 'rejected' in result)
+        const anyRejected = parts.results.some((result) => result.text === undefined)
+        const allRejected = parts.results.every((result) => result.text === undefined)
         const stitched = stitchSessionTranscript(parts.results)
         let title = memo.title
         let body = stitched
@@ -720,7 +719,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   async #readPartTranscript(
     part: AudioMemoPart,
     generation: number,
-  ): Promise<AudioMemoPartCache | null> {
+  ): Promise<AudioMemoPartResult | null> {
     const { assetStore } = this.#deps
     let raw: string
     try {
@@ -736,7 +735,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
 
   async #writePartTranscript(
     part: AudioMemoPart,
-    result: AudioMemoPartCache,
+    result: AudioMemoPartResult,
     generation: number,
   ): Promise<void> {
     const { assetStore } = this.#deps
@@ -766,14 +765,14 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         return { status: 'stale' }
       }
       const cached = await this.#readPartTranscript(part, input.generation)
-      if (cached !== null && cached.failures === undefined) {
+      if (cached?.text !== undefined || cached?.rejected !== undefined) {
         results.push(cached)
         continue
       }
-      if (cached !== null && clock.now() < cached.failedAt + RETRY_WAIT_MS) {
+      const previousFailures = cached?.failures ?? 0
+      if (previousFailures > 0 && clock.now() < (cached?.failedAt ?? 0) + RETRY_WAIT_MS) {
         return { status: 'waiting' }
       }
-      const previousFailures = cached?.failures ?? 0
       if (part.placeholder) {
         return { status: 'partial' }
       }

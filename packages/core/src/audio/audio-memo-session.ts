@@ -131,16 +131,6 @@ export function isSessionReady(session: AudioMemoSession, nowMs: number): boolea
   )
 }
 
-/** A segment's terminal transcription result, as cached and as stitched. */ // TODO: remove AudioMemoPartResult and AudioMemoPartCache
-export type AudioMemoPartResult =
-  | { text: string; failures?: undefined }
-  | { rejected: string; failures?: undefined }
-
-/**
- * What the cache holds for a segment: its result, or its failed attempts so far.
- */
-export type AudioMemoPartCache = AudioMemoPartResult | { failures: number; failedAt: number }
-
 /**
  * Per-part transcript cache, inside the graph but under `.reflect/` so the
  * watcher, indexer, and sync never see it. Derived data: deleting it costs a
@@ -151,35 +141,38 @@ export function partTranscriptName(part: AudioMemoPart): string {
   return `${part.path.slice(part.path.lastIndexOf('/') + 1)}.json`
 }
 
-// TODO: delete partResultSchema
-const partResultSchema = z.union([
-  z.object({ text: z.string() }),
-  z.object({ rejected: z.string() }),
-  z.object({ failures: z.number(), failedAt: z.number() }),
-])
-
-// TODO: rename partResultSchema_v2 to partResultSchema
-const audioMemoPartResultSchema = z.object({
-  // TODO: comment about what text is
+const partResultSchema = z.object({
+  /**
+   * The segment's transcript.
+   */
   text: z.string().optional(),
-  // TODO: comment about what rejected is
+  /**
+   * Why the segment failed for good.
+   */
   rejected: z.string().optional(),
-  // TODO: comment about what failures is
+  /**
+   * How many transcription attempts failed so far.
+   */
   failures: z.number().optional(),
-  // TODO: comment about what failedAt is
+  /**
+   * When the last attempt failed, in epoch milliseconds.
+   */
   failedAt: z.number().optional(),
 })
 
-// TODO: export this
-type AudioMemoPartResult_v2 = z.infer<typeof audioMemoPartResultSchema>
+/**
+ * A segment's cache entry. Every field is optional: `text` wins over `rejected`, and an
+ * entry with neither is a segment still to transcribe.
+ */
+export type AudioMemoPartResult = z.infer<typeof partResultSchema>
 
-/** Parse a cache entry, or `null` for anything unrecognizable. */
-export function decodePartResult(raw: string): AudioMemoPartCache | null {
+/** Parse a cache entry, or `null` for anything that is not an object of these fields. */
+export function decodePartResult(raw: string): AudioMemoPartResult | null {
   const parsed = partResultSchema.safeParse(safeParseJson(raw))
   return parsed.success ? parsed.data : null
 }
 
-export function encodePartResult(result: AudioMemoPartCache): string {
+export function encodePartResult(result: AudioMemoPartResult): string {
   return JSON.stringify(result)
 }
 
@@ -192,13 +185,11 @@ export function encodePartResult(result: AudioMemoPartCache): string {
 export function stitchSessionTranscript(results: AudioMemoPartResult[]): string {
   if (results.length === 1) {
     const only = results[0]!
-    return 'rejected' in only ? `Transcription failed: ${only.rejected}` : only.text
+    return only.text ?? `Transcription failed: ${only.rejected}`
   }
   return results
     .map((result, index) => {
-      return 'rejected' in result
-        ? `Part ${index + 1} transcription failed: ${result.rejected}`
-        : result.text
+      return result.text ?? `Part ${index + 1} transcription failed: ${result.rejected}`
     })
     .filter((section) => section !== '')
     .join('\n\n')
