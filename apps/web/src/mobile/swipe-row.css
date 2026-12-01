@@ -172,41 +172,41 @@
   }
 }
 
-/* An armed row dims the other actions and swaps the centered label of the last
-   action for a second label at the leading edge of the pill. The centered label
-   moves out toward the leading edge, then the other moves in from the trailing
-   side. The centered label moves inside its box: the box follows the scroll. */
+/* An armed row dims the other actions. */
 .swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
-  transition: opacity 150ms ease-out;
+  transition: opacity var(--duration-base) ease-out;
 }
 
 .swipe-row[data-armed] .swipe-action:not(:last-child) > * {
   opacity: 0.4;
 }
 
-.swipe-action-label:has(+ .swipe-action-armed-label) > *,
-.swipe-action-armed-label {
-  transition:
-    opacity 200ms ease-out,
-    translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.swipe-action-armed-label {
-  opacity: 0;
-  translate: calc(var(--spacing) * 8);
-}
-
+/* The last action has two labels that act as one label, which moves between
+   the center of the pill and its leading edge when the row arms or disarms.
+   The label that leaves keeps its speed while it fades out, and the label that
+   arrives slows to a stop. The centered label moves inside its box: the box
+   follows the scroll. */
+.swipe-action-armed-label,
 .swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) > * {
   opacity: 0;
-  translate: calc(var(--spacing) * -8);
+  transition:
+    opacity var(--duration-fast) linear,
+    translate var(--duration-fast) linear;
 }
 
+.swipe-action-label:has(+ .swipe-action-armed-label) > *,
 .swipe-row[data-armed] .swipe-action-armed-label {
   opacity: 1;
   translate: 0;
+  transition:
+    opacity var(--duration-slow) var(--ease-sheet) calc(var(--duration-fast) / 2),
+    translate var(--duration-slow) var(--ease-sheet) calc(var(--duration-fast) / 2);
 }
 
-.swipe-row:not([data-armed]) .swipe-action-label:has(+ .swipe-action-armed-label) > *,
-.swipe-row[data-armed] .swipe-action-armed-label {
-  transition-delay: 50ms;
+.swipe-action-armed-label {
+  translate: calc(var(--spacing) * 10);
+}
+
+.swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) > * {
+  translate: calc(var(--spacing) * -10);
 }
