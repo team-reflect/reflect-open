@@ -4,7 +4,8 @@ public import WebKit
 /// Keeps the web view on the web app: a main-frame navigation to any other
 /// page opens with the system handler. A `target=_blank` link does the same,
 /// or loads in this web view when it stays in the web app. When the system
-/// ends the web content process, the page loads again.
+/// ends the web content process, the page loads again. As the web view's UI
+/// delegate, it also lets the page take the keyboard focus.
 @MainActor
 public final class ExternalNavigation: NSObject, WKNavigationDelegate, WKUIDelegate {
   private let startURL: URL
@@ -63,5 +64,21 @@ public final class ExternalNavigation: NSObject, WKNavigationDelegate, WKUIDeleg
     terminations += 1
     warn("the web content process ended (\(terminations) in this launch)")
     webView.reload()
+  }
+
+  /// Lets the page take the keyboard focus. WebKit makes its content view
+  /// focusable only for a UI delegate that answers this selector of
+  /// `WKUIDelegatePrivate` (iOS 15+), as Safari's does.
+  ///
+  /// With a hardware keyboard, UIKit sends each key press to its focused
+  /// item, not to the first responder, and WebKit edits with the presses it
+  /// receives. A page that cannot take the focus leaves it on a native view,
+  /// on the iPad a sidebar row: the editor then gets the typed text but
+  /// never an arrow, Tab, Return or Delete, and an arrow moves the sidebar's
+  /// selection instead. With a focusable page, the focus follows the web
+  /// view whenever it becomes the first responder.
+  @objc(_webViewCanBecomeFocused:)
+  public func webViewCanBecomeFocused(_ webView: WKWebView) -> Bool {
+    true
   }
 }

@@ -25,4 +25,12 @@ final class ExternalNavigationTests: XCTestCase {
     XCTAssertTrue(isExternal("http://localhost:3000/", start: "http://localhost:1420"))
     XCTAssertTrue(isExternal("https://localhost:1420/", start: "http://localhost:1420"))
   }
+
+  /// WebKit asks `respondsToSelector:` before it lets its content view take
+  /// the keyboard focus, so the selector's name is the contract.
+  func testLetsThePageTakeTheKeyboardFocus() throws {
+    let start = try XCTUnwrap(URL(string: AppSchemeHandler.indexURL))
+    let navigation = ExternalNavigation(startURL: start, openURL: { _ in }, warn: { _ in })
+    XCTAssertTrue(navigation.responds(to: NSSelectorFromString("_webViewCanBecomeFocused:")))
+  }
 }
