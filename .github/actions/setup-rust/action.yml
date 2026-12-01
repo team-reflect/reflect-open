@@ -62,6 +62,19 @@ runs:
       shell: bash
       run: echo "MBX_SHARE_OUT_DIR=0" >> "$GITHUB_ENV"
 
+    # actions/cache stores the mbx bundle, which is outside the workspace,
+    # relative to the workspace. A bundle saved with the workspace on C:
+    # restores to the wrong drive when the workspace is on D:, so the key
+    # holds the workspace drive on Windows.
+    # https://github.com/actions/toolkit/blob/0c3a9c332b678ff1e776f93d728a4ad279803abe/packages/cache/src/internal/cacheUtils.ts#L56-L58
+    - name: Find the workspace drive
+      id: workspace
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "drive-segment=${GITHUB_WORKSPACE:0:1}/" >> "$GITHUB_OUTPUT"
+        fi
+
     # Uses the mbx that mise installed. A push to master or a workflow_dispatch
     # saves the cache. https://mr-boxington.jdx.dev/github-action
     - name: Set up mbx
@@ -71,7 +84,7 @@ runs:
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: objects
         cache-key: |
-          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
+          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ inputs.cache-scope }}/
+          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
         save-on-workflow-dispatch: true
