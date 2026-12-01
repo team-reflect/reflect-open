@@ -1,7 +1,7 @@
 import { act } from '@/test-utils/act.ts'
 import { page, userEvent } from 'vitest/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GitSyncState, Settings } from '@reflect/core'
+import type { FailedAudioMemo, GitSyncState, Settings } from '@reflect/core'
 import {
   createTestDatabaseService,
   createTestAppStoreService,
@@ -82,6 +82,10 @@ interface MountOptions {
    */
   expensive?: boolean
   dialog?: TestDialogService
+  /**
+   * The audio memos that failed to transcribe; none by default.
+   */
+  failedMemos?: FailedAudioMemo[]
 }
 
 /**
@@ -120,6 +124,8 @@ async function mount(options?: MountOptions) {
   ])
   // Spied before the render: the provider hands this function to the screen.
   const updateSettings = vi.spyOn(core.settings, 'update')
+  vi.spyOn(core.audioMemo, 'listFailedTranscriptions').mockResolvedValue(options?.failedMemos ?? [])
+  const retryTranscription = vi.spyOn(core.audioMemo, 'retryTranscription').mockResolvedValue()
   const view = await renderInApp(<MobileSettings />, {
     core,
     graph: { root: '/g', name: 'Field Notes', generation: 1 },
@@ -128,7 +134,13 @@ async function mount(options?: MountOptions) {
     settings: options?.settings,
     ...(options?.dialog === undefined ? {} : { appServices: { dialog: options.dialog } }),
   })
-  return Object.assign(view, { gitSync, gitHostConnector, updateSettings, appStore })
+  return Object.assign(view, {
+    gitSync,
+    gitHostConnector,
+    updateSettings,
+    appStore,
+    retryTranscription,
+  })
 }
 
 type MountedSettings = Awaited<ReturnType<typeof mount>>
@@ -307,6 +319,34 @@ describe('MobileSettings', () => {
     await user.click(toggle)
 
     await expectSettings(view, { transcriptionFormat: false })
+  })
+
+  it('lists a failed transcription and retries it', async () => {
+    const user = userEvent
+    const view = await mount({
+      failedMemos: [
+        {
+          base: '2026-12-01-0900',
+          title: 'Audio memo 9:00 AM',
+          message: 'The audio file is corrupt',
+        },
+      ],
+    })
+
+    await expect.element(page.getByText('Audio memo 9:00 AM')).toBeInTheDocument()
+
+    await user.click(page.getByRole('button', { name: 'Retry' }))
+
+    await vi.waitFor(() => expect(view.retryTranscription).toHaveBeenCalledWith('2026-12-01-0900'))
+  })
+
+  it('hides the failed transcriptions when every memo transcribed', async () => {
+    await mount()
+
+    await expect
+      .element(page.getByRole('switch', { name: 'Transcription auto-format' }))
+      .toBeInTheDocument()
+    await expect.element(page.getByText('Failed transcriptions')).not.toBeInTheDocument()
   })
 
   it('edits the AI chat system prompt', async () => {

@@ -5,6 +5,7 @@ import {
   useTranscriptionFormat,
   useTranscriptionPrompt,
 } from '@/providers/settings-provider.tsx'
+import { FailedTranscriptionsField } from './failed-transcriptions-field.tsx'
 import { SettingsSection } from './section.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
 import { SettingsTextareaField } from './textarea-field.tsx'
@@ -34,6 +35,7 @@ export function AudioMemosSection(): ReactElement {
         normalize={normalizeTranscriptionPrompt}
         onSave={(transcriptionPrompt) => settingsService.update({ transcriptionPrompt })}
       />
+      <FailedTranscriptionsField />
     </SettingsSection>
   )
 }

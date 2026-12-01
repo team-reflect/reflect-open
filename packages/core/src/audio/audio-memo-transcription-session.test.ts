@@ -11,7 +11,7 @@ import {
   type AudioMemoTestKitOptions,
 } from './audio-memo-test-kit.ts'
 import type { AudioMemoTranscriptionSession } from './audio-memo-transcription-service.ts'
-import { sleep } from '@ocavue/utils'
+import { sleep, noop } from '@ocavue/utils'
 
 const LATER = audioMemoIdentity(new Date(2026, 5, 12, 9, 0, 0, 0), 'audio/mp4')
 
@@ -244,6 +244,33 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     await flush()
     expect(kit.transcription.calls()).toHaveLength(1)
     expect(kit.progress.get()).toHaveLength(1)
+  })
+
+  it('retry forces one pass on a failed memo', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    subject.start()
+    await flush()
+    kit.transcription.setResult('memo transcript')
+
+    await subject.retry(MEMO.base)
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('memo transcript')
+  })
+
+  it('settles a retry when the session is disposed', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => new Promise<string>(noop))
+    subject.start()
+    await flush()
+
+    const retried = subject.retry(MEMO.base)
+    subject.dispose()
+
+    await expect(retried).resolves.toBeUndefined()
   })
 
   it('keeps expected stops silent', async () => {

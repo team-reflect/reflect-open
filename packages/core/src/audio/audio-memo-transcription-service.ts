@@ -81,6 +81,22 @@ export interface ReconcileAudioMemosInput {
    * Runs before the pass reads a recording or writes a note.
    */
   onWork?: () => void
+  /**
+   * Session bases whose failed segments are transcribed again now, without the wait.
+   */
+  forced: ReadonlySet<string>
+}
+
+/**
+ * A recording with a segment that failed to transcribe.
+ */
+export interface FailedAudioMemo {
+  base: string
+  title: string
+  /**
+   * Why a segment was settled as failed, or `null` while a retry is still due.
+   */
+  message: string | null
 }
 
 export interface ReconcileAudioMemosOutcome {
@@ -137,6 +153,11 @@ export interface AudioMemoTranscriptionSession extends Store<boolean> {
    * Request a pass; coalesces while one runs (at most one follow-up).
    */
   schedule(): void
+  /**
+   * Transcribe one recording's failed segments again in the next pass;
+   * resolves when that pass has ended, or on dispose.
+   */
+  retry(base: string): Promise<void>
   /**
    * Tear down triggers and abort an in-flight pass at its next gate.
    */
@@ -206,6 +227,10 @@ export interface AudioMemoTranscriptionService {
    */
   reconcile(input: ReconcileAudioMemosInput): Promise<ReconcileAudioMemosOutcome>
   /**
+   * Recordings with a failed segment, newest first.
+   */
+  listFailed(generation: number): Promise<FailedAudioMemo[]>
+  /**
    * Build the lifecycle for one graph session. `dispose()` is terminal.
    */
   openSession(options: AudioMemoTranscriptionSessionOptions): AudioMemoTranscriptionSession
@@ -259,13 +284,18 @@ interface TranscribeSessionPartsInput {
    */
   isStale: () => boolean
   onWork: (() => void) | undefined
+  /**
+   * Attempt failed segments now: skip the wait, and give a settled segment one more attempt.
+   */
+  force: boolean
 }
 
 type TranscribeSessionPartsOutcome =
   /**
-   * Every segment has a terminal result, in part order.
+   * Every segment has a terminal result, in part order. `gained` is true when this call
+   * produced a transcript.
    */
-  | { status: 'done'; results: AudioMemoPartResult[] }
+  | { status: 'done'; results: AudioMemoPartResult[]; gained: boolean }
   /**
    * A segment's bytes aren't locally readable yet; assembly must wait.
    */
@@ -298,6 +328,8 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
    * Last surfaced stop message. Focus/online retries must not re-toast it.
    */
   #surfacedStop: string | null = null
+  readonly #forced = new Set<string>()
+  readonly #retrySettlers: Array<() => void> = []
   readonly #loop: ReturnType<BackgroundReconcilerFactory['create']>
 
   constructor(
@@ -347,11 +379,29 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
     this.#loop.schedule()
   }
 
+  retry(base: string): Promise<void> {
+    if (this.#loop.isStale()) {
+      return Promise.resolve()
+    }
+    const settled = Promise.withResolvers<void>()
+    this.#forced.add(base)
+    this.#retrySettlers.push(settled.resolve)
+    this.#loop.schedule()
+    return settled.promise
+  }
+
   readonly get = this.#transcribing.get
   readonly subscribe = this.#transcribing.subscribe
 
   dispose(): void {
     this.#loop.dispose()
+    this.#settleRetries(this.#retrySettlers.splice(0))
+  }
+
+  #settleRetries(settlers: Array<() => void>): void {
+    for (const settle of settlers) {
+      settle()
+    }
   }
 
   #surfaceStop(stopped: ReconcileStop | null): void {
@@ -373,6 +423,22 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
    * One pass: transcribe pending memos, gated behind a transcription-capable model.
    */
   async #pass(isStale: () => boolean): Promise<void> {
+    const settlers = this.#retrySettlers.splice(0)
+    const forced = new Set(this.#forced)
+    this.#forced.clear()
+    try {
+      await this.#runPass(isStale, forced)
+    } catch (cause) {
+      // The loop ends on a throw, so no later pass settles the queued retries.
+      this.#forced.clear()
+      this.#settleRetries(this.#retrySettlers.splice(0))
+      throw cause
+    } finally {
+      this.#settleRetries(settlers)
+    }
+  }
+
+  async #runPass(isStale: () => boolean, forced: ReadonlySet<string>): Promise<void> {
     const { aiProviderConfig, settings, reconcile } = this.#deps
     // Gate before any IO: without a transcription-capable model every pass
     // would list the graph just to stop on `config`.
@@ -390,6 +456,7 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
       onWork: () => {
         this.#transcribing.set(true)
       },
+      forced,
     })
     this.#surfaceStop(outcome.stopped)
   }
@@ -413,7 +480,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
     } = this.#deps
     let sessions: AudioMemoSession[]
     try {
-      sessions = await this.#listPendingSessions(input.generation)
+      sessions = await this.#listPendingSessions(input.generation, input.forced)
     } catch (cause) {
       return {
         pending: 0,
@@ -521,6 +588,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           generation: input.generation,
           isStale: stale,
           onWork: input.onWork,
+          force: input.forced.has(memo.base),
         })
         if (parts.status === 'stale') {
           return stalled()
@@ -539,10 +607,18 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           // cached; assembly waits for a later pass.
           continue
         }
+        if (
+          input.forced.has(memo.base) &&
+          !parts.gained &&
+          (await this.#deps.noteFile.exists(memo.notePath))
+        ) {
+          // A retry that gained no transcript keeps the note the memo already has.
+          continue
+        }
+        const anyRejected = parts.results.some((result) => result.text === undefined)
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
-        const anyRejected = parts.results.some((result) => result.text === undefined)
         const allRejected = parts.results.every((result) => result.text === undefined)
         const stitched = stitchSessionTranscript(parts.results)
         let title = memo.title
@@ -601,6 +677,43 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
     }
   }
 
+  async listFailed(generation: number): Promise<FailedAudioMemo[]> {
+    const sessions = await this.#listSessions(generation)
+    const failures = await Promise.all(
+      sessions.map((session) => this.#readFailedParts(session, generation)),
+    )
+    const failed: FailedAudioMemo[] = []
+    for (const [i, session] of sessions.entries()) {
+      const parts = failures[i] ?? []
+      if (parts.length === 0) {
+        continue
+      }
+      const { base, title } = session.memo
+      const message = parts.find((part) => part.rejected !== undefined)?.rejected ?? null
+      failed.push({ base, title, message })
+    }
+    return failed.reverse()
+  }
+
+  /**
+   * The segment caches of `session` that hold a failure.
+   */
+  async #readFailedParts(
+    session: AudioMemoSession,
+    generation: number,
+  ): Promise<AudioMemoPartResult[]> {
+    const caches = await Promise.all(
+      session.parts.map((part) => this.#readPartTranscript(part, generation)),
+    )
+    return caches
+      .filter((cache) => cache !== null)
+      .filter((cache) => {
+        return (
+          cache.text === undefined && (cache.rejected !== undefined || (cache.failures ?? 0) > 0)
+        )
+      })
+  }
+
   openSession(options: AudioMemoTranscriptionSessionOptions): AudioMemoTranscriptionSession {
     const { aiProviderConfig, settings, reconcilers, activity, fileChanges, progress } = this.#deps
     return new AudioMemoTranscriptionSessionImpl(
@@ -640,13 +753,40 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
    * daily-note tombstones must come from one graph session, never a mix across
    * a switch.
    */
-  async #listPendingSessions(generation: number): Promise<AudioMemoSession[]> {
+  async #listPendingSessions(
+    generation: number,
+    forced: ReadonlySet<string>,
+  ): Promise<AudioMemoSession[]> {
     const { noteFile } = this.#deps
-    const [recordings, notes] = await Promise.all([
-      noteFile.listDir(AUDIO_MEMOS_DIR, generation),
+    const [sessions, notes] = await Promise.all([
+      this.#listSessions(generation),
       noteFile.listNotes(generation),
     ])
     const existingNotes = new Set(notes.map((file) => file.path))
+    const pending: AudioMemoSession[] = []
+    for (const session of sessions) {
+      if (
+        forced.has(session.memo.base) &&
+        (await this.#readFailedParts(session, generation)).length > 0
+      ) {
+        pending.push(session)
+        continue
+      }
+      if (existingNotes.has(session.memo.notePath)) {
+        continue
+      }
+      if (!hasBacklink(await this.#dailyNoteSource(session.memo.date, generation), session.memo)) {
+        pending.push(session)
+      }
+    }
+    return pending
+  }
+
+  /**
+   * Every recording session under `audio-memos/`, oldest first.
+   */
+  async #listSessions(generation: number): Promise<AudioMemoSession[]> {
+    const recordings = await this.#deps.noteFile.listDir(AUDIO_MEMOS_DIR, generation)
     const parts = recordings
       .map((file): AudioMemoPart | null => {
         const parsed = audioMemoPartFromPath(file.path)
@@ -664,16 +804,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         }
       })
       .filter((part): part is AudioMemoPart => part !== null)
-    const sessions = groupAudioMemoSessions(parts).filter(
-      (session) => !existingNotes.has(session.memo.notePath),
-    )
-    const pending: AudioMemoSession[] = []
-    for (const session of sessions) {
-      if (!hasBacklink(await this.#dailyNoteSource(session.memo.date, generation), session.memo)) {
-        pending.push(session)
-      }
-    }
-    return pending
+    return groupAudioMemoSessions(parts)
   }
 
   /**
@@ -760,17 +891,23 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   ): Promise<TranscribeSessionPartsOutcome> {
     const { assetStore, transcription, clock } = this.#deps
     const results: AudioMemoPartResult[] = []
+    let gained = false
     for (const part of input.session.parts) {
       if (input.isStale()) {
         return { status: 'stale' }
       }
       const cached = await this.#readPartTranscript(part, input.generation)
-      if (cached?.text !== undefined || cached?.rejected !== undefined) {
+      if (cached?.text !== undefined || (cached?.rejected !== undefined && !input.force)) {
         results.push(cached)
         continue
       }
-      const previousFailures = cached?.failures ?? 0
-      if (previousFailures > 0 && clock.now() < (cached?.failedAt ?? 0) + RETRY_WAIT_MS) {
+      const previousFailures =
+        cached?.rejected === undefined ? (cached?.failures ?? 0) : MAX_PART_FAILURES - 1
+      if (
+        !input.force &&
+        previousFailures > 0 &&
+        clock.now() < (cached?.failedAt ?? 0) + RETRY_WAIT_MS
+      ) {
         return { status: 'waiting' }
       }
       if (part.placeholder) {
@@ -828,9 +965,10 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         return { status: 'stale' }
       }
       await this.#writePartTranscript(part, result, input.generation)
+      gained ||= result.text !== undefined
       results.push(result)
     }
-    return { status: 'done', results }
+    return { status: 'done', results, gained }
   }
 }
 
