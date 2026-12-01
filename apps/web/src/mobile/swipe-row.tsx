@@ -282,11 +282,16 @@ export function SwipeRow({
 }
 
 /**
- * Turns on the swipe styles in `swipe-row.css`, which place their animations
- * by the open position.
+ * Turns on the swipe styles in `swipe-row.css`. A full-swipe row places its
+ * animations by the open position.
  */
 function activate(scroller: HTMLElement, actions: HTMLElement): void {
-  scroller.style.setProperty('--swipe-row-open', `${actions.getBoundingClientRect().width}px`)
+  if (scroller.hasAttribute('data-full-swipe')) {
+    const open = `${actions.getBoundingClientRect().width}px`
+    if (scroller.style.getPropertyValue('--swipe-row-open') !== open) {
+      scroller.style.setProperty('--swipe-row-open', open)
+    }
+  }
   scroller.dataset.active = ''
 }
 

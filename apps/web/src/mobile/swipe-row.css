@@ -38,14 +38,15 @@
   animation: swipe-action-grow linear both;
   animation-timeline: scroll(nearest inline);
   animation-range: calc(
-      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open)
+      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open, 100%)
     )
-    calc((sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open));
+    calc((sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open, 100%));
 }
 
 /* Full swipe. The scroll range goes on past the open position, up to the width
-   of the row. Animations past the open position start as far before it as the
-   range ends after it, so their middle keyframe is the open position. */
+   of the row, and the row sets `--swipe-row-open` to the open position.
+   Animations past the open position start as far before it as the range ends
+   after it, so their middle keyframe is the open position. */
 .swipe-row[data-full-swipe] {
   container-type: inline-size;
   --swipe-row-past-open: calc(2 * var(--swipe-row-open) - 100%) 100%;
@@ -146,18 +147,6 @@
   }
 }
 
-.swipe-row[data-active] .swipe-row-stretch-slice {
-  animation: swipe-stretch-slice linear both;
-  animation-timeline: scroll(nearest inline);
-  animation-range: var(--swipe-row-past-open);
-}
-
-.swipe-row[data-active] .swipe-row-stretch-cap {
-  animation: swipe-stretch-cap linear both;
-  animation-timeline: scroll(nearest inline);
-  animation-range: var(--swipe-row-past-open);
-}
-
 /* Past the open position the label of the last action stays in the center of
    its stretched pill: the pill's center moves at half the scroll speed. */
 @keyframes swipe-label-center {
@@ -171,6 +160,18 @@
 }
 
 @supports (animation-timeline: scroll()) {
+  .swipe-row[data-active] .swipe-row-stretch-slice {
+    animation: swipe-stretch-slice linear both;
+    animation-timeline: scroll(nearest inline);
+    animation-range: var(--swipe-row-past-open);
+  }
+
+  .swipe-row[data-active] .swipe-row-stretch-cap {
+    animation: swipe-stretch-cap linear both;
+    animation-timeline: scroll(nearest inline);
+    animation-range: var(--swipe-row-past-open);
+  }
+
   .swipe-row[data-full-swipe][data-active] .swipe-action:last-child .swipe-action-label {
     animation: swipe-label-center linear both;
     animation-timeline: scroll(nearest inline);
