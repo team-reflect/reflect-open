@@ -1,0 +1,29 @@
+/* `leaveListItems` changes only `opacity` and `translate`, so the list keeps
+   its layout until the items are removed. */
+[data-leave-list] > [data-leaving] {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms linear;
+}
+
+/* The items after the leaving ones close the gap. */
+[data-leave-list] > [data-leaving] ~ :not([data-leaving]) {
+  translate: 0 var(--leave-shift);
+}
+
+/* Near the end of the list the items before the leaving ones move down. */
+[data-leave-list='pull'] {
+  translate: 0 var(--leave-pull);
+}
+
+/* `data-leave-sticky` marks a sticky element at the top of its parent. It
+   ends where it sticks after the removal. */
+[data-leave-list] [data-leave-sticky] {
+  translate: 0 var(--leave-stick);
+}
+
+[data-leave-list] > [data-leaving] ~ :not([data-leaving]),
+[data-leave-list='pull'],
+[data-leave-list] [data-leave-sticky] {
+  transition: translate 350ms var(--ease-sheet) 100ms;
+}

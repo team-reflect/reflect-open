@@ -27,6 +27,22 @@ interface SwipeRowProps {
    */
   actions: ReactNode
   /**
+   * Runs the last action when a full swipe settles: the finger moved the row
+   * past the full-swipe threshold and lifted there. The row stays at the end
+   * of its range. With it, the last action stretches while the row moves past
+   * the open position.
+   */
+  onFullSwipe?: (() => void) | undefined
+  /**
+   * Called when the finger moves the row over the full-swipe threshold, in
+   * either direction.
+   */
+  onFullSwipeArmChange?: (() => void) | undefined
+  /**
+   * The background of the stretched last action, e.g. `bg-destructive`.
+   */
+  fullSwipeClassName?: string | undefined
+  /**
    * Classes for the scroller, e.g. a fixed height.
    */
   className?: string | undefined
@@ -42,7 +58,9 @@ interface SwipeRowProps {
  * surface and a trailing anchor are the two snap positions (closed, open), and
  * the actions stay pinned under the surface with `position: sticky`. The
  * browser runs the drag, the release decision, and the snap; the row reports
- * where it settled and scrolls itself when `revealed` changes.
+ * where it settled and scrolls itself when `revealed` changes. With
+ * `onFullSwipe`, the scroll range goes on past the open position up to the
+ * width of the row, and an armed row has a third snap position at its end.
  */
 export function SwipeRow({
   revealed,
@@ -50,12 +68,16 @@ export function SwipeRow({
   onClose,
   onBeginInteraction,
   actions,
+  onFullSwipe,
+  onFullSwipeArmChange,
+  fullSwipeClassName,
   className,
   surfaceClassName,
   children,
 }: SwipeRowProps): ReactElement {
   const reducedMotion = usePrefersReducedMotion()
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
   const watchRef = useRef<ScrollSettleWatch | null>(null)
   const positionedRef = useRef(false)
   // Where the row was when a press held back a placement, or `null`.
@@ -67,8 +89,38 @@ export function SwipeRow({
     onBeginInteraction()
   })
 
-  const reportSettled = useEffectEvent((scroller: HTMLElement) => {
-    const open = scroller.scrollLeft >= getOpenLeft(scroller) / 2
+  // Arms the full swipe while the row is past the threshold. Only an armed row
+  // has the snap position at the end of the scroll range, so a released row
+  // moves past the threshold only when it was armed.
+  const updateArmed = useEffectEvent((scroller: HTMLElement, actions: HTMLElement) => {
+    if (onFullSwipe === undefined) {
+      return
+    }
+    const armed = scroller.scrollLeft > getFullSwipeLeft(scroller, actions)
+    if (armed === scroller.hasAttribute('data-armed')) {
+      return
+    }
+    scroller.toggleAttribute('data-armed', armed)
+    onFullSwipeArmChange?.()
+  })
+
+  const reportSettled = useEffectEvent((scroller: HTMLElement, actions: HTMLElement) => {
+    // A released row rests at a snap position. A row that rests anywhere else
+    // is under a finger: iOS sends no touch events for a finger that lands on
+    // a row in motion.
+    if (!isAtSnapPosition(scroller, actions)) {
+      return
+    }
+    if (
+      onFullSwipe !== undefined &&
+      scroller.hasAttribute('data-armed') &&
+      scroller.scrollLeft > getFullSwipeLeft(scroller, actions)
+    ) {
+      onFullSwipe()
+      return
+    }
+    scroller.removeAttribute('data-armed')
+    const open = scroller.scrollLeft >= actions.offsetWidth / 2
     if (open && !revealed) {
       onReveal()
     } else if (!open && revealed) {
@@ -78,16 +130,25 @@ export function SwipeRow({
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
-    if (scroller === null) {
+    const actions = actionsRef.current
+    if (scroller === null || actions === null) {
       return
     }
     const controller = new AbortController()
-    // Any horizontal scroll (finger, trackpad, keyboard) turns on the swipe
-    // styles in `swipe-row.css`.
+    // Any horizontal scroll (finger, trackpad, keyboard) turns on the swipe styles.
     scroller.addEventListener(
       'scroll',
       () => {
-        scroller.dataset.active = ''
+        activate(scroller, actions)
+        updateArmed(scroller, actions)
+      },
+      { passive: true, signal: controller.signal },
+    )
+    // A cancelled touch never runs the full swipe.
+    scroller.addEventListener(
+      'touchcancel',
+      () => {
+        scroller.removeAttribute('data-armed')
       },
       { passive: true, signal: controller.signal },
     )
@@ -124,7 +185,7 @@ export function SwipeRow({
         // later scroll.
         heldAtRef.current = null
         if (!held) {
-          reportSettled(scroller)
+          reportSettled(scroller, actions)
         }
       },
       // A press that ends without moving the row usually leaves no settle
@@ -141,7 +202,8 @@ export function SwipeRow({
   // A press on the row owns its position; the settle report reconciles later.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
-    if (scroller === null) {
+    const actions = actionsRef.current
+    if (scroller === null || actions === null) {
       return
     }
     if (watchRef.current?.isTouching() === true) {
@@ -151,11 +213,11 @@ export function SwipeRow({
     heldAtRef.current = null
     // An open row keeps the swipe styles, also when the row remounts open.
     if (revealed) {
-      scroller.dataset.active = ''
+      activate(scroller, actions)
     }
     const first = !positionedRef.current
     positionedRef.current = true
-    const left = revealed ? getOpenLeft(scroller) : 0
+    const left = revealed ? actions.offsetWidth : 0
     if (Math.round(scroller.scrollLeft) === left) {
       return
     }
@@ -178,6 +240,7 @@ export function SwipeRow({
       data-slot="swipe-row"
       // Marks a horizontal scroller.
       data-scroll-x=""
+      data-full-swipe={onFullSwipe === undefined ? undefined : ''}
       onPointerDown={onPointerDown}
       className={cn('swipe-row pager-x flex overflow-x-auto', className)}
     >
@@ -191,11 +254,21 @@ export function SwipeRow({
         {children}
       </div>
       <div
-        className="swipe-row-actions sticky right-0 flex flex-none gap-2 px-2"
+        ref={actionsRef}
+        data-slot="swipe-row-actions"
+        className="swipe-row-actions sticky right-0 flex flex-none"
         aria-hidden={!revealed || undefined}
         inert={!revealed}
       >
-        {actions}
+        <div className="flex gap-2 px-2">{actions}</div>
+        {onFullSwipe === undefined ? null : (
+          <div className="swipe-row-stretch">
+            <span className={cn('swipe-row-stretch-slice', fullSwipeClassName)}></span>
+            <span className="swipe-row-stretch-cap">
+              <span className={fullSwipeClassName}></span>
+            </span>
+          </div>
+        )}
       </div>
       <span
         // The open snap point: `snap-end` stops the row at the open position.
@@ -209,8 +282,33 @@ export function SwipeRow({
 }
 
 /**
- * The scroll position of the open row: the actions are as wide as their content.
+ * Turns on the swipe styles in `swipe-row.css`. A full-swipe row places its
+ * animations by the open position.
  */
-function getOpenLeft(scroller: HTMLElement): number {
-  return scroller.scrollWidth - scroller.clientWidth
+function activate(scroller: HTMLElement, actions: HTMLElement): void {
+  if (scroller.hasAttribute('data-full-swipe')) {
+    const open = `${actions.getBoundingClientRect().width}px`
+    if (scroller.style.getPropertyValue('--swipe-row-open') !== open) {
+      scroller.style.setProperty('--swipe-row-open', open)
+    }
+  }
+  scroller.dataset.active = ''
+}
+
+/**
+ * Whether the row is closed, open, or at the end of its scroll range.
+ */
+function isAtSnapPosition(scroller: HTMLElement, actions: HTMLElement): boolean {
+  const end = scroller.scrollWidth - scroller.clientWidth
+  return [0, actions.offsetWidth, end].some(
+    (position) => Math.abs(scroller.scrollLeft - position) < 1,
+  )
+}
+
+/**
+ * The scroll position past which a full swipe is armed: halfway between the
+ * open position (the width of the actions) and the end of the scroll range.
+ */
+function getFullSwipeLeft(scroller: HTMLElement, actions: HTMLElement): number {
+  return (actions.offsetWidth + scroller.scrollWidth - scroller.clientWidth) / 2
 }

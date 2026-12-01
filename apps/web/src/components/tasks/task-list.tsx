@@ -20,6 +20,7 @@ import {
   type TaskListItem,
   type TaskListRow,
 } from '@/lib/tasks/task-list-items.ts'
+import { leaveListItems } from '@/lib/leave-list-items.ts'
 import { cn } from '@/lib/utils.ts'
 import { useEntryScroll } from '@/routing/use-entry-scroll.ts'
 
@@ -45,6 +46,12 @@ export interface TaskListHandle {
    * nothing when the row is in view, or the list holds no such task.
    */
   revealTask: (taskId: string) => void
+  /**
+   * Removes a task with the leave animation: its row leaves the list, with
+   * the header and breadcrumb that only this task holds, and then `remove`
+   * runs. For a row that is not mounted, `remove` runs at once.
+   */
+  removeTask: (taskId: string, remove: () => void) => void
 }
 
 interface TaskListProps {
@@ -102,7 +109,7 @@ function TaskListItemElement({
   // The item is a stacking context, so the z-index of its header goes on the item.
   const itemStyle = useMemo(() => (isHeader ? { ...style, zIndex: 1 } : style), [style, isHeader])
   return (
-    <li ref={ref} style={itemStyle}>
+    <li ref={ref} style={itemStyle} data-index={index}>
       {children}
     </li>
   )
@@ -206,6 +213,23 @@ function useScrollMemory(
 }
 
 /**
+ * The index of the first item that leaves the list with the task at `index`:
+ * its breadcrumb and its group header leave too when they hold no other task.
+ */
+function findFirstLeavingIndex(items: readonly TaskListItem[], index: number): number {
+  let first = index
+  const breadcrumbs = items[first - 1]
+  if (breadcrumbs?.kind === 'breadcrumbs' && breadcrumbs.tasks.length === 1) {
+    first -= 1
+  }
+  const header = items[first - 1]
+  if (header?.kind === 'header' && header.group.tasks.length === 1) {
+    first -= 1
+  }
+  return first
+}
+
+/**
  * The virtualized list of task groups, in its own scroll container. A group
  * header sticks to the top while its group is in view: the header item holds
  * a track as tall as the group, and the header is sticky inside the track.
@@ -224,6 +248,7 @@ export function TaskList({
   renderRow,
 }: TaskListProps): ReactElement {
   const virtualizerRef = useRef<VirtualizerHandle>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   const { items, headerIndexes, indexByTaskId } = useMemo(() => flattenTaskGroups(groups), [groups])
   // One element per item, so an item renders again only when the data or its
@@ -263,8 +288,39 @@ export function TaskList({
           virtualizer.scrollToIndex(index, { align: 'end' })
         }
       },
+      removeTask: (taskId, remove) => {
+        const container = containerRef.current
+        const virtualizer = virtualizerRef.current
+        const index = indexByTaskId.get(taskId)
+        if (container === null || virtualizer === null || index === undefined) {
+          remove()
+          return
+        }
+        const first = findFirstLeavingIndex(items, index)
+        const leaving: HTMLElement[] = []
+        for (let i = first; i <= index; i++) {
+          const item = container.querySelector<HTMLElement>(
+            `ul > [data-index="${CSS.escape(String(i))}"]`,
+          )
+          if (item === null) {
+            remove()
+            return
+          }
+          leaving.push(item)
+        }
+        const next = items[index + 1]
+        const endsGroup = next === undefined || next.kind === 'header'
+        // The row before a last row takes over the gap under its group.
+        const keptGap = endsGroup && items[first]?.kind !== 'header' ? groupGap : 0
+        const height =
+          virtualizer.getItemOffset(index) +
+          virtualizer.getItemSize(index) -
+          virtualizer.getItemOffset(first) -
+          keptGap
+        void leaveListItems({ scroller: container, items: leaving, height, remove })
+      },
     }
-  }, [indexByTaskId])
+  }, [items, indexByTaskId, groupGap])
 
   const onScroll = useCallback(
     (offset: number) => {
@@ -276,7 +332,11 @@ export function TaskList({
   )
 
   return (
-    <div className={cn('overflow-y-auto', className)} onContextMenu={onContextMenu}>
+    <div
+      ref={containerRef}
+      className={cn('overflow-y-auto', className)}
+      onContextMenu={onContextMenu}
+    >
       <ItemsContext value={items}>
         <Virtualizer
           ref={virtualizerRef}
@@ -312,6 +372,7 @@ export function TaskList({
                   style={{ height: trackHeights.get(index) }}
                 >
                   <div
+                    data-leave-sticky=""
                     className="pointer-events-auto sticky top-0"
                     style={{ height: HEADER_HEIGHT }}
                   >
