@@ -108,6 +108,7 @@ export function MobileTaskRow({
               label="Delete"
               ariaLabel={`Delete: ${label}`}
               className="bg-destructive"
+              fullSwipe
               onClick={remove}
             />
           </>

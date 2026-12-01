@@ -12,6 +12,11 @@ interface SwipeActionButtonProps {
    * The pill's background, e.g. `bg-accent` or `bg-destructive`.
    */
   className: string
+  /**
+   * Whether a full swipe runs this action. An armed row then shows the label
+   * at the leading edge of the pill.
+   */
+  fullSwipe?: boolean | undefined
   onClick: () => void
 }
 
@@ -24,8 +29,15 @@ export function SwipeActionButton({
   label,
   ariaLabel,
   className,
+  fullSwipe,
   onClick,
 }: SwipeActionButtonProps): ReactElement {
+  const content = (
+    <>
+      {icon}
+      <span aria-hidden>{label}</span>
+    </>
+  )
   return (
     <button
       type="button"
@@ -35,14 +47,16 @@ export function SwipeActionButton({
     >
       <span
         className={cn(
-          'flex h-9 items-center rounded-full px-3 text-sm font-medium text-text-on-brand',
+          'relative flex h-9 items-center rounded-full px-3 text-sm font-medium text-text-on-brand',
           className,
         )}
       >
-        <span className="swipe-action-label flex items-center gap-1">
-          {icon}
-          <span aria-hidden>{label}</span>
-        </span>
+        <span className="swipe-action-label flex items-center gap-1">{content}</span>
+        {(fullSwipe ?? false) ? (
+          <span className="swipe-action-armed-label absolute inset-y-0 left-3 flex items-center gap-1">
+            {content}
+          </span>
+        ) : null}
       </span>
     </button>
   )

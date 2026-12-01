@@ -149,60 +149,60 @@
   animation-timeline: scroll(nearest inline);
 }
 
-/* Past the open position the other actions fade. The range is a length around
-   the open position, so the slope needs no width. */
-@keyframes swipe-action-dim {
-  0%,
-  50% {
-    opacity: 1;
-  }
-  75%,
-  100% {
-    opacity: 0.4;
-  }
-}
-
-/* The label of the last action sits at `center * (1 - lead)` from the leading
-   edge of its pill. The scroll position sets `center`: the center of the
-   stretched pill moves at half the scroll speed. An armed row moves `lead` to
-   1, so the label goes to the leading edge. */
-@property --swipe-label-center {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --swipe-label-lead {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
+/* Past the open position the label of the last action stays in the center of
+   its stretched pill: the pill's center moves at half the scroll speed. The
+   range is a length around the open position, so the slope needs no width. */
 @keyframes swipe-label-center {
   0%,
   50% {
-    --swipe-label-center: 0px;
+    translate: 0;
   }
   100% {
-    --swipe-label-center: 200px;
+    translate: 200px;
   }
 }
 
 @supports (animation-timeline: scroll()) {
-  .swipe-row[data-full-swipe][data-active] .swipe-action:not(:last-child) > * {
-    animation: swipe-action-dim linear both;
-    animation-timeline: scroll(nearest inline);
-  }
-
   .swipe-row[data-full-swipe][data-active] .swipe-action:last-child .swipe-action-label {
-    translate: calc(var(--swipe-label-center) * (1 - var(--swipe-label-lead)));
-    transition: --swipe-label-lead 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
     animation: swipe-label-center linear both;
     animation-timeline: scroll(nearest inline);
     animation-range: calc(50% - 400px) calc(50% + 400px);
   }
+}
 
-  .swipe-row[data-full-swipe][data-armed] .swipe-action:last-child .swipe-action-label {
-    --swipe-label-lead: 1;
-  }
+/* An armed row dims the other actions and swaps the centered label of the last
+   action for a second label at the leading edge of the pill. One label fades
+   out before the other fades in. */
+.swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
+  transition: opacity 150ms ease-out;
+}
+
+.swipe-row[data-armed] .swipe-action:not(:last-child) > * {
+  opacity: 0.4;
+}
+
+.swipe-action-label:has(+ .swipe-action-armed-label),
+.swipe-action-armed-label {
+  transition:
+    opacity 75ms linear,
+    translate 75ms ease-out;
+}
+
+.swipe-action-armed-label,
+.swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) {
+  opacity: 0;
+}
+
+.swipe-action-armed-label {
+  translate: calc(var(--spacing) * 3);
+}
+
+.swipe-row[data-armed] .swipe-action-armed-label {
+  opacity: 1;
+  translate: 0;
+}
+
+.swipe-row:not([data-armed]) .swipe-action-label:has(+ .swipe-action-armed-label),
+.swipe-row[data-armed] .swipe-action-armed-label {
+  transition-delay: 75ms;
 }
