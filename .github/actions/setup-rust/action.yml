@@ -84,7 +84,7 @@ runs:
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: objects
         cache-key: |
-          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
+          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v4/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
+          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
         save-on-workflow-dispatch: true
