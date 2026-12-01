@@ -199,9 +199,11 @@
     animation-range: calc(50% - 400px) calc(50% + 400px);
   }
 
-  /* The label of an armed row rests at the leading edge of its pill. */
+  /* The label of an armed row rests at the leading edge of its pill. The
+     animation keeps running under the override: an animation that restarts
+     on disarm leaves the label without its offset for a frame. */
   .swipe-row[data-full-swipe][data-armed] .swipe-action:last-child .swipe-action-label {
-    animation: none;
+    translate: none !important;
   }
 
   .swipe-row[data-label-flip='arm'] .swipe-action:last-child .swipe-action-label-flip {
