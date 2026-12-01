@@ -337,9 +337,9 @@ export function TaskList({
         list.style.setProperty('--task-list-shift', `${-height}px`)
         list.style.setProperty('--task-list-pull', `${pull}px`)
         for (let i = first; i < index; i++) {
-          findItemElement(list, i)?.setAttribute('data-leaving', 'fade')
+          findItemElement(list, i)?.setAttribute('data-leaving', '')
         }
-        row.dataset.leaving = pull > 0 ? 'slide pull' : 'slide'
+        row.dataset.leaving = pull > 0 ? 'pull' : ''
         await waitForTransitions(list)
       },
     }

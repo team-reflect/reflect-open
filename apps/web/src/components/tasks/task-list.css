@@ -1,28 +1,23 @@
 /* A leaving row: `collapseTask` in `task-list.tsx` marks the items that leave
-   with `data-leaving`. Only `translate` and `opacity` move, so the list keeps
+   with `data-leaving`. Only `opacity` and `translate` change, so the list keeps
    its layout until the task is removed. */
 .task-list > ul > li[data-leaving] {
   pointer-events: none;
 }
 
-.task-list > ul > li[data-leaving~='slide'] > * {
-  translate: -100% 0;
-  transition: translate 200ms cubic-bezier(0.4, 0, 1, 1);
-}
-
-.task-list > ul > li[data-leaving~='fade'] > * {
+.task-list > ul > li[data-leaving] > * {
   opacity: 0;
-  transition: opacity 200ms linear;
+  transition: opacity 250ms linear;
 }
 
 /* The items after the leaving ones close the gap. */
 .task-list > ul > li[data-leaving] ~ li:not([data-leaving]) {
   translate: 0 var(--task-list-shift);
-  transition: translate 250ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
+  transition: translate 350ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
 }
 
 /* Near the end of the list the items before the leaving ones move down. */
-.task-list > ul:has(> li[data-leaving~='pull']) {
+.task-list > ul:has(> li[data-leaving='pull']) {
   translate: 0 var(--task-list-pull);
-  transition: translate 250ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
+  transition: translate 350ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
 }
