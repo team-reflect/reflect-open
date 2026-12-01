@@ -7,7 +7,6 @@ import {
   stitchSessionTranscript,
   type AudioMemoIdentity,
   type AudioMemoPart,
-  type AudioMemoPartCache,
   type AudioMemoPartResult,
   type AudioMemoSession,
 } from './audio-memo-session.ts'
@@ -616,11 +615,11 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           // A retry that gained no transcript keeps the note the memo already has.
           continue
         }
-        const anyRejected = parts.results.some((result) => 'rejected' in result)
+        const anyRejected = parts.results.some((result) => result.text === undefined)
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
-        const allRejected = parts.results.every((result) => 'rejected' in result)
+        const allRejected = parts.results.every((result) => result.text === undefined)
         const stitched = stitchSessionTranscript(parts.results)
         let title = memo.title
         let body = stitched
@@ -702,11 +701,16 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   async #readFailedParts(
     session: AudioMemoSession,
     generation: number,
-  ): Promise<Array<Exclude<AudioMemoPartCache, { text: string }>>> {
+  ): Promise<AudioMemoPartResult[]> {
     const caches = await Promise.all(
       session.parts.map((part) => this.#readPartTranscript(part, generation)),
     )
-    return caches.filter((cache) => cache !== null).filter((cache) => cache.text === undefined)
+    return caches
+      .filter((cache) => cache !== null)
+      .filter(
+        (cache) =>
+          cache.text === undefined && (cache.rejected !== undefined || (cache.failures ?? 0) > 0),
+      )
   }
 
   openSession(options: AudioMemoTranscriptionSessionOptions): AudioMemoTranscriptionSession {
@@ -845,7 +849,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
   async #readPartTranscript(
     part: AudioMemoPart,
     generation: number,
-  ): Promise<AudioMemoPartCache | null> {
+  ): Promise<AudioMemoPartResult | null> {
     const { assetStore } = this.#deps
     let raw: string
     try {
@@ -861,7 +865,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
 
   async #writePartTranscript(
     part: AudioMemoPart,
-    result: AudioMemoPartCache,
+    result: AudioMemoPartResult,
     generation: number,
   ): Promise<void> {
     const { assetStore } = this.#deps
@@ -892,17 +896,19 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         return { status: 'stale' }
       }
       const cached = await this.#readPartTranscript(part, input.generation)
-      if (cached !== null && (cached.text !== undefined || !input.force)) {
-        if (cached.failures === undefined) {
-          results.push(cached)
-          continue
-        }
-        if (clock.now() < cached.failedAt + RETRY_WAIT_MS) {
-          return { status: 'waiting' }
-        }
+      if (cached?.text !== undefined || (cached?.rejected !== undefined && !input.force)) {
+        results.push(cached)
+        continue
       }
       const previousFailures =
         cached?.rejected === undefined ? (cached?.failures ?? 0) : MAX_PART_FAILURES - 1
+      if (
+        !input.force &&
+        previousFailures > 0 &&
+        clock.now() < (cached?.failedAt ?? 0) + RETRY_WAIT_MS
+      ) {
+        return { status: 'waiting' }
+      }
       if (part.placeholder) {
         return { status: 'partial' }
       }
