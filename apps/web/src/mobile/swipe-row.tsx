@@ -242,11 +242,7 @@ export function SwipeRow({
       data-scroll-x=""
       data-full-swipe={onFullSwipe === undefined ? undefined : ''}
       onPointerDown={onPointerDown}
-      className={cn(
-        // The track under the surface: it shows where the surface has moved away.
-        'swipe-row pager-x flex overflow-x-auto bg-surface-hover inset-shadow-[0_1px_3px_rgb(0_0_0/0.14)]',
-        className,
-      )}
+      className={cn('swipe-row pager-x flex overflow-x-auto', className)}
     >
       <div
         className={cn(
