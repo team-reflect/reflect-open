@@ -231,6 +231,15 @@ function findFirstLeavingIndex(items: readonly TaskListItem[], index: number): n
 }
 
 /**
+ * The mounted element of the item at `index`.
+ */
+function findItemElement(list: HTMLElement, index: number): HTMLElement | undefined {
+  return [...list.querySelectorAll<HTMLElement>(':scope > li')].find(
+    (item) => item.dataset.index === String(index),
+  )
+}
+
+/**
  * Resolves when the transitions under `element` end or are cancelled.
  */
 async function waitForTransitions(element: HTMLElement): Promise<void> {
@@ -307,10 +316,8 @@ export function TaskList({
         if (!container || !list || virtualizer === null || index === undefined) {
           return
         }
-        const row = list.querySelector<HTMLElement>(
-          `:scope > li[data-index="${CSS.escape(index)}"]`,
-        )
-        if (row === null || list.querySelector(':scope > li[data-leaving]') !== null) {
+        const row = findItemElement(list, index)
+        if (row === undefined || list.querySelector(':scope > li[data-leaving]') !== null) {
           return
         }
         const first = findFirstLeavingIndex(items, index)
@@ -330,9 +337,7 @@ export function TaskList({
         list.style.setProperty('--task-list-shift', `${-height}px`)
         list.style.setProperty('--task-list-pull', `${pull}px`)
         for (let i = first; i < index; i++) {
-          list
-            .querySelector(`:scope > li[data-index="${CSS.escape(i)}"]`)
-            ?.setAttribute('data-leaving', 'fade')
+          findItemElement(list, i)?.setAttribute('data-leaving', 'fade')
         }
         row.dataset.leaving = pull > 0 ? 'slide pull' : 'slide'
         await waitForTransitions(list)
