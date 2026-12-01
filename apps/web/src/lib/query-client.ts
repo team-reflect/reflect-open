@@ -130,6 +130,11 @@ export const queryKeys = {
     all: ['mobile'] as const,
     storage: ['mobile', 'storage'] as const,
   },
+  audioMemo: {
+    failed(root: GraphRoot) {
+      return ['audio-memo', 'failed', root] as const
+    },
+  },
 } as const
 
 /**

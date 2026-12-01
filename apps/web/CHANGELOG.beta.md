@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.21.0-beta.11](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.10...v0.21.0-beta.11) (2026-12-01)
+
+
+### Features
+
+* **desktop:** add four commands to the macOS app menu ([#2427](https://github.com/team-reflect/reflect-open/issues/2427)) ([f22fb45](https://github.com/team-reflect/reflect-open/commit/f22fb4590339fa3371aba6ff4ba7f694f981287d))
+* list failed transcriptions in settings ([#2434](https://github.com/team-reflect/reflect-open/issues/2434)) ([1bfab2a](https://github.com/team-reflect/reflect-open/commit/1bfab2ad3b528982bb26917e08f1a2e05fc8314f))
+
+
+### Bug Fixes
+
+* show Transcribing only while a memo is processed ([#2431](https://github.com/team-reflect/reflect-open/issues/2431)) ([389a85e](https://github.com/team-reflect/reflect-open/commit/389a85e3d7728aad247e50c923a82be5f361ec8f))
+* stop one failed memo from blocking the rest ([#2432](https://github.com/team-reflect/reflect-open/issues/2432)) ([5765c37](https://github.com/team-reflect/reflect-open/commit/5765c371ba85789152e2e25bc4e785b3d4799e1d))
+
 ## [0.21.0-beta.10](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.9...v0.21.0-beta.10) (2026-11-30)
 
 

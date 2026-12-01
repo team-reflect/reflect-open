@@ -38,11 +38,11 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     kit.addRecording(MEMO.audioPath)
     kit.noteFile.set(MEMO.notePath, '# Done\n')
 
-    const onPending = vi.fn()
-    const outcome = await kit.reconcile({ onPending })
+    const onWork = vi.fn()
+    const outcome = await kit.reconcile({ onWork })
 
     expect(outcome).toEqual(NOTHING)
-    expect(onPending).toHaveBeenCalledWith(0)
+    expect(onWork).not.toHaveBeenCalled()
     expect(kit.transcription.calls()).toEqual([])
     expect(kit.getSecretMock).not.toHaveBeenCalled()
   })
@@ -291,11 +291,11 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     kit.addRecording(MEMO.audioPath)
     kit.noteFile.set(DAILY, 'notes\n\n[[audio-memo-2026-06-11-153022-845|Audio memo 15:30]]\n')
 
-    const onPending = vi.fn()
-    const outcome = await kit.reconcile({ onPending })
+    const onWork = vi.fn()
+    const outcome = await kit.reconcile({ onWork })
 
     expect(outcome).toEqual(NOTHING)
-    expect(onPending).toHaveBeenCalledWith(0)
+    expect(onWork).not.toHaveBeenCalled()
     expect(kit.transcription.calls()).toEqual([])
     expect(kit.noteFile.writes()).toEqual([])
   })
@@ -346,23 +346,128 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     ])
   })
 
-  it('stops the pass on the first failure — the rest would fail the same way', async () => {
+  it('a failed memo stays pending and the pass continues with the next memo', async () => {
     const kit = await createAudioMemoTestKit()
     const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
     kit.addRecording(earlier.audioPath)
     kit.addRecording(MEMO.audioPath)
-    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new AppError('network', 'provider down')
+      }
+      return 'second transcript'
+    })
 
-    const outcome = await kit.reconcile({ formatTranscript: true })
+    const outcome = await kit.reconcile()
+
+    expect(outcome).toEqual({
+      pending: 2,
+      transcribed: 1,
+      rejected: 0,
+      stopped: { reason: 'network', message: 'provider down' },
+    })
+    expect(kit.noteFile.getWrites(earlier.notePath)).toEqual([])
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('second transcript')
+  })
+
+  it('reports the first failure when several memos fail', async () => {
+    const kit = await createAudioMemoTestKit()
+    const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
+    kit.addRecording(earlier.audioPath)
+    kit.addRecording(MEMO.audioPath)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      return Promise.reject(new AppError('network', `failure ${call}`))
+    })
+
+    const outcome = await kit.reconcile()
 
     expect(outcome).toEqual({
       pending: 2,
       transcribed: 0,
       rejected: 0,
-      stopped: { reason: 'network', message: 'provider down' },
+      stopped: { reason: 'network', message: 'failure 1' },
     })
-    expect(kit.transcription.calls()).toHaveLength(1)
+    expect(kit.transcription.calls()).toHaveLength(2)
     expect(kit.noteFile.writes()).toEqual([])
+  })
+
+  it('waits an hour before it retries a failed memo', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+
+    await kit.clock.advance(59 * 60_000)
+    const waiting = await kit.reconcile()
+
+    expect(waiting).toEqual({ pending: 1, transcribed: 0, rejected: 0, stopped: null })
+    expect(kit.transcription.calls()).toHaveLength(1)
+
+    await kit.clock.advance(60_000)
+    await kit.reconcile()
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+  })
+
+  it('settles a memo as failed on its third failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    const cacheName = 'audio-memo-2026-06-11-153022-845.webm.json'
+    const cached = (): unknown => JSON.parse(kit.assetStore.transcripts().get(cacheName) ?? 'null')
+
+    await kit.reconcile()
+    expect(cached()).toMatchObject({ failures: 1 })
+
+    await kit.clock.advance(60 * 60_000)
+    await kit.reconcile()
+    expect(cached()).toMatchObject({ failures: 2 })
+    expect(kit.noteFile.writes()).toEqual([])
+
+    await kit.clock.advance(60 * 60_000)
+    const third = await kit.reconcile()
+
+    expect(third).toEqual({ pending: 1, transcribed: 0, rejected: 1, stopped: null })
+    expect(cached()).toEqual({ rejected: 'provider down' })
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain(
+      'Transcription failed: provider down',
+    )
+
+    await kit.clock.advance(60 * 60_000)
+    const fourth = await kit.reconcile()
+
+    expect(fourth).toEqual(NOTHING)
+    expect(kit.transcription.calls()).toHaveLength(3)
+  })
+
+  it('a segment that fails three times is one failure line beside the other segments', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+    await kit.clock.advance(60 * 60_000)
+    await kit.reconcile()
+    await kit.clock.advance(60 * 60_000)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new AppError('network', 'provider down')
+      }
+      return 'second part'
+    })
+
+    const outcome = await kit.reconcile()
+
+    expect(outcome).toEqual(DONE)
+    const note = kit.noteFile.getWrites(MEMO.notePath)[0]
+    expect(note).toContain('Part 1 transcription failed: provider down')
+    expect(note).toContain('second part')
   })
 
   it('a memo that failed to transcribe drains on the next pass — e.g. the next app launch', async () => {
@@ -378,6 +483,7 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     // Nothing about the pending memo lives in memory: a later pass — the next
     // trigger, or the mount pass after an app restart — recomputes it from
     // the same on-disk state and drains it.
+    await kit.clock.advance(60 * 60_000)
     kit.transcription.setResult('memo transcript')
     const relaunched = await kit.reconcile()
 
@@ -450,6 +556,21 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     expect(kit.transcription.calls()).toHaveLength(1)
   })
 
+  it('a call that fails during a graph switch is not counted as a failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    let closed = false
+    kit.transcription.setResult(() => {
+      closed = true
+      throw new AppError('network', 'gate closed')
+    })
+
+    const outcome = await kit.reconcile({ isStale: () => closed })
+
+    expect(outcome).toMatchObject({ stopped: { reason: 'stale' } })
+    expect(kit.assetStore.transcripts().size).toBe(0)
+  })
+
   it('a graph switch during transcription stops before any write', async () => {
     const kit = await createAudioMemoTestKit()
     kit.addRecording(MEMO.audioPath)
@@ -518,6 +639,161 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
 
     expect(outcome).toMatchObject({ stopped: { reason: 'io', message: 'disk gone' } })
     expect(kit.noteFile.writes()).toEqual([])
+  })
+})
+
+describe('AudioMemoTranscriptionService.listFailed', () => {
+  it('lists memos with a failed segment, newest first, and no others', async () => {
+    const kit = await createAudioMemoTestKit()
+    const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
+    const later = audioMemoIdentity(new Date(2026, 5, 12, 9, 0, 0, 0), 'audio/mp4')
+    kit.addRecording(earlier.audioPath)
+    kit.addRecording(MEMO.audioPath)
+    kit.addRecording(later.audioPath)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new TranscriptionRejectedError('bad container')
+      }
+      if (call === 2) {
+        return 'memo transcript'
+      }
+      throw new AppError('network', 'provider down')
+    })
+    await kit.reconcile()
+
+    expect(await kit.service.listFailed(3)).toEqual([
+      {
+        base: later.base,
+        title: later.title,
+        message: null,
+      },
+      {
+        base: earlier.base,
+        title: earlier.title,
+        message: 'bad container',
+      },
+    ])
+  })
+})
+
+describe('AudioMemoTranscriptionService.reconcile with a forced memo', () => {
+  async function createFailedKit(): Promise<Awaited<ReturnType<typeof createAudioMemoTestKit>>> {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new TranscriptionRejectedError('bad bytes')))
+    await kit.reconcile()
+    return kit
+  }
+
+  it('transcribes a failed memo again and rewrites its note', async () => {
+    const kit = await createFailedKit()
+    const dailyWrites = kit.noteFile.getWrites(DAILY).length
+    kit.transcription.setResult('memo transcript')
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual(DONE)
+    expect(kit.noteFile.getWrites(MEMO.notePath).at(-1)).toContain('memo transcript')
+    expect(kit.noteFile.getWrites(DAILY)).toHaveLength(dailyWrites)
+    expect(await kit.service.listFailed(3)).toEqual([])
+  })
+
+  it('settles a forced memo as failed again after one failed attempt', async () => {
+    const kit = await createFailedKit()
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+
+    const noteWrites = kit.noteFile.getWrites(MEMO.notePath).length
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(await kit.service.listFailed(3)).toMatchObject([{ message: 'provider down' }])
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toHaveLength(noteWrites)
+  })
+
+  it('sends only the failed segment of a forced memo again', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 2) {
+        throw new TranscriptionRejectedError('bad bytes')
+      }
+      return 'first part'
+    })
+    await kit.reconcile()
+    kit.transcription.setResult('second part')
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(3)
+    const note = kit.noteFile.getWrites(MEMO.notePath).at(-1)
+    expect(note).toContain('first part')
+    expect(note).toContain('second part')
+  })
+
+  it('leaves the note of a forced memo that has no failed segment', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult('memo transcript')
+    await kit.reconcile()
+    const noteWrites = kit.noteFile.getWrites(MEMO.notePath).length
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual({ pending: 0, transcribed: 0, rejected: 0, stopped: null })
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toHaveLength(noteWrites)
+  })
+
+  it('rewrites the note when a forced retry recovers one of two failed segments', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    kit.transcription.setResult(() => Promise.reject(new TranscriptionRejectedError('bad bytes')))
+    await kit.reconcile()
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 2) {
+        throw new TranscriptionRejectedError('bad bytes')
+      }
+      return 'first part'
+    })
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    const note = kit.noteFile.getWrites(MEMO.notePath).at(-1)
+    expect(note).toContain('first part')
+    expect(note).toContain('Part 2 transcription failed: bad bytes')
+  })
+
+  it('counts a failed forced retry of a waiting memo as one more failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+
+    await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(await kit.service.listFailed(3)).toMatchObject([{ message: null }])
+    expect(kit.noteFile.getWrites(MEMO.notePath)).toEqual([])
+  })
+
+  it('retries a waiting memo before its hour is over', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+    kit.transcription.setResult('memo transcript')
+
+    const outcome = await kit.reconcile({ forced: new Set([MEMO.base]) })
+
+    expect(outcome).toEqual(DONE)
   })
 })
 

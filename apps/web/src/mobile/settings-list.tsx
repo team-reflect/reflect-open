@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils.ts'
  * rounded section cards with hairline row separators, a small muted header
  * above and an explanatory footer below (the platform's Settings idiom).
  * Rows come in the standard shapes — static value, disclosure (chevron),
- * switch, menu choice, action, and checkmark selection.
+ * switch, menu choice, action, trailing button, and checkmark selection.
  */
 
 /**
@@ -230,6 +230,56 @@ export function SettingsActionRow({
       ) : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
+  )
+}
+
+interface SettingsButtonRowProps {
+  label: string
+  /**
+   * Muted text under the label, at most two lines.
+   */
+  description: string
+  buttonLabel: string
+  onPress: () => void
+  disabled?: boolean
+  /**
+   * Replaces the button with a spinner.
+   */
+  pending?: boolean
+}
+
+/**
+ * A static label and description with a trailing text button.
+ */
+export function SettingsButtonRow({
+  label,
+  description,
+  buttonLabel,
+  onPress,
+  disabled,
+  pending,
+}: SettingsButtonRowProps): ReactElement {
+  return (
+    <div className={ROW_CLASS}>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate">{label}</span>
+        <span className="line-clamp-2 text-xs text-text-secondary">{description}</span>
+      </span>
+      {pending === true ? (
+        <Spinner />
+      ) : (
+        <button
+          type="button"
+          data-back-swipe="on"
+          aria-label={`${buttonLabel} ${label}`}
+          className="-my-2 -mr-2 shrink-0 p-2 text-primary transition-opacity active:opacity-60 disabled:opacity-50"
+          onClick={onPress}
+          disabled={disabled}
+        >
+          {buttonLabel}
+        </button>
+      )}
+    </div>
   )
 }
 

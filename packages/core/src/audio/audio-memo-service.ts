@@ -36,6 +36,7 @@ import {
   createAudioMemoTranscriptionService,
   type AudioMemoTranscriptionService,
   type AudioMemoTranscriptionSession,
+  type FailedAudioMemo,
 } from './audio-memo-transcription-service.ts'
 import type {
   AudioRecorderSegment,
@@ -332,6 +333,14 @@ export interface AudioMemoService {
    * Open the desktop recording surface of the open graph's session; throws when no graph is open.
    */
   openSession(options: AudioMemoSessionOptions): AudioMemoSession
+  /**
+   * Recordings of the open graph with a segment that failed to transcribe, newest first.
+   */
+  listFailedTranscriptions(): Promise<FailedAudioMemo[]>
+  /**
+   * Transcribe one recording's failed segments again; resolves when that attempt has ended.
+   */
+  retryTranscription(base: string): Promise<void>
 }
 
 const NO_PROVIDER_REASON = 'Add an OpenAI or Gemini model in Settings to record audio memos'
@@ -862,6 +871,10 @@ class AudioMemoSessionImpl implements AudioMemoSession {
 class AudioMemoServiceImpl implements AudioMemoService {
   readonly #deps: AudioMemoServiceDeps
   readonly #transcriptions: AudioMemoTranscriptionService
+  /**
+   * The transcription lifecycle of the pipeline opened last.
+   */
+  #lifecycle: AudioMemoTranscriptionSession | null = null
   readonly #mainWindow: boolean
 
   constructor(deps: AudioMemoServiceDeps) {
@@ -888,6 +901,8 @@ class AudioMemoServiceImpl implements AudioMemoService {
   openPipeline(options: AudioMemoPipelineOptions): AudioMemoPipeline {
     const { aiProviderConfig, progress, logger, noteFile, assetStore, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
+    // One lifecycle per graph session, main window only.
+    this.#lifecycle = this.#mainWindow ? this.#transcriptions.openSession({ generation }) : null
     return new AudioMemoPipelineImpl(
       {
         aiProviderConfig,
@@ -895,13 +910,21 @@ class AudioMemoServiceImpl implements AudioMemoService {
         logger,
         noteFile,
         assetStore,
-        // One lifecycle per graph session, main window only.
-        reconciler: this.#mainWindow ? this.#transcriptions.openSession({ generation }) : null,
+        reconciler: this.#lifecycle,
         capturePartAt: (input, at) => this.#capturePartAt(input, at),
       },
       generation,
       options,
     )
+  }
+
+  async listFailedTranscriptions(): Promise<FailedAudioMemo[]> {
+    const { generation } = requireGraphSession(this.#deps.graphSession)
+    return await this.#transcriptions.listFailed(generation)
+  }
+
+  async retryTranscription(base: string): Promise<void> {
+    await this.#lifecycle?.retry(base)
   }
 
   openSession(options: AudioMemoSessionOptions): AudioMemoSession {

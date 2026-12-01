@@ -45,7 +45,10 @@ touches a Reflect server, because there isn't one.
   (`packages/core/src/audio/audio-memo-transcription-service.ts`) writes a
   transcript note, resolves or creates the `Audio memos` category note, and
   backlinks both from the daily note under `## [[Audio memos]]`. Pending
-  memos retry in the background.
+  memos retry in the background. A failed segment does not hold back other
+  memos: it is retried by the first pass after one hour, and its third failure becomes a
+  failure line in the note. Settings lists the failed memos, each with a
+  Retry that attempts the failed segments again at once.
 - **No key configured.** The mic button is disabled with a tooltip pointing
   at Settings; there is no metered tier to fall back to.
 
