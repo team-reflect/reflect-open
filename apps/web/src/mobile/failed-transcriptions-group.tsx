@@ -6,7 +6,7 @@ import { SettingsButtonRow, SettingsGroup } from './settings-list.tsx'
  * The audio memos that failed to transcribe, each with a retry. Hidden when there are none.
  */
 export function FailedTranscriptionsGroup(): ReactElement | null {
-  const { memos, retryingBase, retry } = useFailedAudioMemos()
+  const { memos, retryingMemo, retry } = useFailedAudioMemos()
 
   if (memos.length === 0) {
     return null
@@ -23,9 +23,9 @@ export function FailedTranscriptionsGroup(): ReactElement | null {
           label={memo.title}
           description={memo.message ?? 'Retrying automatically'}
           buttonLabel="Retry"
-          pending={retryingBase === memo.base}
-          disabled={retryingBase !== null}
-          onPress={() => retry(memo.base)}
+          pending={retryingMemo?.base === memo.base}
+          disabled={retryingMemo !== null}
+          onPress={() => retry(memo)}
         />
       ))}
     </SettingsGroup>

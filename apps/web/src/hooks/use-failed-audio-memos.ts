@@ -8,10 +8,10 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 interface FailedAudioMemos {
   memos: FailedAudioMemo[]
   /**
-   * The base of the memo that is transcribed again right now.
+   * The memo that is transcribed again right now.
    */
-  retryingBase: string | null
-  retry: (base: string) => void
+  retryingMemo: FailedAudioMemo | null
+  retry: (memo: FailedAudioMemo) => void
 }
 
 /**
@@ -20,7 +20,7 @@ interface FailedAudioMemos {
 export function useFailedAudioMemos(): FailedAudioMemos {
   const { audioMemo } = useCoreServices()
   const graph = useGraphInfo()
-  const [retryingBase, setRetryingBase] = useState<string | null>(null)
+  const [retryingMemo, setRetryingMemo] = useState<FailedAudioMemo | null>(null)
   const { data, refetch } = useQuery({
     queryKey: queryKeys.audioMemo.failed(graph?.root),
     queryFn: () => audioMemo.listFailedTranscriptions(),
@@ -28,18 +28,18 @@ export function useFailedAudioMemos(): FailedAudioMemos {
     refetchOnWindowFocus: true,
   })
 
-  const retry = async (base: string): Promise<void> => {
-    setRetryingBase(base)
-    await audioMemo.retryTranscription(base)
+  const retry = async (memo: FailedAudioMemo): Promise<void> => {
+    setRetryingMemo(memo)
+    await audioMemo.retryTranscription(memo.base)
     await refetch()
-    setRetryingBase(null)
+    setRetryingMemo(null)
   }
 
   return {
     memos: data ?? [],
-    retryingBase,
-    retry: (base) => {
-      void retry(base)
+    retryingMemo,
+    retry: (memo) => {
+      void retry(memo)
     },
   }
 }

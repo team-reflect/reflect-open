@@ -7,7 +7,7 @@ import { SettingsField } from './field.tsx'
  * The audio memos that failed to transcribe, each with a retry. Renders nothing when there are none.
  */
 export function FailedTranscriptionsField(): ReactElement | null {
-  const { memos, retryingBase, retry } = useFailedAudioMemos()
+  const { memos, retryingMemo, retry } = useFailedAudioMemos()
 
   if (memos.length === 0) {
     return null
@@ -34,10 +34,10 @@ export function FailedTranscriptionsField(): ReactElement | null {
               size="xs"
               variant="secondary"
               aria-label={`Retry ${memo.title}`}
-              disabled={retryingBase !== null}
-              onClick={() => retry(memo.base)}
+              disabled={retryingMemo !== null}
+              onClick={() => retry(memo)}
             >
-              {retryingBase === memo.base ? 'Retrying…' : 'Retry'}
+              {retryingMemo?.base === memo.base ? 'Retrying…' : 'Retry'}
             </Button>
           </li>
         ))}
