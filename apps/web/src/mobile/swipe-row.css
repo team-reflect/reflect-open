@@ -173,8 +173,9 @@
 }
 
 /* An armed row dims the other actions and swaps the centered label of the last
-   action for a second label at the leading edge of the pill. One label fades
-   out before the other fades in. */
+   action for a second label at the leading edge of the pill. The centered label
+   moves out toward the leading edge, then the other moves in from the trailing
+   side. The centered label moves inside its box: the box follows the scroll. */
 .swipe-row[data-full-swipe] .swipe-action:not(:last-child) > * {
   transition: opacity 150ms ease-out;
 }
@@ -183,20 +184,21 @@
   opacity: 0.4;
 }
 
-.swipe-action-label:has(+ .swipe-action-armed-label),
+.swipe-action-label:has(+ .swipe-action-armed-label) > *,
 .swipe-action-armed-label {
   transition:
-    opacity 75ms linear,
-    translate 75ms ease-out;
-}
-
-.swipe-action-armed-label,
-.swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) {
-  opacity: 0;
+    opacity 200ms ease-out,
+    translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .swipe-action-armed-label {
-  translate: calc(var(--spacing) * 3);
+  opacity: 0;
+  translate: calc(var(--spacing) * 8);
+}
+
+.swipe-row[data-armed] .swipe-action-label:has(+ .swipe-action-armed-label) > * {
+  opacity: 0;
+  translate: calc(var(--spacing) * -8);
 }
 
 .swipe-row[data-armed] .swipe-action-armed-label {
@@ -204,7 +206,7 @@
   translate: 0;
 }
 
-.swipe-row:not([data-armed]) .swipe-action-label:has(+ .swipe-action-armed-label),
+.swipe-row:not([data-armed]) .swipe-action-label:has(+ .swipe-action-armed-label) > *,
 .swipe-row[data-armed] .swipe-action-armed-label {
-  transition-delay: 75ms;
+  transition-delay: 50ms;
 }

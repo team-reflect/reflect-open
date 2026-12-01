@@ -33,10 +33,10 @@ export function SwipeActionButton({
   onClick,
 }: SwipeActionButtonProps): ReactElement {
   const content = (
-    <>
+    <span className="flex items-center gap-1">
       {icon}
       <span aria-hidden>{label}</span>
-    </>
+    </span>
   )
   return (
     <button
@@ -51,11 +51,9 @@ export function SwipeActionButton({
           className,
         )}
       >
-        <span className="swipe-action-label flex items-center gap-1">{content}</span>
+        <span className="swipe-action-label">{content}</span>
         {(fullSwipe ?? false) ? (
-          <span className="swipe-action-armed-label absolute inset-y-0 left-3 flex items-center gap-1">
-            {content}
-          </span>
+          <span className="swipe-action-armed-label absolute inset-y-0 left-3 flex">{content}</span>
         ) : null}
       </span>
     </button>
