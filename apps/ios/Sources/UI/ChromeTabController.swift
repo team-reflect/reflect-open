@@ -12,9 +12,11 @@ import WebKit
 /// each state.
 @MainActor
 final class ChromeTabController: UITabBarController, UITabBarControllerDelegate {
-  /// The narrowest window that shows the sidebar. A narrower window shows
-  /// only the tab bar.
-  private static let sidebarMinWidth: CGFloat = 1100
+  /// The narrowest window whose sidebar tiles beside the content and starts
+  /// open. A landscape window this wide still leaves the page about 720 pt.
+  /// A narrower window, such as an 11-inch iPad in portrait, shows only the
+  /// tab bar until the toggle lays the sidebar over the content.
+  private static let sidebarMinWidth: CGFloat = 1000
 
   /// Sends an intent to the page.
   var send: (ChromeIntent) -> Void = { _ in }
