@@ -32,9 +32,9 @@ export async function leaveListItems({
   height,
   remove,
 }: LeaveListItemsOptions): Promise<void> {
-  const last = items.at(-1)
-  const list = last?.parentElement
-  if (!last || !list || list.hasAttribute('data-leave-list')) {
+  const first = items[0]
+  const list = first?.parentElement
+  if (!first || !list || list.hasAttribute('data-leave-list')) {
     remove()
     return
   }
@@ -46,7 +46,7 @@ export async function leaveListItems({
   // where it sticks once the items are removed: at the sticky line, inside
   // its parent.
   const scrollerTop = scroller.getBoundingClientRect().top
-  const leavingBottom = last.getBoundingClientRect().bottom
+  const leavingTop = first.getBoundingClientRect().top
   for (const sticky of list.querySelectorAll<HTMLElement>('[data-leave-sticky]')) {
     const parent = sticky.parentElement
     if (!parent) {
@@ -54,8 +54,8 @@ export async function leaveListItems({
     }
     const rect = sticky.getBoundingClientRect()
     const parentRect = parent.getBoundingClientRect()
-    const topMove = parentRect.top >= leavingBottom ? pull - height : pull
-    const bottomMove = parentRect.bottom >= leavingBottom ? pull - height : pull
+    const topMove = parentRect.top > leavingTop ? pull - height : pull
+    const bottomMove = parentRect.bottom > leavingTop ? pull - height : pull
     const stickyLine = scrollerTop + Number.parseFloat(getComputedStyle(sticky).top)
     const top = Math.max(
       parentRect.top + topMove,
@@ -65,7 +65,7 @@ export async function leaveListItems({
   }
   list.style.setProperty('--leave-shift', `${-height}px`)
   list.style.setProperty('--leave-pull', `${pull}px`)
-  list.dataset.leaveList = pull > 0 ? 'pull' : ''
+  list.setAttribute('data-leave-list', pull > 0 ? 'pull' : '')
   for (const item of items) {
     item.toggleAttribute('data-leaving', true)
   }
@@ -77,7 +77,5 @@ export async function leaveListItems({
   for (const item of items) {
     item.toggleAttribute('data-leaving', false)
   }
-  delete list.dataset.leaveList
-  list.style.removeProperty('--leave-shift')
-  list.style.removeProperty('--leave-pull')
+  list.removeAttribute('data-leave-list')
 }
