@@ -372,6 +372,7 @@ export function TaskList({
                   style={{ height: trackHeights.get(index) }}
                 >
                   <div
+                    data-leave-sticky=""
                     className="pointer-events-auto sticky top-0"
                     style={{ height: HEADER_HEIGHT }}
                   >
