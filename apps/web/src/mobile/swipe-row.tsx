@@ -59,8 +59,8 @@ interface SwipeRowProps {
  * the actions stay pinned under the surface with `position: sticky`. The
  * browser runs the drag, the release decision, and the snap; the row reports
  * where it settled and scrolls itself when `revealed` changes. With
- * `onFullSwipe`, the scroll range goes on past the open position, and an armed
- * row has a third snap position at its end.
+ * `onFullSwipe`, the scroll range goes on past the open position up to the
+ * width of the row, and an armed row has a third snap position at its end.
  */
 export function SwipeRow({
   revealed,
@@ -128,12 +128,11 @@ export function SwipeRow({
       return
     }
     const controller = new AbortController()
-    // Any horizontal scroll (finger, trackpad, keyboard) turns on the swipe
-    // styles in `swipe-row.css`.
+    // Any horizontal scroll (finger, trackpad, keyboard) turns on the swipe styles.
     scroller.addEventListener(
       'scroll',
       () => {
-        scroller.dataset.active = ''
+        activate(scroller, actions)
         updateArmed(scroller, actions)
       },
       { passive: true, signal: controller.signal },
@@ -207,7 +206,7 @@ export function SwipeRow({
     heldAtRef.current = null
     // An open row keeps the swipe styles, also when the row remounts open.
     if (revealed) {
-      scroller.dataset.active = ''
+      activate(scroller, actions)
     }
     const first = !positionedRef.current
     positionedRef.current = true
@@ -273,6 +272,15 @@ export function SwipeRow({
       ></span>
     </div>
   )
+}
+
+/**
+ * Turns on the swipe styles in `swipe-row.css`, which place their animations
+ * by the open position.
+ */
+function activate(scroller: HTMLElement, actions: HTMLElement): void {
+  scroller.style.setProperty('--swipe-row-open', `${actions.getBoundingClientRect().width}px`)
+  scroller.dataset.active = ''
 }
 
 /**

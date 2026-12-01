@@ -32,23 +32,23 @@
 }
 
 /* Only a swiped or open row animates, so a long list holds no idle animations.
-   Each action has an equal share of the scroll range, counted from the trailing
-   edge, and it grows over its whole share. */
+   Each action has an equal share of the range up to the open position, counted
+   from the trailing edge, and it grows over its whole share. */
 .swipe-row[data-active] .swipe-action {
   animation: swipe-action-grow linear both;
   animation-timeline: scroll(nearest inline);
   animation-range: calc(
-      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open-share, 100%)
+      (sibling-count() - sibling-index()) / sibling-count() * var(--swipe-row-open)
     )
-    calc(
-      (sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open-share, 100%)
-    );
+    calc((sibling-count() - sibling-index() + 1) / sibling-count() * var(--swipe-row-open));
 }
 
-/* Full swipe. The scroll range goes on past the open position by the width of
-   the actions, so the open position is at half of the range. */
+/* Full swipe. The scroll range goes on past the open position, up to the width
+   of the row. Animations past the open position start as far before it as the
+   range ends after it, so their middle keyframe is the open position. */
 .swipe-row[data-full-swipe] {
-  --swipe-row-open-share: 50%;
+  container-type: inline-size;
+  --swipe-row-past-open: calc(2 * var(--swipe-row-open) - 100%) 100%;
 }
 
 .swipe-row[data-full-swipe] .swipe-row-actions::after {
@@ -56,7 +56,7 @@
   position: absolute;
   top: 0;
   left: 100%;
-  width: 100%;
+  width: calc(100cqw - 100%);
   height: 1px;
 }
 
@@ -75,29 +75,30 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 200%;
+  width: 100cqw;
   overflow: clip;
   pointer-events: none;
 }
 
-/* Starts at the center of the last pill's trailing cap, as wide as the actions. */
+/* Starts at the center of the last pill's trailing cap, as wide as the range
+   past the open position. */
 .swipe-row-stretch-slice {
   position: absolute;
   top: 50%;
-  left: calc(50% - var(--spacing) * 6.5);
-  width: 50%;
+  left: calc(var(--swipe-row-open) - var(--spacing) * 6.5);
+  width: calc(100% - var(--swipe-row-open));
   height: calc(var(--spacing) * 9);
   margin-top: calc(var(--spacing) * -4.5);
   transform-origin: left;
   scale: 0 1;
 }
 
-/* As wide as the actions, so `translate: 100%` is the range past the open position. */
+/* As wide as the range past the open position, so `translate: 100%` is that range. */
 .swipe-row-stretch-cap {
   position: absolute;
   top: 50%;
-  left: calc(50% - var(--spacing) * 11);
-  width: 50%;
+  left: calc(var(--swipe-row-open) - var(--spacing) * 11);
+  width: calc(100% - var(--swipe-row-open));
   height: calc(var(--spacing) * 9);
   margin-top: calc(var(--spacing) * -4.5);
   opacity: 0;
@@ -110,9 +111,9 @@
   border-radius: calc(infinity * 1px);
 }
 
-/* Both animations cover the whole scroll range and hold their first value up
-   to the open position: an animation that starts later waits for the main
-   thread when the scroll position enters its range. */
+/* Both animations hold their first value up to the open position: an animation
+   that starts later waits for the main thread when the scroll position enters
+   its range. */
 @keyframes swipe-stretch-slice {
   0%,
   50% {
@@ -142,23 +143,24 @@
 .swipe-row[data-active] .swipe-row-stretch-slice {
   animation: swipe-stretch-slice linear both;
   animation-timeline: scroll(nearest inline);
+  animation-range: var(--swipe-row-past-open);
 }
 
 .swipe-row[data-active] .swipe-row-stretch-cap {
   animation: swipe-stretch-cap linear both;
   animation-timeline: scroll(nearest inline);
+  animation-range: var(--swipe-row-past-open);
 }
 
 /* Past the open position the label of the last action stays in the center of
-   its stretched pill: the pill's center moves at half the scroll speed. The
-   range is a length around the open position, so the slope needs no width. */
+   its stretched pill: the pill's center moves at half the scroll speed. */
 @keyframes swipe-label-center {
   0%,
   50% {
     translate: 0;
   }
   100% {
-    translate: 200px;
+    translate: calc((100cqw - var(--swipe-row-open)) / 2);
   }
 }
 
@@ -166,7 +168,7 @@
   .swipe-row[data-full-swipe][data-active] .swipe-action:last-child .swipe-action-label {
     animation: swipe-label-center linear both;
     animation-timeline: scroll(nearest inline);
-    animation-range: calc(50% - 400px) calc(50% + 400px);
+    animation-range: var(--swipe-row-past-open);
   }
 }
 
