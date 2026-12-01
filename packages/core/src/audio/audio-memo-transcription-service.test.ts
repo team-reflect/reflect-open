@@ -346,23 +346,128 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     ])
   })
 
-  it('stops the pass on the first failure — the rest would fail the same way', async () => {
+  it('a failed memo stays pending and the pass continues with the next memo', async () => {
     const kit = await createAudioMemoTestKit()
     const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
     kit.addRecording(earlier.audioPath)
     kit.addRecording(MEMO.audioPath)
-    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new AppError('network', 'provider down')
+      }
+      return 'second transcript'
+    })
 
-    const outcome = await kit.reconcile({ formatTranscript: true })
+    const outcome = await kit.reconcile()
+
+    expect(outcome).toEqual({
+      pending: 2,
+      transcribed: 1,
+      rejected: 0,
+      stopped: { reason: 'network', message: 'provider down' },
+    })
+    expect(kit.noteFile.getWrites(earlier.notePath)).toEqual([])
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('second transcript')
+  })
+
+  it('reports the first failure when several memos fail', async () => {
+    const kit = await createAudioMemoTestKit()
+    const earlier = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
+    kit.addRecording(earlier.audioPath)
+    kit.addRecording(MEMO.audioPath)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      return Promise.reject(new AppError('network', `failure ${call}`))
+    })
+
+    const outcome = await kit.reconcile()
 
     expect(outcome).toEqual({
       pending: 2,
       transcribed: 0,
       rejected: 0,
-      stopped: { reason: 'network', message: 'provider down' },
+      stopped: { reason: 'network', message: 'failure 1' },
     })
-    expect(kit.transcription.calls()).toHaveLength(1)
+    expect(kit.transcription.calls()).toHaveLength(2)
     expect(kit.noteFile.writes()).toEqual([])
+  })
+
+  it('waits an hour before it retries a failed memo', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+
+    await kit.clock.advance(59 * 60_000)
+    const waiting = await kit.reconcile()
+
+    expect(waiting).toEqual({ pending: 1, transcribed: 0, rejected: 0, stopped: null })
+    expect(kit.transcription.calls()).toHaveLength(1)
+
+    await kit.clock.advance(60_000)
+    await kit.reconcile()
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+  })
+
+  it('settles a memo as failed on its third failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    const cacheName = 'audio-memo-2026-06-11-153022-845.webm.json'
+    const cached = (): unknown => JSON.parse(kit.assetStore.transcripts().get(cacheName) ?? 'null')
+
+    await kit.reconcile()
+    expect(cached()).toMatchObject({ failures: 1 })
+
+    await kit.clock.advance(60 * 60_000)
+    await kit.reconcile()
+    expect(cached()).toMatchObject({ failures: 2 })
+    expect(kit.noteFile.writes()).toEqual([])
+
+    await kit.clock.advance(60 * 60_000)
+    const third = await kit.reconcile()
+
+    expect(third).toEqual({ pending: 1, transcribed: 0, rejected: 1, stopped: null })
+    expect(cached()).toEqual({ rejected: 'provider down' })
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain(
+      'Transcription failed: provider down',
+    )
+
+    await kit.clock.advance(60 * 60_000)
+    const fourth = await kit.reconcile()
+
+    expect(fourth).toEqual(NOTHING)
+    expect(kit.transcription.calls()).toHaveLength(3)
+  })
+
+  it('a segment that fails three times is one failure line beside the other segments', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(audioMemoPartPath(MEMO, 1, false))
+    kit.addRecording(audioMemoPartPath(MEMO, 2, true))
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    await kit.reconcile()
+    await kit.clock.advance(60 * 60_000)
+    await kit.reconcile()
+    await kit.clock.advance(60 * 60_000)
+    let call = 0
+    kit.transcription.setResult(() => {
+      call += 1
+      if (call === 1) {
+        throw new AppError('network', 'provider down')
+      }
+      return 'second part'
+    })
+
+    const outcome = await kit.reconcile()
+
+    expect(outcome).toEqual(DONE)
+    const note = kit.noteFile.getWrites(MEMO.notePath)[0]
+    expect(note).toContain('Part 1 transcription failed: provider down')
+    expect(note).toContain('second part')
   })
 
   it('a memo that failed to transcribe drains on the next pass — e.g. the next app launch', async () => {
@@ -378,6 +483,7 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     // Nothing about the pending memo lives in memory: a later pass — the next
     // trigger, or the mount pass after an app restart — recomputes it from
     // the same on-disk state and drains it.
+    await kit.clock.advance(60 * 60_000)
     kit.transcription.setResult('memo transcript')
     const relaunched = await kit.reconcile()
 
@@ -448,6 +554,21 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
 
     expect(outcome).toMatchObject({ pending: 2, transcribed: 1, stopped: { reason: 'stale' } })
     expect(kit.transcription.calls()).toHaveLength(1)
+  })
+
+  it('a call that fails during a graph switch is not counted as a failure', async () => {
+    const kit = await createAudioMemoTestKit()
+    kit.addRecording(MEMO.audioPath)
+    let closed = false
+    kit.transcription.setResult(() => {
+      closed = true
+      throw new AppError('network', 'gate closed')
+    })
+
+    const outcome = await kit.reconcile({ isStale: () => closed })
+
+    expect(outcome).toMatchObject({ stopped: { reason: 'stale' } })
+    expect(kit.assetStore.transcripts().size).toBe(0)
   })
 
   it('a graph switch during transcription stops before any write', async () => {

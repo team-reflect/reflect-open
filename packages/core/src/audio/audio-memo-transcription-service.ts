@@ -48,6 +48,16 @@ import { returnNull } from '@ocavue/utils'
 const MEMOS_NOTE_TITLE = 'Audio memos'
 
 /**
+ * Failed attempts after which a segment is settled as a failure.
+ */
+const MAX_PART_FAILURES = 3
+
+/**
+ * The wait between two attempts on a segment.
+ */
+const RETRY_WAIT_MS = 60 * 60_000
+
+/**
  * One reconcile pass of {@link AudioMemoTranscriptionService}.
  */
 export interface ReconcileAudioMemosInput {
@@ -83,11 +93,12 @@ export interface ReconcileAudioMemosOutcome {
    */
   transcribed: number
   /**
-   * Memos whose recording the provider refused — tombstoned with a failure note.
+   * Memos whose every segment failed for good — tombstoned with a failure note.
    */
   rejected: number
   /**
-   * Why memos remain pending, or `null` when the pass drained.
+   * Why memos remain pending: the first failure of the pass or another stop. `null` when
+   * there is none.
    */
   stopped: ReconcileStop | null
 }
@@ -142,7 +153,7 @@ export interface AudioMemoTranscriptionSessionOptions {
 /**
  * The transcription half of the audio-memo pipeline, which is raw-first like
  * the capture-inbox spool: the recording itself is the durable artifact, and
- * transcription is async enrichment that can fail and retry freely.
+ * transcription is async enrichment that can fail and retry a few times.
  *
  * A memo's transcription is a note with the **same basename**
  * (`notes/<base>.md`). Any memo without one resolves or creates the
@@ -151,11 +162,12 @@ export interface AudioMemoTranscriptionSessionOptions {
  * transcription note, and backlinked from its day's daily note — transcript
  * note first, because it carries the result: a failure between the two
  * writes leaves an unlinked note, never a tombstoned memo whose transcript
- * was dropped. A failed pass (offline, bad key) leaves the memo pending; the
- * next trigger retries. Nothing is ever lost to a network error. A recording
- * the provider *refuses* (oversized, unsupported container) is tombstoned
- * with a failure note instead — retrying the same bytes can't help, and
- * stopping would wedge every memo behind it.
+ * was dropped. A failed segment (offline, bad key) leaves its memo pending
+ * and the pass moves on to the next memo. The segment is retried after
+ * `RETRY_WAIT_MS`, and its `MAX_PART_FAILURES`th failure settles it like a
+ * refusal. A recording the provider *refuses* (oversized, unsupported
+ * container) is tombstoned with a failure note at once — retrying the same
+ * bytes can't help. The recording itself is never removed.
  *
  * Deleting a transcription note does **not** resurrect it: the daily-note
  * backlink doubles as the tombstone (a memo is only pending while *neither*
@@ -183,9 +195,9 @@ export interface AudioMemoTranscriptionService {
    * Notes), never a backlink-tombstoned session whose transcript was dropped.
    * A segment the provider refuses is cached as a terminal failure and
    * surfaces as one line in the assembled note — one bad container never
-   * sinks the meeting. Any other failure stops the pass — one session's
-   * network or auth error means the rest would fail the same way. Never
-   * throws.
+   * sinks the meeting. Any other failure leaves that session pending and
+   * the pass continues with the next one; `stopped` reports the first such
+   * failure. Never throws.
    *
    * A transcription service that answers a whole-session transcript for the
    * key (the App Review demo) skips all of that: the session gets that
@@ -258,6 +270,10 @@ type TranscribeSessionPartsOutcome =
    * A segment's bytes aren't locally readable yet; assembly must wait.
    */
   | { status: 'partial' }
+  /**
+   * A segment's last failed attempt is too recent to retry.
+   */
+  | { status: 'waiting' }
   | { status: 'stale' }
   /**
    * A segment tripped the size guard — skip the session, never tombstone.
@@ -343,8 +359,8 @@ class AudioMemoTranscriptionSessionImpl implements AudioMemoTranscriptionSession
       this.#surfacedStop = null
       return
     }
-    // Expected, self-healing stops (network/config/stale) stay silent: offline
-    // retries on the next trigger, and a missing provider/key already disables
+    // Expected stops (network/config/stale) stay silent: offline retries on a
+    // later pass, and a missing provider/key already disables
     // the mic with the reason as its tooltip.
     if (isSilentStop(stopped) || this.#surfacedStop === stopped.message) {
       return
@@ -455,6 +471,7 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
     let transcribed = 0
     let rejected = 0
     let sawOversize = false
+    let firstStop: ReconcileStop | null = null
     let memosNoteTitle: string | null = null
     // The gate is consulted again after every slow await (the asset read, the
     // provider call), not just per session: a graph switch mid-transcription
@@ -512,16 +529,21 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           sawOversize = true
           continue
         }
-        if (parts.status === 'partial' || !isSessionReady(session, nowMs)) {
-          // Still recording, or a segment isn't locally readable yet — its
-          // finished segments are cached; assembly waits for a later pass.
+        if (
+          parts.status === 'partial' ||
+          parts.status === 'waiting' ||
+          !isSessionReady(session, nowMs)
+        ) {
+          // Still recording, a segment isn't locally readable yet, or a
+          // failed segment waits for its retry — the finished segments are
+          // cached; assembly waits for a later pass.
           continue
         }
         input.onWork?.()
         memosNoteTitle ??= await backlinkTarget.ensure(MEMOS_NOTE_TITLE, input.generation)
         if (stale()) return stalled()
-        const anyRejected = parts.results.some((result) => 'rejected' in result)
-        const allRejected = parts.results.every((result) => 'rejected' in result)
+        const anyRejected = parts.results.some((result) => result.text === undefined)
+        const allRejected = parts.results.every((result) => result.text === undefined)
         const stitched = stitchSessionTranscript(parts.results)
         let title = memo.title
         let body = stitched
@@ -561,25 +583,21 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
         if (stale()) {
           return stalled()
         }
-        return {
-          pending: sessions.length,
-          transcribed,
-          rejected,
-          stopped: { reason: toAppError(cause).kind, message: errorMessage(cause) },
-        }
+        firstStop ??= { reason: toAppError(cause).kind, message: errorMessage(cause) }
       }
     }
+    const oversizeStop: ReconcileStop | null = sawOversize
+      ? {
+          reason: 'oversize',
+          message:
+            'A recording segment is larger than the transcription size guard allows; it stays pending.',
+        }
+      : null
     return {
       pending: sessions.length,
       transcribed,
       rejected,
-      stopped: sawOversize
-        ? {
-            reason: 'oversize',
-            message:
-              'A recording segment is larger than the transcription size guard allows; it stays pending.',
-          }
-        : null,
+      stopped: firstStop ?? oversizeStop,
     }
   }
 
@@ -732,22 +750,28 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
    * Transcribe every uncached segment of one session, caching each result as
    * it lands. Cached segments cost nothing, so retries after a mid-session
    * failure only pay for what is still missing — and a session that is still
-   * recording gets its finished segments transcribed while it grows. Throws on
-   * unexpected provider errors (network, auth); the caller classifies them.
+   * recording gets its finished segments transcribed while it grows. An
+   * unexpected provider error (network, auth) is counted in the segment's
+   * cache entry and thrown for the caller to classify, until the count
+   * settles the segment as a failure.
    */
   async #transcribeSessionParts(
     input: TranscribeSessionPartsInput,
   ): Promise<TranscribeSessionPartsOutcome> {
-    const { assetStore, transcription } = this.#deps
+    const { assetStore, transcription, clock } = this.#deps
     const results: AudioMemoPartResult[] = []
     for (const part of input.session.parts) {
       if (input.isStale()) {
         return { status: 'stale' }
       }
       const cached = await this.#readPartTranscript(part, input.generation)
-      if (cached !== null) {
+      if (cached?.text !== undefined || cached?.rejected !== undefined) {
         results.push(cached)
         continue
+      }
+      const previousFailures = cached?.failures ?? 0
+      if (previousFailures > 0 && clock.now() < (cached?.failedAt ?? 0) + RETRY_WAIT_MS) {
+        return { status: 'waiting' }
       }
       if (part.placeholder) {
         return { status: 'partial' }
@@ -783,9 +807,20 @@ class AudioMemoTranscriptionServiceImpl implements AudioMemoTranscriptionService
           return { status: 'oversize' }
         }
         if (!isTranscriptionRejected(cause)) {
-          throw cause
+          if (input.isStale()) {
+            throw cause
+          }
+          const failures = previousFailures + 1
+          if (failures < MAX_PART_FAILURES) {
+            await this.#writePartTranscript(
+              part,
+              { failures, failedAt: clock.now() },
+              input.generation,
+            )
+            throw cause
+          }
         }
-        // Terminal for these bytes: cache the refusal so it is one failure
+        // Terminal for this segment: cache the failure so it is one failure
         // line in the note, not a retry loop.
         result = { rejected: errorMessage(cause) }
       }
