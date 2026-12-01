@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState, type ReactElement } from 'react'
+import { flushSync } from 'react-dom'
 import { CircleCheck } from 'lucide-react'
 import {
   todaysDailyTarget,
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { TaskBreadcrumbs } from '@/components/tasks/task-breadcrumbs.tsx'
 import { TaskGroupHeader } from '@/components/tasks/task-group-header.tsx'
-import { TaskList } from '@/components/tasks/task-list.tsx'
+import { TaskList, type TaskListHandle } from '@/components/tasks/task-list.tsx'
 import type { TaskListRow } from '@/lib/tasks/task-list-items.ts'
 import { useTaskFilters } from '@/lib/tasks/task-filters.ts'
 import { useVisibleTaskGroups } from '@/lib/tasks/use-visible-task-groups.ts'
@@ -61,6 +62,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const today = useToday()
   const { filters, toggle } = useTaskFilters()
   const searchInputRef = useRef<Focusable>(null)
+  const listRef = useRef<TaskListHandle>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The one row whose swipe actions are showing (its `taskId`), across all groups.
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
@@ -122,7 +124,23 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
 
   const openNote = useCallback((path: string) => navigate(routeForPath(path)), [navigate])
   const toggleTask = useCallback((task: OpenTask) => void commands.toggle([task]), [commands])
-  const deleteTask = useCallback((task: OpenTask) => void commands.remove([task]), [commands])
+  const deleteTask = useCallback(
+    (task: OpenTask) => {
+      const removeAfterLeave = async (): Promise<void> => {
+        await listRef.current?.collapseTask(task.taskId)
+        // The removal must paint together with the end of the leave styles.
+        // eslint-disable-next-line @eslint-react/dom-no-flush-sync
+        flushSync(() => {
+          if (revealedRow.get() === task.taskId) {
+            revealedRow.set(null)
+          }
+          void commands.remove([task])
+        })
+      }
+      void removeAfterLeave()
+    },
+    [commands, revealedRow],
+  )
 
   const closeRevealedRow = useCallback(() => revealedRow.set(null), [revealedRow])
 
@@ -220,6 +238,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
         </div>
       ) : (
         <TaskList
+          ref={listRef}
           // `isolate` makes a stacking context, so WebKit composites the sticky
           // headers and row surfaces inside the scroller, below the iOS scroll
           // indicator.

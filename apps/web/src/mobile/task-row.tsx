@@ -40,6 +40,7 @@ interface MobileTaskRowProps {
   onOpenNote: (notePath: string) => void
   /**
    * Delete the task outright; no confirmation, matching the sheet's Delete.
+   * The row stays as it is until the list removes it.
    */
   onDelete: (task: OpenTask) => void
 }
@@ -71,7 +72,6 @@ export function MobileTaskRow({
   const edit = (): void => onEdit(task)
   const remove = (): void => {
     hapticImpactLight(haptics)
-    close()
     onDelete(task)
   }
 

@@ -126,7 +126,7 @@ describe('SwipeRow', () => {
     await vi.waitFor(() => expect(scroller.scrollLeft).toBe(0))
   })
 
-  it('runs the full swipe when a drag past the threshold is released, then closes', async () => {
+  it('runs the full swipe when a drag past the threshold is released', async () => {
     const view = await mount(<Harness fullSwipe />)
     const scroller = getScroller(view.getByText('Row').element())
     const box = scroller.getBoundingClientRect()
@@ -140,8 +140,6 @@ describe('SwipeRow', () => {
 
     await mouse.up()
     await vi.waitFor(() => expect(onFullSwipe).toHaveBeenCalledOnce())
-    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(0))
-    await vi.waitFor(() => expect(scroller).not.toHaveAttribute('data-armed'))
   })
 
   it('disarms the full swipe when the drag moves back before the release', async () => {

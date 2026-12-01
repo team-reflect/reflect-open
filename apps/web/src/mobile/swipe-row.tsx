@@ -28,8 +28,9 @@ interface SwipeRowProps {
   actions: ReactNode
   /**
    * Runs the last action when a full swipe settles: the finger moved the row
-   * past the full-swipe threshold and lifted there. With it, the last action
-   * stretches while the row moves past the open position.
+   * past the full-swipe threshold and lifted there. The row stays at the end
+   * of its range. With it, the last action stretches while the row moves past
+   * the open position.
    */
   onFullSwipe?: (() => void) | undefined
   /**
@@ -109,8 +110,6 @@ export function SwipeRow({
       scroller.scrollLeft > getFullSwipeLeft(scroller, actions)
     ) {
       onFullSwipe()
-      // Places the row again, also when `revealed` did not change.
-      setLifts((count) => count + 1)
       return
     }
     setArmed(scroller, actions, false)
