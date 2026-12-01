@@ -89,10 +89,11 @@ export function SwipeRow({
     onBeginInteraction()
   })
 
-  // Arms the full swipe while a finger holds the row past the threshold. Only
-  // an armed row has the snap position at the end of the scroll range.
+  // Arms the full swipe while the row is past the threshold. Only an armed row
+  // has the snap position at the end of the scroll range, so a released row
+  // moves past the threshold only when it was armed.
   const updateArmed = useEffectEvent((scroller: HTMLElement, actions: HTMLElement) => {
-    if (onFullSwipe === undefined || watchRef.current?.isTouching() !== true) {
+    if (onFullSwipe === undefined) {
       return
     }
     const armed = scroller.scrollLeft > getFullSwipeLeft(scroller, actions)
@@ -104,6 +105,12 @@ export function SwipeRow({
   })
 
   const reportSettled = useEffectEvent((scroller: HTMLElement, actions: HTMLElement) => {
+    // A released row rests at a snap position. A row that rests anywhere else
+    // is under a finger: iOS sends no touch events for a finger that lands on
+    // a row in motion.
+    if (!isAtSnapPosition(scroller, actions)) {
+      return
+    }
     if (
       onFullSwipe !== undefined &&
       scroller.hasAttribute('data-armed') &&
@@ -281,6 +288,16 @@ export function SwipeRow({
 function activate(scroller: HTMLElement, actions: HTMLElement): void {
   scroller.style.setProperty('--swipe-row-open', `${actions.getBoundingClientRect().width}px`)
   scroller.dataset.active = ''
+}
+
+/**
+ * Whether the row is closed, open, or at the end of its scroll range.
+ */
+function isAtSnapPosition(scroller: HTMLElement, actions: HTMLElement): boolean {
+  const end = scroller.scrollWidth - scroller.clientWidth
+  return [0, actions.offsetWidth, end].some(
+    (position) => Math.abs(scroller.scrollLeft - position) < 1,
+  )
 }
 
 /**
