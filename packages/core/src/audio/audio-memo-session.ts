@@ -131,7 +131,7 @@ export function isSessionReady(session: AudioMemoSession, nowMs: number): boolea
   )
 }
 
-/** A segment's terminal transcription result, as cached and as stitched. */
+/** A segment's terminal transcription result, as cached and as stitched. */ // TODO: remove AudioMemoPartResult and AudioMemoPartCache
 export type AudioMemoPartResult =
   | { text: string; failures?: undefined }
   | { rejected: string; failures?: undefined }
@@ -151,11 +151,27 @@ export function partTranscriptName(part: AudioMemoPart): string {
   return `${part.path.slice(part.path.lastIndexOf('/') + 1)}.json`
 }
 
+// TODO: delete partResultSchema
 const partResultSchema = z.union([
   z.object({ text: z.string() }),
   z.object({ rejected: z.string() }),
   z.object({ failures: z.number(), failedAt: z.number() }),
 ])
+
+// TODO: rename partResultSchema_v2 to partResultSchema
+const audioMemoPartResultSchema = z.object({
+  // TODO: comment about what text is
+  text: z.string().optional(),
+  // TODO: comment about what rejected is
+  rejected: z.string().optional(),
+  // TODO: comment about what failures is
+  failures: z.number().optional(),
+  // TODO: comment about what failedAt is
+  failedAt: z.number().optional(),
+})
+
+// TODO: export this
+type AudioMemoPartResult_v2 = z.infer<typeof audioMemoPartResultSchema>
 
 /** Parse a cache entry, or `null` for anything unrecognizable. */
 export function decodePartResult(raw: string): AudioMemoPartCache | null {
