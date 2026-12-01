@@ -1,10 +1,10 @@
 // Prints the release notes of a release with a fresh "Download" section: one
 // badge per installer, each linked to that installer, and one badge for iPhone
 // and iPad, linked to TestFlight for a beta version or to the App Store for a
-// stable one. It reads the release as JSON from stdin, keeps the body, and
-// replaces the section between the RELEASE_NOTES_DOWNLOAD_LINKS_START and _END
-// markers, so a rerun gives the same result. An installer that is not among
-// the assets gets no badge.
+// stable one. It reads the release as JSON from stdin, keeps the body, removes
+// the section between the RELEASE_NOTES_DOWNLOAD_LINKS_START and _END markers,
+// and inserts the new section under the version heading, so a rerun gives the
+// same result. An installer that is not among the assets gets no badge.
 //
 //   gh release view <tag> --json body,assets |
 //     node apps/tauri/scripts/write-release-notes.ts --tag=<tag> --asset-prefix=<prefix>
@@ -107,7 +107,7 @@ if (!files.some((file) => assetNames.includes(file))) {
   fail(`no installer among the asset names. Expected: ${files.join(', ')}`)
 }
 
-let section = `<!-- RELEASE_NOTES_DOWNLOAD_LINKS_START -->\n\n## Download\n\n| Platform | Download (${tag}) |\n| --- | --- |\n`
+let section = `<!-- RELEASE_NOTES_DOWNLOAD_LINKS_START -->\n\n### Download\n\n| Platform | Download |\n| --- | --- |\n`
 for (const { heading, icon, badges } of PLATFORMS) {
   const markdown = badges
     .filter((badge) => badge.file === undefined || assetNames.includes(badge.file))
@@ -120,9 +120,18 @@ for (const { heading, icon, badges } of PLATFORMS) {
     section += `| **${heading}** | ${markdown.join('<br>')} |\n`
   }
 }
-section += '\n<!-- RELEASE_NOTES_DOWNLOAD_LINKS_END -->\n'
+section += '\n<!-- RELEASE_NOTES_DOWNLOAD_LINKS_END -->'
 
 const body = release.body
-  .replace(/^.*RELEASE_NOTES_DOWNLOAD_LINKS_START[\s\S]*?RELEASE_NOTES_DOWNLOAD_LINKS_END.*$/m, '')
-  .trimEnd()
-process.stdout.write(body ? `${body}\n\n${section}` : section)
+  .replace(
+    /\n*^.*RELEASE_NOTES_DOWNLOAD_LINKS_START[\s\S]*?RELEASE_NOTES_DOWNLOAD_LINKS_END.*$\n*/m,
+    '\n\n',
+  )
+  .trim()
+const heading = /^## .*$/m.exec(body)
+let notes = `${section}\n\n${body}`
+if (heading) {
+  const end = heading.index + heading[0].length
+  notes = `${body.slice(0, end)}\n\n${section}\n\n${body.slice(end).trimStart()}`
+}
+process.stdout.write(`${notes.trimEnd()}\n`)
