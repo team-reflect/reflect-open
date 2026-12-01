@@ -20,9 +20,9 @@ import {
   type TaskListItem,
   type TaskListRow,
 } from '@/lib/tasks/task-list-items.ts'
+import { leaveListItems } from '@/lib/leave-list-items.ts'
 import { cn } from '@/lib/utils.ts'
 import { useEntryScroll } from '@/routing/use-entry-scroll.ts'
-import './task-list.css'
 
 /**
  * Height (px) of a group header.
@@ -240,16 +240,6 @@ function findItemElement(list: HTMLElement, index: number): HTMLElement | undefi
 }
 
 /**
- * Resolves when the transitions under `element` end or are cancelled.
- */
-async function waitForTransitions(element: HTMLElement): Promise<void> {
-  const transitions = element
-    .getAnimations({ subtree: true })
-    .filter((animation) => animation instanceof CSSTransition)
-  await Promise.allSettled(transitions.map((transition) => transition.finished))
-}
-
-/**
  * The virtualized list of task groups, in its own scroll container. A group
  * header sticks to the top while its group is in view: the header item holds
  * a track as tall as the group, and the header is sticky inside the track.
@@ -316,11 +306,15 @@ export function TaskList({
         if (!container || !list || virtualizer === null || index === undefined) {
           return
         }
-        const row = findItemElement(list, index)
-        if (row === undefined || list.querySelector(':scope > li[data-leaving]') !== null) {
-          return
-        }
         const first = findFirstLeavingIndex(items, index)
+        const leaving: HTMLElement[] = []
+        for (let i = first; i <= index; i++) {
+          const item = findItemElement(list, i)
+          if (item === undefined) {
+            return
+          }
+          leaving.push(item)
+        }
         const next = items[index + 1]
         const endsGroup = next === undefined || next.kind === 'header'
         // The row before a last row takes over the gap under its group.
@@ -330,17 +324,7 @@ export function TaskList({
           virtualizer.getItemSize(index) -
           virtualizer.getItemOffset(first) -
           keptGap
-        // A shorter list pulls back a scroll offset near its end, so the items
-        // before the row move down by that much.
-        const maxOffset = Math.max(0, container.scrollHeight - height - container.clientHeight)
-        const pull = Math.max(0, Math.min(height, container.scrollTop - maxOffset))
-        list.style.setProperty('--task-list-shift', `${-height}px`)
-        list.style.setProperty('--task-list-pull', `${pull}px`)
-        for (let i = first; i < index; i++) {
-          findItemElement(list, i)?.setAttribute('data-leaving', '')
-        }
-        row.dataset.leaving = pull > 0 ? 'pull' : ''
-        await waitForTransitions(list)
+        await leaveListItems({ scroller: container, items: leaving, height })
       },
     }
   }, [items, indexByTaskId, groupGap])
@@ -357,7 +341,7 @@ export function TaskList({
   return (
     <div
       ref={containerRef}
-      className={cn('task-list overflow-y-auto', className)}
+      className={cn('overflow-y-auto', className)}
       onContextMenu={onContextMenu}
     >
       <ItemsContext value={items}>
