@@ -47,12 +47,11 @@ export interface TaskListHandle {
    */
   revealTask: (taskId: string) => void
   /**
-   * Moves the row of a task out of the list and closes its gap, with the
-   * header and breadcrumb that only this task holds. The task stays in the
-   * list: remove it in a synchronous update when the promise resolves. A row
-   * out of view, or a second row while one leaves, resolves at once.
+   * Removes a task with the leave animation: its row leaves the list, with
+   * the header and breadcrumb that only this task holds, and then `remove`
+   * runs. For a row that is not mounted, `remove` runs at once.
    */
-  collapseTask: (taskId: string) => Promise<void>
+  removeTask: (taskId: string, remove: () => void) => void
 }
 
 interface TaskListProps {
@@ -231,15 +230,6 @@ function findFirstLeavingIndex(items: readonly TaskListItem[], index: number): n
 }
 
 /**
- * The mounted element of the item at `index`.
- */
-function findItemElement(list: HTMLElement, index: number): HTMLElement | undefined {
-  return [...list.querySelectorAll<HTMLElement>(':scope > li')].find(
-    (item) => item.dataset.index === String(index),
-  )
-}
-
-/**
  * The virtualized list of task groups, in its own scroll container. A group
  * header sticks to the top while its group is in view: the header item holds
  * a track as tall as the group, and the header is sticky inside the track.
@@ -298,19 +288,22 @@ export function TaskList({
           virtualizer.scrollToIndex(index, { align: 'end' })
         }
       },
-      collapseTask: async (taskId) => {
+      removeTask: (taskId, remove) => {
         const container = containerRef.current
-        const list = container?.querySelector('ul')
         const virtualizer = virtualizerRef.current
         const index = indexByTaskId.get(taskId)
-        if (!container || !list || virtualizer === null || index === undefined) {
+        if (container === null || virtualizer === null || index === undefined) {
+          remove()
           return
         }
         const first = findFirstLeavingIndex(items, index)
         const leaving: HTMLElement[] = []
         for (let i = first; i <= index; i++) {
-          const item = findItemElement(list, i)
-          if (item === undefined) {
+          const item = container.querySelector<HTMLElement>(
+            `ul > [data-index="${CSS.escape(String(i))}"]`,
+          )
+          if (item === null) {
+            remove()
             return
           }
           leaving.push(item)
@@ -324,7 +317,7 @@ export function TaskList({
           virtualizer.getItemSize(index) -
           virtualizer.getItemOffset(first) -
           keptGap
-        await leaveListItems({ scroller: container, items: leaving, height })
+        void leaveListItems({ scroller: container, items: leaving, height, remove })
       },
     }
   }, [items, indexByTaskId, groupGap])

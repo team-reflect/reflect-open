@@ -1,20 +1,20 @@
-/* Leaving list items: `leaveListItems` in `leave-list-items.ts` marks the
-   items that leave with `data-leaving`. Only `opacity` and `translate` change,
-   so the list keeps its layout until the items are removed. */
-[data-leaving] {
+/* Leaving list items: `leaveListItems` in `leave-list-items.ts` marks the list
+   and the items that leave. Only `opacity` and `translate` change, so the list
+   keeps its layout until the items are removed. */
+[data-leave-list] > [data-leaving] {
   pointer-events: none;
   opacity: 0;
   transition: opacity 250ms linear;
 }
 
 /* The items after the leaving ones close the gap. */
-[data-leaving] ~ :not([data-leaving]) {
+[data-leave-list] > [data-leaving] ~ :not([data-leaving]) {
   translate: 0 var(--leave-shift);
   transition: translate 350ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
 }
 
 /* Near the end of the list the items before the leaving ones move down. */
-:has(> [data-leaving='pull']) {
+[data-leave-list='pull'] {
   translate: 0 var(--leave-pull);
   transition: translate 350ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms;
 }

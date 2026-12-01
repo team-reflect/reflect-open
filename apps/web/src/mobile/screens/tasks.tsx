@@ -1,5 +1,4 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState, type ReactElement } from 'react'
-import { flushSync } from 'react-dom'
 import { CircleCheck } from 'lucide-react'
 import {
   todaysDailyTarget,
@@ -126,18 +125,12 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const toggleTask = useCallback((task: OpenTask) => void commands.toggle([task]), [commands])
   const deleteTask = useCallback(
     (task: OpenTask) => {
-      const removeAfterLeave = async (): Promise<void> => {
-        await listRef.current?.collapseTask(task.taskId)
-        // The removal must paint together with the end of the leave styles.
-        // eslint-disable-next-line @eslint-react/dom-no-flush-sync
-        flushSync(() => {
-          if (revealedRow.get() === task.taskId) {
-            revealedRow.set(null)
-          }
-          void commands.remove([task])
-        })
-      }
-      void removeAfterLeave()
+      listRef.current?.removeTask(task.taskId, () => {
+        if (revealedRow.get() === task.taskId) {
+          revealedRow.set(null)
+        }
+        void commands.remove([task])
+      })
     },
     [commands, revealedRow],
   )
