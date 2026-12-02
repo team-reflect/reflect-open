@@ -3,7 +3,7 @@ import { AppError } from '../../errors.ts'
 import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
 import type { LoggerService } from '../../ports/logger-service.ts'
 import type { ActivityPort } from '../../ports/activity-port.ts'
-import type { ClockService, TimerHandle } from '../../ports/clock-service.ts'
+import type { ClockService } from '../../ports/clock-service.ts'
 import type { HttpService } from '../../ports/http-service.ts'
 import type { IdService } from '../../ports/id-service.ts'
 import type { SecretStoreService } from '../../secrets/secret-store-service.ts'
@@ -209,7 +209,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   readonly #credentials = new Map<string, ChatGptCredential>()
   readonly #transport: ChatGptOAuthTransport
   #pending: PendingSignIn | null = null
-  #keepAliveTimer: TimerHandle | null = null
+  #keepAliveStarted = false
 
   constructor(deps: ChatGptAuthServiceDeps) {
     this.#deps = deps
@@ -598,10 +598,11 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
    * Keeps the tokens fresh once this window signs in or asks for a token.
    */
   #startKeepAlive(): void {
-    this.#keepAliveTimer ??= this.#deps.clock.setInterval(
-      () => void this.#keepAlive(),
-      KEEP_ALIVE_MS,
-    )
+    if (this.#keepAliveStarted) {
+      return
+    }
+    this.#keepAliveStarted = true
+    this.#deps.clock.setInterval(() => void this.#keepAlive(), KEEP_ALIVE_MS)
   }
 
   async #keepAlive(): Promise<void> {
