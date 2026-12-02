@@ -81,7 +81,7 @@ export type ChromeMenuItem =
       id: string
       title: string
       icon?: ChromeIcon | undefined
-      destructive?: boolean | undefined
+      destructive: boolean
       disabled?: boolean | undefined
       /**
        * Shows a checkmark.

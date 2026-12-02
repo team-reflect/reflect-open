@@ -2085,7 +2085,7 @@ export type MenuItem =
       title: string
       /**  An SF Symbol name. */
       icon?: string | null | undefined
-      destructive?: boolean | null | undefined
+      destructive: boolean
       disabled?: boolean | null | undefined
       /**  Shows a checkmark. */
       checked?: boolean | null | undefined

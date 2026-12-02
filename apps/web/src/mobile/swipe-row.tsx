@@ -27,7 +27,7 @@ export interface SwipeAction {
    */
   label: string
   ariaLabel: string
-  destructive?: boolean | undefined
+  destructive: boolean
   onSelect: () => void
 }
 

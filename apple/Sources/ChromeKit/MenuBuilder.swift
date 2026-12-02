@@ -24,7 +24,7 @@ public enum MenuBuilder {
           children: elements(section.items, onSelect: onSelect))
       case .action(let action):
         var attributes: UIMenuElement.Attributes = []
-        if action.destructive == true { attributes.insert(.destructive) }
+        if action.destructive { attributes.insert(.destructive) }
         if action.disabled == true { attributes.insert(.disabled) }
         return UIAction(
           title: action.title,

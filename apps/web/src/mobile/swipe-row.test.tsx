@@ -42,7 +42,13 @@ function Harness({
         rowKey={ROW_KEY}
         fullSwipe={fullSwipe}
         actions={[
-          { icon: null, label: 'Archive', ariaLabel: 'Archive', onSelect: onArchive },
+          {
+            icon: null,
+            label: 'Archive',
+            ariaLabel: 'Archive',
+            destructive: false,
+            onSelect: onArchive,
+          },
           {
             icon: null,
             label: 'Delete',

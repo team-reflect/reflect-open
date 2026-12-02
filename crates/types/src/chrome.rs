@@ -194,8 +194,7 @@ pub enum MenuItem {
         /// An SF Symbol name.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         icon: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        destructive: Option<bool>,
+        destructive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         disabled: Option<bool>,
         /// Shows a checkmark.

@@ -68,6 +68,7 @@ export const SwipeableNoteRow = memo(function SwipeableNoteRow({
     {
       icon: row.isPinned ? UNPIN_ICON : PIN_ICON,
       label: pinLabel,
+      destructive: false,
       ariaLabel: `${pinLabel} ${title}`,
       onSelect: () => onTogglePin(row),
     },

@@ -113,15 +113,17 @@ export function noteActionItems({
       id: 'pin',
       title: isPinned ? 'Unpin' : 'Pin',
       icon: isPinned ? 'pin-off' : 'pin',
+      destructive: false,
     },
     {
       type: 'action',
       id: 'privacy',
       title: privacyActionLabel,
       icon: privacyReady && isPrivate ? 'lock-open' : 'lock',
+      destructive: false,
       disabled: !privacyReady,
     },
-    { type: 'action', id: 'share', title: 'Share', icon: 'share' },
+    { type: 'action', id: 'share', title: 'Share', icon: 'share', destructive: false },
   ]
   if (!canDelete) {
     return items
