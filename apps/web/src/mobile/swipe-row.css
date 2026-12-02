@@ -67,9 +67,15 @@
   height: 1px;
 }
 
-/* Only an armed row snaps to the end of the range. */
-.swipe-row[data-armed] .swipe-row-actions::after {
+/* The open snap position. An armed row has none, so a release snaps it
+   closed. The finger arms the row before it lifts, because iOS picks the snap
+   target from the snap positions it has at the release. */
+.swipe-row-open {
   scroll-snap-align: end;
+}
+
+.swipe-row[data-armed] .swipe-row-open {
+  scroll-snap-align: none;
 }
 
 /* Past the open position the actions move with the surface. A slice grows

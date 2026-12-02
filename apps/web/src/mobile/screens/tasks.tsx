@@ -126,13 +126,10 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   const deleteTask = useCallback(
     (task: OpenTask) => {
       listRef.current?.removeTask(task.taskId, () => {
-        if (revealedRow.get() === task.taskId) {
-          revealedRow.set(null)
-        }
         void commands.remove([task])
       })
     },
-    [commands, revealedRow],
+    [commands],
   )
 
   const closeRevealedRow = useCallback(() => revealedRow.set(null), [revealedRow])
