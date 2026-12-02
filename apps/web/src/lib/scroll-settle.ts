@@ -26,8 +26,8 @@ export interface ScrollSettleOptions {
    */
   onSettle: () => void
   /**
-   * Called when the last finger lifts from a touch that scrolled the element.
-   * A settle report always follows.
+   * Called when the last finger lifts from a touch that scrolled the element,
+   * or when a mouse drag is released. A settle report always follows.
    */
   onRelease?: (() => void) | undefined
   /**
@@ -299,6 +299,7 @@ export function watchScrollSettle({
         return
       }
       suppressNextClick()
+      onRelease?.()
       // Snap turned back on moves the element to its snap position at the next
       // layout, which the read forces. Safari makes that move a jump
       // (docs/mobile-motion.md), so snap goes off again within the same task,

@@ -278,13 +278,16 @@ describe('watchScrollSettle', () => {
       expect(onClick).not.toHaveBeenCalled()
     })
 
-    it('reports a press end after the release scroll settles', async () => {
+    it('reports a release at once, and a press end after the release scroll settles', async () => {
       const element = mountSnapScroller()
       const calls: string[] = []
       watchScrollSettle({
         element,
         onSettle: () => {
           calls.push('settle')
+        },
+        onRelease: () => {
+          calls.push('release')
         },
         onPressEnd: () => {
           calls.push('press end')
@@ -296,17 +299,19 @@ describe('watchScrollSettle', () => {
       await mouse.down()
       await mouseTo(element, 45)
       await mouse.up()
-      expect(calls).toEqual([])
+      expect(calls).toEqual(['release'])
 
-      await vi.waitFor(() => expect(calls).toEqual(['settle', 'press end']))
+      await vi.waitFor(() => expect(calls).toEqual(['release', 'settle', 'press end']))
     })
 
-    it('reports a press end when a click is released', async () => {
+    it('reports a press end and no release when a click is released', async () => {
       const element = mountSnapScroller()
+      const onRelease = vi.fn()
       const onPressEnd = vi.fn()
       watchScrollSettle({
         element,
         onSettle: vi.fn(),
+        onRelease,
         onPressEnd,
         signal: listeners.controller.signal,
       })
@@ -316,6 +321,7 @@ describe('watchScrollSettle', () => {
       expect(onPressEnd).not.toHaveBeenCalled()
       await mouse.up()
       expect(onPressEnd).toHaveBeenCalledOnce()
+      expect(onRelease).not.toHaveBeenCalled()
     })
 
     it('settles at the snap target nearest the release, not only at an end', async () => {

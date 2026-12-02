@@ -36,13 +36,9 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     },
     [noteActions],
   )
-  const requestDelete = useCallback(
-    (row: NoteRowModel): void => {
-      revealedRow.set(null)
-      setDeletePath(row.path)
-    },
-    [revealedRow],
-  )
+  const requestDelete = useCallback((row: NoteRowModel): void => {
+    setDeletePath(row.path)
+  }, [])
 
   return (
     <>

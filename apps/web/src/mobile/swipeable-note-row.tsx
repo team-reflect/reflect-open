@@ -1,13 +1,15 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { Pin, PinOff, Trash2 } from 'lucide-react'
 import { type HighlightSegment, formatRecencyLabel, type WritableStore } from '@reflect/core'
-import { SwipeActionButton } from '@/mobile/swipe-action-button.tsx'
-import { useRevealedRow } from '@/mobile/revealed-row.ts'
-import { SwipeRow } from '@/mobile/swipe-row.tsx'
+import { SwipeRow, type SwipeAction } from '@/mobile/swipe-row.tsx'
 import { useDateFormat, useTimeFormat } from '@/providers/settings-provider.tsx'
 
 /** V1's fixed row height (px) — placeholder resolution never causes jumps. */
 export const NOTE_ROW_HEIGHT = 64
+
+const PIN_ICON = <Pin className="size-4" />
+const UNPIN_ICON = <PinOff className="size-4" />
+const DELETE_ICON = <Trash2 className="size-4" />
 
 /** One rendered row with query-aware title and snippet segments. */
 export interface NoteRowModel {
@@ -60,52 +62,32 @@ export const SwipeableNoteRow = memo(function SwipeableNoteRow({
 }: SwipeableNoteRowProps): ReactElement {
   const dateFormat = useDateFormat()
   const timeFormat = useTimeFormat()
-  const { revealed, reveal, close, beginInteraction } = useRevealedRow(revealedRow, row.path)
   const title = row.titleSegments.map((segment) => segment.text).join('')
-  const activate = (): void => {
-    if (revealed) {
-      close()
-      return
-    }
-    onOpen(row.path)
+  const pinLabel = row.isPinned ? 'Unpin' : 'Pin'
+  const actions: SwipeAction[] = [
+    {
+      icon: row.isPinned ? UNPIN_ICON : PIN_ICON,
+      label: pinLabel,
+      ariaLabel: `${pinLabel} ${title}`,
+      onSelect: () => onTogglePin(row),
+    },
+  ]
+  if (row.canDelete) {
+    actions.push({
+      icon: DELETE_ICON,
+      label: 'Delete',
+      ariaLabel: `Delete ${title}`,
+      destructive: true,
+      onSelect: () => onDelete(row),
+    })
   }
 
   return (
     <div className="border-b border-border" style={{ height: NOTE_ROW_HEIGHT }}>
-      <SwipeRow
-        revealed={revealed}
-        onReveal={reveal}
-        onClose={close}
-        onBeginInteraction={beginInteraction}
-        className="h-full"
-        surfaceClassName="bg-surface-canvas"
-        actions={
-          <>
-            <SwipeActionButton
-              icon={row.isPinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
-              label={row.isPinned ? 'Unpin' : 'Pin'}
-              ariaLabel={`${row.isPinned ? 'Unpin' : 'Pin'} ${title}`}
-              className="bg-accent"
-              onClick={() => {
-                close()
-                onTogglePin(row)
-              }}
-            />
-            {row.canDelete ? (
-              <SwipeActionButton
-                icon={<Trash2 className="size-4" />}
-                label="Delete"
-                ariaLabel={`Delete ${title}`}
-                className="bg-destructive"
-                onClick={() => onDelete(row)}
-              />
-            ) : null}
-          </>
-        }
-      >
+      <SwipeRow openRowKeyStore={revealedRow} rowKey={row.path} actions={actions}>
         <button
           type="button"
-          onClick={activate}
+          onClick={() => onOpen(row.path)}
           className="flex h-full w-full flex-col justify-center gap-0.5 overflow-hidden px-4 text-left"
         >
           <span className="flex w-full items-baseline gap-2">
