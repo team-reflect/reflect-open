@@ -451,7 +451,7 @@ export type ChatGptModel = z.infer<typeof chatGptModelSchema>
 
 /**
  * An entry that uses the user's ChatGPT plan. Its tokens live in the keychain
- * (see `chatGptCredentialName`); `keyHint` stays empty. `accountLabel` is the
+ * (owned by the Rust core); `keyHint` stays empty. `accountLabel` is the
  * account's email or name, for display only. `models` is the account's model
  * list from the last successful fetch.
  */
@@ -520,29 +520,6 @@ export function normalizeChatSystemPrompt(value: string): string {
  * context window on its own.
  */
 export const chatSystemPromptSchema = z.string().catch('').transform(normalizeChatSystemPrompt)
-
-/**
- * This install's ChatGPT host id (`urn:uuid:…`), made before the first
- * ChatGPT sign-in and kept after sign-out. Null until then.
- */
-export const chatGptHostIdSchema = z.string().min(1).nullable().catch(null)
-
-/**
- * The OAuth client id ChatGPT issued for each account (`subject` is the ID
- * token `sub`), kept after an entry is removed so a later sign-in reuses it.
- * Client ids are public identifiers, not secrets.
- */
-export const chatGptClientsSchema = z
-  .array(
-    z.object({
-      subject: z.string().min(1),
-      clientId: z.string().min(1),
-      email: z.string().catch(''),
-    }),
-  )
-  .catch([])
-
-export type ChatGptClient = z.infer<typeof chatGptClientsSchema>[number]
 
 /**
  * Whether this device already showed the "You're using your ChatGPT plan" notice.
@@ -638,8 +615,6 @@ export const settingsSchema = z.looseObject({
   chatModelSelection: chatModelSelectionSchema,
   chatSystemPrompt: chatSystemPromptSchema,
   aiPrompts: aiPromptsSchema,
-  chatgptHostId: chatGptHostIdSchema,
-  chatgptClients: chatGptClientsSchema,
   chatgptPlanNoticeShown: chatGptPlanNoticeShownSchema,
 })
 

@@ -1,10 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react'
-import {
-  CHATGPT_MANAGE_USAGE_URL,
-  ChatGptOAuthError,
-  errorMessage,
-  type ChatGptBrowser,
-} from '@reflect/core'
+import { CHATGPT_MANAGE_USAGE_URL, errorMessage, type ChatGptBrowser } from '@reflect/core'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -57,12 +52,7 @@ export function ConnectChatGptDialog({
 
   const settle = useEffectEvent((outcome: { configId: string } | { error: unknown }): void => {
     if ('error' in outcome) {
-      const { error } = outcome
-      const denied = error instanceof ChatGptOAuthError && error.kind === 'denied'
-      setPhase({
-        kind: 'error',
-        message: denied ? 'Sign-in was cancelled in the browser.' : errorMessage(error),
-      })
+      setPhase({ kind: 'error', message: errorMessage(outcome.error) })
       return
     }
     const showNotice = !settings.get().chatgptPlanNoticeShown
@@ -105,9 +95,9 @@ export function ConnectChatGptDialog({
     }
   }, [attempt, chatGptAuth, configId, forceConsent, opener])
 
-  const submitPasted = (): void => {
+  const submitPasted = async (): Promise<void> => {
     try {
-      chatGptAuth.submitCallbackUrl(pasted)
+      await chatGptAuth.submitCallbackUrl(pasted)
       setPasteError(null)
     } catch (error) {
       setPasteError(errorMessage(error))
@@ -212,7 +202,7 @@ export function ConnectChatGptDialog({
                         size="sm"
                         variant="outline"
                         disabled={pasted.trim() === ''}
-                        onClick={submitPasted}
+                        onClick={() => void submitPasted()}
                       >
                         Go
                       </Button>

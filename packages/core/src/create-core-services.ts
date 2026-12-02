@@ -37,9 +37,7 @@ import {
 import { createChatEngineService, type ChatEngineService } from './ai/chat/chat-engine-service.ts'
 import {
   createChatGptAuthService,
-  createLocalRequestLock,
   type ChatGptAuthService,
-  type RequestLock,
 } from './ai/chatgpt/chatgpt-auth-service.ts'
 import {
   createChatGraphContextService,
@@ -614,10 +612,6 @@ export interface CoreAdapters {
    * `deps`. They must dispose themselves when `session.signal` aborts.
    */
   readonly createGraphServices: (session: GraphSession, deps: GraphServicesDeps) => GraphServices
-  /**
-   * Serializes work across the app's windows. Defaults to a lock inside this page.
-   */
-  readonly requestLock?: RequestLock | undefined
 }
 
 /**
@@ -979,17 +973,7 @@ export function composeCoreServices(
   const xArchive = create.xArchive({ ipc })
   const aiCredentials = create.aiCredentials({ secretStore })
   const aiKeyValidation = create.aiKeyValidation({ http: adapters.http })
-  const chatGptAuth = create.chatGptAuth({
-    ipc,
-    secretStore,
-    http: adapters.http,
-    settings,
-    clock,
-    id,
-    activity,
-    requestLock: adapters.requestLock ?? createLocalRequestLock(),
-    logger,
-  })
+  const chatGptAuth = create.chatGptAuth({ ipc, settings, clock, id, activity, logger })
   const languageModel = create.languageModel({
     http: adapters.http,
     sdk: createLazyAiSdkLoader(),

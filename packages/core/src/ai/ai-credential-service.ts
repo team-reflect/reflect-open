@@ -1,7 +1,6 @@
 import type { SecretStoreService } from '../secrets/secret-store-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { aiProviderRequiresApiKey } from './provider-catalog.ts'
-import { readChatGptCredential } from './chatgpt/chatgpt-credential.ts'
 import { returnNull } from '@ocavue/utils'
 
 /**
@@ -31,7 +30,7 @@ export interface AiCredentialService {
    * Read the key for `config`, returning an empty string for providers that can
    * legitimately run without one (for example a local OpenAI-compatible server).
    * `null` still means "this provider is misconfigured and cannot be called."
-   * A ChatGPT entry reads as an empty string while it holds tokens.
+   * A ChatGPT entry reads as an empty string.
    * Keychain read failures propagate: callers keep their own error posture.
    */
   read(config: AiProviderConfig): Promise<string | null>
@@ -64,8 +63,7 @@ class AiCredentialServiceImpl implements AiCredentialService {
   async read(config: AiProviderConfig): Promise<string | null> {
     if (config.provider === 'chatgpt') {
       // The ChatGPT auth service supplies the token per request.
-      const credential = await readChatGptCredential(this.#deps.secretStore, config.id)
-      return credential?.refreshToken == null ? null : ''
+      return ''
     }
     const apiKey = await this.#deps.secretStore.get(aiKeySecretName(config.id))
     if (apiKey !== null) {

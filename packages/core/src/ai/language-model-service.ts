@@ -129,7 +129,7 @@ class LanguageModelServiceImpl implements LanguageModelService {
         const base = createOpenAI({
           apiKey: () => chatGptAuth.accessToken(configId),
           fetch: chatGptFetch(fetchFn, {
-            refreshAccessToken: () => chatGptAuth.accessToken(configId, { force: true }),
+            refreshAccessToken: (rejected) => chatGptAuth.accessToken(configId, { rejected }),
           }),
           name: 'chatgpt',
         })(config.model)

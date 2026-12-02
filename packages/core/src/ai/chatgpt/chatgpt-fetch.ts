@@ -118,9 +118,9 @@ async function compressBody(
 
 export interface ChatGptFetchOptions {
   /**
-   * A new access token after the server rejected the current one.
+   * A new access token after the server rejected `rejected`.
    */
-  readonly refreshAccessToken: () => Promise<string>
+  readonly refreshAccessToken: (rejected: string) => Promise<string>
 }
 
 /**
@@ -144,7 +144,8 @@ export function chatGptFetch(fetchFn: typeof fetch, options: ChatGptFetchOptions
     let response = await fetchFn(input, { ...init, headers, body })
     if (response.status === 401) {
       await response.body?.cancel()
-      headers.set('Authorization', `Bearer ${await options.refreshAccessToken()}`)
+      const rejected = headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
+      headers.set('Authorization', `Bearer ${await options.refreshAccessToken(rejected)}`)
       response = await fetchFn(input, { ...init, headers, body })
     }
     return withStreamContentType(response)

@@ -1,10 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import {
-  CHATGPT_MANAGE_USAGE_URL,
-  ChatGptOAuthError,
-  errorMessage,
-  type ChatGptBrowser,
-} from '@reflect/core'
+import { CHATGPT_MANAGE_USAGE_URL, errorMessage, type ChatGptBrowser } from '@reflect/core'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
@@ -94,11 +89,7 @@ function ConnectChatGptSheet({
         makeDefault: isDefault,
       })
     } catch (error) {
-      const denied = error instanceof ChatGptOAuthError && error.kind === 'denied'
-      setPhase({
-        kind: 'error',
-        message: denied ? 'Sign-in was cancelled.' : errorMessage(error),
-      })
+      setPhase({ kind: 'error', message: errorMessage(error) })
       return
     }
     if (settings.get().chatgptPlanNoticeShown) {

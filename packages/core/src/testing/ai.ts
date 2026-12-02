@@ -31,7 +31,7 @@ import type { AiProviderConfig } from '../settings/schema.ts'
 
 /**
  * The ChatGPT token source of a language model service: hands out
- * `accessToken` (a forced refresh hands out `refreshedToken`) and records
+ * `accessToken` (a rejected token gets `refreshedToken`) and records
  * each reported status.
  */
 export function createTestChatGptAuth(
@@ -44,7 +44,7 @@ export function createTestChatGptAuth(
   return {
     reported,
     accessToken: (_configId, options) => {
-      return Promise.resolve(options?.force === true ? refreshedToken : accessToken)
+      return Promise.resolve(options?.rejected === undefined ? accessToken : refreshedToken)
     },
     reportStatus: (configId, status) => {
       reported.push([configId, status])

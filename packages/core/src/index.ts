@@ -201,16 +201,13 @@ export {
   type NewAiProvider,
 } from './ai/ai-provider-config-service.ts'
 export {
-  createWebLocksRequest,
   type ChatGptAuthService,
   type ChatGptBrowser,
   type ChatGptEntryStatus,
   type ChatGptSignInOptions,
   type ChatGptSignInResult,
   type ChatGptStatus,
-  type RequestLock,
 } from './ai/chatgpt/chatgpt-auth-service.ts'
-export { ChatGptOAuthError, type ChatGptOAuthErrorKind } from './ai/chatgpt/chatgpt-oauth.ts'
 export {
   CHATGPT_MANAGE_USAGE_URL,
   ChatGptPlanError,
