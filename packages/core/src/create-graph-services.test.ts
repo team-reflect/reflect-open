@@ -87,6 +87,7 @@ function sessionDeps(core: TestCoreServices) {
       progress: core.progress,
     },
     icloudDownload: { icloudNative, activity, clock, logger },
+    icloudStall: { icloudNative, clock, storage: core.storage, logger },
   }
 }
 

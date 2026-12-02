@@ -14,6 +14,7 @@ import { ConnectChatGptDrawer } from '@/mobile/connect-chatgpt-drawer.tsx'
 import { ConnectGithubDrawer } from '@/mobile/connect-github-drawer.tsx'
 import { ConnectGitHostDrawer } from '@/mobile/connect-git-host-drawer.tsx'
 import { ConnectRepositoryDrawer } from '@/mobile/connect-repository-drawer.tsx'
+import { KeepDownloadedGroup } from '@/mobile/keep-downloaded-group.tsx'
 import { GithubSignInDrawer } from '@/mobile/github-sign-in-drawer.tsx'
 import { PRIVACY_POLICY_URL } from '@/mobile/legal-urls.ts'
 import { ChromeTopBar } from '@/mobile/chrome/chrome-top-bar.tsx'
@@ -372,6 +373,8 @@ export function MobileSettings(): ReactElement {
               onPress={() => navigate({ kind: 'settings', page: 'graphs' })}
             />
           </SettingsGroup>
+
+          <KeepDownloadedGroup />
 
           <SettingsGroup header="Appearance">
             <SettingsMenuRow

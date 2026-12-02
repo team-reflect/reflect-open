@@ -31,6 +31,7 @@ macro_rules! commands {
                 mobile_storage_local() -> String,
                 icloud_download_pending(root: String, notes_only: bool).await -> u32,
                 icloud_pending_count(root: String, notes_only: bool).await -> u32,
+                icloud_first_pending(root: String).await -> Option<String>,
                 icloud_request_downloads(paths: Vec<String>).await -> u32,
                 icloud_status().await -> IcloudStatus,
                 icloud_adopt_graph(generation: u64).await -> String,

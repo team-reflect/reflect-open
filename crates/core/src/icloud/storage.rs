@@ -125,6 +125,13 @@ impl Core {
         self.spawn_blocking(move || Ok(platform::pending_walk(Path::new(&root), false, notes_only)))
             .await
     }
+
+    /// Command: the path of the first evicted note under `root`, or `None`
+    /// when every note is local. The walk stops at the first match.
+    pub async fn icloud_first_pending(&self, root: String) -> AppResult<Option<String>> {
+        self.spawn_blocking(move || Ok(platform::first_pending(Path::new(&root))))
+            .await
+    }
 }
 
 /// Whether a placeholder found under `rel_dir` (the stub's directory,
@@ -228,6 +235,7 @@ pub(crate) fn ubiquity_documents_path() -> Option<PathBuf> {
 
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 mod platform {
+    use std::ops::ControlFlow;
     use std::path::{Path, PathBuf};
 
     use objc2_foundation::{NSFileManager, NSString, NSURL};
@@ -255,12 +263,39 @@ mod platform {
         Some(PathBuf::from(path).join("Documents"))
     }
 
-    /// Walk `root` counting evicted files — legacy `.icloud` stubs (spotted
-    /// by name) and modern dataless files (spotted by kernel flag) — and,
-    /// with `nudge`, request a download for each. `notes_only` restricts both
-    /// the count and the requests to markdown under the note directories
-    /// ([`super::placeholder_in_note_scope`]). Individual failures are logged
-    /// and skipped — one undownloadable file must not stop the rest.
+    /// Count the evicted files under `root` and, with `nudge`, request a
+    /// download for each. `notes_only` restricts both to markdown under the
+    /// note directories ([`super::placeholder_in_note_scope`]).
+    pub fn pending_walk(root: &Path, nudge: bool, notes_only: bool) -> u32 {
+        let manager = NSFileManager::defaultManager();
+        let mut pending = 0;
+        let _ = walk_pending(root, notes_only, |dir, path, target| {
+            pending += 1;
+            if nudge && !start_download(&manager, path) {
+                // Some iOS releases want the logical URL, not the stub
+                // (a no-op retry for the dataless form, where the two
+                // paths coincide).
+                start_download(&manager, &dir.join(target));
+            }
+            ControlFlow::<()>::Continue(())
+        });
+        pending
+    }
+
+    /// The logical path of the first evicted note under `root`. The walk
+    /// stops at the first match.
+    pub fn first_pending(root: &Path) -> Option<String> {
+        match walk_pending(root, true, |dir, _, target| {
+            ControlFlow::Break(dir.join(target).to_string_lossy().into_owned())
+        }) {
+            ControlFlow::Break(path) => Some(path),
+            ControlFlow::Continue(()) => None,
+        }
+    }
+
+    /// Walk `root` and call `visit` with the directory, the entry path, and
+    /// the logical file name of each evicted file: a legacy `.icloud` stub
+    /// (spotted by name) or a modern dataless file (spotted by kernel flag).
     ///
     /// The walk runs on every foreground resume and then once per poll tick
     /// while downloads drain, so its per-entry cost matters: the type check
@@ -268,9 +303,11 @@ mod platform {
     /// directories ([`super::local_only_name`] — notably a backup repo's
     /// `.git/`, thousands of loose objects) are never entered, since iCloud
     /// can hold no placeholder under them.
-    pub fn pending_walk(root: &Path, nudge: bool, notes_only: bool) -> u32 {
-        let manager = NSFileManager::defaultManager();
-        let mut pending = 0;
+    fn walk_pending<B>(
+        root: &Path,
+        notes_only: bool,
+        mut visit: impl FnMut(&Path, &Path, &str) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -315,16 +352,10 @@ mod platform {
                         continue;
                     }
                 }
-                pending += 1;
-                if nudge && !start_download(&manager, &entry.path()) {
-                    // Some iOS releases want the logical URL, not the stub
-                    // (a no-op retry for the dataless form, where the two
-                    // paths coincide).
-                    start_download(&manager, &dir.join(&target));
-                }
+                visit(&dir, &entry.path(), &target)?;
             }
         }
-        pending
+        ControlFlow::Continue(())
     }
 
     pub(crate) fn start_download(manager: &NSFileManager, path: &Path) -> bool {
@@ -357,6 +388,11 @@ mod platform {
     /// Nothing to download without a container.
     pub fn pending_walk(_root: &Path, _nudge: bool, _notes_only: bool) -> u32 {
         0
+    }
+
+    /// Nothing is evicted without a container.
+    pub fn first_pending(_root: &Path) -> Option<String> {
+        None
     }
 }
 
@@ -601,6 +637,23 @@ mod tests {
         std::fs::write(root.path().join(".reflect/tmp/.y.md.icloud"), b"stub").expect("write");
 
         assert_eq!(platform::pending_walk(root.path(), false, false), 1);
+    }
+
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    #[test]
+    fn first_pending_finds_an_evicted_note() {
+        let root = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(root.path().join("notes")).expect("mkdir");
+        std::fs::write(root.path().join("notes/b.md"), b"# B").expect("write");
+        assert_eq!(platform::first_pending(root.path()), None);
+
+        std::fs::write(root.path().join("notes/.a.md.icloud"), b"stub").expect("write");
+        let expected = root
+            .path()
+            .join("notes/a.md")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(platform::first_pending(root.path()), Some(expected));
     }
 
     #[cfg(unix)]

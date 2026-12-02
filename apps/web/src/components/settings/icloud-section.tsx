@@ -15,11 +15,12 @@ import {
 } from '@/components/ui/dialog.tsx'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
+import { useICloudStall } from '@/hooks/use-icloud-stall.ts'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useSelector } from '@/lib/use-store.ts'
 import { useGraphActions, useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useGitSyncActions, useGitSyncStore } from '@/providers/sync-provider.tsx'
-import { useCoreServices } from '@/services/services-provider.tsx'
+import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 const PENDING_NOTES_REFETCH_MS = 5_000
 
@@ -50,7 +51,9 @@ export function IcloudSettingsField(): ReactElement | null {
   const { openRecent } = useGraphActions()
   const gitSyncConnected = useSelector(useGitSyncStore(), selectGitSyncConnected)
   const { disconnectGraph } = useGitSyncActions()
-  const { icloudMigration: migration, icloudNative, platform } = useCoreServices()
+  const { icloudMigration: migration, icloudNative, platform, logger } = useCoreServices()
+  const { opener } = useAppServices()
+  const stall = useICloudStall()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const move = useAsyncAction()
   // The move's own failure text: a return value, set mid-action by `onCopied`.
@@ -110,6 +113,31 @@ export function IcloudSettingsField(): ReactElement | null {
       >
         {hosted && pendingNotes.data !== undefined && pendingNotes.data > 0 ? (
           <p className="mt-3 text-xs text-text-muted">{pendingNotesLine(pendingNotes.data)}</p>
+        ) : null}
+        {hosted && stall !== null ? (
+          <InlineAlert className="mt-3">
+            <p className="font-medium">Keep notes on this Mac</p>
+            <p className="mt-1">
+              Some notes have been waiting to download from iCloud. To keep every note on this Mac,
+              Control-click the graph folder in Finder and choose Keep Downloaded.
+            </p>
+            <div className="mt-2 flex justify-end gap-2">
+              <Button size="xs" variant="outline" onClick={() => stall.confirm()}>
+                I’ve Set This Up
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  void opener.revealInFileManager(graph.root).catch((cause: unknown) => {
+                    logger.error('open graph folder failed:', cause)
+                  })
+                }}
+              >
+                Reveal Graph in Finder
+              </Button>
+            </div>
+          </InlineAlert>
         ) : null}
         {hosted ? null : (
           <div className="mt-2">

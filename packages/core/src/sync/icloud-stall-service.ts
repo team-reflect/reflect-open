@@ -1,0 +1,92 @@
+import { errorMessage } from '../errors.ts'
+import type { ICloudNativeService } from '../ipc/icloud-native-service.ts'
+import type { ClockService, TimerHandle } from '../ports/clock-service.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
+import type { StorageService } from '../ports/storage-service.ts'
+import { WritableStore, type Store } from '../store.ts'
+
+/**
+ * A note downloads within seconds, and Git sync waits five minutes before it
+ * waits on iCloud. A note that is still evicted one check later is stuck.
+ */
+const CHECK_INTERVAL_MS = 5 * 60_000
+
+const CONFIRM_SNOOZE_MS = 14 * 24 * 60 * 60_000
+
+const CONFIRMED_AT_STORAGE_KEY = 'icloud-keep-downloaded-confirmed-at'
+
+/**
+ * The services an {@link ICloudStallService} runs on.
+ */
+export interface ICloudStallServiceDeps {
+  readonly icloudNative: ICloudNativeService
+  readonly clock: ClockService
+  readonly storage: StorageService
+  readonly logger: LoggerService
+}
+
+/**
+ * Whether to ask the user to turn on Keep Downloaded for the open iCloud
+ * graph: true when the same note stays evicted across two checks, unless the
+ * user confirmed the setting in the last two weeks.
+ */
+export interface ICloudStallService extends Store<boolean> {
+  /**
+   * Records that the user turned on Keep Downloaded, and hides the hint.
+   */
+  confirm(): void
+  dispose(): void
+}
+
+class ICloudStallServiceImpl implements ICloudStallService {
+  readonly #deps: ICloudStallServiceDeps
+  readonly #root: string
+  readonly #store = new WritableStore(false)
+  readonly #timer: TimerHandle
+  #lastPending: string | null = null
+
+  readonly get = this.#store.get
+  readonly subscribe = this.#store.subscribe
+
+  constructor(deps: ICloudStallServiceDeps, root: string) {
+    this.#deps = deps
+    this.#root = root
+    this.#timer = deps.clock.setInterval(() => void this.#check(), CHECK_INTERVAL_MS)
+  }
+
+  confirm(): void {
+    this.#deps.storage.local.set(CONFIRMED_AT_STORAGE_KEY, String(this.#deps.clock.now()))
+    this.#store.set(false)
+  }
+
+  dispose(): void {
+    this.#deps.clock.clearInterval(this.#timer)
+  }
+
+  async #check(): Promise<void> {
+    const { icloudNative, clock, storage, logger } = this.#deps
+    let pending: string | null
+    try {
+      pending = await icloudNative.firstPending(this.#root)
+    } catch (err: unknown) {
+      logger.error('iCloud stall check failed:', errorMessage(err))
+      return
+    }
+    const stalled = pending !== null && pending === this.#lastPending
+    this.#lastPending = pending
+    const confirmedAt = storage.local.get(CONFIRMED_AT_STORAGE_KEY)
+    const snoozed = confirmedAt !== null && clock.now() - Number(confirmedAt) < CONFIRM_SNOOZE_MS
+    const show = stalled && !snoozed
+    if (show && !this.#store.get()) {
+      logger.info('iCloud note download stalled: showing the Keep Downloaded hint')
+    }
+    this.#store.set(show)
+  }
+}
+
+export function createICloudStallService(
+  deps: ICloudStallServiceDeps,
+  root: string,
+): ICloudStallService {
+  return new ICloudStallServiceImpl(deps, root)
+}

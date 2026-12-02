@@ -246,6 +246,10 @@ export interface TestICloudNativeService extends ICloudNativeService {
    * What `downloadPending` and `pendingCount` report from now on.
    */
   setPendingCount(count: number): void
+  /**
+   * What `firstPending` reports from now on.
+   */
+  setFirstPending(path: string | null): void
   onConflictsScan(handler: (options: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome>): void
   emitConflicts(paths: string[]): void
   emitWatchFailed(): void
@@ -259,6 +263,7 @@ export interface TestICloudNativeService extends ICloudNativeService {
 class TestICloudNativeServiceImpl implements TestICloudNativeService {
   #status: IcloudStatus
   #pending: number
+  #firstPending: string | null = null
   #scan: (scanOptions: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome> = () => ({
     changed: [],
     copies: [],
@@ -314,6 +319,11 @@ class TestICloudNativeServiceImpl implements TestICloudNativeService {
     return this.#pending
   }
 
+  firstPending(root: string): string | null {
+    this.#log.push({ method: 'firstPending', args: [root] })
+    return this.#firstPending
+  }
+
   requestDownloads(paths: string[]): number {
     this.#log.push({ method: 'requestDownloads', args: [paths] })
     return paths.length
@@ -350,6 +360,10 @@ class TestICloudNativeServiceImpl implements TestICloudNativeService {
 
   setPendingCount(count: number): void {
     this.#pending = count
+  }
+
+  setFirstPending(path: string | null): void {
+    this.#firstPending = path
   }
 
   onConflictsScan(handler: (options: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome>): void {

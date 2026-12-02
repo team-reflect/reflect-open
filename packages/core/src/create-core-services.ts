@@ -1080,6 +1080,7 @@ export function composeCoreServices(
         gitHostConnector: { git: gitRepository, gitHostCredentials },
         icloudSync: icloudSyncDeps,
         icloudDownload: icloudDownloadDeps,
+        icloudStall: { icloudNative, clock, storage, logger },
         capture: services.capture,
         assetDescription: services.assetDescription,
         chatSessions: services.chatSessions,
