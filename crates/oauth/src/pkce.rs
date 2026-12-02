@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 /// `nonce`, or a code verifier.
 pub fn random_token() -> String {
     let mut bytes = [0_u8; 32];
-    getrandom::fill(&mut bytes).expect("the OS random source is available");
+    rand::fill(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
 }
 

@@ -8,7 +8,7 @@ import type { ChatGptModel, ChatGptProviderConfig } from '../../settings/schema.
 import type { SettingsService } from '../../settings/settings-service.ts'
 import { WritableStore, type Store } from '../../store.ts'
 import { aiProvider } from '../provider-catalog.ts'
-import { withAiProviderAdded, withAiProviderRemoved } from '../provider-config.ts'
+import { withAiProviderAdded } from '../provider-config.ts'
 
 /**
  * The state of one ChatGPT entry:
@@ -84,9 +84,9 @@ export interface ChatGptAuthService extends Store<ChatGptStatus> {
   /**
    * Records a state a provider request revealed.
    */
-  reportStatus(configId: string, status: 'connected' | 'not-eligible' | 'usage-limit'): void
+  reportStatus(configId: string, status: Exclude<ChatGptEntryStatus, 'plan-disabled'>): void
   /**
-   * Revokes the tokens, then removes the entry and its keychain record.
+   * Revokes the tokens and deletes the keychain record. The settings entry stays.
    */
   remove(configId: string): Promise<void>
 }
@@ -102,13 +102,23 @@ export interface ChatGptAuthServiceDeps {
 class ChatGptAuthServiceImpl implements ChatGptAuthService {
   readonly #deps: ChatGptAuthServiceDeps
   readonly #status = new WritableStore<ChatGptStatus>({}, isDeepEqual)
+  #checked = false
   constructor(deps: ChatGptAuthServiceDeps) {
     this.#deps = deps
-    deps.activity.subscribeResume(() => void this.#keepAlive())
+    deps.activity.subscribeResume(() => void this.#refreshAll())
   }
 
   readonly get = (): ChatGptStatus => this.#status.get()
-  readonly subscribe = (listener: () => void) => this.#status.subscribe(listener)
+  /**
+   * The first subscriber also reads the status of every entry.
+   */
+  readonly subscribe = (listener: () => void) => {
+    if (!this.#checked) {
+      this.#checked = true
+      void this.#refreshAll()
+    }
+    return this.#status.subscribe(listener)
+  }
 
   async signIn(options: ChatGptSignInOptions): Promise<void> {
     const { ipc, id } = this.#deps
@@ -138,23 +148,20 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   }
 
   async accessToken(configId: string, options?: { rejected?: string }): Promise<string> {
-    try {
-      const token = await this.#deps.ipc.call('chatgpt_access_token', {
+    const token = await this.#withAuth(configId, () => {
+      return this.#deps.ipc.call('chatgpt_access_token', {
         configId,
         rejected: options?.rejected ?? null,
       })
-      this.#markUsable(configId, token.planEnabled)
-      return token.accessToken
-    } catch (error) {
-      if (isAppError(error) && error.kind === 'auth') {
-        this.#setStatus(configId, 'reauth-required')
-      }
-      throw error
-    }
+    })
+    this.#markUsable(configId, token.planEnabled)
+    return token.accessToken
   }
 
   async refreshModels(configId: string): Promise<void> {
-    const models = await this.#deps.ipc.call('chatgpt_models', { configId })
+    const models = await this.#withAuth(configId, () => {
+      return this.#deps.ipc.call('chatgpt_models', { configId })
+    })
     this.#deps.settings.updateWith((current) => ({
       aiProviders: current.aiProviders.map((entry) => {
         return entry.id === configId && entry.provider === 'chatgpt'
@@ -164,21 +171,28 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
     }))
   }
 
-  reportStatus(configId: string, status: 'connected' | 'not-eligible' | 'usage-limit'): void {
+  reportStatus(configId: string, status: Exclude<ChatGptEntryStatus, 'plan-disabled'>): void {
     this.#setStatus(configId, status)
   }
 
   async remove(configId: string): Promise<void> {
     await this.#deps.ipc.call('chatgpt_remove', { configId })
-    this.#deps.settings.updateWith((current) => {
-      const next = withAiProviderRemoved(
-        { providers: current.aiProviders, defaultProviderId: current.defaultAiProviderId },
-        configId,
-      )
-      return { aiProviders: next.providers, defaultAiProviderId: next.defaultProviderId }
-    })
     const { [configId]: _removed, ...rest } = this.#status.get()
     this.#status.set(rest)
+  }
+
+  /**
+   * Runs `call`; an `auth` error marks the entry as `reauth-required`.
+   */
+  async #withAuth<T>(configId: string, call: () => Promise<T>): Promise<T> {
+    try {
+      return await call()
+    } catch (error) {
+      if (isAppError(error) && error.kind === 'auth') {
+        this.#setStatus(configId, 'reauth-required')
+      }
+      throw error
+    }
   }
 
   #markUsable(configId: string, planEnabled: boolean): void {
@@ -230,9 +244,9 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   }
 
   /**
-   * Refreshes the tokens of every signed-in entry that is close to expiry.
+   * Reads the status of every signed-in entry, refreshing tokens close to expiry.
    */
-  async #keepAlive(): Promise<void> {
+  async #refreshAll(): Promise<void> {
     const entries = this.#deps.settings.get().aiProviders.filter((entry) => {
       return entry.provider === 'chatgpt' && this.#status.get()[entry.id] !== 'reauth-required'
     })
@@ -240,7 +254,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
       try {
         await this.accessToken(entry.id)
       } catch (error) {
-        this.#deps.logger.info('chatgpt: keep-alive refresh failed', error)
+        this.#deps.logger.info('chatgpt: token refresh failed', error)
       }
     }
   }

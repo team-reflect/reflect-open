@@ -119,9 +119,7 @@ export function MobileChatComposer(): ReactElement {
           onClick={() => setModelOpen(true)}
         >
           <span className="min-w-0 truncate">
-            {activeModel !== null
-              ? aiModelLabel(activeModel.provider, activeModel.model)
-              : 'Choose a model'}
+            {activeModel !== null ? aiModelLabel(activeModel, activeModel.model) : 'Choose a model'}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>

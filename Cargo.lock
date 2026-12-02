@@ -4496,7 +4496,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "form_urlencoded",
- "getrandom 0.3.4",
+ "rand",
  "reflect-types",
  "serde",
  "serde_json",

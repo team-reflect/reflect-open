@@ -63,7 +63,6 @@ dispatch2 = "0.3.1"
 expect-test = "1.5.1"
 form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-getrandom = "0.3.4"
 # Everything is vendored/static: libssh2 and openssl must never link against
 # homebrew dylibs the distributed app won't have (libssh2-sys only consults
 # pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins
@@ -97,6 +96,7 @@ objc2-ui-kit = { version = "0.3.2", default-features = false }
 percent-encoding = "2.3.2"
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
+rand = "0.10.4"
 reconcile-text = "0.14.3"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", default-features = false, features = [

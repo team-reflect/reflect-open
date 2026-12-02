@@ -51,10 +51,11 @@ export function useAiProviders(): UseAiProvidersValue {
     providers,
     defaultProvider,
     addProvider: (draft) => service.add(draft),
-    removeProvider: (id) => {
-      return providers.find((entry) => entry.id === id)?.provider === 'chatgpt'
-        ? chatGptAuth.remove(id)
-        : service.remove(id)
+    removeProvider: async (id) => {
+      if (providers.find((entry) => entry.id === id)?.provider === 'chatgpt') {
+        await chatGptAuth.remove(id)
+      }
+      await service.remove(id)
     },
     makeDefault: (id) => service.makeDefault(id),
     setDefaultModel: (id, model) => service.setDefaultModel(id, model),

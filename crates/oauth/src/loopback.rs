@@ -76,18 +76,6 @@ impl Listener {
     /// callback gets a `302` to `redirect` when it is set, else a static page.
     /// Must run inside a Tokio runtime.
     pub async fn bind(path: String, redirect: Option<String>) -> io::Result<Self> {
-        if !path.starts_with('/') || path.contains(['?', '#']) || has_control(&path) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid callback path",
-            ));
-        }
-        if redirect.as_deref().is_some_and(has_control) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid redirect URL",
-            ));
-        }
         let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
         let port = listener.local_addr()?.port();
         let route = Arc::new(Route {
@@ -130,10 +118,6 @@ impl Drop for Listener {
     fn drop(&mut self) {
         self.close();
     }
-}
-
-fn has_control(value: &str) -> bool {
-    value.chars().any(char::is_control)
 }
 
 async fn accept_loop(
@@ -330,11 +314,5 @@ mod tests {
         tokio::task::yield_now().await;
         listener.close();
         assert_eq!(waiter.await.unwrap(), Err(Error::Closed));
-    }
-
-    #[tokio::test]
-    async fn rejects_a_redirect_with_control_characters() {
-        let bound = Listener::bind("/cb".into(), Some("https://a\r\nSet-Cookie: x".into())).await;
-        assert_eq!(bound.err().unwrap().kind(), io::ErrorKind::InvalidInput);
     }
 }

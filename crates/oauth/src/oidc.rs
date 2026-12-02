@@ -38,8 +38,7 @@ pub fn verify_id_token(
         email: Option<String>,
         name: Option<String>,
     }
-    let invalid =
-        |what: &str| AppError::parse(format!("ChatGPT sent an invalid ID token ({what})."));
+    let invalid = |what: &str| AppError::parse(format!("Invalid ID token ({what})."));
     let payload = id_token
         .split('.')
         .nth(1)

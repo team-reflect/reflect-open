@@ -8,8 +8,8 @@
 mod calendar;
 mod capture;
 mod change;
-// Only TypeScript and Swift use the chrome protocol and the Swift shell types.
 mod chatgpt;
+// Only TypeScript and Swift use the chrome protocol and the Swift shell types.
 #[cfg(feature = "codegen")]
 mod chrome;
 pub mod commands;

@@ -25,13 +25,11 @@ export const CHATGPT_MANAGE_USAGE_URL = 'https://chatgpt.com/settings/usage'
  */
 export class ChatGptPlanError extends Error {
   readonly kind: ChatGptPlanErrorKind
-  readonly code: string
 
-  constructor(kind: ChatGptPlanErrorKind, code: string, options?: ErrorOptions) {
+  constructor(kind: ChatGptPlanErrorKind, options?: ErrorOptions) {
     super(chatGptPlanErrorMessage(kind), options)
     this.name = 'ChatGptPlanError'
     this.kind = kind
-    this.code = code
   }
 }
 
@@ -106,7 +104,7 @@ export function toChatGptPlanError(error: unknown): ChatGptPlanError | null {
     return null
   }
   const kind = chatGptPlanErrorKind(code)
-  return kind === null ? null : new ChatGptPlanError(kind, code, { cause: error })
+  return kind === null ? null : new ChatGptPlanError(kind, { cause: error })
 }
 
 /**

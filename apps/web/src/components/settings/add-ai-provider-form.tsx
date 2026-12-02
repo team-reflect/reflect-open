@@ -132,7 +132,6 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
         ) : (
           <ModelCombobox
             value={selectedModel}
-            provider={provider.id}
             models={provider.models}
             onChange={(modelId) => {
               setValue('model', modelId)

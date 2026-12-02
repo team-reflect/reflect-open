@@ -24,7 +24,7 @@ interface AiProviderActionsDrawerProps {
   onOpenChange: (open: boolean) => void
   onMakeDefault: (id: string) => void
   onSetDefaultModel: (id: string, model: string) => void
-  /** Delete the key from the keychain, then drop the settings entry. */
+  /** Delete the entry's credentials, then drop the settings entry. */
   onRemove: (id: string) => Promise<void>
   /** Sign in to a ChatGPT entry again; `forceConsent` turns plan use back on. */
   onReconnect: (id: string, forceConsent: boolean) => void
@@ -61,7 +61,7 @@ export function AiProviderActionsDrawer({
         : [
             {
               id: provider.model,
-              label: aiModelLabel(provider.provider, provider.model),
+              label: aiModelLabel(provider, provider.model),
             },
             ...catalog,
           ]

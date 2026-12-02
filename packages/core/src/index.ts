@@ -200,19 +200,8 @@ export {
   type AiProviderConfigService,
   type NewAiProvider,
 } from './ai/ai-provider-config-service.ts'
-export {
-  type ChatGptAuthService,
-  type ChatGptBrowser,
-  type ChatGptEntryStatus,
-  type ChatGptSignInOptions,
-  type ChatGptStatus,
-} from './ai/chatgpt/chatgpt-auth-service.ts'
-export {
-  CHATGPT_MANAGE_USAGE_URL,
-  ChatGptPlanError,
-  toChatGptPlanError,
-  type ChatGptPlanErrorKind,
-} from './ai/chatgpt/chatgpt-middleware.ts'
+export { type ChatGptBrowser, type ChatGptEntryStatus } from './ai/chatgpt/chatgpt-auth-service.ts'
+export { CHATGPT_MANAGE_USAGE_URL } from './ai/chatgpt/chatgpt-middleware.ts'
 export { type EmbedStatus, type EmbedProgress } from './embeddings/embedding-runtime-service.ts'
 export {
   type RetrievalHit,
@@ -298,7 +287,6 @@ export {
   type AiProviderId,
   type ApiKeyAiProviderId,
   type AiProviderConfig,
-  type ChatGptModel,
   type ChatGptProviderConfig,
   type HostedAiProviderConfig,
   type AiPrompt,

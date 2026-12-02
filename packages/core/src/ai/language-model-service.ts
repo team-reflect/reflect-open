@@ -139,7 +139,9 @@ class LanguageModelServiceImpl implements LanguageModelService {
             openAiStoreDisabled,
             chatGptMiddleware({
               onError: (error) => {
-                if (error.kind === 'usage-limit' || error.kind === 'not-eligible') {
+                if (error.kind === 'reauth') {
+                  chatGptAuth.reportStatus(configId, 'reauth-required')
+                } else if (error.kind === 'usage-limit' || error.kind === 'not-eligible') {
                   chatGptAuth.reportStatus(configId, error.kind)
                 }
               },

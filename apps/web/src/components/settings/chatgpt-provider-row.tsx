@@ -76,7 +76,6 @@ export function ChatGptProviderRow({
       </div>
       <ModelCombobox
         value={config.model}
-        provider="chatgpt"
         models={models}
         onChange={(model) => onSetDefaultModel(config.id, model)}
         ariaLabel="Default model for ChatGPT"

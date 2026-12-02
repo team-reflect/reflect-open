@@ -179,10 +179,6 @@ export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
 }
 
 /**
- * Display name for a model, falling back to the raw id for models outside the
- * curated list (a settings document may carry ids added by a newer version).
- */
-/**
  * The models an entry offers: a ChatGPT entry's fetched list, else the
  * provider's curated catalog.
  */
@@ -192,8 +188,12 @@ export function providerModels(entry: AiProviderConfig): readonly ChatGptModel[]
     : aiProvider(entry.provider).models
 }
 
-export function aiModelLabel(provider: AiProviderId, modelId: string): string {
-  const match = aiProvider(provider).models.find((model) => model.id === modelId)
+/**
+ * Display name for a model of `entry`, falling back to the raw id for models
+ * outside its list (a settings document may carry ids added by a newer version).
+ */
+export function aiModelLabel(entry: AiProviderConfig, modelId: string): string {
+  const match = providerModels(entry).find((model) => model.id === modelId)
   return match?.label ?? modelId
 }
 

@@ -106,13 +106,13 @@ describe('ChatGptAuthService', () => {
     expect(service.get()).toEqual({ cfg: 'reauth-required' })
   })
 
-  it('removes the entry and its status', async () => {
-    const { settings, service, browser } = createHarness()
+  it('removes the keychain record and the status', async () => {
+    const { ipc, settings, service, browser } = createHarness()
     await service.signIn({ browser, signal })
 
     await service.remove(settings.get().aiProviders[0]!.id)
 
-    expect(settings.get().aiProviders).toEqual([])
+    expect(ipc.calls().filter((call) => call.command === 'chatgpt_remove')).toHaveLength(1)
     expect(service.get()).toEqual({})
   })
 })
