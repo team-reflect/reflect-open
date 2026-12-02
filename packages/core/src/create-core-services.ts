@@ -219,7 +219,7 @@ import {
   type MobileStorageService,
 } from './ipc/mobile-storage-service.ts'
 import { createHapticsService, type HapticsService } from './ipc/haptics-service.ts'
-import { createLogsService, type LogsService } from './ipc/logs-service.ts'
+import { createDiagnosticsService, type DiagnosticsService } from './ipc/diagnostics-service.ts'
 import { createNetworkService, type NetworkService } from './ipc/network-service.ts'
 import { createScreenService } from './ipc/screen-service.ts'
 import { createWebAuthService, type WebAuthService } from './ipc/web-auth-service.ts'
@@ -529,9 +529,9 @@ export interface MobileServices {
    */
   readonly appStore: AppStoreService
   /**
-   * The app's log files.
+   * The app's diagnostic data for support.
    */
-  readonly logs: LogsService
+  readonly diagnostics: DiagnosticsService
   /**
    * Time since this device's first launch, which schedules the paywall.
    */
@@ -625,7 +625,7 @@ export const coreServiceFactories = {
   appStoreEnvironment: createAppStoreEnvironmentService,
   installClock: createInstallClockService,
   haptics: createHapticsService,
-  logs: createLogsService,
+  diagnostics: createDiagnosticsService,
   nativeAction: createNativeActionService,
   paywall: createPaywallService,
   mobileAudioMemo: createMobileAudioMemoService,
@@ -925,7 +925,7 @@ export function composeCoreServices(
       subscription,
       appStoreEnvironment,
       appStore,
-      logs: create.logs({ ipc }),
+      diagnostics: create.diagnostics({ ipc }),
       installClock,
       paywall: create.paywall({
         subscription,

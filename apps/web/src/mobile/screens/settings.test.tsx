@@ -683,7 +683,7 @@ describe('MobileSettings', () => {
 
   it('shows a log share that failed under Feedback', async () => {
     const view = await mount({ ios: true })
-    vi.spyOn(view.core.mobile.logs, 'share').mockRejectedValueOnce(
+    vi.spyOn(view.core.mobile.diagnostics, 'shareLogs').mockRejectedValueOnce(
       new Error('no window presents the share sheet'),
     )
 

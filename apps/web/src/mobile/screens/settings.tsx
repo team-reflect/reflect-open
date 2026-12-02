@@ -225,7 +225,7 @@ export function MobileSettings(): ReactElement {
   const subscriptionControls = useSubscriptionControls()
   const { opener, review } = useAppServices()
   const { githubAuth, platform: platformService, noteList, logger } = useCoreServices()
-  const { logs } = useMobileServices()
+  const { diagnostics } = useMobileServices()
   const theme = useThemeSetting()
   const editorTextSize = useEditorTextSize()
   const selectedDateFormat = useDateFormat()
@@ -624,7 +624,7 @@ export function MobileSettings(): ReactElement {
               <SettingsActionRow
                 label="Share logs"
                 pending={shareLogsAction.pending}
-                onPress={() => void shareLogsAction.run(() => logs.share())}
+                onPress={() => void shareLogsAction.run(() => diagnostics.shareLogs())}
               />
             ) : null}
           </SettingsGroup>
