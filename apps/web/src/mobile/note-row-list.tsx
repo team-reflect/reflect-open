@@ -46,36 +46,47 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     },
     [noteActions],
   )
-  const deleteNote = async (path: string): Promise<void> => {
-    const scroller = scrollRef.current
-    const item = scroller
-      ?.querySelector(`[data-note-path="${CSS.escape(path)}"]`)
-      ?.closest<HTMLElement>('li')
-    if (!scroller || !item) {
-      await noteActions.trashOne(path)
-      return
-    }
-    leavingStore.set(leavingStore.get() + 1)
-    await leaveListItems({
-      scroller,
-      items: [item],
-      height: NOTE_ROW_HEIGHT,
-      remove: () => {
-        return noteActions.trashOne(path).finally(() => leavingStore.set(leavingStore.get() - 1))
-      },
-    })
-  }
-
-  const confirmDelete = async (path: string): Promise<void> => {
-    try {
-      const confirmed = await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM)
-      if (confirmed) {
-        await deleteNote(path)
+  const deleteNote = useCallback(
+    async (path: string): Promise<void> => {
+      const scroller = scrollRef.current
+      const item = scroller
+        ?.querySelector(`[data-note-path="${CSS.escape(path)}"]`)
+        ?.closest<HTMLElement>('li')
+      if (!scroller || !item) {
+        await noteActions.trashOne(path)
+        return
       }
-    } catch (cause) {
-      toastActionError(toasts, new Error(NOTE_DELETE_FAILED, { cause }))
-    }
-  }
+      leavingStore.set(leavingStore.get() + 1)
+      await leaveListItems({
+        scroller,
+        items: [item],
+        height: NOTE_ROW_HEIGHT,
+        remove: () => {
+          return noteActions.trashOne(path).finally(() => leavingStore.set(leavingStore.get() - 1))
+        },
+      })
+    },
+    [noteActions, leavingStore],
+  )
+  const confirmDelete = useCallback(
+    async (path: string): Promise<void> => {
+      try {
+        const confirmed = await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM)
+        if (confirmed) {
+          await deleteNote(path)
+        }
+      } catch (cause) {
+        toastActionError(toasts, new Error(NOTE_DELETE_FAILED, { cause }))
+      }
+    },
+    [dialog, toasts, deleteNote],
+  )
+  const requestDelete = useCallback(
+    (row: NoteRowModel): void => {
+      void confirmDelete(row.path)
+    },
+    [confirmDelete],
+  )
 
   return (
     <div
@@ -96,7 +107,7 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
             revealedRow={revealedRow}
             onOpen={onOpen}
             onTogglePin={togglePin}
-            onDelete={(row) => void confirmDelete(row.path)}
+            onDelete={requestDelete}
           />
         )}
       </Virtualizer>
