@@ -80,6 +80,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ['ios'],
     },
     {
+      id: 'share-logs',
+      title: 'Share logs',
+      body: 'You can now share Reflect’s logs from Settings.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'linked-day-backlinks',
       title: 'Backlinks on empty days',
       body: 'Fixed a bug where tasks and notes linking to a future day did not appear on that day.',

@@ -5860,4 +5860,5 @@ public enum ShellCommandName: String, Sendable {
     case iapGetProductStatus = "plugin:iap|get_product_status"
     case hostLog = "host.log"
     case hostOpenUrl = "host.open_url"
+    case hostShareLogs = "host.share_logs"
 }

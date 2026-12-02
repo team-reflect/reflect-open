@@ -681,6 +681,17 @@ describe('MobileSettings', () => {
     await expect.element(page.getByRole('button', { name: 'Sign out of GitHub' })).toBeVisible()
   })
 
+  it('shows a log share that failed under Feedback', async () => {
+    const view = await mount({ ios: true })
+    vi.spyOn(view.core.diagnostics, 'shareLogs').mockRejectedValueOnce(
+      new Error('no window presents the share sheet'),
+    )
+
+    await userEvent.click(page.getByRole('button', { name: 'Share logs' }))
+
+    await expect.element(page.getByText('no window presents the share sheet')).toBeVisible()
+  })
+
   it('offers no sign-in for a plain-HTTP remote', async () => {
     await mount({
       gitSync: {

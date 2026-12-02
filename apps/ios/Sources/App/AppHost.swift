@@ -27,7 +27,8 @@ final class AppHost {
 
   init() throws {
     let directories = try AppDirectories.current()
-    let core = try ReflectCore(config: .current(directories), openURL: Self.openFromCore)
+    let config = try CoreStartConfig.current(directories)
+    let core = try ReflectCore(config: config, openURL: Self.openFromCore)
     self.core = core
 
     let devURL = ProcessInfo.processInfo.environment["REFLECT_DEV_URL"].flatMap(URL.init(string:))
@@ -54,7 +55,12 @@ final class AppHost {
 
     var shellCommands: [ShellCommandName: ShellCommand] = [:]
     for commands in [
-      HostCommands.all { url in await UIApplication.shared.open(url) },
+      HostCommands.all(
+        openURL: { url in await UIApplication.shared.open(url) },
+        logsDirectory: config.appDataDir.map {
+          URL(fileURLWithPath: $0).appendingPathComponent("logs", isDirectory: true)
+        },
+        presenter: { presenter?.window?.rootViewController }),
       HapticsCapability.commands, webAuth.commands, store.commands, recording.commands,
       network.commands, dialog.commands, screen.commands,
     ] {
