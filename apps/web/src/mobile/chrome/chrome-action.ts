@@ -18,9 +18,6 @@ export function describeActionError(error: unknown): {
   }
 }
 
-/**
- * Shows a failed action as an error toast.
- */
 export function toastActionError(toasts: ToastController, error: unknown): void {
   const { title, description } = describeActionError(error)
   toasts.add({ type: 'error', title, ...(description === undefined ? {} : { description }) })
@@ -41,10 +38,6 @@ export async function runChromeAction(
   }
 }
 
-/**
- * Asks `confirm` in an alert, as the iOS shell asks before a destructive menu
- * item. Resolves whether the user chose the action.
- */
 export function askMenuConfirm(dialog: DialogService, confirm: MenuConfirm): Promise<boolean> {
   return dialog.confirm({
     title: confirm.title,

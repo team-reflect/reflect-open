@@ -32,10 +32,8 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   const { dialog } = useAppServices()
   const toasts = useToastController()
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
-  // A deleted row is animating out. A store, so the unfreeze renders before
-  // the next paint, in the frame that clears the animation.
+  // A store, so the unfreeze renders in the frame that clears the animation.
   const [leaving] = useState(() => new WritableStore(false))
-  // The list keeps the rows it showed until the deleted row has animated out.
   const shownRows = useFrozen(useStore(leaving), rows)
   const scrollRef = useRef<HTMLDivElement>(null)
   const { onScroll } = useScrollRestoration(scrollRef, true)
@@ -46,7 +44,6 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     },
     [noteActions],
   )
-  // Animates the row out, then moves the note to the trash.
   const deleteNote = async (path: string): Promise<void> => {
     const scroller = scrollRef.current
     const item = scroller
@@ -61,7 +58,6 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
       scroller,
       items: [item],
       height: NOTE_ROW_HEIGHT,
-      // The row leaves the shown rows, or stays when the delete failed.
       remove: () => noteActions.trashOne(path).finally(() => leaving.set(false)),
     })
   }

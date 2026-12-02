@@ -163,7 +163,7 @@ pub struct DialogConfirmArgs {
     pub confirm: String,
     /// The label of the cancel button.
     pub cancel: String,
-    /// The confirm button deletes or discards: it is red, and not the default.
+    /// The confirm button is red and is not the default.
     pub destructive: bool,
 }
 

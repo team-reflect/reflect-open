@@ -58,10 +58,6 @@ function getOpenLeft(scroller: HTMLElement): number {
   return scroller.querySelector<HTMLElement>('[data-slot="swipe-row-actions"]')!.offsetWidth
 }
 
-/**
- * Drags the row around `surface` with the mouse from its trailing edge to its
- * leading edge, and releases it.
- */
 async function fullSwipeRow(surface: Element): Promise<HTMLElement> {
   const scroller = surface.closest<HTMLElement>('[data-slot="swipe-row"]')!
   const box = scroller.getBoundingClientRect()
@@ -124,9 +120,6 @@ function CachedNoteList(): ReactElement {
   return <NoteRowList rows={hits.map((hit) => row({ isPinned: hit.isPinned }))} onOpen={onOpen} />
 }
 
-/**
- * A note list whose rows live in `store`, like the All tab's overlaid rows.
- */
 function StoreNoteList({ store }: { store: WritableStore<NoteRowModel[]> }): ReactElement {
   return (
     <div style={{ width: 360, height: 300, display: 'flex' }}>

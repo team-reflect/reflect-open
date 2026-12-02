@@ -4,7 +4,6 @@ import WebHostKit
 
 /// The `plugin:mobile-dialog` command: a system alert with a title, a message,
 /// and two buttons. A web view shows no alert for `window.confirm` by itself.
-/// A destructive confirm button is red and is not the preferred action.
 @MainActor
 final class DialogCapability {
   private let presenter: @MainActor () -> UIViewController?

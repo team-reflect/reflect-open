@@ -12,7 +12,6 @@ class BrowserDialogServiceImpl implements DialogService {
 
   confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
     const dialog = document.createElement('dialog')
-    // A tap outside the dialog cancels, like Escape.
     dialog.setAttribute('closedby', 'any')
     dialog.className =
       'm-auto w-72 rounded-2xl bg-surface-canvas p-5 text-text shadow-xl backdrop:bg-black/40'
@@ -22,7 +21,6 @@ class BrowserDialogServiceImpl implements DialogService {
     const text = document.createElement('p')
     text.className = 'mt-1 text-sm text-text-muted'
     text.textContent = message
-    // A `dialog` form closes the dialog with the value of the button it submits.
     const form = document.createElement('form')
     form.method = 'dialog'
     form.className = 'mt-4 flex flex-col gap-2'

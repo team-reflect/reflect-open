@@ -15,10 +15,7 @@ interface LeaveListItemsOptions {
    */
   height: number
   /**
-   * Removes the items from the list. When it returns or resolves, the items
-   * are out of the list's data, in an update that renders before the next
-   * paint, as a store update does (a `setState` outside a React event does
-   * not).
+   * Removes the items from the list.
    */
   remove: () => MaybePromise<void>
 }
