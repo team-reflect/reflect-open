@@ -6,13 +6,12 @@ import {
   CHATGPT_MANAGE_USAGE_URL,
   errorMessage,
   type AiProviderConfig,
-  type ChatGptStatus,
 } from '@reflect/core'
 import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from '@/mobile/settings-list.tsx'
 import { chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
-import { useSelector } from '@/lib/use-store.ts'
+import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface AiProviderActionsDrawerProps {
@@ -50,9 +49,8 @@ export function AiProviderActionsDrawer({
   const { opener } = useAppServices()
   const { run, pending: removing } = useAsyncAction()
   const { run: runDisconnect, pending: disconnecting } = useAsyncAction()
-  const chatGptStatus = useSelector(chatGptAuth, (state: ChatGptStatus) => {
-    return provider?.provider === 'chatgpt' ? state[provider.id] : undefined
-  })
+  const chatGptStatuses = useStore(chatGptAuth)
+  const chatGptStatus = provider?.provider === 'chatgpt' ? chatGptStatuses[provider.id] : undefined
   const providerInfo = provider === null ? null : aiProvider(provider.provider)
   const catalog =
     provider?.provider === 'chatgpt' && provider.models.length > 0

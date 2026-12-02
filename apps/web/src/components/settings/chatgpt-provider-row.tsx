@@ -5,7 +5,6 @@ import {
   CHATGPT_MANAGE_USAGE_URL,
   errorMessage,
   type ChatGptProviderConfig,
-  type ChatGptStatus,
 } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -16,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
-import { useSelector } from '@/lib/use-store.ts'
+import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 import { ConnectChatGptDialog } from './connect-chatgpt-dialog.tsx'
 import { ModelCombobox } from './model-combobox.tsx'
@@ -44,7 +43,7 @@ export function ChatGptProviderRow({
 }: ChatGptProviderRowProps): ReactElement {
   const { chatGptAuth } = useCoreServices()
   const { operations, opener } = useAppServices()
-  const status = useSelector(chatGptAuth, (state: ChatGptStatus) => state[config.id])
+  const status = useStore(chatGptAuth)[config.id]
   const [connecting, setConnecting] = useState<{ forceConsent: boolean } | null>(null)
   const models = config.models.length > 0 ? config.models : aiProvider('chatgpt').models
 
