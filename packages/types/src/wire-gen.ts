@@ -1555,7 +1555,7 @@ export type DialogConfirmArgs = {
   /**  The label of the cancel button. */
   cancel: string
   /**  The confirm button deletes or discards: it is red, and not the default. */
-  destructive?: boolean | null | undefined
+  destructive: boolean
 }
 
 /**

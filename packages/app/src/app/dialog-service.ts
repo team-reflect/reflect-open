@@ -36,7 +36,7 @@ export interface ConfirmOptions {
    * Whether the confirm button deletes or discards: it is red, and not the
    * default button.
    */
-  destructive?: boolean | undefined
+  destructive: boolean
 }
 
 /**

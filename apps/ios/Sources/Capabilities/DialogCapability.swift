@@ -37,7 +37,7 @@ final class DialogCapability {
         UIAlertAction(title: args.cancel, style: .cancel) { _ in
           continuation.resume(returning: false)
         })
-      let destructive = args.destructive == true
+      let destructive = args.destructive
       let confirm = UIAlertAction(
         title: args.confirm, style: destructive ? .destructive : .default
       ) { _ in

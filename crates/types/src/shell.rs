@@ -164,8 +164,7 @@ pub struct DialogConfirmArgs {
     /// The label of the cancel button.
     pub cancel: String,
     /// The confirm button deletes or discards: it is red, and not the default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub destructive: Option<bool>,
+    pub destructive: bool,
 }
 
 /// `plugin:network|status` result, and the `plugin:network:changed` payload.

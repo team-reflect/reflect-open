@@ -27,7 +27,7 @@ class BrowserDialogServiceImpl implements DialogService {
     form.method = 'dialog'
     form.className = 'mt-4 flex flex-col gap-2'
     form.append(
-      createButton(confirm, 'confirm', destructive === true ? 'destructive' : 'default'),
+      createButton(confirm, 'confirm', destructive ? 'destructive' : 'default'),
       createButton(cancel, 'cancel', 'outline'),
     )
     dialog.append(heading, text, form)

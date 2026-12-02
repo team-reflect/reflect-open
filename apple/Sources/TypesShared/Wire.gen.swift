@@ -1757,7 +1757,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
     public let message: String
     public let confirm: String
     public let cancel: String
-    public let destructive: Bool?
+    public let destructive: Bool
 
     private enum CodingKeys: String, CodingKey {
         case title = "title"
@@ -1767,7 +1767,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         case destructive = "destructive"
     }
 
-    public init(title: String, message: String, confirm: String, cancel: String, destructive: Bool?) {
+    public init(title: String, message: String, confirm: String, cancel: String, destructive: Bool) {
         self.title = title
         self.message = message
         self.confirm = confirm
@@ -1781,7 +1781,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         self.message = try container.decode(String.self, forKey: .message)
         self.confirm = try container.decode(String.self, forKey: .confirm)
         self.cancel = try container.decode(String.self, forKey: .cancel)
-        self.destructive = try container.decodeIfPresent(Bool.self, forKey: .destructive)
+        self.destructive = try container.decode(Bool.self, forKey: .destructive)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1790,9 +1790,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         try container.encode(message, forKey: .message)
         try container.encode(confirm, forKey: .confirm)
         try container.encode(cancel, forKey: .cancel)
-        if let destructive = destructive {
-            try container.encode(destructive, forKey: .destructive)
-        }
+        try container.encode(destructive, forKey: .destructive)
     }
 }
 

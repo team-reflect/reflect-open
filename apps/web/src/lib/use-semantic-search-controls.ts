@@ -1,3 +1,4 @@
+import type { ConfirmOptions } from '@reflect/app'
 import type { EmbeddingProgress, EmbedStatus } from '@reflect/core'
 import { useEmbedStatus } from '@/lib/use-embed-status.ts'
 import { useStore } from '@/lib/use-store.ts'
@@ -7,11 +8,12 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 export const SEMANTIC_SEARCH_DESCRIPTION =
   'Find notes by meaning, not just keywords. A 330 MB model will be downloaded to this device.'
 
-const DOWNLOAD_CONSENT = {
+const DOWNLOAD_CONSENT: ConfirmOptions = {
   title: 'Download over cellular?',
   message: 'Semantic search downloads a 330 MB model',
   confirm: 'Download',
   cancel: 'Not Now',
+  destructive: false,
 }
 
 /**
