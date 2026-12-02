@@ -27,7 +27,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
       id: 'semantic-search-mobile',
-      title: 'Semantic search on iPhone and iPad',
+      title: 'Semantic search',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',
       platforms: ['ios'],
     },
@@ -146,18 +146,18 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'liquid-glass',
       title: 'A fresh new look',
-      body: 'A new Liquid Glass design for iPhone and iPad.',
+      body: 'A new Liquid Glass design.',
       platforms: ['ios'],
     },
     {
       id: 'mobile-keyboard-shortcuts',
-      title: 'Keyboard shortcuts on mobile',
+      title: 'Keyboard shortcuts',
       body: 'Desktop keyboard shortcuts now work with a hardware keyboard.',
       platforms: ['ios'],
     },
     {
       id: 'mobile-faster-sync',
-      title: 'Faster sync on mobile',
+      title: 'Faster sync',
       body: 'Your notes now sync faster across devices.',
       platforms: ['ios'],
     },
