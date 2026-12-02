@@ -3,7 +3,7 @@ import { AppError } from '../../errors.ts'
 import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
 import type { LoggerService } from '../../ports/logger-service.ts'
 import type { ActivityPort } from '../../ports/activity-port.ts'
-import type { ClockService } from '../../ports/clock-service.ts'
+import type { ClockService, TimerHandle } from '../../ports/clock-service.ts'
 import type { HttpService } from '../../ports/http-service.ts'
 import type { IdService } from '../../ports/id-service.ts'
 import type { SecretStoreService } from '../../secrets/secret-store-service.ts'
@@ -209,11 +209,11 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   readonly #credentials = new Map<string, ChatGptCredential>()
   readonly #transport: ChatGptOAuthTransport
   #pending: PendingSignIn | null = null
+  #keepAliveTimer: TimerHandle | null = null
 
   constructor(deps: ChatGptAuthServiceDeps) {
     this.#deps = deps
     this.#transport = { http: deps.http, now: () => deps.clock.now() }
-    deps.clock.setInterval(() => void this.#keepAlive(), KEEP_ALIVE_MS)
     deps.activity.subscribeResume(() => void this.#keepAlive())
   }
 
@@ -291,6 +291,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
         : 'plan-disabled'
       this.#upsertEntry(configId, account.email || account.name, options.makeDefault)
       this.#setStatus(configId, status)
+      this.#startKeepAlive()
       if (status === 'connected') {
         await this.#tryRefreshModels(configId)
       }
@@ -324,6 +325,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   }
 
   async accessToken(configId: string, options?: { force?: boolean }): Promise<string> {
+    this.#startKeepAlive()
     const force = options?.force ?? false
     const cached = this.#credentials.get(configId)
     const now = this.#deps.clock.now()
@@ -590,6 +592,16 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
     } catch (error) {
       this.#deps.logger.warn('chatgpt: fetching models failed', error)
     }
+  }
+
+  /**
+   * Keeps the tokens fresh once this window signs in or asks for a token.
+   */
+  #startKeepAlive(): void {
+    this.#keepAliveTimer ??= this.#deps.clock.setInterval(
+      () => void this.#keepAlive(),
+      KEEP_ALIVE_MS,
+    )
   }
 
   async #keepAlive(): Promise<void> {
