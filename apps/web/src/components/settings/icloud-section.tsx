@@ -114,7 +114,7 @@ export function IcloudSettingsField(): ReactElement | null {
         {hosted && pendingNotes.data !== undefined && pendingNotes.data > 0 ? (
           <p className="mt-3 text-xs text-text-muted">{pendingNotesLine(pendingNotes.data)}</p>
         ) : null}
-        {hosted && stall !== null ? (
+        {stall !== null ? (
           <InlineAlert className="mt-3">
             <p className="font-medium">Keep notes on this Mac</p>
             <p className="mt-1">

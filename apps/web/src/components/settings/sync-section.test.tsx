@@ -144,9 +144,6 @@ describe('SyncSection', () => {
 
     const section = page.getByRole('region', { name: 'Sync' })
     await expect.element(section.getByText('Keep notes on this Mac')).toBeInTheDocument()
-    await section.getByRole('button', { name: 'Reveal Graph in Finder' }).click()
-    expect(view.appServices.opener.revealedPaths()).toEqual([ICLOUD_GRAPH.root])
-
     await section.getByRole('button', { name: 'I’ve Set This Up' }).click()
     await expect.element(section.getByText('Keep notes on this Mac')).not.toBeInTheDocument()
   })

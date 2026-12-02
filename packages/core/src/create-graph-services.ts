@@ -124,6 +124,7 @@ export const graphServiceFactories = {
   gitHostConnector: createGitHostConnector,
   icloudSync: createICloudSyncService,
   icloudDownload: createICloudDownloadService,
+  icloudStall: createICloudStallService,
 }
 
 /**
@@ -251,7 +252,7 @@ export function createGraphServices(
       disposers.push(() => {
         icloud.dispose()
       })
-      const stall = createICloudStallService(deps.icloudStall, root)
+      const stall = create.icloudStall(deps.icloudStall, { root })
       icloudStall = stall
       disposers.push(() => {
         stall.dispose()

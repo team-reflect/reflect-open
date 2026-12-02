@@ -12,7 +12,8 @@ export function createSwiftOpenerTransport(ipc: IpcBridgeService): OpenerTranspo
     },
     revealItemInDir: async (path) => {
       const folder = path.slice(0, path.lastIndexOf('/'))
-      await ipc.call('host.open_url', { url: `shareddocuments://${encodeURI(folder)}` })
+      const encoded = folder.split('/').map(encodeURIComponent).join('/')
+      await ipc.call('host.open_url', { url: `shareddocuments://${encoded}` })
     },
   }
 }

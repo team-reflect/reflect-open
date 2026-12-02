@@ -708,7 +708,7 @@ describe('MobileSettings', () => {
     await expect.element(page.getByText(/could not open the Files app/)).toBeVisible()
 
     await userEvent.click(page.getByRole('button', { name: 'I’ve Set This Up' }))
-    await expect.element(page.getByText(/could not open the Files app/)).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Open Files' })).not.toBeInTheDocument()
   })
 
   it('offers no sign-in for a plain-HTTP remote', async () => {

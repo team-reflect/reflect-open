@@ -6,14 +6,20 @@ import type { StorageService } from '../ports/storage-service.ts'
 import { WritableStore, type Store } from '../store.ts'
 
 /**
- * A note downloads within seconds, and Git sync waits five minutes before it
- * waits on iCloud. A note that is still evicted one check later is stuck.
+ * A note that is still evicted one check later is stuck.
  */
 const CHECK_INTERVAL_MS = 5 * 60_000
 
 const CONFIRM_SNOOZE_MS = 14 * 24 * 60 * 60_000
 
 const CONFIRMED_AT_STORAGE_KEY = 'icloud-keep-downloaded-confirmed-at'
+
+/**
+ * The graph one {@link ICloudStallService} checks.
+ */
+export interface ICloudStallServiceOptions {
+  readonly root: string
+}
 
 /**
  * The services an {@link ICloudStallService} runs on.
@@ -48,9 +54,9 @@ class ICloudStallServiceImpl implements ICloudStallService {
   readonly get = this.#store.get
   readonly subscribe = this.#store.subscribe
 
-  constructor(deps: ICloudStallServiceDeps, root: string) {
+  constructor(deps: ICloudStallServiceDeps, options: ICloudStallServiceOptions) {
     this.#deps = deps
-    this.#root = root
+    this.#root = options.root
     this.#timer = deps.clock.setInterval(() => void this.#check(), CHECK_INTERVAL_MS)
   }
 
@@ -86,7 +92,7 @@ class ICloudStallServiceImpl implements ICloudStallService {
 
 export function createICloudStallService(
   deps: ICloudStallServiceDeps,
-  root: string,
+  options: ICloudStallServiceOptions,
 ): ICloudStallService {
-  return new ICloudStallServiceImpl(deps, root)
+  return new ICloudStallServiceImpl(deps, options)
 }

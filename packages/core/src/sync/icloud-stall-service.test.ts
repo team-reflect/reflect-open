@@ -23,7 +23,7 @@ beforeEach(() => {
       storage: createTestStorageService(),
       logger: createTestLoggerService(),
     },
-    ROOT,
+    { root: ROOT },
   )
 })
 
