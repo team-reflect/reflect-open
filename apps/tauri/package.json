@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.0.0",
     "tiny-merge-patch": "^1.0.0",
     "tinyexec": "^1.4.0",
