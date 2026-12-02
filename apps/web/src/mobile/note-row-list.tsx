@@ -32,9 +32,10 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   const { dialog } = useAppServices()
   const toasts = useToastController()
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
-  // A store, so the unfreeze renders in the frame that clears the animation.
-  const [leaving] = useState(() => new WritableStore(false))
-  const shownRows = useFrozen(useStore(leaving), rows)
+  // The deletes in flight. A store, so the unfreeze renders in the frame that
+  // clears the animation.
+  const [leaving] = useState(() => new WritableStore(0))
+  const shownRows = useFrozen(useStore(leaving) > 0, rows)
   const scrollRef = useRef<HTMLDivElement>(null)
   const { onScroll } = useScrollRestoration(scrollRef, true)
 
@@ -53,12 +54,12 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
       await noteActions.trashOne(path)
       return
     }
-    leaving.set(true)
+    leaving.set(leaving.get() + 1)
     await leaveListItems({
       scroller,
       items: [item],
       height: NOTE_ROW_HEIGHT,
-      remove: () => noteActions.trashOne(path).finally(() => leaving.set(false)),
+      remove: () => noteActions.trashOne(path).finally(() => leaving.set(leaving.get() - 1)),
     })
   }
 
@@ -72,6 +73,9 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     } catch (error) {
       toastActionError(toasts, error)
     }
+  }
+  const requestDelete = (row: NoteRowModel): void => {
+    void confirmDelete(row.path)
   }
 
   return (
@@ -93,7 +97,7 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
             revealedRow={revealedRow}
             onOpen={onOpen}
             onTogglePin={togglePin}
-            onDelete={(note) => void confirmDelete(note.path)}
+            onDelete={requestDelete}
           />
         )}
       </Virtualizer>

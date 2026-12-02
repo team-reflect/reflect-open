@@ -13,6 +13,7 @@ class BrowserDialogServiceImpl implements DialogService {
   confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
     const dialog = document.createElement('dialog')
     dialog.setAttribute('closedby', 'any')
+    dialog.setAttribute('aria-label', title)
     dialog.className =
       'm-auto w-72 rounded-2xl bg-surface-canvas p-5 text-text shadow-xl backdrop:bg-black/40'
     const heading = document.createElement('h2')
@@ -24,9 +25,12 @@ class BrowserDialogServiceImpl implements DialogService {
     const form = document.createElement('form')
     form.method = 'dialog'
     form.className = 'mt-4 flex flex-col gap-2'
+    const cancelButton = createButton(cancel, 'cancel', 'outline')
+    // Enter never confirms a destructive action, as on iOS.
+    cancelButton.autofocus = destructive
     form.append(
       createButton(confirm, 'confirm', destructive ? 'destructive' : 'default'),
-      createButton(cancel, 'cancel', 'outline'),
+      cancelButton,
     )
     dialog.append(heading, text, form)
     document.body.append(dialog)

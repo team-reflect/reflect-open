@@ -21,7 +21,8 @@ final class DialogCapability {
   /// the user chose `confirm`.
   private func confirm(_ request: ShellRequest) async -> CoreReply {
     guard let args = request.decodeArgs(DialogConfirmArgs.self) else {
-      return .error(.parse(.init(message: "confirm takes {title, message, confirm, cancel}")))
+      return .error(
+        .parse(.init(message: "confirm takes {title, message, confirm, cancel, destructive}")))
     }
     guard var top = presenter() else {
       return .error(.io(.init(message: "no window presents the alert")))
@@ -36,14 +37,13 @@ final class DialogCapability {
         UIAlertAction(title: args.cancel, style: .cancel) { _ in
           continuation.resume(returning: false)
         })
-      let destructive = args.destructive
       let confirm = UIAlertAction(
-        title: args.confirm, style: destructive ? .destructive : .default
+        title: args.confirm, style: args.destructive ? .destructive : .default
       ) { _ in
         continuation.resume(returning: true)
       }
       alert.addAction(confirm)
-      if !destructive {
+      if !args.destructive {
         alert.preferredAction = confirm
       }
       top.present(alert, animated: true)
