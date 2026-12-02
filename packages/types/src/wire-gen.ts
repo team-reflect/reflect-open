@@ -286,6 +286,32 @@ export type ChatConversation = {
   updatedMs: number
 }
 
+/**  The account a sign-in connected. */
+export type ChatGptAccount = {
+  email: string
+  name: string
+  /**  Whether the user granted plan use (`chatgpt.tokens.use.direct`). */
+  planEnabled: boolean
+}
+
+/**  One model the account lists. */
+export type ChatGptModel = {
+  id: string
+  label: string
+}
+
+/**  A started sign-in: the attempt to finish and the page to open. */
+export type ChatGptSignInStarted = {
+  attemptId: string
+  url: string
+}
+
+/**  A valid access token and whether it may use the plan. */
+export type ChatGptToken = {
+  accessToken: string
+  planEnabled: boolean
+}
+
 /**
  *  One persisted exchange: the user message and everything the assistant did
  *  in response. The JSON columns are opaque strings here — the TS store owns
@@ -667,22 +693,55 @@ export type Commands = {
     }
     result: string
   }
-  oauth_loopback_start: {
+  chatgpt_sign_in_start: {
     args: {
-      path: string
+      configId: string
+      forceConsent: boolean
       redirect: string | null
     }
-    result: OauthLoopbackStarted
+    result: ChatGptSignInStarted
   }
-  oauth_loopback_wait: {
+  chatgpt_sign_in_finish: {
     args: {
       attemptId: string
     }
-    result: string
+    result: ChatGptAccount
   }
-  oauth_loopback_cancel: {
+  chatgpt_sign_in_submit: {
     args: {
       attemptId: string
+      url: string
+    }
+    result: null
+  }
+  chatgpt_sign_in_cancel: {
+    args: {
+      attemptId: string
+    }
+    result: null
+  }
+  chatgpt_access_token: {
+    args: {
+      configId: string
+      rejected: string | null
+    }
+    result: ChatGptToken
+  }
+  chatgpt_models: {
+    args: {
+      configId: string
+    }
+    result: ChatGptModel[]
+  }
+  chatgpt_disconnect: {
+    args: {
+      configId: string
+    }
+    result: boolean
+  }
+  chatgpt_remove: {
+    args: {
+      configId: string
     }
     result: null
   }
@@ -2274,11 +2333,6 @@ export type NoteWriteOutcome = {
    *  line endings.
    */
   hash: string
-}
-
-export type OauthLoopbackStarted = {
-  attemptId: string
-  port: number
 }
 
 /**  A pinned note in the iPad sidebar. */

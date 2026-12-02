@@ -4,6 +4,7 @@
 
 pub mod background_task;
 pub mod capture;
+mod chatgpt;
 pub mod contacts;
 mod db;
 pub mod editor_link_preview;
@@ -14,7 +15,6 @@ pub mod icloud;
 mod json_store;
 mod link_preview;
 pub mod logging;
-mod oauth_loopback;
 pub mod recents;
 mod secrets;
 pub mod settings;
@@ -39,7 +39,6 @@ use serde::de::DeserializeOwned;
 
 use crate::background_task::BackgroundTaskState;
 use crate::fs::assets::{AssetUploads, UPLOAD_ID_HEADER};
-use crate::oauth_loopback::OauthLoopbacks;
 use reflect_graph_io::import::ImportCancel;
 
 /// What the shell provides to the core.
@@ -95,7 +94,7 @@ pub struct Core {
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,
     /// The open OAuth loopback listeners.
-    oauth_loopbacks: OauthLoopbacks,
+    chatgpt: chatgpt::ChatGptAuth,
     config: CoreConfig,
     host: Arc<dyn Host>,
     runtime: tokio::runtime::Runtime,
@@ -120,7 +119,10 @@ impl Core {
             embed: Default::default(),
             import_cancel: ImportCancel::default(),
             asset_uploads: AssetUploads::default(),
-            oauth_loopbacks: OauthLoopbacks::default(),
+            chatgpt: reflect_chatgpt::ChatGpt::new(
+                chatgpt::Keychain,
+                reflect_chatgpt::Endpoints::default(),
+            ),
             config,
             host,
             runtime,

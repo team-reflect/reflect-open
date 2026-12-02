@@ -4,6 +4,7 @@ members = [
   "apps/cli",
   "apps/tauri",
   "apps/native-host",
+  "crates/chatgpt",
   "crates/core",
   "crates/embed",
   "crates/ffi",
@@ -43,6 +44,7 @@ reflect-git = { path = "crates/git" }
 reflect-index = { path = "crates/index", default-features = false }
 reflect-index-schema = { path = "crates/index-schema", default-features = false }
 reflect-oauth-loopback = { path = "crates/oauth-loopback" }
+reflect-chatgpt = { path = "crates/chatgpt" }
 reflect-types = { path = "crates/types" }
 reflect-utils = { path = "crates/utils" }
 
@@ -60,6 +62,7 @@ dirs = "7.0.0"
 dispatch2 = "0.3.1"
 expect-test = "1.5.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+getrandom = "0.3.4"
 # Everything is vendored/static: libssh2 and openssl must never link against
 # homebrew dylibs the distributed app won't have (libssh2-sys only consults
 # pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins

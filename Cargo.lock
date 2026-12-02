@@ -4294,6 +4294,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "reflect-chatgpt"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "jiff 1.0.2",
+ "reflect-oauth-loopback",
+ "reflect-types",
+ "reflect-utils",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "reflect-cli"
 version = "0.0.0"
 dependencies = [
@@ -4334,13 +4352,13 @@ dependencies = [
  "objc2-foundation",
  "objc2-link-presentation",
  "objc2-ui-kit",
+ "reflect-chatgpt",
  "reflect-embed",
  "reflect-git",
  "reflect-graph-io",
  "reflect-graph-paths",
  "reflect-index",
  "reflect-index-schema",
- "reflect-oauth-loopback",
  "reflect-types",
  "reflect-utils",
  "reqwest 0.13.5",
