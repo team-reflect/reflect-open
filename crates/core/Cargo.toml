@@ -24,6 +24,7 @@ reflect-git = { workspace = true }
 reflect-graph-io = { workspace = true }
 reflect-index = { workspace = true, features = ["native"] }
 reflect-index-schema = { workspace = true }
+reflect-oauth-loopback = { workspace = true }
 reflect-types = { workspace = true, features = ["reqwest"] }
 reflect-utils = { workspace = true, features = ["http"] }
 reqwest = { workspace = true }

@@ -667,6 +667,25 @@ export type Commands = {
     }
     result: string
   }
+  oauth_loopback_start: {
+    args: {
+      path: string
+      redirect: string | null
+    }
+    result: OauthLoopbackStarted
+  }
+  oauth_loopback_wait: {
+    args: {
+      attemptId: string
+    }
+    result: string
+  }
+  oauth_loopback_cancel: {
+    args: {
+      attemptId: string
+    }
+    result: null
+  }
   embed_status: {
     args: Record<string, never>
     result: EmbedStatus
@@ -2255,6 +2274,11 @@ export type NoteWriteOutcome = {
    *  line endings.
    */
   hash: string
+}
+
+export type OauthLoopbackStarted = {
+  attemptId: string
+  port: number
 }
 
 /**  A pinned note in the iPad sidebar. */

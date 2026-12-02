@@ -14,6 +14,7 @@ pub mod icloud;
 mod json_store;
 mod link_preview;
 pub mod logging;
+mod oauth_loopback;
 pub mod recents;
 mod secrets;
 pub mod settings;
@@ -38,6 +39,7 @@ use serde::de::DeserializeOwned;
 
 use crate::background_task::BackgroundTaskState;
 use crate::fs::assets::{AssetUploads, UPLOAD_ID_HEADER};
+use crate::oauth_loopback::OauthLoopbacks;
 use reflect_graph_io::import::ImportCancel;
 
 /// What the shell provides to the core.
@@ -92,6 +94,8 @@ pub struct Core {
     pub import_cancel: ImportCancel,
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,
+    /// The open OAuth loopback listeners.
+    oauth_loopbacks: OauthLoopbacks,
     config: CoreConfig,
     host: Arc<dyn Host>,
     runtime: tokio::runtime::Runtime,
@@ -116,6 +120,7 @@ impl Core {
             embed: Default::default(),
             import_cancel: ImportCancel::default(),
             asset_uploads: AssetUploads::default(),
+            oauth_loopbacks: OauthLoopbacks::default(),
             config,
             host,
             runtime,

@@ -4340,6 +4340,7 @@ dependencies = [
  "reflect-graph-paths",
  "reflect-index",
  "reflect-index-schema",
+ "reflect-oauth-loopback",
  "reflect-types",
  "reflect-utils",
  "reqwest 0.13.5",
@@ -4471,6 +4472,14 @@ dependencies = [
  "serde_json",
  "sqlite-wasm-rs",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "reflect-oauth-loopback"
+version = "0.0.0"
+dependencies = [
+ "reflect-types",
+ "tokio",
 ]
 
 [[package]]

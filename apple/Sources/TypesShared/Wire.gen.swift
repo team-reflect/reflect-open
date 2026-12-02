@@ -3895,6 +3895,33 @@ public struct NoteWriteOutcome: Codable, Sendable, Equatable {
     }
 }
 
+public struct OauthLoopbackStarted: Codable, Sendable, Equatable {
+    public let attemptId: String
+    public let port: UInt16
+
+    private enum CodingKeys: String, CodingKey {
+        case attemptId = "attemptId"
+        case port = "port"
+    }
+
+    public init(attemptId: String, port: UInt16) {
+        self.attemptId = attemptId
+        self.port = port
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.attemptId = try container.decode(String.self, forKey: .attemptId)
+        self.port = try container.decode(UInt16.self, forKey: .port)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(attemptId, forKey: .attemptId)
+        try container.encode(port, forKey: .port)
+    }
+}
+
 /// A pinned note in the iPad sidebar.
 public struct PinnedNote: Codable, Sendable, Equatable {
     public let path: String

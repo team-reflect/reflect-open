@@ -13,6 +13,7 @@ members = [
   "crates/index",
   "crates/index-schema",
   "crates/index-wasm",
+  "crates/oauth-loopback",
   "crates/types",
   "crates/utils",
   "xtask",
@@ -41,6 +42,7 @@ reflect-graph-paths = { path = "crates/graph-paths" }
 reflect-git = { path = "crates/git" }
 reflect-index = { path = "crates/index", default-features = false }
 reflect-index-schema = { path = "crates/index-schema", default-features = false }
+reflect-oauth-loopback = { path = "crates/oauth-loopback" }
 reflect-types = { path = "crates/types" }
 reflect-utils = { path = "crates/utils" }
 
