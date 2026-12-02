@@ -26,9 +26,63 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
-      id: 'mobile-semantic-search',
-      title: 'Semantic search on iPhone and iPad',
+      id: 'semantic-search-mobile',
+      title: 'Semantic search',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',
+      platforms: ['ios'],
+    },
+    {
+      id: 'semantic-search-desktop',
+      title: 'A new semantic search model',
+      body: 'Semantic search now uses a new model that understands over 100 languages.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
+      id: 'right-click-menus',
+      title: 'Right-click menus',
+      body: 'Right-click a task, a note in All Notes, or a pinned note to act on it quickly.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
+      id: 'palette-ask-macos',
+      title: 'Ask from the search palette',
+      body: 'Type a question in ⌘K and press ⌘J to send it to Chat.',
+      platforms: ['darwin'],
+    },
+    {
+      id: 'palette-ask-windows-linux',
+      title: 'Ask from the search palette',
+      body: 'Type a question in Ctrl+K and press Ctrl+J to send it to Chat.',
+      platforms: ['windows', 'linux'],
+    },
+    {
+      id: 'retry-transcriptions',
+      title: 'Retry failed transcriptions',
+      body: 'Settings now lists audio memos that failed to transcribe, so you can try them again.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
+      id: 'faster-typing',
+      title: 'Faster typing',
+      body: 'Typing in long notes is now faster and more responsive.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
+      id: 'mobile-keep-place',
+      title: 'Keep your place',
+      body: 'Daily, All, and Tasks now keep their scroll position when you switch tabs or close a note.',
+      platforms: ['ios'],
+    },
+    {
+      id: 'linked-day-backlinks',
+      title: 'Backlinks on empty days',
+      body: 'Fixed a bug where tasks and notes linking to a future day did not appear on that day.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
+      id: 'ipad-hardware-keyboard',
+      title: 'iPad keyboard',
+      body: 'Fixed a bug where arrow keys moved the sidebar selection instead of the cursor when using a hardware keyboard on iPad.',
       platforms: ['ios'],
     },
   ],
@@ -81,12 +135,6 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'Agents can now run `reflect tasks` to list your open tasks. Set it up in Settings → Agents.',
       platforms: ['darwin', 'windows', 'linux'],
     },
-    {
-      id: 'right-click-menus',
-      title: 'Right-click menus',
-      body: 'Right-click a task, a note in All Notes, or a pinned note to act on it quickly.',
-      platforms: ['darwin', 'windows', 'linux'],
-    },
   ],
   '0.19.0': [
     {
@@ -98,18 +146,18 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'liquid-glass',
       title: 'A fresh new look',
-      body: 'A new Liquid Glass design for iPhone and iPad.',
+      body: 'A new Liquid Glass design.',
       platforms: ['ios'],
     },
     {
       id: 'mobile-keyboard-shortcuts',
-      title: 'Keyboard shortcuts on mobile',
+      title: 'Keyboard shortcuts',
       body: 'Desktop keyboard shortcuts now work with a hardware keyboard.',
       platforms: ['ios'],
     },
     {
       id: 'mobile-faster-sync',
-      title: 'Faster sync on mobile',
+      title: 'Faster sync',
       body: 'Your notes now sync faster across devices.',
       platforms: ['ios'],
     },
