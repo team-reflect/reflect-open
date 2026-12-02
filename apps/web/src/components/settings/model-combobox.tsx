@@ -1,6 +1,8 @@
 import { useState, type ReactElement } from 'react'
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox'
 import { aiModelLabel, type AiModelOption, type AiProviderId } from '@reflect/core'
+
+type ModelItem = Pick<AiModelOption, 'id' | 'label'>
 import { getIsComposing } from '@meowdown/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -19,7 +21,7 @@ interface ModelComboboxProps {
   /** Provider whose curated model list to show. */
   provider: AiProviderId
   /** Curated options for quick-select (most capable first). */
-  models: AiModelOption[]
+  models: ModelItem[]
   /** Called with the new model id — either a catalog id or a custom string. */
   onChange: (modelId: string) => void
   /** Accessible name for the trigger when multiple model pickers are visible. */
@@ -43,9 +45,9 @@ export function ModelCombobox({
   return (
     <Combobox
       items={models}
-      itemToStringLabel={(model: AiModelOption) => `${model.label} ${model.id}`}
+      itemToStringLabel={(model: ModelItem) => `${model.label} ${model.id}`}
       value={models.find((model) => model.id === value) ?? null}
-      onValueChange={(model: AiModelOption | null) => {
+      onValueChange={(model: ModelItem | null) => {
         if (model !== null) {
           onChange(model.id)
         }
@@ -73,7 +75,7 @@ export function ModelCombobox({
           &ldquo;{inputValue}&rdquo;
         </ComboboxEmpty>
         <ComboboxList>
-          {(model: AiModelOption) => (
+          {(model: ModelItem) => (
             <ComboboxItem key={model.id} value={model}>
               {model.label}
               <span className="ml-auto font-mono text-xs text-muted-foreground">{model.id}</span>
@@ -93,7 +95,7 @@ interface ModelSearchInputProps {
 
 function ModelSearchInput({ inputValue, onCustom }: ModelSearchInputProps): ReactElement {
   // The combobox's own filter result, so custom entry follows its matching rules.
-  const filteredModels = ComboboxPrimitive.useFilteredItems<AiModelOption>()
+  const filteredModels = ComboboxPrimitive.useFilteredItems<ModelItem>()
 
   return (
     <ComboboxInput
