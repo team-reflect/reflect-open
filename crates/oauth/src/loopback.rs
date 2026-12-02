@@ -1,4 +1,4 @@
-//! A one-shot OAuth loopback redirect listener (RFC 8252 section 7.3).
+//! A one-shot loopback redirect listener (RFC 8252 section 7.3).
 //!
 //! The listener binds a random port on `127.0.0.1` and answers `GET <path>`
 //! requests whose `Host` is `127.0.0.1:<port>`. It hands the raw query string

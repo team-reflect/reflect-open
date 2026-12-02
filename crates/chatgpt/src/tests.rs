@@ -165,13 +165,13 @@ async fn sign_in_stores_the_tokens_and_returns_the_account() {
         .await
         .unwrap();
     let query = started.url.split_once('?').unwrap().1.to_owned();
-    *nonce.lock().unwrap() = oauth::query_value(&query, "nonce").unwrap();
+    *nonce.lock().unwrap() = query_value(&query, "nonce").unwrap();
     let finish = tokio::spawn({
         let chatgpt = chatgpt.clone();
         async move { chatgpt.finish_sign_in(started.attempt_id).await }
     });
-    let redirect = oauth::query_value(&query, "redirect_uri").unwrap();
-    let state = oauth::query_value(&query, "state").unwrap();
+    let redirect = query_value(&query, "redirect_uri").unwrap();
+    let state = query_value(&query, "state").unwrap();
     let browser = reflect_utils::http::client_builder().build().unwrap();
     browser
         .get(format!(

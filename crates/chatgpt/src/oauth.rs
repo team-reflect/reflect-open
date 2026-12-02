@@ -1,12 +1,10 @@
-//! The OpenAI OAuth protocol: PKCE, the authorize URL, token responses, ID
-//! token claims, and how token endpoint errors map to `AppError` kinds.
+//! What OpenAI adds to OAuth: client registration on the first sign-in, the
+//! authorize parameters, `earliest_refresh_at`, and which token endpoint
+//! errors end a sign-in.
 
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use reflect_oauth::{TokenResponse, code_challenge, error_code, query_value};
 use reflect_types::{AppError, AppResult};
 use reqwest::Url;
-use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
 /// The client id that registers a new client on a first sign-in.
 pub const REGISTRATION_CLIENT_ID: &str = "dynamic_agent_client";
@@ -33,13 +31,6 @@ pub const REAUTH_MESSAGE: &str = "Reconnect ChatGPT to keep using your plan.";
 /// The message of a sign-in the user ended.
 pub const CANCELLED_MESSAGE: &str = "Sign-in was cancelled.";
 
-/// A random URL-safe string of 32 bytes of entropy.
-pub fn random_token() -> String {
-    let mut bytes = [0_u8; 32];
-    getrandom::fill(&mut bytes).expect("the OS random source is available");
-    URL_SAFE_NO_PAD.encode(bytes)
-}
-
 /// A random `urn:uuid:` that names this install to OpenAI.
 pub fn random_host_id() -> String {
     uuid::Uuid::new_v4().urn().to_string()
@@ -62,7 +53,7 @@ pub struct AuthorizeRequest<'a> {
 
 /// The authorize page URL.
 pub fn authorize_url(request: &AuthorizeRequest<'_>) -> AppResult<String> {
-    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(request.code_verifier.as_bytes()));
+    let challenge = code_challenge(request.code_verifier);
     let mut url = Url::parse(request.authorize_endpoint)
         .map_err(|err| AppError::parse(format!("bad authorize endpoint: {err}")))?;
     {
@@ -94,14 +85,6 @@ pub fn authorize_url(request: &AuthorizeRequest<'_>) -> AppResult<String> {
     Ok(url.into())
 }
 
-/// The value of `key` in a raw query string.
-pub fn query_value(query: &str, key: &str) -> Option<String> {
-    let url = Url::parse(&format!("http://localhost/?{query}")).ok()?;
-    url.query_pairs()
-        .find(|(name, _)| name == key)
-        .map(|(_, value)| value.into_owned())
-}
-
 /// The client a callback belongs to: the issued id on a first sign-in, else
 /// the requested one, which the callback must not contradict.
 pub fn callback_client_id(query: &str, requested: Option<&str>) -> AppResult<String> {
@@ -118,40 +101,15 @@ pub fn callback_client_id(query: &str, requested: Option<&str>) -> AppResult<Str
     }
 }
 
-/// A token endpoint success body.
-#[derive(Deserialize)]
-pub struct TokenResponse {
-    pub access_token: String,
-    pub refresh_token: Option<String>,
-    pub id_token: Option<String>,
-    pub expires_in: Option<i64>,
-    pub scope: Option<String>,
-    pub earliest_refresh_at: Option<serde_json::Value>,
-}
-
-impl TokenResponse {
-    pub fn expires_at(&self, now_ms: i64) -> i64 {
-        now_ms + self.expires_in.unwrap_or(3600) * 1000
-    }
-
-    /// `earliest_refresh_at` in milliseconds: epoch seconds or an RFC 3339 string.
-    pub fn earliest_refresh_at(&self) -> Option<i64> {
-        match self.earliest_refresh_at.as_ref()? {
-            serde_json::Value::Number(seconds) => Some((seconds.as_f64()? * 1000.0) as i64),
-            serde_json::Value::String(text) => text
-                .parse::<jiff::Timestamp>()
-                .ok()
-                .map(|at| at.as_millisecond()),
-            _ => None,
-        }
-    }
-
-    /// The granted scopes; `None` when the response leaves them out, which
-    /// means the requested ones (RFC 6749 section 5.1).
-    pub fn scopes(&self) -> Option<Vec<String>> {
-        self.scope
-            .as_ref()
-            .map(|scope| scope.split_whitespace().map(str::to_owned).collect())
+/// `earliest_refresh_at` in milliseconds: epoch seconds or an RFC 3339 string.
+pub fn earliest_refresh_at(tokens: &TokenResponse) -> Option<i64> {
+    match tokens.extra.get("earliest_refresh_at")? {
+        serde_json::Value::Number(seconds) => Some((seconds.as_f64()? * 1000.0) as i64),
+        serde_json::Value::String(text) => text
+            .parse::<jiff::Timestamp>()
+            .ok()
+            .map(|at| at.as_millisecond()),
+        _ => None,
     }
 }
 
@@ -162,14 +120,7 @@ pub fn requested_scopes() -> Vec<String> {
 
 /// The error of a token endpoint failure with `status` and `body`.
 pub fn token_error(status: u16, body: &[u8]) -> AppError {
-    #[derive(Deserialize)]
-    struct ErrorBody {
-        error: Option<String>,
-    }
-    let code = serde_json::from_slice::<ErrorBody>(body)
-        .ok()
-        .and_then(|body| body.error)
-        .unwrap_or_default();
+    let code = error_code(body).unwrap_or_default();
     if TERMINAL_ERRORS.contains(&code.as_str()) {
         AppError::Auth {
             message: REAUTH_MESSAGE.into(),
@@ -181,72 +132,6 @@ pub fn token_error(status: u16, body: &[u8]) -> AppError {
     } else {
         AppError::parse(format!("ChatGPT rejected the request ({status} {code})."))
     }
-}
-
-/// The verified account claims of an ID token.
-pub struct Claims {
-    pub subject: String,
-    pub email: String,
-    pub name: String,
-}
-
-/// Checks the ID token claims (issuer, audience, nonce, expiry). The token
-/// came straight from the token endpoint over TLS, so its signature is not
-/// checked (OpenID Connect Core 3.1.3.7).
-pub fn verify_id_token(
-    id_token: &str,
-    issuer: &str,
-    client_id: &str,
-    nonce: &str,
-    now_ms: i64,
-) -> AppResult<Claims> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Audience {
-        One(String),
-        Many(Vec<String>),
-    }
-    #[derive(Deserialize)]
-    struct Payload {
-        iss: String,
-        aud: Audience,
-        sub: String,
-        exp: i64,
-        nonce: Option<String>,
-        email: Option<String>,
-        name: Option<String>,
-    }
-    let invalid =
-        |what: &str| AppError::parse(format!("ChatGPT sent an invalid ID token ({what})."));
-    let payload = id_token
-        .split('.')
-        .nth(1)
-        .ok_or_else(|| invalid("format"))?;
-    let payload = URL_SAFE_NO_PAD
-        .decode(payload)
-        .map_err(|_| invalid("encoding"))?;
-    let payload: Payload = serde_json::from_slice(&payload).map_err(|_| invalid("claims"))?;
-    let audience_ok = match &payload.aud {
-        Audience::One(aud) => aud == client_id,
-        Audience::Many(auds) => auds.iter().any(|aud| aud == client_id),
-    };
-    if payload.iss != issuer {
-        return Err(invalid("issuer"));
-    }
-    if !audience_ok {
-        return Err(invalid("audience"));
-    }
-    if payload.nonce.as_deref() != Some(nonce) {
-        return Err(invalid("nonce"));
-    }
-    if payload.exp * 1000 <= now_ms {
-        return Err(invalid("expired"));
-    }
-    Ok(Claims {
-        subject: payload.sub,
-        email: payload.email.unwrap_or_default(),
-        name: payload.name.unwrap_or_default(),
-    })
 }
 
 /// Whether a token expiring at `expires_at` should be refreshed at `now`.
@@ -331,21 +216,5 @@ mod tests {
         assert!(!needs_refresh(expires_at, None, 0));
         assert!(needs_refresh(expires_at, None, 5 * 60_000));
         assert!(!needs_refresh(expires_at, Some(6 * 60_000), 5 * 60_000));
-    }
-
-    #[test]
-    fn id_token_claims_are_checked() {
-        let token = |claims: &str| format!("e30.{}.", URL_SAFE_NO_PAD.encode(claims));
-        let good = token(
-            r#"{"iss":"https://i","aud":["c"],"sub":"user-1","exp":100,"nonce":"n","email":"a@b.c"}"#,
-        );
-        let claims = verify_id_token(&good, "https://i", "c", "n", 0).unwrap();
-        assert_eq!(
-            (claims.subject.as_str(), claims.email.as_str()),
-            ("user-1", "a@b.c")
-        );
-        assert!(verify_id_token(&good, "https://i", "c", "other", 0).is_err());
-        assert!(verify_id_token(&good, "https://i", "d", "n", 0).is_err());
-        assert!(verify_id_token(&good, "https://i", "c", "n", 100_000).is_err());
     }
 }

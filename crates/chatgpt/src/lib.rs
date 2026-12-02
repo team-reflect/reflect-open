@@ -8,7 +8,8 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use reflect_oauth_loopback::{Error as LoopbackError, Listener};
+use reflect_oauth::loopback::{Error as LoopbackError, Listener};
+use reflect_oauth::{TokenResponse, query_value, random_token};
 use reflect_types::{
     AppError, AppResult, ChatGptAccount, ChatGptModel, ChatGptSignInStarted, ChatGptToken,
 };
@@ -158,9 +159,9 @@ impl<S: SecretStore> ChatGpt<S> {
             listener,
             pasted: tokio::sync::Mutex::new(pasted),
             paste,
-            state: oauth::random_token(),
-            nonce: oauth::random_token(),
-            code_verifier: oauth::random_token(),
+            state: random_token(),
+            nonce: random_token(),
+            code_verifier: random_token(),
             redirect_uri,
             known,
         };
@@ -202,7 +203,7 @@ impl<S: SecretStore> ChatGpt<S> {
             .split_once('?')
             .map(|(_, query)| query)
             .unwrap_or_default();
-        if oauth::query_value(query, "state").as_deref() != Some(attempt.state.as_str()) {
+        if query_value(query, "state").as_deref() != Some(attempt.state.as_str()) {
             return Err(AppError::parse("That URL is from a different sign-in."));
         }
         let _ = attempt.paste.send(query.to_owned());
@@ -289,7 +290,7 @@ impl<S: SecretStore> ChatGpt<S> {
 
     async fn complete(&self, attempt: &Attempt) -> AppResult<ChatGptAccount> {
         let query = self.callback(attempt).await?;
-        if let Some(error) = oauth::query_value(&query, "error") {
+        if let Some(error) = query_value(&query, "error") {
             return Err(if error == "access_denied" {
                 AppError::Unknown {
                     message: CANCELLED_MESSAGE.into(),
@@ -300,7 +301,7 @@ impl<S: SecretStore> ChatGpt<S> {
         }
         let requested = attempt.known.as_ref().map(|known| known.client_id.as_str());
         let client_id = oauth::callback_client_id(&query, requested)?;
-        let code = oauth::query_value(&query, "code")
+        let code = query_value(&query, "code")
             .ok_or_else(|| AppError::parse("ChatGPT sent no authorization code."))?;
         let tokens = self
             .token_request(&[
@@ -317,7 +318,7 @@ impl<S: SecretStore> ChatGpt<S> {
             .id_token
             .as_deref()
             .ok_or_else(|| AppError::parse("ChatGPT sent no ID token."))?;
-        let claims = oauth::verify_id_token(
+        let claims = reflect_oauth::verify_id_token(
             id_token,
             &self.endpoints.issuer,
             &client_id,
@@ -340,7 +341,7 @@ impl<S: SecretStore> ChatGpt<S> {
             access_token: Some(tokens.access_token.clone()),
             refresh_token: tokens.refresh_token.clone(),
             expires_at: tokens.expires_at(now),
-            earliest_refresh_at: tokens.earliest_refresh_at(),
+            earliest_refresh_at: oauth::earliest_refresh_at(&tokens),
             scopes: tokens.scopes().unwrap_or_else(oauth::requested_scopes),
         };
         let lock = self.lock(&attempt.config_id);
@@ -366,7 +367,7 @@ impl<S: SecretStore> ChatGpt<S> {
             },
             Some(query) = pasted.recv() => query,
         };
-        if oauth::query_value(&query, "state").as_deref() != Some(attempt.state.as_str()) {
+        if query_value(&query, "state").as_deref() != Some(attempt.state.as_str()) {
             return Err(AppError::parse(
                 "That callback is from a different sign-in.",
             ));
@@ -414,7 +415,7 @@ impl<S: SecretStore> ChatGpt<S> {
             access_token: Some(tokens.access_token.clone()),
             refresh_token: tokens.refresh_token.clone().or(Some(refresh_token)),
             expires_at: tokens.expires_at(now_ms()),
-            earliest_refresh_at: tokens.earliest_refresh_at(),
+            earliest_refresh_at: oauth::earliest_refresh_at(&tokens),
             scopes: tokens.scopes().unwrap_or_else(|| record.scopes.clone()),
             ..record
         };
@@ -425,7 +426,7 @@ impl<S: SecretStore> ChatGpt<S> {
         })
     }
 
-    async fn token_request(&self, form: &[(&str, &str)]) -> AppResult<oauth::TokenResponse> {
+    async fn token_request(&self, form: &[(&str, &str)]) -> AppResult<TokenResponse> {
         let response = self
             .http
             .post(format!(
