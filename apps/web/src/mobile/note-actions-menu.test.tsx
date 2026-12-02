@@ -288,15 +288,15 @@ describe('useNoteActions', () => {
 
   it('deletes after confirmation and notifies the screen', async () => {
     const { view, onDeleted } = await mount()
+    view.appServices.dialog.setConfirm(true)
 
     await openActions()
     await view.getByRole('menuitem', { name: 'Delete' }).click()
 
-    const dialog = page.getByRole('dialog')
-    await expect.element(dialog).toHaveAttribute('data-slot', 'drawer-content')
-    await dialog.getByRole('button', { name: 'Delete' }).click()
-
     await vi.waitFor(() => expect(trash).toHaveBeenCalledWith('notes/meeting.md'))
+    expect(view.appServices.dialog.calls()).toMatchObject([
+      { kind: 'confirm', options: { title: 'Delete this note?', destructive: true } },
+    ])
     expect(onDeleted).toHaveBeenCalledOnce()
   })
 
@@ -322,17 +322,22 @@ describe('useNoteActions', () => {
 
   it('reports when the graph disappears before delete confirmation', async () => {
     const { view, onDeleted } = await mount()
+    const answer = Promise.withResolvers<boolean>()
+    vi.spyOn(view.appServices.dialog, 'confirm').mockReturnValue(answer.promise)
 
     await openActions()
     await view.getByRole('menuitem', { name: 'Delete' }).click()
 
-    const dialog = page.getByRole('dialog')
     // The real trash reports the missing graph.
     trash.mockRestore()
     await act(() => core.graphSession.setGraph(null))
-    await dialog.getByRole('button', { name: 'Delete' }).click()
+    answer.resolve(true)
 
-    await expect.element(dialog.getByText('No graph is open.')).toBeInTheDocument()
+    await vi.waitFor(() => {
+      expect(toasts.open()).toMatchObject([
+        { type: 'error', title: 'Could not delete the note', description: 'No graph is open.' },
+      ])
+    })
     expect(onDeleted).not.toHaveBeenCalled()
   })
 })

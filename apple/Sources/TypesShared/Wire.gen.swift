@@ -1757,19 +1757,22 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
     public let message: String
     public let confirm: String
     public let cancel: String
+    public let destructive: Bool
 
     private enum CodingKeys: String, CodingKey {
         case title = "title"
         case message = "message"
         case confirm = "confirm"
         case cancel = "cancel"
+        case destructive = "destructive"
     }
 
-    public init(title: String, message: String, confirm: String, cancel: String) {
+    public init(title: String, message: String, confirm: String, cancel: String, destructive: Bool) {
         self.title = title
         self.message = message
         self.confirm = confirm
         self.cancel = cancel
+        self.destructive = destructive
     }
 
     public init(from decoder: Decoder) throws {
@@ -1778,6 +1781,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         self.message = try container.decode(String.self, forKey: .message)
         self.confirm = try container.decode(String.self, forKey: .confirm)
         self.cancel = try container.decode(String.self, forKey: .cancel)
+        self.destructive = try container.decode(Bool.self, forKey: .destructive)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1786,6 +1790,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         try container.encode(message, forKey: .message)
         try container.encode(confirm, forKey: .confirm)
         try container.encode(cancel, forKey: .cancel)
+        try container.encode(destructive, forKey: .destructive)
     }
 }
 
@@ -3268,7 +3273,7 @@ extension LocalNoteRead: Codable {
 
 
 /// A confirmation the shell shows before it sends the item's intent: an
-/// action sheet (a popover on iPad) with one destructive button and Cancel.
+/// alert with one destructive button and Cancel.
 public struct MenuConfirm: Codable, Sendable, Equatable {
     public let title: String
     public let message: String?
@@ -3313,12 +3318,12 @@ public struct MenuItemActionData: Codable, Sendable, Equatable {
     public let id: String
     public let title: String
     public let icon: String?
-    public let destructive: Bool?
+    public let destructive: Bool
     public let disabled: Bool?
     public let checked: Bool?
     public let confirm: MenuConfirm?
 
-    public init(id: String, title: String, icon: String?, destructive: Bool?, disabled: Bool?, checked: Bool?, confirm: MenuConfirm?) {
+    public init(id: String, title: String, icon: String?, destructive: Bool, disabled: Bool?, checked: Bool?, confirm: MenuConfirm?) {
         self.id = id
         self.title = title
         self.icon = icon
@@ -3357,7 +3362,7 @@ extension MenuItem: Codable {
             let idValue = try container.decode(String.self, forKey: CodingKeys("id"))
             let titleValue = try container.decode(String.self, forKey: CodingKeys("title"))
             let iconValue = try container.decodeIfPresent(String.self, forKey: CodingKeys("icon"))
-            let destructiveValue = try container.decodeIfPresent(Bool.self, forKey: CodingKeys("destructive"))
+            let destructiveValue = try container.decode(Bool.self, forKey: CodingKeys("destructive"))
             let disabledValue = try container.decodeIfPresent(Bool.self, forKey: CodingKeys("disabled"))
             let checkedValue = try container.decodeIfPresent(Bool.self, forKey: CodingKeys("checked"))
             let confirmValue = try container.decodeIfPresent(MenuConfirm.self, forKey: CodingKeys("confirm"))
@@ -3379,7 +3384,7 @@ extension MenuItem: Codable {
             try container.encode(data.id, forKey: CodingKeys("id"))
             try container.encode(data.title, forKey: CodingKeys("title"))
             try container.encodeIfPresent(data.icon, forKey: CodingKeys("icon"))
-            try container.encodeIfPresent(data.destructive, forKey: CodingKeys("destructive"))
+            try container.encode(data.destructive, forKey: CodingKeys("destructive"))
             try container.encodeIfPresent(data.disabled, forKey: CodingKeys("disabled"))
             try container.encodeIfPresent(data.checked, forKey: CodingKeys("checked"))
             try container.encodeIfPresent(data.confirm, forKey: CodingKeys("confirm"))

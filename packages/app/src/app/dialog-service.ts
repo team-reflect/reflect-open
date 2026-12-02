@@ -25,13 +25,17 @@ export interface ConfirmOptions {
   title: string
   message: string
   /**
-   * The label of the default button.
+   * The label of the confirm button.
    */
   confirm: string
   /**
    * The label of the cancel button.
    */
   cancel: string
+  /**
+   * The confirm button is red and is not the default.
+   */
+  destructive: boolean
 }
 
 /**

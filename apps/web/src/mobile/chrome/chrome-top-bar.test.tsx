@@ -85,9 +85,13 @@ describe('ChromeTopBar', () => {
             title: 'Gone',
             icon: 'ellipsis',
             hidden: true,
-            menu: [{ type: 'action', id: 'a', title: 'A' }],
+            menu: [{ type: 'action', id: 'a', title: 'A', destructive: false }],
           },
-          { id: 'sort', title: 'Sort', menu: [{ type: 'action', id: 'newest', title: 'Newest' }] },
+          {
+            id: 'sort',
+            title: 'Sort',
+            menu: [{ type: 'action', id: 'newest', title: 'Newest', destructive: false }],
+          },
         ]}
         title="Notes"
       />,

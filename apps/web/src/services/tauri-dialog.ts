@@ -39,8 +39,13 @@ class TauriDialogServiceImpl implements DialogService {
     return typeof picked === 'string' ? picked : null
   }
 
-  confirm({ title, message, confirm, cancel }: ConfirmOptions): Promise<boolean> {
-    return ask(message, { title, okLabel: confirm, cancelLabel: cancel })
+  confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
+    return ask(message, {
+      title,
+      okLabel: confirm,
+      cancelLabel: cancel,
+      kind: destructive ? 'warning' : 'info',
+    })
   }
 }
 

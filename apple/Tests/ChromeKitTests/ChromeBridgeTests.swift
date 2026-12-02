@@ -109,7 +109,7 @@ final class ChromeBridgeTests: XCTestCase {
     else {
       return XCTFail("no delete section")
     }
-    XCTAssertEqual(delete.destructive, true)
+    XCTAssertTrue(delete.destructive)
     XCTAssertEqual(delete.confirm?.action, "Delete")
   }
 

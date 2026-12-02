@@ -239,8 +239,7 @@ final class NavigationBarPresenter: NSObject, UISearchResultsUpdating, UISearchB
     let entryId = entryId
     let barItem = UIBarButtonItem(title: image == nil ? button.title : nil, image: image)
     if let menu = button.menu {
-      // The confirmation of a menu item opens from this item.
-      barItem.menu = menus.barMenu(menu, entryId: entryId) { [weak barItem] in barItem }
+      barItem.menu = menus.barMenu(menu, entryId: entryId)
     } else {
       barItem.primaryAction = UIAction(title: button.title, image: image) { [weak self] _ in
         self?.send(.action(.init(entryId: entryId, id: button.id)))
@@ -256,7 +255,7 @@ final class NavigationBarPresenter: NSObject, UISearchResultsUpdating, UISearchB
       + (item.rightBarButtonItems ?? []).reversed().filter { $0.menu != nil }
     let menus = (next.leading + next.trailing).compactMap(\.menu)
     for (barItem, menu) in zip(items, menus) {
-      barItem.menu = self.menus.barMenu(menu, entryId: entryId) { [weak barItem] in barItem }
+      barItem.menu = self.menus.barMenu(menu, entryId: entryId)
     }
   }
 
