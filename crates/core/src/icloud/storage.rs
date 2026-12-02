@@ -295,11 +295,10 @@ mod platform {
     /// of each evicted file: a legacy `.icloud` stub (spotted by name) or a
     /// modern dataless file (spotted by kernel flag).
     ///
-    /// Its per-entry cost matters: the type check
-    /// rides the `readdir` record (never a second stat), and sync-excluded
-    /// directories ([`super::local_only_name`] — notably a backup repo's
-    /// `.git/`, thousands of loose objects) are never entered, since iCloud
-    /// can hold no placeholder under them.
+    /// The type check rides the `readdir` record (never a second stat), and
+    /// sync-excluded directories ([`super::local_only_name`] — notably a
+    /// backup repo's `.git/`, thousands of loose objects) are never entered,
+    /// since iCloud can hold no placeholder under them.
     fn walk_pending<B>(
         root: &Path,
         notes_only: bool,
