@@ -74,6 +74,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ['ios'],
     },
     {
+      id: 'share-logs',
+      title: 'Share logs',
+      body: 'Tap Share Logs in Settings to send Reflect’s logs to support when you report a problem.',
+      platforms: ['ios'],
+    },
+    {
       id: 'linked-day-backlinks',
       title: 'Backlinks on empty days',
       body: 'Fixed a bug where tasks and notes linking to a future day did not appear on that day.',
@@ -83,12 +89,6 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       id: 'ipad-hardware-keyboard',
       title: 'iPad keyboard',
       body: 'Fixed a bug where arrow keys moved the sidebar selection instead of the cursor when using a hardware keyboard on iPad.',
-      platforms: ['ios'],
-    },
-    {
-      id: 'share-logs',
-      title: 'Share logs',
-      body: 'Tap Share Logs in Settings to send Reflect’s logs to support when you report a problem.',
       platforms: ['ios'],
     },
   ],
