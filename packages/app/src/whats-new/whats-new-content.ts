@@ -26,6 +26,12 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
+      id: 'chatgpt-plan',
+      title: 'Use your ChatGPT plan',
+      body: 'Sign in with ChatGPT in Settings to use your ChatGPT plan for AI features, with no API key.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'semantic-search-mobile',
       title: 'Semantic search',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',
