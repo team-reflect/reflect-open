@@ -1476,6 +1476,10 @@ export type Commands = {
     args: HostOpenUrlArgs
     result: null
   }
+  'host.share_logs': {
+    args: NoArgs
+    result: null
+  }
 }
 
 /**  Result of a commit attempt. `committed: false` means the tree was clean. */

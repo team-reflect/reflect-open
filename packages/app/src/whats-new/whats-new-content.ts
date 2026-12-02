@@ -85,6 +85,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'Fixed a bug where arrow keys moved the sidebar selection instead of the cursor when using a hardware keyboard on iPad.',
       platforms: ['ios'],
     },
+    {
+      id: 'share-logs',
+      title: 'Share logs',
+      body: 'Tap Share Logs in Settings to send Reflect’s logs to support when you report a problem.',
+      platforms: ['ios'],
+    },
   ],
   '0.20.0': [
     {

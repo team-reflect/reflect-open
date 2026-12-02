@@ -16,7 +16,7 @@ const FILE_NAME: &str = "reflect.log";
 pub const MAX_FILE_SIZE: u64 = 5 * 1024 * 1024;
 
 /// Rotated files to keep next to the active one.
-pub const MAX_ROTATED_FILES: usize = 3;
+pub const MAX_ROTATED_FILES: usize = 4;
 
 /// The logger of this process. The `log` crate takes one logger for the life
 /// of the process.
@@ -191,7 +191,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let logs = dir.path().join("logs");
         let mut file = LogFile::open(&logs, 10).unwrap();
-        for stamp in ["a", "b", "c", "d", "e"] {
+        for stamp in ["a", "b", "c", "d", "e", "f"] {
             file.write("12345678\n", stamp).unwrap();
         }
         drop(file);
@@ -207,7 +207,8 @@ mod tests {
                 "reflect.log",
                 "reflect_c.log",
                 "reflect_d.log",
-                "reflect_e.log"
+                "reflect_e.log",
+                "reflect_f.log"
             ]
         );
         assert_eq!(
@@ -216,7 +217,7 @@ mod tests {
         );
 
         let mut reopened = LogFile::open(&logs, 100).unwrap();
-        reopened.write("more\n", "f").unwrap();
+        reopened.write("more\n", "g").unwrap();
         assert_eq!(
             std::fs::read_to_string(logs.join("reflect.log")).unwrap(),
             "12345678\nmore\n"

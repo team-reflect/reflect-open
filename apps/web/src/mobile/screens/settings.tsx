@@ -224,7 +224,7 @@ export function MobileSettings(): ReactElement {
   const isIos = platform === 'ios'
   const subscriptionControls = useSubscriptionControls()
   const { opener, review } = useAppServices()
-  const { githubAuth, platform: platformService, noteList, logger } = useCoreServices()
+  const { githubAuth, platform: platformService, noteList, logger, ipc } = useCoreServices()
   const theme = useThemeSetting()
   const editorTextSize = useEditorTextSize()
   const selectedDateFormat = useDateFormat()
@@ -254,6 +254,7 @@ export function MobileSettings(): ReactElement {
   const githubConnected = useGithubConnected()
   const disconnectAction = useAsyncAction()
   const signOutAction = useAsyncAction()
+  const shareLogsAction = useAsyncAction()
   const [signInOpen, setSignInOpen] = useState(false)
   // Which connect sheet is open: the host choice, or one host's own flow.
   // `remoteUrl` prefills the host form for a remote that is already set.
@@ -335,6 +336,12 @@ export function MobileSettings(): ReactElement {
         // Rethrown so `signOutAction.error` shows it in the Accounts footer.
         throw err
       }
+    })
+  }
+
+  async function shareLogs(): Promise<void> {
+    await shareLogsAction.run(async () => {
+      await ipc.call('host.share_logs', {})
     })
   }
 
@@ -607,7 +614,7 @@ export function MobileSettings(): ReactElement {
             </SettingsGroup>
           ) : null}
 
-          <SettingsGroup header="Feedback">
+          <SettingsGroup header="Feedback" footer={shareLogsAction.error}>
             {isIos ? <SettingsActionRow label="Rate Reflect" onPress={review.writeReview} /> : null}
             <SettingsActionRow
               label="Join the Discord community"
@@ -618,6 +625,13 @@ export function MobileSettings(): ReactElement {
               onPress={() => review.sendFeedback('github')}
             />
             <SettingsActionRow label="Email support" onPress={() => review.sendFeedback('email')} />
+            {isIos ? (
+              <SettingsActionRow
+                label="Share Logs"
+                pending={shareLogsAction.pending}
+                onPress={() => void shareLogs()}
+              />
+            ) : null}
           </SettingsGroup>
 
           <SettingsGroup header="About">

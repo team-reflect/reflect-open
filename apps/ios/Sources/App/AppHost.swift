@@ -27,7 +27,8 @@ final class AppHost {
 
   init() throws {
     let directories = try AppDirectories.current()
-    let core = try ReflectCore(config: .current(directories), openURL: Self.openFromCore)
+    let config = try CoreStartConfig.current(directories)
+    let core = try ReflectCore(config: config, openURL: Self.openFromCore)
     self.core = core
 
     let devURL = ProcessInfo.processInfo.environment["REFLECT_DEV_URL"].flatMap(URL.init(string:))
@@ -51,12 +52,15 @@ final class AppHost {
     let network = NetworkCapability(emit: emit)
     self.network = network
     let dialog = DialogCapability { presenter?.window?.rootViewController }
+    let logs = LogsCapability(directory: config.logsDirectory) {
+      presenter?.window?.rootViewController
+    }
 
     var shellCommands: [ShellCommandName: ShellCommand] = [:]
     for commands in [
       HostCommands.all { url in await UIApplication.shared.open(url) },
       HapticsCapability.commands, webAuth.commands, store.commands, recording.commands,
-      network.commands, dialog.commands, screen.commands,
+      network.commands, dialog.commands, screen.commands, logs.commands,
     ] {
       shellCommands.merge(commands) { _, _ in
         preconditionFailure("two capabilities answer the same command")
@@ -181,5 +185,10 @@ extension CoreStartConfig {
     return CoreStartConfig(
       appDataDir: data.path, documentDir: directories.documents.path,
       userAgent: "Reflect/\(version ?? "0.0.0")")
+  }
+
+  /// `<appDataDir>/logs`, where the core writes its log files.
+  var logsDirectory: URL? {
+    appDataDir.map { URL(fileURLWithPath: $0).appendingPathComponent("logs", isDirectory: true) }
   }
 }

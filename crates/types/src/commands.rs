@@ -200,6 +200,7 @@ macro_rules! commands {
                 "plugin:iap|get_product_status" => iap_get_product_status(IapProductArgs) -> IapProductStatus,
                 "host.log" => host_log(HostLogArgs) -> (),
                 "host.open_url" => host_open_url(HostOpenUrlArgs) -> (),
+                "host.share_logs" => host_share_logs(NoArgs) -> (),
             }
         }
     };
