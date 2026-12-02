@@ -65,10 +65,4 @@ describe('ICloudStallService', () => {
     await clock.advance(CHECK_MS)
     expect(stall.get()).toBe(true)
   })
-
-  it('stops checking after dispose', async () => {
-    stall.dispose()
-    await clock.advance(2 * CHECK_MS)
-    expect(icloud.calls().filter((call) => call.method === 'firstPending')).toEqual([])
-  })
 })

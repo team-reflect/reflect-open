@@ -285,12 +285,10 @@ mod platform {
     /// The logical path of the first evicted note under `root`. The walk
     /// stops at the first match.
     pub fn first_pending(root: &Path) -> Option<String> {
-        match walk_pending(root, true, |dir, _, target| {
+        walk_pending(root, true, |dir, _, target| {
             ControlFlow::Break(dir.join(target).to_string_lossy().into_owned())
-        }) {
-            ControlFlow::Break(path) => Some(path),
-            ControlFlow::Continue(()) => None,
-        }
+        })
+        .break_value()
     }
 
     /// Walk `root` and call `visit` with the directory, the entry path, and
