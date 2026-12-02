@@ -301,10 +301,12 @@ describe('NoteRowList', () => {
         await deleted.promise
       })
     await expect.element(view.getByRole('button', { name: /Alpha/ })).toBeInTheDocument()
-    await fullSwipeRow(view.getByRole('button', { name: /Alpha/ }).element())
+    // The modal confirm drawer hides the list from role queries.
+    const surface = view.getByRole('button', { name: /Alpha/ }).element()
+    const item = surface.closest('li')!
+    await fullSwipeRow(surface)
     await view.getByRole('button', { name: 'Delete', exact: true }).click()
 
-    const item = view.getByRole('button', { name: /Alpha/ }).element().closest('li')!
     expect(item).toHaveAttribute('data-leaving')
     await vi.waitFor(() => expect(trashOne).toHaveBeenCalledWith('notes/alpha.md'))
     // The list keeps the row while the delete runs.
@@ -320,11 +322,13 @@ describe('NoteRowList', () => {
     const view = await mount(<StoreNoteList store={createRowStore()} />)
     vi.spyOn(view.core.noteActions, 'trashOne').mockRejectedValue(new Error('Disk full'))
     await expect.element(view.getByRole('button', { name: /Alpha/ })).toBeInTheDocument()
-    await fullSwipeRow(view.getByRole('button', { name: /Alpha/ }).element())
+    const surface = view.getByRole('button', { name: /Alpha/ }).element()
+    const item = surface.closest('li')!
+    await fullSwipeRow(surface)
     await view.getByRole('button', { name: 'Delete', exact: true }).click()
 
     await expect.element(view.getByRole('alert')).toBeInTheDocument()
-    const item = view.getByRole('button', { name: /Alpha/ }).element().closest('li')!
+    expect(item.isConnected).toBe(true)
     expect(item).not.toHaveAttribute('data-leaving')
     expect(item.parentElement).not.toHaveAttribute('data-leave-list')
   })

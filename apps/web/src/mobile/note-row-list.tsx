@@ -64,14 +64,8 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
       scroller,
       items: [item],
       height: NOTE_ROW_HEIGHT,
-      remove: async () => {
-        try {
-          await noteActions.trashOne(path)
-        } finally {
-          // The row leaves the shown rows, or stays when the delete failed.
-          leaving.set(false)
-        }
-      },
+      // The row leaves the shown rows, or stays when the delete failed.
+      remove: () => noteActions.trashOne(path).finally(() => leaving.set(false)),
     })
   }
 
