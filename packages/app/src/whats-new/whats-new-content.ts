@@ -26,6 +26,12 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
+      id: 'mobile-swipe-to-delete',
+      title: 'Swipe to delete',
+      body: 'Swipe a task or a note fully left to delete it.',
+      platforms: ['ios'],
+    },
+    {
       id: 'mobile-semantic-search',
       title: 'Semantic search on iPhone and iPad',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',
