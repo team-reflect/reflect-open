@@ -10,6 +10,9 @@ name: Release
 on:
   push:
     branches: [master]
+  # Reruns release-please when a merge to master created no push run, for
+  # example when auto-merge merges a Release PR.
+  workflow_dispatch:
 
 # Each job grants only what it needs. The publish jobs must grant
 # `contents: write` explicitly: a called workflow cannot exceed its caller.
