@@ -158,11 +158,7 @@ function chatCompletionEvents(model: string) {
  * Streams one prompt through `model` and returns the answer text.
  */
 async function answerText(model: LanguageModel): Promise<string> {
-  const result = streamText({ model, prompt: 'hello', maxRetries: 0 })
-  for await (const part of result.stream) {
-    if (part.type === 'error') throw part.error
-  }
-  return await result.text
+  return await streamText({ model, prompt: 'hello', maxRetries: 0 }).text
 }
 
 describe('LanguageModelService', () => {

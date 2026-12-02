@@ -156,7 +156,9 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     )
 
     await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
-    expect(logger.getWarnings()).toMatchObject([{ cause: { name: 'AI_NoObjectGeneratedError' } }])
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContainEqual(
+      expect.objectContaining({ name: 'AI_NoObjectGeneratedError' }),
+    )
   })
 
   it('falls back to the timestamp when the provider call fails, and logs the failure', async () => {
@@ -166,7 +168,7 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     await expect(request('review launch checklist and beta feedback')).resolves.toBe(
       'Audio memo 2026-06-11 15:30:22',
     )
-    expect(logger.getWarnings().map((entry) => entry.cause)).toEqual([error])
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContain(error)
   })
 
   it('uses the timestamp fallback for empty transcripts', async () => {

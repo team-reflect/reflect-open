@@ -261,9 +261,6 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
           this.#deps.logger.warn('transcript format stream failed:', error)
         },
       })
-      for await (const part of result.stream) {
-        if (part.type === 'error') return null
-      }
       const output = await result.output
       const body = output.body.trim()
       return {
@@ -295,9 +292,6 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
           this.#deps.logger.warn('transcript title stream failed:', error)
         },
       })
-      for await (const part of result.stream) {
-        if (part.type === 'error') return null
-      }
       return normalizedAudioMemoTitle((await result.output).title)
     } catch (cause) {
       this.#deps.logger.warn('transcript title failed:', cause)

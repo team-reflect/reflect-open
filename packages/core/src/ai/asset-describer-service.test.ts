@@ -182,6 +182,8 @@ describe('AssetDescriberService', () => {
       }),
     )
     await expect(request()).rejects.toMatchObject({ kind: 'network' })
-    expect(logger.getWarnings()).toMatchObject([{ cause: { statusCode: 429 } }])
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContainEqual(
+      expect.objectContaining({ statusCode: 429 }),
+    )
   })
 })
