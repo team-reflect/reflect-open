@@ -113,7 +113,7 @@ export interface ICloudNativeService {
   pendingCount(root: string, scope: IcloudDownloadScope): MaybePromise<number>
   /**
    * Returns the path of the first not-yet-local note under `root`, or `null`
-   * when every note is local. The walk stops at the first match.
+   * when every note is local.
    */
   firstPending(root: string): MaybePromise<string | null>
   /**

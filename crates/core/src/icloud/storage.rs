@@ -127,7 +127,7 @@ impl Core {
     }
 
     /// Command: the path of the first evicted note under `root`, or `None`
-    /// when every note is local. The walk stops at the first match.
+    /// when every note is local.
     pub async fn icloud_first_pending(&self, root: String) -> AppResult<Option<String>> {
         self.spawn_blocking(move || Ok(platform::first_pending(Path::new(&root))))
             .await
@@ -269,13 +269,13 @@ mod platform {
     pub fn pending_walk(root: &Path, nudge: bool, notes_only: bool) -> u32 {
         let manager = NSFileManager::defaultManager();
         let mut pending = 0;
-        let _ = walk_pending(root, notes_only, |dir, path, target| {
+        let _ = walk_pending(root, notes_only, |stub, logical| {
             pending += 1;
-            if nudge && !start_download(&manager, path) {
+            if nudge && !start_download(&manager, stub) {
                 // Some iOS releases want the logical URL, not the stub
                 // (a no-op retry for the dataless form, where the two
                 // paths coincide).
-                start_download(&manager, &dir.join(target));
+                start_download(&manager, &logical);
             }
             ControlFlow::<()>::Continue(())
         });
@@ -285,18 +285,17 @@ mod platform {
     /// The logical path of the first evicted note under `root`. The walk
     /// stops at the first match.
     pub fn first_pending(root: &Path) -> Option<String> {
-        walk_pending(root, true, |dir, _, target| {
-            ControlFlow::Break(dir.join(target).to_string_lossy().into_owned())
+        walk_pending(root, true, |_, logical| {
+            ControlFlow::Break(logical.to_string_lossy().into_owned())
         })
         .break_value()
     }
 
-    /// Walk `root` and call `visit` with the directory, the entry path, and
-    /// the logical file name of each evicted file: a legacy `.icloud` stub
-    /// (spotted by name) or a modern dataless file (spotted by kernel flag).
+    /// Walk `root` and call `visit` with the entry path and the logical path
+    /// of each evicted file: a legacy `.icloud` stub (spotted by name) or a
+    /// modern dataless file (spotted by kernel flag).
     ///
-    /// The walk runs on every foreground resume and then once per poll tick
-    /// while downloads drain, so its per-entry cost matters: the type check
+    /// Its per-entry cost matters: the type check
     /// rides the `readdir` record (never a second stat), and sync-excluded
     /// directories ([`super::local_only_name`] — notably a backup repo's
     /// `.git/`, thousands of loose objects) are never entered, since iCloud
@@ -304,7 +303,7 @@ mod platform {
     fn walk_pending<B>(
         root: &Path,
         notes_only: bool,
-        mut visit: impl FnMut(&Path, &Path, &str) -> ControlFlow<B>,
+        mut visit: impl FnMut(&Path, PathBuf) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
@@ -350,7 +349,7 @@ mod platform {
                         continue;
                     }
                 }
-                visit(&dir, &entry.path(), &target)?;
+                visit(&entry.path(), dir.join(&target))?;
             }
         }
         ControlFlow::Continue(())

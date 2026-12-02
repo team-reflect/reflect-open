@@ -15,6 +15,12 @@ const CONFIRM_SNOOZE_MS = 14 * 24 * 60 * 60_000
 const CONFIRMED_AT_STORAGE_KEY = 'icloud-keep-downloaded-confirmed-at'
 
 /**
+ * The note the last check found evicted. Kept across launches, because iOS
+ * suspends and ends the app long before two checks run in one process.
+ */
+const LAST_PENDING_STORAGE_KEY = 'icloud-stall-last-pending'
+
+/**
  * The graph one {@link ICloudStallService} checks.
  */
 export interface ICloudStallServiceOptions {
@@ -33,7 +39,8 @@ export interface ICloudStallServiceDeps {
 
 /**
  * Whether to ask the user to turn on Keep Downloaded for the open iCloud
- * graph: true when the same note stays evicted across two checks, unless the
+ * graph: true when the same note stays evicted across two checks (one at
+ * launch, then one every five minutes, across launches), unless the
  * user confirmed the setting in the last two weeks.
  */
 export interface ICloudStallService extends Store<boolean> {
@@ -49,7 +56,6 @@ class ICloudStallServiceImpl implements ICloudStallService {
   readonly #root: string
   readonly #store = new WritableStore(false)
   readonly #timer: TimerHandle
-  #lastPending: string | null = null
 
   readonly get = this.#store.get
   readonly subscribe = this.#store.subscribe
@@ -58,6 +64,7 @@ class ICloudStallServiceImpl implements ICloudStallService {
     this.#deps = deps
     this.#root = options.root
     this.#timer = deps.clock.setInterval(() => void this.#check(), CHECK_INTERVAL_MS)
+    void this.#check()
   }
 
   confirm(): void {
@@ -78,8 +85,8 @@ class ICloudStallServiceImpl implements ICloudStallService {
       logger.error('iCloud stall check failed:', errorMessage(err))
       return
     }
-    const stalled = pending !== null && pending === this.#lastPending
-    this.#lastPending = pending
+    const stalled = pending !== null && pending === storage.local.get(LAST_PENDING_STORAGE_KEY)
+    storage.local.set(LAST_PENDING_STORAGE_KEY, pending)
     const confirmedAt = storage.local.get(CONFIRMED_AT_STORAGE_KEY)
     const snoozed = confirmedAt !== null && clock.now() - Number(confirmedAt) < CONFIRM_SNOOZE_MS
     const show = stalled && !snoozed
