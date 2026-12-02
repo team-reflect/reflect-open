@@ -1,6 +1,6 @@
 import { createTestGraphSessionService } from '../testing/graph-session.ts'
 import { isNotNullish } from '@ocavue/utils'
-import { generateText, streamText } from '@reflect/modules/ai'
+import { streamText } from '@reflect/modules/ai'
 import { describe, expect, it } from 'vitest'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { APP_REVIEW_STUB_KEY, createDemoModel, DEMO_REPLY_TEXT } from './app-review-demo.ts'
@@ -21,15 +21,6 @@ import { fitToContextWindow } from './chat/context-window.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from './language-model-service.ts'
 
 describe('createDemoModel', () => {
-  it('generates the demo reply without any transport', async () => {
-    const result = await generateText({
-      model: createDemoModel(),
-      prompt: 'hello',
-      maxRetries: 0,
-    })
-    expect(result.text).toBe(DEMO_REPLY_TEXT)
-  })
-
   it('streams the demo reply word by word', async () => {
     const result = streamText({
       model: createDemoModel(),

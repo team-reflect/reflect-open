@@ -107,6 +107,7 @@ async function setup(options?: SetupOptions) {
     transcription: createTestTranscriptionService(),
     transcriptEnrichment: createTranscriptEnrichmentService({
       languageModel: createTestLanguageModelService(),
+      logger,
     }),
     aiProviderConfig: createAiProviderConfigService({
       settings,

@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestModelTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
 import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3CallOptions, LanguageModelV3Usage } from '@ai-sdk/provider'
+import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   audioMemoEnrichmentConfig,
@@ -11,11 +17,6 @@ import {
   TITLE_INPUT_MAX_CHARS,
   type TranscriptEnrichmentService,
 } from './transcript-enrichment-service.ts'
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
@@ -46,23 +47,20 @@ const OPENROUTER_CONFIG: AiProviderConfig = {
 }
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let enrichment: TranscriptEnrichmentService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService, logger })
 })
 
 function modelAnswering(text: string): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
-        return Promise.resolve({
-          content: [{ type: 'text', text: JSON.stringify({ title: text }) }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: USAGE,
-          warnings: [],
-        })
+      doStream: () => {
+        return Promise.resolve(createTestModelTextStream(JSON.stringify({ title: text })))
       },
     }),
   )
@@ -71,7 +69,7 @@ function modelAnswering(text: string): void {
 function modelThrowing(error: unknown): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
+      doStream: () => {
         return Promise.try(() => {
           throw error
         })
@@ -150,12 +148,27 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
   })
 
-  it('falls back to the timestamp when the provider call fails', async () => {
-    modelThrowing(new Error('model unavailable'))
+  it('falls back to the timestamp when the answer is not JSON, and logs why', async () => {
+    languageModelService.setModel(
+      new MockLanguageModelV3({
+        doStream: () => Promise.resolve(createTestModelTextStream('not json')),
+      }),
+    )
+
+    await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContainEqual(
+      expect.objectContaining({ name: 'AI_NoObjectGeneratedError' }),
+    )
+  })
+
+  it('falls back to the timestamp when the provider call fails, and logs the failure', async () => {
+    const error = new Error('model unavailable')
+    modelThrowing(error)
 
     await expect(request('review launch checklist and beta feedback')).resolves.toBe(
       'Audio memo 2026-06-11 15:30:22',
     )
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContain(error)
   })
 
   it('uses the timestamp fallback for empty transcripts', async () => {
@@ -177,14 +190,9 @@ describe('TranscriptEnrichmentService.enrich', () => {
     const calls: LanguageModelV3CallOptions[] = []
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: (options) => {
+        doStream: (options) => {
           calls.push(options)
-          return Promise.resolve({
-            content: [{ type: 'text', text: JSON.stringify(output) }],
-            finishReason: { unified: 'stop' as const, raw: undefined },
-            usage: USAGE,
-            warnings: [],
-          })
+          return Promise.resolve(createTestModelTextStream(JSON.stringify(output)))
         },
       }),
     )

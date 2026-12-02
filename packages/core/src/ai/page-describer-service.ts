@@ -2,6 +2,7 @@ import type { UserContent } from '@reflect/modules/ai'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
 import { clipAtWordBoundary } from './text.ts'
@@ -179,6 +180,7 @@ export function normalizedPageTitle(candidate: string): string | null {
 
 export interface PageDescriberServiceDeps {
   readonly languageModel: LanguageModelService
+  readonly logger: LoggerService
 }
 
 /**
@@ -212,7 +214,7 @@ class PageDescriberServiceImpl implements PageDescriberService {
       })
     }
     try {
-      const result = await sdk.generateText({
+      const result = sdk.streamText({
         model: await this.#deps.languageModel.create(request.config, request.apiKey),
         output: sdk.Output.object({ schema: pageDescriptionSchema }),
         messages: [{ role: 'user', content }],
@@ -220,10 +222,17 @@ class PageDescriberServiceImpl implements PageDescriberService {
         // The enrichment pass is the retry layer (next trigger re-runs pending
         // captures); the SDK's own backoff would only delay that.
         maxRetries: 0,
+        onError: ({ error }) => {
+          this.#deps.logger.warn('page describer stream failed:', error)
+        },
       })
+      for await (const part of result.stream) {
+        if (part.type === 'error') throw part.error
+      }
+      const output = await result.output
       return {
-        title: result.output.title === null ? null : normalizedPageTitle(result.output.title),
-        description: result.output.description.trim(),
+        title: output.title === null ? null : normalizedPageTitle(output.title),
+        description: output.description.trim(),
       }
     } catch (cause) {
       throw classify(cause, sdk)

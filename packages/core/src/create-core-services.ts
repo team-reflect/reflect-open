@@ -994,14 +994,14 @@ export function composeCoreServices(
   const noteMove = create.noteMove({ ipc, indexStore, noteSessions, logger })
   const captureInbox = create.captureInbox({ ipc })
   const webFetch = create.webFetch({ ipc })
-  const pageDescriber = create.pageDescriber({ languageModel })
+  const pageDescriber = create.pageDescriber({ languageModel, logger })
   const reconcilers = create.reconcilers({ activity })
   const assetPrivacy = create.assetPrivacy({
     noteFile,
     xArchive,
     assetReferences: createAssetReferences({ database, xArchive }),
   })
-  const assetDescriber = create.assetDescriber({ languageModel })
+  const assetDescriber = create.assetDescriber({ languageModel, logger })
   const backlinkTarget = create.backlinkTarget({
     noteCreation,
     noteFile,
@@ -1104,7 +1104,7 @@ export function composeCoreServices(
     clock,
   })
   const transcription = create.transcription({ http: adapters.http })
-  const transcriptEnrichment = create.transcriptEnrichment({ languageModel })
+  const transcriptEnrichment = create.transcriptEnrichment({ languageModel, logger })
   const audioMemo = create.audioMemo({
     assetStore,
     noteFile,

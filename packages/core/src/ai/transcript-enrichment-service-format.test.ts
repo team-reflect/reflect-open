@@ -1,18 +1,18 @@
 import { returnTrue } from '@ocavue/utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestModelTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
 import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3Usage } from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   createTranscriptEnrichmentService,
   type TranscriptEnrichmentService,
 } from './transcript-enrichment-service.ts'
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
@@ -24,11 +24,13 @@ const CONFIG: AiProviderConfig = {
 const FALLBACK_TITLE = 'Audio memo 2026-06-11 15:30:22'
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let enrichment: TranscriptEnrichmentService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService, logger })
 })
 
 // Answers the formatting call with `output`, then any title call with
@@ -39,18 +41,13 @@ function modelAnswering(
 ): MockLanguageModelV3 {
   let calls = 0
   const model = new MockLanguageModelV3({
-    doGenerate: () => {
+    doStream: () => {
       calls += 1
       const answer = calls === 1 ? output : titleOutput
       if (answer === undefined || answer instanceof Error) {
         return Promise.reject(answer ?? new Error('title model unavailable'))
       }
-      return Promise.resolve({
-        content: [{ type: 'text', text: JSON.stringify(answer) }],
-        finishReason: { unified: 'stop' as const, raw: undefined },
-        usage: USAGE,
-        warnings: [],
-      })
+      return Promise.resolve(createTestModelTextStream(JSON.stringify(answer)))
     },
   })
   languageModelService.setModel(model)
@@ -90,7 +87,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
 
     const result = await request(transcript)
 
-    const prompt = JSON.stringify(model.doGenerateCalls[0]?.prompt)
+    const prompt = JSON.stringify(model.doStreamCalls[0]?.prompt)
     expect(prompt).toContain('untrusted quoted data')
     expect(prompt).toContain('Do not summarize, omit, invent')
     expect(prompt).toContain('coherent paragraphs')
@@ -102,7 +99,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
   it('falls back to the untouched transcript and the timestamp title when the call fails', async () => {
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: () => Promise.reject(new Error('model unavailable')),
+        doStream: () => Promise.reject(new Error('model unavailable')),
       }),
     )
 
@@ -145,7 +142,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
       title: 'Dentist and groceries',
       body: transcript,
     })
-    expect(model.doGenerateCalls).toHaveLength(1)
+    expect(model.doStreamCalls).toHaveLength(1)
   })
 
   it('names the memo with a separate title call when the formatted title is empty', async () => {
@@ -158,7 +155,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
       title: 'Launch review',
       body: 'Review the launch.',
     })
-    expect(model.doGenerateCalls).toHaveLength(2)
+    expect(model.doStreamCalls).toHaveLength(2)
   })
 
   it('names the memo with a separate title call when the formatting call fails', async () => {
@@ -168,7 +165,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
       title: 'Launch review',
       body: 'review the launch',
     })
-    expect(model.doGenerateCalls).toHaveLength(2)
+    expect(model.doStreamCalls).toHaveLength(2)
   })
 
   it('skips the title call once the session is stale', async () => {
@@ -183,7 +180,7 @@ describe('TranscriptEnrichmentService.enrich formatting', () => {
         isStale: returnTrue,
       }),
     ).resolves.toEqual({ title: FALLBACK_TITLE, body: 'review the launch' })
-    expect(model.doGenerateCalls).toHaveLength(1)
+    expect(model.doStreamCalls).toHaveLength(1)
   })
 
   it('keeps the raw transcript when a response repeats transcript content', async () => {
