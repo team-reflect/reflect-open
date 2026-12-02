@@ -18,17 +18,12 @@ final class MenuPresenter {
   private weak var confirmation: UIAlertController?
 
   /// The menu of a bar button: its taps send `action` intents for
-  /// `entryId`, and a confirmation opens from `source`.
-  func barMenu(
-    _ items: [MenuItem], entryId: Int,
-    source: @escaping () -> (any UIPopoverPresentationControllerSourceItem)?
-  ) -> UIMenu {
+  /// `entryId`.
+  func barMenu(_ items: [MenuItem], entryId: Int) -> UIMenu {
     MenuBuilder.menu(items) { [weak self] action in
       guard let self else { return }
       // The next state rebuilds a button's menu with the new checkmarks.
-      self.select(
-        action, intent: .action(.init(entryId: entryId, id: action.id)), entryId: entryId,
-        source: source)
+      self.select(action, intent: .action(.init(entryId: entryId, id: action.id)), entryId: entryId)
     }
   }
 
@@ -45,18 +40,14 @@ final class MenuPresenter {
   }
 
   /// Sends the intent of `action`, after a confirmation when it has one.
-  private func select(
-    _ action: MenuAction, intent: ChromeIntent, entryId: Int,
-    source: @escaping () -> (any UIPopoverPresentationControllerSourceItem)?
-  ) {
+  private func select(_ action: MenuAction, intent: ChromeIntent, entryId: Int) {
     guard let confirm = action.confirm else {
       send(intent)
       return
     }
     guard let presenter = presenter() else { return }
-    guard let item = source() ?? presenter.viewIfLoaded else { return }
     openEntryId = entryId
-    let alert = MenuBuilder.confirmation(confirm, source: item) { [weak self] in
+    let alert = MenuBuilder.confirmation(confirm) { [weak self] in
       guard let self, self.openEntryId == entryId else { return }
       self.send(intent)
     }

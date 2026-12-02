@@ -159,10 +159,13 @@ pub struct WebAuthCallback {
 pub struct DialogConfirmArgs {
     pub title: String,
     pub message: String,
-    /// The label of the default button.
+    /// The label of the confirm button.
     pub confirm: String,
     /// The label of the cancel button.
     pub cancel: String,
+    /// The confirm button deletes or discards: it is red, and not the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destructive: Option<bool>,
 }
 
 /// `plugin:network|status` result, and the `plugin:network:changed` payload.

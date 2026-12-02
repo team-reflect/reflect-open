@@ -1,5 +1,4 @@
-import type { MenuConfirm } from '@reflect/types'
-import { Fragment, useState, type ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { Check } from 'lucide-react'
 import {
   DropdownMenu,
@@ -10,12 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
-import { runChromeAction } from '@/mobile/chrome/chrome-action.ts'
+import { askMenuConfirm, runChromeAction } from '@/mobile/chrome/chrome-action.ts'
 import type { ChromeMenuItem, ScreenChrome } from '@/mobile/chrome/screen-chrome.ts'
 import { WEB_ICONS } from '@/mobile/chrome/web/web-icons.ts'
-import { ConfirmDrawer } from '@/mobile/confirm-drawer.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
 
 interface ChromeMenuProps {
   title: string
@@ -35,7 +33,7 @@ type ActionItem = Extract<ChromeMenuItem, { type: 'action' }>
 
 /**
  * A corner button that opens its menu next to it, like the iOS shell's
- * native menu. An item with a confirmation asks in a drawer before it runs.
+ * native menu. An item with a confirmation asks in an alert before it runs.
  */
 export function ChromeMenu({
   title,
@@ -44,40 +42,23 @@ export function ChromeMenu({
   trigger,
   align,
 }: ChromeMenuProps): ReactElement {
+  const { dialog } = useAppServices()
   const toasts = useToastController()
-  const [confirming, setConfirming] = useState<{ id: string; confirm: MenuConfirm } | null>(null)
-  // The last confirmation, so the exit animation keeps its content.
-  const shownConfirming = useFrozen(confirming === null, confirming)
 
-  const select = (item: ActionItem): void => {
-    if (item.confirm === undefined) {
-      void runChromeAction(chrome, item.id, toasts)
-    } else {
-      setConfirming({ id: item.id, confirm: item.confirm })
+  const select = async (item: ActionItem): Promise<void> => {
+    if (item.confirm !== undefined && !(await askMenuConfirm(dialog, item.confirm))) {
+      return
     }
+    await runChromeAction(chrome, item.id, toasts)
   }
 
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent aria-label={title} align={align} className="w-auto min-w-48">
-          <MenuItems items={items} onSelect={select} />
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {shownConfirming === null ? null : (
-        <ConfirmDrawer
-          confirm={shownConfirming.confirm}
-          open={confirming !== null}
-          onOpenChange={(open) => {
-            if (!open) {
-              setConfirming(null)
-            }
-          }}
-          onConfirm={() => chrome.onAction?.(shownConfirming.id)}
-        />
-      )}
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuContent aria-label={title} align={align} className="w-auto min-w-48">
+        <MenuItems items={items} onSelect={(item) => void select(item)} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

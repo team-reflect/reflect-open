@@ -17,6 +17,7 @@ import { useStore } from '@/lib/use-store.ts'
 import { renderInApp, type InAppRenderResult } from '@/test-utils/render-in-app.tsx'
 import { act } from '@/test-utils/act.ts'
 import { scrollElement } from '@/test-utils/scroll.ts'
+import { createTestToastController, withToastController } from '@/test-utils/toast.tsx'
 import { NoteRowList } from './note-row-list.tsx'
 import { SwipeableNoteRow, type NoteRowModel } from './swipeable-note-row.tsx'
 import { noop } from '@ocavue/utils'
@@ -26,7 +27,10 @@ const commitNoteFrontmatter = vi.fn<NoteDocumentService['commitFrontmatter']>()
 /**
  * Render `ui` in the graph `/g` with reduced motion, so a row closes at once.
  */
-function mount(ui: ReactNode): Promise<InAppRenderResult<CoreServices>> {
+function mount(
+  ui: ReactNode,
+  toasts = createTestToastController(),
+): Promise<InAppRenderResult<CoreServices>> {
   const readSource = (): Promise<string> => Promise.resolve('# A\n')
   const core = createTestCoreServices({
     database: createTestDatabaseService(),
@@ -43,6 +47,7 @@ function mount(ui: ReactNode): Promise<InAppRenderResult<CoreServices>> {
     appServices: { systemPreferences: createTestSystemPreferencesService({ reducedMotion: true }) },
     graph: { root: '/g', name: 'g', generation: 1 },
     settings: { dateFormat: 'mdy', timeFormat: '12h' },
+    wrapper: withToastController(toasts),
   })
 }
 
@@ -264,17 +269,18 @@ describe('NoteRowList', () => {
     await vi.waitFor(() => expect(scroller.scrollLeft).toBe(0))
     expect(view.getByRole('button', { name: 'Delete Note 0' }).query()).toBeNull()
   })
-  it('confirms a full swipe delete, and keeps the note on Cancel', async () => {
+  it('asks before a full swipe delete, and keeps the note on Cancel', async () => {
     const view = await mount(<StoreNoteList store={createRowStore()} />)
     const trashOne = vi.spyOn(view.core.noteActions, 'trashOne').mockResolvedValue(undefined)
     await expect.element(view.getByRole('button', { name: /Alpha/ })).toBeInTheDocument()
     const scroller = await fullSwipeRow(view.getByRole('button', { name: /Alpha/ }).element())
 
-    await expect.element(view.getByText('Delete this note?')).toBeInTheDocument()
+    await vi.waitFor(() => {
+      expect(view.appServices.dialog.calls()).toMatchObject([
+        { kind: 'confirm', options: { title: 'Delete this note?', destructive: true } },
+      ])
+    })
     await vi.waitFor(() => expect(scroller.scrollLeft).toBe(0))
-    await view.getByRole('button', { name: 'Cancel' }).click()
-
-    await vi.waitFor(() => expect(view.getByText('Delete this note?').query()).toBeNull())
     expect(trashOne).not.toHaveBeenCalled()
   })
 
@@ -293,6 +299,7 @@ describe('NoteRowList', () => {
   it('animates a deleted row out, and removes it once the delete is done', async () => {
     const store = createRowStore()
     const view = await mount(<StoreNoteList store={store} />)
+    view.appServices.dialog.setConfirm(true)
     const deleted = Promise.withResolvers<void>()
     const trashOne = vi
       .spyOn(view.core.noteActions, 'trashOne')
@@ -301,13 +308,11 @@ describe('NoteRowList', () => {
         await deleted.promise
       })
     await expect.element(view.getByRole('button', { name: /Alpha/ })).toBeInTheDocument()
-    // The modal confirm drawer hides the list from role queries.
     const surface = view.getByRole('button', { name: /Alpha/ }).element()
     const item = surface.closest('li')!
     await fullSwipeRow(surface)
-    await view.getByRole('button', { name: 'Delete', exact: true }).click()
 
-    expect(item).toHaveAttribute('data-leaving')
+    await vi.waitFor(() => expect(item).toHaveAttribute('data-leaving'))
     await vi.waitFor(() => expect(trashOne).toHaveBeenCalledWith('notes/alpha.md'))
     // The list keeps the row while the delete runs.
     expect(item.isConnected).toBe(true)
@@ -315,19 +320,23 @@ describe('NoteRowList', () => {
     deleted.resolve()
     await vi.waitFor(() => expect(item.isConnected).toBe(false))
     await expect.element(view.getByRole('button', { name: /Beta/ })).toBeInTheDocument()
-    await vi.waitFor(() => expect(view.getByText('Delete this note?').query()).toBeNull())
   })
 
-  it('puts the row back and shows the error when the delete fails', async () => {
-    const view = await mount(<StoreNoteList store={createRowStore()} />)
+  it('puts the row back and shows a toast when the delete fails', async () => {
+    const toasts = createTestToastController()
+    const view = await mount(<StoreNoteList store={createRowStore()} />, toasts)
+    view.appServices.dialog.setConfirm(true)
     vi.spyOn(view.core.noteActions, 'trashOne').mockRejectedValue(new Error('Disk full'))
     await expect.element(view.getByRole('button', { name: /Alpha/ })).toBeInTheDocument()
     const surface = view.getByRole('button', { name: /Alpha/ }).element()
     const item = surface.closest('li')!
     await fullSwipeRow(surface)
-    await view.getByRole('button', { name: 'Delete', exact: true }).click()
 
-    await expect.element(view.getByRole('alert')).toBeInTheDocument()
+    await vi.waitFor(() => {
+      expect(toasts.open()).toEqual([
+        expect.objectContaining({ type: 'error', title: 'Disk full' }),
+      ])
+    })
     expect(item.isConnected).toBe(true)
     expect(item).not.toHaveAttribute('data-leaving')
     expect(item.parentElement).not.toHaveAttribute('data-leave-list')

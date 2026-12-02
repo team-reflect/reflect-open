@@ -38,20 +38,17 @@ public enum MenuBuilder {
     }
   }
 
-  /// An action sheet that asks before a destructive action. On iPad it is a
-  /// popover at `source`.
+  /// An alert that asks before a destructive action.
   public static func confirmation(
-    _ confirm: MenuConfirm, source: any UIPopoverPresentationControllerSourceItem,
-    onConfirm: @escaping @MainActor () -> Void
+    _ confirm: MenuConfirm, onConfirm: @escaping @MainActor () -> Void
   ) -> UIAlertController {
     let alert = UIAlertController(
-      title: confirm.title, message: confirm.message, preferredStyle: .actionSheet)
+      title: confirm.title, message: confirm.message, preferredStyle: .alert)
     alert.addAction(
       UIAlertAction(title: confirm.action, style: .destructive) { _ in
         onConfirm()
       })
     alert.addAction(UIAlertAction(title: cancelTitle, style: .cancel))
-    alert.popoverPresentationController?.sourceItem = source
     return alert
   }
 

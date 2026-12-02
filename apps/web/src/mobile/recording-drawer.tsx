@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
+import type { ConfirmOptions } from '@reflect/app'
 import { Square, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
@@ -15,13 +16,22 @@ import {
 } from '@/mobile/audio-memo-provider.tsx'
 import { RecordingLevelWaveform } from '@/mobile/recording-level-waveform.tsx'
 import { useRouterActions } from '@/routing/router.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
+
+const DISCARD_CONFIRM: ConfirmOptions = {
+  title: 'Discard this recording?',
+  message: 'The audio is deleted and is not transcribed.',
+  confirm: 'Discard',
+  cancel: 'Cancel',
+  destructive: true,
+}
 
 /**
  * The recording sheet (V1's recording modal as a bottom drawer): waveform +
  * elapsed time with a stop control while recording, and the capture-failure
  * state with Retry/Discard. Dragging the sheet down mid-recording
  * stops-and-saves — dismissal must never silently drop audio; discarding is
- * explicit and requires a second tap. The provider owns open state and the
+ * explicit and asks in an alert first. The provider owns open state and the
  * stop/discard semantics behind `onDrawerOpenChange`.
  *
  * Without an OpenAI/Gemini model the sheet shows key-setup guidance instead
@@ -101,37 +111,12 @@ function LiveRecordingControls({ memo, open }: LiveRecordingControlsProps): Reac
   const phase = useFrozen(!open, livePhase)
   const level = useStore(memo.session.level)
   const elapsedMs = useStore(memo.session.elapsedMs)
-  const [discardArmed, setDiscardArmed] = useState(false)
-  const discardResetTimerRef = useRef<number | null>(null)
+  const { dialog } = useAppServices()
 
-  const clearDiscardReset = (): void => {
-    if (discardResetTimerRef.current !== null) {
-      window.clearTimeout(discardResetTimerRef.current)
-      discardResetTimerRef.current = null
+  const confirmDiscard = async (): Promise<void> => {
+    if (await dialog.confirm(DISCARD_CONFIRM)) {
+      await memo.cancelRecording()
     }
-  }
-
-  useEffect(
-    () => () => {
-      if (discardResetTimerRef.current !== null) {
-        window.clearTimeout(discardResetTimerRef.current)
-      }
-    },
-    [],
-  )
-
-  const confirmDiscard = (): void => {
-    if (!discardArmed) {
-      setDiscardArmed(true)
-      clearDiscardReset()
-      discardResetTimerRef.current = window.setTimeout(() => {
-        setDiscardArmed(false)
-        discardResetTimerRef.current = null
-      }, 3000)
-      return
-    }
-    clearDiscardReset()
-    void memo.cancelRecording()
   }
 
   return (
@@ -156,14 +141,14 @@ function LiveRecordingControls({ memo, open }: LiveRecordingControlsProps): Reac
           <Square aria-hidden fill="currentColor" className="size-5" />
         </Button>
         <Button
-          variant={discardArmed ? 'destructive' : 'ghost'}
+          variant="ghost"
           size="sm"
-          className={discardArmed ? undefined : 'text-text-muted'}
-          aria-label={discardArmed ? 'Confirm discard recording' : 'Discard recording'}
-          onClick={confirmDiscard}
+          className="text-text-muted"
+          aria-label="Discard recording"
+          onClick={() => void confirmDiscard()}
         >
           <Trash2 aria-hidden className="size-3.5" />
-          <span>{discardArmed ? 'Tap again to discard' : 'Discard'}</span>
+          <span>Discard</span>
         </Button>
       </div>
     </div>

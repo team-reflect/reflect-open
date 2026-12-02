@@ -1550,10 +1550,12 @@ export type DailyNoteRow = {
 export type DialogConfirmArgs = {
   title: string
   message: string
-  /**  The label of the default button. */
+  /**  The label of the confirm button. */
   confirm: string
   /**  The label of the cancel button. */
   cancel: string
+  /**  The confirm button deletes or discards: it is red, and not the default. */
+  destructive?: boolean | null | undefined
 }
 
 /**
@@ -2062,7 +2064,7 @@ export type LocalNoteRead =
 
 /**
  *  A confirmation the shell shows before it sends the item's intent: an
- *  action sheet (a popover on iPad) with one destructive button and Cancel.
+ *  alert with one destructive button and Cancel.
  */
 export type MenuConfirm = {
   title: string

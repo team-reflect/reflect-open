@@ -5,14 +5,15 @@ import { leaveListItems } from '@/lib/leave-list-items.ts'
 import { useFrozen } from '@/lib/use-frozen.ts'
 import { useScrollRestoration } from '@/lib/use-scroll-restoration.ts'
 import { useStore } from '@/lib/use-store.ts'
-import { ConfirmDrawer } from '@/mobile/confirm-drawer.tsx'
+import { useToastController } from '@/lib/use-toasts.ts'
+import { askMenuConfirm, toastActionError } from '@/mobile/chrome/chrome-action.ts'
 import { NOTE_DELETE_CONFIRM } from '@/mobile/note-actions-menu.tsx'
 import {
   NOTE_ROW_HEIGHT,
   SwipeableNoteRow,
   type NoteRowModel,
 } from '@/mobile/swipeable-note-row.tsx'
-import { useCoreServices } from '@/services/services-provider.tsx'
+import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface NoteRowListProps {
   rows: NoteRowModel[]
@@ -28,8 +29,9 @@ interface NoteRowListProps {
  */
 export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   const { noteActions } = useCoreServices()
+  const { dialog } = useAppServices()
+  const toasts = useToastController()
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
-  const [deletePath, setDeletePath] = useState<string | null>(null)
   // A deleted row is animating out. A store, so the unfreeze renders before
   // the next paint, in the frame that clears the animation.
   const [leaving] = useState(() => new WritableStore(false))
@@ -44,13 +46,8 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     },
     [noteActions],
   )
-  const requestDelete = useCallback((row: NoteRowModel): void => {
-    setDeletePath(row.path)
-  }, [])
-
-  // The modal confirm drawer stays open until this resolves, so the list
-  // does not scroll during the animation.
-  const confirmDelete = async (path: string): Promise<void> => {
+  // Animates the row out, then moves the note to the trash.
+  const deleteNote = async (path: string): Promise<void> => {
     const scroller = scrollRef.current
     const item = scroller
       ?.querySelector(`[data-note-path="${CSS.escape(path)}"]`)
@@ -69,47 +66,43 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     })
   }
 
+  const confirmDelete = async (path: string): Promise<void> => {
+    if (!(await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM))) {
+      return
+    }
+    try {
+      await deleteNote(path)
+    } catch (error) {
+      toastActionError(toasts, error)
+    }
+  }
+
   return (
-    <>
-      <div
-        // `isolate` makes a stacking context, so WebKit composites the row surfaces
-        // inside this scroller, below the iOS scroll indicator.
-        className="isolate min-h-0 flex-1 overflow-y-auto px-safe"
-        ref={scrollRef}
-        onScroll={(event) => {
-          revealedRow.set(null)
-          onScroll(event)
-        }}
-      >
-        <Virtualizer as="ul" item="li" data={shownRows} itemSize={NOTE_ROW_HEIGHT} bufferSize={640}>
-          {(row) => (
-            <SwipeableNoteRow
-              key={row.path}
-              row={row}
-              revealedRow={revealedRow}
-              onOpen={onOpen}
-              onTogglePin={togglePin}
-              onDelete={requestDelete}
-            />
-          )}
-        </Virtualizer>
-        {/* Space under the list, clear of the chrome. It is not padding on the
+    <div
+      // `isolate` makes a stacking context, so WebKit composites the row surfaces
+      // inside this scroller, below the iOS scroll indicator.
+      className="isolate min-h-0 flex-1 overflow-y-auto px-safe"
+      ref={scrollRef}
+      onScroll={(event) => {
+        revealedRow.set(null)
+        onScroll(event)
+      }}
+    >
+      <Virtualizer as="ul" item="li" data={shownRows} itemSize={NOTE_ROW_HEIGHT} bufferSize={640}>
+        {(row) => (
+          <SwipeableNoteRow
+            key={row.path}
+            row={row}
+            revealedRow={revealedRow}
+            onOpen={onOpen}
+            onTogglePin={togglePin}
+            onDelete={(note) => void confirmDelete(note.path)}
+          />
+        )}
+      </Virtualizer>
+      {/* Space under the list, clear of the chrome. It is not padding on the
             container: virtua sizes its viewport by the content box. */}
-        <div aria-hidden className="pb-chrome-safe-offset-8" />
-      </div>
-      {deletePath !== null ? (
-        <ConfirmDrawer
-          key={deletePath}
-          confirm={NOTE_DELETE_CONFIRM}
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setDeletePath(null)
-            }
-          }}
-          onConfirm={() => confirmDelete(deletePath)}
-        />
-      ) : null}
-    </>
+      <div aria-hidden className="pb-chrome-safe-offset-8" />
+    </div>
   )
 }

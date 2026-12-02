@@ -1757,19 +1757,22 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
     public let message: String
     public let confirm: String
     public let cancel: String
+    public let destructive: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case title = "title"
         case message = "message"
         case confirm = "confirm"
         case cancel = "cancel"
+        case destructive = "destructive"
     }
 
-    public init(title: String, message: String, confirm: String, cancel: String) {
+    public init(title: String, message: String, confirm: String, cancel: String, destructive: Bool?) {
         self.title = title
         self.message = message
         self.confirm = confirm
         self.cancel = cancel
+        self.destructive = destructive
     }
 
     public init(from decoder: Decoder) throws {
@@ -1778,6 +1781,7 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         self.message = try container.decode(String.self, forKey: .message)
         self.confirm = try container.decode(String.self, forKey: .confirm)
         self.cancel = try container.decode(String.self, forKey: .cancel)
+        self.destructive = try container.decodeIfPresent(Bool.self, forKey: .destructive)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1786,6 +1790,9 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
         try container.encode(message, forKey: .message)
         try container.encode(confirm, forKey: .confirm)
         try container.encode(cancel, forKey: .cancel)
+        if let destructive = destructive {
+            try container.encode(destructive, forKey: .destructive)
+        }
     }
 }
 
@@ -3268,7 +3275,7 @@ extension LocalNoteRead: Codable {
 
 
 /// A confirmation the shell shows before it sends the item's intent: an
-/// action sheet (a popover on iPad) with one destructive button and Cancel.
+/// alert with one destructive button and Cancel.
 public struct MenuConfirm: Codable, Sendable, Equatable {
     public let title: String
     public let message: String?

@@ -212,7 +212,7 @@ pub enum MenuItem {
 }
 
 /// A confirmation the shell shows before it sends the item's intent: an
-/// action sheet (a popover on iPad) with one destructive button and Cancel.
+/// alert with one destructive button and Cancel.
 #[derive(Serialize, Deserialize, specta::Type)]
 pub struct MenuConfirm {
     pub title: String,
