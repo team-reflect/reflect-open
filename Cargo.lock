@@ -4308,7 +4308,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tokio",
- "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -4659,6 +4659,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",

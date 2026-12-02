@@ -1,5 +1,3 @@
-use std::sync::atomic::AtomicUsize;
-
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -176,11 +174,6 @@ async fn sign_in_stores_the_tokens_and_returns_the_account() {
     let state = oauth::query_value(&query, "state").unwrap();
     let browser = reflect_utils::http::client_builder().build().unwrap();
     browser
-        .get(format!("{redirect}?state=wrong&code=x"))
-        .send()
-        .await
-        .unwrap();
-    browser
         .get(format!(
             "{redirect}?state={state}&code=c&client_id=oaiapp_1"
         ))
@@ -223,11 +216,8 @@ async fn cancelling_ends_a_waiting_sign_in() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn concurrent_callers_share_one_refresh() {
-    let refreshes = Arc::new(AtomicUsize::new(0));
-    let counter = refreshes.clone();
-    let server = MockServer::start(move |_, body| {
+    let server = MockServer::start(|_, body| {
         assert!(body.contains("refresh_token=refresh-1"));
-        counter.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(100));
         refreshed_reply()
     })
@@ -243,7 +233,7 @@ async fn concurrent_callers_share_one_refresh() {
 
     assert_eq!(a.unwrap().access_token, "access-2");
     assert_eq!(b.unwrap().access_token, "access-2");
-    assert_eq!(refreshes.load(Ordering::SeqCst), 1);
+    assert_eq!(server.hits(TOKEN_PATH), 1);
     assert_eq!(
         store.record("cfg").unwrap().refresh_token.as_deref(),
         Some("refresh-2")

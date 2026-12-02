@@ -14,12 +14,12 @@ jiff = { workspace = true }
 reflect-oauth-loopback = { workspace = true }
 reflect-types = { workspace = true, features = ["reqwest"] }
 reflect-utils = { workspace = true, features = ["http"] }
-reqwest = { workspace = true }
+reqwest = { workspace = true, features = ["form", "json"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
-tracing = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread"] }

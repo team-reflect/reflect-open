@@ -17,7 +17,7 @@ async fn blocking<T: Send + 'static>(
 ) -> AppResult<T> {
     tokio::task::spawn_blocking(move || drain_autoreleased(task))
         .await
-        .map_err(|err| AppError::io(format!("keychain task panicked: {err}")))?
+        .map_err(|err| AppError::io(format!("blocking task panicked: {err}")))?
 }
 
 impl SecretStore for Keychain {

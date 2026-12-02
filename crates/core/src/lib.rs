@@ -93,7 +93,7 @@ pub struct Core {
     pub import_cancel: ImportCancel,
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,
-    /// The open OAuth loopback listeners.
+    /// The ChatGPT sign-ins and tokens.
     chatgpt: chatgpt::ChatGptAuth,
     config: CoreConfig,
     host: Arc<dyn Host>,

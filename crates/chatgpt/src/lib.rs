@@ -5,7 +5,6 @@ mod oauth;
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -22,7 +21,6 @@ use oauth::{CANCELLED_MESSAGE, REAUTH_MESSAGE};
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// How long one token or model request may take.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
-const REVOKE_ATTEMPTS: u32 = 3;
 const HOST_ID_NAME: &str = "chatgpt-host-id";
 
 /// The keychain, as a name to value store.
@@ -90,8 +88,8 @@ struct Attempt {
     known: Option<Record>,
 }
 
-/// One entry's lock and its record, loaded on first use.
-type Slot = Arc<tokio::sync::Mutex<Option<Option<Record>>>>;
+/// Serializes the keychain reads and writes of one entry.
+type EntryLock = Arc<tokio::sync::Mutex<()>>;
 
 /// The ChatGPT sign-ins and tokens of the app.
 pub struct ChatGpt<S> {
@@ -99,12 +97,17 @@ pub struct ChatGpt<S> {
     endpoints: Endpoints,
     http: reqwest::Client,
     attempts: Mutex<HashMap<String, Arc<Attempt>>>,
-    next_attempt: AtomicU64,
-    slots: Mutex<HashMap<String, Slot>>,
+    locks: Mutex<HashMap<String, EntryLock>>,
 }
 
 fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
+}
+
+fn reauth() -> AppError {
+    AppError::Auth {
+        message: REAUTH_MESSAGE.into(),
+    }
 }
 
 fn record_name(config_id: &str) -> String {
@@ -122,8 +125,7 @@ impl<S: SecretStore> ChatGpt<S> {
             endpoints,
             http,
             attempts: Mutex::default(),
-            next_attempt: AtomicU64::new(0),
-            slots: Mutex::default(),
+            locks: Mutex::default(),
         }
     }
 
@@ -135,7 +137,7 @@ impl<S: SecretStore> ChatGpt<S> {
         force_consent: bool,
         redirect: Option<String>,
     ) -> AppResult<ChatGptSignInStarted> {
-        let known = self.load(&config_id).await?;
+        let known = self.read(&config_id).await?;
         let host_id = match self.store.load(HOST_ID_NAME).await? {
             Some(host_id) => host_id,
             None => {
@@ -178,10 +180,7 @@ impl<S: SecretStore> ChatGpt<S> {
             nonce: &attempt.nonce,
             code_verifier: &attempt.code_verifier,
         })?;
-        let attempt_id = format!(
-            "chatgpt-{}",
-            self.next_attempt.fetch_add(1, Ordering::Relaxed)
-        );
+        let attempt_id = attempt.state.clone();
         self.attempts()
             .insert(attempt_id.clone(), Arc::new(attempt));
         Ok(ChatGptSignInStarted { attempt_id, url })
@@ -225,22 +224,17 @@ impl<S: SecretStore> ChatGpt<S> {
         config_id: String,
         rejected: Option<String>,
     ) -> AppResult<ChatGptToken> {
-        let slot = self.slot(&config_id);
-        let mut guard = slot.lock().await;
-        let mut record = match guard.take() {
-            Some(record) => record,
-            None => self.read(&config_id).await?,
-        };
-        let token = self.valid_token(&config_id, &mut record, rejected).await;
-        *guard = Some(record);
-        token
+        let lock = self.lock(&config_id);
+        let _guard = lock.lock().await;
+        let record = self.read(&config_id).await?.ok_or_else(reauth)?;
+        self.valid_token(&config_id, record, rejected).await
     }
 
     /// The models the account lists, in server order.
     pub async fn models(&self, config_id: String) -> AppResult<Vec<ChatGptModel>> {
         #[derive(Deserialize)]
         struct Listed {
-            slug: Option<String>,
+            slug: String,
             display_name: Option<String>,
             visibility: Option<String>,
         }
@@ -250,30 +244,22 @@ impl<S: SecretStore> ChatGpt<S> {
             models: Vec<Listed>,
         }
         let token = self.access_token(config_id, None).await?;
-        let response = self
+        let body: Body = self
             .http
             .get(format!("{}/models", self.endpoints.api))
             .bearer_auth(token.access_token)
             .send()
+            .await?
+            .error_for_status()?
+            .json()
             .await?;
-        if !response.status().is_success() {
-            return Err(AppError::Network {
-                message: format!("ChatGPT models request failed ({}).", response.status()),
-            });
-        }
-        let body: Body = serde_json::from_slice(&response.bytes().await?)
-            .map_err(|err| AppError::parse(format!("bad models response: {err}")))?;
         Ok(body
             .models
             .into_iter()
             .filter(|model| model.visibility.as_deref() == Some("list"))
-            .filter_map(|model| {
-                let id = model.slug.filter(|slug| !slug.is_empty())?;
-                let label = model.display_name.filter(|name| !name.is_empty());
-                Some(ChatGptModel {
-                    label: label.unwrap_or_else(|| id.clone()),
-                    id,
-                })
+            .map(|model| ChatGptModel {
+                label: model.display_name.unwrap_or_else(|| model.slug.clone()),
+                id: model.slug,
             })
             .collect())
     }
@@ -281,32 +267,24 @@ impl<S: SecretStore> ChatGpt<S> {
     /// Revokes the tokens and clears them, keeping the client and account.
     /// Returns whether the server confirmed the revocation.
     pub async fn disconnect(&self, config_id: String) -> AppResult<bool> {
-        let slot = self.slot(&config_id);
-        let mut guard = slot.lock().await;
-        let record = match guard.take() {
-            Some(record) => record,
-            None => self.read(&config_id).await?,
-        };
-        let Some(record) = record else {
-            *guard = Some(None);
+        let lock = self.lock(&config_id);
+        let _guard = lock.lock().await;
+        let Some(record) = self.read(&config_id).await? else {
             return Ok(true);
         };
-        let revoked = match &record.refresh_token {
-            Some(refresh_token) => self.revoke(&record.client_id, refresh_token).await,
-            None => true,
-        };
-        let signed_out = record.signed_out();
-        *guard = Some(Some(signed_out.clone()));
-        self.write(&config_id, &signed_out).await?;
+        let revoked = self.revoke(&record).await;
+        self.write(&config_id, &record.signed_out()).await?;
         Ok(revoked)
     }
 
-    /// Disconnects and deletes the entry's record.
+    /// Revokes the tokens and deletes the entry's record.
     pub async fn remove(&self, config_id: String) -> AppResult<()> {
-        self.disconnect(config_id.clone()).await?;
-        self.store.delete(&record_name(&config_id)).await?;
-        self.slots().remove(&config_id);
-        Ok(())
+        let lock = self.lock(&config_id);
+        let _guard = lock.lock().await;
+        if let Some(record) = self.read(&config_id).await? {
+            self.revoke(&record).await;
+        }
+        self.store.delete(&record_name(&config_id)).await
     }
 
     async fn complete(&self, attempt: &Attempt) -> AppResult<ChatGptAccount> {
@@ -363,59 +341,52 @@ impl<S: SecretStore> ChatGpt<S> {
             refresh_token: tokens.refresh_token.clone(),
             expires_at: tokens.expires_at(now),
             earliest_refresh_at: tokens.earliest_refresh_at(),
-            scopes: tokens.scopes().unwrap_or_default(),
+            scopes: tokens.scopes().unwrap_or_else(oauth::requested_scopes),
         };
-        let slot = self.slot(&attempt.config_id);
-        let mut guard = slot.lock().await;
+        let lock = self.lock(&attempt.config_id);
+        let _guard = lock.lock().await;
         self.write(&attempt.config_id, &record).await?;
-        let account = ChatGptAccount {
+        Ok(ChatGptAccount {
             email: claims.email,
             name: claims.name,
             plan_enabled: record.plan_enabled(),
-        };
-        *guard = Some(Some(record));
-        Ok(account)
+        })
     }
 
-    /// The attempt's next callback with the right `state`, from the loopback
-    /// listener or a pasted URL.
+    /// The attempt's callback, from the loopback listener or a pasted URL.
     async fn callback(&self, attempt: &Attempt) -> AppResult<String> {
         let mut pasted = attempt.pasted.lock().await;
-        loop {
-            let query = tokio::select! {
-                result = attempt.listener.next_callback(SIGN_IN_TIMEOUT) => match result {
-                    Ok(query) => query,
-                    Err(LoopbackError::Closed) => {
-                        return Err(AppError::Unknown { message: CANCELLED_MESSAGE.into() });
-                    }
-                    Err(error) => return Err(error.into()),
-                },
-                Some(query) = pasted.recv() => query,
-            };
-            if oauth::query_value(&query, "state").as_deref() == Some(attempt.state.as_str()) {
-                return Ok(query);
-            }
+        let query = tokio::select! {
+            result = attempt.listener.next_callback(SIGN_IN_TIMEOUT) => match result {
+                Ok(query) => query,
+                Err(LoopbackError::Closed) => {
+                    return Err(AppError::Unknown { message: CANCELLED_MESSAGE.into() });
+                }
+                Err(error) => return Err(error.into()),
+            },
+            Some(query) = pasted.recv() => query,
+        };
+        if oauth::query_value(&query, "state").as_deref() != Some(attempt.state.as_str()) {
+            return Err(AppError::parse(
+                "That callback is from a different sign-in.",
+            ));
         }
+        Ok(query)
     }
 
-    /// Returns a usable token, refreshing `slot` when needed.
+    /// A usable token of `record`, refreshed when needed.
     async fn valid_token(
         &self,
         config_id: &str,
-        slot: &mut Option<Record>,
+        record: Record,
         rejected: Option<String>,
     ) -> AppResult<ChatGptToken> {
-        let reauth = || AppError::Auth {
-            message: REAUTH_MESSAGE.into(),
-        };
-        let record = slot.as_ref().ok_or_else(reauth)?;
         let (Some(access_token), Some(refresh_token)) =
             (record.access_token.clone(), record.refresh_token.clone())
         else {
             return Err(reauth());
         };
-        let rejected_now = rejected.as_deref() == Some(access_token.as_str());
-        if !rejected_now
+        if rejected.as_deref() != Some(access_token.as_str())
             && !oauth::needs_refresh(record.expires_at, record.earliest_refresh_at, now_ms())
         {
             return Ok(ChatGptToken {
@@ -433,16 +404,11 @@ impl<S: SecretStore> ChatGpt<S> {
             .await;
         let tokens = match result {
             Ok(tokens) => tokens,
-            Err(error) => {
-                if matches!(error, AppError::Auth { .. }) {
-                    let signed_out = record.signed_out();
-                    if let Err(write_error) = self.write(config_id, &signed_out).await {
-                        tracing::warn!(error = ?write_error, "saving the ChatGPT sign-out failed");
-                    }
-                    *slot = Some(signed_out);
-                }
+            Err(error @ AppError::Auth { .. }) => {
+                self.write(config_id, &record.signed_out()).await?;
                 return Err(error);
             }
+            Err(error) => return Err(error),
         };
         let refreshed = Record {
             access_token: Some(tokens.access_token.clone()),
@@ -450,19 +416,13 @@ impl<S: SecretStore> ChatGpt<S> {
             expires_at: tokens.expires_at(now_ms()),
             earliest_refresh_at: tokens.earliest_refresh_at(),
             scopes: tokens.scopes().unwrap_or_else(|| record.scopes.clone()),
-            ..record.clone()
+            ..record
         };
-        // The rotated refresh token stays in memory when the keychain write
-        // fails; the next refresh saves it.
-        if let Err(error) = self.write(config_id, &refreshed).await {
-            tracing::warn!(?error, "saving refreshed ChatGPT tokens failed");
-        }
-        let token = ChatGptToken {
+        self.write(config_id, &refreshed).await?;
+        Ok(ChatGptToken {
             access_token: tokens.access_token,
             plan_enabled: refreshed.plan_enabled(),
-        };
-        *slot = Some(refreshed);
-        Ok(token)
+        })
     }
 
     async fn token_request(&self, form: &[(&str, &str)]) -> AppResult<oauth::TokenResponse> {
@@ -472,8 +432,7 @@ impl<S: SecretStore> ChatGpt<S> {
                 "{}/api/accounts/oauth/token",
                 self.endpoints.issuer
             ))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .body(oauth::form_body(form))
+            .form(form)
             .send()
             .await?;
         let status = response.status().as_u16();
@@ -485,43 +444,25 @@ impl<S: SecretStore> ChatGpt<S> {
             .map_err(|err| AppError::parse(format!("bad token response: {err}")))
     }
 
-    /// Revokes `refresh_token`, retrying network failures with backoff.
-    async fn revoke(&self, client_id: &str, refresh_token: &str) -> bool {
-        let body = oauth::form_body(&[
-            ("token", refresh_token),
-            ("token_type_hint", "refresh_token"),
-            ("client_id", client_id),
-        ]);
-        for attempt in 0..REVOKE_ATTEMPTS {
-            let response = self
-                .http
-                .post(format!(
-                    "{}/api/accounts/oauth/revoke",
-                    self.endpoints.issuer
-                ))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .body(body.clone())
-                .send()
-                .await;
-            match response {
-                Ok(response) if response.status().is_success() => return true,
-                Ok(response) if response.status().is_client_error() => return false,
-                _ => tokio::time::sleep(Duration::from_secs(1 << attempt)).await,
-            }
-        }
-        false
-    }
-
-    /// The entry's record from the cache, or else from the keychain.
-    async fn load(&self, config_id: &str) -> AppResult<Option<Record>> {
-        let slot = self.slot(config_id);
-        let mut guard = slot.lock().await;
-        if let Some(record) = guard.as_ref() {
-            return Ok(record.clone());
-        }
-        let record = self.read(config_id).await?;
-        *guard = Some(record.clone());
-        Ok(record)
+    /// Revokes the record's refresh token. Returns whether the server
+    /// confirmed it; a record without one counts as revoked.
+    async fn revoke(&self, record: &Record) -> bool {
+        let Some(refresh_token) = &record.refresh_token else {
+            return true;
+        };
+        self.http
+            .post(format!(
+                "{}/api/accounts/oauth/revoke",
+                self.endpoints.issuer
+            ))
+            .form(&[
+                ("token", refresh_token.as_str()),
+                ("token_type_hint", "refresh_token"),
+                ("client_id", &record.client_id),
+            ])
+            .send()
+            .await
+            .is_ok_and(|response| response.status().is_success())
     }
 
     async fn read(&self, config_id: &str) -> AppResult<Option<Record>> {
@@ -548,12 +489,10 @@ impl<S: SecretStore> ChatGpt<S> {
         self.attempts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn slots(&self) -> std::sync::MutexGuard<'_, HashMap<String, Slot>> {
-        self.slots.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn slot(&self, config_id: &str) -> Slot {
-        self.slots()
+    fn lock(&self, config_id: &str) -> EntryLock {
+        self.locks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
             .entry(config_id.to_owned())
             .or_default()
             .clone()

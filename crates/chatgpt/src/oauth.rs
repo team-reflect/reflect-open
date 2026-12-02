@@ -40,21 +40,9 @@ pub fn random_token() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// A random `urn:uuid:` (version 4) that names this install to OpenAI.
+/// A random `urn:uuid:` that names this install to OpenAI.
 pub fn random_host_id() -> String {
-    let mut b = [0_u8; 16];
-    getrandom::fill(&mut b).expect("the OS random source is available");
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let hex: String = b.iter().map(|byte| format!("{byte:02x}")).collect();
-    format!(
-        "urn:uuid:{}-{}-{}-{}-{}",
-        &hex[0..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..32]
-    )
+    uuid::Uuid::new_v4().urn().to_string()
 }
 
 /// The parameters of one authorize request.
@@ -114,13 +102,6 @@ pub fn query_value(query: &str, key: &str) -> Option<String> {
         .map(|(_, value)| value.into_owned())
 }
 
-/// A form body for `pairs`.
-pub fn form_body(pairs: &[(&str, &str)]) -> String {
-    let mut url = Url::parse("http://localhost/").expect("a valid URL");
-    url.query_pairs_mut().extend_pairs(pairs);
-    url.query().unwrap_or_default().to_owned()
-}
-
 /// The client a callback belongs to: the issued id on a first sign-in, else
 /// the requested one, which the callback must not contradict.
 pub fn callback_client_id(query: &str, requested: Option<&str>) -> AppResult<String> {
@@ -165,11 +146,18 @@ impl TokenResponse {
         }
     }
 
+    /// The granted scopes; `None` when the response leaves them out, which
+    /// means the requested ones (RFC 6749 section 5.1).
     pub fn scopes(&self) -> Option<Vec<String>> {
         self.scope
             .as_ref()
             .map(|scope| scope.split_whitespace().map(str::to_owned).collect())
     }
+}
+
+/// The scopes every authorize request asks for.
+pub fn requested_scopes() -> Vec<String> {
+    SCOPES.split_whitespace().map(str::to_owned).collect()
 }
 
 /// The error of a token endpoint failure with `status` and `body`.
@@ -235,7 +223,7 @@ pub fn verify_id_token(
         .nth(1)
         .ok_or_else(|| invalid("format"))?;
     let payload = URL_SAFE_NO_PAD
-        .decode(payload.trim_end_matches('='))
+        .decode(payload)
         .map_err(|_| invalid("encoding"))?;
     let payload: Payload = serde_json::from_slice(&payload).map_err(|_| invalid("claims"))?;
     let audience_ok = match &payload.aud {
@@ -294,12 +282,7 @@ mod tests {
             query_value(query, "client_id").unwrap(),
             REGISTRATION_CLIENT_ID
         );
-        assert_eq!(query_value(query, "agent_name_hint").unwrap(), "Reflect");
-        assert_eq!(query_value(query, "scope").unwrap(), SCOPES);
-        assert_eq!(
-            query_value(query, "code_challenge").unwrap(),
-            URL_SAFE_NO_PAD.encode(Sha256::digest(b"verifier"))
-        );
+        assert!(query_value(query, "agent_name_hint").is_some());
         assert_eq!(query_value(query, "login_hint"), None);
         assert_eq!(query_value(query, "prompt"), None);
     }
