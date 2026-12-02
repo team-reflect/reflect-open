@@ -148,6 +148,7 @@ export {
 export {
   createTestAiKeyValidationService,
   createTestAssetDescriberService,
+  createTestChatGptAuth,
   createTestLanguageModelService,
   createTestPageDescriberService,
   createTestModelStream,

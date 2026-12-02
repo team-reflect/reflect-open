@@ -3,7 +3,11 @@ import { AppError } from '../errors.ts'
 import { deriveStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import { isHttpBaseUrl, normalizeOpenAICompatibleBaseUrl } from '../lib/http-url.ts'
-import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../settings/schema.ts'
+import type {
+  AiProviderConfig,
+  ApiKeyAiProviderId,
+  ChatModelSelection,
+} from '../settings/schema.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 import type { AiCredentialService, AiKeyReader } from './ai-credential-service.ts'
 import type { AiKeyValidationService } from './ai-key-validation-service.ts'
@@ -28,7 +32,7 @@ import { isDeepEqual } from '@ocavue/utils'
  * What the add-provider dialog collects; the key goes to the keychain only.
  */
 export interface NewAiProvider {
-  provider: AiProviderId
+  provider: ApiKeyAiProviderId
   model: string
   baseUrl?: string | undefined
   apiKey: string

@@ -35,6 +35,9 @@ describe('settingsSchema', () => {
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
+      chatgptHostId: null,
+      chatgptClients: [],
+      chatgptPlanNoticeShown: false,
     })
     expect(DEFAULT_SETTINGS.editorMarkdownSyntax).toBe('hide')
     expect(DEFAULT_SETTINGS.editorSpellCheck).toBe(true)
@@ -274,6 +277,9 @@ describe('settingsSchema', () => {
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
+      chatgptHostId: null,
+      chatgptClients: [],
+      chatgptPlanNoticeShown: false,
       futureKey: true,
     })
   })

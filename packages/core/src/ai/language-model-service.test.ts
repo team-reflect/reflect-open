@@ -7,6 +7,7 @@ import {
 } from './anthropic-headers.ts'
 import { APP_REVIEW_STUB_KEY, DEMO_REPLY_TEXT } from './app-review-demo.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from './language-model-service.ts'
+import { createTestChatGptAuth } from '../testing/index.ts'
 
 /**
  * The model of the real service over `fetchFn`.
@@ -15,6 +16,7 @@ async function languageModel(config: AiProviderConfig, apiKey: string, fetchFn: 
   const service = createLanguageModelService({
     http: { fetch: fetchFn },
     sdk: createLazyAiSdkLoader(),
+    chatGptAuth: createTestChatGptAuth(),
   })
   return await service.create(config, apiKey)
 }
@@ -277,6 +279,7 @@ describe('create with the App Review demo key', () => {
         google: unexpected,
         openaiCompatible: unexpected,
       },
+      chatGptAuth: createTestChatGptAuth(),
     })
 
     const model = await service.create(ANTHROPIC_CONFIG, APP_REVIEW_STUB_KEY)

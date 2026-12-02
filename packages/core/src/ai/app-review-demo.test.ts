@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { APP_REVIEW_STUB_KEY, createDemoModel, DEMO_REPLY_TEXT } from './app-review-demo.ts'
 import {
+  createTestChatGptAuth,
   createTestDatabaseService,
   createTestHttpService,
   createTestLoggerService,
@@ -49,7 +50,11 @@ describe('createDemoModel', () => {
     const assetReferences = { notePaths: () => [] }
     const engine = createChatEngineService({
       logger: createTestLoggerService(),
-      languageModel: createLanguageModelService({ http, sdk: createLazyAiSdkLoader() }),
+      languageModel: createLanguageModelService({
+        http,
+        sdk: createLazyAiSdkLoader(),
+        chatGptAuth: createTestChatGptAuth(),
+      }),
       noteTools: createNoteToolsService({
         retrieval: createTestRetrievalService(),
         noteFile,

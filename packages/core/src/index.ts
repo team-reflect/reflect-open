@@ -200,6 +200,23 @@ export {
   type AiProviderConfigService,
   type NewAiProvider,
 } from './ai/ai-provider-config-service.ts'
+export {
+  createWebLocksRequest,
+  type ChatGptAuthService,
+  type ChatGptBrowser,
+  type ChatGptEntryStatus,
+  type ChatGptSignInOptions,
+  type ChatGptSignInResult,
+  type ChatGptStatus,
+  type RequestLock,
+} from './ai/chatgpt/chatgpt-auth-service.ts'
+export { ChatGptOAuthError, type ChatGptOAuthErrorKind } from './ai/chatgpt/chatgpt-oauth.ts'
+export {
+  CHATGPT_MANAGE_USAGE_URL,
+  ChatGptPlanError,
+  toChatGptPlanError,
+  type ChatGptPlanErrorKind,
+} from './ai/chatgpt/chatgpt-middleware.ts'
 export { type EmbedStatus, type EmbedProgress } from './embeddings/embedding-runtime-service.ts'
 export {
   type RetrievalHit,
@@ -283,7 +300,10 @@ export {
   type WeekStartDay,
   type GraphColor,
   type AiProviderId,
+  type ApiKeyAiProviderId,
   type AiProviderConfig,
+  type ChatGptModel,
+  type ChatGptProviderConfig,
   type HostedAiProviderConfig,
   type AiPrompt,
   type AiPromptMode,
@@ -350,6 +370,7 @@ export { createAppStoreService, type AppStoreService } from './ipc/app-store-ser
 export { createAssetStoreService } from './graph/asset-store-service.ts'
 export {
   AI_PROVIDERS,
+  API_KEY_AI_PROVIDERS,
   aiProvider,
   aiModelLabel,
   aiProviderRequiresApiKey,

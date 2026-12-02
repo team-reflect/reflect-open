@@ -14,6 +14,7 @@ import {
   createCoreServices,
   createIpcBridgeService,
   createSystemClock,
+  createWebLocksRequest,
   type LoggerService,
 } from '@reflect/core'
 
@@ -65,6 +66,7 @@ export const coreServices = createCoreServices({
   role,
   activity: host.lifecycle,
   progress: host.operations,
+  requestLock: createWebLocksRequest(navigator.locks),
   // Called when a graph opens, after both layers below exist.
   createGraphServices: (session, deps) => {
     return createAppGraphServices(session, deps, {

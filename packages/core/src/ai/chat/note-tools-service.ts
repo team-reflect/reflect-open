@@ -43,16 +43,20 @@ import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-n
  * Default and ceiling for search hits per call (token budget, not recall).
  */
 /**
+ * The OpenAI tool namespace of the note tools.
+ */
+export const NOTE_TOOLS_NAMESPACE = {
+  name: 'reflect',
+  description: 'Tools for reading the user’s Reflect notes.',
+}
+
+/**
  * Groups the note tools under one OpenAI tool namespace. ChatGPT plan
  * requests accept function tools only inside a namespace, and BYOK OpenAI
  * uses the same shape so a conversation can move between the two. Other
  * providers ignore it.
  */
-const NOTE_TOOLS_PROVIDER_OPTIONS = {
-  openai: {
-    namespace: { name: 'reflect', description: 'Tools for reading the user’s Reflect notes.' },
-  },
-}
+const NOTE_TOOLS_PROVIDER_OPTIONS = { openai: { namespace: NOTE_TOOLS_NAMESPACE } }
 
 const DEFAULT_SEARCH_LIMIT = 8
 const MAX_SEARCH_LIMIT = 20

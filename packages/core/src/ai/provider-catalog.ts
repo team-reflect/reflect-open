@@ -1,7 +1,7 @@
 import type { AnthropicProvider } from '@reflect/modules/ai-sdk/anthropic'
 import type { GoogleProvider } from '@reflect/modules/ai-sdk/google'
 import type { OpenAIProvider } from '@reflect/modules/ai-sdk/openai'
-import type { AiProviderId } from '../settings/schema.ts'
+import type { AiProviderId, ApiKeyAiProviderId } from '../settings/schema.ts'
 
 import { DEFAULT_OPENAI_COMPATIBLE_MODEL } from './openai-compatible.ts'
 
@@ -31,8 +31,8 @@ export interface AiModelOption<Id extends string = string> {
 }
 
 /** One supported BYOK provider. */
-export interface AiProviderInfo {
-  id: AiProviderId
+export interface AiProviderInfo<Id extends AiProviderId = AiProviderId> {
+  id: Id
   /** Human-readable provider name shown in pickers. */
   label: string
   /** Whether a non-empty key must be stored before this provider can be used. */
@@ -94,7 +94,8 @@ const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', contextWindow: 1_000_000 },
 ]
 
-export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+/** The providers a user adds with an API key form, in picker order. */
+export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProviderId>> = [
   {
     id: 'openai',
     label: 'OpenAI',
@@ -141,6 +142,20 @@ export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
     apiKeyRequired: false,
     keyPlaceholder: 'Optional API key',
     models: [{ id: DEFAULT_OPENAI_COMPATIBLE_MODEL, label: 'Local model', contextWindow: 128_000 }],
+  },
+]
+
+/** Every supported provider. */
+export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+  ...API_KEY_AI_PROVIDERS,
+  {
+    // The account's own model list replaces these once it is fetched; they
+    // give labels and context windows to the ids it shares with OpenAI.
+    id: 'chatgpt',
+    label: 'ChatGPT',
+    apiKeyRequired: false,
+    keyPlaceholder: '',
+    models: OPENAI_MODELS,
   },
 ]
 

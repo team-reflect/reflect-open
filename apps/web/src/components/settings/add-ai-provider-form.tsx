@@ -1,14 +1,13 @@
 import type { ReactElement } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import {
-  AI_PROVIDERS,
+  API_KEY_AI_PROVIDERS,
   DEFAULT_OPENAI_COMPATIBLE_BASE_URL,
   aiProvider,
-  aiProviderIdSchema,
   aiProviderRequiresApiKey,
   isHttpBaseUrl,
   isPlainHttpRemoteBaseUrl,
-  type AiProviderId,
+  type ApiKeyAiProviderId,
   type NewAiProvider,
 } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
@@ -32,7 +31,7 @@ interface AddAiProviderFormProps {
 }
 
 interface AddAiProviderValues {
-  provider: AiProviderId
+  provider: ApiKeyAiProviderId
   model: string
   baseUrl: string
   apiKey: string
@@ -49,8 +48,8 @@ const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): ReactElement {
   const { register, control, handleSubmit, setValue, formState } = useForm<AddAiProviderValues>({
     defaultValues: {
-      provider: AI_PROVIDERS[0].id,
-      model: AI_PROVIDERS[0].models[0].id,
+      provider: API_KEY_AI_PROVIDERS[0].id,
+      model: API_KEY_AI_PROVIDERS[0].models[0].id,
       baseUrl: '',
       apiKey: '',
       isDefault: false,
@@ -83,12 +82,15 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
         <span className={FIELD_LABEL_CLASS}>Provider</span>
         <Select
           value={provider.id}
-          items={AI_PROVIDERS.map((candidate) => ({
+          items={API_KEY_AI_PROVIDERS.map((candidate) => ({
             value: candidate.id,
             label: candidate.label,
           }))}
           onValueChange={(value) => {
-            const next = aiProvider(aiProviderIdSchema.parse(value))
+            const next = API_KEY_AI_PROVIDERS.find((candidate) => candidate.id === value)
+            if (next === undefined) {
+              return
+            }
             setValue('provider', next.id)
             setValue('model', next.models[0].id)
             setValue(
@@ -103,7 +105,7 @@ export function AddAiProviderForm({ onAdd, onClose }: AddAiProviderFormProps): R
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              {AI_PROVIDERS.map((candidate) => (
+              {API_KEY_AI_PROVIDERS.map((candidate) => (
                 <SelectItem key={candidate.id} value={candidate.id}>
                   {candidate.label}
                 </SelectItem>
