@@ -34,8 +34,9 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
   // The deletes in flight. A store, so the unfreeze renders in the frame that
   // clears the animation.
-  const [leaving] = useState(() => new WritableStore(0))
-  const shownRows = useFrozen(useStore(leaving) > 0, rows)
+  const [leavingStore] = useState(() => new WritableStore(0))
+  const leaving = useStore(leavingStore)
+  const shownRows = useFrozen(leaving > 0, rows)
   const scrollRef = useRef<HTMLDivElement>(null)
   const { onScroll } = useScrollRestoration(scrollRef, true)
 
@@ -54,12 +55,14 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
       await noteActions.trashOne(path)
       return
     }
-    leaving.set(leaving.get() + 1)
+    leavingStore.set(leavingStore.get() + 1)
     await leaveListItems({
       scroller,
       items: [item],
       height: NOTE_ROW_HEIGHT,
-      remove: () => noteActions.trashOne(path).finally(() => leaving.set(leaving.get() - 1)),
+      remove: () => {
+        return noteActions.trashOne(path).finally(() => leavingStore.set(leavingStore.get() - 1))
+      },
     })
   }
 
