@@ -1,3 +1,4 @@
+import { noop } from '@ocavue/utils'
 import { z } from 'zod'
 import type { AiProvidersState } from './provider-config.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
@@ -247,18 +248,20 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
     transcript: string,
   ): Promise<FormattedTranscript | null> {
     try {
-      const { generateText, Output } = await import('@reflect/modules/ai')
-      const result = await generateText({
+      const { streamText, Output } = await import('@reflect/modules/ai')
+      const result = streamText({
         model: await this.#deps.languageModel.create(credentials.config, credentials.apiKey),
         output: Output.object({ schema: formattedAudioMemoSchema }),
         instructions: FORMAT_SYSTEM_PROMPT,
         prompt: `Transcript JSON string:\n${JSON.stringify(transcript)}`,
         abortSignal: AbortSignal.timeout(FORMAT_TIMEOUT_MS),
         maxRetries: 0,
+        onError: noop,
       })
-      const body = result.output.body.trim()
+      const output = await result.output
+      const body = output.body.trim()
       return {
-        title: normalizedAudioMemoTitle(result.output.title),
+        title: normalizedAudioMemoTitle(output.title),
         body: body !== '' && retainsTranscriptContent(transcript, body) ? body : null,
       }
     } catch {
@@ -274,15 +277,16 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
     transcript: string,
   ): Promise<string | null> {
     try {
-      const { generateText, Output } = await import('@reflect/modules/ai')
-      const result = await generateText({
+      const { streamText, Output } = await import('@reflect/modules/ai')
+      const result = streamText({
         model: await this.#deps.languageModel.create(credentials.config, credentials.apiKey),
         output: Output.object({ schema: audioMemoTitleSchema }),
         prompt: titlePrompt(transcript),
         abortSignal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
         maxRetries: 0,
+        onError: noop,
       })
-      return normalizedAudioMemoTitle(result.output.title)
+      return normalizedAudioMemoTitle((await result.output).title)
     } catch {
       return null
     }

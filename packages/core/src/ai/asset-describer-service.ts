@@ -1,3 +1,4 @@
+import { noop } from '@ocavue/utils'
 import type { UserContent } from '@reflect/modules/ai'
 import { AppError } from '../errors.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
@@ -161,13 +162,18 @@ class AssetDescriberServiceImpl implements AssetDescriberService {
       })
     }
     try {
-      const result = await sdk.generateText({
+      const result = sdk.streamText({
         model: await this.#deps.languageModel.create(request.config, request.apiKey),
         messages: [{ role: 'user', content }],
         abortSignal: AbortSignal.timeout(DESCRIBE_TIMEOUT_MS),
         maxRetries: 0,
+        // Without a handler the SDK prints every stream error to the console.
+        onError: noop,
       })
-      return result.text.trim()
+      for await (const part of result.stream) {
+        if (part.type === 'error') throw part.error
+      }
+      return (await result.text).trim()
     } catch (cause) {
       throw classify(cause, sdk)
     }

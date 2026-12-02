@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
-import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3CallOptions, LanguageModelV3Usage } from '@ai-sdk/provider'
+import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type {
+  LanguageModelV3CallOptions,
+  LanguageModelV3StreamPart,
+  LanguageModelV3StreamResult,
+  LanguageModelV3Usage,
+} from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   audioMemoEnrichmentConfig,
@@ -15,6 +20,18 @@ import {
 const USAGE: LanguageModelV3Usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: 1, text: 1, reasoning: undefined },
+}
+
+function textStream(text: string): LanguageModelV3StreamResult {
+  return {
+    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
+      { type: 'stream-start', warnings: [] },
+      { type: 'text-start', id: 'text-1' },
+      { type: 'text-delta', id: 'text-1', delta: text },
+      { type: 'text-end', id: 'text-1' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: USAGE },
+    ]),
+  }
 }
 
 const CONFIG: AiProviderConfig = {
@@ -56,13 +73,8 @@ beforeEach(() => {
 function modelAnswering(text: string): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
-        return Promise.resolve({
-          content: [{ type: 'text', text: JSON.stringify({ title: text }) }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: USAGE,
-          warnings: [],
-        })
+      doStream: () => {
+        return Promise.resolve(textStream(JSON.stringify({ title: text })))
       },
     }),
   )
@@ -71,7 +83,7 @@ function modelAnswering(text: string): void {
 function modelThrowing(error: unknown): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
+      doStream: () => {
         return Promise.try(() => {
           throw error
         })
@@ -177,14 +189,9 @@ describe('TranscriptEnrichmentService.enrich', () => {
     const calls: LanguageModelV3CallOptions[] = []
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: (options) => {
+        doStream: (options) => {
           calls.push(options)
-          return Promise.resolve({
-            content: [{ type: 'text', text: JSON.stringify(output) }],
-            finishReason: { unified: 'stop' as const, raw: undefined },
-            usage: USAGE,
-            warnings: [],
-          })
+          return Promise.resolve(textStream(JSON.stringify(output)))
         },
       }),
     )

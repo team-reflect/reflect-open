@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
 import { APICallError } from '@reflect/modules/ai'
-import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3CallOptions, LanguageModelV3Usage } from '@ai-sdk/provider'
+import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type {
+  LanguageModelV3CallOptions,
+  LanguageModelV3StreamPart,
+  LanguageModelV3StreamResult,
+  LanguageModelV3Usage,
+} from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   createPageDescriberService,
@@ -24,6 +29,24 @@ const USAGE: LanguageModelV3Usage = {
   outputTokens: { total: 1, text: 1, reasoning: undefined },
 }
 
+function stream(parts: LanguageModelV3StreamPart[]): LanguageModelV3StreamResult {
+  return {
+    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
+      { type: 'stream-start', warnings: [] },
+      ...parts,
+    ]),
+  }
+}
+
+function textStream(text: string): LanguageModelV3StreamResult {
+  return stream([
+    { type: 'text-start', id: 'text-1' },
+    { type: 'text-delta', id: 'text-1', delta: text },
+    { type: 'text-end', id: 'text-1' },
+    { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: USAGE },
+  ])
+}
+
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
   provider: 'openai',
@@ -36,14 +59,9 @@ function modelAnswering(text: string): LanguageModelV3CallOptions[] {
   const calls: LanguageModelV3CallOptions[] = []
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: (options) => {
+      doStream: (options) => {
         calls.push(options)
-        return Promise.resolve({
-          content: [{ type: 'text', text }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: USAGE,
-          warnings: [],
-        })
+        return Promise.resolve(textStream(text))
       },
     }),
   )
@@ -58,7 +76,7 @@ function modelAnsweringObject(title: string, description: string): LanguageModel
 function modelThrowing(error: unknown): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
+      doStream: () => {
         return Promise.try(() => {
           throw error
         })
@@ -215,13 +233,16 @@ describe('PageDescriberService', () => {
   it('a filtered answer with no text becomes DescriptionRejectedError', async () => {
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: () => {
-          return Promise.resolve({
-            content: [],
-            finishReason: { unified: 'content-filter' as const, raw: undefined },
-            usage: USAGE,
-            warnings: [],
-          })
+        doStream: () => {
+          return Promise.resolve(
+            stream([
+              {
+                type: 'finish',
+                finishReason: { unified: 'content-filter', raw: undefined },
+                usage: USAGE,
+              },
+            ]),
+          )
         },
       }),
     )

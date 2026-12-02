@@ -1,3 +1,4 @@
+import { noop } from '@ocavue/utils'
 import type { UserContent } from '@reflect/modules/ai'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
@@ -212,7 +213,7 @@ class PageDescriberServiceImpl implements PageDescriberService {
       })
     }
     try {
-      const result = await sdk.generateText({
+      const result = sdk.streamText({
         model: await this.#deps.languageModel.create(request.config, request.apiKey),
         output: sdk.Output.object({ schema: pageDescriptionSchema }),
         messages: [{ role: 'user', content }],
@@ -220,10 +221,16 @@ class PageDescriberServiceImpl implements PageDescriberService {
         // The enrichment pass is the retry layer (next trigger re-runs pending
         // captures); the SDK's own backoff would only delay that.
         maxRetries: 0,
+        // Without a handler the SDK prints every stream error to the console.
+        onError: noop,
       })
+      for await (const part of result.stream) {
+        if (part.type === 'error') throw part.error
+      }
+      const output = await result.output
       return {
-        title: result.output.title === null ? null : normalizedPageTitle(result.output.title),
-        description: result.output.description.trim(),
+        title: output.title === null ? null : normalizedPageTitle(output.title),
+        description: output.description.trim(),
       }
     } catch (cause) {
       throw classify(cause, sdk)
