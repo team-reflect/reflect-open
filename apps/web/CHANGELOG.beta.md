@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.21.0-beta.14](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.13...v0.21.0-beta.14) (2026-12-02)
+
+
+### Features
+
+* **mobile:** add full swipe delete to note rows ([#2447](https://github.com/team-reflect/reflect-open/issues/2447)) ([bce260e](https://github.com/team-reflect/reflect-open/commit/bce260e932794881f02718b4071c5d37f159e286))
+* share logs from Settings ([#2452](https://github.com/team-reflect/reflect-open/issues/2452)) ([fa661cd](https://github.com/team-reflect/reflect-open/commit/fa661cd7b0f82d2ff2f2367441a4a203a84bab3d))
+* use a ChatGPT plan for AI ([#2451](https://github.com/team-reflect/reflect-open/issues/2451)) ([072522a](https://github.com/team-reflect/reflect-open/commit/072522afe8e54d11f421115f5aaf1adedb743664))
+
 ## [0.21.0-beta.13](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.12...v0.21.0-beta.13) (2026-12-01)
 
 
