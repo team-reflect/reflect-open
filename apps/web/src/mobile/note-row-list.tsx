@@ -63,7 +63,8 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   }
 
   const confirmDelete = async (path: string): Promise<void> => {
-    if (!(await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM))) {
+    const confirmed = await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM)
+    if (!confirmed) {
       return
     }
     try {

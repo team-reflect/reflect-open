@@ -120,8 +120,10 @@ export function useSemanticSearchControls(): SemanticSearchControls {
     void semanticSearch.ensureModel()
   }
   const askFirst = async (load: () => void): Promise<void> => {
-    if (await semanticSearch.needsDownloadConsent()) {
-      if (!(await dialog.confirm(DOWNLOAD_CONSENT))) {
+    const needsConsent = await semanticSearch.needsDownloadConsent()
+    if (needsConsent) {
+      const confirmed = await dialog.confirm(DOWNLOAD_CONSENT)
+      if (!confirmed) {
         return
       }
       semanticSearch.allowExpensiveDownload()

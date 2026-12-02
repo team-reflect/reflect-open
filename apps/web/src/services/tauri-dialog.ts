@@ -44,7 +44,7 @@ class TauriDialogServiceImpl implements DialogService {
       title,
       okLabel: confirm,
       cancelLabel: cancel,
-      ...(destructive ? { kind: 'warning' as const } : {}),
+      kind: destructive ? 'warning' : 'info',
     })
   }
 }

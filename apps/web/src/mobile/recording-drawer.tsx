@@ -114,7 +114,8 @@ function LiveRecordingControls({ memo, open }: LiveRecordingControlsProps): Reac
   const { dialog } = useAppServices()
 
   const confirmDiscard = async (): Promise<void> => {
-    if (await dialog.confirm(DISCARD_CONFIRM)) {
+    const confirmed = await dialog.confirm(DISCARD_CONFIRM)
+    if (confirmed) {
       await memo.cancelRecording()
     }
   }

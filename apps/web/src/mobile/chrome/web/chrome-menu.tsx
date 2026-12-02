@@ -46,8 +46,11 @@ export function ChromeMenu({
   const toasts = useToastController()
 
   const select = async (item: ActionItem): Promise<void> => {
-    if (item.confirm !== undefined && !(await askMenuConfirm(dialog, item.confirm))) {
-      return
+    if (item.confirm !== undefined) {
+      const confirmed = await askMenuConfirm(dialog, item.confirm)
+      if (!confirmed) {
+        return
+      }
     }
     await runChromeAction(chrome, item.id, toasts)
   }
