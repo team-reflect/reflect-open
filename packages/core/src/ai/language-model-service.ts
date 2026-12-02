@@ -135,14 +135,17 @@ class LanguageModelServiceImpl implements LanguageModelService {
         })(config.model)
         return wrapLanguageModel({
           model: base,
-          middleware: chatGptMiddleware({
-            onError: (error) => {
-              if (error.kind === 'usage-limit' || error.kind === 'not-eligible') {
-                chatGptAuth.reportStatus(configId, error.kind)
-              }
-            },
-            onFinish: () => chatGptAuth.reportStatus(configId, 'connected'),
-          }),
+          middleware: [
+            openAiStoreDisabled,
+            chatGptMiddleware({
+              onError: (error) => {
+                if (error.kind === 'usage-limit' || error.kind === 'not-eligible') {
+                  chatGptAuth.reportStatus(configId, error.kind)
+                }
+              },
+              onFinish: () => chatGptAuth.reportStatus(configId, 'connected'),
+            }),
+          ],
         })
       }
       case 'openai-compatible': {

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { AiProviderConfig } from '../../settings/schema.ts'
 import { createTestChatGptAuth } from '../../testing/index.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from '../language-model-service.ts'
+import { NOTE_TOOLS_NAMESPACE } from '../chat/note-tools-service.ts'
 import { CHATGPT_COMPRESS_THRESHOLD_BYTES } from './chatgpt-fetch.ts'
 
 const CONFIG: AiProviderConfig = {
@@ -105,9 +106,12 @@ describe('chatGptFetch', () => {
       model: await chatGptModel(recordingFetch(calls)),
       instructions: 'Be brief.',
       messages,
-      temperature: 0.5,
-      maxOutputTokens: 100,
-      tools: { search_notes: { inputSchema: z.object({ query: z.string() }) } },
+      tools: {
+        search_notes: {
+          inputSchema: z.object({ query: z.string() }),
+          providerOptions: { openai: { namespace: NOTE_TOOLS_NAMESPACE } },
+        },
+      },
       maxRetries: 0,
     }).text
 
@@ -115,8 +119,6 @@ describe('chatGptFetch', () => {
     expect(calls[0]!.headers.get('Authorization')).toBe('Bearer chatgpt-token')
     const body = bodyOf(calls[0]!)
     expect(body).toMatchObject({ store: false, stream: true, model: 'gpt-6.1-sol' })
-    expect(body).not.toHaveProperty('temperature')
-    expect(body).not.toHaveProperty('max_output_tokens')
     expect(body['input']).toEqual([
       { role: 'developer', content: 'Be brief.' },
       { role: 'user', content: [{ type: 'input_text', text: 'where is the plan?' }] },

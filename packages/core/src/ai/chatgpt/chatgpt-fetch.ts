@@ -10,28 +10,6 @@ import { NOTE_TOOLS_NAMESPACE } from '../chat/note-tools-service.ts'
  */
 export const CHATGPT_COMPRESS_THRESHOLD_BYTES = 1_000_000
 
-const OMITTED_FIELDS = [
-  'background',
-  'conversation',
-  'max_output_tokens',
-  'max_tool_calls',
-  'metadata',
-  'moderation',
-  'multi_agent',
-  'prompt',
-  'prompt_cache_retention',
-  'safety_identifier',
-  'temperature',
-  'top_logprobs',
-  'top_p',
-  'truncation',
-  'user',
-  'previous_response_id',
-  'service_tier',
-  'prompt_cache_options',
-  'context_management',
-]
-
 type JsonObject = Record<string, unknown>
 
 function isObject(value: unknown): value is JsonObject {
@@ -39,20 +17,13 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 /**
- * The Responses request body with every ChatGPT plan rule applied.
+ * The Responses request body with the input rules of ChatGPT plan requests
+ * applied. `store: false` and the tool namespace come from provider options.
  */
 export function rewriteResponsesBody(body: JsonObject): JsonObject {
-  const next: JsonObject = { ...body, store: false, stream: true }
-  for (const field of OMITTED_FIELDS) {
-    delete next[field]
-  }
-  if (Array.isArray(body['input'])) {
-    next['input'] = body['input'].map(rewriteInputItem)
-  }
-  if (Array.isArray(body['tools'])) {
-    next['tools'] = namespaceTools(body['tools'])
-  }
-  return next
+  return Array.isArray(body['input'])
+    ? { ...body, input: body['input'].map(rewriteInputItem) }
+    : body
 }
 
 function rewriteInputItem(item: unknown): unknown {
@@ -70,36 +41,6 @@ function rewriteInputItem(item: unknown): unknown {
     return { ...item, namespace: NOTE_TOOLS_NAMESPACE.name }
   }
   return item
-}
-
-/**
- * Moves top-level function tools into the note tools namespace.
- */
-function namespaceTools(tools: readonly unknown[]): unknown[] {
-  const flat = tools.filter((tool) => isObject(tool) && tool['type'] === 'function')
-  if (flat.length === 0) {
-    return [...tools]
-  }
-  const rest = tools.filter((tool) => !flat.includes(tool))
-  const existing = rest.find((tool): tool is JsonObject => {
-    return (
-      isObject(tool) && tool['type'] === 'namespace' && tool['name'] === NOTE_TOOLS_NAMESPACE.name
-    )
-  })
-  if (existing !== undefined) {
-    const tools: readonly unknown[] = Array.isArray(existing['tools']) ? existing['tools'] : []
-    return rest.map((tool) => {
-      return tool === existing ? { ...existing, tools: [...tools, ...flat] } : tool
-    })
-  }
-  return [
-    ...rest,
-    {
-      type: 'namespace',
-      ...NOTE_TOOLS_NAMESPACE,
-      tools: flat,
-    },
-  ]
 }
 
 /**

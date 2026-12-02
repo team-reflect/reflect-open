@@ -102,13 +102,15 @@ export function toChatGptPlanError(error: unknown): ChatGptPlanError | null {
   const code = APICallError.isInstance(error)
     ? (errorCode(error.data) ?? errorCode(error.responseBody))
     : errorCode(error)
-  const kind = code === null ? null : chatGptPlanErrorKind(code)
-  return kind === null || code === null ? null : new ChatGptPlanError(kind, code, { cause: error })
+  if (code === null) {
+    return null
+  }
+  const kind = chatGptPlanErrorKind(code)
+  return kind === null ? null : new ChatGptPlanError(kind, code, { cause: error })
 }
 
 /**
- * Applies the request rules the provider options carry, and turns ChatGPT
- * error codes into {@link ChatGptPlanError}s. Only `unavailable` errors stay
+ * Turns ChatGPT error codes into {@link ChatGptPlanError}s. Only `unavailable` errors stay
  * retryable: the SDK retries an `APICallError` only, so a usage limit is never
  * retried.
  */
@@ -132,20 +134,6 @@ export function chatGptMiddleware(listener: {
   }
   return {
     specificationVersion: 'v3',
-    transformParams: ({ params }) => {
-      const { temperature: _t, topP: _p, maxOutputTokens: _m, ...rest } = params
-      return Promise.resolve({
-        ...rest,
-        providerOptions: {
-          ...params.providerOptions,
-          openai: {
-            ...params.providerOptions?.['openai'],
-            store: false,
-            systemMessageMode: 'developer',
-          },
-        },
-      })
-    },
     wrapStream: async ({ doStream }) => {
       let result
       try {

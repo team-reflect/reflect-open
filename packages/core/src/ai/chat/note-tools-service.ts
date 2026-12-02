@@ -40,9 +40,6 @@ import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-n
  */
 
 /**
- * Default and ceiling for search hits per call (token budget, not recall).
- */
-/**
  * The OpenAI tool namespace of the note tools.
  */
 export const NOTE_TOOLS_NAMESPACE = {
@@ -58,6 +55,9 @@ export const NOTE_TOOLS_NAMESPACE = {
  */
 const NOTE_TOOLS_PROVIDER_OPTIONS = { openai: { namespace: NOTE_TOOLS_NAMESPACE } }
 
+/**
+ * Default and ceiling for search hits per call (token budget, not recall).
+ */
 const DEFAULT_SEARCH_LIMIT = 8
 const MAX_SEARCH_LIMIT = 20
 
