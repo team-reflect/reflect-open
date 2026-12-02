@@ -223,6 +223,7 @@ import {
   type MobileStorageService,
 } from './ipc/mobile-storage-service.ts'
 import { createHapticsService, type HapticsService } from './ipc/haptics-service.ts'
+import { createDiagnosticsService, type DiagnosticsService } from './ipc/diagnostics-service.ts'
 import { createNetworkService, type NetworkService } from './ipc/network-service.ts'
 import { createScreenService } from './ipc/screen-service.ts'
 import { createWebAuthService, type WebAuthService } from './ipc/web-auth-service.ts'
@@ -514,6 +515,10 @@ export interface CoreServices {
    */
   readonly personNotes: PersonNoteService
   /**
+   * The app's diagnostic data for support.
+   */
+  readonly diagnostics: DiagnosticsService
+  /**
    * The services that only a mobile platform builds; `null` elsewhere.
    */
   readonly mobile: MobileServices | null
@@ -632,6 +637,7 @@ export const coreServiceFactories = {
   appStoreEnvironment: createAppStoreEnvironmentService,
   installClock: createInstallClockService,
   haptics: createHapticsService,
+  diagnostics: createDiagnosticsService,
   nativeAction: createNativeActionService,
   paywall: createPaywallService,
   mobileAudioMemo: createMobileAudioMemoService,
@@ -1421,6 +1427,7 @@ export function composeCoreServices(
     personNotes,
     suggestions,
     retrieval,
+    diagnostics: create.diagnostics({ ipc, platform }),
     mobile,
   }
   const internal: CoreInternalServices = {

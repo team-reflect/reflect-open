@@ -1,5 +1,6 @@
 import Foundation
 import TypesShared
+import UIKit
 import WebHostKit
 import os
 
@@ -12,12 +13,17 @@ enum HostCommands {
   private static let logQueue = DispatchQueue(label: "app.reflect.host-log", qos: .utility)
 
   /// `openURL` hands a URL to the system and returns whether an app opened it.
-  static func all(openURL: @escaping @MainActor (URL) async -> Bool) -> [ShellCommandName:
-    ShellCommand]
-  {
+  /// `logsDirectory` holds the log files. `presenter` returns the view
+  /// controller that presents the share sheet.
+  static func all(
+    openURL: @escaping @MainActor (URL) async -> Bool,
+    logsDirectory: URL?,
+    presenter: @escaping @MainActor () -> UIViewController?
+  ) -> [ShellCommandName: ShellCommand] {
     [
       .hostLog: log,
       .hostOpenUrl: { request in await open(request, with: openURL) },
+      .hostShareLogs: { _ in shareLogs(in: logsDirectory, from: presenter()) },
     ]
   }
 
@@ -50,6 +56,31 @@ enum HostCommands {
     guard await openURL(url) else {
       return .error(.io(.init(message: "no app opens \(args.url)")))
     }
+    return .null
+  }
+
+  /// `host.share_logs`: opens the share sheet with every `.log` file in `directory`.
+  private static func shareLogs(in directory: URL?, from root: UIViewController?) -> CoreReply {
+    guard var top = root else {
+      return .error(.io(.init(message: "no window presents the share sheet")))
+    }
+    while let presented = top.presentedViewController {
+      top = presented
+    }
+    let files =
+      directory.flatMap {
+        try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)
+      }?.filter { $0.pathExtension == "log" } ?? []
+    guard !files.isEmpty else {
+      return .error(.notFound(.init(message: "No log files to share.")))
+    }
+    let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
+    // An iPad shows the sheet as a popover, which needs an anchor.
+    sheet.popoverPresentationController?.sourceView = top.view
+    sheet.popoverPresentationController?.sourceRect = CGRect(
+      x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+    sheet.popoverPresentationController?.permittedArrowDirections = []
+    top.present(sheet, animated: true)
     return .null
   }
 }

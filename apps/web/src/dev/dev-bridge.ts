@@ -109,6 +109,8 @@ class DevBridgeImpl implements IpcBridge {
       case 'plugin:app-store|sync':
       case 'plugin:app-store|present_offer_code_redeem_sheet':
       case 'plugin:app-store|request_review':
+      case 'host.share_logs':
+      case 'reveal_logs':
         return null
       case 'plugin:iap|get_products': {
         const { payload } = argsOf('plugin:iap|get_products', args)

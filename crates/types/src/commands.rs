@@ -178,6 +178,7 @@ macro_rules! commands {
                 windows::close_note_windows() -> (),
                 windows::reveal_main_window() -> (),
                 devtools::toggle_devtools() -> (),
+                logging::reveal_logs() -> (),
                 calendar::calendar_authorization_status() -> CalendarAuthorizationStatus,
                 calendar::calendar_request_access() -> bool,
                 calendar::calendar_list_calendars() -> Vec<CalendarInfo>,
@@ -206,6 +207,7 @@ macro_rules! commands {
                 "plugin:iap|get_product_status" => iap_get_product_status(IapProductArgs) -> IapProductStatus,
                 "host.log" => host_log(HostLogArgs) -> (),
                 "host.open_url" => host_open_url(HostOpenUrlArgs) -> (),
+                "host.share_logs" => host_share_logs(NoArgs) -> (),
             }
         }
     };
