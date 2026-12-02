@@ -1,5 +1,5 @@
 import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../../settings/schema.ts'
-import { aiProvider } from '../provider-catalog.ts'
+import { providerModels } from '../provider-catalog.ts'
 import { defaultAiProvider, type AiProvidersState } from '../provider-config.ts'
 
 /**
@@ -28,10 +28,7 @@ export interface ChatModelOption {
  */
 export function chatModelOptions(providers: AiProviderConfig[]): ChatModelOption[] {
   return providers.flatMap((entry) => {
-    const catalog =
-      entry.provider === 'chatgpt' && entry.models.length > 0
-        ? entry.models
-        : aiProvider(entry.provider).models
+    const catalog = providerModels(entry)
     const models = catalog.some((model) => model.id === entry.model)
       ? catalog
       : [...catalog, { id: entry.model, label: entry.model }]

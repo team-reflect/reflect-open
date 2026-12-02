@@ -1,9 +1,8 @@
 import { isDeepEqual } from '@ocavue/utils'
-import { AppError, isAppError } from '../../errors.ts'
+import { isAppError } from '../../errors.ts'
 import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
 import type { LoggerService } from '../../ports/logger-service.ts'
 import type { ActivityPort } from '../../ports/activity-port.ts'
-import type { ClockService } from '../../ports/clock-service.ts'
 import type { IdService } from '../../ports/id-service.ts'
 import type { ChatGptModel, ChatGptProviderConfig } from '../../settings/schema.ts'
 import type { SettingsService } from '../../settings/settings-service.ts'
@@ -58,14 +57,9 @@ export interface ChatGptSignInOptions {
    */
   readonly forceConsent?: boolean | undefined
   /**
-   * Make a new entry the default provider.
+   * Ends the sign-in.
    */
-  readonly makeDefault: boolean
-}
-
-export interface ChatGptSignInResult {
-  readonly configId: string
-  readonly status: ChatGptEntryStatus
+  readonly signal: AbortSignal
 }
 
 /**
@@ -77,15 +71,7 @@ export interface ChatGptAuthService extends Store<ChatGptStatus> {
    * Runs one sign-in: opens the authorize page, waits for the callback, and
    * adds or updates the entry.
    */
-  signIn(options: ChatGptSignInOptions): Promise<ChatGptSignInResult>
-  /**
-   * Ends the running sign-in.
-   */
-  cancelSignIn(): void
-  /**
-   * Hands the running sign-in a callback URL the user pasted from the browser.
-   */
-  submitCallbackUrl(url: string): Promise<void>
+  signIn(options: ChatGptSignInOptions): Promise<void>
   /**
    * A valid access token of the entry. `rejected` is a token the server
    * refused; the core replaces it unless another request already did.
@@ -100,12 +86,7 @@ export interface ChatGptAuthService extends Store<ChatGptStatus> {
    */
   reportStatus(configId: string, status: 'connected' | 'not-eligible' | 'usage-limit'): void
   /**
-   * Revokes the tokens and keeps the entry. `revoked` is false when the
-   * server did not confirm; the local tokens are cleared either way.
-   */
-  disconnect(configId: string): Promise<{ revoked: boolean }>
-  /**
-   * Disconnects, then removes the entry and its keychain record.
+   * Revokes the tokens, then removes the entry and its keychain record.
    */
   remove(configId: string): Promise<void>
 }
@@ -113,20 +94,14 @@ export interface ChatGptAuthService extends Store<ChatGptStatus> {
 export interface ChatGptAuthServiceDeps {
   readonly ipc: IpcBridgeService
   readonly settings: SettingsService
-  readonly clock: ClockService
   readonly id: IdService
   readonly activity: ActivityPort
   readonly logger: LoggerService
 }
 
-const KEEP_ALIVE_MS = 5 * 60_000
-
 class ChatGptAuthServiceImpl implements ChatGptAuthService {
   readonly #deps: ChatGptAuthServiceDeps
   readonly #status = new WritableStore<ChatGptStatus>({}, isDeepEqual)
-  #attemptId: string | null = null
-  #keepAliveStarted = false
-
   constructor(deps: ChatGptAuthServiceDeps) {
     this.#deps = deps
     deps.activity.subscribeResume(() => void this.#keepAlive())
@@ -135,48 +110,31 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   readonly get = (): ChatGptStatus => this.#status.get()
   readonly subscribe = (listener: () => void) => this.#status.subscribe(listener)
 
-  async signIn(options: ChatGptSignInOptions): Promise<ChatGptSignInResult> {
-    const { ipc, settings, id } = this.#deps
-    this.cancelSignIn()
-    if ((await settings.whenLoaded()) === 'failed') {
-      throw new AppError('io', 'Settings could not be loaded, so ChatGPT cannot be connected.')
-    }
+  async signIn(options: ChatGptSignInOptions): Promise<void> {
+    const { ipc, id } = this.#deps
     const configId = options.configId ?? id.uuid()
     const { attemptId, url } = await ipc.call('chatgpt_sign_in_start', {
       configId,
       forceConsent: options.forceConsent ?? false,
       redirect: options.browser.redirect,
     })
-    this.#attemptId = attemptId
+    const cancel = (): void => void ipc.call('chatgpt_sign_in_cancel', { attemptId })
+    const done = new AbortController()
+    options.signal.addEventListener('abort', cancel, { signal: done.signal })
+    if (options.signal.aborted) cancel()
+    void options.browser.open(url).then((finished) => {
+      if (!finished) cancel()
+    }, cancel)
     try {
-      void this.#watchBrowser(options.browser, url, attemptId)
       const account = await ipc.call('chatgpt_sign_in_finish', { attemptId })
-      const status: ChatGptEntryStatus = account.planEnabled ? 'connected' : 'plan-disabled'
-      this.#upsertEntry(configId, account.email || account.name, options.makeDefault)
-      this.#setStatus(configId, status)
-      this.#startKeepAlive()
-      if (status === 'connected') {
+      this.#upsertEntry(configId, account.email || account.name)
+      this.#setStatus(configId, account.planEnabled ? 'connected' : 'plan-disabled')
+      if (account.planEnabled) {
         await this.#tryRefreshModels(configId)
       }
-      return { configId, status }
     } finally {
-      if (this.#attemptId === attemptId) {
-        this.#attemptId = null
-      }
+      done.abort()
     }
-  }
-
-  cancelSignIn(): void {
-    if (this.#attemptId !== null) {
-      void this.#deps.ipc.call('chatgpt_sign_in_cancel', { attemptId: this.#attemptId })
-    }
-  }
-
-  async submitCallbackUrl(url: string): Promise<void> {
-    if (this.#attemptId === null) {
-      throw new AppError('notFound', 'No ChatGPT sign-in is running.')
-    }
-    await this.#deps.ipc.call('chatgpt_sign_in_submit', { attemptId: this.#attemptId, url })
   }
 
   async accessToken(configId: string, options?: { rejected?: string }): Promise<string> {
@@ -186,7 +144,6 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
         rejected: options?.rejected ?? null,
       })
       this.#markUsable(configId, token.planEnabled)
-      this.#startKeepAlive()
       return token.accessToken
     } catch (error) {
       if (isAppError(error) && error.kind === 'auth') {
@@ -209,12 +166,6 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
 
   reportStatus(configId: string, status: 'connected' | 'not-eligible' | 'usage-limit'): void {
     this.#setStatus(configId, status)
-  }
-
-  async disconnect(configId: string): Promise<{ revoked: boolean }> {
-    const revoked = await this.#deps.ipc.call('chatgpt_disconnect', { configId })
-    this.#setStatus(configId, 'reauth-required')
-    return { revoked }
   }
 
   async remove(configId: string): Promise<void> {
@@ -243,20 +194,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
     }
   }
 
-  async #watchBrowser(browser: ChatGptBrowser, url: string, attemptId: string): Promise<void> {
-    let finished: boolean
-    try {
-      finished = await browser.open(url)
-    } catch (error) {
-      this.#deps.logger.warn('chatgpt: opening the sign-in page failed', error)
-      finished = false
-    }
-    if (!finished && this.#attemptId === attemptId) {
-      this.cancelSignIn()
-    }
-  }
-
-  #upsertEntry(configId: string, accountLabel: string, makeDefault: boolean): void {
+  #upsertEntry(configId: string, accountLabel: string): void {
     this.#deps.settings.updateWith((current) => {
       const existing = current.aiProviders.find((entry) => entry.id === configId)
       if (existing?.provider === 'chatgpt') {
@@ -277,7 +215,7 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
       const next = withAiProviderAdded(
         { providers: current.aiProviders, defaultProviderId: current.defaultAiProviderId },
         entry,
-        makeDefault,
+        false,
       )
       return { aiProviders: next.providers, defaultAiProviderId: next.defaultProviderId }
     })
@@ -292,16 +230,8 @@ class ChatGptAuthServiceImpl implements ChatGptAuthService {
   }
 
   /**
-   * Keeps the tokens fresh once this window signs in or hands out a token.
+   * Refreshes the tokens of every signed-in entry that is close to expiry.
    */
-  #startKeepAlive(): void {
-    if (this.#keepAliveStarted) {
-      return
-    }
-    this.#keepAliveStarted = true
-    this.#deps.clock.setInterval(() => void this.#keepAlive(), KEEP_ALIVE_MS)
-  }
-
   async #keepAlive(): Promise<void> {
     const entries = this.#deps.settings.get().aiProviders.filter((entry) => {
       return entry.provider === 'chatgpt' && this.#status.get()[entry.id] !== 'reauth-required'

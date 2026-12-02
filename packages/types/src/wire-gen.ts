@@ -707,13 +707,6 @@ export type Commands = {
     }
     result: ChatGptAccount
   }
-  chatgpt_sign_in_submit: {
-    args: {
-      attemptId: string
-      url: string
-    }
-    result: null
-  }
   chatgpt_sign_in_cancel: {
     args: {
       attemptId: string
@@ -732,12 +725,6 @@ export type Commands = {
       configId: string
     }
     result: ChatGptModel[]
-  }
-  chatgpt_disconnect: {
-    args: {
-      configId: string
-    }
-    result: boolean
   }
   chatgpt_remove: {
     args: {

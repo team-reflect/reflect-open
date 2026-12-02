@@ -1,8 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox'
 import { aiModelLabel, type AiModelOption, type AiProviderId } from '@reflect/core'
-
-type ModelItem = Pick<AiModelOption, 'id' | 'label'>
 import { getIsComposing } from '@meowdown/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -15,13 +13,15 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox.tsx'
 
+type ModelItem = Pick<AiModelOption, 'id' | 'label'>
+
 interface ModelComboboxProps {
   /** Currently selected model id (may be a custom string not in the catalog). */
   value: string
   /** Provider whose curated model list to show. */
   provider: AiProviderId
   /** Curated options for quick-select (most capable first). */
-  models: ModelItem[]
+  models: readonly ModelItem[]
   /** Called with the new model id — either a catalog id or a custom string. */
   onChange: (modelId: string) => void
   /** Accessible name for the trigger when multiple model pickers are visible. */
@@ -66,7 +66,9 @@ export function ModelCombobox({
           />
         }
       >
-        <span className="truncate">{aiModelLabel(provider, value)}</span>
+        <span className="truncate">
+          {models.find((model) => model.id === value)?.label ?? aiModelLabel(provider, value)}
+        </span>
       </ComboboxTrigger>
       <ComboboxContent>
         <ModelSearchInput inputValue={inputValue} onCustom={onChange} />

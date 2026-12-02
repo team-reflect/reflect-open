@@ -973,7 +973,7 @@ export function composeCoreServices(
   const xArchive = create.xArchive({ ipc })
   const aiCredentials = create.aiCredentials({ secretStore })
   const aiKeyValidation = create.aiKeyValidation({ http: adapters.http })
-  const chatGptAuth = create.chatGptAuth({ ipc, settings, clock, id, activity, logger })
+  const chatGptAuth = create.chatGptAuth({ ipc, settings, id, activity, logger })
   const languageModel = create.languageModel({
     http: adapters.http,
     sdk: createLazyAiSdkLoader(),

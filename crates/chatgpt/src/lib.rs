@@ -14,7 +14,6 @@ use reflect_types::{
     AppError, AppResult, ChatGptAccount, ChatGptModel, ChatGptSignInStarted, ChatGptToken,
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
 
 use oauth::{CANCELLED_MESSAGE, REAUTH_MESSAGE};
 
@@ -80,8 +79,6 @@ impl Record {
 struct Attempt {
     config_id: String,
     listener: Listener,
-    pasted: tokio::sync::Mutex<mpsc::UnboundedReceiver<String>>,
-    paste: mpsc::UnboundedSender<String>,
     state: String,
     nonce: String,
     code_verifier: String,
@@ -153,12 +150,9 @@ impl<S: SecretStore> ChatGpt<S> {
             listener.port(),
             oauth::CALLBACK_PATH
         );
-        let (paste, pasted) = mpsc::unbounded_channel();
         let attempt = Attempt {
             config_id,
             listener,
-            pasted: tokio::sync::Mutex::new(pasted),
-            paste,
             state: random_token(),
             nonce: random_token(),
             code_verifier: random_token(),
@@ -194,20 +188,6 @@ impl<S: SecretStore> ChatGpt<S> {
         let result = self.complete(&attempt).await;
         self.cancel_sign_in(attempt_id);
         result
-    }
-
-    /// Hands the attempt a callback URL the user pasted from the browser.
-    pub fn submit_sign_in(&self, attempt_id: String, url: String) -> AppResult<()> {
-        let attempt = self.attempt(&attempt_id)?;
-        let query = url
-            .split_once('?')
-            .map(|(_, query)| query)
-            .unwrap_or_default();
-        if query_value(query, "state").as_deref() != Some(attempt.state.as_str()) {
-            return Err(AppError::parse("That URL is from a different sign-in."));
-        }
-        let _ = attempt.paste.send(query.to_owned());
-        Ok(())
     }
 
     /// Ends the attempt (a no-op for an unknown id).
@@ -263,19 +243,6 @@ impl<S: SecretStore> ChatGpt<S> {
                 id: model.slug,
             })
             .collect())
-    }
-
-    /// Revokes the tokens and clears them, keeping the client and account.
-    /// Returns whether the server confirmed the revocation.
-    pub async fn disconnect(&self, config_id: String) -> AppResult<bool> {
-        let lock = self.lock(&config_id);
-        let _guard = lock.lock().await;
-        let Some(record) = self.read(&config_id).await? else {
-            return Ok(true);
-        };
-        let revoked = self.revoke(&record).await;
-        self.write(&config_id, &record.signed_out()).await?;
-        Ok(revoked)
     }
 
     /// Revokes the tokens and deletes the entry's record.
@@ -354,18 +321,16 @@ impl<S: SecretStore> ChatGpt<S> {
         })
     }
 
-    /// The attempt's callback, from the loopback listener or a pasted URL.
+    /// The attempt's callback from the loopback listener.
     async fn callback(&self, attempt: &Attempt) -> AppResult<String> {
-        let mut pasted = attempt.pasted.lock().await;
-        let query = tokio::select! {
-            result = attempt.listener.next_callback(SIGN_IN_TIMEOUT) => match result {
-                Ok(query) => query,
-                Err(LoopbackError::Closed) => {
-                    return Err(AppError::Unknown { message: CANCELLED_MESSAGE.into() });
-                }
-                Err(error) => return Err(error.into()),
-            },
-            Some(query) = pasted.recv() => query,
+        let query = match attempt.listener.next_callback(SIGN_IN_TIMEOUT).await {
+            Ok(query) => query,
+            Err(LoopbackError::Closed) => {
+                return Err(AppError::Unknown {
+                    message: CANCELLED_MESSAGE.into(),
+                });
+            }
+            Err(error) => return Err(error.into()),
         };
         if query_value(&query, "state").as_deref() != Some(attempt.state.as_str()) {
             return Err(AppError::parse(
@@ -445,13 +410,13 @@ impl<S: SecretStore> ChatGpt<S> {
             .map_err(|err| AppError::parse(format!("bad token response: {err}")))
     }
 
-    /// Revokes the record's refresh token. Returns whether the server
-    /// confirmed it; a record without one counts as revoked.
-    async fn revoke(&self, record: &Record) -> bool {
+    /// Revokes the record's refresh token, ignoring the outcome.
+    async fn revoke(&self, record: &Record) {
         let Some(refresh_token) = &record.refresh_token else {
-            return true;
+            return;
         };
-        self.http
+        let _ = self
+            .http
             .post(format!(
                 "{}/api/accounts/oauth/revoke",
                 self.endpoints.issuer
@@ -462,8 +427,7 @@ impl<S: SecretStore> ChatGpt<S> {
                 ("client_id", &record.client_id),
             ])
             .send()
-            .await
-            .is_ok_and(|response| response.status().is_success())
+            .await;
     }
 
     async fn read(&self, config_id: &str) -> AppResult<Option<Record>> {

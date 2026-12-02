@@ -1,8 +1,8 @@
 import { useState, type ReactElement } from 'react'
 import { Ellipsis } from 'lucide-react'
 import {
-  aiProvider,
   CHATGPT_MANAGE_USAGE_URL,
+  providerModels,
   errorMessage,
   type ChatGptProviderConfig,
 } from '@reflect/core'
@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
+import { chatGptReconnectAction, chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 import { ConnectChatGptDialog } from './connect-chatgpt-dialog.tsx'
@@ -32,7 +32,7 @@ const MENU_ITEM_CLASS = 'h-8 px-2 py-0 text-[13px] text-text-secondary'
 
 /**
  * One ChatGPT entry in the settings list: the account, the plan state, the
- * model list from the account, and the reconnect and disconnect controls.
+ * model list from the account, and the reconnect and remove controls.
  */
 export function ChatGptProviderRow({
   config,
@@ -45,7 +45,7 @@ export function ChatGptProviderRow({
   const { operations, opener } = useAppServices()
   const status = useStore(chatGptAuth)[config.id]
   const [connecting, setConnecting] = useState<{ forceConsent: boolean } | null>(null)
-  const models = config.models.length > 0 ? config.models : aiProvider('chatgpt').models
+  const models = providerModels(config)
 
   const run = (label: string, task: () => Promise<unknown>): void => {
     task().catch((error: unknown) => {
@@ -53,32 +53,15 @@ export function ChatGptProviderRow({
     })
   }
 
-  const disconnect = (): void => {
-    run('Disconnecting ChatGPT', async () => {
-      const { revoked } = await chatGptAuth.disconnect(config.id)
-      if (!revoked) {
-        operations
-          .start('Disconnecting ChatGPT')
-          .fail('Signed out on this device. ChatGPT did not confirm the sign-out.')
-      }
-    })
-  }
-
-  const planLine = `${config.accountLabel === '' ? '' : `${config.accountLabel} · `}Using your ChatGPT plan · `
   const statusMessage = chatGptStatusMessage(status)
-  const primaryAction =
-    status === 'reauth-required'
-      ? { label: 'Reconnect', forceConsent: false }
-      : status === 'plan-disabled'
-        ? { label: 'Turn on', forceConsent: true }
-        : null
+  const primaryAction = chatGptReconnectAction(status)
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_12rem_auto] items-center gap-3 px-4 py-3">
       <div className="min-w-0">
         <div className="truncate text-sm font-medium text-text">ChatGPT</div>
         <p className="mt-0.5 truncate text-xs text-text-muted">
-          <span>{planLine}</span>
+          <span>{`${config.accountLabel} · Using your ChatGPT plan · `}</span>
           <button
             type="button"
             className="underline-offset-2 hover:text-text hover:underline"
@@ -147,11 +130,6 @@ export function ChatGptProviderRow({
             >
               Refresh models
             </DropdownMenuItem>
-            {status === 'reauth-required' ? null : (
-              <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={disconnect}>
-                Disconnect
-              </DropdownMenuItem>
-            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={MENU_ITEM_CLASS}

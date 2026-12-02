@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { CHATGPT_MANAGE_USAGE_URL, errorMessage, type ChatGptBrowser } from '@reflect/core'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -64,12 +64,14 @@ function ConnectChatGptSheet({
   const { opener } = useAppServices()
   const [phase, setPhase] = useState<Phase>({ kind: 'consent' })
   const [consented, setConsented] = useState(false)
-  const [isDefault, setIsDefault] = useState(false)
+  const signInRef = useRef<AbortController | null>(null)
 
-  useEffect(() => () => chatGptAuth.cancelSignIn(), [chatGptAuth])
+  useEffect(() => () => signInRef.current?.abort(), [])
 
   const signIn = async (): Promise<void> => {
     setPhase({ kind: 'signing-in' })
+    const controller = new AbortController()
+    signInRef.current = controller
     const browser: ChatGptBrowser = {
       redirect: 'reflect-chatgpt://signed-in',
       open: async (url) => {
@@ -86,7 +88,7 @@ function ConnectChatGptSheet({
         browser,
         configId: configId ?? undefined,
         forceConsent,
-        makeDefault: isDefault,
+        signal: controller.signal,
       })
     } catch (error) {
       setPhase({ kind: 'error', message: errorMessage(error) })
@@ -145,18 +147,6 @@ function ConnectChatGptSheet({
           />
           <span className="text-sm text-text">I understand this data will be sent to OpenAI</span>
         </label>
-        {configId === null ? (
-          <label className="flex items-center gap-2 py-1">
-            <input
-              type="checkbox"
-              className="accent-accent"
-              checked={isDefault}
-              disabled={phase.kind === 'signing-in'}
-              onChange={(event) => setIsDefault(event.target.checked)}
-            />
-            <span className="text-sm text-text">Use as the default provider</span>
-          </label>
-        ) : null}
         {phase.kind === 'error' ? <InlineAlert tone="error">{phase.message}</InlineAlert> : null}
         {phase.kind === 'signing-in' ? (
           <SigningIn />

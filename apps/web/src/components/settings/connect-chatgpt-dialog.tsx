@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog.tsx'
-import { Input } from '@/components/ui/input.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
@@ -25,48 +24,37 @@ interface ConnectChatGptDialogProps {
   onClose: () => void
 }
 
-type Phase =
-  | { kind: 'waiting' }
-  | { kind: 'error'; message: string }
-  | { kind: 'connected'; configId: string; offerDefault: boolean; showNotice: boolean }
+type Phase = { kind: 'waiting' } | { kind: 'error'; message: string } | { kind: 'connected' }
 
 /**
  * The "Use your ChatGPT plan" dialog: opens the ChatGPT sign-in in the
- * system browser and waits for it to come back. A new connection ends on a
- * page that shows the one-time plan notice and offers to make ChatGPT the
- * default provider.
+ * system browser and waits for it to come back. The first connection on a
+ * device ends on the one-time plan notice.
  */
 export function ConnectChatGptDialog({
   configId,
   forceConsent,
   onClose,
 }: ConnectChatGptDialogProps): ReactElement {
-  const { chatGptAuth, settings, aiProviderConfig } = useCoreServices()
+  const { chatGptAuth, settings } = useCoreServices()
   const { opener } = useAppServices()
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
   const [attempt, setAttempt] = useState(0)
-  const [pasted, setPasted] = useState('')
-  const [pasteError, setPasteError] = useState<string | null>(null)
-  const [makeDefault, setMakeDefault] = useState(true)
   const authorizeUrlRef = useRef<string | null>(null)
 
-  const settle = useEffectEvent((outcome: { configId: string } | { error: unknown }): void => {
-    if ('error' in outcome) {
-      setPhase({ kind: 'error', message: errorMessage(outcome.error) })
-      return
-    }
-    const showNotice = !settings.get().chatgptPlanNoticeShown
-    const offerDefault =
-      configId === undefined &&
-      aiProviderConfig.get().providers.some((entry) => entry.id !== outcome.configId)
-    if (!showNotice && !offerDefault) {
+  const settle = useEffectEvent((error: unknown): void => {
+    if (error !== null) {
+      setPhase({ kind: 'error', message: errorMessage(error) })
+    } else if (settings.get().chatgptPlanNoticeShown) {
       onClose()
-      return
+    } else {
+      settings.update({ chatgptPlanNoticeShown: true })
+      setPhase({ kind: 'connected' })
     }
-    setPhase({ kind: 'connected', configId: outcome.configId, offerDefault, showNotice })
   })
 
   useEffect(() => {
+    const controller = new AbortController()
     const browser: ChatGptBrowser = {
       redirect: null,
       open: async (url) => {
@@ -75,44 +63,14 @@ export function ConnectChatGptDialog({
         return true
       },
     }
-    let active = true
-    void (async () => {
-      try {
-        const result = await chatGptAuth.signIn({
-          browser,
-          configId,
-          forceConsent,
-          makeDefault: false,
-        })
-        if (active) settle({ configId: result.configId })
-      } catch (error) {
-        if (active) settle({ error })
-      }
-    })()
-    return () => {
-      active = false
-      chatGptAuth.cancelSignIn()
+    const finish = (error: unknown): void => {
+      if (!controller.signal.aborted) settle(error)
     }
+    chatGptAuth
+      .signIn({ browser, configId, forceConsent, signal: controller.signal })
+      .then(() => finish(null), finish)
+    return () => controller.abort()
   }, [attempt, chatGptAuth, configId, forceConsent, opener])
-
-  const submitPasted = async (): Promise<void> => {
-    try {
-      await chatGptAuth.submitCallbackUrl(pasted)
-      setPasteError(null)
-    } catch (error) {
-      setPasteError(errorMessage(error))
-    }
-  }
-
-  const finish = (connected: Extract<Phase, { kind: 'connected' }>): void => {
-    if (connected.showNotice) {
-      settings.update({ chatgptPlanNoticeShown: true })
-    }
-    if (connected.offerDefault && makeDefault) {
-      aiProviderConfig.makeDefault(connected.configId)
-    }
-    onClose()
-  }
 
   return (
     <Dialog
@@ -140,19 +98,8 @@ export function ConnectChatGptDialog({
             >
               Manage usage
             </Button>
-            {phase.offerDefault ? (
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="accent-accent"
-                  checked={makeDefault}
-                  onChange={(event) => setMakeDefault(event.target.checked)}
-                />
-                <span className="text-sm text-text">Use ChatGPT as the default provider</span>
-              </label>
-            ) : null}
             <div className="flex justify-end">
-              <Button type="button" size="sm" onClick={() => finish(phase)}>
+              <Button type="button" size="sm" onClick={onClose}>
                 Got it
               </Button>
             </div>
@@ -174,43 +121,19 @@ export function ConnectChatGptDialog({
                 </p>
                 <details className="text-xs text-text-muted">
                   <summary className="cursor-pointer select-none">Browser didn’t open?</summary>
-                  <div className="mt-2 flex flex-col gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="self-start"
-                      onClick={() => {
-                        if (authorizeUrlRef.current !== null) {
-                          opener.openUrlSync(authorizeUrlRef.current)
-                        }
-                      }}
-                    >
-                      Open again
-                    </Button>
-                    <span>Or paste the URL your browser shows after signing in:</span>
-                    <div className="flex gap-2">
-                      <Input
-                        aria-label="URL from your browser"
-                        value={pasted}
-                        onChange={(event) => setPasted(event.target.value)}
-                        placeholder="http://127.0.0.1:…/auth/callback?…"
-                        spellCheck={false}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={pasted.trim() === ''}
-                        onClick={() => void submitPasted()}
-                      >
-                        Go
-                      </Button>
-                    </div>
-                    {pasteError !== null ? (
-                      <InlineAlert tone="error">{pasteError}</InlineAlert>
-                    ) : null}
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="mt-2"
+                    onClick={() => {
+                      if (authorizeUrlRef.current !== null) {
+                        opener.openUrlSync(authorizeUrlRef.current)
+                      }
+                    }}
+                  >
+                    Open again
+                  </Button>
                 </details>
               </>
             ) : (

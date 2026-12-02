@@ -1,9 +1,8 @@
-import { returnNull } from '@ocavue/utils'
+import { noop, returnNull } from '@ocavue/utils'
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../../errors.ts'
 import {
   createTestActivityPort,
-  createTestClockService,
   createTestIdService,
   createTestIpcBridgeService,
   createTestLoggerService,
@@ -12,6 +11,7 @@ import {
 import { createChatGptAuthService, type ChatGptBrowser } from './chatgpt-auth-service.ts'
 
 const MODELS = [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }]
+const signal = new AbortController().signal
 
 function createHarness(options?: { planEnabled?: boolean }) {
   const ipc = createTestIpcBridgeService()
@@ -35,7 +35,6 @@ function createHarness(options?: { planEnabled?: boolean }) {
   const service = createChatGptAuthService({
     ipc,
     settings,
-    clock: createTestClockService(),
     id: createTestIdService(),
     activity: createTestActivityPort(),
     logger: createTestLoggerService(),
@@ -44,12 +43,12 @@ function createHarness(options?: { planEnabled?: boolean }) {
 }
 
 describe('ChatGptAuthService', () => {
-  it('adds a default entry with its models after a sign-in', async () => {
+  it('adds the first entry as the default, with its models, after a sign-in', async () => {
     const { settings, service, browser } = createHarness()
 
-    const { configId, status } = await service.signIn({ browser, makeDefault: true })
+    await service.signIn({ browser, signal })
 
-    expect(status).toBe('connected')
+    const configId = settings.get().aiProviders[0]!.id
     expect(settings.get().aiProviders).toEqual([
       {
         id: configId,
@@ -65,21 +64,30 @@ describe('ChatGptAuthService', () => {
   })
 
   it('marks an entry without plan use as plan-disabled', async () => {
-    const { service, browser } = createHarness({ planEnabled: false })
+    const { settings, service, browser } = createHarness({ planEnabled: false })
 
-    const { configId, status } = await service.signIn({ browser, makeDefault: false })
+    await service.signIn({ browser, signal })
 
-    expect(status).toBe('plan-disabled')
-    expect(service.get()).toEqual({ [configId]: 'plan-disabled' })
+    expect(service.get()).toEqual({ [settings.get().aiProviders[0]!.id]: 'plan-disabled' })
   })
 
   it('cancels the sign-in when the browser closes unfinished', async () => {
     const { ipc, service } = createHarness()
     const browser: ChatGptBrowser = { redirect: null, open: () => Promise.resolve(false) }
 
-    await expect(service.signIn({ browser, makeDefault: false })).rejects.toThrow(
-      'Sign-in was cancelled.',
-    )
+    await expect(service.signIn({ browser, signal })).rejects.toThrow('Sign-in was cancelled.')
+    expect(ipc.calls().map((call) => call.command)).toContain('chatgpt_sign_in_cancel')
+  })
+
+  it('cancels a sign-in aborted before it started', async () => {
+    const { ipc, service } = createHarness()
+    const browser: ChatGptBrowser = { redirect: null, open: () => new Promise(noop) }
+    const controller = new AbortController()
+
+    const signIn = service.signIn({ browser, signal: controller.signal })
+    controller.abort()
+
+    await expect(signIn).rejects.toThrow('Sign-in was cancelled.')
     expect(ipc.calls().map((call) => call.command)).toContain('chatgpt_sign_in_cancel')
   })
 
@@ -100,9 +108,9 @@ describe('ChatGptAuthService', () => {
 
   it('removes the entry and its status', async () => {
     const { settings, service, browser } = createHarness()
-    const { configId } = await service.signIn({ browser, makeDefault: true })
+    await service.signIn({ browser, signal })
 
-    await service.remove(configId)
+    await service.remove(settings.get().aiProviders[0]!.id)
 
     expect(settings.get().aiProviders).toEqual([])
     expect(service.get()).toEqual({})

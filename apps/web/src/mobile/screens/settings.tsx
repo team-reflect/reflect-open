@@ -171,9 +171,7 @@ const THEME_OPTIONS: readonly SettingsMenuOption<ThemePreference>[] = [
 function aiProviderValue(provider: AiProviderConfig, defaultProviderId: string | null): string {
   const credential =
     provider.provider === 'chatgpt'
-      ? provider.accountLabel === ''
-        ? 'ChatGPT plan'
-        : provider.accountLabel
+      ? provider.accountLabel
       : aiProviderRequiresApiKey(provider.provider) || provider.keyHint !== ''
         ? `·····${provider.keyHint}`
         : 'No API key'

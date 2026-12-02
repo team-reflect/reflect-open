@@ -5,12 +5,13 @@ import {
   aiProviderRequiresApiKey,
   CHATGPT_MANAGE_USAGE_URL,
   errorMessage,
+  providerModels,
   type AiProviderConfig,
 } from '@reflect/core'
 import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from '@/mobile/settings-list.tsx'
-import { chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
+import { chatGptReconnectAction, chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
@@ -48,14 +49,10 @@ export function AiProviderActionsDrawer({
   const { logger, chatGptAuth } = useCoreServices()
   const { opener } = useAppServices()
   const { run, pending: removing } = useAsyncAction()
-  const { run: runDisconnect, pending: disconnecting } = useAsyncAction()
   const chatGptStatuses = useStore(chatGptAuth)
   const chatGptStatus = provider?.provider === 'chatgpt' ? chatGptStatuses[provider.id] : undefined
   const providerInfo = provider === null ? null : aiProvider(provider.provider)
-  const catalog =
-    provider?.provider === 'chatgpt' && provider.models.length > 0
-      ? provider.models
-      : (providerInfo?.models ?? [])
+  const catalog = provider === null ? [] : providerModels(provider)
   const models =
     provider === null || providerInfo === null
       ? []
@@ -72,9 +69,7 @@ export function AiProviderActionsDrawer({
     provider === null || providerInfo === null
       ? ''
       : provider.provider === 'chatgpt'
-        ? provider.accountLabel === ''
-          ? 'ChatGPT'
-          : `ChatGPT · ${provider.accountLabel}`
+        ? `ChatGPT · ${provider.accountLabel}`
         : aiProviderRequiresApiKey(provider.provider) || provider.keyHint !== ''
           ? `${providerInfo.label} ·····${provider.keyHint}`
           : `${providerInfo.label} · No API key`
@@ -92,17 +87,8 @@ export function AiProviderActionsDrawer({
     })
   }
 
-  const disconnect = async (id: string): Promise<void> => {
-    await runDisconnect(async () => {
-      try {
-        await chatGptAuth.disconnect(id)
-      } catch (cause) {
-        logger.error('ChatGPT disconnect failed:', errorMessage(cause))
-      }
-    })
-  }
-
   const chatGptMessage = chatGptStatusMessage(chatGptStatus)
+  const reconnect = chatGptReconnectAction(chatGptStatus)
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -138,25 +124,16 @@ export function AiProviderActionsDrawer({
                 />
                 {provider.provider === 'chatgpt' ? (
                   <>
-                    {chatGptStatus === 'reauth-required' || chatGptStatus === 'plan-disabled' ? (
+                    {reconnect !== null ? (
                       <SettingsActionRow
-                        label={
-                          chatGptStatus === 'reauth-required' ? 'Reconnect' : 'Turn on plan use'
-                        }
-                        onPress={() => onReconnect(provider.id, chatGptStatus === 'plan-disabled')}
+                        label={reconnect.label}
+                        onPress={() => onReconnect(provider.id, reconnect.forceConsent)}
                       />
                     ) : null}
                     <SettingsActionRow
                       label="Manage usage"
                       onPress={() => opener.openUrlSync(CHATGPT_MANAGE_USAGE_URL)}
                     />
-                    {chatGptStatus === 'reauth-required' ? null : (
-                      <SettingsActionRow
-                        label="Disconnect"
-                        pending={disconnecting}
-                        onPress={() => void disconnect(provider.id)}
-                      />
-                    )}
                   </>
                 ) : null}
                 <SettingsActionRow

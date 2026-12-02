@@ -18,3 +18,19 @@ export function chatGptStatusMessage(status: ChatGptEntryStatus | undefined): st
       return 'You’ve reached your ChatGPT usage limit for Reflect.'
   }
 }
+
+/**
+ * The sign-in a ChatGPT entry offers for its state; null when none helps.
+ */
+export function chatGptReconnectAction(
+  status: ChatGptEntryStatus | undefined,
+): { label: string; forceConsent: boolean } | null {
+  switch (status) {
+    case 'reauth-required':
+      return { label: 'Reconnect', forceConsent: false }
+    case 'plan-disabled':
+      return { label: 'Turn on plan use', forceConsent: true }
+    default:
+      return null
+  }
+}

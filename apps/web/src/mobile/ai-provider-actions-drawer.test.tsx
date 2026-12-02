@@ -116,6 +116,5 @@ describe('AiProviderActionsDrawer', () => {
     await page.getByRole('button', { name: 'GPT-6 Luna' }).click()
     expect(onSetDefaultModel).toHaveBeenCalledWith('c1', 'gpt-6-luna')
     await expect.element(page.getByRole('button', { name: 'Manage usage' })).toBeInTheDocument()
-    await expect.element(page.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument()
   })
 })

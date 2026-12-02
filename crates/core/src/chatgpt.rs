@@ -57,11 +57,6 @@ impl Core {
         self.chatgpt.finish_sign_in(attempt_id).await
     }
 
-    /// Command: hands the sign-in a callback URL pasted from the browser.
-    pub fn chatgpt_sign_in_submit(&self, attempt_id: String, url: String) -> AppResult<()> {
-        self.chatgpt.submit_sign_in(attempt_id, url)
-    }
-
     /// Command: ends a sign-in.
     pub fn chatgpt_sign_in_cancel(&self, attempt_id: String) {
         self.chatgpt.cancel_sign_in(attempt_id);
@@ -81,12 +76,7 @@ impl Core {
         self.chatgpt.models(config_id).await
     }
 
-    /// Command: revokes and clears the tokens; returns whether the server confirmed.
-    pub async fn chatgpt_disconnect(&self, config_id: String) -> AppResult<bool> {
-        self.chatgpt.disconnect(config_id).await
-    }
-
-    /// Command: disconnects and deletes the keychain record.
+    /// Command: revokes the tokens and deletes the keychain record.
     pub async fn chatgpt_remove(&self, config_id: String) -> AppResult<()> {
         self.chatgpt.remove(config_id).await
     }

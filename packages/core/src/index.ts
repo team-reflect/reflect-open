@@ -205,7 +205,6 @@ export {
   type ChatGptBrowser,
   type ChatGptEntryStatus,
   type ChatGptSignInOptions,
-  type ChatGptSignInResult,
   type ChatGptStatus,
 } from './ai/chatgpt/chatgpt-auth-service.ts'
 export {
@@ -370,6 +369,7 @@ export {
   API_KEY_AI_PROVIDERS,
   aiProvider,
   aiModelLabel,
+  providerModels,
   aiProviderRequiresApiKey,
   type AiProviderInfo,
   type AiModelOption,

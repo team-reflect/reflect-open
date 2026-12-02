@@ -1,7 +1,12 @@
 import type { AnthropicProvider } from '@reflect/modules/ai-sdk/anthropic'
 import type { GoogleProvider } from '@reflect/modules/ai-sdk/google'
 import type { OpenAIProvider } from '@reflect/modules/ai-sdk/openai'
-import type { AiProviderId, ApiKeyAiProviderId } from '../settings/schema.ts'
+import type {
+  AiProviderConfig,
+  AiProviderId,
+  ApiKeyAiProviderId,
+  ChatGptModel,
+} from '../settings/schema.ts'
 
 import { DEFAULT_OPENAI_COMPATIBLE_MODEL } from './openai-compatible.ts'
 
@@ -177,6 +182,16 @@ export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
  * Display name for a model, falling back to the raw id for models outside the
  * curated list (a settings document may carry ids added by a newer version).
  */
+/**
+ * The models an entry offers: a ChatGPT entry's fetched list, else the
+ * provider's curated catalog.
+ */
+export function providerModels(entry: AiProviderConfig): readonly ChatGptModel[] {
+  return entry.provider === 'chatgpt' && entry.models.length > 0
+    ? entry.models
+    : aiProvider(entry.provider).models
+}
+
 export function aiModelLabel(provider: AiProviderId, modelId: string): string {
   const match = aiProvider(provider).models.find((model) => model.id === modelId)
   return match?.label ?? modelId
