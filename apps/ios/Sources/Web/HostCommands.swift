@@ -71,6 +71,9 @@ enum HostCommands {
       directory.flatMap {
         try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)
       }?.filter { $0.pathExtension == "log" } ?? []
+    guard !files.isEmpty else {
+      return .error(.notFound(.init(message: "No log files to share.")))
+    }
     let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
     // An iPad shows the sheet as a popover, which needs an anchor.
     sheet.popoverPresentationController?.sourceView = top.view
