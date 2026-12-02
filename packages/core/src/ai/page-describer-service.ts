@@ -1,8 +1,8 @@
-import { noop } from '@ocavue/utils'
 import type { UserContent } from '@reflect/modules/ai'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
 import { clipAtWordBoundary } from './text.ts'
@@ -180,6 +180,7 @@ export function normalizedPageTitle(candidate: string): string | null {
 
 export interface PageDescriberServiceDeps {
   readonly languageModel: LanguageModelService
+  readonly logger: LoggerService
 }
 
 /**
@@ -221,8 +222,9 @@ class PageDescriberServiceImpl implements PageDescriberService {
         // The enrichment pass is the retry layer (next trigger re-runs pending
         // captures); the SDK's own backoff would only delay that.
         maxRetries: 0,
-        // Without a handler the SDK prints every stream error to the console.
-        onError: noop,
+        onError: ({ error }) => {
+          this.#deps.logger.error('page describer stream failed:', error)
+        },
       })
       for await (const part of result.stream) {
         if (part.type === 'error') throw part.error

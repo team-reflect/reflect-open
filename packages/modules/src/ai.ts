@@ -1,6 +1,5 @@
 export {
   APICallError,
-  generateText,
   isStepCount,
   NoObjectGeneratedError,
   NoOutputGeneratedError,

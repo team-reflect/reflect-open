@@ -1,6 +1,11 @@
 import type { MaybePromise } from '@reflect/utils'
 import type { LanguageModel } from '@reflect/modules/ai'
-import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type {
+  LanguageModelV3FinishReason,
+  LanguageModelV3StreamPart,
+  LanguageModelV3StreamResult,
+} from '@ai-sdk/provider'
 import type {
   AiKeyValidationService,
   ApiKeyValidation,
@@ -19,6 +24,43 @@ import {
   type TranscriptionService,
 } from '../ai/transcription-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
+
+/**
+ * A `doStream` result that emits `parts`, then finishes with `finishReason`.
+ */
+export function createTestStream(
+  parts: LanguageModelV3StreamPart[],
+  finishReason: LanguageModelV3FinishReason['unified'],
+): LanguageModelV3StreamResult {
+  return {
+    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
+      { type: 'stream-start', warnings: [] },
+      ...parts,
+      {
+        type: 'finish',
+        finishReason: { unified: finishReason, raw: undefined },
+        usage: {
+          inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+          outputTokens: { total: 1, text: 1, reasoning: undefined },
+        },
+      },
+    ]),
+  }
+}
+
+/**
+ * A `doStream` result that answers `text`.
+ */
+export function createTestTextStream(text: string): LanguageModelV3StreamResult {
+  return createTestStream(
+    [
+      { type: 'text-start', id: 'text-1' },
+      { type: 'text-delta', id: 'text-1', delta: text },
+      { type: 'text-end', id: 'text-1' },
+    ],
+    'stop',
+  )
+}
 
 /**
  * A model, or a function that answers each `create` call.

@@ -1,6 +1,6 @@
-import { noop } from '@ocavue/utils'
 import type { UserContent } from '@reflect/modules/ai'
 import { AppError } from '../errors.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
 
@@ -118,6 +118,7 @@ function describePrompt(kind: AssetKind, filename: string): string {
 
 export interface AssetDescriberServiceDeps {
   readonly languageModel: LanguageModelService
+  readonly logger: LoggerService
 }
 
 /**
@@ -167,8 +168,9 @@ class AssetDescriberServiceImpl implements AssetDescriberService {
         messages: [{ role: 'user', content }],
         abortSignal: AbortSignal.timeout(DESCRIBE_TIMEOUT_MS),
         maxRetries: 0,
-        // Without a handler the SDK prints every stream error to the console.
-        onError: noop,
+        onError: ({ error }) => {
+          this.#deps.logger.error('asset describer stream failed:', error)
+        },
       })
       for await (const part of result.stream) {
         if (part.type === 'error') throw part.error

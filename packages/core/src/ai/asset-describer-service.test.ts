@@ -1,12 +1,14 @@
 import { APICallError } from '@reflect/modules/ai'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
-import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type {
-  LanguageModelV3CallOptions,
-  LanguageModelV3StreamPart,
-  LanguageModelV3StreamResult,
-  LanguageModelV3Usage,
-} from '@ai-sdk/provider'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestStream,
+  createTestTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
+import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
@@ -17,35 +19,14 @@ import {
 } from './asset-describer-service.ts'
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let assetDescriber: AssetDescriberService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  assetDescriber = createAssetDescriberService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  assetDescriber = createAssetDescriberService({ languageModel: languageModelService, logger })
 })
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
-
-function stream(parts: LanguageModelV3StreamPart[]): LanguageModelV3StreamResult {
-  return {
-    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
-      { type: 'stream-start', warnings: [] },
-      ...parts,
-    ]),
-  }
-}
-
-function textStream(text: string): LanguageModelV3StreamResult {
-  return stream([
-    { type: 'text-start', id: 'text-1' },
-    { type: 'text-delta', id: 'text-1', delta: text },
-    { type: 'text-end', id: 'text-1' },
-    { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: USAGE },
-  ])
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-anthropic',
@@ -60,7 +41,7 @@ function modelAnswering(text: string): LanguageModelV3CallOptions[] {
     new MockLanguageModelV3({
       doStream: (options) => {
         calls.push(options)
-        return Promise.resolve(textStream(text))
+        return Promise.resolve(createTestTextStream(text))
       },
     }),
   )
@@ -195,14 +176,12 @@ describe('AssetDescriberService', () => {
       new MockLanguageModelV3({
         doStream: () => {
           return Promise.resolve(
-            stream([
-              { type: 'error', error: apiError(429) },
-              { type: 'finish', finishReason: { unified: 'error', raw: undefined }, usage: USAGE },
-            ]),
+            createTestStream([{ type: 'error', error: apiError(429) }], 'error'),
           )
         },
       }),
     )
     await expect(request()).rejects.toMatchObject({ kind: 'network' })
+    expect(logger.getErrors()).toMatchObject([{ cause: { statusCode: 429 } }])
   })
 })

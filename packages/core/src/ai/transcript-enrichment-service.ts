@@ -1,6 +1,6 @@
-import { noop } from '@ocavue/utils'
 import { z } from 'zod'
 import type { AiProvidersState } from './provider-config.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
 import type { LanguageModelService } from './language-model-service.ts'
@@ -196,6 +196,7 @@ export interface EnrichedSessionTranscript {
 
 export interface TranscriptEnrichmentServiceDeps {
   readonly languageModel: LanguageModelService
+  readonly logger: LoggerService
 }
 
 /**
@@ -256,7 +257,9 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
         prompt: `Transcript JSON string:\n${JSON.stringify(transcript)}`,
         abortSignal: AbortSignal.timeout(FORMAT_TIMEOUT_MS),
         maxRetries: 0,
-        onError: noop,
+        onError: ({ error }) => {
+          this.#deps.logger.error('transcript format stream failed:', error)
+        },
       })
       const output = await result.output
       const body = output.body.trim()
@@ -264,7 +267,8 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
         title: normalizedAudioMemoTitle(output.title),
         body: body !== '' && retainsTranscriptContent(transcript, body) ? body : null,
       }
-    } catch {
+    } catch (cause) {
+      this.#deps.logger.warn('transcript format failed:', cause)
       return null
     }
   }
@@ -284,10 +288,13 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
         prompt: titlePrompt(transcript),
         abortSignal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
         maxRetries: 0,
-        onError: noop,
+        onError: ({ error }) => {
+          this.#deps.logger.error('transcript title stream failed:', error)
+        },
       })
       return normalizedAudioMemoTitle((await result.output).title)
-    } catch {
+    } catch (cause) {
+      this.#deps.logger.warn('transcript title failed:', cause)
       return null
     }
   }

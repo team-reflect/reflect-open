@@ -18,6 +18,7 @@ import {
   createTestLanguageModelService,
   createTestClockService,
   createTestFileChangeService,
+  createTestLoggerService,
   createTestActivityPort,
   createTestNoteDocumentService,
   createTestNoteFileService,
@@ -141,6 +142,7 @@ export async function createAudioMemoTestKit(
   })
   const transcriptEnrichment = createTranscriptEnrichmentService({
     languageModel: createTestLanguageModelService(),
+    logger: createTestLoggerService(),
   })
   vi.spyOn(transcriptEnrichment, 'enrich').mockImplementation(enrichMock)
   const ensureBacklinkTargetMock = vi

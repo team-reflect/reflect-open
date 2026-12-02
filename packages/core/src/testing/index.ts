@@ -148,19 +148,21 @@ export {
 export {
   createTestAiKeyValidationService,
   createTestAssetDescriberService,
-  createTestPageDescriberService,
-  createTestTranscriptionService,
   createTestLanguageModelService,
+  createTestPageDescriberService,
+  createTestStream,
+  createTestTextStream,
+  createTestTranscriptionService,
   type TestAiKeyValidationService,
   type TestAssetDescriberService,
   type TestAssetDescriberSource,
+  type TestLanguageModelCall,
+  type TestLanguageModelService,
+  type TestLanguageModelSource,
   type TestPageDescriberService,
   type TestPageDescriberSource,
   type TestTranscriptionService,
   type TestTranscriptionSource,
-  type TestLanguageModelCall,
-  type TestLanguageModelService,
-  type TestLanguageModelSource,
 } from './ai.ts'
 export { createTestSecretStoreService, type TestSecretStoreService } from './secrets.ts'
 export {

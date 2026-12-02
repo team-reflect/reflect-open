@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
-import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type {
-  LanguageModelV3CallOptions,
-  LanguageModelV3StreamPart,
-  LanguageModelV3StreamResult,
-  LanguageModelV3Usage,
-} from '@ai-sdk/provider'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
+import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   audioMemoEnrichmentConfig,
@@ -16,23 +17,6 @@ import {
   TITLE_INPUT_MAX_CHARS,
   type TranscriptEnrichmentService,
 } from './transcript-enrichment-service.ts'
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
-
-function textStream(text: string): LanguageModelV3StreamResult {
-  return {
-    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
-      { type: 'stream-start', warnings: [] },
-      { type: 'text-start', id: 'text-1' },
-      { type: 'text-delta', id: 'text-1', delta: text },
-      { type: 'text-end', id: 'text-1' },
-      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: USAGE },
-    ]),
-  }
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
@@ -63,18 +47,20 @@ const OPENROUTER_CONFIG: AiProviderConfig = {
 }
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let enrichment: TranscriptEnrichmentService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService, logger })
 })
 
 function modelAnswering(text: string): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
       doStream: () => {
-        return Promise.resolve(textStream(JSON.stringify({ title: text })))
+        return Promise.resolve(createTestTextStream(JSON.stringify({ title: text })))
       },
     }),
   )
@@ -162,12 +148,15 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
   })
 
-  it('falls back to the timestamp when the provider call fails', async () => {
-    modelThrowing(new Error('model unavailable'))
+  it('falls back to the timestamp when the provider call fails, and logs the failure', async () => {
+    const error = new Error('model unavailable')
+    modelThrowing(error)
 
     await expect(request('review launch checklist and beta feedback')).resolves.toBe(
       'Audio memo 2026-06-11 15:30:22',
     )
+    expect(logger.getErrors().map((entry) => entry.cause)).toEqual([error])
+    expect(logger.getWarnings()).toHaveLength(1)
   })
 
   it('uses the timestamp fallback for empty transcripts', async () => {
@@ -191,7 +180,7 @@ describe('TranscriptEnrichmentService.enrich', () => {
       new MockLanguageModelV3({
         doStream: (options) => {
           calls.push(options)
-          return Promise.resolve(textStream(JSON.stringify(output)))
+          return Promise.resolve(createTestTextStream(JSON.stringify(output)))
         },
       }),
     )
