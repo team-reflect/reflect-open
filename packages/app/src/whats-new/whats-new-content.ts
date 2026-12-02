@@ -76,14 +76,8 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'share-logs',
       title: 'Share logs',
-      body: 'Tap Share logs in Settings → Feedback to send Reflect’s logs to support when you report a problem.',
-      platforms: ['ios'],
-    },
-    {
-      id: 'show-logs-desktop',
-      title: 'Find your logs',
-      body: 'Settings → About now opens the folder with Reflect’s logs, so you can send them to support when you report a problem.',
-      platforms: ['darwin', 'windows', 'linux'],
+      body: 'You can now share Reflect’s logs from Settings.',
+      platforms: ALL_PLATFORMS,
     },
     {
       id: 'linked-day-backlinks',
