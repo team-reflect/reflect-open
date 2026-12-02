@@ -80,6 +80,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ['ios'],
     },
     {
+      id: 'show-logs-desktop',
+      title: 'Find your logs',
+      body: 'Settings → About now opens the folder with Reflect’s logs, so you can send them to support when you report a problem.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
       id: 'linked-day-backlinks',
       title: 'Backlinks on empty days',
       body: 'Fixed a bug where tasks and notes linking to a future day did not appear on that day.',

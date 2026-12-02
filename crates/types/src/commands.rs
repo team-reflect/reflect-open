@@ -172,6 +172,7 @@ macro_rules! commands {
                 windows::close_note_windows() -> (),
                 windows::reveal_main_window() -> (),
                 devtools::toggle_devtools() -> (),
+                logging::reveal_logs() -> (),
                 calendar::calendar_authorization_status() -> CalendarAuthorizationStatus,
                 calendar::calendar_request_access() -> bool,
                 calendar::calendar_list_calendars() -> Vec<CalendarInfo>,

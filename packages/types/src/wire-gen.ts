@@ -1368,6 +1368,10 @@ export type Commands = {
     args: Record<string, never>
     result: null
   }
+  reveal_logs: {
+    args: Record<string, never>
+    result: null
+  }
   calendar_authorization_status: {
     args: Record<string, never>
     result: CalendarAuthorizationStatus

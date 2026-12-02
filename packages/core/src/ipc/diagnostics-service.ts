@@ -1,9 +1,11 @@
 import type { MaybePromise } from '@reflect/utils'
+import type { PlatformFacts } from '../ports/platform-facts.ts'
 import type { IpcBridgeService } from './ipc-service.ts'
 
 /**
- * The service over the `host.share_logs` command
- * (`apps/ios/Sources/Web/HostCommands.swift`).
+ * The service over the commands that hand the log files to the user:
+ * `host.share_logs` on iOS (`apps/ios/Sources/Web/HostCommands.swift`) and
+ * `reveal_logs` on desktop (`apps/tauri/src/logging.rs`).
  */
 
 /**
@@ -11,14 +13,15 @@ import type { IpcBridgeService } from './ipc-service.ts'
  */
 export interface DiagnosticsService {
   /**
-   * Open the system share sheet with the log files. Resolves once the sheet
-   * is presented.
+   * Hand the log files to the user: the share sheet on iOS, the log folder in
+   * the file manager on desktop.
    */
   shareLogs(): MaybePromise<void>
 }
 
 export interface DiagnosticsServiceDeps {
   readonly ipc: IpcBridgeService
+  readonly platform: PlatformFacts
 }
 
 class DiagnosticsServiceImpl implements DiagnosticsService {
@@ -29,7 +32,11 @@ class DiagnosticsServiceImpl implements DiagnosticsService {
   }
 
   async shareLogs(): Promise<void> {
-    await this.#deps.ipc.call('host.share_logs', {})
+    if (this.#deps.platform.isSwiftMobile) {
+      await this.#deps.ipc.call('host.share_logs', {})
+    } else {
+      await this.#deps.ipc.call('reveal_logs', {})
+    }
   }
 }
 

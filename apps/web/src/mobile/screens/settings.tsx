@@ -224,8 +224,7 @@ export function MobileSettings(): ReactElement {
   const isIos = platform === 'ios'
   const subscriptionControls = useSubscriptionControls()
   const { opener, review } = useAppServices()
-  const { githubAuth, platform: platformService, noteList, logger } = useCoreServices()
-  const { diagnostics } = useMobileServices()
+  const { githubAuth, platform: platformService, noteList, logger, diagnostics } = useCoreServices()
   const theme = useThemeSetting()
   const editorTextSize = useEditorTextSize()
   const selectedDateFormat = useDateFormat()

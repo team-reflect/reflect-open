@@ -503,6 +503,10 @@ export interface CoreServices {
    */
   readonly personNotes: PersonNoteService
   /**
+   * The app's diagnostic data for support.
+   */
+  readonly diagnostics: DiagnosticsService
+  /**
    * The services that only a mobile platform builds; `null` elsewhere.
    */
   readonly mobile: MobileServices | null
@@ -528,10 +532,6 @@ export interface MobileServices {
    * StoreKit's App Store sheets and prompts.
    */
   readonly appStore: AppStoreService
-  /**
-   * The app's diagnostic data for support.
-   */
-  readonly diagnostics: DiagnosticsService
   /**
    * Time since this device's first launch, which schedules the paywall.
    */
@@ -925,7 +925,6 @@ export function composeCoreServices(
       subscription,
       appStoreEnvironment,
       appStore,
-      diagnostics: create.diagnostics({ ipc }),
       installClock,
       paywall: create.paywall({
         subscription,
@@ -1408,6 +1407,7 @@ export function composeCoreServices(
     personNotes,
     suggestions,
     retrieval,
+    diagnostics: create.diagnostics({ ipc, platform }),
     mobile,
   }
   const internal: CoreInternalServices = {
