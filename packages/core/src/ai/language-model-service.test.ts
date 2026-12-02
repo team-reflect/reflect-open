@@ -179,6 +179,7 @@ describe('LanguageModelService', () => {
     expect(calls[0]!.url).toBe('https://api.openai.com/v1/responses')
     expect(calls[0]!.headers.get('Authorization')).toBe('Bearer sk-test')
     expect(calls[0]!.body).toContain('"model":"gpt-5.6-terra"')
+    expect(JSON.parse(calls[0]!.body!)).toMatchObject({ store: false })
   })
 
   it('routes Claude Sonnet 5 through Anthropic Messages with direct-browser access', async () => {
