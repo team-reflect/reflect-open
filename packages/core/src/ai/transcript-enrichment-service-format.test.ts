@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createTestLanguageModelService,
   createTestLoggerService,
-  createTestTextStream,
+  createTestModelTextStream,
   type TestLanguageModelService,
   type TestLoggerService,
 } from '../testing/index.ts'
@@ -47,7 +47,7 @@ function modelAnswering(
       if (answer === undefined || answer instanceof Error) {
         return Promise.reject(answer ?? new Error('title model unavailable'))
       }
-      return Promise.resolve(createTestTextStream(JSON.stringify(answer)))
+      return Promise.resolve(createTestModelTextStream(JSON.stringify(answer)))
     },
   })
   languageModelService.setModel(model)

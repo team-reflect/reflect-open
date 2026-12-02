@@ -169,7 +169,7 @@ class AssetDescriberServiceImpl implements AssetDescriberService {
         abortSignal: AbortSignal.timeout(DESCRIBE_TIMEOUT_MS),
         maxRetries: 0,
         onError: ({ error }) => {
-          this.#deps.logger.error('asset describer stream failed:', error)
+          this.#deps.logger.warn('asset describer stream failed:', error)
         },
       })
       for await (const part of result.stream) {

@@ -2,8 +2,8 @@ import { APICallError } from '@reflect/modules/ai'
 import {
   createTestLanguageModelService,
   createTestLoggerService,
-  createTestStream,
-  createTestTextStream,
+  createTestModelStream,
+  createTestModelTextStream,
   type TestLanguageModelService,
   type TestLoggerService,
 } from '../testing/index.ts'
@@ -41,7 +41,7 @@ function modelAnswering(text: string): LanguageModelV3CallOptions[] {
     new MockLanguageModelV3({
       doStream: (options) => {
         calls.push(options)
-        return Promise.resolve(createTestTextStream(text))
+        return Promise.resolve(createTestModelTextStream(text))
       },
     }),
   )
@@ -176,12 +176,12 @@ describe('AssetDescriberService', () => {
       new MockLanguageModelV3({
         doStream: () => {
           return Promise.resolve(
-            createTestStream([{ type: 'error', error: apiError(429) }], 'error'),
+            createTestModelStream([{ type: 'error', error: apiError(429) }], 'error'),
           )
         },
       }),
     )
     await expect(request()).rejects.toMatchObject({ kind: 'network' })
-    expect(logger.getErrors()).toMatchObject([{ cause: { statusCode: 429 } }])
+    expect(logger.getWarnings()).toMatchObject([{ cause: { statusCode: 429 } }])
   })
 })

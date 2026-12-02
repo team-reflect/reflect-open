@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createTestLanguageModelService,
   createTestLoggerService,
-  createTestTextStream,
+  createTestModelTextStream,
   type TestLanguageModelService,
   type TestLoggerService,
 } from '../testing/index.ts'
@@ -60,7 +60,7 @@ function modelAnswering(text: string): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
       doStream: () => {
-        return Promise.resolve(createTestTextStream(JSON.stringify({ title: text })))
+        return Promise.resolve(createTestModelTextStream(JSON.stringify({ title: text })))
       },
     }),
   )
@@ -148,6 +148,17 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
   })
 
+  it('falls back to the timestamp when the answer is not JSON, and logs why', async () => {
+    languageModelService.setModel(
+      new MockLanguageModelV3({
+        doStream: () => Promise.resolve(createTestModelTextStream('not json')),
+      }),
+    )
+
+    await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
+    expect(logger.getWarnings()).toMatchObject([{ cause: { name: 'AI_NoObjectGeneratedError' } }])
+  })
+
   it('falls back to the timestamp when the provider call fails, and logs the failure', async () => {
     const error = new Error('model unavailable')
     modelThrowing(error)
@@ -155,8 +166,7 @@ describe('TranscriptEnrichmentService.enrich naming', () => {
     await expect(request('review launch checklist and beta feedback')).resolves.toBe(
       'Audio memo 2026-06-11 15:30:22',
     )
-    expect(logger.getErrors().map((entry) => entry.cause)).toEqual([error])
-    expect(logger.getWarnings()).toHaveLength(1)
+    expect(logger.getWarnings().map((entry) => entry.cause)).toEqual([error])
   })
 
   it('uses the timestamp fallback for empty transcripts', async () => {
@@ -180,7 +190,7 @@ describe('TranscriptEnrichmentService.enrich', () => {
       new MockLanguageModelV3({
         doStream: (options) => {
           calls.push(options)
-          return Promise.resolve(createTestTextStream(JSON.stringify(output)))
+          return Promise.resolve(createTestModelTextStream(JSON.stringify(output)))
         },
       }),
     )

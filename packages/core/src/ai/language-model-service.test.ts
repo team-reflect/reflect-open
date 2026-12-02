@@ -1,4 +1,4 @@
-import { streamText } from '@reflect/modules/ai'
+import { streamText, type LanguageModel } from '@reflect/modules/ai'
 import { describe, expect, it } from 'vitest'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
@@ -157,7 +157,7 @@ function chatCompletionEvents(model: string) {
 /**
  * Streams one prompt through `model` and returns the answer text.
  */
-async function answerText(model: Awaited<ReturnType<typeof languageModel>>): Promise<string> {
+async function answerText(model: LanguageModel): Promise<string> {
   const result = streamText({ model, prompt: 'hello', maxRetries: 0 })
   for await (const part of result.stream) {
     if (part.type === 'error') throw part.error

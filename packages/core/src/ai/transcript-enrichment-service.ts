@@ -258,9 +258,12 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
         abortSignal: AbortSignal.timeout(FORMAT_TIMEOUT_MS),
         maxRetries: 0,
         onError: ({ error }) => {
-          this.#deps.logger.error('transcript format stream failed:', error)
+          this.#deps.logger.warn('transcript format stream failed:', error)
         },
       })
+      for await (const part of result.stream) {
+        if (part.type === 'error') return null
+      }
       const output = await result.output
       const body = output.body.trim()
       return {
@@ -289,9 +292,12 @@ class TranscriptEnrichmentServiceImpl implements TranscriptEnrichmentService {
         abortSignal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
         maxRetries: 0,
         onError: ({ error }) => {
-          this.#deps.logger.error('transcript title stream failed:', error)
+          this.#deps.logger.warn('transcript title stream failed:', error)
         },
       })
+      for await (const part of result.stream) {
+        if (part.type === 'error') return null
+      }
       return normalizedAudioMemoTitle((await result.output).title)
     } catch (cause) {
       this.#deps.logger.warn('transcript title failed:', cause)

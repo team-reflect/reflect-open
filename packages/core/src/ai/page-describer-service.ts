@@ -223,7 +223,7 @@ class PageDescriberServiceImpl implements PageDescriberService {
         // captures); the SDK's own backoff would only delay that.
         maxRetries: 0,
         onError: ({ error }) => {
-          this.#deps.logger.error('page describer stream failed:', error)
+          this.#deps.logger.warn('page describer stream failed:', error)
         },
       })
       for await (const part of result.stream) {

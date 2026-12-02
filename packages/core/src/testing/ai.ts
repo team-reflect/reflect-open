@@ -28,7 +28,7 @@ import type { AiProviderConfig } from '../settings/schema.ts'
 /**
  * A `doStream` result that emits `parts`, then finishes with `finishReason`.
  */
-export function createTestStream(
+export function createTestModelStream(
   parts: LanguageModelV3StreamPart[],
   finishReason: LanguageModelV3FinishReason['unified'],
 ): LanguageModelV3StreamResult {
@@ -51,8 +51,8 @@ export function createTestStream(
 /**
  * A `doStream` result that answers `text`.
  */
-export function createTestTextStream(text: string): LanguageModelV3StreamResult {
-  return createTestStream(
+export function createTestModelTextStream(text: string): LanguageModelV3StreamResult {
+  return createTestModelStream(
     [
       { type: 'text-start', id: 'text-1' },
       { type: 'text-delta', id: 'text-1', delta: text },
