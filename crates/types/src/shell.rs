@@ -159,10 +159,12 @@ pub struct WebAuthCallback {
 pub struct DialogConfirmArgs {
     pub title: String,
     pub message: String,
-    /// The label of the default button.
+    /// The label of the confirm button.
     pub confirm: String,
     /// The label of the cancel button.
     pub cancel: String,
+    /// The confirm button is red and is not the default.
+    pub destructive: bool,
 }
 
 /// `plugin:network|status` result, and the `plugin:network:changed` payload.

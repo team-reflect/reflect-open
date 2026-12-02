@@ -27,7 +27,7 @@ export interface SwipeAction {
    */
   label: string
   ariaLabel: string
-  destructive?: boolean | undefined
+  destructive: boolean
   onSelect: () => void
 }
 
@@ -233,7 +233,7 @@ export function SwipeRow({
     close()
   }
 
-  const stretchClassName = lastAction?.destructive === true ? 'bg-destructive' : 'bg-accent'
+  const stretchClassName = lastAction?.destructive ? 'bg-destructive' : 'bg-accent'
 
   return (
     <div
@@ -333,7 +333,7 @@ function SwipeActionButton({ action, armedLabel, onClick }: SwipeActionButtonPro
       <span
         className={cn(
           'relative flex h-9 items-center rounded-full px-3 text-sm font-medium text-text-on-brand',
-          action.destructive === true ? 'bg-destructive' : 'bg-accent',
+          action.destructive ? 'bg-destructive' : 'bg-accent',
         )}
       >
         <span className="swipe-action-label">{content}</span>

@@ -1,7 +1,5 @@
-import { act } from '@/test-utils/act.ts'
 import { userEvent } from 'vitest/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent } from '@/test-utils/fire-event.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { WritableStore, type MobileAudioMemoSessionState } from '@reflect/core'
 import { MobileAudioMemoContext } from '@/mobile/audio-memo-provider.tsx'
@@ -61,40 +59,25 @@ describe('RecordingDrawer', () => {
     await expect.element(view.getByText('1:05:03')).toBeVisible()
   })
 
-  it('requires a second tap before discarding a live recording', async () => {
+  it('discards a live recording once the alert is confirmed', async () => {
+    const view = await renderDrawer()
+    view.appServices.dialog.setConfirm(true)
+
+    await userEvent.click(view.getByRole('button', { name: 'Discard recording' }))
+
+    await vi.waitFor(() => expect(actions.cancelRecording).toHaveBeenCalledOnce())
+    expect(view.appServices.dialog.calls()).toMatchObject([
+      { kind: 'confirm', options: { destructive: true } },
+    ])
+  })
+
+  it('keeps recording when the discard alert is cancelled', async () => {
     const view = await renderDrawer()
 
     await userEvent.click(view.getByRole('button', { name: 'Discard recording' }))
 
+    await vi.waitFor(() => expect(view.appServices.dialog.calls()).toHaveLength(1))
     expect(actions.cancelRecording).not.toHaveBeenCalled()
-    await expect
-      .element(view.getByRole('button', { name: 'Confirm discard recording' }))
-      .toMatchTextContent('Tap again to discard')
-
-    await userEvent.click(view.getByRole('button', { name: 'Confirm discard recording' }))
-
-    expect(actions.cancelRecording).toHaveBeenCalledOnce()
-  })
-
-  it('lets the discard confirmation lapse back to a single safe tap', async () => {
-    vi.useFakeTimers()
-    const view = await renderDrawer()
-
-    await act(() => {
-      fireEvent.click(view.getByRole('button', { name: 'Discard recording' }))
-    })
-    await act(() => {
-      vi.advanceTimersByTime(3000)
-    })
-
-    await act(() => {
-      fireEvent.click(view.getByRole('button', { name: 'Discard recording' }))
-    })
-
-    expect(actions.cancelRecording).not.toHaveBeenCalled()
-    await expect
-      .element(view.getByRole('button', { name: 'Confirm discard recording' }))
-      .toBeVisible()
   })
 
   it('stops and saves from the primary control without confirmation', async () => {

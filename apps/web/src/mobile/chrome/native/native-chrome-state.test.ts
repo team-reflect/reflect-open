@@ -66,7 +66,7 @@ describe('buildShellChromeState', () => {
         pinned: [{ path: 'reflect-v2.md', title: 'Reflect V2' }],
         graphName: 'My Graph',
         graphColor: '#3b82f6',
-        graphMenu: [{ type: 'action', id: 'graphs', title: 'Switch Graph…' }],
+        graphMenu: [{ type: 'action', id: 'graphs', title: 'Switch Graph…', destructive: false }],
       },
       history: { back: true, forward: false },
     })
@@ -120,7 +120,7 @@ describe('buildShellChromeState', () => {
             title: 'Note actions',
             icon: 'ellipsis',
             menu: [
-              { type: 'action', id: 'pin', title: 'Pin', icon: 'pin' },
+              { type: 'action', id: 'pin', title: 'Pin', icon: 'pin', destructive: false },
               {
                 type: 'section',
                 items: [

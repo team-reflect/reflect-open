@@ -16,7 +16,8 @@
           "type": "action",
           "id": "pin",
           "title": "Pin",
-          "icon": "pin"
+          "icon": "pin",
+          "destructive": false
         },
         {
           "type": "section",

@@ -194,8 +194,7 @@ pub enum MenuItem {
         /// An SF Symbol name.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         icon: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        destructive: Option<bool>,
+        destructive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         disabled: Option<bool>,
         /// Shows a checkmark.
@@ -212,7 +211,7 @@ pub enum MenuItem {
 }
 
 /// A confirmation the shell shows before it sends the item's intent: an
-/// action sheet (a popover on iPad) with one destructive button and Cancel.
+/// alert with one destructive button and Cancel.
 #[derive(Serialize, Deserialize, specta::Type)]
 pub struct MenuConfirm {
     pub title: String,

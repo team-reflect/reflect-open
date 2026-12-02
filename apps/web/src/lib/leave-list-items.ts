@@ -1,3 +1,4 @@
+import type { MaybePromise } from '@reflect/utils'
 import './leave-list-items.css'
 
 interface LeaveListItemsOptions {
@@ -14,10 +15,9 @@ interface LeaveListItemsOptions {
    */
   height: number
   /**
-   * Removes the items from the list, in an update that renders before the
-   * next paint, as a store update does.
+   * Removes the items from the list.
    */
-  remove: () => void
+  remove: () => MaybePromise<void>
 }
 
 /**
@@ -35,7 +35,7 @@ export async function leaveListItems({
   const first = items[0]
   const list = first?.parentElement
   if (!first || !list || list.hasAttribute('data-leave-list')) {
-    remove()
+    await remove()
     return
   }
   // A shorter list pulls back a scroll offset near its end, so the items
@@ -73,9 +73,12 @@ export async function leaveListItems({
     .getAnimations({ subtree: true })
     .filter((animation) => animation instanceof CSSTransition)
   await Promise.allSettled(transitions.map((transition) => transition.finished))
-  remove()
-  for (const item of items) {
-    item.toggleAttribute('data-leaving', false)
+  try {
+    await remove()
+  } finally {
+    for (const item of items) {
+      item.toggleAttribute('data-leaving', false)
+    }
+    list.removeAttribute('data-leave-list')
   }
-  list.removeAttribute('data-leave-list')
 }

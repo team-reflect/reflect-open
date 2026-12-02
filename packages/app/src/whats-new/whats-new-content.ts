@@ -32,6 +32,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ALL_PLATFORMS,
     },
     {
+      id: 'mobile-swipe-to-delete',
+      title: 'Swipe to delete',
+      body: 'Swipe a task or a note fully left to delete it.',
+      platforms: ['ios'],
+    },
+    {
       id: 'semantic-search-mobile',
       title: 'Semantic search',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',

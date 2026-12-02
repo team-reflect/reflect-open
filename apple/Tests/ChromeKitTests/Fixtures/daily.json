@@ -39,7 +39,8 @@
       {
         "type": "action",
         "id": "graphs",
-        "title": "Switch Graph…"
+        "title": "Switch Graph…",
+        "destructive": false
       }
     ]
   },

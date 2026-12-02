@@ -88,6 +88,7 @@ export function MobileTaskRow({
           {
             icon: NOTE_ICON,
             label: 'Note',
+            destructive: false,
             ariaLabel: `Open note: ${label}`,
             onSelect: () => {
               hapticImpactLight(haptics)

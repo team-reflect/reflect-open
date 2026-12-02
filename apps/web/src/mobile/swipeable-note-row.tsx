@@ -68,6 +68,7 @@ export const SwipeableNoteRow = memo(function SwipeableNoteRow({
     {
       icon: row.isPinned ? UNPIN_ICON : PIN_ICON,
       label: pinLabel,
+      destructive: false,
       ariaLabel: `${pinLabel} ${title}`,
       onSelect: () => onTogglePin(row),
     },
@@ -83,8 +84,17 @@ export const SwipeableNoteRow = memo(function SwipeableNoteRow({
   }
 
   return (
-    <div className="border-b border-border" style={{ height: NOTE_ROW_HEIGHT }}>
-      <SwipeRow openRowKeyStore={revealedRow} rowKey={row.path} actions={actions}>
+    <div
+      data-note-path={row.path}
+      className="border-b border-border"
+      style={{ height: NOTE_ROW_HEIGHT }}
+    >
+      <SwipeRow
+        openRowKeyStore={revealedRow}
+        rowKey={row.path}
+        fullSwipe={row.canDelete}
+        actions={actions}
+      >
         <button
           type="button"
           onClick={() => onOpen(row.path)}
