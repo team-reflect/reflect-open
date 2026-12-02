@@ -6,9 +6,11 @@ export {
   Output,
   simulateReadableStream,
   streamText,
+  wrapLanguageModel,
 } from 'ai'
 export type {
   LanguageModel,
+  LanguageModelMiddleware,
   ModelMessage,
   Tool,
   ToolExecutionOptions,

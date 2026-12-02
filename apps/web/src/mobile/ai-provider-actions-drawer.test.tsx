@@ -17,6 +17,7 @@ const onMakeDefault = vi.fn<(id: string) => void>()
 const onSetDefaultModel = vi.fn<(id: string, model: string) => void>()
 const onRemove = vi.fn<(id: string) => Promise<void>>()
 const onOpenChange = vi.fn<(open: boolean) => void>()
+const onReconnect = vi.fn<(id: string, forceConsent: boolean) => void>()
 
 // The sheet has no scrolling body, so it needs a phone-tall window to show every row.
 beforeEach(async () => {
@@ -25,22 +26,24 @@ beforeEach(async () => {
   onSetDefaultModel.mockReset()
   onRemove.mockReset().mockResolvedValue(undefined)
   onOpenChange.mockReset()
+  onReconnect.mockReset()
 })
 
 afterEach(async () => {
   await page.viewport(900, 600)
 })
 
-async function renderSheet(isDefault = false) {
+async function renderSheet(isDefault = false, provider: AiProviderConfig = PROVIDER) {
   return await renderInApp(
     <AiProviderActionsDrawer
-      provider={PROVIDER}
+      provider={provider}
       isDefault={isDefault}
       open
       onOpenChange={onOpenChange}
       onMakeDefault={onMakeDefault}
       onSetDefaultModel={onSetDefaultModel}
       onRemove={onRemove}
+      onReconnect={onReconnect}
     />,
     { servicesOnly: true },
   )
@@ -94,5 +97,24 @@ describe('AiProviderActionsDrawer', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     // The pending spinner cleared — the row is pressable again.
     await expect.element(page.getByRole('button', { name: 'Remove provider' })).toBeEnabled()
+  })
+
+  it('offers the account models and plan actions of a ChatGPT entry', async () => {
+    await renderSheet(false, {
+      id: 'c1',
+      provider: 'chatgpt',
+      model: 'gpt-6.1-sol',
+      keyHint: '',
+      accountLabel: 'alex@example.com',
+      models: [
+        { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
+        { id: 'gpt-6-luna', label: 'GPT-6 Luna' },
+      ],
+    })
+
+    await expect.element(page.getByText('ChatGPT · alex@example.com')).toBeInTheDocument()
+    await page.getByRole('button', { name: 'GPT-6 Luna' }).click()
+    expect(onSetDefaultModel).toHaveBeenCalledWith('c1', 'gpt-6-luna')
+    await expect.element(page.getByRole('button', { name: 'Manage usage' })).toBeInTheDocument()
   })
 })

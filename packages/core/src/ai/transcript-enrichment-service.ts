@@ -44,6 +44,10 @@ export function audioMemoEnrichmentConfig(config: AiProviderConfig): AiProviderC
       return null
     case 'openai-compatible':
       return config
+    case 'chatgpt':
+      return config.models.some((model) => model.id === OPENAI_AUDIO_MEMO_ENRICHMENT_MODEL)
+        ? { ...config, model: OPENAI_AUDIO_MEMO_ENRICHMENT_MODEL }
+        : config
   }
 }
 

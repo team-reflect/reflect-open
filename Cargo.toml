@@ -4,6 +4,7 @@ members = [
   "apps/cli",
   "apps/tauri",
   "apps/native-host",
+  "crates/chatgpt",
   "crates/core",
   "crates/embed",
   "crates/ffi",
@@ -13,6 +14,7 @@ members = [
   "crates/index",
   "crates/index-schema",
   "crates/index-wasm",
+  "crates/oauth",
   "crates/types",
   "crates/utils",
   "xtask",
@@ -41,6 +43,8 @@ reflect-graph-paths = { path = "crates/graph-paths" }
 reflect-git = { path = "crates/git" }
 reflect-index = { path = "crates/index", default-features = false }
 reflect-index-schema = { path = "crates/index-schema", default-features = false }
+reflect-oauth = { path = "crates/oauth" }
+reflect-chatgpt = { path = "crates/chatgpt" }
 reflect-types = { path = "crates/types" }
 reflect-utils = { path = "crates/utils" }
 
@@ -57,6 +61,7 @@ dbus-secret-service-keyring-store = "1.0.1"
 dirs = "7.0.0"
 dispatch2 = "0.3.1"
 expect-test = "1.5.1"
+form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # Everything is vendored/static: libssh2 and openssl must never link against
 # homebrew dylibs the distributed app won't have (libssh2-sys only consults
@@ -91,6 +96,7 @@ objc2-ui-kit = { version = "0.3.2", default-features = false }
 percent-encoding = "2.3.2"
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
+rand = "0.10.4"
 reconcile-text = "0.14.3"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", default-features = false, features = [
@@ -132,6 +138,7 @@ tracing = "0.1.44"
 trash = "5.3.0"
 unicode-normalization = "0.1.26"
 urlpattern = "0.6.0"
+uuid = { version = "1.29.3", features = ["v4"] }
 walkdir = "2.5.0"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-cli-support = "0.2.130"

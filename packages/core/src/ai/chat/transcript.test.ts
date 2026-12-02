@@ -233,6 +233,55 @@ describe('buildHistory', () => {
       { role: 'assistant', content: 'A cat.' },
     ])
   })
+
+  it('drops reasoning parts from earlier turns', () => {
+    const toolCall = {
+      type: 'tool-call' as const,
+      toolCallId: 'call-1',
+      toolName: 'search_notes',
+      input: { query: 'plan' },
+    }
+    const turns: ChatTurn[] = [
+      {
+        id: 'turn-1',
+        userText: 'where is the plan?',
+        attachments: [],
+        parts: [],
+        responseMessages: [
+          {
+            role: 'assistant',
+            content: [{ type: 'reasoning', text: 'Search first.' }, toolCall],
+          },
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'call-1',
+                toolName: 'search_notes',
+                output: { type: 'json', value: { hits: [] } },
+              },
+            ],
+          },
+          { role: 'assistant', content: [{ type: 'reasoning', text: 'Nothing found.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'reasoning', text: 'Answer now.' },
+              { type: 'text', text: 'In [[Atlas]].' },
+            ],
+          },
+        ],
+        status: 'done',
+      },
+    ]
+    expect(buildHistory(turns)).toEqual([
+      { role: 'user', content: 'where is the plan?' },
+      { role: 'assistant', content: [toolCall] },
+      turns[0]!.responseMessages[1],
+      { role: 'assistant', content: [{ type: 'text', text: 'In [[Atlas]].' }] },
+    ])
+  })
 })
 
 describe('userMessage', () => {

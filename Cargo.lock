@@ -4294,6 +4294,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "reflect-chatgpt"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "jiff 1.0.2",
+ "reflect-oauth",
+ "reflect-types",
+ "reflect-utils",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "reflect-cli"
 version = "0.0.0"
 dependencies = [
@@ -4334,6 +4350,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-link-presentation",
  "objc2-ui-kit",
+ "reflect-chatgpt",
  "reflect-embed",
  "reflect-git",
  "reflect-graph-io",
@@ -4471,6 +4488,20 @@ dependencies = [
  "serde_json",
  "sqlite-wasm-rs",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "reflect-oauth"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "form_urlencoded",
+ "rand",
+ "reflect-types",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
 ]
 
 [[package]]
@@ -4632,6 +4663,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",

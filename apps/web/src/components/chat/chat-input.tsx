@@ -1,4 +1,5 @@
 import { APP_COMMANDS } from '@reflect/app'
+import { CHATGPT_MANAGE_USAGE_URL } from '@reflect/core'
 import { useMemo, type ReactElement } from 'react'
 import { ArrowUp, Plus, Square, X } from 'lucide-react'
 import { getIsComposing } from '@meowdown/core'
@@ -31,6 +32,7 @@ import {
   useChatStatus,
   useHasChatTurns,
 } from '@/providers/chat-provider.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
 import { ChatHistoryMenu } from './chat-history-menu.tsx'
 
 const NEW_CHAT_BINDING = APP_COMMANDS['chat.new'].keybinding
@@ -48,6 +50,7 @@ export function ChatInput(): ReactElement {
   const hasTurns = useHasChatTurns()
   const status = useChatStatus()
   const { providers, modelOptions, activeModel } = useChatModels()
+  const { opener } = useAppServices()
   const draft = useChatDraft()
   const attachments = useChatAttachments()
   const { selectModel, setDraft, attachImages, removeAttachment, send, stop, newChat } =
@@ -172,6 +175,16 @@ export function ChatInput(): ReactElement {
               ))}
             </SelectContent>
           </Select>
+          {activeModel?.provider === 'chatgpt' ? (
+            <button
+              type="button"
+              className="truncate text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
+              title="Manage usage"
+              onClick={() => opener.openUrlSync(CHATGPT_MANAGE_USAGE_URL)}
+            >
+              Using ChatGPT plan
+            </button>
+          ) : null}
           <div className="flex-1" />
           <ChatHistoryMenu />
           {hasTurns && !streaming ? (

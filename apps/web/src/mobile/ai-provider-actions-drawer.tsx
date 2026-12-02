@@ -3,13 +3,17 @@ import {
   aiModelLabel,
   aiProvider,
   aiProviderRequiresApiKey,
+  CHATGPT_MANAGE_USAGE_URL,
   errorMessage,
+  providerModels,
   type AiProviderConfig,
 } from '@reflect/core'
 import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from '@/mobile/settings-list.tsx'
-import { useCoreServices } from '@/services/services-provider.tsx'
+import { chatGptReconnectAction, chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
+import { useStore } from '@/lib/use-store.ts'
+import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface AiProviderActionsDrawerProps {
   /** The provider the sheet manages; null before the first open. */
@@ -20,8 +24,10 @@ interface AiProviderActionsDrawerProps {
   onOpenChange: (open: boolean) => void
   onMakeDefault: (id: string) => void
   onSetDefaultModel: (id: string, model: string) => void
-  /** Delete the key from the keychain, then drop the settings entry. */
+  /** Delete the entry's credentials, then drop the settings entry. */
   onRemove: (id: string) => Promise<void>
+  /** Sign in to a ChatGPT entry again; `forceConsent` turns plan use back on. */
+  onReconnect: (id: string, forceConsent: boolean) => void
 }
 
 /**
@@ -38,28 +44,35 @@ export function AiProviderActionsDrawer({
   onMakeDefault,
   onSetDefaultModel,
   onRemove,
+  onReconnect,
 }: AiProviderActionsDrawerProps): ReactElement {
-  const { logger } = useCoreServices()
+  const { logger, chatGptAuth } = useCoreServices()
+  const { opener } = useAppServices()
   const { run, pending: removing } = useAsyncAction()
+  const chatGptStatuses = useStore(chatGptAuth)
+  const chatGptStatus = provider?.provider === 'chatgpt' ? chatGptStatuses[provider.id] : undefined
   const providerInfo = provider === null ? null : aiProvider(provider.provider)
+  const catalog = provider === null ? [] : providerModels(provider)
   const models =
     provider === null || providerInfo === null
       ? []
-      : providerInfo.models.some((model) => model.id === provider.model)
-        ? providerInfo.models
+      : catalog.some((model) => model.id === provider.model)
+        ? catalog
         : [
             {
               id: provider.model,
-              label: aiModelLabel(provider.provider, provider.model),
+              label: aiModelLabel(provider, provider.model),
             },
-            ...providerInfo.models,
+            ...catalog,
           ]
   const title =
     provider === null || providerInfo === null
       ? ''
-      : aiProviderRequiresApiKey(provider.provider) || provider.keyHint !== ''
-        ? `${providerInfo.label} ·····${provider.keyHint}`
-        : `${providerInfo.label} · No API key`
+      : provider.provider === 'chatgpt'
+        ? `ChatGPT · ${provider.accountLabel}`
+        : aiProviderRequiresApiKey(provider.provider) || provider.keyHint !== ''
+          ? `${providerInfo.label} ·····${provider.keyHint}`
+          : `${providerInfo.label} · No API key`
 
   // A failed removal (keychain write, settings store) keeps the sheet open —
   // closing would read as success — and logs; the row is still there to retry.
@@ -74,6 +87,9 @@ export function AiProviderActionsDrawer({
     })
   }
 
+  const chatGptMessage = chatGptStatusMessage(chatGptStatus)
+  const reconnect = chatGptReconnectAction(chatGptStatus)
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent aria-label="Manage AI provider">
@@ -81,6 +97,9 @@ export function AiProviderActionsDrawer({
           <>
             <DrawerTitle>{title}</DrawerTitle>
             <div className="flex flex-col gap-6 px-4 pb-8 pt-4">
+              {chatGptMessage !== null ? (
+                <p className="text-sm text-destructive">{chatGptMessage}</p>
+              ) : null}
               <SettingsGroup header="Default model">
                 {models.map((model) => (
                   <SettingsSelectRow
@@ -103,6 +122,20 @@ export function AiProviderActionsDrawer({
                     onOpenChange(false)
                   }}
                 />
+                {provider.provider === 'chatgpt' ? (
+                  <>
+                    {reconnect !== null ? (
+                      <SettingsActionRow
+                        label={reconnect.label}
+                        onPress={() => onReconnect(provider.id, reconnect.forceConsent)}
+                      />
+                    ) : null}
+                    <SettingsActionRow
+                      label="Manage usage"
+                      onPress={() => opener.openUrlSync(CHATGPT_MANAGE_USAGE_URL)}
+                    />
+                  </>
+                ) : null}
                 <SettingsActionRow
                   label="Remove provider"
                   tone="destructive"

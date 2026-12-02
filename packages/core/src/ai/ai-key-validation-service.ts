@@ -1,5 +1,5 @@
 import type { MaybePromise } from '@reflect/utils'
-import type { AiProviderId, HostedAiProviderId } from '../settings/schema.ts'
+import type { ApiKeyAiProviderId, HostedAiProviderId } from '../settings/schema.ts'
 import { anthropicDirectBrowserAccessHeaders } from './anthropic-headers.ts'
 import { APP_REVIEW_STUB_KEY } from './app-review-demo.ts'
 import { isHttpBaseUrl, normalizeOpenAICompatibleBaseUrl } from '../lib/http-url.ts'
@@ -30,7 +30,7 @@ interface KeyProbe {
 }
 
 export interface ApiKeyValidationInput {
-  provider: AiProviderId
+  provider: ApiKeyAiProviderId
   apiKey: string
   baseUrl?: string | undefined
 }

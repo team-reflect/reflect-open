@@ -30,6 +30,7 @@ export interface AiCredentialService {
    * Read the key for `config`, returning an empty string for providers that can
    * legitimately run without one (for example a local OpenAI-compatible server).
    * `null` still means "this provider is misconfigured and cannot be called."
+   * A ChatGPT entry reads as an empty string.
    * Keychain read failures propagate: callers keep their own error posture.
    */
   read(config: AiProviderConfig): Promise<string | null>
@@ -60,6 +61,10 @@ class AiCredentialServiceImpl implements AiCredentialService {
   }
 
   async read(config: AiProviderConfig): Promise<string | null> {
+    if (config.provider === 'chatgpt') {
+      // The ChatGPT auth service supplies the token per request.
+      return ''
+    }
     const apiKey = await this.#deps.secretStore.get(aiKeySecretName(config.id))
     if (apiKey !== null) {
       return apiKey

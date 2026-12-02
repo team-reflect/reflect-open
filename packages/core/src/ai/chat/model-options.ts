@@ -1,5 +1,5 @@
 import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../../settings/schema.ts'
-import { aiProvider } from '../provider-catalog.ts'
+import { providerModels } from '../provider-catalog.ts'
 import { defaultAiProvider, type AiProvidersState } from '../provider-config.ts'
 
 /**
@@ -23,12 +23,12 @@ export interface ChatModelOption {
 
 /**
  * Every model the chat picker offers, grouped consecutively per configured
- * entry: the provider's curated catalog, plus the entry's configured default
- * model when it's a custom id outside the catalog.
+ * entry: the provider's curated catalog (a ChatGPT entry's own fetched list),
+ * plus the entry's configured default model when it's a custom id outside it.
  */
 export function chatModelOptions(providers: AiProviderConfig[]): ChatModelOption[] {
   return providers.flatMap((entry) => {
-    const catalog = aiProvider(entry.provider).models
+    const catalog = providerModels(entry)
     const models = catalog.some((model) => model.id === entry.model)
       ? catalog
       : [...catalog, { id: entry.model, label: entry.model }]

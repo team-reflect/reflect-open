@@ -39,7 +39,7 @@ export function AiProviderRow({
   const { operations } = useAppServices()
   const provider = aiProvider(config.provider)
   const providerLabel = provider.label
-  const modelLabel = aiModelLabel(config.provider, config.model)
+  const modelLabel = aiModelLabel(config, config.model)
   const name = `${providerLabel} — ${modelLabel}`
   const showKeyHint = aiProviderRequiresApiKey(config.provider) || config.keyHint !== ''
 
@@ -68,7 +68,6 @@ export function AiProviderRow({
       </div>
       <ModelCombobox
         value={config.model}
-        provider={config.provider}
         models={provider.models}
         onChange={(model) => onSetDefaultModel(config.id, model)}
         ariaLabel={`Default model for ${providerLabel}`}

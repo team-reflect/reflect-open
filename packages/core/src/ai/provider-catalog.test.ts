@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PROVIDERS, DEFAULT_CONTEXT_WINDOW, modelContextWindow } from './provider-catalog.ts'
+import {
+  AI_PROVIDERS,
+  API_KEY_AI_PROVIDERS,
+  DEFAULT_CONTEXT_WINDOW,
+  modelContextWindow,
+} from './provider-catalog.ts'
 
 describe('AI_PROVIDERS', () => {
   it('orders each provider’s models from most to least capable', () => {
     expect(
-      AI_PROVIDERS.map((provider) => ({
+      API_KEY_AI_PROVIDERS.map((provider) => ({
         id: provider.id,
         models: provider.models.map((model) => model.id),
       })),

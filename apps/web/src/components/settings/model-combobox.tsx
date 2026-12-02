@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox'
-import { aiModelLabel, type AiModelOption, type AiProviderId } from '@reflect/core'
+import type { AiModelOption } from '@reflect/core'
 import { getIsComposing } from '@meowdown/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -13,13 +13,13 @@ import {
   ComboboxTrigger,
 } from '@/components/ui/combobox.tsx'
 
+type ModelItem = Pick<AiModelOption, 'id' | 'label'>
+
 interface ModelComboboxProps {
   /** Currently selected model id (may be a custom string not in the catalog). */
   value: string
-  /** Provider whose curated model list to show. */
-  provider: AiProviderId
   /** Curated options for quick-select (most capable first). */
-  models: AiModelOption[]
+  models: readonly ModelItem[]
   /** Called with the new model id — either a catalog id or a custom string. */
   onChange: (modelId: string) => void
   /** Accessible name for the trigger when multiple model pickers are visible. */
@@ -33,7 +33,6 @@ interface ModelComboboxProps {
  */
 export function ModelCombobox({
   value,
-  provider,
   models,
   onChange,
   ariaLabel = 'Default model',
@@ -43,9 +42,9 @@ export function ModelCombobox({
   return (
     <Combobox
       items={models}
-      itemToStringLabel={(model: AiModelOption) => `${model.label} ${model.id}`}
+      itemToStringLabel={(model: ModelItem) => `${model.label} ${model.id}`}
       value={models.find((model) => model.id === value) ?? null}
-      onValueChange={(model: AiModelOption | null) => {
+      onValueChange={(model: ModelItem | null) => {
         if (model !== null) {
           onChange(model.id)
         }
@@ -64,7 +63,9 @@ export function ModelCombobox({
           />
         }
       >
-        <span className="truncate">{aiModelLabel(provider, value)}</span>
+        <span className="truncate">
+          {models.find((model) => model.id === value)?.label ?? value}
+        </span>
       </ComboboxTrigger>
       <ComboboxContent>
         <ModelSearchInput inputValue={inputValue} onCustom={onChange} />
@@ -73,7 +74,7 @@ export function ModelCombobox({
           &ldquo;{inputValue}&rdquo;
         </ComboboxEmpty>
         <ComboboxList>
-          {(model: AiModelOption) => (
+          {(model: ModelItem) => (
             <ComboboxItem key={model.id} value={model}>
               {model.label}
               <span className="ml-auto font-mono text-xs text-muted-foreground">{model.id}</span>
@@ -93,7 +94,7 @@ interface ModelSearchInputProps {
 
 function ModelSearchInput({ inputValue, onCustom }: ModelSearchInputProps): ReactElement {
   // The combobox's own filter result, so custom entry follows its matching rules.
-  const filteredModels = ComboboxPrimitive.useFilteredItems<AiModelOption>()
+  const filteredModels = ComboboxPrimitive.useFilteredItems<ModelItem>()
 
   return (
     <ComboboxInput

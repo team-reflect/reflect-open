@@ -7,6 +7,7 @@ import {
 } from './anthropic-headers.ts'
 import { APP_REVIEW_STUB_KEY, DEMO_REPLY_TEXT } from './app-review-demo.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from './language-model-service.ts'
+import { createTestChatGptAuth } from '../testing/index.ts'
 
 /**
  * The model of the real service over `fetchFn`.
@@ -15,6 +16,7 @@ async function languageModel(config: AiProviderConfig, apiKey: string, fetchFn: 
   const service = createLanguageModelService({
     http: { fetch: fetchFn },
     sdk: createLazyAiSdkLoader(),
+    chatGptAuth: createTestChatGptAuth(),
   })
   return await service.create(config, apiKey)
 }
@@ -179,6 +181,7 @@ describe('LanguageModelService', () => {
     expect(calls[0]!.url).toBe('https://api.openai.com/v1/responses')
     expect(calls[0]!.headers.get('Authorization')).toBe('Bearer sk-test')
     expect(calls[0]!.body).toContain('"model":"gpt-5.6-terra"')
+    expect(JSON.parse(calls[0]!.body!)).toMatchObject({ store: false })
   })
 
   it('routes Claude Sonnet 5 through Anthropic Messages with direct-browser access', async () => {
@@ -276,6 +279,7 @@ describe('create with the App Review demo key', () => {
         google: unexpected,
         openaiCompatible: unexpected,
       },
+      chatGptAuth: createTestChatGptAuth(),
     })
 
     const model = await service.create(ANTHROPIC_CONFIG, APP_REVIEW_STUB_KEY)

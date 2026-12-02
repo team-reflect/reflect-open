@@ -1,12 +1,11 @@
 import { useState, type ReactElement } from 'react'
 import {
-  AI_PROVIDERS,
+  API_KEY_AI_PROVIDERS,
   DEFAULT_OPENAI_COMPATIBLE_BASE_URL,
   aiProvider,
-  aiProviderIdSchema,
   aiProviderRequiresApiKey,
   isPlainHttpRemoteBaseUrl,
-  type AiProviderId,
+  type ApiKeyAiProviderId,
   type NewAiProvider,
 } from '@reflect/core'
 import { InlineAlert } from '@/components/inline-alert.tsx'
@@ -66,8 +65,8 @@ function AddAiProviderSheet({
   onAdd: (draft: NewAiProvider) => Promise<void>
   onClose: () => void
 }): ReactElement {
-  const [providerId, setProviderId] = useState<AiProviderId>(AI_PROVIDERS[0].id)
-  const [model, setModel] = useState(AI_PROVIDERS[0].models[0].id)
+  const [providerId, setProviderId] = useState<ApiKeyAiProviderId>(API_KEY_AI_PROVIDERS[0].id)
+  const [model, setModel] = useState(API_KEY_AI_PROVIDERS[0].models[0].id)
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [isDefault, setIsDefault] = useState(false)
@@ -106,12 +105,15 @@ function AddAiProviderSheet({
           <span className={FIELD_LABEL_CLASS}>Provider</span>
           <Select
             value={provider.id}
-            items={AI_PROVIDERS.map((candidate) => ({
+            items={API_KEY_AI_PROVIDERS.map((candidate) => ({
               value: candidate.id,
               label: candidate.label,
             }))}
             onValueChange={(value) => {
-              const next = aiProvider(aiProviderIdSchema.parse(value))
+              const next = API_KEY_AI_PROVIDERS.find((candidate) => candidate.id === value)
+              if (next === undefined) {
+                return
+              }
               setProviderId(next.id)
               setModel(next.models[0].id)
               setBaseUrl(next.id === 'openai-compatible' ? DEFAULT_OPENAI_COMPATIBLE_BASE_URL : '')
@@ -124,7 +126,7 @@ function AddAiProviderSheet({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {AI_PROVIDERS.map((candidate) => (
+                {API_KEY_AI_PROVIDERS.map((candidate) => (
                   <SelectItem key={candidate.id} value={candidate.id}>
                     {candidate.label}
                   </SelectItem>

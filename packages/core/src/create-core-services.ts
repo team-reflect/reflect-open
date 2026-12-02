@@ -36,6 +36,10 @@ import {
 } from './ai/language-model-service.ts'
 import { createChatEngineService, type ChatEngineService } from './ai/chat/chat-engine-service.ts'
 import {
+  createChatGptAuthService,
+  type ChatGptAuthService,
+} from './ai/chatgpt/chatgpt-auth-service.ts'
+import {
   createChatGraphContextService,
   type ChatGraphContextService,
 } from './ai/chat/chat-graph-context-service.ts'
@@ -471,6 +475,14 @@ export interface CoreServices {
    */
   readonly aiProviderConfig: AiProviderConfigService
   /**
+   * Signs in with ChatGPT and keeps each ChatGPT entry's tokens valid.
+   */
+  readonly chatGptAuth: ChatGptAuthService
+  /**
+   * The system web sign-in session.
+   */
+  readonly webAuth: WebAuthService
+  /**
    * Runs a prompt on an editor selection and streams the replacement text.
    */
   readonly selectionTransform: SelectionTransformService
@@ -645,6 +657,7 @@ export const coreServiceFactories = {
   aiKeyValidation: createAiKeyValidationService,
   languageModel: createLanguageModelService,
   aiProviderConfig: createAiProviderConfigService,
+  chatGptAuth: createChatGptAuthService,
   noteLinkResolver: createNoteLinkResolverService,
   noteCreation: createNoteCreationService,
   linkedDailyNotes: createLinkedDailyNoteService,
@@ -966,7 +979,12 @@ export function composeCoreServices(
   const xArchive = create.xArchive({ ipc })
   const aiCredentials = create.aiCredentials({ secretStore })
   const aiKeyValidation = create.aiKeyValidation({ http: adapters.http })
-  const languageModel = create.languageModel({ http: adapters.http, sdk: createLazyAiSdkLoader() })
+  const chatGptAuth = create.chatGptAuth({ ipc, settings, id, activity, logger })
+  const languageModel = create.languageModel({
+    http: adapters.http,
+    sdk: createLazyAiSdkLoader(),
+    chatGptAuth,
+  })
   const aiProviderConfig = create.aiProviderConfig({
     settings,
     credentials: aiCredentials,
@@ -1347,6 +1365,8 @@ export function composeCoreServices(
     }),
     aiPrompts: create.aiPrompts({ settings, id }),
     aiProviderConfig,
+    chatGptAuth,
+    webAuth,
     selectionTransform: create.selectionTransform({
       logger,
       languageModel,

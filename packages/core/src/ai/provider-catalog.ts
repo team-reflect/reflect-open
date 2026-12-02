@@ -1,7 +1,12 @@
 import type { AnthropicProvider } from '@reflect/modules/ai-sdk/anthropic'
 import type { GoogleProvider } from '@reflect/modules/ai-sdk/google'
 import type { OpenAIProvider } from '@reflect/modules/ai-sdk/openai'
-import type { AiProviderId } from '../settings/schema.ts'
+import type {
+  AiProviderConfig,
+  AiProviderId,
+  ApiKeyAiProviderId,
+  ChatGptModel,
+} from '../settings/schema.ts'
 
 import { DEFAULT_OPENAI_COMPATIBLE_MODEL } from './openai-compatible.ts'
 
@@ -31,8 +36,8 @@ export interface AiModelOption<Id extends string = string> {
 }
 
 /** One supported BYOK provider. */
-export interface AiProviderInfo {
-  id: AiProviderId
+export interface AiProviderInfo<Id extends AiProviderId = AiProviderId> {
+  id: Id
   /** Human-readable provider name shown in pickers. */
   label: string
   /** Whether a non-empty key must be stored before this provider can be used. */
@@ -94,7 +99,8 @@ const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', contextWindow: 1_000_000 },
 ]
 
-export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+/** The providers a user adds with an API key form, in picker order. */
+export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProviderId>> = [
   {
     id: 'openai',
     label: 'OpenAI',
@@ -144,6 +150,20 @@ export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
   },
 ]
 
+/** Every supported provider. */
+export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+  ...API_KEY_AI_PROVIDERS,
+  {
+    // The account's own model list replaces these once it is fetched; they
+    // give labels and context windows to the ids it shares with OpenAI.
+    id: 'chatgpt',
+    label: 'ChatGPT',
+    apiKeyRequired: false,
+    keyPlaceholder: '',
+    models: OPENAI_MODELS,
+  },
+]
+
 /** The catalog entry for `id` (every `AiProviderId` is in the catalog). */
 export function aiProvider(id: AiProviderId): AiProviderInfo {
   const provider = AI_PROVIDERS.find((candidate) => candidate.id === id)
@@ -159,11 +179,21 @@ export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
 }
 
 /**
- * Display name for a model, falling back to the raw id for models outside the
- * curated list (a settings document may carry ids added by a newer version).
+ * The models an entry offers: a ChatGPT entry's fetched list, else the
+ * provider's curated catalog.
  */
-export function aiModelLabel(provider: AiProviderId, modelId: string): string {
-  const match = aiProvider(provider).models.find((model) => model.id === modelId)
+export function providerModels(entry: AiProviderConfig): readonly ChatGptModel[] {
+  return entry.provider === 'chatgpt' && entry.models.length > 0
+    ? entry.models
+    : aiProvider(entry.provider).models
+}
+
+/**
+ * Display name for a model of `entry`, falling back to the raw id for models
+ * outside its list (a settings document may carry ids added by a newer version).
+ */
+export function aiModelLabel(entry: AiProviderConfig, modelId: string): string {
+  const match = providerModels(entry).find((model) => model.id === modelId)
   return match?.label ?? modelId
 }
 

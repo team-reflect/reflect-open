@@ -40,6 +40,22 @@ import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-n
  */
 
 /**
+ * The OpenAI tool namespace of the note tools.
+ */
+export const NOTE_TOOLS_NAMESPACE = {
+  name: 'reflect',
+  description: 'Tools for reading the user’s Reflect notes.',
+}
+
+/**
+ * Groups the note tools under one OpenAI tool namespace. ChatGPT plan
+ * requests accept function tools only inside a namespace, and BYOK OpenAI
+ * uses the same shape so a conversation can move between the two. Other
+ * providers ignore it.
+ */
+const NOTE_TOOLS_PROVIDER_OPTIONS = { openai: { namespace: NOTE_TOOLS_NAMESPACE } }
+
+/**
  * Default and ceiling for search hits per call (token budget, not recall).
  */
 const DEFAULT_SEARCH_LIMIT = 8
@@ -211,6 +227,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
 
     return {
       search_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description: searchNotesDescription(options.semanticSearchEnabled),
         inputSchema: searchNotesInput,
         execute: async ({ query, limit }): Promise<SearchNotesOutput> => {
@@ -224,6 +241,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       list_recent_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'List the most recently edited notes, newest first — call it with no tag to see ' +
           'what the user wrote or worked on lately. Pass a tag only to narrow to notes ' +
@@ -246,6 +264,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       list_daily_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'List the daily notes (the user’s journal, one note per day) in an inclusive date ' +
           'range, most recent first. Only days the user wrote on appear. Returns at most ' +
@@ -268,6 +287,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       read_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'Read the full markdown content of one or more notes by their graph-relative ' +
           'paths (from search_notes results). Pass every note you need in a single call ' +
@@ -279,6 +299,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       read_assets: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'Read the stored text description and OCR transcription of image or PDF ' +
           'attachments that notes embed as assets/… markdown links, e.g. ' +

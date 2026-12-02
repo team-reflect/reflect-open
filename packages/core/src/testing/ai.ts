@@ -11,7 +11,11 @@ import type {
   ApiKeyValidation,
   ApiKeyValidationInput,
 } from '../ai/ai-key-validation-service.ts'
-import type { LanguageModelService } from '../ai/language-model-service.ts'
+import type {
+  LanguageModelService,
+  LanguageModelServiceDeps,
+} from '../ai/language-model-service.ts'
+import type { ChatGptEntryStatus } from '../ai/chatgpt/chatgpt-auth-service.ts'
 import type { AssetDescriberService, DescribeAssetRequest } from '../ai/asset-describer-service.ts'
 import type {
   DescribePageRequest,
@@ -24,6 +28,29 @@ import {
   type TranscriptionService,
 } from '../ai/transcription-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
+
+/**
+ * The ChatGPT token source of a language model service: hands out
+ * `accessToken` (a rejected token gets `refreshedToken`) and records
+ * each reported status.
+ */
+export function createTestChatGptAuth(
+  accessToken = 'chatgpt-token',
+  refreshedToken = 'chatgpt-token-2',
+): LanguageModelServiceDeps['chatGptAuth'] & {
+  readonly reported: Array<[configId: string, status: ChatGptEntryStatus]>
+} {
+  const reported: Array<[string, ChatGptEntryStatus]> = []
+  return {
+    reported,
+    accessToken: (_configId, options) => {
+      return Promise.resolve(options?.rejected === undefined ? accessToken : refreshedToken)
+    },
+    reportStatus: (configId, status) => {
+      reported.push([configId, status])
+    },
+  }
+}
 
 /**
  * A `doStream` result that emits `parts`, then finishes with `finishReason`.

@@ -8,6 +8,7 @@
 mod calendar;
 mod capture;
 mod change;
+mod chatgpt;
 // Only TypeScript and Swift use the chrome protocol and the Swift shell types.
 #[cfg(feature = "codegen")]
 mod chrome;
@@ -41,6 +42,7 @@ pub use capture::{
     SHARED_SCREENSHOT_MAX_BYTES, TextCaptureEnvelope, TextCaptureKind, TextCaptureSource,
 };
 pub use change::{ChangeKind, FileChange};
+pub use chatgpt::{ChatGptAccount, ChatGptModel, ChatGptSignInStarted, ChatGptToken};
 #[cfg(feature = "codegen")]
 pub use chrome::*;
 pub use contacts::{ContactMatch, ContactsAuthorization};

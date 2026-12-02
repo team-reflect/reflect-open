@@ -960,6 +960,123 @@ public struct ChatConversation: Codable, Sendable, Equatable {
     }
 }
 
+/// The account a sign-in connected.
+public struct ChatGptAccount: Codable, Sendable, Equatable {
+    public let email: String
+    public let name: String
+    public let planEnabled: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case email = "email"
+        case name = "name"
+        case planEnabled = "planEnabled"
+    }
+
+    public init(email: String, name: String, planEnabled: Bool) {
+        self.email = email
+        self.name = name
+        self.planEnabled = planEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.email = try container.decode(String.self, forKey: .email)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.planEnabled = try container.decode(Bool.self, forKey: .planEnabled)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(email, forKey: .email)
+        try container.encode(name, forKey: .name)
+        try container.encode(planEnabled, forKey: .planEnabled)
+    }
+}
+
+/// One model the account lists.
+public struct ChatGptModel: Codable, Sendable, Equatable {
+    public let id: String
+    public let label: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id = "id"
+        case label = "label"
+    }
+
+    public init(id: String, label: String) {
+        self.id = id
+        self.label = label
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.label = try container.decode(String.self, forKey: .label)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(label, forKey: .label)
+    }
+}
+
+/// A started sign-in: the attempt to finish and the page to open.
+public struct ChatGptSignInStarted: Codable, Sendable, Equatable {
+    public let attemptId: String
+    public let url: String
+
+    private enum CodingKeys: String, CodingKey {
+        case attemptId = "attemptId"
+        case url = "url"
+    }
+
+    public init(attemptId: String, url: String) {
+        self.attemptId = attemptId
+        self.url = url
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.attemptId = try container.decode(String.self, forKey: .attemptId)
+        self.url = try container.decode(String.self, forKey: .url)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(attemptId, forKey: .attemptId)
+        try container.encode(url, forKey: .url)
+    }
+}
+
+/// A valid access token and whether it may use the plan.
+public struct ChatGptToken: Codable, Sendable, Equatable {
+    public let accessToken: String
+    public let planEnabled: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case accessToken = "accessToken"
+        case planEnabled = "planEnabled"
+    }
+
+    public init(accessToken: String, planEnabled: Bool) {
+        self.accessToken = accessToken
+        self.planEnabled = planEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.accessToken = try container.decode(String.self, forKey: .accessToken)
+        self.planEnabled = try container.decode(Bool.self, forKey: .planEnabled)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(accessToken, forKey: .accessToken)
+        try container.encode(planEnabled, forKey: .planEnabled)
+    }
+}
+
 /// One persisted exchange: the user message and everything the assistant did
 /// in response. The JSON columns are opaque strings here — the TS store owns
 /// their shapes and validates them on read.

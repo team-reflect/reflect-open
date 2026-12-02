@@ -4,6 +4,7 @@
 
 pub mod background_task;
 pub mod capture;
+mod chatgpt;
 pub mod contacts;
 mod db;
 pub mod editor_link_preview;
@@ -92,6 +93,8 @@ pub struct Core {
     pub import_cancel: ImportCancel,
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,
+    /// The ChatGPT sign-ins and tokens.
+    chatgpt: chatgpt::ChatGptAuth,
     config: CoreConfig,
     host: Arc<dyn Host>,
     runtime: tokio::runtime::Runtime,
@@ -116,6 +119,10 @@ impl Core {
             embed: Default::default(),
             import_cancel: ImportCancel::default(),
             asset_uploads: AssetUploads::default(),
+            chatgpt: reflect_chatgpt::ChatGpt::new(
+                chatgpt::Keychain,
+                reflect_chatgpt::Endpoints::default(),
+            ),
             config,
             host,
             runtime,

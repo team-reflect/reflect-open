@@ -112,7 +112,7 @@ describe('AiProvidersSection', () => {
 
   it('adds a model: key verified, then keychain + settings entry', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     // Options render in a portal, so they're queried from the page.
@@ -145,7 +145,7 @@ describe('AiProvidersSection', () => {
 
   it('offers OpenRouter in the provider picker', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     await dialog.getByRole('combobox', { name: 'Provider' }).click()
@@ -158,7 +158,7 @@ describe('AiProvidersSection', () => {
 
   it('adds an OpenAI-compatible endpoint without storing an empty key', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     await dialog.getByRole('combobox', { name: 'Provider' }).click()
@@ -187,7 +187,7 @@ describe('AiProvidersSection', () => {
   it('rejects a key the provider turns down, storing nothing', async () => {
     await renderSection()
     keyValidation.setResult('invalid')
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     await dialog.getByLabelText('API key').fill('sk-typo')
@@ -201,7 +201,7 @@ describe('AiProvidersSection', () => {
   it('offers save-anyway when the provider cannot be reached', async () => {
     await renderSection()
     keyValidation.setResult('unreachable')
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     await dialog.getByLabelText('API key').fill('sk-offline-key')
@@ -219,7 +219,7 @@ describe('AiProvidersSection', () => {
 
   it('a failed keychain write keeps the dialog open and persists nothing', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
     failSecretSet = true
 
     const dialog = await openDialog()
@@ -235,7 +235,7 @@ describe('AiProvidersSection', () => {
   it('refuses to add when the settings store failed to load (no orphaned key)', async () => {
     failLoad = true
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     await dialog.getByLabelText('API key').fill('sk-test')
@@ -369,7 +369,7 @@ describe('AiProvidersSection', () => {
 
   it('traps Tab inside the dialog', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     const dialog = await openDialog()
     const submitButton = dialog.getByRole('button', { name: 'Add provider' })
@@ -390,7 +390,7 @@ describe('AiProvidersSection', () => {
 
   it('returns focus to the opener when the dialog closes', async () => {
     await renderSection()
-    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    await expect.element(page.getByText(/No AI providers yet/)).toBeInTheDocument()
 
     // WebKit does not focus buttons on click, so anchor focus explicitly:
     // both engines then open the dialog with the opener as the previously
@@ -413,5 +413,40 @@ describe('AiProvidersSection', () => {
     await expect.element(page.getByText('Default', { exact: true })).toBeInTheDocument()
     // The badge lands on the first row; the second still offers "Make default".
     await expect.element(page.getByRole('button', { name: 'Make default' })).toBeInTheDocument()
+  })
+
+  it('offers the ChatGPT plan and opens the sign-in dialog', async () => {
+    await renderSection()
+
+    await page.getByRole('button', { name: 'Continue with ChatGPT' }).click()
+
+    await expect
+      .element(page.getByRole('dialog', { name: 'Use your ChatGPT plan' }))
+      .toBeInTheDocument()
+  })
+
+  it('shows a ChatGPT entry with its account and hides the offer', async () => {
+    stored = {
+      aiProviders: [
+        {
+          id: 'c',
+          provider: 'chatgpt',
+          model: 'gpt-6.1-sol',
+          keyHint: '',
+          accountLabel: 'alex@example.com',
+          models: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }],
+        },
+      ],
+      defaultAiProviderId: 'c',
+    }
+    await renderSection()
+
+    await expect
+      .element(page.getByText(/alex@example\.com · Using your ChatGPT plan/))
+      .toBeInTheDocument()
+    await expect
+      .element(page.getByRole('combobox', { name: 'Default model for ChatGPT' }))
+      .toMatchTextContent(/GPT-6\.1 Sol/)
+    await expectLocatorToHaveCount(page.getByRole('button', { name: 'Continue with ChatGPT' }), 0)
   })
 })

@@ -29,7 +29,7 @@ fn init_store() -> keyring_core::Result<()> {
 }
 
 /// Installs the native store on first use, and retries if an earlier attempt failed.
-fn entry(name: &str) -> AppResult<Entry> {
+pub(crate) fn entry(name: &str) -> AppResult<Entry> {
     let entry = match Entry::new(SERVICE, name) {
         Err(Error::NoDefaultStore) => init_store().and_then(|()| Entry::new(SERVICE, name)),
         other => other,
@@ -37,14 +37,14 @@ fn entry(name: &str) -> AppResult<Entry> {
     entry.map_err(|err| AppError::io(err.to_string()))
 }
 
-fn set_in(entry: &Entry, value: &str) -> AppResult<()> {
+pub(crate) fn set_in(entry: &Entry, value: &str) -> AppResult<()> {
     entry
         .set_password(value)
         .map_err(|err| AppError::io(err.to_string()))
 }
 
 /// A missing entry is an expected state (key not configured yet), not an error.
-fn get_from(entry: &Entry) -> AppResult<Option<String>> {
+pub(crate) fn get_from(entry: &Entry) -> AppResult<Option<String>> {
     match entry.get_password() {
         Ok(value) => Ok(Some(value)),
         Err(Error::NoEntry) => Ok(None),
@@ -54,7 +54,7 @@ fn get_from(entry: &Entry) -> AppResult<Option<String>> {
 
 /// Deleting a missing entry succeeds so the operation is idempotent
 /// (retry-safe from the frontend).
-fn delete_from(entry: &Entry) -> AppResult<()> {
+pub(crate) fn delete_from(entry: &Entry) -> AppResult<()> {
     match entry.delete_credential() {
         Ok(()) | Err(Error::NoEntry) => Ok(()),
         Err(err) => Err(AppError::io(err.to_string())),
