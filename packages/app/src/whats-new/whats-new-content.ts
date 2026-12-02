@@ -26,21 +26,21 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.21.0': [
     {
-      id: 'mobile-semantic-search',
+      id: 'semantic-search-mobile',
       title: 'Semantic search on iPhone and iPad',
       body: 'Turn on Semantic search in Settings, and search in All Notes finds notes by meaning, not only by exact words.',
       platforms: ['ios'],
     },
     {
-      id: 'right-click-menus',
-      title: 'Right-click menus',
-      body: 'Right-click a task, a note in All Notes, or a pinned note to act on it quickly.',
+      id: 'semantic-search-desktop',
+      title: 'A new semantic search model',
+      body: 'Semantic search now uses a new model that understands over 100 languages.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
-      id: 'multilingual-semantic-search',
-      title: 'A new semantic search model',
-      body: 'Semantic search now uses a new model that understands over 100 languages.',
+      id: 'right-click-menus',
+      title: 'Right-click menus',
+      body: 'Right-click a task, a note in All Notes, or a pinned note to act on it quickly.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
@@ -75,13 +75,13 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     },
     {
       id: 'linked-day-backlinks',
-      title: 'Bug fix: backlinks on empty days',
+      title: 'Backlinks on empty days',
       body: 'Fixed a bug where tasks and notes linking to a future day did not appear on that day.',
       platforms: ALL_PLATFORMS,
     },
     {
       id: 'ipad-hardware-keyboard',
-      title: 'Bug fix: iPad keyboard',
+      title: 'iPad keyboard',
       body: 'Fixed a bug where arrow keys moved the sidebar selection instead of the cursor when using a hardware keyboard on iPad.',
       platforms: ['ios'],
     },
