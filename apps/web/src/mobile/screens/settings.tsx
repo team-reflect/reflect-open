@@ -224,7 +224,8 @@ export function MobileSettings(): ReactElement {
   const isIos = platform === 'ios'
   const subscriptionControls = useSubscriptionControls()
   const { opener, review } = useAppServices()
-  const { githubAuth, platform: platformService, noteList, logger, ipc } = useCoreServices()
+  const { githubAuth, platform: platformService, noteList, logger } = useCoreServices()
+  const { logs } = useMobileServices()
   const theme = useThemeSetting()
   const editorTextSize = useEditorTextSize()
   const selectedDateFormat = useDateFormat()
@@ -336,12 +337,6 @@ export function MobileSettings(): ReactElement {
         // Rethrown so `signOutAction.error` shows it in the Accounts footer.
         throw err
       }
-    })
-  }
-
-  async function shareLogs(): Promise<void> {
-    await shareLogsAction.run(async () => {
-      await ipc.call('host.share_logs', {})
     })
   }
 
@@ -627,9 +622,9 @@ export function MobileSettings(): ReactElement {
             <SettingsActionRow label="Email support" onPress={() => review.sendFeedback('email')} />
             {isIos ? (
               <SettingsActionRow
-                label="Share Logs"
+                label="Share logs"
                 pending={shareLogsAction.pending}
-                onPress={() => void shareLogs()}
+                onPress={() => void shareLogsAction.run(() => logs.share())}
               />
             ) : null}
           </SettingsGroup>

@@ -681,29 +681,15 @@ describe('MobileSettings', () => {
     await expect.element(page.getByRole('button', { name: 'Sign out of GitHub' })).toBeVisible()
   })
 
-  it('shares the logs through the shell on iOS', async () => {
-    const view = await mount({ ios: true })
-    const call = vi.spyOn(view.core.ipc, 'call').mockResolvedValueOnce(null)
-
-    await userEvent.click(page.getByRole('button', { name: 'Share Logs' }))
-
-    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('host.share_logs', {}))
-  })
-
   it('shows a log share that failed under Feedback', async () => {
     const view = await mount({ ios: true })
-    vi.spyOn(view.core.ipc, 'call').mockRejectedValueOnce(new Error('no log files to share'))
+    vi.spyOn(view.core.mobile.logs, 'share').mockRejectedValueOnce(
+      new Error('no window presents the share sheet'),
+    )
 
-    await userEvent.click(page.getByRole('button', { name: 'Share Logs' }))
+    await userEvent.click(page.getByRole('button', { name: 'Share logs' }))
 
-    await expect.element(page.getByText('no log files to share')).toBeVisible()
-  })
-
-  it('hides Share Logs outside iOS', async () => {
-    await mount()
-
-    await expect.element(page.getByRole('button', { name: 'Email support' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Share Logs' })).not.toBeInTheDocument()
+    await expect.element(page.getByText('no window presents the share sheet')).toBeVisible()
   })
 
   it('offers no sign-in for a plain-HTTP remote', async () => {

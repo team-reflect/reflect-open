@@ -76,7 +76,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'share-logs',
       title: 'Share logs',
-      body: 'Tap Share Logs in Settings to send Reflect’s logs to support when you report a problem.',
+      body: 'Tap Share logs in Settings → Feedback to send Reflect’s logs to support when you report a problem.',
       platforms: ['ios'],
     },
     {
