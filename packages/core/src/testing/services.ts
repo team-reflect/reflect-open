@@ -26,6 +26,7 @@ import {
   createTestAiKeyValidationService,
   createTestAssetDescriberService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   createTestPageDescriberService,
   createTestTranscriptionService,
 } from './ai.ts'
@@ -196,6 +197,7 @@ function createTestServiceFactories(overrides: TestCoreServiceOverrides) {
     indexStore: () => createTestIndexStoreService(),
     xArchive: () => createTestXArchiveService(),
     aiKeyValidation: () => createTestAiKeyValidationService(),
+    localCli: () => createTestLocalCliService(),
     languageModel: () => createTestLanguageModelService(),
     calendar: () => createTestCalendarService(),
     contacts: () => createTestContactsService(),

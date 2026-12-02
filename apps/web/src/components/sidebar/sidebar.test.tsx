@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   isOstensiblyEmptyNoteSource,
-  type AiProviderConfig,
   type GraphSessionService,
+  type ManualAiProviderConfig,
   type NoteDocumentService,
   type SettingsService,
 } from '@reflect/core'
@@ -41,7 +41,7 @@ const GRAPH = { root: '/notes', name: 'Notes', generation: 1 }
 /**
  * A provider that can transcribe audio memos.
  */
-const OPENAI: AiProviderConfig = {
+const OPENAI: ManualAiProviderConfig = {
   id: 'cfg-openai',
   provider: 'openai',
   model: 'gpt-5.1',
@@ -52,7 +52,7 @@ const OPENAI: AiProviderConfig = {
 const getPinnedNotes = vi.fn<() => Promise<PinnedNoteRow[]>>()
 const commitNoteFrontmatter = vi.fn<NoteDocumentService['commitFrontmatter']>()
 const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
-let aiProviders: AiProviderConfig[]
+let aiProviders: ManualAiProviderConfig[]
 
 // The services of the rendered app; set by `renderSidebar`.
 let opener: TestOpenerService

@@ -4,6 +4,7 @@ import type { AiProviderConfigService } from '../ai/ai-provider-config-service.t
 import {
   isAssetDescriptionRejected,
   type AssetDescriberService,
+  type AssetKind,
 } from '../ai/asset-describer-service.ts'
 import type {
   BackgroundReconciler,
@@ -158,9 +159,13 @@ const SKIP_COUNTER: Readonly<Record<AssetSkipReason, keyof AssetTally>> = {
   oversize: 'skippedOversize',
 }
 
-interface AssetContext {
+interface AssetProviderTarget {
   config: AiProviderConfig
   apiKey: string
+}
+
+interface AssetContext {
+  targetByKind: ReadonlyMap<AssetKind, AssetProviderTarget>
   generation: number
   isStale: () => boolean
   /**
@@ -500,7 +505,6 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
   async reconcile(
     input: ReconcileAssetDescriptionsInput,
   ): Promise<ReconcileAssetDescriptionsOutcome> {
-    const { aiProviderConfig, aiCredentials } = this.#deps
     const tally: AssetTally = {
       described: 0,
       skippedUpToDate: 0,
@@ -528,24 +532,13 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       return outcome(0, null)
     }
 
-    // Re-resolved every pass: a provider added in Settings mid-session must be
-    // seen by the very next pass. Unlike capture there is no non-AI fallback —
-    // no provider means nothing can be described, so the pass stops.
-    const config = aiProviderConfig.defaultProvider()
-    if (config === null) {
-      return outcome(total, { reason: 'config', message: 'No AI provider is configured.' })
-    }
-    const apiKey = await aiCredentials.read(config).catch(returnNull)
-    if (apiKey === null) {
-      return outcome(total, {
-        reason: 'config',
-        message: `The API key for the configured ${config.provider} model is missing from the keychain.`,
-      })
+    const targets = await this.#resolveProviderTargets(candidate.paths)
+    if (targets.kind === 'stop') {
+      return outcome(total, targets.stopped)
     }
 
     const ctx: AssetContext = {
-      config,
-      apiKey,
+      targetByKind: targets.targetByKind,
       generation: input.generation,
       isStale: () => input.isStale?.() === true,
       statByPath: await this.#statMap(input, candidate.listing),
@@ -641,6 +634,71 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
     }
   }
 
+  async #resolveProviderTargets(
+    paths: readonly string[],
+  ): Promise<
+    | { readonly kind: 'ready'; readonly targetByKind: ReadonlyMap<AssetKind, AssetProviderTarget> }
+    | { readonly kind: 'stop'; readonly stopped: ReconcileStop }
+  > {
+    const { aiProviderConfig, aiCredentials } = this.#deps
+    const candidateKinds = new Set<AssetKind>()
+    for (const assetPath of paths) {
+      const assetType = assetTypeFor(assetPath)
+      if (assetType !== null) {
+        candidateKinds.add(assetType.kind)
+      }
+    }
+
+    // Re-resolved every pass: a provider added in Settings mid-session must be
+    // seen by the very next pass. Unlike capture there is no non-AI fallback —
+    // no provider capable of handling any pending asset kind means the pass stops.
+    const configByKind: Readonly<Record<AssetKind, AiProviderConfig | null>> = {
+      image: aiProviderConfig.attachmentProvider('image'),
+      pdf: aiProviderConfig.attachmentProvider('pdf'),
+      svg: aiProviderConfig.defaultProvider(),
+    }
+    if (![...candidateKinds].some((kind) => configByKind[kind] !== null)) {
+      const hasConfiguredProvider =
+        aiProviderConfig.get().providers.length > 0 || configByKind.svg !== null
+      return {
+        kind: 'stop',
+        stopped: {
+          reason: 'config',
+          message: hasConfiguredProvider
+            ? 'No AI provider that supports attachments is configured.'
+            : 'No AI provider is configured.',
+        },
+      }
+    }
+
+    const targetByKind = new Map<AssetKind, AssetProviderTarget>()
+    const keyByConfigId = new Map<string, string>()
+    for (const kind of candidateKinds) {
+      const config = configByKind[kind]
+      if (config === null) {
+        continue
+      }
+      let apiKey = keyByConfigId.get(config.id)
+      if (apiKey === undefined) {
+        const readKey = await aiCredentials.read(config).catch(returnNull)
+        if (readKey === null) {
+          return {
+            kind: 'stop',
+            stopped: {
+              reason: 'config',
+              message: `The API key for the configured ${config.provider} model is missing from the keychain.`,
+            },
+          }
+        }
+        apiKey = readKey
+        keyByConfigId.set(config.id, apiKey)
+      }
+      targetByKind.set(kind, { config, apiKey })
+    }
+
+    return { kind: 'ready', targetByKind }
+  }
+
   async #readDescriptionSource(path: string, generation: number): Promise<string | null> {
     try {
       return await this.#deps.noteFile.read(path, generation)
@@ -694,6 +752,11 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       }
     }
 
+    const target = ctx.targetByKind.get(assetType.kind)
+    if (target === undefined && managed === null) {
+      return { kind: 'refused' } // no configured provider supports this asset kind
+    }
+
     // Cap before reading when the stat is known — never pull an oversize file's
     // bytes into memory just to skip it.
     if (stat !== undefined && stat.size > MAX_ASSET_BYTES) {
@@ -724,11 +787,15 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       return { kind: 'stop', stopped: STALE }
     }
 
+    if (target === undefined) {
+      return { kind: 'refused' } // no configured provider supports this asset kind
+    }
+
     let body: string
     try {
       body = await assetDescriber.describe({
-        config: ctx.config,
-        apiKey: ctx.apiKey,
+        config: target.config,
+        apiKey: target.apiKey,
         kind: assetType.kind,
         mediaType: assetType.mediaType,
         data: assetType.kind === 'svg' ? base64ToUtf8(base64) : base64,
@@ -754,8 +821,8 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
           source: assetPath,
           sourceHash,
           sourceSize,
-          provider: ctx.config.provider,
-          model: ctx.config.model,
+          provider: target.config.provider,
+          model: target.config.model,
           generatedAt: new Date(clock.now()).toISOString(),
         },
         body,

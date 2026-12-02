@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   audioMemoIdentity,
   audioMemoPartPath,
-  type AiProviderConfig,
   type AudioRecorderFinalSegment,
   type GraphInfo,
+  type ManualAiProviderConfig,
   AppError,
 } from '@reflect/core'
 import {
@@ -21,13 +21,13 @@ import { MobileAudioMemoProvider, useMobileAudioMemo } from './audio-memo-provid
 
 const GRAPH: GraphInfo = { root: '/notes', name: 'Notes', generation: 3 }
 
-const OPENAI: AiProviderConfig = {
+const OPENAI: ManualAiProviderConfig = {
   id: 'cfg-openai',
   provider: 'openai',
   model: 'gpt-5.1',
   keyHint: 'wxyz1',
 }
-const ANTHROPIC: AiProviderConfig = {
+const ANTHROPIC: ManualAiProviderConfig = {
   id: 'claude',
   provider: 'anthropic',
   model: 'claude-fable-5',
@@ -64,7 +64,7 @@ function useMobileAudioMemoView() {
   }
 }
 
-async function setup(provider: AiProviderConfig = OPENAI) {
+async function setup(provider: ManualAiProviderConfig = OPENAI) {
   const audioRecorder = createTestAudioRecorderService({ sessionStartedMs: SESSION_STARTED_MS })
   audioRecorder.setStopResult(RECORDING)
   const assetStore = createTestAssetStoreService({ sources: { [STAGED]: 'audio' } })

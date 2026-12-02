@@ -8,15 +8,17 @@ import type {
   LanguageModelV3Usage,
 } from '@ai-sdk/provider'
 import { createPrivacyService } from '../privacy/privacy-service.ts'
-import type { AiProviderConfig } from '../settings/schema.ts'
+import type { ManualAiProviderConfig } from '../settings/schema.ts'
 import { createAiCredentialService } from './ai-credential-service.ts'
 import { createAiProviderConfigService } from './ai-provider-config-service.ts'
 import {
   createTestAiKeyValidationService,
   createTestIdService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   createTestLoggerService,
   createTestNoteFileService,
+  createTestPlatformService,
   createTestSecretStoreService,
   createTestSettingsService,
   type TestLanguageModelSource,
@@ -130,8 +132,13 @@ describe('streamTransformTurn', () => {
   })
 })
 
-const OPENAI: AiProviderConfig = { id: 'a', provider: 'openai', model: 'gpt-5.5', keyHint: 'aaaa1' }
-const ANTHROPIC: AiProviderConfig = {
+const OPENAI: ManualAiProviderConfig = {
+  id: 'a',
+  provider: 'openai',
+  model: 'gpt-5.5',
+  keyHint: 'aaaa1',
+}
+const ANTHROPIC: ManualAiProviderConfig = {
   id: 'b',
   provider: 'anthropic',
   model: 'claude-opus-4-8',
@@ -140,7 +147,7 @@ const ANTHROPIC: AiProviderConfig = {
 
 async function createService(
   options: {
-    providers?: AiProviderConfig[]
+    providers?: ManualAiProviderConfig[]
     secrets?: Record<string, string>
     model?: TestLanguageModelSource
   } = {},
@@ -159,6 +166,8 @@ async function createService(
     settings,
     credentials,
     keyValidation: createTestAiKeyValidationService(),
+    localCli: createTestLocalCliService(),
+    platform: createTestPlatformService(),
     id: createTestIdService(),
   })
   providerConfig.get()

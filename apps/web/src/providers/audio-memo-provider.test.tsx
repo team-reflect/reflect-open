@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   audioMemoIdentity,
   audioMemoPartPath,
-  type AiProviderConfig,
   type AudioRecorderFinalSegment,
   type GraphInfo,
+  type ManualAiProviderConfig,
   AppError,
 } from '@reflect/core'
 import {
@@ -24,13 +24,13 @@ import { AudioMemoProvider, useAudioMemo, useAudioMemoPhase } from './audio-memo
 
 const GRAPH: GraphInfo = { root: '/notes', name: 'Notes', generation: 3 }
 
-const OPENAI: AiProviderConfig = {
+const OPENAI: ManualAiProviderConfig = {
   id: 'cfg-openai',
   provider: 'openai',
   model: 'gpt-5.1',
   keyHint: 'wxyz1',
 }
-const ANTHROPIC: AiProviderConfig = {
+const ANTHROPIC: ManualAiProviderConfig = {
   id: 'claude',
   provider: 'anthropic',
   model: 'claude-fable-5',
@@ -79,7 +79,7 @@ function ElapsedProbe(): null {
   return null
 }
 
-async function setup(provider: AiProviderConfig = OPENAI) {
+async function setup(provider: ManualAiProviderConfig = OPENAI) {
   const settings = createTestSettingsService({
     aiProviders: [provider],
     defaultAiProviderId: provider.id,

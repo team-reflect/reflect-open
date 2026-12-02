@@ -21,6 +21,10 @@ pub enum EventName {
     /// id-healed external one), with `{ "from": ..., "to": ... }`.
     #[serde(rename = "note:moved")]
     NoteMoved,
+    /// Streamed output and lifecycle events from a local AI CLI run, with a
+    /// [`crate::LocalCliStreamEvent`] payload.
+    #[serde(rename = "local-cli:event")]
+    LocalCliEvent,
 }
 
 impl EventName {
@@ -31,6 +35,7 @@ impl EventName {
             Self::IndexReconcile => "index:reconcile",
             Self::IndexCommitted => "index:committed",
             Self::NoteMoved => "note:moved",
+            Self::LocalCliEvent => "local-cli:event",
         }
     }
 }

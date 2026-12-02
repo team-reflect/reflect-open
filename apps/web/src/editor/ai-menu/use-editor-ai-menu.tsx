@@ -15,7 +15,6 @@ import type {
   SelectionMenuSearchHandler,
 } from '@meowdown/react'
 import {
-  chatModelOptions,
   filterAiPrompts,
   type AiPrompt,
   type AiPromptMode,
@@ -25,6 +24,7 @@ import { AiPreviewActions } from '@/editor/ai-menu/ai-preview-actions.tsx'
 import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useAiPrompts } from '@/hooks/use-ai-prompts.ts'
 import { useAiProviders } from '@/hooks/use-ai-providers.ts'
+import { useStore } from '@/lib/use-store.ts'
 import { useRouterActions } from '@/routing/router.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
@@ -89,7 +89,8 @@ export function useEditorAiMenu({
 }: EditorAiMenuOptions): EditorAiMenuValue {
   const toastController = useToastController()
   const { providers } = useAiProviders()
-  const { selectionTransform } = useCoreServices()
+  const { aiProviderConfig, selectionTransform } = useCoreServices()
+  const modelOptions = useStore(aiProviderConfig.chatModelOptionsStore)
   const { prompts } = useAiPrompts()
   const { navigate } = useRouterActions()
 
@@ -237,12 +238,12 @@ export function useEditorAiMenu({
     () => (
       <AiPreviewActions
         mode={runMode}
-        modelOptions={chatModelOptions(providers)}
+        modelOptions={modelOptions}
         onRetry={retry}
         onAcceptAs={acceptAs}
       />
     ),
-    [runMode, providers, retry, acceptAs],
+    [runMode, modelOptions, retry, acceptAs],
   )
 
   const onPendingReplacementResolve = useCallback<PendingReplacementResolveHandler>(() => {

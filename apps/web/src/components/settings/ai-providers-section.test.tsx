@@ -1,12 +1,23 @@
 import { page, userEvent, type Locator } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppError, settingsSchema, type HostedAiProviderConfig, type Settings } from '@reflect/core'
+import {
+  AppError,
+  localCliConfigId,
+  settingsSchema,
+  type HostedAiProviderConfig,
+  type LocalCliStatus,
+  type Settings,
+} from '@reflect/core'
 import {
   createTestDatabaseService,
   createTestCoreServices,
+  createTestLocalCliService,
+  createTestPlatformService,
   createTestSecretStoreService,
   createTestSettingsService,
   type TestAiKeyValidationService,
+  type TestLocalCliService,
+  type TestPlatformOptions,
   type TestSecretStoreService,
   type TestSettingsService,
 } from '@reflect/core/testing'
@@ -22,18 +33,27 @@ let keyValidation: TestAiKeyValidationService
 let stored: Partial<Settings>
 let settings: TestSettingsService
 let secrets: TestSecretStoreService
+let localCli: TestLocalCliService
 let failSecretSet: boolean
 let failLoad: boolean
 
-async function renderSection(): Promise<void> {
+interface RenderSectionOptions {
+  localCli?: TestLocalCliService
+  platform?: TestPlatformOptions
+}
+
+async function renderSection(options?: RenderSectionOptions): Promise<void> {
   settings = createTestSettingsService(stored)
   if (failLoad) {
     settings.failLoad()
   }
+  localCli = options?.localCli ?? createTestLocalCliService()
   const core = createTestCoreServices({
     database: createTestDatabaseService(),
     settings,
     secretStore: secrets,
+    localCli,
+    platform: createTestPlatformService(options?.platform),
   })
   keyValidation = core.aiKeyValidation
   await renderInApp(<AiProvidersSection />, { core, servicesOnly: true })
@@ -413,5 +433,205 @@ describe('AiProvidersSection', () => {
     await expect.element(page.getByText('Default', { exact: true })).toBeInTheDocument()
     // The badge lands on the first row; the second still offers "Make default".
     await expect.element(page.getByRole('button', { name: 'Make default' })).toBeInTheDocument()
+  })
+})
+
+function cliStatus(
+  overrides: Partial<LocalCliStatus> & Pick<LocalCliStatus, 'provider'>,
+): LocalCliStatus {
+  return {
+    installed: true,
+    authenticated: true,
+    binaryPath: `/usr/local/bin/${overrides.provider}`,
+    authMethod: null,
+    subscriptionLabel: null,
+    models: [],
+    ...overrides,
+  }
+}
+
+describe('AiProvidersSection local AI CLIs', () => {
+  it('displays signed-in Claude Code & Codex on macOS, switches default, updates models, refreshes, and toggles off', async () => {
+    const cliService = createTestLocalCliService({
+      status: 'ready',
+      clis: [
+        cliStatus({
+          provider: 'claude-code',
+          subscriptionLabel: 'Claude Max',
+          authMethod: 'claude.ai',
+        }),
+        cliStatus({
+          provider: 'codex',
+          authMethod: 'ChatGPT',
+          models: ['gpt-5.4-codex'],
+        }),
+      ],
+    })
+    await renderSection({ localCli: cliService })
+
+    await expect
+      .element(page.getByText('Add an API key to override or use alongside local CLIs.'))
+      .toBeInTheDocument()
+    await expect.element(page.getByText('Claude Code', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Signed in · Claude Max')).toBeInTheDocument()
+    await expect.element(page.getByText('Codex CLI', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Signed in · ChatGPT')).toBeInTheDocument()
+    // Never expose raw binary paths in the UI.
+    expect(document.body.textContent).not.toContain('/usr/local/bin/')
+
+    // Claude Code is Default out of the box; Codex offers "Make default".
+    const claudeRow = page.getByText('Claude Code', { exact: true }).element().closest('.grid')
+    const codexRow = page.getByText('Codex CLI', { exact: true }).element().closest('.grid')
+    expect(claudeRow?.textContent).toContain('Default')
+    expect(codexRow?.textContent).toContain('Make default')
+    const makeDefaultButton = page.getByRole('button', { name: 'Make default' })
+    await expectLocatorToHaveCount(makeDefaultButton, 1)
+
+    await makeDefaultButton.click()
+    await vi.waitFor(() => {
+      expect(lastSavedDoc().defaultAiProviderId).toBe(localCliConfigId('codex'))
+    })
+    await vi.waitFor(() => {
+      expect(claudeRow?.textContent).toContain('Make default')
+      expect(codexRow?.textContent).not.toContain('Make default')
+    })
+
+    // Changing a CLI model persists to `localCliModels`, including dynamically discovered models.
+    await page.getByRole('combobox', { name: 'Default model for Codex CLI' }).click()
+    await page.getByRole('option', { name: /gpt-5\.4-codex/ }).click()
+    await vi.waitFor(() => {
+      expect(lastSavedDoc().localCliModels).toEqual({ codex: 'gpt-5.4-codex' })
+    })
+
+    // Clicking Re-detect triggers `localCli.refresh()`.
+    await page.getByRole('button', { name: 'Re-detect local CLIs' }).click()
+    expect(cliService.refreshCalls()).toBe(1)
+
+    // Toggling off hides local CLIs and restores the standard empty-state copy.
+    const toggle = page.getByRole('switch', { name: 'Use local AI CLIs' })
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
+    await toggle.click()
+    await vi.waitFor(() => {
+      expect(lastSavedDoc().localCliEnabled).toBe(false)
+    })
+    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    expect(page.getByText('Signed in · Claude Max').query()).toBeNull()
+  })
+
+  it('shows a sign-in hint without Make default for installed-but-signed-out CLIs', async () => {
+    const cliService = createTestLocalCliService({
+      status: 'ready',
+      clis: [
+        cliStatus({
+          provider: 'gemini-cli',
+          installed: true,
+          authenticated: false,
+        }),
+      ],
+    })
+    await renderSection({ localCli: cliService })
+
+    await expect.element(page.getByText('Gemini CLI', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Installed · Not signed in')).toBeInTheDocument()
+    await expect.element(page.getByText(/Run gemini in Terminal to sign in/)).toBeInTheDocument()
+    expect(page.getByRole('button', { name: 'Make default' }).query()).toBeNull()
+  })
+
+  it('shows detecting state and disables re-detect while scanning with no cached CLIs', async () => {
+    const cliService = createTestLocalCliService({ status: 'detecting', clis: [] })
+    await renderSection({ localCli: cliService })
+
+    await expect.element(page.getByText('Checking for local CLIs…')).toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Re-detect local CLIs' })).toBeDisabled()
+  })
+
+  it('shows both API key and signed-in CLI, lets default switch between them, and excludes CLIs from Add provider', async () => {
+    stored = {
+      aiProviders: [entry({ id: 'a' })],
+      defaultAiProviderId: 'a',
+    }
+    const cliService = createTestLocalCliService({
+      status: 'ready',
+      clis: [
+        cliStatus({
+          provider: 'claude-code',
+          subscriptionLabel: 'Claude Pro',
+        }),
+      ],
+    })
+    await renderSection({ localCli: cliService })
+
+    await expect.element(page.getByText('Anthropic', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Claude Code', { exact: true })).toBeInTheDocument()
+    const anthropicRow = page.getByText('Anthropic', { exact: true }).element().closest('.grid')
+    const claudeRow = page.getByText('Claude Code', { exact: true }).element().closest('.grid')
+    expect(anthropicRow?.textContent).toContain('Default')
+    expect(claudeRow?.textContent).toContain('Make default')
+
+    // Switch default from API key to Claude Code CLI.
+    await page.getByRole('button', { name: 'Make default' }).click()
+    await vi.waitFor(() => {
+      expect(lastSavedDoc().defaultAiProviderId).toBe(localCliConfigId('claude-code'))
+    })
+    await vi.waitFor(() => {
+      expect(anthropicRow?.textContent).toContain('Make default')
+      expect(claudeRow?.textContent).not.toContain('Make default')
+    })
+
+    // Switch default back to the API key provider.
+    await page.getByRole('button', { name: 'Make default' }).click()
+    await vi.waitFor(() => {
+      expect(lastSavedDoc().defaultAiProviderId).toBe('a')
+    })
+
+    // Add provider dialog only offers manual API-key providers, never local CLIs.
+    const dialog = await openDialog()
+    await dialog.getByRole('combobox', { name: 'Provider' }).click()
+    await expect
+      .element(page.getByRole('option', { name: 'OpenAI', exact: true }))
+      .toBeInTheDocument()
+    await expect
+      .element(page.getByRole('option', { name: 'Anthropic', exact: true }))
+      .toBeInTheDocument()
+    expect(page.getByRole('option', { name: 'Claude Code' }).query()).toBeNull()
+    expect(page.getByRole('option', { name: 'Codex CLI' }).query()).toBeNull()
+    expect(page.getByRole('option', { name: 'Gemini CLI' }).query()).toBeNull()
+  })
+
+  it('allows unchecking default when adding the first API key alongside an active local CLI', async () => {
+    const cliService = createTestLocalCliService({
+      status: 'ready',
+      clis: [cliStatus({ provider: 'claude-code', subscriptionLabel: 'Claude Max' })],
+    })
+    await renderSection({ localCli: cliService })
+
+    const dialog = await openDialog()
+    const defaultCheckbox = dialog.getByRole('checkbox', { name: 'Use as the default provider' })
+    await expect.element(defaultCheckbox).toBeEnabled()
+    await expect.element(defaultCheckbox).toBeChecked()
+    await defaultCheckbox.click()
+    await expect.element(defaultCheckbox).not.toBeChecked()
+
+    await dialog.getByLabelText('API key').fill('sk-openai-transcribe')
+    await dialog.getByRole('button', { name: 'Add provider' }).click()
+
+    await vi.waitFor(() => expect(saved()).toHaveLength(1))
+    expect(lastSavedDoc().defaultAiProviderId).toBe(localCliConfigId('claude-code'))
+    expect(lastSavedDoc().aiProviders).toHaveLength(1)
+  })
+
+  it('does not render the Local AI CLIs section on non-macOS platforms', async () => {
+    const cliService = createTestLocalCliService({
+      status: 'ready',
+      clis: [cliStatus({ provider: 'claude-code', subscriptionLabel: 'Claude Max' })],
+    })
+    await renderSection({
+      localCli: cliService,
+      platform: { buildPlatform: 'linux', isMacosDesktop: false, isApplePlatform: false },
+    })
+
+    await expect.element(page.getByText(/No AI providers configured/)).toBeInTheDocument()
+    expect(page.getByText('Local AI CLIs').query()).toBeNull()
+    expect(page.getByRole('switch', { name: 'Use local AI CLIs' }).query()).toBeNull()
   })
 })

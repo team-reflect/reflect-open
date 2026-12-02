@@ -1,6 +1,11 @@
 import { page } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import type { Settings } from '@reflect/core'
+import {
+  createTestCoreServices,
+  createTestDatabaseService,
+  createTestLocalCliService,
+} from '@reflect/core/testing'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { DescribeAssetsField } from './describe-assets-field.tsx'
 
@@ -56,5 +61,86 @@ describe('DescribeAssetsField', () => {
     await page.getByRole('button', { name: /scan existing files/i }).click()
     await page.getByRole('button', { name: /cancel/i }).click()
     expect(backfill).toHaveBeenCalledTimes(0)
+  })
+
+  it('enables backfill when a signed-in local CLI is active with no manual API keys', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'claude-code',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/usr/local/bin/claude',
+            authMethod: 'claude.ai',
+            subscriptionLabel: 'Claude Max',
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeEnabled()
+  })
+
+  it('keeps backfill disabled when only Gemini CLI (text-only) is signed in', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'gemini-cli',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/opt/homebrew/bin/gemini',
+            authMethod: 'Google OAuth',
+            subscriptionLabel: null,
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeDisabled()
+  })
+
+  it('enables backfill when only Codex CLI (image-capable) is signed in', async () => {
+    const core = createTestCoreServices({
+      database: createTestDatabaseService(),
+      localCli: createTestLocalCliService({
+        status: 'ready',
+        clis: [
+          {
+            provider: 'codex',
+            installed: true,
+            authenticated: true,
+            binaryPath: '/opt/homebrew/bin/codex',
+            authMethod: 'ChatGPT Plus',
+            subscriptionLabel: 'Plus',
+            models: [],
+          },
+        ],
+      }),
+    })
+    await renderInApp(<DescribeAssetsField />, {
+      core,
+      graph: { generation: 5 },
+      settings: { describeAssets: true, aiProviders: [], defaultAiProviderId: null },
+    })
+
+    await expect.element(page.getByRole('button', { name: /scan existing files/i })).toBeEnabled()
   })
 })

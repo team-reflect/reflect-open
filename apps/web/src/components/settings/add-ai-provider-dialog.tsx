@@ -9,6 +9,10 @@ import {
 import type { NewAiProvider } from '@reflect/core'
 
 interface AddAiProviderDialogProps {
+  /** Whether at least one manual API-key provider is already configured. */
+  hasManualProviders?: boolean
+  /** Whether any provider (manual API key or active local CLI) is currently active. */
+  hasActiveProviders?: boolean
   /** Persists the new provider (keychain + settings); rejects on failure. */
   onAdd: (draft: NewAiProvider) => Promise<void>
   onClose: () => void
@@ -25,7 +29,12 @@ const AddAiProviderForm = lazy(async () => {
  * keychain, never into the settings document, and a failure keeps the dialog
  * open with the typed key intact for a retry.
  */
-export function AddAiProviderDialog({ onAdd, onClose }: AddAiProviderDialogProps): ReactElement {
+export function AddAiProviderDialog({
+  hasManualProviders = true,
+  hasActiveProviders = hasManualProviders,
+  onAdd,
+  onClose,
+}: AddAiProviderDialogProps): ReactElement {
   return (
     <Dialog
       open
@@ -42,7 +51,12 @@ export function AddAiProviderDialog({ onAdd, onClose }: AddAiProviderDialogProps
             </DialogDescription>
           </DialogHeader>
 
-          <AddAiProviderForm onAdd={onAdd} onClose={onClose} />
+          <AddAiProviderForm
+            hasManualProviders={hasManualProviders}
+            hasActiveProviders={hasActiveProviders}
+            onAdd={onAdd}
+            onClose={onClose}
+          />
         </DialogContent>
       </Suspense>
     </Dialog>

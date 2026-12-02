@@ -368,11 +368,11 @@ export const graphColorsSchema = z
   })
 
 /**
- * The AI providers Reflect can call directly (BYOK — the user's own keys, no
- * Reflect-hosted proxy). `openai-compatible` stores its user-supplied base URL
- * per configured entry.
+ * The manually added BYOK AI providers Reflect can call directly (the user's
+ * own keys, no Reflect-hosted proxy). `openai-compatible` stores its
+ * user-supplied base URL per configured entry.
  */
-export const aiProviderIdSchema = z.enum([
+export const manualAiProviderIdSchema = z.enum([
   'openai',
   'anthropic',
   'google',
@@ -380,9 +380,34 @@ export const aiProviderIdSchema = z.enum([
   'openai-compatible',
 ])
 
+export type ManualAiProviderId = z.infer<typeof manualAiProviderIdSchema>
+
+/**
+ * Local AI CLIs auto-detected on macOS desktop. Ephemeral — never persisted
+ * in `settings.aiProviders`.
+ */
+export const localCliProviderIdSchema = z.enum(['claude-code', 'codex', 'gemini-cli'])
+
+export type LocalCliProviderId = z.infer<typeof localCliProviderIdSchema>
+
+/**
+ * Every AI provider Reflect can run: manually configured BYOK providers plus
+ * locally installed AI CLIs on macOS desktop.
+ */
+export const aiProviderIdSchema = z.enum([
+  'openai',
+  'anthropic',
+  'google',
+  'openrouter',
+  'openai-compatible',
+  'claude-code',
+  'codex',
+  'gemini-cli',
+])
+
 export type AiProviderId = z.infer<typeof aiProviderIdSchema>
 
-export type HostedAiProviderId = Exclude<AiProviderId, 'openai-compatible'>
+export type HostedAiProviderId = Exclude<ManualAiProviderId, 'openai-compatible'>
 
 export const openAiCompatibleBaseUrlSchema = z
   .string()
@@ -430,7 +455,7 @@ const openAiCompatibleProviderConfigSchema = aiProviderConfigBaseSchema.extend({
 
 export type OpenAiCompatibleProviderConfig = z.infer<typeof openAiCompatibleProviderConfigSchema>
 
-export const aiProviderConfigSchema = z.discriminatedUnion('provider', [
+export const manualAiProviderConfigSchema = z.discriminatedUnion('provider', [
   openAiProviderConfigSchema,
   anthropicProviderConfigSchema,
   googleProviderConfigSchema,
@@ -438,9 +463,50 @@ export const aiProviderConfigSchema = z.discriminatedUnion('provider', [
   openAiCompatibleProviderConfigSchema,
 ])
 
-export type AiProviderConfig = z.infer<typeof aiProviderConfigSchema>
+export type ManualAiProviderConfig = z.infer<typeof manualAiProviderConfigSchema>
 
-export type HostedAiProviderConfig = Exclude<AiProviderConfig, { provider: 'openai-compatible' }>
+/**
+ * An ephemeral provider entry synthesized for a locally installed, signed-in
+ * AI CLI on macOS desktop. Never stored in `settings.aiProviders`.
+ */
+export interface LocalCliProviderConfig {
+  id: string
+  provider: LocalCliProviderId
+  model: string
+  keyHint: ''
+}
+
+export type AiProviderConfig = ManualAiProviderConfig | LocalCliProviderConfig
+
+export type HostedAiProviderConfig = Exclude<
+  ManualAiProviderConfig,
+  { provider: 'openai-compatible' }
+>
+
+/**
+ * Whether macOS desktop auto-detects locally installed AI CLIs (`claude`,
+ * `codex`, `gemini`). On by default so signed-in CLI users get out-of-the-box
+ * AI without entering an API key. Ignored on non-macOS platforms.
+ */
+export const localCliEnabledSchema = z.boolean().catch(true)
+
+/**
+ * Chosen default model per local AI CLI provider (e.g. `{ 'claude-code': 'sonnet' }`).
+ * Resilience is per entry: non-string or blank values are dropped while the
+ * rest load, and a non-object value degrades to the empty record.
+ */
+export const localCliModelsSchema = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((entries) => {
+    const models: Record<string, string> = {}
+    for (const [provider, value] of Object.entries(entries)) {
+      if (typeof value === 'string' && value.trim() !== '') {
+        models[provider] = value.trim()
+      }
+    }
+    return models
+  })
 
 /**
  * The `aiProviders` entry AI features use by default. A dangling or null id
@@ -498,7 +564,7 @@ export const aiProvidersSchema = z
   .catch([])
   .transform((entries) => {
     return entries.flatMap((entry) => {
-      const parsed = aiProviderConfigSchema.safeParse(entry)
+      const parsed = manualAiProviderConfigSchema.safeParse(entry)
       return parsed.success ? [parsed.data] : []
     })
   })
@@ -573,6 +639,8 @@ export const settingsSchema = z.looseObject({
   graphColors: graphColorsSchema,
   aiProviders: aiProvidersSchema,
   defaultAiProviderId: defaultAiProviderIdSchema,
+  localCliEnabled: localCliEnabledSchema,
+  localCliModels: localCliModelsSchema,
   chatModelSelection: chatModelSelectionSchema,
   chatSystemPrompt: chatSystemPromptSchema,
   aiPrompts: aiPromptsSchema,

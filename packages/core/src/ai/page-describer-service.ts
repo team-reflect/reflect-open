@@ -4,6 +4,7 @@ import { AppError } from '../errors.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
+import { aiProviderSupportsAttachments } from './provider-catalog.ts'
 import { clipAtWordBoundary } from './text.ts'
 
 /**
@@ -204,7 +205,10 @@ class PageDescriberServiceImpl implements PageDescriberService {
   async describe(request: DescribePageRequest): Promise<PageEnrichment> {
     const sdk = await import('@reflect/modules/ai')
     const content: UserContent = [{ type: 'text', text: describePrompt(request) }]
-    if (request.screenshotBase64) {
+    if (
+      request.screenshotBase64 &&
+      aiProviderSupportsAttachments(request.config.provider, 'image')
+    ) {
       content.push({
         type: 'file',
         data: request.screenshotBase64,

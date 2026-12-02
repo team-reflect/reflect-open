@@ -1,5 +1,10 @@
-import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../../settings/schema.ts'
-import { aiProvider } from '../provider-catalog.ts'
+import type {
+  AiProviderConfig,
+  AiProviderId,
+  ChatModelSelection,
+  LocalCliProviderId,
+} from '../../settings/schema.ts'
+import { aiProvider, isLocalCliProvider } from '../provider-catalog.ts'
 import { defaultAiProvider, type AiProvidersState } from '../provider-config.ts'
 
 /**
@@ -23,15 +28,31 @@ export interface ChatModelOption {
 
 /**
  * Every model the chat picker offers, grouped consecutively per configured
- * entry: the provider's curated catalog, plus the entry's configured default
- * model when it's a custom id outside the catalog.
+ * entry: the provider's curated catalog, plus any dynamically discovered local
+ * CLI models (e.g. Codex `models_cache.json`), plus the entry's configured
+ * default model when it's a custom id outside the list.
  */
-export function chatModelOptions(providers: AiProviderConfig[]): ChatModelOption[] {
+export function chatModelOptions(
+  providers: AiProviderConfig[],
+  discoveredCliModels?: Partial<Record<LocalCliProviderId, readonly string[]>>,
+): ChatModelOption[] {
   return providers.flatMap((entry) => {
-    const catalog = aiProvider(entry.provider).models
-    const models = catalog.some((model) => model.id === entry.model)
-      ? catalog
-      : [...catalog, { id: entry.model, label: entry.model }]
+    const models: Array<{ id: string; label: string }> = aiProvider(entry.provider).models.map(
+      (model) => ({ id: model.id, label: model.label }),
+    )
+    const seen = new Set(models.map((model) => model.id))
+    if (isLocalCliProvider(entry.provider)) {
+      for (const rawSlug of discoveredCliModels?.[entry.provider] ?? []) {
+        const slug = rawSlug.trim()
+        if (slug !== '' && !seen.has(slug)) {
+          seen.add(slug)
+          models.push({ id: slug, label: slug })
+        }
+      }
+    }
+    if (!seen.has(entry.model)) {
+      models.push({ id: entry.model, label: entry.model })
+    }
     return models.map((model) => ({
       configId: entry.id,
       provider: entry.provider,

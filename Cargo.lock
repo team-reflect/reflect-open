@@ -4477,6 +4477,7 @@ dependencies = [
 name = "reflect-open"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "block2",
  "dirs",
  "log",
@@ -6230,6 +6231,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

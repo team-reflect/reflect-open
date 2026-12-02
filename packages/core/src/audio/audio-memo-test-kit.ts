@@ -3,6 +3,7 @@ import { audioMemoIdentity } from './audio-memo.ts'
 import { aiKeySecretName, createAiCredentialService } from '../ai/ai-credential-service.ts'
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
 import type { AiProvidersState } from '../ai/provider-config.ts'
+import type { ManualAiProviderConfig } from '../settings/schema.ts'
 import {
   createTranscriptEnrichmentService,
   type TranscriptEnrichmentService,
@@ -16,11 +17,13 @@ import {
   createTestIdService,
   createTestAssetStoreService,
   createTestLanguageModelService,
+  createTestLocalCliService,
   createTestClockService,
   createTestFileChangeService,
   createTestActivityPort,
   createTestNoteDocumentService,
   createTestNoteFileService,
+  createTestPlatformService,
   createTestProgressPort,
   createTestSecretStoreService,
   createTestSettingsService,
@@ -62,11 +65,14 @@ export const ANTHROPIC_CONFIG = {
   keyHint: 'wxyz1',
 } as const
 
-export const PROVIDERS: AiProvidersState = {
+export const PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
   providers: [OPENAI_CONFIG],
   defaultProviderId: 'cfg-openai',
 }
-export const NO_PROVIDERS: AiProvidersState = { providers: [], defaultProviderId: null }
+export const NO_PROVIDERS: AiProvidersState<ManualAiProviderConfig> = {
+  providers: [],
+  defaultProviderId: null,
+}
 
 export const OPENAI_KEY = aiKeySecretName('cfg-openai')
 export const ANTHROPIC_KEY = aiKeySecretName('cfg-anthropic')
@@ -79,7 +85,7 @@ export const MEMO = audioMemoIdentity(RECORDED_AT, 'audio/webm;codecs=opus')
 export const DAILY = 'daily/2026-06-11.md'
 
 export interface AudioMemoTestKitOptions {
-  providers?: AiProvidersState
+  providers?: AiProvidersState<ManualAiProviderConfig>
 }
 
 export interface AudioMemoTestKit {
@@ -165,6 +171,8 @@ export async function createAudioMemoTestKit(
       settings,
       credentials: aiCredentials,
       keyValidation: createTestAiKeyValidationService(),
+      localCli: createTestLocalCliService(),
+      platform: createTestPlatformService(),
       id: createTestIdService(),
     }),
     aiCredentials,

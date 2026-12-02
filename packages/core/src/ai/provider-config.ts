@@ -1,4 +1,5 @@
 import type { AiProviderConfig } from '../settings/schema.ts'
+import { aiProviderSupportsAttachments, type AiAttachmentKind } from './provider-catalog.ts'
 
 /**
  * Pure transforms over the configured-AI-provider state (Plan 10). The
@@ -10,8 +11,8 @@ import type { AiProviderConfig } from '../settings/schema.ts'
  */
 
 /** The two settings-document keys these transforms operate on, together. */
-export interface AiProvidersState {
-  providers: AiProviderConfig[]
+export interface AiProvidersState<TProvider extends AiProviderConfig = AiProviderConfig> {
+  providers: TProvider[]
   defaultProviderId: string | null
 }
 
@@ -31,11 +32,11 @@ export function apiKeyHint(key: string): string {
  * Append `entry`; it becomes the default when requested or when it is the
  * first entry.
  */
-export function withAiProviderAdded(
-  state: AiProvidersState,
-  entry: AiProviderConfig,
+export function withAiProviderAdded<TProvider extends AiProviderConfig>(
+  state: AiProvidersState<TProvider>,
+  entry: TProvider,
   makeDefault: boolean,
-): AiProvidersState {
+): AiProvidersState<TProvider> {
   return {
     providers: [...state.providers, entry],
     defaultProviderId:
@@ -47,7 +48,10 @@ export function withAiProviderAdded(
  * Remove the entry with `id`. If it was the default, the first remaining
  * entry takes over (`null` when the list empties).
  */
-export function withAiProviderRemoved(state: AiProvidersState, id: string): AiProvidersState {
+export function withAiProviderRemoved<TProvider extends AiProviderConfig>(
+  state: AiProvidersState<TProvider>,
+  id: string,
+): AiProvidersState<TProvider> {
   const providers = state.providers.filter((provider) => provider.id !== id)
   return {
     providers,
@@ -65,6 +69,26 @@ export function defaultAiProvider(state: AiProvidersState): AiProviderConfig | n
   return (
     state.providers.find((provider) => provider.id === state.defaultProviderId) ??
     state.providers[0] ??
+    null
+  )
+}
+
+/**
+ * The entry attachment-backed AI features (image/PDF OCR) should use for `kind`
+ * (defaults to `'image'`): the app-wide default when it supports that
+ * attachment kind, otherwise the first configured provider that does, or `null`
+ * when none can handle it.
+ */
+export function pickAttachmentProvider(
+  state: AiProvidersState,
+  kind?: AiAttachmentKind,
+): AiProviderConfig | null {
+  const preferred = defaultAiProvider(state)
+  if (preferred !== null && aiProviderSupportsAttachments(preferred.provider, kind)) {
+    return preferred
+  }
+  return (
+    state.providers.find((provider) => aiProviderSupportsAttachments(provider.provider, kind)) ??
     null
   )
 }

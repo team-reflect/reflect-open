@@ -1,12 +1,66 @@
 import type { AnthropicProvider } from '@reflect/modules/ai-sdk/anthropic'
 import type { GoogleProvider } from '@reflect/modules/ai-sdk/google'
 import type { OpenAIProvider } from '@reflect/modules/ai-sdk/openai'
-import type { AiProviderId } from '../settings/schema.ts'
+import {
+  localCliProviderIdSchema,
+  type AiProviderConfig,
+  type AiProviderId,
+  type LocalCliProviderConfig,
+  type LocalCliProviderId,
+  type ManualAiProviderId,
+} from '../settings/schema.ts'
 
 import { DEFAULT_OPENAI_COMPATIBLE_MODEL } from './openai-compatible.ts'
 
 /** A compile-time guarantee that an array has at least one element. */
 type NonEmptyArray<ElementType> = [ElementType, ...ElementType[]]
+
+/**
+ * Local AI CLI providers supported on macOS desktop, in default priority order.
+ */
+export const LOCAL_CLI_PROVIDER_IDS = ['claude-code', 'codex', 'gemini-cli'] as const
+
+/**
+ * Sentinel model id meaning "let the local CLI pick its own configured default model".
+ */
+export const LOCAL_CLI_DEFAULT_MODEL = 'default'
+
+const LOCAL_CLI_CONFIG_ID_PREFIX = 'local-cli:'
+
+/**
+ * Stable synthetic config id for a detected local AI CLI provider.
+ */
+export function localCliConfigId(provider: LocalCliProviderId): string {
+  return `${LOCAL_CLI_CONFIG_ID_PREFIX}${provider}`
+}
+
+/**
+ * Extract the {@link LocalCliProviderId} from a synthetic config id, or `null`
+ * for manually added provider ids.
+ */
+export function localCliProviderFromConfigId(id: string): LocalCliProviderId | null {
+  if (!id.startsWith(LOCAL_CLI_CONFIG_ID_PREFIX)) {
+    return null
+  }
+  const parsed = localCliProviderIdSchema.safeParse(id.slice(LOCAL_CLI_CONFIG_ID_PREFIX.length))
+  return parsed.success ? parsed.data : null
+}
+
+/**
+ * Type guard narrowing an {@link AiProviderId} to a {@link LocalCliProviderId}.
+ */
+export function isLocalCliProvider(id: AiProviderId): id is LocalCliProviderId {
+  return (LOCAL_CLI_PROVIDER_IDS as readonly string[]).includes(id)
+}
+
+/**
+ * Type guard narrowing an {@link AiProviderConfig} to a {@link LocalCliProviderConfig}.
+ */
+export function isLocalCliProviderConfig(
+  config: AiProviderConfig,
+): config is LocalCliProviderConfig {
+  return isLocalCliProvider(config.provider)
+}
 
 /**
  * The static BYOK provider catalog (Plan 10): display names, key hints, and
@@ -30,9 +84,9 @@ export interface AiModelOption<Id extends string = string> {
   contextWindow: number
 }
 
-/** One supported BYOK provider. */
-export interface AiProviderInfo {
-  id: AiProviderId
+/** One supported AI provider. */
+export interface AiProviderInfo<Id extends AiProviderId = AiProviderId> {
+  id: Id
   /** Human-readable provider name shown in pickers. */
   label: string
   /** Whether a non-empty key must be stored before this provider can be used. */
@@ -94,7 +148,10 @@ const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', contextWindow: 1_000_000 },
 ]
 
-export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+/**
+ * The 5 manually configurable BYOK providers offered by the "Add provider" form.
+ */
+export const MANUAL_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ManualAiProviderId>> = [
   {
     id: 'openai',
     label: 'OpenAI',
@@ -144,6 +201,47 @@ export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
   },
 ]
 
+/**
+ * The auto-detected local AI CLI providers available on macOS desktop.
+ */
+export const LOCAL_CLI_PROVIDERS: NonEmptyArray<AiProviderInfo<LocalCliProviderId>> = [
+  {
+    id: 'claude-code',
+    label: 'Claude Code',
+    apiKeyRequired: false,
+    keyPlaceholder: '',
+    models: [
+      { id: LOCAL_CLI_DEFAULT_MODEL, label: 'Default', contextWindow: 1_000_000 },
+      { id: 'sonnet', label: 'Claude Sonnet', contextWindow: 1_000_000 },
+      { id: 'opus', label: 'Claude Opus', contextWindow: 1_000_000 },
+      { id: 'haiku', label: 'Claude Haiku', contextWindow: 1_000_000 },
+    ],
+  },
+  {
+    id: 'codex',
+    label: 'Codex CLI',
+    apiKeyRequired: false,
+    keyPlaceholder: '',
+    models: [{ id: LOCAL_CLI_DEFAULT_MODEL, label: 'Default', contextWindow: 1_000_000 }],
+  },
+  {
+    id: 'gemini-cli',
+    label: 'Gemini CLI',
+    apiKeyRequired: false,
+    keyPlaceholder: '',
+    models: [
+      { id: LOCAL_CLI_DEFAULT_MODEL, label: 'Default', contextWindow: 1_000_000 },
+      { id: 'pro', label: 'Gemini Pro', contextWindow: 1_000_000 },
+      { id: 'flash', label: 'Gemini Flash', contextWindow: 1_000_000 },
+    ],
+  },
+]
+
+export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
+  ...MANUAL_AI_PROVIDERS,
+  ...LOCAL_CLI_PROVIDERS,
+]
+
 /** The catalog entry for `id` (every `AiProviderId` is in the catalog). */
 export function aiProvider(id: AiProviderId): AiProviderInfo {
   const provider = AI_PROVIDERS.find((candidate) => candidate.id === id)
@@ -156,6 +254,31 @@ export function aiProvider(id: AiProviderId): AiProviderInfo {
 /** Whether a configured provider must have a non-empty keychain secret. */
 export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
   return aiProvider(id).apiKeyRequired
+}
+
+/**
+ * Binary attachment kinds supported by AI workflows (for example asset OCR and
+ * link-capture screenshots).
+ */
+export type AiAttachmentKind = 'image' | 'pdf'
+
+/**
+ * Whether a provider supports binary attachments of `kind` (defaults to
+ * `'image'`). Gemini CLI headless mode runs with tools disabled and text-only
+ * stdin, so it accepts no binary attachments. Codex CLI attaches image files
+ * via `--image`, so it accepts `'image'` attachments but not `'pdf'`.
+ */
+export function aiProviderSupportsAttachments(
+  id: AiProviderId,
+  kind: AiAttachmentKind = 'image',
+): boolean {
+  if (id === 'gemini-cli') {
+    return false
+  }
+  if (id === 'codex') {
+    return kind === 'image'
+  }
+  return true
 }
 
 /**

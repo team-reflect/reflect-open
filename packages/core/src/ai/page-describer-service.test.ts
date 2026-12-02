@@ -129,6 +129,28 @@ describe('PageDescriberService', () => {
     expect(parts.map((part) => part.type)).toEqual(['text'])
   })
 
+  it('keeps the JPEG screenshot for Codex CLI and omits it for Gemini CLI', async () => {
+    const codexCalls = modelAnsweringObject('Codex title', 'Codex description.')
+    await request({
+      config: { id: 'local-cli:codex', provider: 'codex', model: 'default', keyHint: '' },
+      apiKey: '',
+      screenshotBase64: 'aGVsbG8=',
+    })
+    const codexParts = codexCalls[0]!.prompt.find((candidate) => candidate.role === 'user')!
+      .content as Array<{ type: string; mediaType?: string }>
+    expect(codexParts.find((part) => part.type === 'file')?.mediaType).toBe('image/jpeg')
+
+    const geminiCalls = modelAnsweringObject('Gemini title', 'Gemini description.')
+    await request({
+      config: { id: 'local-cli:gemini-cli', provider: 'gemini-cli', model: 'default', keyHint: '' },
+      apiKey: '',
+      screenshotBase64: 'aGVsbG8=',
+    })
+    const geminiParts = geminiCalls[0]!.prompt.find((candidate) => candidate.role === 'user')!
+      .content as Array<{ type: string }>
+    expect(geminiParts.map((part) => part.type)).toEqual(['text'])
+  })
+
   it('tells the model to rebuild share-sheet boilerplate titles from the page', async () => {
     const calls = modelAnsweringObject('A title', 'A description.')
 

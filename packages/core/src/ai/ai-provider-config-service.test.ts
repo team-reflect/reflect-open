@@ -1,14 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { LocalCliStatus } from '@reflect/types'
 import { AppError, isAppError } from '../errors.ts'
 import type { HostedAiProviderConfig, Settings } from '../settings/schema.ts'
 import {
   createTestAiKeyValidationService,
   createTestIdService,
+  createTestLocalCliService,
+  createTestPlatformService,
   createTestSecretStoreService,
   createTestSettingsService,
 } from '../testing/index.ts'
 import { createAiCredentialService } from './ai-credential-service.ts'
 import { createAiProviderConfigService, type NewAiProvider } from './ai-provider-config-service.ts'
+import { localCliConfigId } from './provider-catalog.ts'
 
 function entry(overrides: Partial<HostedAiProviderConfig>): HostedAiProviderConfig {
   return {
@@ -16,6 +20,22 @@ function entry(overrides: Partial<HostedAiProviderConfig>): HostedAiProviderConf
     provider: 'anthropic',
     model: 'claude-opus-4-8',
     keyHint: 'wxyz1',
+    ...overrides,
+  }
+}
+
+function cliStatus(
+  provider: LocalCliStatus['provider'],
+  overrides: Partial<LocalCliStatus> = {},
+): LocalCliStatus {
+  return {
+    provider,
+    installed: true,
+    authenticated: true,
+    binaryPath: `/opt/homebrew/bin/${provider}`,
+    authMethod: 'subscription',
+    subscriptionLabel: 'Pro',
+    models: [],
     ...overrides,
   }
 }
@@ -35,7 +55,12 @@ function draft(overrides: Partial<NewAiProvider> = {}): NewAiProvider {
 
 async function createService(
   initial: Partial<Settings> = {},
-  options: { failLoad?: boolean; secrets?: Record<string, string> } = {},
+  options: {
+    failLoad?: boolean
+    secrets?: Record<string, string>
+    clis?: readonly LocalCliStatus[]
+    isMacosDesktop?: boolean
+  } = {},
 ) {
   const settings = createTestSettingsService(initial)
   if (options.failLoad === true) {
@@ -43,16 +68,22 @@ async function createService(
   }
   const secretStore = createTestSecretStoreService(options.secrets)
   const keyValidation = createTestAiKeyValidationService()
+  const localCli = createTestLocalCliService({ clis: options.clis ?? [] })
+  const platform = createTestPlatformService({
+    isMacosDesktop: options.isMacosDesktop ?? true,
+  })
   const id = createTestIdService()
   const service = createAiProviderConfigService({
     settings,
     credentials: createAiCredentialService({ secretStore }),
     keyValidation,
+    localCli,
+    platform,
     id,
   })
   service.get()
   await settings.whenLoaded()
-  return { settings, secretStore, keyValidation, id, service }
+  return { settings, secretStore, keyValidation, localCli, platform, id, service }
 }
 
 describe('AiProviderConfigService', () => {
@@ -169,6 +200,8 @@ describe('AiProviderConfigService', () => {
       settings,
       credentials,
       keyValidation: createTestAiKeyValidationService(),
+      localCli: createTestLocalCliService(),
+      platform: createTestPlatformService(),
       id: createTestIdService(),
     })
     service.get()
@@ -371,5 +404,237 @@ describe('AiProviderConfigService', () => {
 
     expect(service.audioMemoEnrichmentConfig()).toMatchObject({ id: 'b', provider: 'openai' })
     expect(service.audioMemoEnrichmentConfig()?.model).not.toBe(B.model)
+  })
+
+  describe('local AI CLIs', () => {
+    it('auto-selects the first signed-in local CLI as default when no manual API keys exist', async () => {
+      const { service } = await createService(
+        {},
+        {
+          clis: [
+            cliStatus('gemini-cli'),
+            cliStatus('codex', { authenticated: false }),
+            cliStatus('claude-code'),
+          ],
+        },
+      )
+
+      // Ordered claude-code -> codex -> gemini-cli; unauthenticated CLIs are excluded.
+      expect(service.get().providers).toEqual([
+        {
+          id: localCliConfigId('claude-code'),
+          provider: 'claude-code',
+          model: 'default',
+          keyHint: '',
+        },
+        {
+          id: localCliConfigId('gemini-cli'),
+          provider: 'gemini-cli',
+          model: 'default',
+          keyHint: '',
+        },
+      ])
+      expect(service.defaultProvider()).toEqual({
+        id: localCliConfigId('claude-code'),
+        provider: 'claude-code',
+        model: 'default',
+        keyHint: '',
+      })
+      expect(service.audioMemoEnrichmentConfig()).toEqual({
+        id: localCliConfigId('claude-code'),
+        provider: 'claude-code',
+        model: 'haiku',
+        keyHint: '',
+      })
+    })
+
+    it('gives manual API keys priority over local CLIs unless a CLI is explicitly made default', async () => {
+      const { service, settings } = await createService(
+        { aiProviders: [A], defaultAiProviderId: null },
+        { clis: [cliStatus('claude-code')] },
+      )
+
+      expect(service.defaultProvider()).toEqual(A)
+
+      service.makeDefault(localCliConfigId('claude-code'))
+      expect(service.defaultProvider()).toEqual({
+        id: localCliConfigId('claude-code'),
+        provider: 'claude-code',
+        model: 'default',
+        keyHint: '',
+      })
+      expect(settings.get().defaultAiProviderId).toBe(localCliConfigId('claude-code'))
+
+      service.makeDefault(A.id)
+      expect(service.defaultProvider()).toEqual(A)
+    })
+
+    it('preserves an active local CLI default when adding a manual provider with isDefault: false, and switches when isDefault: true', async () => {
+      const { service, settings, id } = await createService(
+        {},
+        { clis: [cliStatus('claude-code')] },
+      )
+
+      expect(service.defaultProvider()?.id).toBe(localCliConfigId('claude-code'))
+
+      await service.add(draft({ isDefault: false }))
+      expect(settings.get().aiProviders).toHaveLength(1)
+      expect(settings.get().defaultAiProviderId).toBe(localCliConfigId('claude-code'))
+      expect(service.defaultProvider()?.id).toBe(localCliConfigId('claude-code'))
+
+      await service.add(draft({ isDefault: true }))
+      expect(settings.get().defaultAiProviderId).toBe(id.issued()[1])
+      expect(service.defaultProvider()?.id).toBe(id.issued()[1])
+    })
+
+    it('persists local CLI default model choices in settings.localCliModels without writing aiProviders', async () => {
+      const { service, settings } = await createService({}, { clis: [cliStatus('claude-code')] })
+
+      service.setDefaultModel(localCliConfigId('claude-code'), ' sonnet ')
+      expect(settings.get().localCliModels).toEqual({ 'claude-code': 'sonnet' })
+      expect(settings.get().aiProviders).toEqual([])
+      expect(service.defaultProvider()?.model).toBe('sonnet')
+    })
+
+    it('hides local CLIs when localCliEnabled is false and updates subscribers live', async () => {
+      const { service, settings, localCli } = await createService(
+        {},
+        { clis: [cliStatus('claude-code')] },
+      )
+      let notifications = 0
+      const unlisten = service.subscribe(() => {
+        notifications += 1
+      })
+
+      expect(service.get().providers).toHaveLength(1)
+
+      settings.update({ localCliEnabled: false })
+      expect(service.get().providers).toEqual([])
+      expect(service.defaultProvider()).toBeNull()
+      expect(notifications).toBe(1)
+
+      settings.update({ localCliEnabled: true })
+      expect(service.get().providers).toHaveLength(1)
+      expect(notifications).toBe(2)
+
+      localCli.setClis([cliStatus('claude-code'), cliStatus('codex')])
+      expect(service.get().providers).toHaveLength(2)
+      expect(notifications).toBe(3)
+      unlisten()
+    })
+
+    it('never exposes local CLIs on non-macOS platforms', async () => {
+      const { service } = await createService(
+        {},
+        { clis: [cliStatus('claude-code')], isMacosDesktop: false },
+      )
+
+      expect(service.get().providers).toEqual([])
+      expect(service.defaultProvider()).toBeNull()
+    })
+
+    it('treats remove() on a local CLI id as a no-op without touching keychain or settings', async () => {
+      const { service, secretStore, settings } = await createService(
+        { aiProviders: [A], defaultAiProviderId: A.id },
+        { clis: [cliStatus('claude-code')], secrets: { 'ai-api-key:a': 'sk-a' } },
+      )
+      const deleteSpy = vi.spyOn(secretStore, 'delete')
+
+      await service.remove(localCliConfigId('claude-code'))
+      expect(deleteSpy).not.toHaveBeenCalled()
+      expect(settings.get().aiProviders).toEqual([A])
+      expect(service.get().providers).toHaveLength(2)
+    })
+
+    it('includes detected CLIs and dynamic Codex models in chatModelOptions() and chatModelOptionsStore', async () => {
+      const { service, localCli } = await createService(
+        {},
+        {
+          clis: [
+            cliStatus('claude-code'),
+            cliStatus('codex', { models: ['gpt-5.4', 'o3', 'default'] }),
+          ],
+        },
+      )
+
+      const options = service.chatModelOptions()
+      expect(
+        options
+          .filter((option) => option.provider === 'claude-code')
+          .map((option) => option.modelId),
+      ).toEqual(['default', 'sonnet', 'opus', 'haiku'])
+      expect(
+        options.filter((option) => option.provider === 'codex').map((option) => option.modelId),
+      ).toEqual(['default', 'gpt-5.4', 'o3'])
+
+      let notifications = 0
+      const unlisten = service.chatModelOptionsStore.subscribe(() => {
+        notifications += 1
+      })
+
+      localCli.setClis([
+        cliStatus('claude-code'),
+        cliStatus('codex', { models: ['gpt-5.4', 'o3', 'gpt-5.6-codex'] }),
+      ])
+      expect(notifications).toBe(1)
+      expect(
+        service.chatModelOptionsStore
+          .get()
+          .filter((option) => option.provider === 'codex')
+          .map((option) => option.modelId),
+      ).toEqual(['default', 'gpt-5.4', 'o3', 'gpt-5.6-codex'])
+      unlisten()
+    })
+
+    it('selects appropriate audio memo enrichment models for each local CLI', async () => {
+      const codex = await createService({}, { clis: [cliStatus('codex')] })
+      expect(codex.service.audioMemoEnrichmentConfig()).toEqual({
+        id: localCliConfigId('codex'),
+        provider: 'codex',
+        model: 'default',
+        keyHint: '',
+      })
+
+      const gemini = await createService({}, { clis: [cliStatus('gemini-cli')] })
+      expect(gemini.service.audioMemoEnrichmentConfig()).toEqual({
+        id: localCliConfigId('gemini-cli'),
+        provider: 'gemini-cli',
+        model: 'flash',
+        keyHint: '',
+      })
+    })
+
+    it('excludes text-only Gemini CLI from attachmentProvider() and falls back to capable providers', async () => {
+      const geminiOnly = await createService({}, { clis: [cliStatus('gemini-cli')] })
+      expect(geminiOnly.service.defaultProvider()?.provider).toBe('gemini-cli')
+      expect(geminiOnly.service.attachmentProvider()).toBeNull()
+      expect(geminiOnly.service.attachmentProvider('image')).toBeNull()
+      expect(geminiOnly.service.attachmentProvider('pdf')).toBeNull()
+
+      const geminiDefaultWithClaude = await createService(
+        { defaultAiProviderId: localCliConfigId('gemini-cli') },
+        { clis: [cliStatus('claude-code'), cliStatus('gemini-cli')] },
+      )
+      expect(geminiDefaultWithClaude.service.defaultProvider()?.provider).toBe('gemini-cli')
+      expect(geminiDefaultWithClaude.service.attachmentProvider()?.provider).toBe('claude-code')
+      expect(geminiDefaultWithClaude.service.attachmentProvider('pdf')?.provider).toBe(
+        'claude-code',
+      )
+    })
+
+    it('uses Codex CLI for image attachments but excludes it for PDFs and falls back when possible', async () => {
+      const codexOnly = await createService({}, { clis: [cliStatus('codex')] })
+      expect(codexOnly.service.attachmentProvider()?.provider).toBe('codex')
+      expect(codexOnly.service.attachmentProvider('image')?.provider).toBe('codex')
+      expect(codexOnly.service.attachmentProvider('pdf')).toBeNull()
+
+      const codexDefaultWithClaude = await createService(
+        { defaultAiProviderId: localCliConfigId('codex') },
+        { clis: [cliStatus('claude-code'), cliStatus('codex')] },
+      )
+      expect(codexDefaultWithClaude.service.defaultProvider()?.provider).toBe('codex')
+      expect(codexDefaultWithClaude.service.attachmentProvider('image')?.provider).toBe('codex')
+      expect(codexDefaultWithClaude.service.attachmentProvider('pdf')?.provider).toBe('claude-code')
+    })
   })
 })

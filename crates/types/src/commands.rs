@@ -176,6 +176,9 @@ macro_rules! commands {
                 calendar::calendar_request_access() -> bool,
                 calendar::calendar_list_calendars() -> Vec<CalendarInfo>,
                 calendar::calendar_list_events(start: f64, end: f64, calendar_ids: Vec<String>) -> Vec<CalendarEvent>,
+                local_cli::local_cli_detect() -> Vec<LocalCliStatus>,
+                local_cli::local_cli_run(request: LocalCliRunRequest) -> LocalCliRunResult,
+                local_cli::local_cli_cancel(request_id: String) -> (),
             }
             shell {
                 "plugin:recording|start_recording" => recording_start(RecordingStartArgs) -> RecordingSessionStart,

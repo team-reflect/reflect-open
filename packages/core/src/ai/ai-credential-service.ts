@@ -1,6 +1,6 @@
 import type { SecretStoreService } from '../secrets/secret-store-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
-import { aiProviderRequiresApiKey } from './provider-catalog.ts'
+import { aiProviderRequiresApiKey, isLocalCliProvider } from './provider-catalog.ts'
 import { returnNull } from '@ocavue/utils'
 
 /**
@@ -60,6 +60,9 @@ class AiCredentialServiceImpl implements AiCredentialService {
   }
 
   async read(config: AiProviderConfig): Promise<string | null> {
+    if (isLocalCliProvider(config.provider)) {
+      return ''
+    }
     const apiKey = await this.#deps.secretStore.get(aiKeySecretName(config.id))
     if (apiKey !== null) {
       return apiKey

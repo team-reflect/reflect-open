@@ -4,7 +4,7 @@ import { createTodayService } from '../../daily/today-service.ts'
 import { createGraphSession } from '../../graph/graph-session.ts'
 import type { EmbedStatus } from '../../embeddings/embedding-runtime-service.ts'
 import type { GraphInfo } from '../../graph/schemas.ts'
-import type { AiProviderConfig, Settings } from '../../settings/schema.ts'
+import type { ManualAiProviderConfig, Settings } from '../../settings/schema.ts'
 import {
   TEST_EMBED_MODEL,
   createTestAiKeyValidationService,
@@ -15,7 +15,9 @@ import {
   createTestEmbeddingRuntimeService,
   createTestIdService,
   createTestImageCodec,
+  createTestLocalCliService,
   createTestLoggerService,
+  createTestPlatformService,
   createTestSecretStoreService,
   createTestSettingsService,
   type TestChatConversation,
@@ -41,7 +43,12 @@ import { sleep, noop } from '@ocavue/utils'
 
 const NOW = 1_800_000_000_000
 
-const MODEL: AiProviderConfig = { id: 'm1', provider: 'openai', model: 'gpt-5.4', keyHint: '12345' }
+const MODEL: ManualAiProviderConfig = {
+  id: 'm1',
+  provider: 'openai',
+  model: 'gpt-5.4',
+  keyHint: '12345',
+}
 
 const GRAPH: GraphInfo = { root: '/g', name: 'test-graph', generation: 1 }
 
@@ -126,6 +133,7 @@ async function setup(options: SetupOptions = {}) {
   )
   const logger = createTestLoggerService()
   const clock = createTestClockService({ now: NOW })
+  const localCli = createTestLocalCliService()
   const service = createChatSessionService({
     chatEngine,
     chatHistory: options.history?.(chatHistory) ?? chatHistory,
@@ -134,6 +142,8 @@ async function setup(options: SetupOptions = {}) {
       settings,
       credentials,
       keyValidation: createTestAiKeyValidationService(),
+      localCli,
+      platform: createTestPlatformService(),
       id,
     }),
     credentials,
@@ -155,6 +165,7 @@ async function setup(options: SetupOptions = {}) {
     service,
     session,
     settings,
+    localCli,
     chatHistory,
     chatEngine,
     chatGraphContext,
@@ -764,5 +775,57 @@ describe('ChatSession state', () => {
 
     session.removeAttachment(attachment?.id ?? '')
     expect(session.get().attachments).toEqual([])
+  })
+
+  it('includes dynamically discovered local CLI models in modelOptions and updates on re-detect', async () => {
+    const { session, localCli } = await setup({
+      settings: { aiProviders: [], defaultAiProviderId: null },
+    })
+
+    let notifications = 0
+    const unlisten = session.subscribe(() => {
+      notifications += 1
+    })
+
+    localCli.setClis([
+      {
+        provider: 'codex',
+        installed: true,
+        authenticated: true,
+        binaryPath: '/opt/homebrew/bin/codex',
+        authMethod: 'ChatGPT',
+        subscriptionLabel: null,
+        models: ['gpt-5.4', 'o3'],
+      },
+    ])
+
+    expect(
+      session
+        .get()
+        .modelOptions.filter((option) => option.provider === 'codex')
+        .map((option) => option.modelId),
+    ).toEqual(['default', 'gpt-5.4', 'o3'])
+    expect(notifications).toBe(1)
+
+    // Re-detect updates models even while the provider entry itself is unchanged.
+    localCli.setClis([
+      {
+        provider: 'codex',
+        installed: true,
+        authenticated: true,
+        binaryPath: '/opt/homebrew/bin/codex',
+        authMethod: 'ChatGPT',
+        subscriptionLabel: null,
+        models: ['gpt-5.4', 'o3', 'gpt-5.6-codex'],
+      },
+    ])
+    expect(
+      session
+        .get()
+        .modelOptions.filter((option) => option.provider === 'codex')
+        .map((option) => option.modelId),
+    ).toEqual(['default', 'gpt-5.4', 'o3', 'gpt-5.6-codex'])
+    expect(notifications).toBe(2)
+    unlisten()
   })
 })

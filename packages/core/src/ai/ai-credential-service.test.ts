@@ -44,6 +44,22 @@ describe('AiCredentialService', () => {
     await expect(credentials.read(openAiCompatibleConfig({ keyHint: '12345' }))).resolves.toBeNull()
   })
 
+  it('returns an empty string for local CLI providers without touching the keychain', async () => {
+    const secretStore = createTestSecretStoreService()
+    const getSpy = vi.spyOn(secretStore, 'get')
+    const credentials = createAiCredentialService({ secretStore })
+
+    await expect(
+      credentials.read({
+        id: 'local-cli:claude-code',
+        provider: 'claude-code',
+        model: 'default',
+        keyHint: '',
+      }),
+    ).resolves.toBe('')
+    expect(getSpy).not.toHaveBeenCalled()
+  })
+
   it('stores and removes the key of an entry under its keychain name', async () => {
     const secretStore = createTestSecretStoreService()
     const credentials = createAiCredentialService({ secretStore })
