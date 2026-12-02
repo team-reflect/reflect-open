@@ -70,8 +70,8 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
     }
     try {
       await deleteNote(path)
-    } catch (error) {
-      toastActionError(toasts, error)
+    } catch (cause) {
+      toastActionError(toasts, new Error('Could not delete the note', { cause }))
     }
   }
   const requestDelete = (row: NoteRowModel): void => {

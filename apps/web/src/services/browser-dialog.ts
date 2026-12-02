@@ -13,12 +13,13 @@ class BrowserDialogServiceImpl implements DialogService {
   confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
     const dialog = document.createElement('dialog')
     dialog.setAttribute('closedby', 'any')
-    dialog.setAttribute('aria-label', title)
     dialog.className =
       'm-auto w-72 rounded-2xl bg-surface-canvas p-5 text-text shadow-xl backdrop:bg-black/40'
     const heading = document.createElement('h2')
     heading.className = 'text-base font-semibold'
     heading.textContent = title
+    heading.id = crypto.randomUUID()
+    dialog.setAttribute('aria-labelledby', heading.id)
     const text = document.createElement('p')
     text.className = 'mt-1 text-sm text-text-muted'
     text.textContent = message

@@ -326,8 +326,8 @@ describe('NoteRowList', () => {
     await fullSwipeRow(surface)
 
     await vi.waitFor(() => {
-      expect(toasts.open()).toEqual([
-        expect.objectContaining({ type: 'error', title: 'Disk full' }),
+      expect(toasts.open()).toMatchObject([
+        { type: 'error', title: 'Could not delete the note', description: 'Disk full' },
       ])
     })
     expect(item.isConnected).toBe(true)
