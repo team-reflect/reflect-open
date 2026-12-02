@@ -348,6 +348,10 @@ const REASSURANCES = [
     title: 'Private by default.',
     detail: 'Notes stay on your devices. Sync with iCloud or your own Git server.',
   },
+  {
+    title: 'Works with your ChatGPT plan for AI features.',
+    detail: 'ChatGPT usage counts toward your ChatGPT plan, separate from Reflect Pro.',
+  },
 ]
 
 function RequiredHeader(): ReactElement {

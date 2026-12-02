@@ -38,6 +38,7 @@ export function AiProvidersSection(): ReactElement {
               isDefault={config.id === defaultProvider?.id}
               onMakeDefault={makeDefault}
               onSetDefaultModel={setDefaultModel}
+              onRemove={removeProvider}
             />
           ) : (
             <AiProviderRow

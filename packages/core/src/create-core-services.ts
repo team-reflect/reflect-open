@@ -480,6 +480,10 @@ export interface CoreServices {
    */
   readonly chatGptAuth: ChatGptAuthService
   /**
+   * The system web sign-in session.
+   */
+  readonly webAuth: WebAuthService
+  /**
    * Runs a prompt on an editor selection and streams the replacement text.
    */
   readonly selectionTransform: SelectionTransformService
@@ -1372,6 +1376,7 @@ export function composeCoreServices(
     aiPrompts: create.aiPrompts({ settings, id }),
     aiProviderConfig,
     chatGptAuth,
+    webAuth,
     selectionTransform: create.selectionTransform({
       logger,
       languageModel,

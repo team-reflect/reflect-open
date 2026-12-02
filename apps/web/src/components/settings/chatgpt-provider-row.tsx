@@ -4,7 +4,6 @@ import {
   aiProvider,
   CHATGPT_MANAGE_USAGE_URL,
   errorMessage,
-  type ChatGptEntryStatus,
   type ChatGptProviderConfig,
   type ChatGptStatus,
 } from '@reflect/core'
@@ -16,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
+import { chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
 import { useSelector } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 import { ConnectChatGptDialog } from './connect-chatgpt-dialog.tsx'
@@ -26,13 +26,7 @@ interface ChatGptProviderRowProps {
   isDefault: boolean
   onMakeDefault: (id: string) => void
   onSetDefaultModel: (id: string, model: string) => void
-}
-
-const STATUS_MESSAGES: Record<Exclude<ChatGptEntryStatus, 'connected'>, string> = {
-  'reauth-required': 'Signed out of ChatGPT. Reconnect to keep using your plan.',
-  'plan-disabled': 'Plan use is off for Reflect.',
-  'not-eligible': 'This ChatGPT account can’t use its plan in Reflect.',
-  'usage-limit': 'You’ve reached your ChatGPT usage limit for Reflect.',
+  onRemove: (id: string) => Promise<void>
 }
 
 const MENU_ITEM_CLASS = 'h-8 px-2 py-0 text-[13px] text-text-secondary'
@@ -46,6 +40,7 @@ export function ChatGptProviderRow({
   isDefault,
   onMakeDefault,
   onSetDefaultModel,
+  onRemove,
 }: ChatGptProviderRowProps): ReactElement {
   const { chatGptAuth } = useCoreServices()
   const { operations, opener } = useAppServices()
@@ -71,8 +66,7 @@ export function ChatGptProviderRow({
   }
 
   const planLine = `${config.accountLabel === '' ? '' : `${config.accountLabel} · `}Using your ChatGPT plan · `
-  const statusMessage =
-    status === undefined || status === 'connected' ? null : STATUS_MESSAGES[status]
+  const statusMessage = chatGptStatusMessage(status)
   const primaryAction =
     status === 'reauth-required'
       ? { label: 'Reconnect', forceConsent: false }
@@ -163,7 +157,7 @@ export function ChatGptProviderRow({
             <DropdownMenuItem
               className={MENU_ITEM_CLASS}
               variant="destructive"
-              onClick={() => run('Removing ChatGPT', () => chatGptAuth.remove(config.id))}
+              onClick={() => run('Removing ChatGPT', () => onRemove(config.id))}
             >
               Remove
             </DropdownMenuItem>
