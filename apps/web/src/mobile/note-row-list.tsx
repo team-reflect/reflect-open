@@ -7,7 +7,7 @@ import { useScrollRestoration } from '@/lib/use-scroll-restoration.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
 import { askMenuConfirm, toastActionError } from '@/mobile/chrome/chrome-action.ts'
-import { NOTE_DELETE_CONFIRM } from '@/mobile/note-actions-menu.tsx'
+import { NOTE_DELETE_CONFIRM, NOTE_DELETE_FAILED } from '@/mobile/note-actions-menu.tsx'
 import {
   NOTE_ROW_HEIGHT,
   SwipeableNoteRow,
@@ -67,18 +67,14 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   }
 
   const confirmDelete = async (path: string): Promise<void> => {
-    const confirmed = await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM)
-    if (!confirmed) {
-      return
-    }
     try {
-      await deleteNote(path)
+      const confirmed = await askMenuConfirm(dialog, NOTE_DELETE_CONFIRM)
+      if (confirmed) {
+        await deleteNote(path)
+      }
     } catch (cause) {
-      toastActionError(toasts, new Error('Could not delete the note', { cause }))
+      toastActionError(toasts, new Error(NOTE_DELETE_FAILED, { cause }))
     }
-  }
-  const requestDelete = (row: NoteRowModel): void => {
-    void confirmDelete(row.path)
   }
 
   return (
@@ -100,7 +96,7 @@ export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
             revealedRow={revealedRow}
             onOpen={onOpen}
             onTogglePin={togglePin}
-            onDelete={requestDelete}
+            onDelete={(row) => void confirmDelete(row.path)}
           />
         )}
       </Virtualizer>
