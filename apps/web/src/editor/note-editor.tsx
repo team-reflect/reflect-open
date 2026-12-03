@@ -31,6 +31,7 @@ import {
   WikilinkHoverCard,
   type EditorHandle,
   type PendingReplacementResolveHandler,
+  type SelectionHint,
   type SelectionMenuSearchHandler,
   type SlashMenuSearchHandler,
   type TagSearchHandler,
@@ -115,6 +116,8 @@ export interface NoteEditorHandle {
 interface NoteEditorProps {
   /** Initial markdown, read only on first render (uncontrolled). */
   initialContent: string
+  /** Initial selection, read only on first render like `initialContent`. */
+  initialSelection?: SelectionHint | undefined
   /**
    * Called on each document change, except one made by
    * {@link NoteEditorHandle.setMarkdown}. Read the Markdown with
@@ -261,6 +264,7 @@ interface NoteEditorProps {
 
 export function NoteEditor({
   initialContent,
+  initialSelection,
   singleParagraph = false,
   onDocChange,
   markMode = 'hide',
@@ -460,6 +464,7 @@ export function NoteEditor({
         handleRef={innerRef}
         mode={markMode}
         initialMarkdown={initialContent}
+        initialSelection={initialSelection}
         singleParagraph={singleParagraph}
         // On the touch surface spellcheck is pinned off regardless of the
         // setting: iOS derives the keyboard's smart-quotes/smart-dashes traits
