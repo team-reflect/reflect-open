@@ -86,6 +86,10 @@ interface MountOptions {
    * The audio memos that failed to transcribe; none by default.
    */
   failedMemos?: FailedAudioMemo[]
+  /**
+   * The graph root; `/g` by default.
+   */
+  root?: string
 }
 
 /**
@@ -128,7 +132,7 @@ async function mount(options?: MountOptions) {
   const retryTranscription = vi.spyOn(core.audioMemo, 'retryTranscription').mockResolvedValue()
   const view = await renderInApp(<MobileSettings />, {
     core,
-    graph: { root: '/g', name: 'Field Notes', generation: 1 },
+    graph: { root: options?.root ?? '/g', name: 'Field Notes', generation: 1 },
     mobile: { kind: options?.storageKind ?? 'icloud' },
     route: { kind: 'settings', page: 'main' },
     settings: options?.settings,
@@ -690,6 +694,21 @@ describe('MobileSettings', () => {
     await userEvent.click(page.getByRole('button', { name: 'Share logs' }))
 
     await expect.element(page.getByText('no window presents the share sheet')).toBeVisible()
+  })
+
+  it('asks for Keep Downloaded while a note download stalls', async () => {
+    const root = '/private/var/mobile/Library/Mobile Documents/iCloud~app/Documents/Field Notes'
+    const view = await mount({ ios: true, root })
+    view.core.icloudNative.setFirstPending(`${root}/notes/a.md`)
+    await act(() => view.core.clock.advance(10 * 60_000))
+
+    await expect.element(page.getByText(/touch and hold the Field Notes folder/)).toBeVisible()
+    view.appServices.opener.failWith(new Error('no app opens the URL'))
+    await userEvent.click(page.getByRole('button', { name: 'Open Files' }))
+    await expect.element(page.getByText(/could not open the Files app/)).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'I’ve Set This Up' }))
+    await expect.element(page.getByRole('button', { name: 'Open Files' })).not.toBeInTheDocument()
   })
 
   it('offers no sign-in for a plain-HTTP remote', async () => {

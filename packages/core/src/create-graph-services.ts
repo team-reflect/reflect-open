@@ -22,6 +22,11 @@ import {
   createICloudDownloadService,
   type ICloudDownloadServiceDeps,
 } from './sync/icloud-download-service.ts'
+import {
+  createICloudStallService,
+  type ICloudStallService,
+  type ICloudStallServiceDeps,
+} from './sync/icloud-stall-service.ts'
 import { createICloudSyncService, type ICloudSyncServiceDeps } from './sync/icloud-sync-service.ts'
 import type { GraphRole, GraphSession } from './graph/graph-session.ts'
 
@@ -49,6 +54,10 @@ export interface GraphServicesDeps {
    * The deps of the iCloud download service.
    */
   readonly icloudDownload: ICloudDownloadServiceDeps
+  /**
+   * The deps of the iCloud stall check.
+   */
+  readonly icloudStall: ICloudStallServiceDeps
   /**
    * Opens the capture drain session.
    */
@@ -80,7 +89,7 @@ export interface GraphLifecycleFlags {
    */
   readonly gitSync: boolean
   /**
-   * The iCloud conflict sweeps.
+   * The iCloud conflict sweeps and the iCloud stall check.
    */
   readonly icloudSync: boolean
   /**
@@ -115,6 +124,7 @@ export const graphServiceFactories = {
   gitHostConnector: createGitHostConnector,
   icloudSync: createICloudSyncService,
   icloudDownload: createICloudDownloadService,
+  icloudStall: createICloudStallService,
 }
 
 /**
@@ -157,6 +167,10 @@ export interface GraphServices {
    * Connects this graph to another HTTPS git host; `null` when git sync does not run.
    */
   readonly gitHostConnector: GitHostConnector | null
+  /**
+   * The iCloud stall check; `null` when the iCloud conflict sweeps do not run.
+   */
+  readonly icloudStall: ICloudStallService | null
 }
 
 /**
@@ -207,6 +221,7 @@ export function createGraphServices(
   let gitSync: GitSyncService | null = null
   let githubConnector: GithubConnector | null = null
   let gitHostConnector: GitHostConnector | null = null
+  let icloudStall: ICloudStallService | null = null
   try {
     chat = chatSessions.create({ session })
     disposers.push(chat.attach())
@@ -237,6 +252,11 @@ export function createGraphServices(
       disposers.push(() => {
         icloud.dispose()
       })
+      const stall = create.icloudStall(deps.icloudStall, { root })
+      icloudStall = stall
+      disposers.push(() => {
+        stall.dispose()
+      })
     }
     if (lifecycles.capture) {
       const captureSession = capture.openSession({ generation })
@@ -261,5 +281,13 @@ export function createGraphServices(
     signal.addEventListener('abort', dispose, { once: true })
   }
 
-  return { session, role: session.role, chat, gitSync, githubConnector, gitHostConnector }
+  return {
+    session,
+    role: session.role,
+    chat,
+    gitSync,
+    githubConnector,
+    gitHostConnector,
+    icloudStall,
+  }
 }

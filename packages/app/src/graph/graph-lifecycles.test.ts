@@ -53,6 +53,7 @@ function graphDeps(core: TestCoreServices): GraphServicesDeps {
       progress: core.progress,
     },
     icloudDownload: { icloudNative, activity, clock, logger },
+    icloudStall: { icloudNative, clock, storage: core.storage, logger },
     capture: core.capture,
     assetDescription: core.assetDescription,
     chatSessions: core.chatSessions,

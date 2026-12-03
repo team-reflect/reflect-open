@@ -547,6 +547,12 @@ export type Commands = {
     }
     result: number
   }
+  icloud_first_pending: {
+    args: {
+      root: string
+    }
+    result: string | null
+  }
   icloud_request_downloads: {
     args: {
       paths: string[]

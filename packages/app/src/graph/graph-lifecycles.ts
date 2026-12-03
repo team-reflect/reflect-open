@@ -66,7 +66,7 @@ export function whileActive(active: Store<boolean>, open: () => () => void): Unl
 /**
  * The graph-scoped services of `session`. Every window runs the chat session
  * and the attachment catalog watch. Only the main window runs the backup, the
- * iCloud conflict sweeps (iCloud roots), the capture drain, and asset
+ * iCloud conflict sweeps and stall check (iCloud roots), the capture drain, and asset
  * descriptions (desktop, while `describeAssets` is on). The iCloud download
  * refresh runs while the mobile graph is stored in iCloud.
  */

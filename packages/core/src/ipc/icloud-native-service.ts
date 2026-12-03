@@ -112,6 +112,11 @@ export interface ICloudNativeService {
    */
   pendingCount(root: string, scope: IcloudDownloadScope): MaybePromise<number>
   /**
+   * Returns the path of the first not-yet-local note under `root`, or `null`
+   * when every note is local.
+   */
+  firstPending(root: string): MaybePromise<string | null>
+  /**
    * Requests iCloud downloads for specific graph-relative paths in the active
    * graph — the reconcile's targeted follow-up for evicted notes whose index
    * rows are missing or stale. Unlike {@link downloadPending} this fetches
@@ -183,6 +188,10 @@ class ICloudNativeServiceImpl implements ICloudNativeService {
 
   pendingCount(root: string, scope: IcloudDownloadScope): Promise<number> {
     return this.#deps.ipc.call('icloud_pending_count', { root, notesOnly: scope === 'notes' })
+  }
+
+  firstPending(root: string): Promise<string | null> {
+    return this.#deps.ipc.call('icloud_first_pending', { root })
   }
 
   async requestDownloads(paths: readonly string[]): Promise<number> {

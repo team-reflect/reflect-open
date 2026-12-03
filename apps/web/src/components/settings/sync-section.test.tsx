@@ -17,6 +17,7 @@ import {
   type TestPlatformOptions,
   type TestGitSyncService,
 } from '@reflect/core/testing'
+import { act } from '@/test-utils/act.ts'
 import '@/test-utils/locator.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { SyncSection } from './sync-section.tsx'
@@ -44,7 +45,7 @@ let openRecent: MockInstance<GraphSessionService['openRecent']>
 // What the next `openRecent` of the rendered app resolves.
 let reopens: boolean
 
-async function renderSection(): Promise<void> {
+async function renderSection() {
   const icloudNative = createTestICloudNativeService({
     status: icloud.status,
     pendingCount: icloud.pendingNotes,
@@ -64,7 +65,11 @@ async function renderSection(): Promise<void> {
   openRecent = vi
     .spyOn(core.graphSession, 'openRecent')
     .mockImplementation(() => Promise.resolve(reopens))
-  await renderInApp(<SyncSection />, { core, graph, route: { kind: 'settings', page: 'main' } })
+  return await renderInApp(<SyncSection />, {
+    core,
+    graph,
+    route: { kind: 'settings', page: 'main' },
+  })
 }
 
 function legend(section: Locator, text: string): Locator {
@@ -129,6 +134,18 @@ describe('SyncSection', () => {
     await expect
       .element(section.getByText('2 notes are still downloading from iCloud.'))
       .toBeInTheDocument()
+  })
+
+  it('asks for Keep Downloaded while a note download stalls', async () => {
+    graph = ICLOUD_GRAPH
+    const view = await renderSection()
+    view.core.icloudNative.setFirstPending(`${ICLOUD_GRAPH.root}/notes/a.md`)
+    await act(() => view.core.clock.advance(10 * 60_000))
+
+    const section = page.getByRole('region', { name: 'Sync' })
+    await expect.element(section.getByText('Keep notes on this Mac')).toBeInTheDocument()
+    await section.getByRole('button', { name: 'I’ve Set This Up' }).click()
+    await expect.element(section.getByText('Keep notes on this Mac')).not.toBeInTheDocument()
   })
 })
 
