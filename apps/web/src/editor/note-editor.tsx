@@ -72,13 +72,16 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
 /** Named caret targets accepted by {@link NoteEditorHandle.setSelection}. */
 export type NoteSelectionPosition = 'start' | 'end' | 'titleEnd'
 
+// FIXME: rename titleEndPosition to getTitleEndPosition
+// FIXME: getTitleEndPosition should accept a doc: ProseKitNode and not an editor
 function titleEndPosition(editor: TypedEditor | undefined): number | null {
   if (!editor?.mounted) {
     return null
   }
   const first = editor.state.doc.firstChild
+  // FIXME: 1. find literal string that represens a node/mark name. use the following way to ensure the type safety: if (!first) return null; if (isNodeOfType(first, 'heading') && first.content.size > 0) {return 1 + first.content.size}
   if (first?.type.name !== 'heading' || first.attrs.level !== 1 || first.content.size === 0) {
-    return null
+    return null // FIXME: remove the checking for "first.attrs.level !== 1"
   }
   return 1 + first.content.size
 }
