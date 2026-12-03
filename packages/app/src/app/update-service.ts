@@ -24,7 +24,7 @@ export type UpdateState =
   | { phase: 'checking' }
   | { phase: 'upToDate' }
   /**
-   * `dismissed`: the user chose "Later" for this version in this run.
+   * `dismissed`: the user closed the prompt for this version in this run.
    */
   | { phase: 'available'; version: string; dismissed: boolean }
   /**

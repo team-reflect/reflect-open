@@ -4,7 +4,6 @@ import { act } from '@/test-utils/act.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import {
   clickToastAction,
-  clickToastSecondaryAction,
   createTestToastController,
   withToastController,
   type TestToastController,
@@ -39,16 +38,14 @@ describe('UpdateToasts', () => {
 
     expect(lastOptions()).toMatchObject({
       id: 'reflect-update',
-      title: 'Reflect 1.2.3 is available',
+      title: 'Version 1.2.3 is available',
       description: undefined,
       timeout: 0,
-      data: { dismissible: false },
+      data: { dismissible: true },
     })
     expect(lastOptions()?.actionProps?.children).toBe('Update')
-    expect(lastOptions()?.data?.secondaryActionProps?.children).toBe('Later')
     clickToastAction(lastOptions())
-    clickToastSecondaryAction(lastOptions())
-    expect(update.calls).toEqual(['install', 'dismiss'])
+    expect(update.calls).toEqual(['install'])
   })
 
   it('asks to restart when an update is installed', async () => {
@@ -56,14 +53,21 @@ describe('UpdateToasts', () => {
 
     await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: false }))
 
-    expect(lastOptions()).toMatchObject({ title: 'Reflect 1.2.3 is ready', type: undefined })
+    expect(lastOptions()).toMatchObject({ title: 'Version 1.2.3 is ready', type: undefined })
     expect(lastOptions()?.actionProps?.children).toBe('Restart')
     clickToastAction(lastOptions())
-    clickToastSecondaryAction(lastOptions())
-    expect(update.calls).toEqual(['restart', 'dismiss'])
+    expect(update.calls).toEqual(['restart'])
   })
 
-  it('closes the prompt once the user chooses Later', async () => {
+  it('dismisses the version when the user closes the prompt', async () => {
+    const { update } = await renderToasts()
+    await act(() => update.setState({ phase: 'available', version: '1.2.3', dismissed: false }))
+
+    toastController.close('reflect-update')
+    expect(update.calls).toEqual(['dismiss'])
+  })
+
+  it('closes the prompt once the version is dismissed', async () => {
     const { update } = await renderToasts()
     await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: false }))
 
@@ -79,16 +83,17 @@ describe('UpdateToasts', () => {
     })
 
     expect(lastOptions()).toMatchObject({
-      title: 'Downloading 1.2.3',
+      title: 'Downloading version 1.2.3',
       description: '42%',
       type: 'loading',
     })
-    // `add()` merges into the same-id toast, so the buttons of the prompt
-    // must be cleared explicitly or they linger over the progress.
+    // `add()` merges into the same-id toast, so the button and close handler
+    // of the prompt must be cleared explicitly or they linger over the progress.
     const options = lastOptions()
     expect(Object.hasOwn(options ?? {}, 'actionProps')).toBe(true)
+    expect(Object.hasOwn(options ?? {}, 'onClose')).toBe(true)
     expect(options?.actionProps).toBeUndefined()
-    expect(options?.data?.secondaryActionProps).toBeUndefined()
+    expect(options?.onClose).toBeUndefined()
   })
 
   it('stays quiet during a background download', async () => {

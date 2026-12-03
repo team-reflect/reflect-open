@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Toast as ToastPrimitive } from '@base-ui/react/toast'
 
 import { cn } from '@/lib/utils.ts'
@@ -16,8 +16,6 @@ import {
 interface ToastData {
   /** `false` hides the close button and disables swipe-to-dismiss. */
   dismissible?: boolean
-  /** A second, quieter button before the action. */
-  secondaryActionProps?: ComponentProps<'button'>
 }
 
 const toast = ToastPrimitive.createToastManager<ToastData>()
@@ -240,14 +238,6 @@ function ToastList({ position }: { position: ToasterPosition }): ReactElement[] 
             <ToastTitle />
             <ToastDescription />
           </div>
-          {toastItem.data?.secondaryActionProps ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="shrink-0"
-              {...toastItem.data.secondaryActionProps}
-            />
-          ) : null}
           <ToastAction />
           {dismissible ? <ToastClose /> : null}
         </ToastContent>

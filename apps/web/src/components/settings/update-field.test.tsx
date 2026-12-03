@@ -32,7 +32,9 @@ describe('UpdateField', () => {
 
   it('shows the download progress', async () => {
     await renderField({ phase: 'downloading', version: '0.23.0', percent: 42, silent: true })
-    await expect.element(page.getByRole('status')).toHaveTextContent('Downloading 0.23.0… 42%')
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Downloading version 0.23.0… 42%')
     await expect.element(page.getByRole('button', { name: 'Downloading…' })).toBeDisabled()
   })
 

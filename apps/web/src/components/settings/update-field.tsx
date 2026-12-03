@@ -40,8 +40,8 @@ function describeUpdateStatus(state: UpdateState): string | null {
       return `Version ${state.version} is available.`
     case 'downloading':
       return state.percent === null
-        ? `Downloading ${state.version}…`
-        : `Downloading ${state.version}… ${state.percent}%`
+        ? `Downloading version ${state.version}…`
+        : `Downloading version ${state.version}… ${state.percent}%`
     case 'ready':
       return `Version ${state.version} is installed.`
     default:

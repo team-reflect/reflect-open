@@ -37,13 +37,13 @@ function describeUpdateToast(
       }
       const ready = state.phase === 'ready'
       return {
-        title: `Reflect ${state.version} is ${ready ? 'ready' : 'available'}`,
+        title: `Version ${state.version} is ${ready ? 'ready' : 'available'}`,
         description: undefined,
         type: undefined,
-        data: {
-          dismissible: false,
-          secondaryActionProps: { children: 'Later', onClick: () => update.dismiss() },
-        },
+        data: { dismissible: true },
+        // Fires on the × button and on a swipe; a programmatic close only
+        // happens here once the prompt no longer shows, where it does nothing.
+        onClose: () => update.dismiss(),
         actionProps: {
           children: ready ? 'Restart' : 'Update',
           onClick: () => {
@@ -57,10 +57,11 @@ function describeUpdateToast(
         return null
       }
       return {
-        title: `Downloading ${state.version}`,
+        title: `Downloading version ${state.version}`,
         description: state.percent !== null ? `${state.percent}%` : undefined,
         type: 'loading',
         data: { dismissible: false },
+        onClose: undefined,
         actionProps: undefined,
       }
     case 'error':
@@ -72,6 +73,7 @@ function describeUpdateToast(
         description: state.message,
         type: 'error',
         data: { dismissible: true },
+        onClose: undefined,
         actionProps: {
           children: 'Retry',
           onClick: () => void update.install(),
