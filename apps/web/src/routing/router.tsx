@@ -18,6 +18,7 @@ import type {
   NavigationState,
   Route,
   ScrollPosition,
+  SelectionPosition,
   Section,
 } from '@reflect/app'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
@@ -58,6 +59,15 @@ interface ScreenScroll {
 }
 
 /**
+ * The editor selection callbacks of a screen, bound to the history entry it
+ * shows.
+ */
+export interface ScreenSelection {
+  saveSelection: (selection: SelectionPosition) => void
+  savedSelection: () => SelectionPosition | null
+}
+
+/**
  * The router's navigation callbacks, stable for the provider's lifetime.
  */
 interface RouterActions {
@@ -70,6 +80,7 @@ interface RouterActions {
 const RouterStateContext = createContext<RouterState | null>(null)
 const ScreenEntryContext = createContext<NavigationEntry | null>(null)
 const ScreenScrollContext = createContext<ScreenScroll | null>(null)
+const ScreenSelectionContext = createContext<ScreenSelection | null>(null)
 const ScreenFocusedContext = createContext(true)
 const RouterActionsContext = createContext<RouterActions | null>(null)
 
@@ -236,10 +247,19 @@ export function ScreenProvider({ entry, focused, children }: ScreenProviderProps
     return { saveScrollState, clearScrollState, savedScroll }
   }, [saveScrollState, clearScrollState, savedScroll])
 
+  const selection = useMemo<ScreenSelection>(() => {
+    return {
+      saveSelection: (saved) => navigation.saveSelection(saved, position),
+      savedSelection: () => navigation.savedSelection(position),
+    }
+  }, [navigation, position])
+
   return (
     <ScreenEntryContext value={entry}>
       <ScreenScrollContext value={scroll}>
-        <ScreenFocusedContext value={focused}>{children}</ScreenFocusedContext>
+        <ScreenSelectionContext value={selection}>
+          <ScreenFocusedContext value={focused}>{children}</ScreenFocusedContext>
+        </ScreenSelectionContext>
       </ScreenScrollContext>
     </ScreenEntryContext>
   )
@@ -273,6 +293,18 @@ export function useScreenScroll(): ScreenScroll {
   const context = use(ScreenScrollContext)
   if (!context) {
     throw new Error('useScreenScroll must be used within a RouterProvider')
+  }
+  return context
+}
+
+/**
+ * The editor selection callbacks for the history entry this screen shows. Use
+ * within a RouterProvider.
+ */
+export function useScreenSelection(): ScreenSelection {
+  const context = use(ScreenSelectionContext)
+  if (!context) {
+    throw new Error('useScreenSelection must be used within a RouterProvider')
   }
   return context
 }

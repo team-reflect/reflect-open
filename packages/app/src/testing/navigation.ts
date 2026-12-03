@@ -6,6 +6,7 @@ import {
   type NavigationService,
   type NavigationState,
   type ScrollPosition,
+  type SelectionPosition,
 } from '../navigation/navigation-service.ts'
 import type { Route, Section } from '../navigation/route.ts'
 
@@ -76,6 +77,14 @@ class TestNavigationServiceImpl implements TestNavigationService {
 
   savedScroll(at?: NavigationPosition): ScrollPosition | null {
     return this.#inner.savedScroll(at)
+  }
+
+  saveSelection(selection: SelectionPosition, at?: NavigationPosition): void {
+    this.#inner.saveSelection(selection, at)
+  }
+
+  savedSelection(at?: NavigationPosition): SelectionPosition | null {
+    return this.#inner.savedSelection(at)
   }
 
   noteMoved(from: string, to: string): void {

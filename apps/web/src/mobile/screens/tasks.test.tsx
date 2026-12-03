@@ -72,6 +72,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
             editorProbe.focusCalls += 1
           },
           setSelection: noop,
+          getSelection: noop,
           getSelectedText: () => '',
           openSelectionMenu: noop,
           startPendingReplacement: returnFalse,

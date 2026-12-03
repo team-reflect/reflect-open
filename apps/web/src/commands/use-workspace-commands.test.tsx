@@ -55,6 +55,7 @@ function findHandle(findNext: () => void, findPrevious: () => void): NoteEditorH
     insertMarkdown: noop,
     focus: noop,
     setSelection: noop,
+    getSelection: noop,
     getSelectedText: () => '',
     openSelectionMenu: noop,
     startPendingReplacement: returnFalse,

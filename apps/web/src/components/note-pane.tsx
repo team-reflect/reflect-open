@@ -9,6 +9,7 @@ import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useNoteSession } from '@/editor/use-note-session.ts'
 import { useXPostPreload } from '@/editor/use-x-post-preload.ts'
 import { cn } from '@/lib/utils.ts'
+import type { ScreenSelection } from '@/routing/router.tsx'
 
 interface NotePaneProps {
   /** Graph-relative path of the note to edit. */
@@ -24,6 +25,8 @@ interface NotePaneProps {
   autoFocusSelection?: 'start' | 'end' | undefined
   /** Called once the autofocus actually happened (the editor mounted). */
   onAutoFocused?: (() => void) | undefined
+  /** Where the editor saves its selection when it leaves, and reads it back. */
+  selectionMemory?: ScreenSelection | undefined
   /**
    * Extra classes for the pane root in every state (loading, error,
    * protected, editing). The note route uses this to make the pane a
@@ -89,6 +92,7 @@ export function NotePaneComponent({
   autoFocus = false,
   autoFocusSelection = 'start',
   onAutoFocused,
+  selectionMemory,
   className,
   editorClassName,
   gutterClassName,
@@ -146,6 +150,7 @@ export function NotePaneComponent({
         autoFocus={autoFocus}
         autoFocusSelection={autoFocusSelection}
         onAutoFocused={onAutoFocused}
+        selectionMemory={selectionMemory}
         gutterClassName={gutterClassName}
         editorClassName={editorClassName}
         dailyDate={dailyDate}

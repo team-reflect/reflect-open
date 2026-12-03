@@ -20,6 +20,10 @@ import {
  * Plain views save a pixel offset; the daily stream and the Tasks list save
  * an {@link ItemScrollPosition}.
  *
+ * Each history entry can also carry an editor **selection**: a note view
+ * saves its caret when it leaves and reads it back after a back/forward. An
+ * explicit arrival clears it.
+ *
  * Long-lived surfaces (the daily stream, shared by the today/daily routes,
  * and the All and Tasks lists) additionally keep a **surface position** — the
  * last reported position, independent of any history entry — so a section
@@ -40,6 +44,15 @@ export interface ItemScrollPosition {
  * A view's saved scroll position: a pixel offset, or a list item.
  */
 export type ScrollPosition = number | ItemScrollPosition
+
+/**
+ * An editor selection, in the editor's JSON form.
+ */
+export interface SelectionPosition {
+  readonly type: string
+  readonly anchor: number
+  readonly head: number
+}
 
 export interface NavigateOptions {
   /**
@@ -164,6 +177,14 @@ export interface NavigationService extends Store<NavigationState> {
    */
   savedScroll(at?: NavigationPosition): ScrollPosition | null
   /**
+   * Record a view's editor selection on its history entry (the current one by default).
+   */
+  saveSelection(selection: SelectionPosition, at?: NavigationPosition): void
+  /**
+   * The entry's recorded selection (present when revisited), or `null`.
+   */
+  savedSelection(at?: NavigationPosition): SelectionPosition | null
+  /**
    * A note file moved (Plan 17): rewrite every history entry that points at
    * the old path — the current route follows the file without an arrival
    * (same entry ids, so scroll positions and back/forward stay intact), and a
@@ -207,10 +228,19 @@ interface HistoryEntry {
   arrivalSeq: number
   focusEditor: boolean
   reanchor: boolean
+  selection: SelectionPosition | null
 }
 
 function createEntry(id: number, route: Route, section: Section): HistoryEntry {
-  return { id, route, section, arrivalSeq: 0, focusEditor: false, reanchor: false }
+  return {
+    id,
+    route,
+    section,
+    arrivalSeq: 0,
+    focusEditor: false,
+    reanchor: false,
+    selection: null,
+  }
 }
 
 /**
@@ -382,6 +412,7 @@ class NavigationServiceImpl implements NavigationService {
     arrived.arrivalSeq = this.#arrivalSeq
     arrived.focusEditor = options?.focusEditor ?? false
     arrived.reanchor = !returning
+    arrived.selection = null
   }
 
   /**
@@ -433,6 +464,17 @@ class NavigationServiceImpl implements NavigationService {
 
   savedScroll(at: NavigationPosition = this.#state): ScrollPosition | null {
     return this.#scrollById.get(at.entryId) ?? null
+  }
+
+  saveSelection(selection: SelectionPosition, at: NavigationPosition = this.#state): void {
+    const entry = this.#stack.find((entry) => entry.id === at.entryId)
+    if (entry) {
+      entry.selection = selection
+    }
+  }
+
+  savedSelection(at: NavigationPosition = this.#state): SelectionPosition | null {
+    return this.#stack.find((entry) => entry.id === at.entryId)?.selection ?? null
   }
 
   noteMoved(from: string, to: string): void {

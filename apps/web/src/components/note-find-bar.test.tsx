@@ -1,4 +1,4 @@
-import { returnFalse } from '@ocavue/utils'
+import { returnFalse, noop } from '@ocavue/utils'
 import {
   registerNoteEditorHandle,
   unregisterNoteEditorHandle,
@@ -34,6 +34,7 @@ function editorHandle(): NoteEditorHandle {
     insertMarkdown: vi.fn(),
     focus: vi.fn(),
     setSelection: vi.fn(),
+    getSelection: noop,
     getSelectedText: () => '',
     openSelectionMenu: vi.fn(),
     startPendingReplacement: returnFalse,

@@ -136,6 +136,20 @@ describe('NavigationService', () => {
     expect(revision()).toBe(settled + 1)
   })
 
+  it('restores a saved selection on back/forward, and clears it on an arrival', () => {
+    const navigation = createNavigationService()
+    navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+    navigation.saveSelection({ type: 'text', anchor: 5, head: 5 })
+    navigation.navigate({ kind: 'note', path: 'notes/b.md' })
+    expect(navigation.savedSelection()).toBeNull()
+
+    navigation.back()
+    expect(navigation.savedSelection()).toEqual({ type: 'text', anchor: 5, head: 5 })
+
+    navigation.navigate({ kind: 'note', path: 'notes/a.md' })
+    expect(navigation.savedSelection()).toBeNull()
+  })
+
   it('restores a saved scroll offset on back/forward, per entry', () => {
     const navigation = createNavigationService()
     navigation.saveScrollState(120) // scrolling on today
