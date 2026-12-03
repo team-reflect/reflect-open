@@ -167,9 +167,11 @@ export function SessionEditorView({
       return () => {
         // Runs while the handle is still live, so the session can still read
         // the editor's last input.
-        const selection = handle.getSelection()
-        if (restoreSelection && selection) {
-          saveSelection(selection)
+        if (restoreSelection) {
+          const selection = handle.getSelection()
+          if (selection) {
+            saveSelection(selection)
+          }
         }
         detachEditor()
         editorRevisionRef.current = session.editorRevision()
