@@ -8,7 +8,6 @@ import {
   createTestClockService,
   createTestCoreServices,
   createTestIdService,
-  createTestIndexStoreService,
   createTestNoteFileService,
   seedNotes,
   type TestCoreServices,
@@ -62,7 +61,6 @@ interface RenderPaneOptions {
   autoFocus?: boolean | undefined
   autoFocusSelection?: NoteSelectionPosition | undefined
   onAutoFocused?: (() => void) | undefined
-  trackMoves?: boolean | undefined
   strict?: boolean | undefined
   /** Spies go here: the providers read services during the first render. */
   prepare?: ((core: TestCoreServices) => void) | undefined
@@ -79,25 +77,12 @@ async function renderPane(options: RenderPaneOptions) {
     autoFocus,
     autoFocusSelection,
     onAutoFocused,
-    trackMoves = false,
     strict = false,
     prepare,
   } = options
   const clock = createTestClockService()
   const noteFile = createTestNoteFileService({ files })
   const database = createTestDatabaseService()
-  const indexStore = createTestIndexStoreService()
-  if (trackMoves) {
-    const moveIndexed = indexStore.moveIndexed.bind(indexStore)
-    vi.spyOn(indexStore, 'moveIndexed').mockImplementation(async (from, to, generation) => {
-      const contents = noteFile.files().get(from)
-      if (contents !== undefined && !noteFile.files().has(to)) {
-        noteFile.set(to, contents)
-      }
-      await noteFile.delete(from, generation)
-      await moveIndexed(from, to, generation)
-    })
-  }
   seedNotes(
     database,
     indexed.map((indexedPath) => ({ path: indexedPath, markdown: files[indexedPath] ?? '' })),
@@ -106,7 +91,6 @@ async function renderPane(options: RenderPaneOptions) {
     database,
     noteFile,
     clock,
-    indexStore,
     id: createTestIdService({ seed: 'note-pane' }),
   })
   prepare?.(core)
@@ -442,10 +426,22 @@ describe('NotePane', () => {
       expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n\nWorld\n')
     })
 
-    it('places the caret at the end of a title-only note', async () => {
-      const path = 'notes/title-only.md'
+    it.each([
+      {
+        name: 'an H1 title-only note',
+        path: 'notes/title-only.md',
+        content: '# Hello\n',
+        expected: '# Hello\n\n- Body\n',
+      },
+      {
+        name: 'an H2 title-only note',
+        path: 'notes/h2-only.md',
+        content: '## Sub\n',
+        expected: '## Sub\n\n- Body\n',
+      },
+    ])('places the caret at the end of $name', async ({ path, content, expected }) => {
       const { core, noteFile } = await renderPane({
-        files: { [path]: '# Hello\n' },
+        files: { [path]: content },
         path,
         autoFocus: true,
         autoFocusSelection: 'titleEnd',
@@ -455,7 +451,7 @@ describe('NotePane', () => {
       await userEvent.keyboard('{Enter}Body')
       await act(() => core.noteSessions.flushAll())
 
-      expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n')
+      expect(noteFile.files().get(path)).toBe(expected)
     })
 
     it('keeps a seeded untitled note inside its empty H1', async () => {
@@ -477,7 +473,7 @@ describe('NotePane', () => {
 
     it.each([
       { name: 'a paragraph', content: 'World\n', expected: 'Pre World\n' },
-      { name: 'an H2 heading', content: '## Sub\n', expected: '## Pre Sub\n' },
+      { name: 'a bullet list', content: '- Item\n', expected: '- Pre Item\n' },
     ])('falls back to start when the first block is $name', async ({ content, expected }) => {
       const path = 'notes/non-h1.md'
       const { core, noteFile } = await renderPane({
@@ -534,7 +530,6 @@ describe('NotePane', () => {
         path: oldPath,
         autoFocus: true,
         autoFocusSelection: 'titleEnd',
-        trackMoves: true,
       })
       await expect.element(editor()).toHaveFocus()
 
@@ -543,8 +538,7 @@ describe('NotePane', () => {
       await act(() => clock.advance(1000))
       await act(() => core.noteSessions.flushAll())
 
-      expect(noteFile.files().get(oldPath)).toBeUndefined()
-      expect(noteFile.files().get(newPath)).toContain('# Old2')
+      expect(core.noteMove.moved()).toEqual([[oldPath, newPath]])
       expect(noteEditorHandleFor(oldPath)).toBeNull()
       expect(noteEditorHandleFor(newPath)).not.toBeNull()
 

@@ -8,6 +8,7 @@ import { lightboxItemFromXPostMedia } from '@/editor/x-post-media-lightbox-item.
 import { useYouTubeVideoResolver } from '@/editor/youtube-video-resolver.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { cn } from '@/lib/utils.ts'
+import { isNodeOfType } from '@meowdown/core'
 import type {
   AcceptPendingReplacementOptions,
   ExitBoundaryHandler,
@@ -72,18 +73,30 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
 /** Named caret targets accepted by {@link NoteEditorHandle.setSelection}. */
 export type NoteSelectionPosition = 'start' | 'end' | 'titleEnd'
 
-// FIXME: rename titleEndPosition to getTitleEndPosition
-// FIXME: getTitleEndPosition should accept a doc: ProseKitNode and not an editor
-function titleEndPosition(editor: TypedEditor | undefined): number | null {
-  if (!editor?.mounted) {
+function getTitleEndPosition(doc: TypedEditor['state']['doc']): number | null {
+  const first = doc.firstChild
+  if (!first) {
     return null
   }
-  const first = editor.state.doc.firstChild
-  // FIXME: 1. find literal string that represens a node/mark name. use the following way to ensure the type safety: if (!first) return null; if (isNodeOfType(first, 'heading') && first.content.size > 0) {return 1 + first.content.size}
-  if (first?.type.name !== 'heading' || first.attrs.level !== 1 || first.content.size === 0) {
-    return null // FIXME: remove the checking for "first.attrs.level !== 1"
+  if (isNodeOfType(first, 'heading') && first.content.size > 0) {
+    return 1 + first.content.size
   }
-  return 1 + first.content.size
+  return null
+}
+
+function setEditorSelection(inner: EditorHandle | null, position: NoteSelectionPosition): void {
+  if (inner === null) {
+    return
+  }
+  if (position !== 'titleEnd') {
+    inner.setSelection(position)
+    return
+  }
+  const editor = inner.getEditor()
+  const titleEnd = editor?.mounted ? getTitleEndPosition(editor.state.doc) : null
+  inner.setSelection(
+    titleEnd === null ? 'start' : { type: 'text', anchor: titleEnd, head: titleEnd },
+  )
 }
 
 /** Imperative surface for note switching, reload, and save flushes. */
@@ -109,7 +122,7 @@ export interface NoteEditorHandle {
   /**
    * Move the caret to a named position and scroll it into view: `'start'`
    * (document start), `'end'` (document end), or `'titleEnd'` (the end of a
-   * non-empty level-1 heading, falling back to `'start'`).
+   * non-empty heading, falling back to `'start'`).
    */
   setSelection(position: NoteSelectionPosition): void
   /** The current selection's text (blocks separated by blank lines). */
@@ -362,23 +375,7 @@ export function NoteEditor({
       // can never delete selected text — plain delegation is the whole story.
       insertMarkdown: (markdown) => innerRef.current?.insertMarkdown(markdown),
       focus: () => innerRef.current?.focus(),
-      setSelection: (position) => {
-        {
-          /*FIXME: extract most logic if set selection into a top level function */
-        }
-        const inner = innerRef.current
-        if (inner === null) {
-          return
-        }
-        if (position !== 'titleEnd') {
-          inner.setSelection(position)
-          return
-        }
-        const titleEnd = titleEndPosition(inner.getEditor())
-        inner.setSelection(
-          titleEnd === null ? 'start' : { type: 'text', anchor: titleEnd, head: titleEnd },
-        )
-      },
+      setSelection: (position) => setEditorSelection(innerRef.current, position),
       getSelectedText: () => innerRef.current?.getSelectedText() ?? '',
       openSelectionMenu: () => innerRef.current?.openSelectionMenu(),
       startPendingReplacement: (options) => {

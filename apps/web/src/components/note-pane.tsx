@@ -17,8 +17,8 @@ interface NotePaneProps {
   autoFocus?: boolean | undefined
   /**
    * Where the caret lands when {@link autoFocus} applies: `'start'` (default,
-   * document start), `'titleEnd'` (end of a non-empty level-1 title, else
-   * document start), or `'end'` (end of the note's content).
+   * document start), `'titleEnd'` (end of a non-empty heading, else document
+   * start), or `'end'` (end of the note's content).
    */
   autoFocusSelection?: NoteSelectionPosition | undefined
   /** Called once the autofocus actually happened (the editor mounted). */
