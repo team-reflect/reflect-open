@@ -109,9 +109,9 @@ export async function checkForUpdates(
   } else if (state.phase === 'error' && state.during === 'check') {
     toastController.add({
       id: UPDATE_CHECK_TOAST_ID,
+      type: 'error',
       title: 'Couldn’t check for updates',
       description: state.message,
-      type: 'error',
     })
   }
 }
