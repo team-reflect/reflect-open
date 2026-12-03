@@ -284,10 +284,10 @@ class TestUpdateServiceImpl implements TestUpdateService {
 }
 
 /**
- * A supported update service that starts in `state` (idle by default); actions only record.
- * `silent` is what `canInstallSilently()` answers.
+ * A supported update service. // FIXME: I simply the comment
  */
 export function createTestUpdateService(
+  // FIXME: use this: createTestUpdateService({state = { phase: 'idle' }, silent=false} : { state?: UpdateState, silent?: boolean }) {...}
   state?: UpdateState,
   { silent = false }: { silent?: boolean } = {},
 ): TestUpdateService {
