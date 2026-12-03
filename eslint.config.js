@@ -289,6 +289,8 @@ export default defineESLintConfig(
     files: [`**/*.${SOURCE_EXTENSIONS}`],
     plugins: { architecture: architecturePlugin },
     rules: {
+      // `import('x').T` in a type position: write a top-level `import type`.
+      '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
       'architecture/maybe-promise': 'error',
       'no-restricted-properties': [
         'error',

@@ -1,4 +1,4 @@
-import type { UserContent } from '@reflect/modules/ai'
+import type { APICallError, UserContent } from '@reflect/modules/ai'
 import { AppError } from '../errors.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
@@ -72,10 +72,7 @@ export function isAssetDescriptionRejected(value: unknown): value is AssetDescri
   return value instanceof AssetDescriptionRejectedError
 }
 
-function classify(
-  cause: unknown,
-  sdk: Pick<typeof import('@reflect/modules/ai'), 'APICallError'>,
-): Error {
+function classify(cause: unknown, sdk: { APICallError: typeof APICallError }): Error {
   if (sdk.APICallError.isInstance(cause)) {
     const status = cause.statusCode ?? 0
     if (status === 401 || status === 403) {

@@ -1,4 +1,8 @@
 import type { LanguageModel, LanguageModelMiddleware } from '@reflect/modules/ai'
+import type { createAnthropic } from '@reflect/modules/ai-sdk/anthropic'
+import type { createGoogle } from '@reflect/modules/ai-sdk/google'
+import type { createOpenAI } from '@reflect/modules/ai-sdk/openai'
+import type { createOpenAICompatible } from '@reflect/modules/ai-sdk/openai-compatible'
 import type { HttpService } from '../ports/http-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { ChatGptAuthService } from './chatgpt/chatgpt-auth-service.ts'
@@ -32,10 +36,10 @@ const openAiStoreDisabled: LanguageModelMiddleware = {
  * Loads each provider SDK on first use, so no SDK is in the startup bundle.
  */
 export interface AiSdkLoader {
-  openai: () => Promise<typeof import('@reflect/modules/ai-sdk/openai')>
-  anthropic: () => Promise<typeof import('@reflect/modules/ai-sdk/anthropic')>
-  google: () => Promise<typeof import('@reflect/modules/ai-sdk/google')>
-  openaiCompatible: () => Promise<typeof import('@reflect/modules/ai-sdk/openai-compatible')>
+  openai: () => Promise<{ createOpenAI: typeof createOpenAI }>
+  anthropic: () => Promise<{ createAnthropic: typeof createAnthropic }>
+  google: () => Promise<{ createGoogle: typeof createGoogle }>
+  openaiCompatible: () => Promise<{ createOpenAICompatible: typeof createOpenAICompatible }>
 }
 
 /**

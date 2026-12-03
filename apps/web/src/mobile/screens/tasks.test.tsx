@@ -12,6 +12,7 @@ import {
 } from '@reflect/core/testing'
 import type { OpenTask } from '@reflect/core'
 import { createTestSystemPreferencesService } from '@reflect/app/testing'
+import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useRouterActions, useRouterState } from '@/routing/router.tsx'
 import { swipeDrawerClosed } from '@/test-utils/drawer.ts'
 import '@/test-utils/locator.ts'

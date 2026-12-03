@@ -1,4 +1,9 @@
-import type { UserContent } from '@reflect/modules/ai'
+import type {
+  APICallError,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  UserContent,
+} from '@reflect/modules/ai'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
@@ -110,10 +115,11 @@ export function isDescriptionRejected(value: unknown): value is DescriptionRejec
 
 function classify(
   cause: unknown,
-  sdk: Pick<
-    typeof import('@reflect/modules/ai'),
-    'APICallError' | 'NoObjectGeneratedError' | 'NoOutputGeneratedError'
-  >,
+  sdk: {
+    APICallError: typeof APICallError
+    NoObjectGeneratedError: typeof NoObjectGeneratedError
+    NoOutputGeneratedError: typeof NoOutputGeneratedError
+  },
 ): Error {
   if (sdk.APICallError.isInstance(cause)) {
     const status = cause.statusCode ?? 0
