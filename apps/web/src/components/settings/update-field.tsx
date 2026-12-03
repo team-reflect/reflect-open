@@ -16,6 +16,10 @@ function describeUpdateAction(
   state: UpdateState,
   actions: ReturnType<typeof useUpdate>,
 ): UpdateAction {
+  // A failed install still has its found update; a failed check re-checks.
+  if (state.phase === 'error' && state.during === 'install') {
+    return { label: 'Retry', icon: ArrowDownToLine, run: actions.install }
+  }
   switch (state.phase) {
     case 'checking':
       return { label: 'Checking…', icon: RefreshCw, spinning: true }
@@ -25,12 +29,6 @@ function describeUpdateAction(
       return { label: 'Downloading…', icon: ArrowDownToLine }
     case 'ready':
       return { label: 'Restart to update', icon: RotateCw, run: actions.restart }
-    case 'error':
-      // A failed install still has its found update; a failed check re-checks.
-      if (state.during === 'install') {
-        return { label: 'Retry', icon: ArrowDownToLine, run: actions.install }
-      }
-      return { label: 'Check for updates', icon: RefreshCw, run: actions.checkNow }
     default:
       return { label: 'Check for updates', icon: RefreshCw, run: actions.checkNow }
   }

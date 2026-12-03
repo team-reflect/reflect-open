@@ -66,10 +66,8 @@ describe('UpdateToasts', () => {
   it('closes the prompt once the user chooses Later', async () => {
     const { update } = await renderToasts()
     await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: false }))
-    toastController.close.mockClear()
 
     await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: true }))
-    expect(toastController.close).toHaveBeenCalledWith('reflect-update')
     expect(toastController.open()).toEqual([])
   })
 

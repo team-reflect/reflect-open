@@ -2,12 +2,16 @@ import { useEffect } from 'react'
 import type { MaybePromise } from '@reflect/utils'
 import type { UpdateService, UpdateState } from '@reflect/app'
 import type { LoggerService } from '@reflect/core'
+import type { ToastManagerAddOptions } from '@base-ui/react/toast'
+import type { ToastData } from '@/components/ui/toast.tsx'
 import { useToastController, type ToastController } from '@/lib/use-toasts.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 const UPDATE_TOAST_ID = 'reflect-update'
 const UPDATE_CHECK_TOAST_ID = 'reflect-update-check'
+
+type ToastOptions = ToastManagerAddOptions<ToastData>
 
 async function runToastAction(
   action: () => MaybePromise<void>,
@@ -20,29 +24,22 @@ async function runToastAction(
   }
 }
 
-function showUpdateToast(
-  toastController: ToastController,
+function describeUpdateToast(
   state: UpdateState,
   update: UpdateService,
   logger: LoggerService,
-): void {
+): Omit<ToastOptions, 'id' | 'timeout'> | null {
   switch (state.phase) {
     case 'available':
     case 'ready': {
       if (state.dismissed) {
-        toastController.close(UPDATE_TOAST_ID)
-        return
+        return null
       }
       const ready = state.phase === 'ready'
-      // `add()` with an existing id merges into the current toast, so every
-      // phase sets each field it does not use to `undefined`.
-      toastController.add({
-        id: UPDATE_TOAST_ID,
+      return {
         title: `Reflect ${state.version} is ${ready ? 'ready' : 'available'}`,
         description: undefined,
         type: undefined,
-        // `timeout: 0` disables Base UI's auto-dismiss.
-        timeout: 0,
         data: {
           dismissible: false,
           secondaryActionProps: { children: 'Later', onClick: () => update.dismiss() },
@@ -53,44 +50,35 @@ function showUpdateToast(
             return void runToastAction(() => (ready ? update.restart() : update.install()), logger)
           },
         },
-      })
-      return
+      }
     }
     case 'downloading':
       if (state.silent) {
-        toastController.close(UPDATE_TOAST_ID)
-        return
+        return null
       }
-      toastController.add({
-        id: UPDATE_TOAST_ID,
+      return {
         title: `Downloading ${state.version}`,
         description: state.percent !== null ? `${state.percent}%` : undefined,
         type: 'loading',
-        timeout: 0,
         data: { dismissible: false },
         actionProps: undefined,
-      })
-      return
-    case 'error':
-      if (state.during === 'install') {
-        toastController.add({
-          id: UPDATE_TOAST_ID,
-          title: 'Update failed',
-          description: state.message,
-          type: 'error',
-          timeout: 0,
-          data: { dismissible: true },
-          actionProps: {
-            children: 'Retry',
-            onClick: () => void runToastAction(() => update.install(), logger),
-          },
-        })
-      } else {
-        toastController.close(UPDATE_TOAST_ID)
       }
-      return
+    case 'error':
+      if (state.during !== 'install') {
+        return null
+      }
+      return {
+        title: 'Update failed',
+        description: state.message,
+        type: 'error',
+        data: { dismissible: true },
+        actionProps: {
+          children: 'Retry',
+          onClick: () => void runToastAction(() => update.install(), logger),
+        },
+      }
     default:
-      toastController.close(UPDATE_TOAST_ID)
+      return null
   }
 }
 
@@ -125,7 +113,15 @@ export function UpdateToasts(): null {
   const toastController = useToastController()
   const state = useStore(update)
   useEffect(() => {
-    showUpdateToast(toastController, state, update, logger)
+    const options = describeUpdateToast(state, update, logger)
+    if (options === null) {
+      toastController.close(UPDATE_TOAST_ID)
+      return
+    }
+    // `add()` with an existing id merges into the current toast, so every
+    // phase sets each field it does not use to `undefined`. `timeout: 0`
+    // disables Base UI's auto-dismiss.
+    toastController.add({ id: UPDATE_TOAST_ID, timeout: 0, ...options })
   }, [toastController, state, update, logger])
   return null
 }

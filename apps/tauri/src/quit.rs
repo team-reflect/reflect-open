@@ -65,13 +65,15 @@ impl QuitState {
         pending.conclusion = Conclusion::Exit;
     }
 
-    /// Arm a flush for `windows` that reports instead of exiting. Returns
-    /// false, arming nothing, while another handshake is in flight.
+    /// Arm a flush for `windows` that reports instead of exiting. Replaces a
+    /// leftover flush (its caller stops waiting after a timeout). Returns
+    /// false, arming nothing, while a quit is in flight.
     pub fn arm_flush(&self, windows: impl IntoIterator<Item = String>) -> bool {
         let mut pending = self.lock();
-        if !pending.labels.is_empty() {
+        if Self::quitting(&pending) {
             return false;
         }
+        pending.labels.clear();
         pending.labels.extend(windows);
         pending.conclusion = Conclusion::Flushed;
         true
@@ -80,8 +82,14 @@ impl QuitState {
     /// Whether a deferred quit is waiting on confirmations. Window creation
     /// checks this: a webview born mid-handshake would never join the
     /// pending set, and the armed windows' confirms would exit underneath it.
+    /// A flush lets windows open: a window it misses only makes it report
+    /// a little early.
     pub fn armed(&self) -> bool {
-        !self.lock().labels.is_empty()
+        Self::quitting(&self.lock())
+    }
+
+    fn quitting(pending: &Pending) -> bool {
+        !pending.labels.is_empty() && pending.conclusion == Conclusion::Exit
     }
 
     /// Settle one window's obligation — its flush confirmed, or the window
@@ -114,11 +122,10 @@ pub fn quit_confirm(window: tauri::WebviewWindow, app: AppHandle, state: State<'
 }
 
 /// Ask every window to flush without quitting: `app:windows-flushed` follows
-/// once all have confirmed. Does nothing while another handshake is in flight.
+/// once all have confirmed. Does nothing while a quit is in flight.
 #[tauri::command]
 pub fn flush_windows(app: AppHandle, state: State<'_, QuitState>) {
-    let windows: Vec<String> = app.webview_windows().keys().cloned().collect();
-    if state.arm_flush(windows) {
+    if state.arm_flush(app.webview_windows().into_keys()) {
         let _ = app.emit(QUIT_REQUESTED_EVENT, ());
     }
 }
@@ -179,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn a_flush_never_replaces_a_handshake_in_flight() {
+    fn a_flush_never_replaces_a_quit_in_flight() {
         let state = QuitState::default();
         state.arm(["main".into()]);
         assert!(!state.arm_flush(["main".into()]));
@@ -192,5 +199,14 @@ mod tests {
         assert!(state.arm_flush(["main".into()]));
         state.arm(["main".into()]); // ⌘Q during the update flush
         assert_eq!(state.settle("main"), Some(Conclusion::Exit));
+    }
+
+    #[test]
+    fn a_flush_replaces_a_leftover_flush_and_lets_windows_open() {
+        let state = QuitState::default();
+        assert!(state.arm_flush(["main".into(), "note-a".into()]));
+        assert!(!state.armed());
+        assert!(state.arm_flush(["main".into()])); // the earlier caller timed out
+        assert_eq!(state.settle("main"), Some(Conclusion::Flushed));
     }
 }

@@ -64,37 +64,6 @@ export interface TestUpdaterAdapter extends UpdaterAdapter {
 
 const CONTENT_LENGTH = 100
 
-class TestAvailableUpdate implements AvailableUpdate {
-  readonly #download: (onEvent: (event: UpdateDownloadEvent) => void) => Promise<void>
-  readonly #record: (call: TestUpdaterCall) => void
-
-  readonly version: string
-
-  constructor(
-    version: string,
-    download: (onEvent: (event: UpdateDownloadEvent) => void) => Promise<void>,
-    record: (call: TestUpdaterCall) => void,
-  ) {
-    this.version = version
-    this.#download = download
-    this.#record = record
-  }
-
-  download(onEvent: (event: UpdateDownloadEvent) => void): Promise<void> {
-    return this.#download(onEvent)
-  }
-
-  install(): Promise<void> {
-    this.#record('install')
-    return Promise.resolve()
-  }
-
-  close(): Promise<void> {
-    this.#record('close')
-    return Promise.resolve()
-  }
-}
-
 class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   #options: TestUpdaterOptions
   #checkGate: Promise<void> | null = null
@@ -173,9 +142,9 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   }
 
   #offer(version: string): AvailableUpdate {
-    return new TestAvailableUpdate(
+    return {
       version,
-      (onEvent) => {
+      download: (onEvent) => {
         this.calls.push('download')
         onEvent({ event: 'Started', data: { contentLength: CONTENT_LENGTH } })
         if (!this.#options.holdInstall) {
@@ -189,10 +158,15 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
         }
         return promise
       },
-      (call) => {
-        this.calls.push(call)
+      install: () => {
+        this.calls.push('install')
+        return Promise.resolve()
       },
-    )
+      close: () => {
+        this.calls.push('close')
+        return Promise.resolve()
+      },
+    }
   }
 }
 
@@ -236,8 +210,8 @@ class TestUpdateServiceImpl implements TestUpdateService {
 
   readonly subscribe = (listener: VoidFunction): Unlisten => this.#state.subscribe(listener)
 
-  canInstallSilently(): Promise<boolean> {
-    return Promise.resolve(this.#silent)
+  canInstallSilently(): boolean {
+    return this.#silent
   }
 
   start(): void {
@@ -270,7 +244,7 @@ class TestUpdateServiceImpl implements TestUpdateService {
 }
 
 /**
- * A supported update service.
+ * A supported update service whose actions only record. Starts idle and not silent.
  */
 export function createTestUpdateService({
   state = { phase: 'idle' },

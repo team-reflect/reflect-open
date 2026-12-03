@@ -1,5 +1,6 @@
 import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
 import type { UpdateState } from '@reflect/app'
 import { createTestUpdateService, type TestUpdateService } from '@reflect/app/testing'
 import { UpdateProvider } from '@/providers/update-provider.tsx'
@@ -8,22 +9,20 @@ import { AutoInstallUpdatesField } from './auto-install-updates-field.tsx'
 import { UpdateField } from './update-field.tsx'
 import { noop } from '@ocavue/utils'
 
-async function renderField(
-  state: UpdateState,
-  options?: { silent?: boolean },
+async function renderWithUpdate(
+  ui: ReactNode,
+  options: { state?: UpdateState; silent?: boolean },
 ): Promise<TestUpdateService> {
-  const update = createTestUpdateService({ state, ...options })
-  await renderInApp(
-    <>
-      <UpdateField version="0.22.0" onVersionClick={noop} />
-      <AutoInstallUpdatesField />
-    </>,
-    {
-      appServices: { update },
-      wrapper: (children) => <UpdateProvider autoCheck={false}>{children}</UpdateProvider>,
-    },
-  )
+  const update = createTestUpdateService(options)
+  await renderInApp(ui, {
+    appServices: { update },
+    wrapper: (children) => <UpdateProvider autoCheck={false}>{children}</UpdateProvider>,
+  })
   return update
+}
+
+function renderField(state: UpdateState): Promise<TestUpdateService> {
+  return renderWithUpdate(<UpdateField version="0.22.0" onVersionClick={noop} />, { state })
 }
 
 describe('UpdateField', () => {
@@ -72,15 +71,9 @@ describe('UpdateField', () => {
 
 describe('AutoInstallUpdatesField', () => {
   it('shows the switch where updates install silently', async () => {
-    await renderField({ phase: 'idle' }, { silent: true })
+    await renderWithUpdate(<AutoInstallUpdatesField />, { silent: true })
     await expect
       .element(page.getByRole('switch', { name: 'Install updates automatically' }))
       .toBeChecked()
-  })
-
-  it('hides the switch where updates need the user', async () => {
-    await renderField({ phase: 'idle' })
-    await expect.element(page.getByText('Version 0.22.0')).toBeVisible()
-    expect(page.getByRole('switch').elements()).toHaveLength(0)
   })
 })

@@ -94,7 +94,7 @@ export interface UpdateService extends Store<UpdateState> {
    * update UI entirely.
    */
   readonly supported: boolean
-  canInstallSilently(): Promise<boolean> // FIXME: canInstallSilently() shoudld be MaybePromise<bool>
+  canInstallSilently(): MaybePromise<boolean>
   /**
    * Begin auto-checking in the main window: once now, then every six hours.
    */
@@ -195,11 +195,7 @@ class UpdateServiceImpl implements UpdateService {
     this.#removeSettingsListener = settings.subscribe(() => {
       const next = settings.get().autoInstallUpdates
       if (next && !autoInstall && this.#state.get().phase === 'available') {
-        void this.canInstallSilently().then(async (silent) => {
-          if (silent) {
-            await this.#install(true)
-          }
-        })
+        void this.canInstallSilently().then((silent) => (silent ? this.#install(true) : undefined))
       }
       autoInstall = next
     })
@@ -249,11 +245,14 @@ class UpdateServiceImpl implements UpdateService {
     }
   }
 
-  async #installsInBackground(): Promise<boolean> {
+  #isDismissed(version: string): boolean {
+    return version === this.#dismissedVersion
+  }
+
+  async #shouldInstallInBackground(): Promise<boolean> {
     const { settings } = this.#deps
     // The first check runs at launch, before the stored settings may have loaded.
     await settings.whenLoaded()
-    // FIXME: #installsInBackground 这个函数看起来是要去执行安装，但是我怎么完全没有看出来它要怎么样去执行安装呢？在我看来，它好像只是检查了一下是否可以静默安装，仅此而已。这个函数的名字和它的行为是不是不太一致？
     return settings.get().autoInstallUpdates && (await this.canInstallSilently())
   }
 
@@ -294,7 +293,7 @@ class UpdateServiceImpl implements UpdateService {
       this.#state.set({
         phase: 'ready',
         version: update.version,
-        dismissed: update.version === this.#dismissedVersion,
+        dismissed: this.#isDismissed(update.version),
       })
     } catch (error) {
       if (silent) {
@@ -324,7 +323,7 @@ class UpdateServiceImpl implements UpdateService {
     const baseline = this.#state.get()
     try {
       const update = await this.#deps.updater.check()
-      const background = update !== null && (await this.#installsInBackground())
+      const background = update !== null && (await this.#shouldInstallInBackground())
       if (this.#state.get() !== baseline) {
         void this.#close(update)
         return
@@ -339,7 +338,7 @@ class UpdateServiceImpl implements UpdateService {
           this.#state.set({
             phase: 'available',
             version: update.version,
-            dismissed: update.version === this.#dismissedVersion,
+            dismissed: this.#isDismissed(update.version),
           })
         }
       } else if (!silent) {
@@ -373,9 +372,8 @@ class UnsupportedUpdateService implements UpdateService {
 
   readonly subscribe = (): Unlisten => noop
 
-  canInstallSilently(): Promise<boolean> {
-    // FIXME: canInstallSilently() shoudld be MaybePromise<bool> so that we can return false directly
-    return Promise.resolve(false)
+  canInstallSilently(): boolean {
+    return false
   }
 
   start(): void {}

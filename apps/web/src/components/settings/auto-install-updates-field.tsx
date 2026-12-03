@@ -3,17 +3,12 @@ import { useAutoInstallUpdates, useSettingsService } from '@/providers/settings-
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
 
-function useCanInstallSilently(): boolean {
+export function AutoInstallUpdatesField(): ReactElement | null {
   const { update } = useAppServices()
   const [canInstallSilently, setCanInstallSilently] = useState(false)
   useEffect(() => {
-    void update.canInstallSilently().then(setCanInstallSilently)
+    void Promise.resolve(update.canInstallSilently()).then(setCanInstallSilently)
   }, [update])
-  return canInstallSilently
-}
-
-export function AutoInstallUpdatesField(): ReactElement | null {
-  const canInstallSilently = useCanInstallSilently()
   const autoInstallUpdates = useAutoInstallUpdates()
   const settingsService = useSettingsService()
   if (!canInstallSilently) {
