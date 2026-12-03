@@ -12,6 +12,7 @@ export interface TestLifecycleService extends AppLifecycleService, TestActivityP
   emitBeforeUnload(): void
   emitQuitRequested(): void
   confirmQuitCalls(): number
+  flushWindowsCalls(): number
 }
 
 export interface TestLifecycleServiceOptions extends TestActivityPortOptions {
@@ -49,6 +50,7 @@ class TestLifecycleServiceImpl implements TestLifecycleService {
   readonly #beforeUnload = new Listeners()
   readonly #quitRequested = new Listeners()
   #confirmCalls = 0
+  #flushWindowsCalls = 0
 
   constructor(options: TestLifecycleServiceOptions | undefined) {
     this.#activity = options?.activity ?? createTestActivityPort(options)
@@ -92,6 +94,11 @@ class TestLifecycleServiceImpl implements TestLifecycleService {
 
   confirmQuit(): void {
     this.#confirmCalls += 1
+  }
+
+  flushWindows(): Promise<void> {
+    this.#flushWindowsCalls += 1
+    return Promise.resolve()
   }
 
   beginBackgroundTask(): MaybePromise<BackgroundTaskToken | null> {
@@ -140,6 +147,10 @@ class TestLifecycleServiceImpl implements TestLifecycleService {
 
   confirmQuitCalls(): number {
     return this.#confirmCalls
+  }
+
+  flushWindowsCalls(): number {
+    return this.#flushWindowsCalls
   }
 
   backgroundTasks(): readonly { token: BackgroundTaskToken; ended: boolean }[] {

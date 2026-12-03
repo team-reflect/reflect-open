@@ -1417,6 +1417,12 @@ export type Commands = {
     args: Record<string, never>
     result: null
   }
+  flush_windows: {
+    args: {
+      requestId: string
+    }
+    result: null
+  }
   open_note_window: {
     args: {
       deepLink: string

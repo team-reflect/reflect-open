@@ -7,13 +7,7 @@ import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 const UPDATE_TOAST_ID = 'reflect-update'
-// `timeout: 0` disables Base UI's auto-dismiss; the dismissible flag hides the
-// close button and disables swipe-to-dismiss (see `ToastData` in
-// `ui/toast.tsx`).
-const NON_DISMISSIBLE_UPDATE_OPTIONS = {
-  timeout: 0,
-  data: { dismissible: false },
-}
+const UPDATE_CHECK_TOAST_ID = 'reflect-update-check'
 
 async function runToastAction(
   action: () => MaybePromise<void>,
@@ -26,6 +20,32 @@ async function runToastAction(
   }
 }
 
+/**
+ * A prompt that stays until the user picks one of its two buttons. `add()`
+ * with an existing id merges into the current toast, so every phase sets
+ * each field it does not use to `undefined`.
+ */
+function addPrompt(
+  toastController: ToastController,
+  title: string,
+  action: { label: string; run: () => void },
+  later: () => void,
+): void {
+  toastController.add({
+    id: UPDATE_TOAST_ID,
+    title,
+    description: undefined,
+    type: undefined,
+    // `timeout: 0` disables Base UI's auto-dismiss.
+    timeout: 0,
+    data: {
+      dismissible: false,
+      secondaryActionProps: { children: 'Later', onClick: later },
+    },
+    actionProps: { children: action.label, onClick: action.run },
+  })
+}
+
 function showUpdateToast(
   toastController: ToastController,
   state: UpdateState,
@@ -34,47 +54,44 @@ function showUpdateToast(
 ): void {
   switch (state.phase) {
     case 'available':
-      toastController.add({
-        id: UPDATE_TOAST_ID,
-        title: 'Update available',
-        description: `Reflect ${state.version} is ready to install.`,
-        // `add()` with an existing id merges into the current toast, so this
-        // phase clears any stale type (e.g. a lingering spinner) explicitly.
-        type: undefined,
-        ...NON_DISMISSIBLE_UPDATE_OPTIONS,
-        actionProps: {
-          children: 'Install',
-          onClick: () => void runToastAction(() => update.install(), logger),
-        },
-      })
-      break
+      if (state.dismissed) {
+        toastController.close(UPDATE_TOAST_ID)
+        return
+      }
+      addPrompt(
+        toastController,
+        `Reflect ${state.version} is available`,
+        { label: 'Update', run: () => void runToastAction(() => update.install(), logger) },
+        () => update.dismiss(),
+      )
+      return
     case 'downloading':
+      if (state.silent) {
+        toastController.close(UPDATE_TOAST_ID)
+        return
+      }
       toastController.add({
         id: UPDATE_TOAST_ID,
-        title: 'Downloading update',
-        description: state.percent !== null ? `${state.percent}%` : 'Preparing…',
+        title: `Downloading ${state.version}`,
+        description: state.percent !== null ? `${state.percent}%` : undefined,
         type: 'loading',
-        // Same merge semantics: without this the "Install" action from the
-        // `available` phase would linger as a clickable control over the
-        // download progress. The update only becomes installable once it has
-        // fully downloaded, surfaced as "Restart" in the `ready` phase.
+        timeout: 0,
+        data: { dismissible: false },
         actionProps: undefined,
-        ...NON_DISMISSIBLE_UPDATE_OPTIONS,
       })
-      break
+      return
     case 'ready':
-      toastController.add({
-        id: UPDATE_TOAST_ID,
-        title: 'Update ready',
-        description: `Reflect ${state.version} will finish updating after restart.`,
-        type: 'success',
-        ...NON_DISMISSIBLE_UPDATE_OPTIONS,
-        actionProps: {
-          children: 'Restart',
-          onClick: () => void runToastAction(() => update.restart(), logger),
-        },
-      })
-      break
+      if (state.dismissed) {
+        toastController.close(UPDATE_TOAST_ID)
+        return
+      }
+      addPrompt(
+        toastController,
+        `Reflect ${state.version} is ready`,
+        { label: 'Restart', run: () => void runToastAction(() => update.restart(), logger) },
+        () => update.dismiss(),
+      )
+      return
     case 'error':
       if (state.during === 'install') {
         toastController.add({
@@ -82,19 +99,41 @@ function showUpdateToast(
           title: 'Update failed',
           description: state.message,
           type: 'error',
-          ...NON_DISMISSIBLE_UPDATE_OPTIONS,
+          timeout: 0,
+          data: { dismissible: true },
           actionProps: {
-            children: 'Retry install',
+            children: 'Retry',
             onClick: () => void runToastAction(() => update.retryAction(), logger),
           },
         })
       } else {
         toastController.close(UPDATE_TOAST_ID)
       }
-      break
+      return
     default:
       toastController.close(UPDATE_TOAST_ID)
-      break
+  }
+}
+
+/**
+ * Runs the user's own check and reports an outcome that has no prompt of its
+ * own: "up to date" or a failed check.
+ */
+export async function checkForUpdates(
+  update: UpdateService,
+  toastController: ToastController,
+): Promise<void> {
+  await update.checkNow()
+  const state = update.get()
+  if (state.phase === 'upToDate') {
+    toastController.add({ id: UPDATE_CHECK_TOAST_ID, title: 'You’re up to date.' })
+  } else if (state.phase === 'error' && state.during === 'check') {
+    toastController.add({
+      id: UPDATE_CHECK_TOAST_ID,
+      title: 'Couldn’t check for updates',
+      description: state.message,
+      type: 'error',
+    })
   }
 }
 

@@ -16,6 +16,16 @@ import {
 export const QUIT_REQUESTED_EVENT = 'app:quit-requested'
 
 /**
+ * The shell's notice that every window flushed for a `flush_windows` request; the payload is its id.
+ */
+export const WINDOWS_FLUSHED_EVENT = 'app:windows-flushed'
+
+/**
+ * The longest {@link AppLifecycleService.flushWindows} waits for the other windows.
+ */
+export const FLUSH_WINDOWS_TIMEOUT_MS = 5_000
+
+/**
  * The shortest gap between two resume callbacks of one subscription.
  */
 export const RESUME_THROTTLE_MS = 1_500
@@ -54,6 +64,11 @@ export interface AppLifecycleService extends ActivityPort {
    * Confirm a deferred quit. The app exits inside this call, so the promise may never settle.
    */
   confirmQuit(): MaybePromise<void>
+  /**
+   * Ask every window to flush its dirty buffers, without quitting. Resolves
+   * when all have confirmed, or after {@link FLUSH_WINDOWS_TIMEOUT_MS}.
+   */
+  flushWindows(): Promise<void>
 }
 
 export interface LifecycleServiceDeps {
@@ -164,6 +179,25 @@ class LifecycleServiceImpl implements AppLifecycleService {
 
   async confirmQuit(): Promise<void> {
     await this.#deps.ipc.call('quit_confirm', {})
+  }
+
+  async flushWindows(): Promise<void> {
+    const { ipc, clock } = this.#deps
+    const requestId = crypto.randomUUID()
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const timer = clock.setTimeout(resolve, FLUSH_WINDOWS_TIMEOUT_MS)
+    const unlisten = await ipc.listen(WINDOWS_FLUSHED_EVENT, (payload) => {
+      if (payload === requestId) {
+        resolve()
+      }
+    })
+    try {
+      await ipc.call('flush_windows', { requestId })
+      await promise
+    } finally {
+      clock.clearTimeout(timer)
+      unlisten()
+    }
   }
 
   beginBackgroundTask(): Promise<BackgroundTaskToken | null> {

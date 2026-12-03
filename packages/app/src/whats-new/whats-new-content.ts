@@ -24,6 +24,20 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
+  '0.22.0': [
+    {
+      id: 'background-updates',
+      title: 'Automatic updates',
+      body: 'Reflect now installs updates in the background. Restart to use the new version, or turn this off in Settings.',
+      platforms: ['darwin'],
+    },
+    {
+      id: 'updates-in-settings',
+      title: 'Updates in Settings',
+      body: 'Settings now shows your version and lets you check for and install updates.',
+      platforms: ['windows', 'linux'],
+    },
+  ],
   '0.21.0': [
     {
       id: 'chatgpt-plan',

@@ -297,6 +297,11 @@ export const mobileStorageKindSchema = z.enum(['icloud', 'local']).catch('local'
 export const mobileGraphNameSchema = z.string().catch('')
 
 /**
+ * Download and install app updates in the background where the host can.
+ */
+export const autoInstallUpdatesSchema = z.boolean().catch(true)
+
+/**
  * Whether the Apple Contacts integration is on. Off by default — turning it
  * on triggers the OS contacts permission prompt. Lookups are live, on-demand
  * `CNContactStore` queries (attendee resolution, suggested-contact cards);
@@ -594,6 +599,7 @@ export const settingsSchema = z.looseObject({
   sidebarWidth: sidebarWidthSchema,
   contextSidebarWidth: contextSidebarWidthSchema,
   semanticSearchEnabled: semanticSearchEnabledSchema,
+  autoInstallUpdates: autoInstallUpdatesSchema,
   describeAssets: describeAssetsSchema,
   transcriptionFormat: transcriptionFormatSchema,
   transcriptionPrompt: transcriptionPromptSchema,

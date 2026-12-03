@@ -59,3 +59,10 @@ export function withToastController(
 export function clickToastAction(options: ToastOptions | undefined): void {
   options?.actionProps?.onClick?.({} as MouseEvent<HTMLButtonElement>)
 }
+
+/**
+ * Clicks the secondary button of a toast. The toast handlers do not read the event.
+ */
+export function clickToastSecondaryAction(options: ToastOptions | undefined): void {
+  options?.data?.secondaryActionProps?.onClick?.({} as MouseEvent<HTMLButtonElement>)
+}

@@ -6,6 +6,7 @@ import {
 } from '@reflect/core/testing'
 import {
   createLifecycleService,
+  FLUSH_WINDOWS_TIMEOUT_MS,
   RESUME_THROTTLE_MS,
   type LifecycleDomAdapter,
   type LifecyclePageEvent,
@@ -171,6 +172,44 @@ describe('shell handshakes', () => {
 
     expect(quitRequested).toHaveBeenCalledOnce()
     expect(ipc.calls().map((call) => call.command)).toEqual(['quit_confirm'])
+  })
+
+  it('flushes every window and resolves on the report for its own request', async () => {
+    const { lifecycle, ipc } = setup()
+    let requestId: unknown = null
+    ipc.onCommand('flush_windows', (args) => {
+      requestId = args.requestId
+      return null
+    })
+    let flushed = false
+    const flushing = lifecycle.flushWindows().then(() => {
+      flushed = true
+    })
+    await settle()
+    expect(ipc.calls().map((call) => call.command)).toEqual(['flush_windows'])
+
+    ipc.emit('app:windows-flushed', 'another-request')
+    await settle()
+    expect(flushed).toBe(false)
+
+    ipc.emit('app:windows-flushed', requestId)
+    await flushing
+    expect(flushed).toBe(true)
+  })
+
+  it('stops waiting for the other windows after the timeout', async () => {
+    const { lifecycle, ipc, clock } = setup()
+    ipc.onCommand('flush_windows', returnNull)
+    let flushed = false
+    const flushing = lifecycle.flushWindows().then(() => {
+      flushed = true
+    })
+    await settle()
+    await clock.advance(FLUSH_WINDOWS_TIMEOUT_MS - 1)
+    expect(flushed).toBe(false)
+    await clock.advance(1)
+    await flushing
+    expect(flushed).toBe(true)
   })
 
   it('begins and ends background tasks', async () => {

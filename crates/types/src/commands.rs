@@ -174,6 +174,7 @@ macro_rules! commands {
                 skill::skill_uninstall(generation: u64) -> AgentSkillStatus,
                 menu::menu_install_paste_and_match_style() -> (),
                 quit::quit_confirm() -> (),
+                quit::flush_windows(request_id: String) -> (),
                 windows::open_note_window(deep_link: String) -> (),
                 windows::window_bootstrap() -> WindowBootstrap,
                 windows::close_note_windows() -> (),

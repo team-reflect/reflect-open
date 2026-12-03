@@ -4,6 +4,7 @@ import { act } from '@/test-utils/act.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import {
   clickToastAction,
+  clickToastSecondaryAction,
   createTestToastController,
   withToastController,
   type TestToastController,
@@ -16,78 +17,92 @@ beforeEach(() => {
   toastController = createTestToastController()
 })
 
+async function renderToasts() {
+  const update = createTestUpdateService()
+  const view = await renderInApp(<UpdateToasts />, {
+    appServices: { update },
+    servicesOnly: true,
+    wrapper: withToastController(toastController),
+  })
+  return { update, unmount: view.unmount }
+}
+
+function lastOptions() {
+  return toastController.add.mock.lastCall?.[0]
+}
+
 describe('UpdateToasts', () => {
-  it('shows an install action when an update is available', async () => {
-    const update = createTestUpdateService()
-    await renderInApp(<UpdateToasts />, {
-      appServices: { update },
-      servicesOnly: true,
-      wrapper: withToastController(toastController),
+  it('asks to update when an update is available', async () => {
+    const { update } = await renderToasts()
+
+    await act(() => update.setState({ phase: 'available', version: '1.2.3', dismissed: false }))
+
+    expect(lastOptions()).toMatchObject({
+      id: 'reflect-update',
+      title: 'Reflect 1.2.3 is available',
+      description: undefined,
+      timeout: 0,
+      data: { dismissible: false },
     })
-
-    await act(() => update.setState({ phase: 'available', version: '1.2.3' }))
-
-    expect(toastController.add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'reflect-update',
-        title: 'Update available',
-        description: 'Reflect 1.2.3 is ready to install.',
-        timeout: 0,
-        data: { dismissible: false },
-      }),
-    )
-
-    const options = toastController.add.mock.lastCall?.[0]
-    expect(options?.actionProps?.children).toBe('Install')
-    clickToastAction(options)
-    expect(update.calls).toEqual(['install'])
+    expect(lastOptions()?.actionProps?.children).toBe('Update')
+    expect(lastOptions()?.data?.secondaryActionProps?.children).toBe('Later')
+    clickToastAction(lastOptions())
+    clickToastSecondaryAction(lastOptions())
+    expect(update.calls).toEqual(['install', 'dismiss'])
   })
 
-  it('updates the same toast while downloading and when ready', async () => {
-    const update = createTestUpdateService()
-    await renderInApp(<UpdateToasts />, {
-      appServices: { update },
-      servicesOnly: true,
-      wrapper: withToastController(toastController),
-    })
+  it('asks to restart when an update is installed', async () => {
+    const { update } = await renderToasts()
+
+    await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: false }))
+
+    expect(lastOptions()).toMatchObject({ title: 'Reflect 1.2.3 is ready', type: undefined })
+    expect(lastOptions()?.actionProps?.children).toBe('Restart')
+    clickToastAction(lastOptions())
+    clickToastSecondaryAction(lastOptions())
+    expect(update.calls).toEqual(['restart', 'dismiss'])
+  })
+
+  it('closes the prompt once the user chooses Later', async () => {
+    const { update } = await renderToasts()
+    await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: false }))
+    toastController.close.mockClear()
+
+    await act(() => update.setState({ phase: 'ready', version: '1.2.3', dismissed: true }))
     expect(toastController.close).toHaveBeenCalledWith('reflect-update')
+    expect(toastController.open()).toEqual([])
+  })
 
-    await act(() => update.setState({ phase: 'available', version: '1.2.3' }))
-    await act(() => update.setState({ phase: 'downloading', version: '1.2.3', percent: 42 }))
-    expect(toastController.add).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        id: 'reflect-update',
-        title: 'Downloading update',
-        description: '42%',
-        type: 'loading',
-      }),
-    )
+  it('shows the progress of a download the user started, and clears the buttons', async () => {
+    const { update } = await renderToasts()
+    await act(() => update.setState({ phase: 'available', version: '1.2.3', dismissed: false }))
+    await act(() => {
+      update.setState({ phase: 'downloading', version: '1.2.3', percent: 42, silent: false })
+    })
 
-    // The downloading toast must explicitly clear the action: `add()` merges
-    // options into the same-id toast, so without this the "Install" button
-    // from the `available` phase would linger as a clickable control.
-    const downloadingOptions = toastController.add.mock.lastCall?.[0]
-    expect(Object.hasOwn(downloadingOptions ?? {}, 'actionProps')).toBe(true)
-    expect(downloadingOptions?.actionProps).toBeUndefined()
+    expect(lastOptions()).toMatchObject({
+      title: 'Downloading 1.2.3',
+      description: '42%',
+      type: 'loading',
+    })
+    // `add()` merges into the same-id toast, so the buttons of the prompt
+    // must be cleared explicitly or they linger over the progress.
+    const options = lastOptions()
+    expect(Object.hasOwn(options ?? {}, 'actionProps')).toBe(true)
+    expect(options?.actionProps).toBeUndefined()
+    expect(options?.data?.secondaryActionProps).toBeUndefined()
+  })
 
-    await act(() => update.setState({ phase: 'ready', version: '1.2.3' }))
-    expect(toastController.add).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        id: 'reflect-update',
-        title: 'Update ready',
-        type: 'success',
-      }),
-    )
-    expect(toastController.add.mock.lastCall?.[0]?.actionProps?.children).toBe('Restart')
+  it('stays quiet during a background download', async () => {
+    const { update } = await renderToasts()
+    await act(() => {
+      update.setState({ phase: 'downloading', version: '1.2.3', percent: 42, silent: true })
+    })
+    expect(toastController.add).not.toHaveBeenCalled()
   })
 
   it('surfaces install errors but ignores check-only failures', async () => {
-    const update = createTestUpdateService()
-    await renderInApp(<UpdateToasts />, {
-      appServices: { update },
-      servicesOnly: true,
-      wrapper: withToastController(toastController),
-    })
+    const { update } = await renderToasts()
 
     await act(() => update.setState({ phase: 'error', message: 'offline', during: 'check' }))
     expect(toastController.close).toHaveBeenCalledWith('reflect-update')
@@ -96,31 +111,22 @@ describe('UpdateToasts', () => {
     await act(() => {
       update.setState({ phase: 'error', message: 'signature failed', during: 'install' })
     })
-    expect(toastController.add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'reflect-update',
-        title: 'Update failed',
-        description: 'signature failed',
-        type: 'error',
-      }),
-    )
-
-    const options = toastController.add.mock.lastCall?.[0]
-    expect(options?.actionProps?.children).toBe('Retry install')
-    clickToastAction(options)
+    expect(lastOptions()).toMatchObject({
+      id: 'reflect-update',
+      title: 'Update failed',
+      description: 'signature failed',
+      type: 'error',
+    })
+    expect(lastOptions()?.actionProps?.children).toBe('Retry')
+    clickToastAction(lastOptions())
     expect(update.calls).toEqual(['retryAction', 'install'])
   })
 
   it('stops mirroring after unmount', async () => {
-    const update = createTestUpdateService()
-    const { unmount } = await renderInApp(<UpdateToasts />, {
-      appServices: { update },
-      servicesOnly: true,
-      wrapper: withToastController(toastController),
-    })
+    const { update, unmount } = await renderToasts()
     await unmount()
 
-    await act(() => update.setState({ phase: 'available', version: '1.2.3' }))
+    await act(() => update.setState({ phase: 'available', version: '1.2.3', dismissed: false }))
     expect(toastController.add).not.toHaveBeenCalled()
   })
 })
