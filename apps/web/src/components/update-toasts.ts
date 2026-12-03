@@ -82,7 +82,7 @@ function showUpdateToast(
           data: { dismissible: true },
           actionProps: {
             children: 'Retry',
-            onClick: () => void runToastAction(() => update.retryAction(), logger),
+            onClick: () => void runToastAction(() => update.install(), logger),
           },
         })
       } else {

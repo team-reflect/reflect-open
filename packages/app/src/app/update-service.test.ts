@@ -12,7 +12,6 @@ import {
 import { createTestLifecycleService, type TestLifecycleService } from '../testing/lifecycle.ts'
 import {
   createTestUpdaterAdapter,
-  createTestUpdateService,
   type TestUpdaterAdapter,
   type TestUpdaterOptions,
 } from '../testing/update.ts'
@@ -317,23 +316,14 @@ describe('createUpdateService', () => {
     expect(updater.calls).toEqual(['relaunch'])
   })
 
-  it('retryAction installs again after a failed install', async () => {
+  it('installs again after a failed install', async () => {
     const { service, updater } = setup({ available: { version: '0.3.0' }, failInstall: 'boom' })
     await service.checkNow()
     await service.install()
     updater.configure({ available: { version: '0.3.0' } })
-    await service.retryAction()
+    await service.install()
     expect(updater.calls).toEqual(['check', 'download', 'download', 'install'])
     expect(service.get()).toEqual({ phase: 'ready', version: '0.3.0', dismissed: false })
-  })
-
-  it('retryAction checks again after a failed check', async () => {
-    const { service, updater } = setup({ failCheck: 'offline' })
-    await service.checkNow()
-    updater.configure({})
-    await service.retryAction()
-    expect(updater.calls).toEqual(['check', 'check'])
-    expect(service.get()).toEqual({ phase: 'upToDate' })
   })
 
   it('dispose stops the interval', async () => {
@@ -506,14 +496,5 @@ describe('createUpdateService without an updater', () => {
     await service.checkNow()
     expect(service.supported).toBe(false)
     expect(service.get()).toEqual({ phase: 'idle' })
-  })
-})
-describe('createTestUpdateService', () => {
-  it('routes retryAction by the failed phase', async () => {
-    const service = createTestUpdateService({ phase: 'error', message: 'x', during: 'install' })
-    await service.retryAction()
-    service.setState({ phase: 'error', message: 'x', during: 'check' })
-    await service.retryAction()
-    expect(service.calls).toEqual(['retryAction', 'install', 'retryAction', 'checkNow'])
   })
 })

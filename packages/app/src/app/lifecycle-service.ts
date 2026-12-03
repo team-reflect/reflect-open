@@ -16,9 +16,9 @@ import {
 export const QUIT_REQUESTED_EVENT = 'app:quit-requested'
 
 /**
- * The shell's notice that every window flushed for a `flush_windows` request; the payload is its id.
+ * The shell's notice that every window flushed for a `flush_windows` request.
  */
-export const WINDOWS_FLUSHED_EVENT = 'app:windows-flushed'
+const WINDOWS_FLUSHED_EVENT = 'app:windows-flushed'
 
 /**
  * The longest {@link AppLifecycleService.flushWindows} waits for the other windows.

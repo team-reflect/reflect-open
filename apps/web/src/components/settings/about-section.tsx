@@ -8,7 +8,8 @@ import { setPerfHudEnabled, usePerfHudEnabled } from '@/perf-hud/flag.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { SettingsSection } from './section.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
-import { AutoInstallUpdatesField, UpdateField } from './update-field.tsx'
+import { AutoInstallUpdatesField } from './auto-install-updates-field.tsx'
+import { UpdateField } from './update-field.tsx'
 
 export function AboutSection(): ReactElement {
   const { platform, diagnostics } = useCoreServices()

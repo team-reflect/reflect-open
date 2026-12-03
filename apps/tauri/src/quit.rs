@@ -36,12 +36,13 @@ struct Pending {
     /// Labels of webviews still owing a flush confirmation; empty = no
     /// handshake in flight.
     labels: HashSet<String>,
-    conclusion: Option<Conclusion>,
+    conclusion: Conclusion,
 }
 
 /// What settling the last owed window does.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Conclusion {
+    #[default]
     Exit,
     /// Emit [`WINDOWS_FLUSHED_EVENT`].
     Flushed,
@@ -61,7 +62,7 @@ impl QuitState {
         let mut pending = self.lock();
         pending.labels.clear();
         pending.labels.extend(windows);
-        pending.conclusion = Some(Conclusion::Exit);
+        pending.conclusion = Conclusion::Exit;
     }
 
     /// Arm a flush for `windows` that reports instead of exiting. Returns
@@ -72,7 +73,7 @@ impl QuitState {
             return false;
         }
         pending.labels.extend(windows);
-        pending.conclusion = Some(Conclusion::Flushed);
+        pending.conclusion = Conclusion::Flushed;
         true
     }
 
@@ -89,11 +90,7 @@ impl QuitState {
     /// by a destroy (or a re-⌘Q double confirm) can never spend two obligations.
     pub fn settle(&self, label: &str) -> Option<Conclusion> {
         let mut pending = self.lock();
-        if pending.labels.remove(label) && pending.labels.is_empty() {
-            pending.conclusion.take()
-        } else {
-            None
-        }
+        (pending.labels.remove(label) && pending.labels.is_empty()).then_some(pending.conclusion)
     }
 }
 

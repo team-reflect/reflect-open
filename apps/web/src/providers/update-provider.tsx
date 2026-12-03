@@ -4,10 +4,7 @@ import { UpdateToasts } from '@/components/update-toasts.ts'
 import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
-type UpdateContextValue = Pick<
-  UpdateService,
-  'supported' | 'checkNow' | 'install' | 'restart' | 'retryAction'
->
+type UpdateContextValue = Pick<UpdateService, 'supported' | 'checkNow' | 'install' | 'restart'>
 
 const UpdateContext = createContext<UpdateContextValue | null>(null)
 
@@ -50,7 +47,6 @@ export function UpdateProvider({ children, autoCheck }: UpdateProviderProps): Re
       checkNow: () => update.checkNow(),
       install: () => update.install(),
       restart: () => update.restart(),
-      retryAction: () => update.retryAction(),
     }),
     [update],
   )

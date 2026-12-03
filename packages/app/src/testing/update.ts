@@ -1,12 +1,10 @@
-import type { MaybePromise } from '@reflect/utils'
 import { WritableStore, type Unlisten } from '@reflect/core'
-import {
-  retryUpdate,
-  type AvailableUpdate,
-  type UpdateDownloadEvent,
-  type UpdaterAdapter,
-  type UpdateService,
-  type UpdateState,
+import type {
+  AvailableUpdate,
+  UpdateDownloadEvent,
+  UpdaterAdapter,
+  UpdateService,
+  UpdateState,
 } from '../app/update-service.ts'
 
 export interface TestUpdaterOptions {
@@ -205,14 +203,7 @@ export function createTestUpdaterAdapter(initial?: TestUpdaterOptions): TestUpda
   return new TestUpdaterAdapterImpl(initial)
 }
 
-export type TestUpdateCall =
-  | 'start'
-  | 'checkNow'
-  | 'install'
-  | 'restart'
-  | 'retryAction'
-  | 'dismiss'
-  | 'dispose'
+export type TestUpdateCall = 'start' | 'checkNow' | 'install' | 'restart' | 'dismiss' | 'dispose'
 
 /**
  * An {@link UpdateService} whose state a test sets directly.
@@ -263,11 +254,6 @@ class TestUpdateServiceImpl implements TestUpdateService {
 
   restart(): void {
     this.calls.push('restart')
-  }
-
-  retryAction(): MaybePromise<void> {
-    this.calls.push('retryAction')
-    return retryUpdate(this)
   }
 
   dismiss(): void {

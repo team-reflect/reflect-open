@@ -1,12 +1,9 @@
 import type { MaybePromise } from '@reflect/utils'
 import type { UpdateState } from '@reflect/app'
-import { useEffect, useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { ArrowDownToLine, RefreshCw, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
-import { useAutoInstallUpdates, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useUpdate, useUpdateState } from '@/providers/update-provider.tsx'
-import { useAppServices } from '@/services/services-provider.tsx'
-import { SettingsSwitchField } from './switch-field.tsx'
 
 interface UpdateAction {
   label: string
@@ -17,7 +14,7 @@ interface UpdateAction {
 
 function describeUpdateAction(
   state: UpdateState,
-  actions: Pick<ReturnType<typeof useUpdate>, 'checkNow' | 'install' | 'restart' | 'retryAction'>,
+  actions: ReturnType<typeof useUpdate>,
 ): UpdateAction {
   switch (state.phase) {
     case 'checking':
@@ -30,9 +27,10 @@ function describeUpdateAction(
       return { label: 'Restart to update', icon: RotateCw, run: actions.restart }
     case 'error':
       // A failed install still has its found update; a failed check re-checks.
-      return state.during === 'install'
-        ? { label: 'Retry', icon: ArrowDownToLine, run: actions.retryAction }
-        : { label: 'Check for updates', icon: RefreshCw, run: actions.retryAction }
+      if (state.during === 'install') {
+        return { label: 'Retry', icon: ArrowDownToLine, run: actions.install }
+      }
+      return { label: 'Check for updates', icon: RefreshCw, run: actions.checkNow }
     default:
       return { label: 'Check for updates', icon: RefreshCw, run: actions.checkNow }
   }
@@ -55,17 +53,16 @@ function describeUpdateStatus(state: UpdateState): string | null {
   }
 }
 
+interface UpdateFieldProps {
+  version: string
+  onVersionClick: () => void
+}
+
 /**
  * The app version and, where the host updates itself, the update status and
  * one button whose label tracks the update lifecycle.
  */
-export function UpdateField({
-  version,
-  onVersionClick,
-}: {
-  version: string
-  onVersionClick: () => void
-}): ReactElement {
+export function UpdateField({ version, onVersionClick }: UpdateFieldProps): ReactElement {
   const state = useUpdateState()
   const update = useUpdate()
   const action = describeUpdateAction(state, update)
@@ -106,30 +103,5 @@ export function UpdateField({
         </Button>
       ) : null}
     </div>
-  )
-}
-
-function useCanInstallSilently(): boolean {
-  const { update } = useAppServices()
-  const [canInstallSilently, setCanInstallSilently] = useState(false)
-  useEffect(() => {
-    void update.canInstallSilently().then(setCanInstallSilently)
-  }, [update])
-  return canInstallSilently
-}
-
-export function AutoInstallUpdatesField(): ReactElement | null {
-  const canInstallSilently = useCanInstallSilently()
-  const autoInstallUpdates = useAutoInstallUpdates()
-  const settingsService = useSettingsService()
-  if (!canInstallSilently) {
-    return null
-  }
-  return (
-    <SettingsSwitchField
-      legend="Install updates automatically"
-      checked={autoInstallUpdates}
-      onCheckedChange={(autoInstallUpdates) => settingsService.update({ autoInstallUpdates })}
-    />
   )
 }

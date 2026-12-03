@@ -119,7 +119,7 @@ describe('UpdateToasts', () => {
     })
     expect(lastOptions()?.actionProps?.children).toBe('Retry')
     clickToastAction(lastOptions())
-    expect(update.calls).toEqual(['retryAction', 'install'])
+    expect(update.calls).toEqual(['install'])
   })
 
   it('stops mirroring after unmount', async () => {

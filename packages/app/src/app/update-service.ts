@@ -113,10 +113,6 @@ export interface UpdateService extends Store<UpdateState> {
    */
   restart(): MaybePromise<void>
   /**
-   * Retry what failed: an install after a failed install, otherwise a check.
-   */
-  retryAction(): MaybePromise<void>
-  /**
    * Stop prompting for the current version in this run.
    */
   dismiss(): void
@@ -147,16 +143,6 @@ const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-/**
- * Runs the retry that matches the failure in `service`'s state.
- */
-export function retryUpdate(service: UpdateService): MaybePromise<void> {
-  const state = service.get()
-  return state.phase === 'error' && state.during === 'install'
-    ? service.install()
-    : service.checkNow()
 }
 
 /**
@@ -209,7 +195,11 @@ class UpdateServiceImpl implements UpdateService {
     this.#removeSettingsListener = settings.subscribe(() => {
       const next = settings.get().autoInstallUpdates
       if (next && !autoInstall && this.#state.get().phase === 'available') {
-        void this.#installIfBackground()
+        void this.canInstallSilently().then(async (silent) => {
+          if (silent) {
+            await this.#install(true)
+          }
+        })
       }
       autoInstall = next
     })
@@ -232,10 +222,6 @@ class UpdateServiceImpl implements UpdateService {
   async restart(): Promise<void> {
     await this.#deps.lifecycle.flushWindows()
     await this.#deps.updater.relaunch()
-  }
-
-  retryAction(): MaybePromise<void> {
-    return retryUpdate(this)
   }
 
   dismiss(): void {
@@ -268,12 +254,6 @@ class UpdateServiceImpl implements UpdateService {
     // The first check runs at launch, before the stored settings may have loaded.
     await settings.whenLoaded()
     return settings.get().autoInstallUpdates && (await this.canInstallSilently())
-  }
-
-  async #installIfBackground(): Promise<void> {
-    if (await this.#installsInBackground()) {
-      await this.#install(true)
-    }
   }
 
   async #install(silent: boolean): Promise<void> {
@@ -403,8 +383,6 @@ class UnsupportedUpdateService implements UpdateService {
   async install(): Promise<void> {}
 
   async restart(): Promise<void> {}
-
-  async retryAction(): Promise<void> {}
 
   dismiss(): void {}
 
