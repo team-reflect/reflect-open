@@ -74,11 +74,12 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   } | null = null
 
   readonly calls: TestUpdaterCall[] = []
-  readonly installQuitsApp: boolean
-
   constructor(initial: TestUpdaterOptions | undefined) {
-    this.installQuitsApp = initial?.installQuitsApp ?? false
     this.#options = { ...initial }
+  }
+
+  get installQuitsApp(): boolean {
+    return this.#options.installQuitsApp ?? false
   }
 
   async check(): Promise<AvailableUpdate | null> {

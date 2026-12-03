@@ -94,6 +94,9 @@ export interface UpdateService extends Store<UpdateState> {
    * update UI entirely.
    */
   readonly supported: boolean
+  /**
+   * Whether found updates can install in the background; the adapter is asked once.
+   */
   canInstallSilently(): MaybePromise<boolean>
   /**
    * Begin auto-checking in the main window: once now, then every six hours.
@@ -202,7 +205,6 @@ class UpdateServiceImpl implements UpdateService {
   }
 
   checkNow(): Promise<void> {
-    // The user's own check prompts again for a version they put off.
     this.#dismissedVersion = null
     const state = this.#state.get()
     if (state.phase === 'ready') {

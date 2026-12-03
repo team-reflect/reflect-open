@@ -12,7 +12,6 @@ import {
 import { PaletteProvider, usePalette } from '@/components/command-palette/palette-provider.tsx'
 import { NoteTemplatesProvider } from '@/providers/note-templates-provider.tsx'
 import { ShortcutsProvider } from '@/providers/shortcuts-provider.tsx'
-import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { V1ImportProvider } from '@/providers/v1-import-provider.tsx'
 import type { Route } from '@reflect/app'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
@@ -69,13 +68,11 @@ async function renderRoute(route: Route) {
       route,
       // The providers the settings screen reads.
       wrapper: (children) => (
-        <UpdateProvider autoCheck={false}>
-          <ShortcutsProvider>
-            <NoteTemplatesProvider>
-              <V1ImportProvider>{children}</V1ImportProvider>
-            </NoteTemplatesProvider>
-          </ShortcutsProvider>
-        </UpdateProvider>
+        <ShortcutsProvider>
+          <NoteTemplatesProvider>
+            <V1ImportProvider>{children}</V1ImportProvider>
+          </NoteTemplatesProvider>
+        </ShortcutsProvider>
       ),
     },
   )

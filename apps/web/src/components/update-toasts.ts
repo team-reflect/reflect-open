@@ -47,7 +47,7 @@ function describeUpdateToast(
         actionProps: {
           children: ready ? 'Restart' : 'Update',
           onClick: () => {
-            return void runToastAction(() => (ready ? update.restart() : update.install()), logger)
+            return void (ready ? runToastAction(() => update.restart(), logger) : update.install())
           },
         },
       }
@@ -74,7 +74,7 @@ function describeUpdateToast(
         data: { dismissible: true },
         actionProps: {
           children: 'Retry',
-          onClick: () => void runToastAction(() => update.install(), logger),
+          onClick: () => void update.install(),
         },
       }
     default:

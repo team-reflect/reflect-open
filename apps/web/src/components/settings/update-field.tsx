@@ -3,7 +3,7 @@ import type { UpdateService, UpdateState } from '@reflect/app'
 import type { ReactElement } from 'react'
 import { ArrowDownToLine, RefreshCw, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
-import { useUpdateState } from '@/providers/update-provider.tsx'
+import { useStore } from '@/lib/use-store.ts'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 interface UpdateAction {
@@ -59,8 +59,8 @@ interface UpdateFieldProps {
  * one button whose label tracks the update lifecycle.
  */
 export function UpdateField({ version, onVersionClick }: UpdateFieldProps): ReactElement {
-  const state = useUpdateState()
   const { update } = useAppServices()
+  const state = useStore(update)
   const action = describeUpdateAction(state, update)
   const status = describeUpdateStatus(state)
   return (

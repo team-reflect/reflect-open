@@ -1,7 +1,5 @@
 import { useEffect, type ReactElement, type ReactNode } from 'react'
-import type { UpdateState } from '@reflect/app'
 import { UpdateToasts } from '@/components/update-toasts.ts'
-import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface UpdateProviderProps {
@@ -43,11 +41,4 @@ export function UpdateProvider({ children, autoCheck }: UpdateProviderProps): Re
       {children}
     </>
   )
-}
-
-/**
- * The update lifecycle state.
- */
-export function useUpdateState(): UpdateState {
-  return useStore(useAppServices().update)
 }

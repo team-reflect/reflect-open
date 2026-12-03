@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub const QUIT_REQUESTED_EVENT: &str = "app:quit-requested";
 
 /// The event that reports a finished [`flush_windows`] request.
-pub const WINDOWS_FLUSHED_EVENT: &str = "app:windows-flushed";
+const WINDOWS_FLUSHED_EVENT: &str = "app:windows-flushed";
 
 /// Quit-time flush handshake (the save pipeline's last line of defense).
 ///
@@ -63,7 +63,7 @@ pub enum Conclusion {
 
 impl QuitState {
     fn lock(&self) -> MutexGuard<'_, Pending> {
-        // The set is valid whatever a poisoning panic interrupted — recover
+        // The state is valid whatever a poisoning panic interrupted — recover
         // it rather than wedge the quit path forever.
         self.pending
             .lock()
