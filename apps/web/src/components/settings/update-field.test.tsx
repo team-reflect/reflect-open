@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { ReactNode } from 'react'
 import type { UpdateState } from '@reflect/app'
 import { createTestUpdateService, type TestUpdateService } from '@reflect/app/testing'
-import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AutoInstallUpdatesField } from './auto-install-updates-field.tsx'
 import { UpdateField } from './update-field.tsx'
@@ -14,10 +13,7 @@ async function renderWithUpdate(
   options: { state?: UpdateState; silent?: boolean },
 ): Promise<TestUpdateService> {
   const update = createTestUpdateService(options)
-  await renderInApp(ui, {
-    appServices: { update },
-    wrapper: (children) => <UpdateProvider autoCheck={false}>{children}</UpdateProvider>,
-  })
+  await renderInApp(ui, { appServices: { update } })
   return update
 }
 

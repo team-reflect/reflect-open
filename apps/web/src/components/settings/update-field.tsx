@@ -1,9 +1,10 @@
 import type { MaybePromise } from '@reflect/utils'
-import type { UpdateState } from '@reflect/app'
+import type { UpdateService, UpdateState } from '@reflect/app'
 import type { ReactElement } from 'react'
 import { ArrowDownToLine, RefreshCw, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
-import { useUpdate, useUpdateState } from '@/providers/update-provider.tsx'
+import { useUpdateState } from '@/providers/update-provider.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
 
 interface UpdateAction {
   label: string
@@ -12,25 +13,22 @@ interface UpdateAction {
   spinning?: boolean | undefined
 }
 
-function describeUpdateAction(
-  state: UpdateState,
-  actions: ReturnType<typeof useUpdate>,
-): UpdateAction {
+function describeUpdateAction(state: UpdateState, update: UpdateService): UpdateAction {
   // A failed install still has its found update; a failed check re-checks.
   if (state.phase === 'error' && state.during === 'install') {
-    return { label: 'Retry', icon: ArrowDownToLine, run: actions.install }
+    return { label: 'Retry', icon: ArrowDownToLine, run: () => update.install() }
   }
   switch (state.phase) {
     case 'checking':
       return { label: 'Checking…', icon: RefreshCw, spinning: true }
     case 'available':
-      return { label: 'Update', icon: ArrowDownToLine, run: actions.install }
+      return { label: 'Update', icon: ArrowDownToLine, run: () => update.install() }
     case 'downloading':
       return { label: 'Downloading…', icon: ArrowDownToLine }
     case 'ready':
-      return { label: 'Restart to update', icon: RotateCw, run: actions.restart }
+      return { label: 'Restart to update', icon: RotateCw, run: () => update.restart() }
     default:
-      return { label: 'Check for updates', icon: RefreshCw, run: actions.checkNow }
+      return { label: 'Check for updates', icon: RefreshCw, run: () => update.checkNow() }
   }
 }
 
@@ -62,10 +60,9 @@ interface UpdateFieldProps {
  */
 export function UpdateField({ version, onVersionClick }: UpdateFieldProps): ReactElement {
   const state = useUpdateState()
-  const update = useUpdate()
+  const { update } = useAppServices()
   const action = describeUpdateAction(state, update)
   const status = describeUpdateStatus(state)
-  const run = action.run
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3.5">
       <div className="min-w-0">
@@ -88,8 +85,8 @@ export function UpdateField({ version, onVersionClick }: UpdateFieldProps): Reac
           type="button"
           variant="outline"
           size="sm"
-          disabled={run === undefined}
-          onClick={run ? () => void run() : undefined}
+          disabled={action.run === undefined}
+          onClick={() => void action.run?.()}
           className="shrink-0 text-text-secondary"
         >
           <action.icon

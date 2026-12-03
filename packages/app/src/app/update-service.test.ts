@@ -338,14 +338,6 @@ describe('createUpdateService', () => {
 })
 
 describe('background install', () => {
-  it('downloads and installs a found update, then lands on ready', async () => {
-    const { service, updater, clock } = setup({ available: { version: '0.3.0' }, silent: true })
-    service.start()
-    await clock.advance(0)
-    expect(updater.calls).toEqual(['check', 'download', 'install'])
-    expect(service.get()).toEqual({ phase: 'ready', version: '0.3.0', dismissed: false })
-  })
-
   it('marks the download silent and never shows it as available first', async () => {
     const { service, updater, clock } = setup({
       available: { version: '0.3.0' },
@@ -369,6 +361,7 @@ describe('background install', () => {
     updater.finishInstall()
     await clock.advance(0)
     expect(phases).not.toContain('available')
+    expect(updater.calls).toEqual(['check', 'download', 'install'])
     expect(service.get()).toEqual({ phase: 'ready', version: '0.3.0', dismissed: false })
   })
 

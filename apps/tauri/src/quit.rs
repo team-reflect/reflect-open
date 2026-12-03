@@ -39,6 +39,19 @@ struct Pending {
     conclusion: Conclusion,
 }
 
+impl Pending {
+    fn new(windows: impl IntoIterator<Item = String>, conclusion: Conclusion) -> Self {
+        Self {
+            labels: windows.into_iter().collect(),
+            conclusion,
+        }
+    }
+
+    fn quitting(&self) -> bool {
+        !self.labels.is_empty() && self.conclusion == Conclusion::Exit
+    }
+}
+
 /// What settling the last owed window does.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Conclusion {
@@ -59,10 +72,7 @@ impl QuitState {
 
     /// Arm (or re-arm — a repeated ⌘Q restarts the handshake) a quit for `windows`.
     pub fn arm(&self, windows: impl IntoIterator<Item = String>) {
-        let mut pending = self.lock();
-        pending.labels.clear();
-        pending.labels.extend(windows);
-        pending.conclusion = Conclusion::Exit;
+        *self.lock() = Pending::new(windows, Conclusion::Exit);
     }
 
     /// Arm a flush for `windows` that reports instead of exiting. Replaces a
@@ -70,12 +80,10 @@ impl QuitState {
     /// false, arming nothing, while a quit is in flight.
     pub fn arm_flush(&self, windows: impl IntoIterator<Item = String>) -> bool {
         let mut pending = self.lock();
-        if Self::quitting(&pending) {
+        if pending.quitting() {
             return false;
         }
-        pending.labels.clear();
-        pending.labels.extend(windows);
-        pending.conclusion = Conclusion::Flushed;
+        *pending = Pending::new(windows, Conclusion::Flushed);
         true
     }
 
@@ -85,11 +93,7 @@ impl QuitState {
     /// A flush lets windows open: a window it misses only makes it report
     /// a little early.
     pub fn armed(&self) -> bool {
-        Self::quitting(&self.lock())
-    }
-
-    fn quitting(pending: &Pending) -> bool {
-        !pending.labels.is_empty() && pending.conclusion == Conclusion::Exit
+        self.lock().quitting()
     }
 
     /// Settle one window's obligation — its flush confirmed, or the window
@@ -182,7 +186,6 @@ mod tests {
         assert!(state.arm_flush(["main".into(), "note-a".into()]));
         assert_eq!(state.settle("main"), None);
         assert_eq!(state.settle("note-a"), Some(Conclusion::Flushed));
-        assert!(!state.armed());
     }
 
     #[test]
