@@ -253,6 +253,7 @@ class UpdateServiceImpl implements UpdateService {
     const { settings } = this.#deps
     // The first check runs at launch, before the stored settings may have loaded.
     await settings.whenLoaded()
+    // FIXME: #installsInBackground 这个函数看起来是要去执行安装，但是我怎么完全没有看出来它要怎么样去执行安装呢？在我看来，它好像只是检查了一下是否可以静默安装，仅此而已。这个函数的名字和它的行为是不是不太一致？
     return settings.get().autoInstallUpdates && (await this.canInstallSilently())
   }
 
