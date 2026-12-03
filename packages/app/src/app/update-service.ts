@@ -94,7 +94,7 @@ export interface UpdateService extends Store<UpdateState> {
    * update UI entirely.
    */
   readonly supported: boolean
-  canInstallSilently(): Promise<boolean>
+  canInstallSilently(): Promise<boolean> // FIXME: canInstallSilently() shoudld be MaybePromise<bool>
   /**
    * Begin auto-checking in the main window: once now, then every six hours.
    */
@@ -373,6 +373,7 @@ class UnsupportedUpdateService implements UpdateService {
   readonly subscribe = (): Unlisten => noop
 
   canInstallSilently(): Promise<boolean> {
+    // FIXME: canInstallSilently() shoudld be MaybePromise<bool> so that we can return false directly
     return Promise.resolve(false)
   }
 
