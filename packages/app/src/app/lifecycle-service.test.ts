@@ -174,27 +174,15 @@ describe('shell handshakes', () => {
     expect(ipc.calls().map((call) => call.command)).toEqual(['quit_confirm'])
   })
 
-  it('flushes every window and resolves on the report for its own request', async () => {
+  it('flushes every window and resolves on the report', async () => {
     const { lifecycle, ipc } = setup()
-    let requestId: unknown = null
-    ipc.onCommand('flush_windows', (args) => {
-      requestId = args.requestId
-      return null
-    })
-    let flushed = false
-    const flushing = lifecycle.flushWindows().then(() => {
-      flushed = true
-    })
+    ipc.onCommand('flush_windows', returnNull)
+    const flushing = lifecycle.flushWindows()
     await settle()
-    expect(ipc.calls().map((call) => call.command)).toEqual(['flush_windows'])
+    expect(ipc.calls()).toEqual([{ command: 'flush_windows', args: {} }])
 
-    ipc.emit('app:windows-flushed', 'another-request')
-    await settle()
-    expect(flushed).toBe(false)
-
-    ipc.emit('app:windows-flushed', requestId)
+    ipc.emit('app:windows-flushed', null)
     await flushing
-    expect(flushed).toBe(true)
   })
 
   it('stops waiting for the other windows after the timeout', async () => {

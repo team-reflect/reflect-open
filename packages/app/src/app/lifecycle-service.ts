@@ -183,16 +183,11 @@ class LifecycleServiceImpl implements AppLifecycleService {
 
   async flushWindows(): Promise<void> {
     const { ipc, clock } = this.#deps
-    const requestId = crypto.randomUUID()
     const { promise, resolve } = Promise.withResolvers<void>()
     const timer = clock.setTimeout(resolve, FLUSH_WINDOWS_TIMEOUT_MS)
-    const unlisten = await ipc.listen(WINDOWS_FLUSHED_EVENT, (payload) => {
-      if (payload === requestId) {
-        resolve()
-      }
-    })
+    const unlisten = await ipc.listen(WINDOWS_FLUSHED_EVENT, () => resolve())
     try {
-      await ipc.call('flush_windows', { requestId })
+      await ipc.call('flush_windows', {})
       await promise
     } finally {
       clock.clearTimeout(timer)

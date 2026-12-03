@@ -20,32 +20,6 @@ async function runToastAction(
   }
 }
 
-/**
- * A prompt that stays until the user picks one of its two buttons. `add()`
- * with an existing id merges into the current toast, so every phase sets
- * each field it does not use to `undefined`.
- */
-function addPrompt(
-  toastController: ToastController,
-  title: string,
-  action: { label: string; run: () => void },
-  later: () => void,
-): void {
-  toastController.add({
-    id: UPDATE_TOAST_ID,
-    title,
-    description: undefined,
-    type: undefined,
-    // `timeout: 0` disables Base UI's auto-dismiss.
-    timeout: 0,
-    data: {
-      dismissible: false,
-      secondaryActionProps: { children: 'Later', onClick: later },
-    },
-    actionProps: { children: action.label, onClick: action.run },
-  })
-}
-
 function showUpdateToast(
   toastController: ToastController,
   state: UpdateState,
@@ -54,17 +28,34 @@ function showUpdateToast(
 ): void {
   switch (state.phase) {
     case 'available':
+    case 'ready': {
       if (state.dismissed) {
         toastController.close(UPDATE_TOAST_ID)
         return
       }
-      addPrompt(
-        toastController,
-        `Reflect ${state.version} is available`,
-        { label: 'Update', run: () => void runToastAction(() => update.install(), logger) },
-        () => update.dismiss(),
-      )
+      const ready = state.phase === 'ready'
+      // `add()` with an existing id merges into the current toast, so every
+      // phase sets each field it does not use to `undefined`.
+      toastController.add({
+        id: UPDATE_TOAST_ID,
+        title: `Reflect ${state.version} is ${ready ? 'ready' : 'available'}`,
+        description: undefined,
+        type: undefined,
+        // `timeout: 0` disables Base UI's auto-dismiss.
+        timeout: 0,
+        data: {
+          dismissible: false,
+          secondaryActionProps: { children: 'Later', onClick: () => update.dismiss() },
+        },
+        actionProps: {
+          children: ready ? 'Restart' : 'Update',
+          onClick: () => {
+            return void runToastAction(() => (ready ? update.restart() : update.install()), logger)
+          },
+        },
+      })
       return
+    }
     case 'downloading':
       if (state.silent) {
         toastController.close(UPDATE_TOAST_ID)
@@ -79,18 +70,6 @@ function showUpdateToast(
         data: { dismissible: false },
         actionProps: undefined,
       })
-      return
-    case 'ready':
-      if (state.dismissed) {
-        toastController.close(UPDATE_TOAST_ID)
-        return
-      }
-      addPrompt(
-        toastController,
-        `Reflect ${state.version} is ready`,
-        { label: 'Restart', run: () => void runToastAction(() => update.restart(), logger) },
-        () => update.dismiss(),
-      )
       return
     case 'error':
       if (state.during === 'install') {

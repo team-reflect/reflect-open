@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 /// The event that asks every window to flush its dirty buffers.
 pub const QUIT_REQUESTED_EVENT: &str = "app:quit-requested";
 
-/// The event that reports a finished [`flush_windows`] request, with its id as the payload.
+/// The event that reports a finished [`flush_windows`] request.
 pub const WINDOWS_FLUSHED_EVENT: &str = "app:windows-flushed";
 
 /// Quit-time flush handshake (the save pipeline's last line of defense).
@@ -40,11 +40,11 @@ struct Pending {
 }
 
 /// What settling the last owed window does.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Conclusion {
     Exit,
-    /// Emit [`WINDOWS_FLUSHED_EVENT`] with this request id.
-    Flushed(String),
+    /// Emit [`WINDOWS_FLUSHED_EVENT`].
+    Flushed,
 }
 
 impl QuitState {
@@ -58,24 +58,22 @@ impl QuitState {
 
     /// Arm (or re-arm — a repeated ⌘Q restarts the handshake) a quit for `windows`.
     pub fn arm(&self, windows: impl IntoIterator<Item = String>) {
-        self.arm_with(windows, Conclusion::Exit);
-    }
-
-    /// Arm a flush for `windows` that reports `request_id` instead of exiting.
-    /// Returns false, arming nothing, while another handshake is in flight.
-    pub fn arm_flush(&self, windows: impl IntoIterator<Item = String>, request_id: String) -> bool {
-        if self.armed() {
-            return false;
-        }
-        self.arm_with(windows, Conclusion::Flushed(request_id));
-        true
-    }
-
-    fn arm_with(&self, windows: impl IntoIterator<Item = String>, conclusion: Conclusion) {
         let mut pending = self.lock();
         pending.labels.clear();
         pending.labels.extend(windows);
-        pending.conclusion = Some(conclusion);
+        pending.conclusion = Some(Conclusion::Exit);
+    }
+
+    /// Arm a flush for `windows` that reports instead of exiting. Returns
+    /// false, arming nothing, while another handshake is in flight.
+    pub fn arm_flush(&self, windows: impl IntoIterator<Item = String>) -> bool {
+        let mut pending = self.lock();
+        if !pending.labels.is_empty() {
+            return false;
+        }
+        pending.labels.extend(windows);
+        pending.conclusion = Some(Conclusion::Flushed);
+        true
     }
 
     /// Whether a deferred quit is waiting on confirmations. Window creation
@@ -103,8 +101,8 @@ impl QuitState {
 pub fn conclude(app: &AppHandle, conclusion: Conclusion) {
     match conclusion {
         Conclusion::Exit => app.exit(0),
-        Conclusion::Flushed(request_id) => {
-            let _ = app.emit(WINDOWS_FLUSHED_EVENT, request_id);
+        Conclusion::Flushed => {
+            let _ = app.emit(WINDOWS_FLUSHED_EVENT, ());
         }
     }
 }
@@ -118,13 +116,12 @@ pub fn quit_confirm(window: tauri::WebviewWindow, app: AppHandle, state: State<'
     }
 }
 
-/// Ask every window to flush without quitting. `app:windows-flushed` carries
-/// `request_id` once all have confirmed. Does nothing while another
-/// handshake is in flight.
+/// Ask every window to flush without quitting: `app:windows-flushed` follows
+/// once all have confirmed. Does nothing while another handshake is in flight.
 #[tauri::command]
-pub fn flush_windows(request_id: String, app: AppHandle, state: State<'_, QuitState>) {
+pub fn flush_windows(app: AppHandle, state: State<'_, QuitState>) {
     let windows: Vec<String> = app.webview_windows().keys().cloned().collect();
-    if state.arm_flush(windows, request_id) {
+    if state.arm_flush(windows) {
         let _ = app.emit(QUIT_REQUESTED_EVENT, ());
     }
 }
@@ -176,14 +173,11 @@ mod tests {
     }
 
     #[test]
-    fn a_flush_reports_its_request_instead_of_exiting() {
+    fn a_flush_reports_instead_of_exiting() {
         let state = QuitState::default();
-        assert!(state.arm_flush(["main".into(), "note-a".into()], "r1".into()));
+        assert!(state.arm_flush(["main".into(), "note-a".into()]));
         assert_eq!(state.settle("main"), None);
-        assert_eq!(
-            state.settle("note-a"),
-            Some(Conclusion::Flushed("r1".into()))
-        );
+        assert_eq!(state.settle("note-a"), Some(Conclusion::Flushed));
         assert!(!state.armed());
     }
 
@@ -191,14 +185,14 @@ mod tests {
     fn a_flush_never_replaces_a_handshake_in_flight() {
         let state = QuitState::default();
         state.arm(["main".into()]);
-        assert!(!state.arm_flush(["main".into()], "r1".into()));
+        assert!(!state.arm_flush(["main".into()]));
         assert_eq!(state.settle("main"), Some(Conclusion::Exit));
     }
 
     #[test]
     fn a_quit_takes_over_a_flush_in_flight() {
         let state = QuitState::default();
-        assert!(state.arm_flush(["main".into()], "r1".into()));
+        assert!(state.arm_flush(["main".into()]));
         state.arm(["main".into()]); // ⌘Q during the update flush
         assert_eq!(state.settle("main"), Some(Conclusion::Exit));
     }

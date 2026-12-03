@@ -30,6 +30,10 @@ export interface TestUpdaterOptions {
    * What `canInstallSilently()` answers. Defaults to false.
    */
   silent?: boolean
+  /**
+   * Stands in for a host whose installer exits the app.
+   */
+  installQuitsApp?: boolean
 }
 
 export type TestUpdaterCall = 'check' | 'download' | 'install' | 'close' | 'relaunch'
@@ -105,8 +109,8 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   readonly calls: TestUpdaterCall[] = []
   readonly installQuitsApp: boolean
 
-  constructor(initial: TestUpdaterOptions | undefined, installQuitsApp: boolean) {
-    this.installQuitsApp = installQuitsApp
+  constructor(initial: TestUpdaterOptions | undefined) {
+    this.installQuitsApp = initial?.installQuitsApp ?? false
     this.#options = { ...initial }
   }
 
@@ -196,13 +200,9 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
 
 /**
  * A test updater; the download reports a content length of 100 bytes.
- * `installQuitsApp` stands in for a host whose installer exits the app.
  */
-export function createTestUpdaterAdapter(
-  initial?: TestUpdaterOptions,
-  { installQuitsApp = false }: { installQuitsApp?: boolean } = {},
-): TestUpdaterAdapter {
-  return new TestUpdaterAdapterImpl(initial, installQuitsApp)
+export function createTestUpdaterAdapter(initial?: TestUpdaterOptions): TestUpdaterAdapter {
+  return new TestUpdaterAdapterImpl(initial)
 }
 
 export type TestUpdateCall =

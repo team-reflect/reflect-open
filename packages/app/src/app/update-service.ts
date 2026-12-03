@@ -94,9 +94,6 @@ export interface UpdateService extends Store<UpdateState> {
    * update UI entirely.
    */
   readonly supported: boolean
-  /**
-   * Whether found updates can install in the background on this host.
-   */
   canInstallSilently(): Promise<boolean>
   /**
    * Begin auto-checking in the main window: once now, then every six hours.
@@ -195,8 +192,7 @@ class UpdateServiceImpl implements UpdateService {
   readonly subscribe = this.#state.subscribe
 
   canInstallSilently(): Promise<boolean> {
-    this.#canInstallSilently ??= this.#readCanInstallSilently()
-    return this.#canInstallSilently
+    return (this.#canInstallSilently ??= this.#deps.updater.canInstallSilently())
   }
 
   start(): void {
@@ -213,11 +209,7 @@ class UpdateServiceImpl implements UpdateService {
     this.#removeSettingsListener = settings.subscribe(() => {
       const next = settings.get().autoInstallUpdates
       if (next && !autoInstall && this.#state.get().phase === 'available') {
-        void this.#installsInBackground().then(async (background) => {
-          if (background) {
-            await this.#install(true)
-          }
-        })
+        void this.#installIfBackground()
       }
       autoInstall = next
     })
@@ -227,7 +219,7 @@ class UpdateServiceImpl implements UpdateService {
     // The user's own check prompts again for a version they put off.
     this.#dismissedVersion = null
     const state = this.#state.get()
-    if ((state.phase === 'available' || state.phase === 'ready') && state.dismissed) {
+    if (state.phase === 'ready') {
       this.#state.set({ ...state, dismissed: false })
     }
     return this.#runCheck(false)
@@ -263,15 +255,6 @@ class UpdateServiceImpl implements UpdateService {
     this.#removeSettingsListener = null
   }
 
-  async #readCanInstallSilently(): Promise<boolean> {
-    try {
-      return await this.#deps.updater.canInstallSilently()
-    } catch (error) {
-      this.#deps.logger.warn('reading silent install support failed', error)
-      return false
-    }
-  }
-
   async #close(update: AvailableUpdate | null): Promise<void> {
     try {
       await update?.close()
@@ -287,8 +270,14 @@ class UpdateServiceImpl implements UpdateService {
     return settings.get().autoInstallUpdates && (await this.canInstallSilently())
   }
 
+  async #installIfBackground(): Promise<void> {
+    if (await this.#installsInBackground()) {
+      await this.#install(true)
+    }
+  }
+
   async #install(silent: boolean): Promise<void> {
-    const update: AvailableUpdate | null = this.#pendingUpdate
+    const update = this.#pendingUpdate
     const before = this.#state.get()
     if (!update || before.phase === 'downloading' || before.phase === 'ready') {
       return
@@ -305,11 +294,10 @@ class UpdateServiceImpl implements UpdateService {
         switch (event.event) {
           case 'Started':
             contentLength = event.data.contentLength ?? null
-            received = 0
             break
           case 'Progress':
             received += event.data.chunkLength
-            if (contentLength !== null && contentLength > 0) {
+            if (contentLength) {
               setPercent(Math.min(100, Math.round((received / contentLength) * 100)))
             }
             break
@@ -354,7 +342,7 @@ class UpdateServiceImpl implements UpdateService {
     // (e.g. an install of a previously found update) transitioned while we awaited".
     const baseline = this.#state.get()
     try {
-      const update: AvailableUpdate | null = await this.#deps.updater.check()
+      const update = await this.#deps.updater.check()
       const background = update !== null && (await this.#installsInBackground())
       if (this.#state.get() !== baseline) {
         void this.#close(update)

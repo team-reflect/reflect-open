@@ -38,12 +38,9 @@ function setup(
     platform?: TestPlatformOptions
     windowLabel?: string
     autoInstallUpdates?: boolean
-    installQuitsApp?: boolean
   },
 ): Setup {
-  const updater = createTestUpdaterAdapter(options, {
-    installQuitsApp: extra?.installQuitsApp ?? false,
-  })
+  const updater = createTestUpdaterAdapter(options)
   const clock = createTestClockService()
   const logger = createTestLoggerService()
   const settings = createTestSettingsService({
@@ -444,10 +441,11 @@ describe('background install', () => {
 
 describe('install where the installer exits the app', () => {
   it('flushes every window after the download and before the install', async () => {
-    const { service, updater, lifecycle } = setup(
-      { available: { version: '0.3.0' }, holdInstall: true },
-      { installQuitsApp: true },
-    )
+    const { service, updater, lifecycle } = setup({
+      available: { version: '0.3.0' },
+      holdInstall: true,
+      installQuitsApp: true,
+    })
     await service.checkNow()
     const installing = service.install()
     expect(lifecycle.flushWindowsCalls()).toBe(0)

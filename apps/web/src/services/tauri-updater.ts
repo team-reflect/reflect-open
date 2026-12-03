@@ -1,7 +1,7 @@
 import { BundleType, getBundleType } from '@tauri-apps/api/app'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check } from '@tauri-apps/plugin-updater'
-import type { AvailableUpdate, UpdaterAdapter } from '@reflect/app'
+import type { UpdaterAdapter } from '@reflect/app'
 import type { PlatformFacts } from '@reflect/core'
 
 /**
@@ -12,8 +12,8 @@ import type { PlatformFacts } from '@reflect/core'
  */
 export function createTauriUpdaterAdapter(platform: PlatformFacts): UpdaterAdapter {
   return {
-    check: (): Promise<AvailableUpdate | null> => check(),
-    relaunch: () => relaunch(),
+    check,
+    relaunch,
     canInstallSilently: async () => {
       switch (platform.buildPlatform) {
         case 'darwin':

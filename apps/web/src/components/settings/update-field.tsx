@@ -69,7 +69,7 @@ export function UpdateField({
   const state = useUpdateState()
   const update = useUpdate()
   const action = describeUpdateAction(state, update)
-  const status = update.supported ? describeUpdateStatus(state) : null
+  const status = describeUpdateStatus(state)
   const run = action.run
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3.5">
@@ -82,7 +82,7 @@ export function UpdateField({
             {status}
           </p>
         )}
-        {update.supported && state.phase === 'error' ? (
+        {state.phase === 'error' ? (
           <p role="alert" className="mt-0.5 text-xs text-red-500">
             {state.message}
           </p>
@@ -113,26 +113,16 @@ function useCanInstallSilently(): boolean {
   const { update } = useAppServices()
   const [canInstallSilently, setCanInstallSilently] = useState(false)
   useEffect(() => {
-    const controller = new AbortController()
-    void update.canInstallSilently().then((value) => {
-      if (!controller.signal.aborted) {
-        setCanInstallSilently(value)
-      }
-    })
-    return () => controller.abort()
+    void update.canInstallSilently().then(setCanInstallSilently)
   }, [update])
   return canInstallSilently
 }
 
-/**
- * Shown only where found updates can install in the background.
- */
 export function AutoInstallUpdatesField(): ReactElement | null {
-  const { supported } = useUpdate()
   const canInstallSilently = useCanInstallSilently()
   const autoInstallUpdates = useAutoInstallUpdates()
   const settingsService = useSettingsService()
-  if (!supported || !canInstallSilently) {
+  if (!canInstallSilently) {
     return null
   }
   return (

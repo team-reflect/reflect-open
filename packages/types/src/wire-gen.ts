@@ -1418,9 +1418,7 @@ export type Commands = {
     result: null
   }
   flush_windows: {
-    args: {
-      requestId: string
-    }
+    args: Record<string, never>
     result: null
   }
   open_note_window: {
