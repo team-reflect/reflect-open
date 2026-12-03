@@ -56,9 +56,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
       initialContent: string
       onDocChange?: () => void
       onWikiLinkClick?: (options: { target: string; openInNewWindow: boolean }) => void
-      handleRef?: (
-        handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
-      ) => void | (() => void)
+      handleRef?: (handle: NoteEditorHandle | null) => void | (() => void)
     }) => {
       const areaRef = useRef<HTMLTextAreaElement | null>(null)
       useEffect(() => {
