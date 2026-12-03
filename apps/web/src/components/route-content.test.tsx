@@ -1,6 +1,7 @@
-import { page } from 'vitest/browser'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
+import { SingleNoteView } from '@/components/single-note-view.tsx'
 import { act } from '@/test-utils/act.ts'
 import {
   createTestDatabaseService,
@@ -46,7 +47,7 @@ function PaletteProbe(): ReactElement {
   return <output data-testid="palette">{JSON.stringify({ open, query })}</output>
 }
 
-async function renderRoute(route: Route) {
+async function renderRoute(route: Route, ui: ReactElement = <RouteContent />) {
   noteFile = createTestNoteFileService({ files })
   const core = createTestCoreServices({
     database: createTestDatabaseService(),
@@ -57,9 +58,7 @@ async function renderRoute(route: Route) {
   return await renderInApp(
     <PaletteProvider>
       {/* A bounded viewport, like the app shell's: the stream virtualizes its rows. */}
-      <div style={{ height: 800 }}>
-        <RouteContent />
-      </div>
+      <div style={{ height: 800 }}>{ui}</div>
       <PaletteProbe />
     </PaletteProvider>,
     {
@@ -104,6 +103,62 @@ describe('RouteContent', () => {
 
     // The navigated-to note takes focus on mount.
     await expect.element(editor()).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}Body')
+    await act(() => view.core.noteSessions.flushAll())
+    expect(noteFile.files().get('notes/exist.md')).toBe('# Hello\n\n- Body\n\nWorld.\n')
+    await view.unmount()
+  })
+
+  it('keeps daily notes in SingleNoteView at document start even when they start with an H1', async () => {
+    const path = 'daily/2026-12-03.md'
+    files[path] = '# Morning Plan\n\nItem.\n'
+    const view = await renderRoute(
+      { kind: 'daily', date: '2026-12-03' },
+      <SingleNoteView path={path} dailyDate="2026-12-03" />,
+    )
+
+    await expect.element(editor()).toHaveFocus()
+    await userEvent.keyboard('X ')
+    await act(() => view.core.noteSessions.flushAll())
+    expect(noteFile.files().get(path)).toBe('# X Morning Plan\n\nItem.\n')
+    await view.unmount()
+  })
+
+  it('preserves the restored scroll offset when navigating back to a scrolled note', async () => {
+    const paragraphs = Array.from({ length: 60 }, (_, index) => `Line ${index}`).join('\n\n')
+    files['notes/long.md'] = `# Long\n\n${paragraphs}\n`
+    files['notes/other.md'] = '# Other\n\nShort body.\n'
+    files['notes/third.md'] = '# Third\n\nThird body.\n'
+    const view = await renderRoute({ kind: 'note', path: 'notes/long.md' })
+
+    await expect.element(page.getByText('Line 0')).toBeVisible()
+    const scrollContainer = editor().element().closest('.overflow-auto') as HTMLElement
+    expect(scrollContainer.scrollHeight).toBeGreaterThan(scrollContainer.clientHeight)
+
+    scrollContainer.scrollTop = 400
+    scrollContainer.dispatchEvent(new Event('scroll'))
+    await vi.waitFor(() => {
+      expect(view.appServices.navigation.savedScroll()).toBe(400)
+    })
+
+    await act(() => view.appServices.navigation.navigate({ kind: 'note', path: 'notes/other.md' }))
+    await expect.element(page.getByText('Short body.')).toBeVisible()
+
+    await act(() => view.appServices.navigation.back())
+    await expect.element(page.getByText('Line 0')).toBeVisible()
+    await vi.waitFor(() => {
+      expect(scrollContainer.scrollTop).toBe(400)
+    })
+    await expect.element(editor()).not.toHaveFocus()
+
+    // A fresh navigation after Back re-enables autofocus at the title end.
+    await act(() => view.appServices.navigation.navigate({ kind: 'note', path: 'notes/third.md' }))
+    await expect.element(page.getByText('Third body.')).toBeVisible()
+    await expect.element(editor()).toHaveFocus()
+    await userEvent.keyboard('{Enter}Added')
+    await act(() => view.core.noteSessions.flushAll())
+    expect(noteFile.files().get('notes/third.md')).toBe('# Third\n\n- Added\n\nThird body.\n')
     await view.unmount()
   })
 

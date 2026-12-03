@@ -1,6 +1,12 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
+import type { ScrollPosition } from '@reflect/app'
 import { NotePane } from '@/components/note-pane.tsx'
+import { useScreenEntry, useScreenScroll } from '@/routing/router.tsx'
 import { ScrollRestored } from '@/routing/scroll-restore.tsx'
+
+function hasSavedScrollOffset(saved: ScrollPosition | null): boolean {
+  return typeof saved === 'number' && saved > 0
+}
 
 interface SingleNoteViewProps {
   /** Graph-relative path of the note filling this view. */
@@ -28,6 +34,23 @@ interface SingleNoteViewProps {
  * included) focuses it.
  */
 export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps): ReactElement {
+  const { entryId, arrivalSeq } = useScreenEntry()
+  const { savedScroll } = useScreenScroll()
+  // Read `savedScroll()` inside state initializers/updaters so the React
+  // Compiler cannot freeze an earlier return value across history transitions.
+  const [arrivalFocus, setArrivalFocus] = useState(() => ({
+    entryId,
+    arrivalSeq,
+    autoFocus: !hasSavedScrollOffset(savedScroll()),
+  }))
+  if (arrivalFocus.entryId !== entryId || arrivalFocus.arrivalSeq !== arrivalSeq) {
+    setArrivalFocus(() => ({
+      entryId,
+      arrivalSeq,
+      autoFocus: !hasSavedScrollOffset(savedScroll()),
+    }))
+  }
+
   return (
     <ScrollRestored className="h-full overflow-auto px-0">
       <div
@@ -38,7 +61,8 @@ export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps
         <NotePane
           path={path}
           dailyDate={dailyDate}
-          autoFocus
+          autoFocus={arrivalFocus.autoFocus}
+          autoFocusSelection={dailyDate === undefined ? 'titleEnd' : 'start'}
           className="flex grow flex-col"
           gutterClassName="reflect-content-gutter"
           editorClassName="grow"

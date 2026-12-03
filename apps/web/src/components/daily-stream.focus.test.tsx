@@ -43,7 +43,7 @@ vi.mock('@/components/note-pane.tsx', () => ({
   }: {
     dailyDate?: string
     autoFocus?: boolean
-    autoFocusSelection?: 'start' | 'end'
+    autoFocusSelection?: import('@/editor/note-editor.tsx').NoteSelectionPosition
     registerHandle?: (
       date: string,
       handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
@@ -63,7 +63,7 @@ vi.mock('@/components/note-pane.tsx', () => ({
         focus: () => {
           focusLog.calls.push(`focus:${dailyDate}`)
         },
-        setSelection: (position: 'start' | 'end') => {
+        setSelection: (position: import('@/editor/note-editor.tsx').NoteSelectionPosition) => {
           focusLog.calls.push(`setSelection:${dailyDate}:${position}`)
         },
         getSelectedText: () => '',

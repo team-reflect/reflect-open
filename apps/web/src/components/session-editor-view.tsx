@@ -1,5 +1,13 @@
 import type { NoteSessionActions } from '@/editor/use-note-session.ts'
-import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 import type { ExitBoundaryHandler, SearchStatus } from '@meowdown/core'
 import { NoteSaveAlerts } from '@/components/note-save-alerts.tsx'
 import { SuggestedContactCard } from '@/components/suggested-contact-card.tsx'
@@ -11,7 +19,11 @@ import {
   unregisterNoteEditorHandle,
 } from '@/editor/editor-handle-registry.ts'
 import { markModeFromSyntax } from '@/editor/mark-mode.ts'
-import { NoteEditor, type NoteEditorHandle } from '@/editor/note-editor.tsx'
+import {
+  NoteEditor,
+  type NoteEditorHandle,
+  type NoteSelectionPosition,
+} from '@/editor/note-editor.tsx'
 import { useAssetPersistence } from '@/editor/use-asset-persistence.ts'
 import { useEditorAutocomplete } from '@/editor/use-editor-autocomplete.ts'
 import { useTagNavigation } from '@/editor/use-tag-navigation.ts'
@@ -46,7 +58,7 @@ interface SessionEditorViewProps {
   saveError: string | null
   dailyNote: boolean
   autoFocus: boolean
-  autoFocusSelection: 'start' | 'end'
+  autoFocusSelection: NoteSelectionPosition
   onAutoFocused: (() => void) | undefined
   /** Classes for the chrome around the editor (alerts, cards). */
   gutterClassName: string | undefined
@@ -134,34 +146,77 @@ export function SessionEditorView({
     (handle: NoteEditorHandle) => {
       const detachEditor = session.attachEditor(handle, editorRevisionRef.current)
       editorRef.current = handle
-      registerNoteEditorHandle(path, handle)
-      if (dailyDate !== undefined) {
-        registerHandle?.(dailyDate, handle)
-      }
-      if (autoFocus) {
-        // By default the caret lands at the document start — for a seeded
-        // new note that is the empty H1, so typing names the note. An `end`
-        // selection moves it (and the scroll) to the note's content end.
-        handle.focus()
-        if (autoFocusSelection === 'end') {
-          handle.setSelection('end')
-        }
-        onAutoFocused?.()
-      }
       return () => {
         // Runs while the handle is still live, so the session can still read
         // the editor's last input.
         detachEditor()
         editorRevisionRef.current = session.editorRevision()
         editorRef.current = null
-        unregisterNoteEditorHandle(path, handle)
-        if (dailyDate !== undefined) {
-          registerHandle?.(dailyDate, null)
-        }
       }
     },
-    [session, path, dailyDate, registerHandle, autoFocus, autoFocusSelection, onAutoFocused],
+    [session],
   )
+
+  useLayoutEffect(() => {
+    const handle = editorRef.current
+    if (handle === null) {
+      return
+    }
+    registerNoteEditorHandle(path, handle)
+    return () => {
+      unregisterNoteEditorHandle(path, handle)
+    }
+  }, [path])
+
+  useLayoutEffect(() => {
+    if (dailyDate === undefined || registerHandle === undefined) {
+      return
+    }
+    const handle = editorRef.current
+    if (handle === null) {
+      return
+    }
+    registerHandle(dailyDate, handle)
+    return () => {
+      registerHandle(dailyDate, null)
+    }
+  }, [dailyDate, registerHandle])
+
+  // Track rising edges so a title rename (path update) or an Activity
+  // hide/show never re-focuses or moves the caret, while repeated
+  // false -> true requests still fire. Deferring the latch to a microtask lets
+  // StrictMode's synchronous unmount/remount re-focus the fresh EditorView.
+  const wasAutoFocusRef = useRef(false)
+  const applyAutoFocus = useEffectEvent((handle: NoteEditorHandle) => {
+    handle.focus()
+    if (autoFocusSelection !== 'start') {
+      handle.setSelection(autoFocusSelection)
+    }
+    onAutoFocused?.()
+  })
+  useLayoutEffect(() => {
+    if (!autoFocus) {
+      wasAutoFocusRef.current = false
+      return
+    }
+    if (wasAutoFocusRef.current) {
+      return
+    }
+    const handle = editorRef.current
+    if (handle === null) {
+      return
+    }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) {
+        wasAutoFocusRef.current = true
+      }
+    })
+    applyAutoFocus(handle)
+    return () => {
+      cancelled = true
+    }
+  }, [autoFocus])
   const onDocChange = useCallback(() => {
     const handle = editorRef.current
     if (handle !== null) {

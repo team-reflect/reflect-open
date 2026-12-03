@@ -68,6 +68,20 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
  * programmatic replacement), so an external reload never loops back as an edit.
  */
 
+/** Named caret targets accepted by {@link NoteEditorHandle.setSelection}. */
+export type NoteSelectionPosition = 'start' | 'end' | 'titleEnd'
+
+function titleEndPosition(editor: ReturnType<EditorHandle['getEditor']>): number | null {
+  if (!editor?.mounted) {
+    return null
+  }
+  const first = editor.state.doc.firstChild
+  if (first?.type.name !== 'heading' || first.attrs.level !== 1 || first.content.size === 0) {
+    return null
+  }
+  return 1 + first.content.size
+}
+
 /** Imperative surface for note switching, reload, and save flushes. */
 export interface NoteEditorHandle {
   /**
@@ -89,11 +103,11 @@ export interface NoteEditorHandle {
   insertMarkdown(this: void, markdown: string): void
   focus(this: void): void
   /**
-   * Move the caret to a document edge and scroll it into view. Used for
-   * cross-note arrow navigation in the daily stream (jump to the end of the
-   * previous day / the start of the next day).
+   * Move the caret to a named position and scroll it into view: `'start'`
+   * (document start), `'end'` (document end), or `'titleEnd'` (the end of a
+   * non-empty level-1 heading, falling back to `'start'`).
    */
-  setSelection(position: 'start' | 'end'): void
+  setSelection(position: NoteSelectionPosition): void
   /** The current selection's text (blocks separated by blank lines). */
   getSelectedText(): string
   /** Open the selection AI menu (no-op on an empty selection). */
@@ -344,7 +358,20 @@ export function NoteEditor({
       // can never delete selected text — plain delegation is the whole story.
       insertMarkdown: (markdown) => innerRef.current?.insertMarkdown(markdown),
       focus: () => innerRef.current?.focus(),
-      setSelection: (position) => innerRef.current?.setSelection(position),
+      setSelection: (position) => {
+        const inner = innerRef.current
+        if (inner === null) {
+          return
+        }
+        if (position !== 'titleEnd') {
+          inner.setSelection(position)
+          return
+        }
+        const titleEnd = titleEndPosition(inner.getEditor())
+        inner.setSelection(
+          titleEnd === null ? 'start' : { type: 'text', anchor: titleEnd, head: titleEnd },
+        )
+      },
       getSelectedText: () => innerRef.current?.getSelectedText() ?? '',
       openSelectionMenu: () => innerRef.current?.openSelectionMenu(),
       startPendingReplacement: (options) => {

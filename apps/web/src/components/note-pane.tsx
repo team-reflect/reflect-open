@@ -5,7 +5,7 @@ import { Loading } from '@/components/loading-screen.tsx'
 import { NoteOpenError } from '@/components/note-open-error.tsx'
 import { ProtectedNoteView } from '@/components/protected-note-view.tsx'
 import { SessionEditorView } from '@/components/session-editor-view.tsx'
-import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
+import type { NoteEditorHandle, NoteSelectionPosition } from '@/editor/note-editor.tsx'
 import { useNoteSession } from '@/editor/use-note-session.ts'
 import { useXPostPreload } from '@/editor/use-x-post-preload.ts'
 import { cn } from '@/lib/utils.ts'
@@ -16,12 +16,11 @@ interface NotePaneProps {
   /** Focus the editor when it mounts (the navigated-to day/note). */
   autoFocus?: boolean | undefined
   /**
-   * Where the caret lands when {@link autoFocus} applies: the document start
-   * (default — a seeded new note's empty H1, so typing names the note) or the
-   * end of the note's content (append-style capture, e.g. the mobile daily
-   * double-tap).
+   * Where the caret lands when {@link autoFocus} applies: `'start'` (default,
+   * document start), `'titleEnd'` (end of a non-empty level-1 title, else
+   * document start), or `'end'` (end of the note's content).
    */
-  autoFocusSelection?: 'start' | 'end' | undefined
+  autoFocusSelection?: NoteSelectionPosition | undefined
   /** Called once the autofocus actually happened (the editor mounted). */
   onAutoFocused?: (() => void) | undefined
   /**

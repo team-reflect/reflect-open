@@ -50,10 +50,10 @@ const waitFor = vi.waitFor
 
 const editorProbe = vi.hoisted(() => ({
   focusCalls: 0,
-  selectionCalls: [] as Array<'start' | 'end'>,
+  selectionCalls: [] as Array<import('@/editor/note-editor.tsx').NoteSelectionPosition>,
 }))
 vi.mock('@/editor/note-editor.tsx', async () => {
-  const { useEffect, useRef, useState } = await import('react')
+  const { useLayoutEffect, useRef, useState } = await import('react')
   return {
     NoteEditor: ({
       initialContent,
@@ -68,7 +68,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
     }) => {
       const markdownRef = useRef(initialContent)
       const [shown, setShown] = useState(initialContent)
-      useEffect(() => {
+      useLayoutEffect(() => {
         const cleanup = handleRef?.({
           setMarkdown: (markdown) => {
             markdownRef.current = markdown
@@ -79,7 +79,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
           focus: () => {
             editorProbe.focusCalls += 1
           },
-          setSelection: (position: 'start' | 'end') => {
+          setSelection: (position: import('@/editor/note-editor.tsx').NoteSelectionPosition) => {
             editorProbe.selectionCalls.push(position)
           },
           getSelectedText: () => '',

@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser'
-import { Activity, startTransition, useState, type ReactElement } from 'react'
+import { Activity, StrictMode, startTransition, useState, type ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { upsertFrontmatter } from '@reflect/core'
 import type { ResolvedArchivedPost } from '@reflect/core/x-archive'
@@ -8,6 +8,7 @@ import {
   createTestClockService,
   createTestCoreServices,
   createTestIdService,
+  createTestIndexStoreService,
   createTestNoteFileService,
   seedNotes,
   type TestCoreServices,
@@ -20,6 +21,7 @@ import '@/test-utils/locator.ts'
 import { hover, unhover } from '@/test-utils/mouse.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { NotePane } from './note-pane.tsx'
+import type { NoteSelectionPosition } from '@/editor/note-editor.tsx'
 import { noop, sleep } from '@ocavue/utils'
 
 const NEW_NOTE_PATH = 'notes/01arz3ndektsv4rrffq69g5fav.md'
@@ -58,6 +60,10 @@ interface RenderPaneOptions {
   /** Files that also have an index row. Default: every file. */
   indexed?: readonly string[] | undefined
   autoFocus?: boolean | undefined
+  autoFocusSelection?: NoteSelectionPosition | undefined
+  onAutoFocused?: (() => void) | undefined
+  trackMoves?: boolean | undefined
+  strict?: boolean | undefined
   /** Spies go here: the providers read services during the first render. */
   prepare?: ((core: TestCoreServices) => void) | undefined
 }
@@ -66,10 +72,32 @@ interface RenderPaneOptions {
  * Render one `NotePane` with the real editor over test services.
  */
 async function renderPane(options: RenderPaneOptions) {
-  const { files, path, indexed = Object.keys(files), autoFocus, prepare } = options
+  const {
+    files,
+    path,
+    indexed = Object.keys(files),
+    autoFocus,
+    autoFocusSelection,
+    onAutoFocused,
+    trackMoves = false,
+    strict = false,
+    prepare,
+  } = options
   const clock = createTestClockService()
   const noteFile = createTestNoteFileService({ files })
   const database = createTestDatabaseService()
+  const indexStore = createTestIndexStoreService()
+  if (trackMoves) {
+    const moveIndexed = indexStore.moveIndexed.bind(indexStore)
+    vi.spyOn(indexStore, 'moveIndexed').mockImplementation(async (from, to, generation) => {
+      const contents = noteFile.files().get(from)
+      if (contents !== undefined && !noteFile.files().has(to)) {
+        noteFile.set(to, contents)
+      }
+      await noteFile.delete(from, generation)
+      await moveIndexed(from, to, generation)
+    })
+  }
   seedNotes(
     database,
     indexed.map((indexedPath) => ({ path: indexedPath, markdown: files[indexedPath] ?? '' })),
@@ -78,33 +106,42 @@ async function renderPane(options: RenderPaneOptions) {
     database,
     noteFile,
     clock,
+    indexStore,
     id: createTestIdService({ seed: 'note-pane' }),
   })
   prepare?.(core)
   let setPath: (path: string) => void = noop
   let setPaneHidden: (hidden: boolean) => void = noop
+  let setAutoFocus: (next: boolean | undefined) => void = noop
   function Pane(): ReactElement {
     const [panePath, setPanePath] = useState(path)
     const [hidden, setHidden] = useState(false)
+    const [focusEnabled, setFocusEnabled] = useState(autoFocus)
     setPath = setPanePath
     setPaneHidden = setHidden
+    setAutoFocus = setFocusEnabled
     return (
       <Activity mode={hidden ? 'hidden' : 'visible'}>
-        <NotePane path={panePath} autoFocus={autoFocus} />
+        <NotePane
+          path={panePath}
+          autoFocus={focusEnabled}
+          autoFocusSelection={autoFocusSelection}
+          onAutoFocused={onAutoFocused}
+        />
       </Activity>
     )
   }
-  await renderInApp(
+  const tree = (
     <PaletteProvider>
       <Pane />
-    </PaletteProvider>,
-    {
-      core,
-      queryClient,
-      graph: { root: '/g', name: 'g', generation: 1 },
-      settings: { editorMarkdownSyntax: 'hide' },
-    },
+    </PaletteProvider>
   )
+  await renderInApp(strict ? <StrictMode>{tree}</StrictMode> : tree, {
+    core,
+    queryClient,
+    graph: { root: '/g', name: 'g', generation: 1 },
+    settings: { editorMarkdownSyntax: 'hide' },
+  })
   /**
    * Point the pane at another note in a transition, as router navigation does,
    * and wait for its body.
@@ -116,7 +153,10 @@ async function renderPane(options: RenderPaneOptions) {
   const hide = async (hidden: boolean): Promise<void> => {
     await act(() => setPaneHidden(hidden))
   }
-  return { core, noteFile, clock, switchTo, hide }
+  const updateAutoFocus = async (next: boolean | undefined): Promise<void> => {
+    await act(() => setAutoFocus(next))
+  }
+  return { core, noteFile, clock, switchTo, hide, setAutoFocus: updateAutoFocus }
 }
 
 describe('NotePane', () => {
@@ -382,6 +422,211 @@ describe('NotePane', () => {
 
       await expect.element(page.getByText('Slow note')).toBeVisible()
       await expect.element(page.getByText('Loading this post…')).toBeVisible()
+    })
+  })
+
+  describe('titleEnd autofocus', () => {
+    it('places the caret at the end of an existing titled note with body', async () => {
+      const path = 'notes/exist.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: '# Hello\n\nWorld\n' },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}Body')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n\nWorld\n')
+    })
+
+    it('places the caret at the end of a title-only note', async () => {
+      const path = 'notes/title-only.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: '# Hello\n' },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}Body')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n')
+    })
+
+    it('keeps a seeded untitled note inside its empty H1', async () => {
+      const { core, noteFile } = await renderPane({
+        files: {},
+        path: NEW_NOTE_PATH,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('Manifesto')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(NEW_NOTE_PATH)).toMatch(
+        /^---\nid: [0-9a-z]{26}\n---\n\n# Manifesto\n$/,
+      )
+    })
+
+    it.each([
+      { name: 'a paragraph', content: 'World\n', expected: 'Pre World\n' },
+      { name: 'an H2 heading', content: '## Sub\n', expected: '## Pre Sub\n' },
+    ])('falls back to start when the first block is $name', async ({ content, expected }) => {
+      const path = 'notes/non-h1.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: content },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('Pre ')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe(expected)
+    })
+
+    it.each([
+      {
+        name: 'bold inline syntax',
+        content: '# Hello **world**\n',
+        expected: '# Hello **world**\n\n- Body\n',
+      },
+      {
+        name: 'a wiki link',
+        content: '# Note [[Other]]\n',
+        expected: '# Note [[Other]]\n\n- Body\n',
+      },
+    ])('places the caret after $name at the end of the title', async ({ content, expected }) => {
+      const path = 'notes/formatted-title.md'
+      const { core, noteFile } = await renderPane({
+        files: {
+          [path]: content,
+          'notes/other.md': '# Other\n',
+        },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}Body')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe(expected)
+    })
+
+    it('keeps the caret in the body when an automatic title rename updates the path', async () => {
+      const oldPath = 'notes/old.md'
+      const newPath = 'notes/old2.md'
+      const { core, noteFile, clock } = await renderPane({
+        files: {
+          [oldPath]: upsertFrontmatter('# Old\n\nBody\n', { id: '01arz3ndektsv4rrffq69g5fav' }),
+        },
+        path: oldPath,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+        trackMoves: true,
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      // Append to the title, press Enter into the body, and start typing.
+      await userEvent.keyboard('2{Enter}First')
+      await act(() => clock.advance(1000))
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(oldPath)).toBeUndefined()
+      expect(noteFile.files().get(newPath)).toContain('# Old2')
+      expect(noteEditorHandleFor(oldPath)).toBeNull()
+      expect(noteEditorHandleFor(newPath)).not.toBeNull()
+
+      // Continue typing in the body after the path retargeted: the caret must stay put.
+      await userEvent.keyboard(' second')
+      await act(() => core.noteSessions.flushAll())
+
+      const updated = noteFile.files().get(newPath)
+      expect(updated).toContain('# Old2\n')
+      expect(updated).toContain('- First second\n')
+    })
+
+    it('re-applies focus and titleEnd when autoFocus cycles false -> true -> false -> true', async () => {
+      const onAutoFocused = vi.fn()
+      const path = 'notes/exist.md'
+      const { core, noteFile, setAutoFocus } = await renderPane({
+        files: { [path]: '# Hello\n\nWorld\n' },
+        path,
+        autoFocus: false,
+        autoFocusSelection: 'titleEnd',
+        onAutoFocused,
+      })
+
+      expect(onAutoFocused).not.toHaveBeenCalled()
+
+      await setAutoFocus(true)
+      await expect.element(editor()).toHaveFocus()
+      expect(onAutoFocused).toHaveBeenCalledTimes(1)
+
+      // Move the caret into the body and blur before the second autoFocus cycle.
+      await userEvent.keyboard('{ArrowDown}')
+      ;(editor().element() as HTMLElement).blur()
+      await expect.element(editor()).not.toHaveFocus()
+
+      await setAutoFocus(false)
+      await setAutoFocus(true)
+      await expect.element(editor()).toHaveFocus()
+      expect(onAutoFocused).toHaveBeenCalledTimes(2)
+
+      await userEvent.keyboard('{Enter}Second')
+      await act(() => core.noteSessions.flushAll())
+      expect(noteFile.files().get(path)).toBe('# Hello\n\n- Second\n\nWorld\n')
+    })
+
+    it('keeps focus under React StrictMode on initial mount', async () => {
+      const path = 'notes/strict.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: '# Hello\n\nWorld\n' },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+        strict: true,
+      })
+
+      await expect.element(editor()).toHaveFocus()
+      await userEvent.keyboard('{Enter}StrictBody')
+      await act(() => core.noteSessions.flushAll())
+      expect(noteFile.files().get(path)).toBe('# Hello\n\n- StrictBody\n\nWorld\n')
+    })
+
+    it('does not re-focus or move the caret when an Activity-hidden pane becomes visible again', async () => {
+      const onAutoFocused = vi.fn()
+      const path = 'notes/activity.md'
+      const { core, noteFile, hide } = await renderPane({
+        files: { [path]: '# Hello\n\nWorld\n' },
+        path,
+        autoFocus: true,
+        autoFocusSelection: 'titleEnd',
+        onAutoFocused,
+      })
+      await expect.element(editor()).toHaveFocus()
+      expect(onAutoFocused).toHaveBeenCalledTimes(1)
+      ;(editor().element() as HTMLElement).blur()
+      await expect.element(editor()).not.toHaveFocus()
+
+      await hide(true)
+      await hide(false)
+
+      await expect.element(editor()).not.toHaveFocus()
+      expect(onAutoFocused).toHaveBeenCalledTimes(1)
+      await act(() => core.noteSessions.flushAll())
+      expect(noteFile.files().get(path)).toBe('# Hello\n\nWorld\n')
     })
   })
 })
