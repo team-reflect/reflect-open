@@ -15,8 +15,8 @@ import {
  * forward entries; `back`/`forward` move the cursor.
  *
  * Each history entry can carry a **scroll position** (Plan 06b): views report
- * theirs via `saveScrollState` (never notifies subscribers — safe from scroll
- * handlers) and read `savedScroll()` after a back/forward restores an entry.
+ * theirs via `saveScroll` (never notifies subscribers — safe from scroll
+ * handlers) and read `loadScroll()` after a back/forward restores an entry.
  * Plain views save a pixel offset; the daily stream and the Tasks list save
  * an {@link ItemScrollPosition}.
  *
@@ -164,18 +164,18 @@ export interface NavigationService extends Store<NavigationState> {
   /**
    * Record a view's scroll position on its history entry (the current one by default).
    */
-  saveScrollState(position: ScrollPosition, at?: NavigationPosition): void
+  saveScroll(position: ScrollPosition, at?: NavigationPosition): void
   /**
    * Discard a view's saved scroll positions — its history entry's and, when the
    * route belongs to a long-lived surface, the surface's too — so the view
    * re-anchors when revisited through **any** door (⌘[ back or a
    * Daily section return alike).
    */
-  clearScrollState(at?: NavigationPosition): void
+  clearScroll(at?: NavigationPosition): void
   /**
    * The entry's recorded position (present when revisited), or `null`.
    */
-  savedScroll(at?: NavigationPosition): ScrollPosition | null
+  loadScroll(at?: NavigationPosition): ScrollPosition | null
   /**
    * Record a view's editor selection on its history entry (the current one by default).
    */
@@ -183,7 +183,7 @@ export interface NavigationService extends Store<NavigationState> {
   /**
    * The entry's recorded selection (present when revisited), or `null`.
    */
-  savedSelection(at?: NavigationPosition): SelectionPosition | null
+  loadSelection(at?: NavigationPosition): SelectionPosition | null
   /**
    * A note file moved (Plan 17): rewrite every history entry that points at
    * the old path — the current route follows the file without an arrival
@@ -446,7 +446,7 @@ class NavigationServiceImpl implements NavigationService {
     return this.#revision
   }
 
-  saveScrollState(position: ScrollPosition, at: NavigationPosition = this.#state): void {
+  saveScroll(position: ScrollPosition, at: NavigationPosition = this.#state): void {
     this.#scrollById.set(at.entryId, position)
     const surface = ROUTE_META[at.route.kind].scrollSurface
     if (surface !== null) {
@@ -454,7 +454,7 @@ class NavigationServiceImpl implements NavigationService {
     }
   }
 
-  clearScrollState(at: NavigationPosition = this.#state): void {
+  clearScroll(at: NavigationPosition = this.#state): void {
     this.#scrollById.delete(at.entryId)
     const surface = ROUTE_META[at.route.kind].scrollSurface
     if (surface !== null) {
@@ -462,7 +462,7 @@ class NavigationServiceImpl implements NavigationService {
     }
   }
 
-  savedScroll(at: NavigationPosition = this.#state): ScrollPosition | null {
+  loadScroll(at: NavigationPosition = this.#state): ScrollPosition | null {
     return this.#scrollById.get(at.entryId) ?? null
   }
 
@@ -473,7 +473,7 @@ class NavigationServiceImpl implements NavigationService {
     }
   }
 
-  savedSelection(at: NavigationPosition = this.#state): SelectionPosition | null {
+  loadSelection(at: NavigationPosition = this.#state): SelectionPosition | null {
     return this.#stack.find((entry) => entry.id === at.entryId)?.selection ?? null
   }
 

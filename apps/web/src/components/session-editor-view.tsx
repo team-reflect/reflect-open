@@ -2,7 +2,6 @@ import type { NoteSessionActions } from '@/editor/use-note-session.ts'
 import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { ExitBoundaryHandler, SearchStatus } from '@meowdown/core'
 import type { SelectionHint } from '@meowdown/react'
-import type { ScreenSelection } from '@/routing/router.tsx'
 import { NoteSaveAlerts } from '@/components/note-save-alerts.tsx'
 import { SuggestedContactCard } from '@/components/suggested-contact-card.tsx'
 import { EditorAiKeymap } from '@/editor/ai-menu/editor-ai-keymap.tsx'
@@ -18,6 +17,7 @@ import { selectTitleEnd } from '@/editor/title-end-selection.ts'
 import { useAssetPersistence } from '@/editor/use-asset-persistence.ts'
 import { useEditorAutocomplete } from '@/editor/use-editor-autocomplete.ts'
 import { useTagNavigation } from '@/editor/use-tag-navigation.ts'
+import { useScreenSelection } from '@/routing/router.tsx'
 import { useTemplateSlashItems } from '@/editor/use-template-slash-items.ts'
 import { useMarkdownLinkClick } from '@/editor/use-markdown-link-click.ts'
 import { useWikiLinkNavigation } from '@/editor/use-wiki-link-navigation.ts'
@@ -51,8 +51,7 @@ interface SessionEditorViewProps {
   autoFocus: boolean
   autoFocusSelection: 'start' | 'end'
   onAutoFocused: (() => void) | undefined
-  // FIXME: remove selectionMemory, use {<NotePane path={path} autoFocus restoreSelection />}
-  selectionMemory: ScreenSelection | undefined
+  restoreSelection: boolean
   /** Classes for the chrome around the editor (alerts, cards). */
   gutterClassName: string | undefined
   /** Classes for the contenteditable root. */
@@ -76,7 +75,7 @@ export function SessionEditorView({
   autoFocus,
   autoFocusSelection,
   onAutoFocused,
-  selectionMemory,
+  restoreSelection,
   gutterClassName,
   editorClassName,
   dailyDate,
@@ -136,10 +135,11 @@ export function SessionEditorView({
   const onSlashMenuSearch = useTemplateSlashItems(useCallback(() => editorRef.current, []))
   const aiMenu = useEditorAiMenu({ path, isPrivate, editorRef })
 
+  const { saveSelection, loadSelection } = useScreenSelection()
   // A note that takes focus on open starts with the caret where it was left,
   // or else after its title.
   const initialSelection: SelectionHint = (doc) => {
-    const saved = selectionMemory?.savedSelection()
+    const saved = restoreSelection ? loadSelection() : null
     if (saved) {
       return saved
     }
@@ -168,8 +168,8 @@ export function SessionEditorView({
         // Runs while the handle is still live, so the session can still read
         // the editor's last input.
         const selection = handle.getSelection()
-        if (selection) {
-          selectionMemory?.saveSelection(selection)
+        if (restoreSelection && selection) {
+          saveSelection(selection)
         }
         detachEditor()
         editorRevisionRef.current = session.editorRevision()
@@ -188,7 +188,8 @@ export function SessionEditorView({
       autoFocus,
       autoFocusSelection,
       onAutoFocused,
-      selectionMemory,
+      restoreSelection,
+      saveSelection,
     ],
   )
   const onDocChange = useCallback(() => {

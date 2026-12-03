@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
 import { NotePane } from '@/components/note-pane.tsx'
-import { useScreenSelection } from '@/routing/router.tsx'
 import { ScrollRestored } from '@/routing/scroll-restore.tsx'
 
 interface SingleNoteViewProps {
@@ -29,7 +28,6 @@ interface SingleNoteViewProps {
  * included) focuses it.
  */
 export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps): ReactElement {
-  const selectionMemory = useScreenSelection()
   return (
     <ScrollRestored className="h-full overflow-auto px-0">
       <div
@@ -41,7 +39,7 @@ export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps
           path={path}
           dailyDate={dailyDate}
           autoFocus
-          selectionMemory={selectionMemory}
+          restoreSelection
           className="flex grow flex-col"
           gutterClassName="reflect-content-gutter"
           editorClassName="grow"

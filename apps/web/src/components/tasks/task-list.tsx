@@ -177,7 +177,7 @@ function useScrollMemory(
 ): (offset: number) => void {
   // An arrival restores its saved position once, and a new one starts at the
   // top. A saved item that is gone leaves the list where it is.
-  const saveScrollState = useEntryScroll((saved) => {
+  const saveScroll = useEntryScroll((saved) => {
     const virtualizer = virtualizerRef.current
     if (virtualizer === null) {
       return
@@ -205,10 +205,10 @@ function useScrollMemory(
       const index = virtualizer.findItemIndex(offset)
       const item = items[index]
       if (item !== undefined) {
-        saveScrollState({ key: item.key, offset: offset - virtualizer.getItemOffset(index) })
+        saveScroll({ key: item.key, offset: offset - virtualizer.getItemOffset(index) })
       }
     },
-    [virtualizerRef, items, saveScrollState],
+    [virtualizerRef, items, saveScroll],
   )
 }
 

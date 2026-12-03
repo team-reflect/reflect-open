@@ -21,7 +21,7 @@ interface ScrollRestoredProps {
  */
 export function ScrollRestored({ className, style, children }: ScrollRestoredProps): ReactElement {
   const { entryId } = useScreenEntry()
-  const { saveScrollState, savedScroll } = useScreenScroll()
+  const { saveScroll, loadScroll } = useScreenScroll()
   const ref = useRef<HTMLDivElement | null>(null)
 
   // Re-run whenever the history entry changes (back/forward, or note→note in
@@ -29,17 +29,17 @@ export function ScrollRestored({ className, style, children }: ScrollRestoredPro
   // top for an entry that has none — never carry the previous view's position.
   useEffect(() => {
     if (ref.current) {
-      const saved = savedScroll()
+      const saved = loadScroll()
       ref.current.scrollTop = typeof saved === 'number' ? saved : 0
     }
-  }, [entryId, savedScroll])
+  }, [entryId, loadScroll])
 
   return (
     <div
       ref={ref}
       className={cn(className, 'relative')}
       style={style}
-      onScroll={(event) => saveScrollState(event.currentTarget.scrollTop)}
+      onScroll={(event) => saveScroll(event.currentTarget.scrollTop)}
     >
       {children}
     </div>

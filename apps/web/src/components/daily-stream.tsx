@@ -52,7 +52,7 @@ const CONTENT_GUTTER = 'reflect-content-gutter'
  */
 export function DailyStream({ target }: DailyStreamProps): ReactElement {
   const { arrivalSeq, arrivalFocusEditor, entryId } = useScreenEntry()
-  const { saveScrollState, savedScroll } = useScreenScroll()
+  const { saveScroll, loadScroll } = useScreenScroll()
   const virtualizerRef = useRef<VirtualizerHandle>(null)
   // The window anchors at today-on-mount and only grows back, when an arrival
   // lands before it. (`dayWindow`, not `window` — shadowing the DOM global here was a
@@ -194,7 +194,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
   // five-year window and then lurching down.
   useLayoutEffect(() => {
     const target = targetDateRef.current
-    const saved = savedScroll()
+    const saved = loadScroll()
     const restored = typeof saved === 'object' ? saved : null
     const extended = extendDayWindowBack(dayWindow, restored?.key ?? target)
     if (extended !== dayWindow) {
@@ -225,7 +225,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
       selection: arrivalFocusEditorRef.current ? 'end' : 'start',
     }
     virtualizerRef.current?.scrollToIndex(indexOfDate(dayWindow, target), { align: 'start' })
-  }, [arrivalSeq, entryId, dayWindow, savedScroll])
+  }, [arrivalSeq, entryId, dayWindow, loadScroll])
 
   // Save the day at the viewport top and how far into it the viewport starts.
   const saveDayScroll = useCallback(
@@ -233,12 +233,12 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
       const virtualizer = virtualizerRef.current
       if (!virtualizer) return
       const index = virtualizer.findItemIndex(scrollTop)
-      saveScrollState({
+      saveScroll({
         key: dateAtIndex(dayWindow, index),
         offset: scrollTop - virtualizer.getItemOffset(index),
       })
     },
-    [dayWindow, saveScrollState],
+    [dayWindow, saveScroll],
   )
 
   const onScrollOffset = useCallback((offset: number) => {
