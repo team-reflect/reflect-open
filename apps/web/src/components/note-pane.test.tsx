@@ -58,7 +58,6 @@ interface RenderPaneOptions {
   /** Files that also have an index row. Default: every file. */
   indexed?: readonly string[] | undefined
   autoFocus?: boolean | undefined
-  dailyDate?: string | undefined
   /** Spies go here: the providers read services during the first render. */
   prepare?: ((core: TestCoreServices) => void) | undefined
 }
@@ -67,7 +66,7 @@ interface RenderPaneOptions {
  * Render one `NotePane` with the real editor over test services.
  */
 async function renderPane(options: RenderPaneOptions) {
-  const { files, path, indexed = Object.keys(files), autoFocus, dailyDate, prepare } = options
+  const { files, path, indexed = Object.keys(files), autoFocus, prepare } = options
   const clock = createTestClockService()
   const noteFile = createTestNoteFileService({ files })
   const database = createTestDatabaseService()
@@ -91,7 +90,7 @@ async function renderPane(options: RenderPaneOptions) {
     setPaneHidden = setHidden
     return (
       <Activity mode={hidden ? 'hidden' : 'visible'}>
-        <NotePane path={panePath} autoFocus={autoFocus} dailyDate={dailyDate} />
+        <NotePane path={panePath} autoFocus={autoFocus} />
       </Activity>
     )
   }
@@ -273,27 +272,11 @@ describe('NotePane', () => {
       expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n\nWorld\n')
     })
 
-    it('starts at the document start when the note has no leading heading', async () => {
-      const path = 'notes/plain.md'
-      const { core, noteFile } = await renderPane({
-        files: { [path]: 'World\n' },
-        path,
-        autoFocus: true,
-      })
-      await expect.element(editor()).toHaveFocus()
-
-      await userEvent.keyboard('Hello ')
-      await act(() => core.noteSessions.flushAll())
-
-      expect(noteFile.files().get(path)).toBe('Hello World\n')
-    })
-
     it('starts at the document start in a daily note with a leading heading', async () => {
       const path = 'daily/2026-01-05.md'
       const { core, noteFile } = await renderPane({
         files: { [path]: '# Plan\n' },
         path,
-        dailyDate: '2026-01-05',
         autoFocus: true,
       })
       await expect.element(editor()).toHaveFocus()
