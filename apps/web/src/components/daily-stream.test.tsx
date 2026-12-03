@@ -75,10 +75,10 @@ function fixedClock(): ReturnType<typeof createTestClockService> {
  * Records `position` on the current history entry, as the stream's scroll would.
  */
 function SaveScrollProbe({ position }: { position: ItemScrollPosition }): ReactElement | null {
-  const { saveScrollState } = useScreenScroll()
+  const { saveScroll } = useScreenScroll()
   useEffect(() => {
-    saveScrollState(position)
-  }, [saveScrollState, position])
+    saveScroll(position)
+  }, [saveScroll, position])
   return null
 }
 

@@ -64,6 +64,7 @@ vi.mock('@/components/note-pane.tsx', () => ({
         setSelection: (position: 'start' | 'end') => {
           focusLog.calls.push(`setSelection:${dailyDate}:${position}`)
         },
+        getSelection: noop,
         getSelectedText: () => '',
         openSelectionMenu: noop,
         startPendingReplacement: returnFalse,

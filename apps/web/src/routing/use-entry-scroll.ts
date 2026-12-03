@@ -15,10 +15,10 @@ export function useEntryScroll(
   ready: boolean,
 ): (position: ScrollPosition) => void {
   const { arrivalSeq } = useScreenEntry()
-  const { saveScrollState, savedScroll } = useScreenScroll()
+  const { saveScroll, loadScroll } = useScreenScroll()
   const restoredSeqRef = useRef<number | null>(null)
   const restore = useEffectEvent(() => {
-    restoreScroll(savedScroll())
+    restoreScroll(loadScroll())
   })
   useLayoutEffect(() => {
     if (ready && restoredSeqRef.current !== arrivalSeq) {
@@ -26,5 +26,5 @@ export function useEntryScroll(
       restore()
     }
   }, [arrivalSeq, ready])
-  return saveScrollState
+  return saveScroll
 }

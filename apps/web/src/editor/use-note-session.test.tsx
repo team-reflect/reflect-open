@@ -55,6 +55,7 @@ function fakeEditor(): NoteEditorHandle & { applied: string[] } {
     insertMarkdown: noop,
     focus: noop,
     setSelection: noop,
+    getSelection: noop,
     getSelectedText: () => '',
     openSelectionMenu: noop,
     startPendingReplacement: returnFalse,

@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ReactElement } from 'react'
 import { act } from '@/test-utils/act.ts'
@@ -101,6 +101,25 @@ describe('RouteContent', () => {
 
     // The navigated-to note takes focus on mount.
     await expect.element(editor()).toHaveFocus()
+    await view.unmount()
+  })
+
+  it('restores the caret of a note when Back returns to it', async () => {
+    files['notes/first.md'] = '# First\n\nBody\n'
+    files['notes/second.md'] = '# Second\n'
+    const view = await renderRoute({ kind: 'note', path: 'notes/first.md' })
+    await expect.element(editor()).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{End}')
+
+    await act(() => view.appServices.navigation.navigate({ kind: 'note', path: 'notes/second.md' }))
+    await expect.element(editor().locate('h1')).toHaveTextContent('Second')
+    await act(() => view.appServices.navigation.back())
+    await expect.element(editor().locate('h1')).toHaveTextContent('First')
+    await expect.element(editor()).toHaveFocus()
+
+    await userEvent.keyboard(' text')
+    await act(() => view.core.noteSessions.flushAll())
+    expect(noteFile.files().get('notes/first.md')).toBe('# First\n\nBody text\n')
     await view.unmount()
   })
 

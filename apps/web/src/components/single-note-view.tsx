@@ -39,6 +39,7 @@ export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps
           path={path}
           dailyDate={dailyDate}
           autoFocus
+          restoreSelection
           className="flex grow flex-col"
           gutterClassName="reflect-content-gutter"
           editorClassName="grow"

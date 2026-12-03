@@ -11,6 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
+import type { SelectionJSON } from '@meowdown/react'
 import type {
   NavigateOptions,
   NavigationEntry,
@@ -43,18 +44,27 @@ interface ScreenScroll {
   /**
    * Record the view's scroll position on the history entry it renders.
    */
-  saveScrollState: (position: ScrollPosition) => void
+  saveScroll: (position: ScrollPosition) => void
   /**
    * Discard the current view's saved scroll positions — the active history
    * entry's and, when the route belongs to a long-lived surface, the surface's
    * too — so the view re-anchors when revisited through **any** door (⌘[ back
    * or a Daily section return alike).
    */
-  clearScrollState: () => void
+  clearScroll: () => void
   /**
    * The rendered entry's recorded position (present when revisited), or `null`.
    */
-  savedScroll: () => ScrollPosition | null
+  loadScroll: () => ScrollPosition | null
+}
+
+/**
+ * The editor selection callbacks of a screen, bound to the history entry it
+ * shows.
+ */
+interface ScreenSelection {
+  saveSelection: (selection: SelectionJSON) => void
+  loadSelection: () => SelectionJSON | null
 }
 
 /**
@@ -70,6 +80,7 @@ interface RouterActions {
 const RouterStateContext = createContext<RouterState | null>(null)
 const ScreenEntryContext = createContext<NavigationEntry | null>(null)
 const ScreenScrollContext = createContext<ScreenScroll | null>(null)
+const ScreenSelectionContext = createContext<ScreenSelection | null>(null)
 const ScreenFocusedContext = createContext(true)
 const RouterActionsContext = createContext<RouterActions | null>(null)
 
@@ -219,27 +230,36 @@ export function ScreenProvider({ entry, focused, children }: ScreenProviderProps
   // which entry the views on screen belong to.
   const { entryId, route } = entry
   const position = useMemo(() => ({ entryId, route }), [entryId, route])
-  const saveScrollState = useCallback(
+  const saveScroll = useCallback(
     (scroll: ScrollPosition) => {
-      navigation.saveScrollState(scroll, position)
+      navigation.saveScroll(scroll, position)
     },
     [navigation, position],
   )
-  const clearScrollState = useCallback(() => {
-    navigation.clearScrollState(position)
+  const clearScroll = useCallback(() => {
+    navigation.clearScroll(position)
   }, [navigation, position])
-  const savedScroll = useCallback(() => {
-    return navigation.savedScroll(position)
+  const loadScroll = useCallback(() => {
+    return navigation.loadScroll(position)
   }, [navigation, position])
 
   const scroll = useMemo<ScreenScroll>(() => {
-    return { saveScrollState, clearScrollState, savedScroll }
-  }, [saveScrollState, clearScrollState, savedScroll])
+    return { saveScroll, clearScroll, loadScroll }
+  }, [saveScroll, clearScroll, loadScroll])
+
+  const selection = useMemo<ScreenSelection>(() => {
+    return {
+      saveSelection: (saved) => navigation.saveSelection(saved, position),
+      loadSelection: () => navigation.loadSelection(position),
+    }
+  }, [navigation, position])
 
   return (
     <ScreenEntryContext value={entry}>
       <ScreenScrollContext value={scroll}>
-        <ScreenFocusedContext value={focused}>{children}</ScreenFocusedContext>
+        <ScreenSelectionContext value={selection}>
+          <ScreenFocusedContext value={focused}>{children}</ScreenFocusedContext>
+        </ScreenSelectionContext>
       </ScreenScrollContext>
     </ScreenEntryContext>
   )
@@ -273,6 +293,18 @@ export function useScreenScroll(): ScreenScroll {
   const context = use(ScreenScrollContext)
   if (!context) {
     throw new Error('useScreenScroll must be used within a RouterProvider')
+  }
+  return context
+}
+
+/**
+ * The editor selection callbacks for the history entry this screen shows. Use
+ * within a RouterProvider.
+ */
+export function useScreenSelection(): ScreenSelection {
+  const context = use(ScreenSelectionContext)
+  if (!context) {
+    throw new Error('useScreenSelection must be used within a RouterProvider')
   }
   return context
 }

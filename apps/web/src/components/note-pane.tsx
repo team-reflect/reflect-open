@@ -25,6 +25,11 @@ interface NotePaneProps {
   /** Called once the autofocus actually happened (the editor mounted). */
   onAutoFocused?: (() => void) | undefined
   /**
+   * Save the editor's selection on the screen's history entry, and start from
+   * it when Back or Forward returns to that entry.
+   */
+  restoreSelection?: boolean | undefined
+  /**
    * Extra classes for the pane root in every state (loading, error,
    * protected, editing). The note route uses this to make the pane a
    * stretching flex column so the editor can fill the viewport.
@@ -89,6 +94,7 @@ export function NotePaneComponent({
   autoFocus = false,
   autoFocusSelection = 'start',
   onAutoFocused,
+  restoreSelection = false,
   className,
   editorClassName,
   gutterClassName,
@@ -146,6 +152,7 @@ export function NotePaneComponent({
         autoFocus={autoFocus}
         autoFocusSelection={autoFocusSelection}
         onAutoFocused={onAutoFocused}
+        restoreSelection={restoreSelection}
         gutterClassName={gutterClassName}
         editorClassName={editorClassName}
         dailyDate={dailyDate}
