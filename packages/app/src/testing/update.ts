@@ -270,12 +270,11 @@ class TestUpdateServiceImpl implements TestUpdateService {
 }
 
 /**
- * A supported update service. // FIXME: I simply the comment
+ * A supported update service.
  */
-export function createTestUpdateService(
-  // FIXME: use this: createTestUpdateService({state = { phase: 'idle' }, silent=false} : { state?: UpdateState, silent?: boolean }) {...}
-  state?: UpdateState,
-  { silent = false }: { silent?: boolean } = {},
-): TestUpdateService {
-  return new TestUpdateServiceImpl(state ?? { phase: 'idle' }, silent)
+export function createTestUpdateService({
+  state = { phase: 'idle' },
+  silent = false,
+}: { state?: UpdateState; silent?: boolean } = {}): TestUpdateService {
+  return new TestUpdateServiceImpl(state, silent)
 }

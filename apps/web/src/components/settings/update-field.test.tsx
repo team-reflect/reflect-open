@@ -12,7 +12,7 @@ async function renderField(
   state: UpdateState,
   options?: { silent?: boolean },
 ): Promise<TestUpdateService> {
-  const update = createTestUpdateService(state, options)
+  const update = createTestUpdateService({ state, ...options })
   await renderInApp(
     <>
       <UpdateField version="0.22.0" onVersionClick={noop} />
