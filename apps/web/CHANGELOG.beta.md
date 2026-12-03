@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.21.0...v0.22.0-beta.1) (2026-12-03)
+
+
+### Features
+
+* ask to keep iCloud notes downloaded ([#2454](https://github.com/team-reflect/reflect-open/issues/2454)) ([16ef930](https://github.com/team-reflect/reflect-open/commit/16ef93051f09544d5affaa7d56675f11a1bb3461))
+
 ## [0.21.0-beta.14](https://github.com/team-reflect/reflect-open/compare/v0.21.0-beta.13...v0.21.0-beta.14) (2026-12-02)
 
 
