@@ -363,6 +363,9 @@ export function NoteEditor({
       insertMarkdown: (markdown) => innerRef.current?.insertMarkdown(markdown),
       focus: () => innerRef.current?.focus(),
       setSelection: (position) => {
+        {
+          /*FIXME: extract most logic if set selection into a top level function */
+        }
         const inner = innerRef.current
         if (inner === null) {
           return
