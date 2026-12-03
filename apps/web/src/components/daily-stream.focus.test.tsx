@@ -6,6 +6,7 @@ import { createSystemClock } from '@reflect/core'
 import { createTestDatabaseService, createTestCoreServices } from '@reflect/core/testing'
 import { getIsoToday } from '@reflect/utils'
 import { createDayWindow, neighborDate, type NavigateOptions, type Route } from '@reflect/app'
+import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useRouterState, useRouterActions } from '@/routing/router.tsx'
 import { fireEvent } from '@/test-utils/fire-event.ts'
 import '@/test-utils/locator.ts'
@@ -44,10 +45,7 @@ vi.mock('@/components/note-pane.tsx', () => ({
     dailyDate?: string
     autoFocus?: boolean
     autoFocusSelection?: 'start' | 'end'
-    registerHandle?: (
-      date: string,
-      handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
-    ) => void
+    registerHandle?: (date: string, handle: NoteEditorHandle | null) => void
   }) => {
     // Register a recording handle like the real pane's mounted editor would,
     // so the stream's imperative focus paths (heading click, cross-day arrow

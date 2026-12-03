@@ -12,6 +12,7 @@ import {
 } from '@reflect/core/testing'
 import type { OpenTask } from '@reflect/core'
 import { createTestSystemPreferencesService } from '@reflect/app/testing'
+import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useRouterActions, useRouterState } from '@/routing/router.tsx'
 import { swipeDrawerClosed } from '@/test-utils/drawer.ts'
 import '@/test-utils/locator.ts'
@@ -55,9 +56,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
       initialContent: string
       onDocChange?: () => void
       onWikiLinkClick?: (options: { target: string; openInNewWindow: boolean }) => void
-      handleRef?: (
-        handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
-      ) => void | (() => void)
+      handleRef?: (handle: NoteEditorHandle | null) => void | (() => void)
     }) => {
       const areaRef = useRef<HTMLTextAreaElement | null>(null)
       useEffect(() => {
