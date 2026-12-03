@@ -1,15 +1,6 @@
-import { createContext, use, useEffect, useMemo, type ReactElement, type ReactNode } from 'react'
-import type { UpdateService, UpdateState } from '@reflect/app'
+import { useEffect, type ReactElement, type ReactNode } from 'react'
 import { UpdateToasts } from '@/components/update-toasts.ts'
-import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
-
-type UpdateContextValue = Pick<
-  UpdateService,
-  'supported' | 'checkNow' | 'install' | 'restart' | 'retryAction'
->
-
-const UpdateContext = createContext<UpdateContextValue | null>(null)
 
 interface UpdateProviderProps {
   children: ReactNode
@@ -44,39 +35,10 @@ export function UpdateProvider({ children, autoCheck }: UpdateProviderProps): Re
     }
   }, [update, supported, resolvedAutoCheck])
 
-  const value = useMemo<UpdateContextValue>(
-    () => ({
-      supported: update.supported,
-      checkNow: () => update.checkNow(),
-      install: () => update.install(),
-      restart: () => update.restart(),
-      retryAction: () => update.retryAction(),
-    }),
-    [update],
-  )
-
   return (
-    <UpdateContext value={value}>
+    <>
       {supported ? <UpdateToasts /> : null}
       {children}
-    </UpdateContext>
+    </>
   )
-}
-
-/**
- * Update actions; must be used under an {@link UpdateProvider}.
- */
-export function useUpdate(): UpdateContextValue {
-  const value = use(UpdateContext)
-  if (value === null) {
-    throw new Error('useUpdate must be used within an UpdateProvider')
-  }
-  return value
-}
-
-/**
- * The update lifecycle state.
- */
-export function useUpdateState(): UpdateState {
-  return useStore(useAppServices().update)
 }

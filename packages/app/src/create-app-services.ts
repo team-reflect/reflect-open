@@ -353,6 +353,8 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
       logger: core.logger,
       platform: core.platform,
       window: host.window,
+      settings: core.settings,
+      lifecycle: host.lifecycle,
     }),
     operations: host.operations,
     keyboard: createKeyboardService(),

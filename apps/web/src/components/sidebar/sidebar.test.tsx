@@ -31,7 +31,6 @@ import {
 } from '@reflect/core/testing'
 import { AudioMemoProvider } from '@/providers/audio-memo-provider.tsx'
 import { SidebarProvider } from '@/providers/sidebar-provider.tsx'
-import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { Sidebar } from './sidebar.tsx'
@@ -140,11 +139,9 @@ async function renderSidebar(initialRoute?: Route) {
     route: initialRoute,
     wrapper: (children: ReactNode) => (
       <div style={{ width: 260, height: 560 }}>
-        <UpdateProvider autoCheck={false}>
-          <SidebarProvider>
-            <AudioMemoProvider graph={GRAPH}>{children}</AudioMemoProvider>
-          </SidebarProvider>
-        </UpdateProvider>
+        <SidebarProvider>
+          <AudioMemoProvider graph={GRAPH}>{children}</AudioMemoProvider>
+        </SidebarProvider>
       </div>
     ),
   })

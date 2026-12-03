@@ -21,7 +21,6 @@ import {
 } from '@reflect/core'
 import { NoteTemplatesProvider } from '@/providers/note-templates-provider.tsx'
 import { ShortcutsProvider } from '@/providers/shortcuts-provider.tsx'
-import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { V1ImportProvider } from '@/providers/v1-import-provider.tsx'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
@@ -80,13 +79,11 @@ async function renderScreen(): Promise<void> {
       // (templates provider). The Import section hands the picked zip to the
       // workspace's V1 import.
       wrapper: (children) => (
-        <UpdateProvider autoCheck={false}>
-          <ShortcutsProvider>
-            <NoteTemplatesProvider>
-              <V1ImportProvider>{children}</V1ImportProvider>
-            </NoteTemplatesProvider>
-          </ShortcutsProvider>
-        </UpdateProvider>
+        <ShortcutsProvider>
+          <NoteTemplatesProvider>
+            <V1ImportProvider>{children}</V1ImportProvider>
+          </NoteTemplatesProvider>
+        </ShortcutsProvider>
       ),
     },
   )

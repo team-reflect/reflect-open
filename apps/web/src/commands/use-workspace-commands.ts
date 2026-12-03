@@ -1,6 +1,8 @@
 import type { AppCommandId } from '@reflect/app'
 import { usePalette } from '@/components/command-palette/palette-provider.tsx'
 import { useAudioMemo } from '@/providers/audio-memo-provider.tsx'
+import { checkForUpdates } from '@/components/update-toasts.ts'
+import { useToastController } from '@/lib/use-toasts.ts'
 import { useNoteFindActions } from '@/providers/note-find-provider.tsx'
 import { useNoteTemplates } from '@/providers/note-templates-provider.tsx'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
@@ -34,6 +36,7 @@ export function useWorkspaceCommands(): void {
     platform,
   } = useCoreServices()
   const app = useAppServices()
+  const toastController = useToastController()
   const { route } = useRouterState()
   const { clearScrollState } = useScreenScroll()
   const { navigate, selectSection, back, forward } = useRouterActions()
@@ -111,6 +114,10 @@ export function useWorkspaceCommands(): void {
   useCommandHandler('sidebar.toggle', toggleSidebar)
   useCommandHandler('settings.open', () => navigate({ kind: 'settings', page: 'main' }))
   useCommandHandler('whatsNew.show', () => app.whatsNew.setOverride(true))
+  useCommandHandler(
+    'update.check',
+    app.update.supported ? () => checkForUpdates(app.update, toastController) : undefined,
+  )
   useCommandHandler('shortcuts.show', () => (shortcutsOpen ? closeShortcuts() : openShortcuts()))
   // Downloading the local model is the user's call, never automatic:
   // EmbeddingsSync loads it when the flag flips on. A `failed` runtime
