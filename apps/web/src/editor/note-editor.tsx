@@ -32,12 +32,12 @@ import {
   type EditorHandle,
   type PendingReplacementResolveHandler,
   type SelectionHint,
+  type SelectionJSON,
   type SelectionMenuSearchHandler,
   type SlashMenuSearchHandler,
   type TagSearchHandler,
   type WikilinkSearchHandler,
 } from '@meowdown/react'
-import type { SelectionPosition } from '@reflect/app'
 import { errorMessage, type TimeFormat } from '@reflect/core'
 import {
   use,
@@ -97,7 +97,7 @@ export interface NoteEditorHandle {
    */
   setSelection(position: 'start' | 'end'): void
   /** The current selection, or `undefined` once the editor is gone. */
-  getSelection(): SelectionPosition | undefined
+  getSelection(): SelectionJSON | undefined
   /** The current selection's text (blocks separated by blank lines). */
   getSelectedText(): string
   /** Open the selection AI menu (no-op on an empty selection). */

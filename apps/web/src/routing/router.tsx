@@ -11,6 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
+import type { SelectionJSON } from '@meowdown/react'
 import type {
   NavigateOptions,
   NavigationEntry,
@@ -18,7 +19,6 @@ import type {
   NavigationState,
   Route,
   ScrollPosition,
-  SelectionPosition,
   Section,
 } from '@reflect/app'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
@@ -63,8 +63,8 @@ interface ScreenScroll {
  * shows.
  */
 export interface ScreenSelection {
-  saveSelection: (selection: SelectionPosition) => void
-  savedSelection: () => SelectionPosition | null
+  saveSelection: (selection: SelectionJSON) => void
+  savedSelection: () => SelectionJSON | null
 }
 
 /**

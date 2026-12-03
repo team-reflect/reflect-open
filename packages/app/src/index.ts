@@ -171,7 +171,6 @@ export {
   type NavigationState,
   type ItemScrollPosition,
   type ScrollPosition,
-  type SelectionPosition,
 } from './navigation/navigation-service.ts'
 export {
   advanceScreenStack,
