@@ -541,12 +541,6 @@ html:root {
   width: auto;
   border-radius: var(--radius-sm, 0.25rem);
 }
-/* A body taller than the card fades out at the clipped edge instead of
-   slicing a line of text in half. Applied only while actually overflowing,
-   so a short note keeps its last line at full strength. */
-.reflect-hover-preview-overflowing {
-  mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
-}
 
 /* Loading placeholders hold their space silently and fade in only for a slow
    wait, so fast loads show no flicker. Opacity only, so a placeholder keeps
