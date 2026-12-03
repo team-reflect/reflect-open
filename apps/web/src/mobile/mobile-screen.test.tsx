@@ -27,6 +27,7 @@ import {
 } from '@reflect/core'
 import { type Route, createWeekWindow, weekOf, formatMonthLabel } from '@reflect/app'
 import { fireEvent } from '@/test-utils/fire-event.ts'
+import type { NoteEditorHandle, NoteSelectionPosition } from '@/editor/note-editor.tsx'
 import { dispatchTouch, scrollElement, touch } from '@/test-utils/scroll.ts'
 import { emulateReducedMotion } from '@/test-utils/reduced-motion.ts'
 import '@/test-utils/locator.ts'
@@ -50,7 +51,7 @@ const waitFor = vi.waitFor
 
 const editorProbe = vi.hoisted(() => ({
   focusCalls: 0,
-  selectionCalls: [] as Array<import('@/editor/note-editor.tsx').NoteSelectionPosition>,
+  selectionCalls: [] as NoteSelectionPosition[],
 }))
 vi.mock('@/editor/note-editor.tsx', async () => {
   const { useLayoutEffect, useRef, useState } = await import('react')
@@ -62,9 +63,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
     }: {
       initialContent: string
       onWikiLinkClick?: (options: { target: string; openInNewWindow: boolean }) => void
-      handleRef?: (
-        handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
-      ) => void | (() => void)
+      handleRef?: (handle: NoteEditorHandle | null) => void | (() => void)
     }) => {
       const markdownRef = useRef(initialContent)
       const [shown, setShown] = useState(initialContent)
@@ -79,7 +78,7 @@ vi.mock('@/editor/note-editor.tsx', async () => {
           focus: () => {
             editorProbe.focusCalls += 1
           },
-          setSelection: (position: import('@/editor/note-editor.tsx').NoteSelectionPosition) => {
+          setSelection: (position: NoteSelectionPosition) => {
             editorProbe.selectionCalls.push(position)
           },
           getSelectedText: () => '',

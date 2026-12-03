@@ -10,6 +10,7 @@ import { useRouterState, useRouterActions } from '@/routing/router.tsx'
 import { fireEvent } from '@/test-utils/fire-event.ts'
 import '@/test-utils/locator.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import type { NoteEditorHandle, NoteSelectionPosition } from '@/editor/note-editor.tsx'
 import { DailyStream } from './daily-stream.tsx'
 import { noop, returnFalse } from '@ocavue/utils'
 
@@ -43,11 +44,8 @@ vi.mock('@/components/note-pane.tsx', () => ({
   }: {
     dailyDate?: string
     autoFocus?: boolean
-    autoFocusSelection?: import('@/editor/note-editor.tsx').NoteSelectionPosition
-    registerHandle?: (
-      date: string,
-      handle: import('@/editor/note-editor.tsx').NoteEditorHandle | null,
-    ) => void
+    autoFocusSelection?: NoteSelectionPosition
+    registerHandle?: (date: string, handle: NoteEditorHandle | null) => void
   }) => {
     // Register a recording handle like the real pane's mounted editor would,
     // so the stream's imperative focus paths (heading click, cross-day arrow
@@ -63,7 +61,7 @@ vi.mock('@/components/note-pane.tsx', () => ({
         focus: () => {
           focusLog.calls.push(`focus:${dailyDate}`)
         },
-        setSelection: (position: import('@/editor/note-editor.tsx').NoteSelectionPosition) => {
+        setSelection: (position: NoteSelectionPosition) => {
           focusLog.calls.push(`setSelection:${dailyDate}:${position}`)
         },
         getSelectedText: () => '',

@@ -20,6 +20,7 @@ import type {
   MarkMode,
   SearchStatus,
   StartPendingReplacementOptions,
+  TypedEditor,
   WikiEmbedResolver,
   WikilinkHoverHit,
   XPostMediaClickHandler,
@@ -71,7 +72,7 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
 /** Named caret targets accepted by {@link NoteEditorHandle.setSelection}. */
 export type NoteSelectionPosition = 'start' | 'end' | 'titleEnd'
 
-function titleEndPosition(editor: ReturnType<EditorHandle['getEditor']>): number | null {
+function titleEndPosition(editor: TypedEditor | undefined): number | null {
   if (!editor?.mounted) {
     return null
   }
