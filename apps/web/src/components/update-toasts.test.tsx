@@ -8,7 +8,7 @@ import {
   withToastController,
   type TestToastController,
 } from '@/test-utils/toast.tsx'
-import { UpdateToasts } from './update-toasts.ts'
+import { checkForUpdates, UpdateToasts } from './update-toasts.ts'
 
 let toastController: TestToastController
 
@@ -131,5 +131,32 @@ describe('UpdateToasts', () => {
 
     await act(() => update.setState({ phase: 'available', version: '1.2.3', dismissed: false }))
     expect(toastController.add).not.toHaveBeenCalled()
+  })
+})
+
+describe('checkForUpdates', () => {
+  it('reports a background download in progress', async () => {
+    const update = createTestUpdateService({
+      state: { phase: 'downloading', version: '1.2.3', percent: 40, silent: true },
+    })
+    await checkForUpdates(update, toastController)
+    expect(update.calls).toEqual(['checkNow'])
+    expect(toastController.open()).toMatchObject([{ title: 'Downloading version 1.2.3' }])
+  })
+
+  it('replaces a failed check with a successful one', async () => {
+    const update = createTestUpdateService({
+      state: { phase: 'error', message: 'offline', during: 'check' },
+    })
+    await checkForUpdates(update, toastController)
+    update.setState({ phase: 'upToDate' })
+    await checkForUpdates(update, toastController)
+    expect(toastController.open()).toEqual([
+      expect.objectContaining({
+        title: 'You’re up to date.',
+        type: undefined,
+        description: undefined,
+      }),
+    ])
   })
 })

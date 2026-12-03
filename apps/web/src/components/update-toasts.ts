@@ -85,8 +85,8 @@ function describeUpdateToast(
 }
 
 /**
- * Runs the user's own check and reports an outcome that has no prompt of its
- * own: "up to date" or a failed check.
+ * Runs the user's own check and reports an outcome that no other toast shows:
+ * "up to date", a background download in progress, or a failed check.
  */
 export async function checkForUpdates(
   update: UpdateService,
@@ -94,8 +94,21 @@ export async function checkForUpdates(
 ): Promise<void> {
   await update.checkNow()
   const state = update.get()
+  // One id for every outcome, so each sets the fields the others use.
   if (state.phase === 'upToDate') {
-    toastController.add({ id: UPDATE_CHECK_TOAST_ID, title: 'You’re up to date.' })
+    toastController.add({
+      id: UPDATE_CHECK_TOAST_ID,
+      type: undefined,
+      title: 'You’re up to date.',
+      description: undefined,
+    })
+  } else if (state.phase === 'downloading' && state.silent) {
+    toastController.add({
+      id: UPDATE_CHECK_TOAST_ID,
+      type: undefined,
+      title: `Downloading version ${state.version}`,
+      description: undefined,
+    })
   } else if (state.phase === 'error' && state.during === 'check') {
     toastController.add({
       id: UPDATE_CHECK_TOAST_ID,
