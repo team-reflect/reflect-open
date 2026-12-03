@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.1...v0.22.0-beta.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep Safari IME compositions alive ([#2460](https://github.com/team-reflect/reflect-open/issues/2460)) ([0399fd8](https://github.com/team-reflect/reflect-open/commit/0399fd8fd60a1800ed16d157be16868c01922cbd))
+
 ## [0.22.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.21.0...v0.22.0-beta.1) (2026-12-03)
 
 
