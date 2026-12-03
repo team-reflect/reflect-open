@@ -132,7 +132,7 @@ export function createDesktopHost(
         dialog: createTauriDialogService(),
         opener: createTauriOpenerTransport(),
         exceptionTelemetry,
-        updater: createTauriUpdaterAdapter(),
+        updater: createTauriUpdaterAdapter(facts),
         appMenuHost: createTauriAppMenuHost(),
         contextMenu: createTauriContextMenuService(),
       }

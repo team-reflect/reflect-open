@@ -39,6 +39,7 @@ export type AppCommandId =
   | 'sidebar.toggle'
   | 'settings.open'
   | 'whatsNew.show'
+  | 'update.check'
   | 'shortcuts.show'
   | 'semantic.enable'
   | 'index.rebuild'
@@ -257,6 +258,10 @@ export const APP_COMMANDS = {
   'whatsNew.show': {
     title: 'What’s New',
     keywords: ['changelog', 'release notes', 'update', 'version'],
+  },
+  'update.check': {
+    title: 'Check for Updates…',
+    keywords: ['update', 'upgrade', 'version', 'release'],
   },
   'shortcuts.show': {
     title: 'Keyboard Shortcuts',

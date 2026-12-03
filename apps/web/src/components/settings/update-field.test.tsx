@@ -1,21 +1,50 @@
 import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
 import type { UpdateState } from '@reflect/app'
 import { createTestUpdateService, type TestUpdateService } from '@reflect/app/testing'
-import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { AutoInstallUpdatesField } from './auto-install-updates-field.tsx'
 import { UpdateField } from './update-field.tsx'
+import { noop } from '@ocavue/utils'
 
-async function renderField(state: UpdateState): Promise<TestUpdateService> {
-  const update = createTestUpdateService(state)
-  await renderInApp(<UpdateField />, {
-    appServices: { update },
-    wrapper: (children) => <UpdateProvider autoCheck={false}>{children}</UpdateProvider>,
-  })
+async function renderWithUpdate(
+  ui: ReactNode,
+  options: { state?: UpdateState; silent?: boolean },
+): Promise<TestUpdateService> {
+  const update = createTestUpdateService(options)
+  await renderInApp(ui, { appServices: { update } })
   return update
 }
 
+function renderField(state: UpdateState): Promise<TestUpdateService> {
+  return renderWithUpdate(<UpdateField version="0.22.0" onVersionClick={noop} />, { state })
+}
+
 describe('UpdateField', () => {
+  it('shows the version and installs a found update', async () => {
+    const update = await renderField({ phase: 'available', version: '0.23.0', dismissed: false })
+    await expect.element(page.getByText('Version 0.22.0')).toBeVisible()
+    await expect.element(page.getByRole('status')).toHaveTextContent('Version 0.23.0 is available.')
+    await userEvent.click(page.getByRole('button', { name: 'Update' }))
+    expect(update.calls).toEqual(['install'])
+  })
+
+  it('shows the download progress', async () => {
+    await renderField({ phase: 'downloading', version: '0.23.0', percent: 42, silent: true })
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Downloading version 0.23.0… 42%')
+    await expect.element(page.getByRole('button', { name: 'Downloading…' })).toBeDisabled()
+  })
+
+  it('restarts into an installed update', async () => {
+    const update = await renderField({ phase: 'ready', version: '0.23.0', dismissed: true })
+    await expect.element(page.getByRole('status')).toHaveTextContent('Version 0.23.0 is installed.')
+    await userEvent.click(page.getByRole('button', { name: 'Restart to update' }))
+    expect(update.calls).toEqual(['restart'])
+  })
+
   it('retries the install after an install failure: the found update is still there', async () => {
     const update = await renderField({
       phase: 'error',
@@ -23,8 +52,8 @@ describe('UpdateField', () => {
       during: 'install',
     })
     expect(page.getByRole('alert').element().textContent).toMatch(/signature verification failed/)
-    await userEvent.click(page.getByRole('button', { name: 'Retry install' }))
-    expect(update.calls).toEqual(['retryAction', 'install'])
+    await userEvent.click(page.getByRole('button', { name: 'Retry' }))
+    expect(update.calls).toEqual(['install'])
   })
 
   it('re-checks after a check failure', async () => {
@@ -34,6 +63,15 @@ describe('UpdateField', () => {
       during: 'check',
     })
     await userEvent.click(page.getByRole('button', { name: 'Check for updates' }))
-    expect(update.calls).toEqual(['retryAction', 'checkNow'])
+    expect(update.calls).toEqual(['checkNow'])
+  })
+})
+
+describe('AutoInstallUpdatesField', () => {
+  it('shows the switch where updates install silently', async () => {
+    await renderWithUpdate(<AutoInstallUpdatesField />, { silent: true })
+    await expect
+      .element(page.getByRole('switch', { name: 'Install updates automatically' }))
+      .toBeChecked()
   })
 })

@@ -1,12 +1,10 @@
-import type { MaybePromise } from '@reflect/utils'
 import { WritableStore, type Unlisten } from '@reflect/core'
-import {
-  retryUpdate,
-  type AvailableUpdate,
-  type UpdateDownloadEvent,
-  type UpdaterAdapter,
-  type UpdateService,
-  type UpdateState,
+import type {
+  AvailableUpdate,
+  UpdateDownloadEvent,
+  UpdaterAdapter,
+  UpdateService,
+  UpdateState,
 } from '../app/update-service.ts'
 
 export interface TestUpdaterOptions {
@@ -19,16 +17,24 @@ export interface TestUpdaterOptions {
    */
   failCheck?: string
   /**
-   * When set, `downloadAndInstall` rejects with this message.
+   * When set, `download` rejects with this message.
    */
   failInstall?: string
   /**
-   * When true, `downloadAndInstall` stays pending until {@link TestUpdaterAdapter.finishInstall}.
+   * When true, `download` stays pending until {@link TestUpdaterAdapter.finishInstall}.
    */
   holdInstall?: boolean
+  /**
+   * What `canInstallSilently()` answers. Defaults to false.
+   */
+  silent?: boolean
+  /**
+   * Stands in for a host whose installer exits the app.
+   */
+  installQuitsApp?: boolean
 }
 
-export type TestUpdaterCall = 'check' | 'downloadAndInstall' | 'close' | 'relaunch'
+export type TestUpdaterCall = 'check' | 'download' | 'install' | 'close' | 'relaunch'
 
 /**
  * An {@link UpdaterAdapter} whose answers and download progress a test controls.
@@ -58,32 +64,6 @@ export interface TestUpdaterAdapter extends UpdaterAdapter {
 
 const CONTENT_LENGTH = 100
 
-class TestAvailableUpdate implements AvailableUpdate {
-  readonly #download: (onEvent: (event: UpdateDownloadEvent) => void) => Promise<void>
-  readonly #onClose: () => void
-
-  readonly version: string
-
-  constructor(
-    version: string,
-    download: (onEvent: (event: UpdateDownloadEvent) => void) => Promise<void>,
-    onClose: () => void,
-  ) {
-    this.version = version
-    this.#download = download
-    this.#onClose = onClose
-  }
-
-  downloadAndInstall(onEvent: (event: UpdateDownloadEvent) => void): Promise<void> {
-    return this.#download(onEvent)
-  }
-
-  close(): Promise<void> {
-    this.#onClose()
-    return Promise.resolve()
-  }
-}
-
 class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   #options: TestUpdaterOptions
   #checkGate: Promise<void> | null = null
@@ -94,9 +74,12 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   } | null = null
 
   readonly calls: TestUpdaterCall[] = []
-
   constructor(initial: TestUpdaterOptions | undefined) {
     this.#options = { ...initial }
+  }
+
+  get installQuitsApp(): boolean {
+    return this.#options.installQuitsApp ?? false
   }
 
   async check(): Promise<AvailableUpdate | null> {
@@ -114,6 +97,10 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
 
   relaunch(): void {
     this.calls.push('relaunch')
+  }
+
+  canInstallSilently(): Promise<boolean> {
+    return Promise.resolve(this.#options.silent ?? false)
   }
 
   configure(options: TestUpdaterOptions): void {
@@ -156,10 +143,10 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
   }
 
   #offer(version: string): AvailableUpdate {
-    return new TestAvailableUpdate(
+    return {
       version,
-      (onEvent) => {
-        this.calls.push('downloadAndInstall')
+      download: (onEvent) => {
+        this.calls.push('download')
         onEvent({ event: 'Started', data: { contentLength: CONTENT_LENGTH } })
         if (!this.#options.holdInstall) {
           return this.#settleDownload(onEvent)
@@ -172,10 +159,15 @@ class TestUpdaterAdapterImpl implements TestUpdaterAdapter {
         }
         return promise
       },
-      () => {
-        this.calls.push('close')
+      install: () => {
+        this.calls.push('install')
+        return Promise.resolve()
       },
-    )
+      close: () => {
+        this.calls.push('close')
+        return Promise.resolve()
+      },
+    }
   }
 }
 
@@ -186,13 +178,7 @@ export function createTestUpdaterAdapter(initial?: TestUpdaterOptions): TestUpda
   return new TestUpdaterAdapterImpl(initial)
 }
 
-export type TestUpdateCall =
-  | 'start'
-  | 'checkNow'
-  | 'install'
-  | 'restart'
-  | 'retryAction'
-  | 'dispose'
+export type TestUpdateCall = 'start' | 'checkNow' | 'install' | 'restart' | 'dismiss' | 'dispose'
 
 /**
  * An {@link UpdateService} whose state a test sets directly.
@@ -211,16 +197,23 @@ export interface TestUpdateService extends UpdateService {
 class TestUpdateServiceImpl implements TestUpdateService {
   readonly #state: WritableStore<UpdateState>
 
+  readonly #silent: boolean
+
   readonly supported = true
   readonly calls: TestUpdateCall[] = []
 
-  constructor(state: UpdateState) {
+  constructor(state: UpdateState, silent: boolean) {
     this.#state = new WritableStore(state)
+    this.#silent = silent
   }
 
   readonly get = (): UpdateState => this.#state.get()
 
   readonly subscribe = (listener: VoidFunction): Unlisten => this.#state.subscribe(listener)
+
+  canInstallSilently(): boolean {
+    return this.#silent
+  }
 
   start(): void {
     this.calls.push('start')
@@ -238,9 +231,8 @@ class TestUpdateServiceImpl implements TestUpdateService {
     this.calls.push('restart')
   }
 
-  retryAction(): MaybePromise<void> {
-    this.calls.push('retryAction')
-    return retryUpdate(this)
+  dismiss(): void {
+    this.calls.push('dismiss')
   }
 
   dispose(): void {
@@ -253,8 +245,11 @@ class TestUpdateServiceImpl implements TestUpdateService {
 }
 
 /**
- * A supported update service that starts in `state` (idle by default); actions only record.
+ * A supported update service whose actions only record. Starts idle and not silent.
  */
-export function createTestUpdateService(state?: UpdateState): TestUpdateService {
-  return new TestUpdateServiceImpl(state ?? { phase: 'idle' })
+export function createTestUpdateService({
+  state = { phase: 'idle' },
+  silent = false,
+}: { state?: UpdateState; silent?: boolean } = {}): TestUpdateService {
+  return new TestUpdateServiceImpl(state, silent)
 }

@@ -4,29 +4,41 @@ import {
   type ClockService,
   type LoggerService,
   type PlatformFacts,
+  type SettingsService,
   WritableStore,
   type Store,
   type TimerHandle,
   type Unlisten,
 } from '@reflect/core'
+import type { AppLifecycleService } from './lifecycle-service.ts'
 import type { WindowService } from './window-service.ts'
 import { noop } from '@ocavue/utils'
 
 /**
- * The auto-update lifecycle, as plain-language phases the UI renders
- * directly: nothing, then "Update available", then "Downloading…", then
- * "Restart to update". Every transition is user-deferrable: the app never
- * blocks on an update, and a failed check leaves the app exactly as it was.
+ * The auto-update lifecycle. Where the host installs silently and the user
+ * allows it, a found update downloads and installs in the background and
+ * lands on `ready`; otherwise it waits on `available` for the user.
  */
 export type UpdateState =
   | { phase: 'idle' }
   | { phase: 'checking' }
   | { phase: 'upToDate' }
-  | { phase: 'available'; version: string }
-  | { phase: 'downloading'; version: string; percent: number | null }
-  | { phase: 'ready'; version: string }
-  /** `during` tells surfaces what failed: a check retries by re-checking, a
-      failed install still has its found update and retries by installing. */
+  /**
+   * `dismissed`: the user closed the prompt for this version in this run.
+   */
+  | { phase: 'available'; version: string; dismissed: boolean }
+  /**
+   * `silent`: the background install started it, not the user.
+   */
+  | { phase: 'downloading'; version: string; percent: number | null; silent: boolean }
+  /**
+   * Installed on disk: a restart, or the next launch, runs it.
+   */
+  | { phase: 'ready'; version: string; dismissed: boolean }
+  /**
+   * `during` tells surfaces what failed: a check retries by re-checking, a
+   * failed install still has its found update and retries by installing.
+   */
   | { phase: 'error'; message: string; during: 'check' | 'install' }
 
 /**
@@ -43,9 +55,14 @@ export type UpdateDownloadEvent =
 export interface AvailableUpdate {
   readonly version: string
   /**
-   * Download, verify, and install the update, reporting progress through `onEvent`.
+   * Download and verify the update, reporting progress through `onEvent`.
    */
-  downloadAndInstall(onEvent: (event: UpdateDownloadEvent) => void): Promise<void>
+  download(onEvent: (event: UpdateDownloadEvent) => void): Promise<void>
+  /**
+   * Install the downloaded update. Exits the app where
+   * {@link UpdaterAdapter.installQuitsApp} is true.
+   */
+  install(): Promise<void>
   /**
    * Release the native resource that holds this update.
    */
@@ -61,6 +78,14 @@ export interface UpdaterAdapter {
    */
   check(): Promise<AvailableUpdate | null>
   relaunch(): MaybePromise<void>
+  /**
+   * Whether an install replaces the app on disk with no prompt and keeps it running.
+   */
+  canInstallSilently(): Promise<boolean>
+  /**
+   * Whether an install hands over to an installer and exits the app.
+   */
+  readonly installQuitsApp: boolean
 }
 
 export interface UpdateService extends Store<UpdateState> {
@@ -70,11 +95,16 @@ export interface UpdateService extends Store<UpdateState> {
    */
   readonly supported: boolean
   /**
+   * Whether found updates can install in the background; the adapter is asked once.
+   */
+  canInstallSilently(): MaybePromise<boolean>
+  /**
    * Begin auto-checking in the main window: once now, then every six hours.
    */
   start(): void
   /**
-   * User-initiated check: surfaces "up to date" and failures, unlike auto.
+   * User-initiated check: surfaces "up to date" and failures, unlike auto,
+   * and prompts again for a version the user put off.
    */
   checkNow(): MaybePromise<void>
   /**
@@ -82,13 +112,13 @@ export interface UpdateService extends Store<UpdateState> {
    */
   install(): MaybePromise<void>
   /**
-   * Relaunch into the installed update.
+   * Flush every window, then relaunch into the installed update.
    */
   restart(): MaybePromise<void>
   /**
-   * Retry what failed: an install after a failed install, otherwise a check.
+   * Stop prompting for the current version in this run.
    */
-  retryAction(): MaybePromise<void>
+  dismiss(): void
   /**
    * Stop auto-checking.
    */
@@ -105,6 +135,8 @@ export interface UpdateServiceDeps {
   readonly logger: LoggerService
   readonly platform: PlatformFacts
   readonly window: WindowService
+  readonly settings: SettingsService
+  readonly lifecycle: Pick<AppLifecycleService, 'flushWindows'>
 }
 
 /**
@@ -117,29 +149,22 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Runs the retry that matches the failure in `service`'s state.
- */
-export function retryUpdate(service: UpdateService): MaybePromise<void> {
-  const state = service.get()
-  return state.phase === 'error' && state.during === 'install'
-    ? service.install()
-    : service.checkNow()
-}
-
-/**
  * Drives the native updater as a subscribable state machine. The Tauri
  * updater verifies every downloaded payload against the minisign pubkey in
  * `tauri.conf.json` before installing: a tampered or unsigned artifact
- * surfaces here as a plain `error` state, never as an install.
+ * surfaces here as a failed install, never as an installed update.
  *
- * Auto-checks fail silently by design: offline is a normal condition, and the
- * release endpoint being unreachable must never cost the user attention.
+ * Background work fails silently by design: offline is a normal condition,
+ * and the next check retries.
  */
 class UpdateServiceImpl implements UpdateService {
   readonly #deps: UpdateServiceDeps & { readonly updater: UpdaterAdapter }
   readonly #state = new WritableStore<UpdateState>({ phase: 'idle' })
   #pendingUpdate: AvailableUpdate | null = null
+  #dismissedVersion: string | null = null
+  #canInstallSilently: Promise<boolean> | null = null
   #timer: TimerHandle | null = null
+  #removeSettingsListener: Unlisten | null = null
 
   readonly #mainWindow: boolean
 
@@ -155,6 +180,10 @@ class UpdateServiceImpl implements UpdateService {
 
   readonly subscribe = this.#state.subscribe
 
+  canInstallSilently(): Promise<boolean> {
+    return (this.#canInstallSilently ??= this.#deps.updater.canInstallSilently())
+  }
+
   start(): void {
     if (!this.supported || !this.#mainWindow || this.#timer !== null) {
       return
@@ -164,52 +193,41 @@ class UpdateServiceImpl implements UpdateService {
       () => void this.#runCheck(true),
       AUTO_CHECK_INTERVAL_MS,
     )
+    const { settings } = this.#deps
+    let autoInstall = settings.get().autoInstallUpdates
+    this.#removeSettingsListener = settings.subscribe(() => {
+      const next = settings.get().autoInstallUpdates
+      if (next && !autoInstall && this.#state.get().phase === 'available') {
+        void this.canInstallSilently().then((silent) => (silent ? this.#install(true) : undefined))
+      }
+      autoInstall = next
+    })
   }
 
   checkNow(): Promise<void> {
+    this.#dismissedVersion = null
+    const state = this.#state.get()
+    if (state.phase === 'ready') {
+      this.#state.set({ ...state, dismissed: false })
+    }
     return this.#runCheck(false)
   }
 
-  async install(): Promise<void> {
-    const update: AvailableUpdate | null = this.#pendingUpdate
-    const phase = this.#state.get().phase
-    if (!update || phase === 'downloading' || phase === 'ready') {
-      return
-    }
-    let contentLength: number | null = null
-    let received = 0
-    this.#state.set({ phase: 'downloading', version: update.version, percent: null })
-    try {
-      await update.downloadAndInstall((event) => {
-        switch (event.event) {
-          case 'Started':
-            contentLength = event.data.contentLength ?? null
-            received = 0
-            break
-          case 'Progress':
-            received += event.data.chunkLength
-            if (contentLength !== null && contentLength > 0) {
-              const percent = Math.min(100, Math.round((received / contentLength) * 100))
-              this.#state.set({ phase: 'downloading', version: update.version, percent })
-            }
-            break
-          case 'Finished':
-            this.#state.set({ phase: 'downloading', version: update.version, percent: 100 })
-            break
-        }
-      })
-      this.#state.set({ phase: 'ready', version: update.version })
-    } catch (error) {
-      this.#state.set({ phase: 'error', message: errorMessage(error), during: 'install' })
-    }
+  install(): Promise<void> {
+    return this.#install(false)
   }
 
-  restart(): MaybePromise<void> {
-    return this.#deps.updater.relaunch()
+  async restart(): Promise<void> {
+    await this.#deps.lifecycle.flushWindows()
+    await this.#deps.updater.relaunch()
   }
 
-  retryAction(): MaybePromise<void> {
-    return retryUpdate(this)
+  dismiss(): void {
+    const state = this.#state.get()
+    if (state.phase === 'available' || state.phase === 'ready') {
+      this.#dismissedVersion = state.version
+      this.#state.set({ ...state, dismissed: true })
+    }
   }
 
   dispose(): void {
@@ -217,6 +235,8 @@ class UpdateServiceImpl implements UpdateService {
       this.#deps.clock.clearInterval(this.#timer)
       this.#timer = null
     }
+    this.#removeSettingsListener?.()
+    this.#removeSettingsListener = null
   }
 
   async #close(update: AvailableUpdate | null): Promise<void> {
@@ -227,16 +247,76 @@ class UpdateServiceImpl implements UpdateService {
     }
   }
 
+  #isDismissed(version: string): boolean {
+    return version === this.#dismissedVersion
+  }
+
+  async #shouldInstallInBackground(): Promise<boolean> {
+    const { settings } = this.#deps
+    // The first check runs at launch, before the stored settings may have loaded.
+    await settings.whenLoaded()
+    return settings.get().autoInstallUpdates && (await this.canInstallSilently())
+  }
+
+  async #install(silent: boolean): Promise<void> {
+    const update = this.#pendingUpdate
+    const before = this.#state.get()
+    if (!update || before.phase === 'downloading' || before.phase === 'ready') {
+      return
+    }
+    const { lifecycle, updater, logger } = this.#deps
+    let contentLength: number | null = null
+    let received = 0
+    const setPercent = (percent: number | null): void => {
+      this.#state.set({ phase: 'downloading', version: update.version, percent, silent })
+    }
+    setPercent(null)
+    try {
+      await update.download((event) => {
+        switch (event.event) {
+          case 'Started':
+            contentLength = event.data.contentLength ?? null
+            break
+          case 'Progress':
+            received += event.data.chunkLength
+            if (contentLength) {
+              setPercent(Math.min(100, Math.round((received / contentLength) * 100)))
+            }
+            break
+          case 'Finished':
+            setPercent(100)
+            break
+        }
+      })
+      if (updater.installQuitsApp) {
+        await lifecycle.flushWindows()
+      }
+      await update.install()
+      this.#state.set({
+        phase: 'ready',
+        version: update.version,
+        dismissed: this.#isDismissed(update.version),
+      })
+    } catch (error) {
+      if (silent) {
+        logger.warn('background update install failed (ignored)', error)
+        this.#state.set(before)
+      } else {
+        this.#state.set({ phase: 'error', message: errorMessage(error), during: 'install' })
+      }
+    }
+  }
+
   async #runCheck(silent: boolean): Promise<void> {
     const phase = this.#state.get().phase
     if (phase === 'checking' || phase === 'downloading' || phase === 'ready') {
       return
     }
     // A silent check never touches visible state except to add a found
-    // update: no "Checking…" blink over the sidebar row, and no retracting
-    // anything on an empty answer (transient: release mid-edit, manifest
-    // propagation) or a failure (offline is normal). Only the user's own
-    // check shows its lifecycle, and only its answer is authoritative.
+    // update: no "Checking…" blink, and no retracting anything on an empty
+    // answer (transient: release mid-edit, manifest propagation) or a
+    // failure (offline is normal). Only the user's own check shows its
+    // lifecycle, and only its answer is authoritative.
     if (!silent) {
       this.#state.set({ phase: 'checking' })
     }
@@ -244,7 +324,8 @@ class UpdateServiceImpl implements UpdateService {
     // (e.g. an install of a previously found update) transitioned while we awaited".
     const baseline = this.#state.get()
     try {
-      const update: AvailableUpdate | null = await this.#deps.updater.check()
+      const update = await this.#deps.updater.check()
+      const background = update !== null && (await this.#shouldInstallInBackground())
       if (this.#state.get() !== baseline) {
         void this.#close(update)
         return
@@ -252,7 +333,16 @@ class UpdateServiceImpl implements UpdateService {
       if (update) {
         void this.#close(this.#pendingUpdate)
         this.#pendingUpdate = update
-        this.#state.set({ phase: 'available', version: update.version })
+        if (background) {
+          // The user's own check shows the install it starts, failures included.
+          await this.#install(silent)
+        } else {
+          this.#state.set({
+            phase: 'available',
+            version: update.version,
+            dismissed: this.#isDismissed(update.version),
+          })
+        }
       } else if (!silent) {
         void this.#close(this.#pendingUpdate)
         this.#pendingUpdate = null
@@ -284,6 +374,10 @@ class UnsupportedUpdateService implements UpdateService {
 
   readonly subscribe = (): Unlisten => noop
 
+  canInstallSilently(): boolean {
+    return false
+  }
+
   start(): void {}
 
   async checkNow(): Promise<void> {}
@@ -292,7 +386,7 @@ class UnsupportedUpdateService implements UpdateService {
 
   async restart(): Promise<void> {}
 
-  async retryAction(): Promise<void> {}
+  dismiss(): void {}
 
   dispose(): void {}
 }

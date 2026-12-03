@@ -40,6 +40,7 @@ export const APP_MENU_LAYOUT: readonly AppSubmenuLayout[] = [
     entries: [
       predefined({ About: null }, 'About Reflect'),
       command('whatsNew.show'),
+      command('update.check'),
       separator(),
       command('settings.open', 'Settings…'),
       separator(),
