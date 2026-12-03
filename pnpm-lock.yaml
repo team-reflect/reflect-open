@@ -175,8 +175,8 @@ importers:
         specifier: ^0.78.0
         version: 0.78.0(typescript@6.0.3)
       '@meowdown/react':
-        specifier: ^0.85.3
-        version: 0.85.3(@lezer/common@1.5.5)(@lezer/highlight@1.2.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(@types/react@19.3.3)(date-fns@4.4.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.5)(prosemirror-view@1.42.9)(react-dom@19.3.1)(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^0.85.4
+        version: 0.85.4(@lezer/common@1.5.5)(@lezer/highlight@1.2.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(@types/react@19.3.3)(date-fns@4.4.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.5)(prosemirror-view@1.42.9)(react-dom@19.3.1)(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3)
       '@ocavue/utils':
         specifier: ^1.13.0
         version: 1.13.0
@@ -1368,8 +1368,8 @@ packages:
   '@meowdown/markdown@0.78.0':
     resolution: {integrity: sha512-Ca8UTMbUm+349u9Duudm9bOyGfu/kHHuAPu1d/zJsHc6eDVu3VgXVQsDbiJS4B1p1sE87W4z757n06ziSMtmsA==}
 
-  '@meowdown/react@0.85.3':
-    resolution: {integrity: sha512-D6nSQYiE5OkY+56eeiPWZvNT3shtHrG3xMJdPkOr7k6qjza0g0HgVNRtVoO8WN3nlCapeLz/T8Oud3SaSJ2KCw==}
+  '@meowdown/react@0.85.4':
+    resolution: {integrity: sha512-3Kn9hzZdS5gNqv4Mdfmw+zDHvRsTUwaXhJgDHnEhUZGdVNCRu/bzZvR85fOFeSO3c4nkGjKTnOVYLWWlkOlNSg==}
     peerDependencies:
       react: ^19.3.0
       react-dom: ^19.3.0
@@ -7440,7 +7440,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@meowdown/react@0.85.3(@lezer/common@1.5.5)(@lezer/highlight@1.2.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(@types/react@19.3.3)(date-fns@4.4.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.5)(prosemirror-view@1.42.9)(react-dom@19.3.1)(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@meowdown/react@0.85.4(@lezer/common@1.5.5)(@lezer/highlight@1.2.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(@types/react@19.3.3)(date-fns@4.4.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.5)(prosemirror-view@1.42.9)(react-dom@19.3.1)(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)
       '@meowdown/core': 0.85.2(@lezer/common@1.5.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.5)(prosemirror-view@1.42.9)(supports-color@8.1.1)(typescript@6.0.3)

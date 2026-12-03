@@ -12,6 +12,7 @@ import {
 } from '@/editor/editor-handle-registry.ts'
 import { markModeFromSyntax } from '@/editor/mark-mode.ts'
 import { NoteEditor, type NoteEditorHandle } from '@/editor/note-editor.tsx'
+import { selectTitleEnd } from '@/editor/title-end-selection.ts'
 import { useAssetPersistence } from '@/editor/use-asset-persistence.ts'
 import { useEditorAutocomplete } from '@/editor/use-editor-autocomplete.ts'
 import { useTagNavigation } from '@/editor/use-tag-navigation.ts'
@@ -139,9 +140,9 @@ export function SessionEditorView({
         registerHandle?.(dailyDate, handle)
       }
       if (autoFocus) {
-        // By default the caret lands at the document start — for a seeded
-        // new note that is the empty H1, so typing names the note. An `end`
-        // selection moves it (and the scroll) to the note's content end.
+        // By default the caret keeps the editor's initial selection — for a
+        // seeded new note that is the empty H1, so typing names the note. An
+        // `end` selection moves it (and the scroll) to the note's content end.
         handle.focus()
         if (autoFocusSelection === 'end') {
           handle.setSelection('end')
@@ -236,6 +237,8 @@ export function SessionEditorView({
         // Daily notes carry no title semantics (the date is their subject),
         // so an empty leading H1 there is just an empty heading.
         {...(dailyNote ? {} : { titlePlaceholder: 'Untitled' })}
+        // A note that takes focus on open starts with the caret after its title.
+        initialSelection={!dailyNote && autoFocus ? selectTitleEnd : undefined}
         // `reflect-note-surface` opts this primary editor into the reading
         // text size (Settings → Editor); compact MarkdownView previews that
         // also carry `reflect-editor` keep their own context size.

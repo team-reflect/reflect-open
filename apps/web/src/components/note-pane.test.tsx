@@ -256,6 +256,38 @@ describe('NotePane', () => {
     })
   })
 
+  describe('initial caret', () => {
+    it('starts at the end of the title, so Enter starts the body below it', async () => {
+      const path = 'notes/hello.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: '# Hello\n\nWorld\n' },
+        path,
+        autoFocus: true,
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}Body')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe('# Hello\n\n- Body\n\nWorld\n')
+    })
+
+    it('starts at the document start in a daily note with a leading heading', async () => {
+      const path = 'daily/2026-01-05.md'
+      const { core, noteFile } = await renderPane({
+        files: { [path]: '# Plan\n' },
+        path,
+        autoFocus: true,
+      })
+      await expect.element(editor()).toHaveFocus()
+
+      await userEvent.keyboard('My ')
+      await act(() => core.noteSessions.flushAll())
+
+      expect(noteFile.files().get(path)).toBe('# My Plan\n')
+    })
+  })
+
   describe('lazy creation', () => {
     it('opens a missing new note seeded with an empty focused title, writing nothing', async () => {
       const { core, noteFile } = await renderPane({

@@ -16,10 +16,10 @@ interface NotePaneProps {
   /** Focus the editor when it mounts (the navigated-to day/note). */
   autoFocus?: boolean | undefined
   /**
-   * Where the caret lands when {@link autoFocus} applies: the document start
-   * (default — a seeded new note's empty H1, so typing names the note) or the
-   * end of the note's content (append-style capture, e.g. the mobile daily
-   * double-tap).
+   * Where the caret lands when {@link autoFocus} applies: the editor's
+   * initial selection (default — the end of a note's title, or the document
+   * start of a daily note) or the end of the note's content (append-style
+   * capture, e.g. the mobile daily double-tap).
    */
   autoFocusSelection?: 'start' | 'end' | undefined
   /** Called once the autofocus actually happened (the editor mounted). */
