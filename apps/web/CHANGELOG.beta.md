@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.2...v0.22.0-beta.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **desktop:** put the caret at the end of the title on open ([#2463](https://github.com/team-reflect/reflect-open/issues/2463)) ([9ca2cc5](https://github.com/team-reflect/reflect-open/commit/9ca2cc5fca10928624b12c6191058fdc60cd7d91))
+
 ## [0.22.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.1...v0.22.0-beta.2) (2026-12-03)
 
 
