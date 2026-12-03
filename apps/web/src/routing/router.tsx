@@ -43,6 +43,7 @@ type RouterState = NavigationState
 interface ScreenScroll {
   /**
    * Record the view's scroll position on the history entry it renders.
+   // * FIXME: rename "saveScrollState" to "saveScroll"
    */
   saveScrollState: (position: ScrollPosition) => void
   /**
@@ -50,10 +51,12 @@ interface ScreenScroll {
    * entry's and, when the route belongs to a long-lived surface, the surface's
    * too — so the view re-anchors when revisited through **any** door (⌘[ back
    * or a Daily section return alike).
+   // * FIXME: rename "saveScrollState" to "clearScroll"
    */
   clearScrollState: () => void
   /**
    * The rendered entry's recorded position (present when revisited), or `null`.
+   // * FIXME: rename "saveScrollState" to "loadScroll"
    */
   savedScroll: () => ScrollPosition | null
 }
@@ -63,7 +66,9 @@ interface ScreenScroll {
  * shows.
  */
 export interface ScreenSelection {
+  // FIXME: rename "saveSelection" to "saveSelection"
   saveSelection: (selection: SelectionJSON) => void
+  // FIXME: rename "savedSelection" to "loadSelection"
   savedSelection: () => SelectionJSON | null
 }
 

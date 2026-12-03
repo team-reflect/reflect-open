@@ -51,6 +51,7 @@ interface SessionEditorViewProps {
   autoFocus: boolean
   autoFocusSelection: 'start' | 'end'
   onAutoFocused: (() => void) | undefined
+  // FIXME: remove selectionMemory, use {<NotePane path={path} autoFocus restoreSelection />}
   selectionMemory: ScreenSelection | undefined
   /** Classes for the chrome around the editor (alerts, cards). */
   gutterClassName: string | undefined
