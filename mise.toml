@@ -18,7 +18,7 @@ env = { MBX_CARGO_SHIM_MODE = "1" }
 # Runs Gradle in the current directory. mise installs Gradle when this task
 # runs, not on `mise install`. ./gradlew runs this task.
 [tasks.gradle]
-description = "Run Gradle, e.g. `mise run gradle :apps-android:assembleDebug`"
+description = "Run Gradle, e.g. `mise run gradle :android-app:assembleDebug`"
 dir = "{{cwd}}"
 tools.gradle = "9.9.3"
 run = "gradle"

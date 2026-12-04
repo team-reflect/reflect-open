@@ -473,12 +473,12 @@ jobs:
           cache-provider: basic
 
       - name: Build the debug APK
-        run: ./gradlew :apps-android:assembleDebug
+        run: ./gradlew :android-app:assembleDebug
 
       - name: Name the APK after the commit
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: mv apps/android/build/outputs/apk/debug/apps-android-debug.apk "apps/android/reflect-android-dev-${HEAD_SHA::7}.apk"
+        run: mv apps/android/build/outputs/apk/debug/android-app-debug.apk "apps/android/reflect-android-dev-${HEAD_SHA::7}.apk"
 
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

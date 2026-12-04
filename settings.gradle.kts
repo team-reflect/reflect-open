@@ -33,5 +33,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Reflect"
 
-include(":apps-android")
-project(":apps-android").projectDir = file("apps/android")
+include(":android-app")
+project(":android-app").projectDir = file("apps/android")
