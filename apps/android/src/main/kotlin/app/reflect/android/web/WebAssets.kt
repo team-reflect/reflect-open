@@ -1,17 +1,18 @@
 package app.reflect.android.web
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
+import android.os.ParcelFileDescriptor
+import android.os.ParcelFileDescriptor.MODE_READ_ONLY
 import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import app.reflect.android.NativeCore
-import java.io.FileInputStream
-import java.io.FilterInputStream
+import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import java.net.HttpURLConnection
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CompletableFuture
 import org.json.JSONObject
 
 private const val TAG = "Reflect"
@@ -56,17 +57,13 @@ internal object AssetRoute {
         val path = request.url.path.orEmpty().removePrefix("/")
         val range =
             request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
-        val latch = CountDownLatch(1)
-        var status = NativeCore.STATUS_ERROR
-        lateinit var answer: ByteArray
-        NativeCore.assetResolve(path, request.url.encodedQuery, range) { replyStatus, payload ->
-            status = replyStatus
-            answer = payload
-            latch.countDown()
+        val reply = CompletableFuture<Pair<Int, String>>()
+        NativeCore.assetResolve(path, request.url.encodedQuery, range) { status, payload ->
+            reply.complete(status to payload.decodeToString())
         }
-        latch.await()
-        if (status != NativeCore.STATUS_JSON) throw IOException(answer.decodeToString())
-        return JSONObject(answer.decodeToString())
+        val (status, text) = reply.get()
+        if (status != NativeCore.STATUS_JSON) throw IOException(text)
+        return JSONObject(text)
     }
 
     private fun answer(file: JSONObject): WebResourceResponse {
@@ -75,25 +72,25 @@ internal object AssetRoute {
         }
         val total = file.getLong("total")
         val selected = file.optJSONObject("range")
-        val start = selected?.getLong("start") ?: 0
         val end = selected?.getLong("end") ?: (total - 1)
-        val length = end - start + 1
         val headers =
-            mutableMapOf(
-                "Access-Control-Allow-Origin" to APP_ORIGIN,
-                "Accept-Ranges" to "bytes",
-                "Content-Length" to length.toString(),
-            )
-        if (selected != null) headers["Content-Range"] = "bytes $start-$end/$total"
-        val stream = FileInputStream(file.getString("path"))
-        stream.channel.position(start)
+            mutableMapOf("Access-Control-Allow-Origin" to APP_ORIGIN, "Accept-Ranges" to "bytes")
+        if (selected != null) {
+            headers["Content-Range"] = "bytes ${selected.getLong("start")}-$end/$total"
+        }
+        val (status, reason) =
+            if (selected == null) HttpURLConnection.HTTP_OK to "OK"
+            else HttpURLConnection.HTTP_PARTIAL to "Partial Content"
+        // WebView skips to the start of the request's `Range` itself, so the stream starts at the
+        // start of the file and ends at the end of the range.
+        val descriptor = ParcelFileDescriptor.open(File(file.getString("path")), MODE_READ_ONLY)
         return WebResourceResponse(
             file.getString("mime"),
             null,
-            if (selected == null) HttpURLConnection.HTTP_OK else HttpURLConnection.HTTP_PARTIAL,
-            if (selected == null) "OK" else "Partial Content",
+            status,
+            reason,
             headers,
-            BoundedInputStream(stream, length),
+            AssetFileDescriptor(descriptor, 0, end + 1).createInputStream(),
         )
     }
 
@@ -108,23 +105,5 @@ internal object AssetRoute {
             headers,
             ByteArray(0).inputStream(),
         )
-    }
-}
-
-/** Reads at most `left` bytes of `input`. */
-private class BoundedInputStream(input: InputStream, private var left: Long) :
-    FilterInputStream(input) {
-    override fun read(): Int {
-        if (left <= 0) return -1
-        val byte = super.read()
-        if (byte >= 0) left -= 1
-        return byte
-    }
-
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (left <= 0) return -1
-        val count = super.read(buffer, offset, minOf(length.toLong(), left).toInt())
-        if (count > 0) left -= count
-        return count
     }
 }
