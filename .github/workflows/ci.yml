@@ -491,7 +491,7 @@ jobs:
         run: echo "[Download the debug APK]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run ktfmt, detekt, and Android Lint
-        run: ./gradlew --continue :android-app:check
+        run: ./gradlew --continue :ktfmtCheck :android-app:check
 
   # A single job for branch protection to require, instead of listing every
   # job as a required status check.
