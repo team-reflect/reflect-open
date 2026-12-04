@@ -109,6 +109,7 @@ jobs:
             'gradlew'
             'mise.lock'
             'mise.toml'
+            'package.json'
             'packages/*'
             'pnpm-lock.yaml'
             'rust-toolchain.toml'
@@ -473,9 +474,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
 
       - name: Install the NDK
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
 
       - name: Build the Rust core
         run: ./scripts/build-android-core.sh x86_64
