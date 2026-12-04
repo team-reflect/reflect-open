@@ -456,8 +456,6 @@ jobs:
       - name: Use JDK 21
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
-      # Installs mise and the tools in mise.toml. Gradle is a task-level tool,
-      # so ./gradlew installs it through the `gradle` task in mise.toml.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           version: 2026.11.14
