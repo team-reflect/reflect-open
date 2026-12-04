@@ -19,10 +19,6 @@ internal const val APP_HOST = "android.reflect.localhost"
 internal const val APP_ORIGIN = "https://$APP_HOST"
 internal const val ASSET_HOST = "reflect-asset.localhost"
 
-/** The file under `assets/web/` for a path of the app's origin: `index.html` without extension. */
-internal fun bundleFile(path: String): String =
-    if ('.' in path.substringAfterLast('/')) path else "index.html"
-
 /** Serves the Vite bundle in `assets/web/`. */
 internal class WebBundle(context: Context) : WebViewAssetLoader.PathHandler {
     private val assets = WebViewAssetLoader.AssetsPathHandler(context)
@@ -32,7 +28,7 @@ internal class WebBundle(context: Context) : WebViewAssetLoader.PathHandler {
         }
 
     override fun handle(path: String): WebResourceResponse? {
-        val file = bundleFile(path)
+        val file = path.ifEmpty { "index.html" }
         val response = assets.handle("web/$file") ?: return null
         if (file == "index.html") {
             response.responseHeaders = mapOf("Content-Security-Policy" to contentSecurityPolicy)

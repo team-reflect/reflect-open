@@ -9,6 +9,7 @@ publish.workspace = true
 
 [lib]
 # `staticlib` is what the iOS app links. `rlib` lets `cargo test` link the tests.
+# Android builds a `cdylib` with `--crate-type` (`scripts/build-android-core.sh`).
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]

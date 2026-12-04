@@ -8,7 +8,7 @@ interface ResponseHead {
   readonly headers: [string, string][]
 }
 
-const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
+const NULL_BODY_STATUSES = new Set([204, 205, 304])
 
 const unreadBodies = new FinalizationRegistry<() => Promise<void>>((cancel) => void cancel())
 
@@ -56,24 +56,34 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
         signal: bodyEnd.signal,
       })
 
+      const release = (): void => {
+        bodyEnd.abort()
+        unreadBodies.unregister(stream)
+      }
+
       const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
           // The abort closes the native stream, so the read fails or ends: report the abort.
           let chunk: ArrayBuffer
           try {
             chunk = (await ipc.invoke('host.http_read', { stream: head.stream })) as ArrayBuffer
-          } finally {
             request.signal.throwIfAborted()
+          } catch (error) {
+            release()
+            request.signal.throwIfAborted()
+            throw error
           }
           if (chunk.byteLength === 0) {
             controller.close()
-            bodyEnd.abort()
-            unreadBodies.unregister(stream)
+            release()
           } else {
             controller.enqueue(new Uint8Array(chunk))
           }
         },
-        cancel,
+        cancel: () => {
+          release()
+          return cancel()
+        },
       })
       unreadBodies.register(stream, cancel, stream)
       return new Response(stream, responseInit)

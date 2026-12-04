@@ -33,7 +33,7 @@ const transport =
   pendingDevIpc?.transport ??
   (hostKind === 'swift'
     ? createSwiftIpcTransport(fetch)
-    : window.reflectHost !== undefined
+    : hostKind === 'android' && window.reflectHost !== undefined
       ? createAndroidIpcTransport(window.reflectHost, createConsoleLogger())
       : createTauriIpcTransport())
 

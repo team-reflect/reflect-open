@@ -517,7 +517,7 @@ jobs:
       - name: Check the root Gradle scripts with ktfmt
         run: ./gradlew :ktfmtCheck
 
-      - name: Run ktfmt, detekt, and Android Lint
+      - name: Run ktfmt, detekt, Android Lint, and unit tests
         run: ./gradlew --continue :android-app:check
 
   # A single job for branch protection to require, instead of listing every

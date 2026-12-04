@@ -82,7 +82,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createWebView(): WebView {
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val webView = WebView(this)
         // A WebView that wraps its content lays out `height: 100%` against a zero height.
         webView.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)

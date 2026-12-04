@@ -1,6 +1,7 @@
-//! The log sinks of a shell without `tauri-plugin-log`: stderr and a
-//! size-rotated `reflect.log`. With no `tracing` subscriber installed, the
-//! `tracing` crate's `log` feature turns every event into a `log` record.
+//! The log sinks of a shell without `tauri-plugin-log`: stderr, a
+//! size-rotated `reflect.log`, and logcat on Android. With no `tracing`
+//! subscriber installed, the `tracing` crate's `log` feature turns every
+//! event into a `log` record.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -22,9 +23,10 @@ pub const MAX_ROTATED_FILES: usize = 4;
 /// of the process.
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
-/// Installs the logger: stderr plus `<log_dir>/reflect.log`, or stderr alone
-/// with no directory or when the file cannot be opened. The first call
-/// installs it. A later call gives a logger without a file its file.
+/// Installs the logger: stderr (and logcat on Android) plus
+/// `<log_dir>/reflect.log`, or without the file when there is no directory or
+/// the file cannot be opened. The first call installs it. A later call gives a
+/// logger without a file its file.
 pub fn init(log_dir: Option<&Path>) {
     let mut installed = false;
     let logger = LOGGER.get_or_init(|| {

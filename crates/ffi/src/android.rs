@@ -162,6 +162,7 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_addCertificates<'call
     unowned_env
         .with_env(|env| -> Result<(), Error> {
             libgit2_sys::init();
+            let mut refused = 0;
             for index in 0..certificates.len(env)? {
                 let der = certificates.get_element(env, index)?;
                 let der = env.convert_byte_array(&der)?;
@@ -174,14 +175,21 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_addCertificates<'call
                 unsafe {
                     let x509 = openssl_sys::d2i_X509(ptr::null_mut(), &mut cursor, der.len() as _);
                     if x509.is_null() {
+                        refused += 1;
                         continue;
                     }
-                    libgit2_sys::git_libgit2_opts(
+                    let status = libgit2_sys::git_libgit2_opts(
                         libgit2_sys::GIT_OPT_ADD_SSL_X509_CERT as _,
                         x509,
                     );
                     openssl_sys::X509_free(x509);
+                    if status < 0 {
+                        refused += 1;
+                    }
                 }
+            }
+            if refused > 0 {
+                log::warn!("Git over HTTPS does not trust {refused} system CA certificates");
             }
             Ok(())
         })
