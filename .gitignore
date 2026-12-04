@@ -32,6 +32,12 @@ dist-ssr
 .env.*
 !.env.example
 
+# Gradle (the build root is the repository root; every module has a build/)
+.gradle/
+.kotlin/
+build/
+local.properties
+
 # Monorepo / build caches
 .turbo
 /target
