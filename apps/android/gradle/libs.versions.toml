@@ -5,8 +5,6 @@ composeBom = "2026.12.00"
 activity = "1.13.0"
 webkit = "1.18.0"
 
-# FIXME: are all these versions used? Are they all latest versions?
-
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
