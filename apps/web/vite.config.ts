@@ -1,15 +1,14 @@
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+
 // The single version source; apps/tauri/tauri.conf.json's `version` and the
 // iOS build also read it.
 import pkg from './package.json' with { type: 'json' }
 
-// `TAURI_ENV_PLATFORM` picks the platform root and the output directory. The
-// Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`
-// and `pnpm build:web:android` to `android`.
+// `TAURI_ENV_PLATFORM` picks the platform root and the output directory.
 const platform: 'ios' | 'android' | 'desktop' | 'unknown' = (() => {
   const env = process.env.TAURI_ENV_PLATFORM
   if (!env) {
