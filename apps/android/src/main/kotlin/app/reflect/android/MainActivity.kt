@@ -35,7 +35,10 @@ class MainActivity : ComponentActivity() {
     setContent {
       ReflectTheme {
         Surface(Modifier.fillMaxSize()) {
-          AndroidView(factory = ::createWebView, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+          AndroidView(
+            factory = ::createWebView,
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+          )
         }
       }
     }
@@ -67,8 +70,10 @@ private fun createWebView(context: Context): WebView {
     settings.javaScriptEnabled = true
     webViewClient =
       object : WebViewClientCompat() {
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-          assetLoader.shouldInterceptRequest(request.url)
+        override fun shouldInterceptRequest(
+          view: WebView,
+          request: WebResourceRequest,
+        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
       }
     loadUrl(INDEX_URL)
   }
