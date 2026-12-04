@@ -128,6 +128,9 @@ impl From<git2::Error> for AppError {
         // by user action, so they surface as Auth (needs attention) rather
         // than retrying as Network. An ssh *connectivity* failure carries the
         // Net class and still lands in Network.
+        //
+        // A libgit2 build without a transport for the remote's scheme (ssh on
+        // Android) fails with the Net class, but no retry fixes it.
         let lowered = message.to_lowercase();
         if err.code() == ErrorCode::Auth
             || err.code() == ErrorCode::Certificate
@@ -136,6 +139,7 @@ impl From<git2::Error> for AppError {
             || lowered.contains("status code: 403")
             || lowered.contains("authentication")
             || lowered.contains("authorization")
+            || lowered.contains("unsupported url protocol")
         {
             return Self::Auth { message };
         }
@@ -250,6 +254,11 @@ mod tests {
                 "failed to connect to ssh agent",
             ),
             classify(ErrorCode::Auth, ErrorClass::Ssh, "no key this host accepts"),
+            classify(
+                ErrorCode::GenericError,
+                ErrorClass::Net,
+                "unsupported URL protocol",
+            ),
         ];
         for error in cases {
             assert!(matches!(error, AppError::Auth { .. }), "{error:?}");

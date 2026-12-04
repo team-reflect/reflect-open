@@ -474,6 +474,9 @@ jobs:
       - name: Build the debug APK
         run: mise run android:build
 
+      - name: Run clippy on the Android Rust code
+        run: mise x -- cargo ndk -t arm64-v8a clippy --release --locked -p reflect-ffi --lib
+
       - name: Check the root Gradle scripts with ktfmt
         run: ./gradlew :ktfmtCheck
 

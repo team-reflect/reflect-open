@@ -97,7 +97,7 @@ impl Host for AndroidHost {
 
 /// Sends Git over HTTP through rustls and the certificate verifier of the
 /// system. libgit2 has no TLS of its own on Android.
-fn register_git_transport() -> AppResult<()> {
+fn register_git_transport() -> Result<(), git2_rustls::RegisterError> {
     // An installed provider stays.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let tls = TlsConfig::builder()
@@ -105,6 +105,7 @@ fn register_git_transport() -> AppResult<()> {
         .build();
     let agent = ureq::Agent::config_builder()
         .tls_config(tls)
+        .timeout_resolve(Some(GIT_CONNECT_TIMEOUT))
         .timeout_connect(Some(GIT_CONNECT_TIMEOUT))
         .timeout_per_read(Some(GIT_IDLE_TIMEOUT))
         .timeout_per_write(Some(GIT_IDLE_TIMEOUT))
@@ -112,7 +113,6 @@ fn register_git_transport() -> AppResult<()> {
         .new_agent();
     // SAFETY: the core is not started, so no thread uses libgit2.
     unsafe { git2_rustls::register(agent) }
-        .map_err(|error| AppError::io(format!("Git cannot register its HTTP transport: {error}")))
 }
 
 /// Starts the core once per process. Throws a `RuntimeException` with the
@@ -142,12 +142,16 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
 
             let host = Arc::new(AndroidHost(env.new_global_ref(&host)?));
             let config = config.try_to_string(env)?;
-            let started = register_git_transport()
-                .and_then(|()| parse_config(config.as_bytes()))
+            let registered = register_git_transport();
+            let started = parse_config(config.as_bytes())
                 .and_then(|config| ReflectCore::start(config, host, Arc::new(Gate::new())));
             match started {
                 Ok(core) => {
                     let _ = CORE.set(core);
+                    // The app runs without Git: only the sync fails.
+                    if let Err(error) = registered {
+                        log::error!("Git has no HTTP transport: {error}");
+                    }
                     Ok(())
                 }
                 Err(error) => env.throw(error_json(&error)),

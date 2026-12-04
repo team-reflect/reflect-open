@@ -1,12 +1,11 @@
 //! The smart HTTP protocol of Git over a [`ureq::Agent`].
 
-use std::ffi::c_int;
-use std::fmt::Display;
 use std::io::Read;
 
 use base64::Engine;
-use libgit2_sys as raw;
+use percent_encoding::percent_decode_str;
 use ureq::http::{Request, Response, StatusCode, header};
+use url::Url;
 
 /// The most requests for one answer: the redirects and the credential
 /// attempts together.
@@ -23,81 +22,50 @@ pub(crate) enum Service {
 }
 
 impl Service {
-    pub(crate) fn from_raw(service: raw::git_smart_service_t) -> Result<Self, Failure> {
-        match service {
-            raw::GIT_SERVICE_UPLOADPACK_LS => Ok(Self::UploadPackLs),
-            raw::GIT_SERVICE_UPLOADPACK => Ok(Self::UploadPack),
-            raw::GIT_SERVICE_RECEIVEPACK_LS => Ok(Self::ReceivePackLs),
-            raw::GIT_SERVICE_RECEIVEPACK => Ok(Self::ReceivePack),
-            other => Err(Failure::http(format!("unknown smart service {other}"))),
-        }
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::UploadPackLs | Self::UploadPack => "upload-pack",
-            Self::ReceivePackLs | Self::ReceivePack => "receive-pack",
-        }
-    }
-
     /// The first request of a fetch or a push: it lists the references.
     fn is_advertisement(self) -> bool {
         matches!(self, Self::UploadPackLs | Self::ReceivePackLs)
     }
 
-    fn path(self) -> String {
-        if self.is_advertisement() {
-            format!("/info/refs?service=git-{}", self.name())
-        } else {
-            format!("/git-{}", self.name())
+    fn path(self) -> &'static str {
+        match self {
+            Self::UploadPackLs => "/info/refs?service=git-upload-pack",
+            Self::UploadPack => "/git-upload-pack",
+            Self::ReceivePackLs => "/info/refs?service=git-receive-pack",
+            Self::ReceivePack => "/git-receive-pack",
         }
     }
 
-    fn response_type(self) -> String {
-        let kind = if self.is_advertisement() {
-            "advertisement"
-        } else {
-            "result"
-        };
-        format!("application/x-git-{}-{kind}", self.name())
+    fn request_type(self) -> &'static str {
+        match self {
+            Self::UploadPackLs | Self::UploadPack => "application/x-git-upload-pack-request",
+            Self::ReceivePackLs | Self::ReceivePack => "application/x-git-receive-pack-request",
+        }
+    }
+
+    fn response_type(self) -> &'static str {
+        match self {
+            Self::UploadPackLs => "application/x-git-upload-pack-advertisement",
+            Self::UploadPack => "application/x-git-upload-pack-result",
+            Self::ReceivePackLs => "application/x-git-receive-pack-advertisement",
+            Self::ReceivePack => "application/x-git-receive-pack-result",
+        }
     }
 }
 
-/// An error for libgit2.
 pub(crate) enum Failure {
-    /// libgit2 already holds the error of this code.
-    Reported(c_int),
-    New {
-        code: c_int,
-        class: raw::git_error_t,
-        message: String,
-    },
-}
-
-impl Failure {
-    pub(crate) fn http(message: impl Into<String>) -> Self {
-        Self::New {
-            code: raw::GIT_ERROR,
-            class: raw::GIT_ERROR_HTTP,
-            message: message.into(),
-        }
-    }
-
-    pub(crate) fn auth(message: impl Into<String>) -> Self {
-        Self::New {
-            code: raw::GIT_EAUTH,
-            class: raw::GIT_ERROR_HTTP,
-            message: message.into(),
-        }
-    }
-
-    pub(crate) fn network(error: impl Display) -> Self {
-        Self::New {
-            code: raw::GIT_ERROR,
-            class: raw::GIT_ERROR_NET,
-            message: error.to_string(),
-        }
-    }
+    /// The remote answered, but not as a Git remote does.
+    Http(String),
+    /// The remote wants credentials that it did not get.
+    Auth(String),
+    /// No answer arrived.
+    Network(String),
+    /// The remote has no certificate that the verifier accepts.
+    Certificate(String),
+    /// The TLS handshake failed for another reason.
+    Tls(String),
+    /// A libgit2 callback failed with this code, and libgit2 holds its error.
+    Reported(i32),
 }
 
 impl From<ureq::Error> for Failure {
@@ -108,15 +76,10 @@ impl From<ureq::Error> for Failure {
             ureq::Error::Io(io) => io.get_ref().and_then(|inner| inner.downcast_ref()),
             _ => None,
         };
-        let code = match tls {
-            Some(rustls::Error::InvalidCertificate(_)) => raw::GIT_ECERTIFICATE,
-            Some(_) => raw::GIT_ERROR,
-            None => return Self::network(error),
-        };
-        Self::New {
-            code,
-            class: raw::GIT_ERROR_SSL,
-            message: error.to_string(),
+        match tls {
+            Some(rustls::Error::InvalidCertificate(_)) => Self::Certificate(error.to_string()),
+            Some(_) => Self::Tls(error.to_string()),
+            None => Self::Network(error.to_string()),
         }
     }
 }
@@ -129,14 +92,45 @@ pub(crate) struct Options {
     pub(crate) headers: Vec<String>,
 }
 
-/// Answers a username and a password for a URL.
-type AskCredentials<'a> = dyn FnMut(&str) -> Result<(String, String), Failure> + 'a;
+/// Answers a username and a password for a URL. The second argument is the
+/// username of the remote URL.
+type AskCredentials<'a> = dyn FnMut(&str, Option<&str>) -> Result<(String, String), Failure> + 'a;
+
+/// The remote of a connection, after the redirects of its first request.
+struct Remote {
+    /// Without a username and a password.
+    url: Url,
+    username: Option<String>,
+    /// The username and password of the remote URL, until a request uses them.
+    credentials: Option<(String, String)>,
+}
+
+impl Remote {
+    fn parse(url: &str) -> Result<Self, Failure> {
+        let mut url = Url::parse(url).map_err(|error| Failure::Http(error.to_string()))?;
+        let decode = |part: &str| percent_decode_str(part).decode_utf8_lossy().into_owned();
+        let username = Some(decode(url.username())).filter(|username| !username.is_empty());
+        let credentials = username.clone().zip(url.password().map(decode));
+        Ok(Self {
+            url: without_credentials(&mut url),
+            username,
+            credentials,
+        })
+    }
+
+    fn target(&self, service: Service) -> String {
+        format!(
+            "{}{}",
+            self.url.as_str().trim_end_matches('/'),
+            service.path()
+        )
+    }
+}
 
 /// The requests of one remote connection.
 pub(crate) struct Session {
     agent: ureq::Agent,
-    /// The remote URL after the redirects of the first request.
-    base: Option<String>,
+    remote: Option<Remote>,
     authorization: Option<String>,
 }
 
@@ -144,14 +138,14 @@ impl Session {
     pub(crate) fn new(agent: ureq::Agent) -> Self {
         Self {
             agent,
-            base: None,
+            remote: None,
             authorization: None,
         }
     }
 
     /// Forgets the remote, so the next connection starts from its own URL.
-    pub(crate) fn close(&mut self) {
-        self.base = None;
+    pub(crate) fn reset(&mut self) {
+        self.remote = None;
         self.authorization = None;
     }
 
@@ -165,25 +159,37 @@ impl Session {
         body: &[u8],
         options: &Options,
         ask_credentials: &mut AskCredentials<'_>,
-    ) -> Result<Box<dyn Read + Send>, Failure> {
+    ) -> Result<Box<dyn Read>, Failure> {
         if service.is_advertisement() {
-            self.close();
+            self.reset();
         }
+        let mut remote = match self.remote.take() {
+            Some(remote) => remote,
+            None => Remote::parse(url)?,
+        };
+        let response = self.exchange(&mut remote, service, body, options, ask_credentials);
+        self.remote = Some(remote);
+        response
+    }
+
+    fn exchange(
+        &mut self,
+        remote: &mut Remote,
+        service: Service,
+        body: &[u8],
+        options: &Options,
+        ask_credentials: &mut AskCredentials<'_>,
+    ) -> Result<Box<dyn Read>, Failure> {
         for _ in 0..MAX_REQUESTS {
-            let base = self
-                .base
-                .get_or_insert_with(|| url.trim_end_matches('/').to_owned())
-                .clone();
-            let target = format!("{base}{}", service.path());
+            let target = remote.target(service);
             let response = self.request(&target, service, body, options)?;
             match response.status() {
                 StatusCode::OK => {
-                    let expected = service.response_type();
                     let actual = response.headers().get(header::CONTENT_TYPE);
-                    if actual.is_none_or(|actual| actual != expected.as_str()) {
+                    if actual.is_none_or(|actual| actual != service.response_type()) {
                         let actual =
                             actual.map(|actual| String::from_utf8_lossy(actual.as_bytes()));
-                        return Err(Failure::http(format!(
+                        return Err(Failure::Http(format!(
                             "invalid content-type: '{}'",
                             actual.unwrap_or_default()
                         )));
@@ -192,16 +198,21 @@ impl Session {
                 }
                 StatusCode::UNAUTHORIZED => {
                     if !offers_basic(&response) {
-                        return Err(Failure::auth(
-                            "server requires authentication that we do not support",
+                        return Err(Failure::Auth(
+                            "server requires authentication that we do not support".to_owned(),
                         ));
                     }
-                    let (username, password) = ask_credentials(&base)?;
+                    let (username, password) = match remote.credentials.take() {
+                        Some(credentials) => credentials,
+                        None => ask_credentials(
+                            remote.url.as_str().trim_end_matches('/'),
+                            remote.username.as_deref(),
+                        )?,
+                    };
                     let token = base64::engine::general_purpose::STANDARD
                         .encode(format!("{username}:{password}"));
                     self.authorization = Some(format!("Basic {token}"));
                 }
-                // Like libgit2, follow redirects only on the first request.
                 StatusCode::MOVED_PERMANENTLY
                 | StatusCode::FOUND
                 | StatusCode::SEE_OTHER
@@ -209,19 +220,20 @@ impl Session {
                 | StatusCode::PERMANENT_REDIRECT
                     if service.is_advertisement() =>
                 {
-                    self.redirect(&response, options)?;
+                    self.redirect(remote, &target, &response, options)?;
                 }
-                // The wording of libgit2, which callers match on.
+                // libgit2's wording.
                 status => {
-                    return Err(Failure::http(format!(
+                    return Err(Failure::Http(format!(
                         "unexpected http status code: {}",
                         status.as_u16()
                     )));
                 }
             }
         }
-        Err(Failure::auth(
-            "too many redirects or authentication replays",
+        // libgit2's wording.
+        Err(Failure::Http(
+            "too many redirects or authentication replays".to_owned(),
         ))
     }
 
@@ -249,10 +261,7 @@ impl Session {
             let request = request
                 .method("POST")
                 .header(header::ACCEPT, service.response_type())
-                .header(
-                    header::CONTENT_TYPE,
-                    format!("application/x-git-{}-request", service.name()),
-                );
+                .header(header::CONTENT_TYPE, service.request_type());
             self.run(request.body(body))
         }
     }
@@ -263,7 +272,7 @@ impl Session {
     ) -> Result<Response<ureq::Body>, Failure> {
         let request = self
             .agent
-            .configure_request(request.map_err(|error| Failure::http(error.to_string()))?)
+            .configure_request(request.map_err(|error| Failure::Http(error.to_string()))?)
             .http_status_as_error(false)
             .max_redirects(0)
             .max_redirects_will_error(false)
@@ -271,55 +280,63 @@ impl Session {
         Ok(self.agent.run(request)?)
     }
 
-    /// Moves the base URL to the `Location` of `response`.
+    /// Moves `remote` to the `Location` of the `response` to the request of
+    /// `target`.
     fn redirect(
         &mut self,
+        remote: &mut Remote,
+        target: &str,
         response: &Response<ureq::Body>,
         options: &Options,
     ) -> Result<(), Failure> {
-        let base = self.base.as_deref().unwrap_or_default();
+        let from = &remote.url;
         let location = response
             .headers()
             .get(header::LOCATION)
             .and_then(|location| location.to_str().ok())
             .unwrap_or_default();
-        let target = if location.starts_with('/') && !location.starts_with("//") {
-            format!("{}{location}", origin(base))
-        } else {
-            location.to_owned()
-        };
+        let mut moved = Url::parse(target)
+            .and_then(|target| target.join(location))
+            .map_err(|error| Failure::Http(format!("{from} redirects to '{location}': {error}")))?;
+        let moved = without_credentials(&mut moved);
         // Servers redirect with or without the query of the request.
-        let path = target.split_once('?').map_or(&*target, |(path, _)| path);
-        let moved = path
-            .strip_suffix("/info/refs")
-            .filter(|moved| moved.contains("://"))
-            .ok_or_else(|| {
-                Failure::http(format!(
-                    "{} redirects to '{}', which is not a Git remote",
-                    redact(base),
-                    redact(&target)
-                ))
-            })?;
-        if is_https(base) && !is_https(moved) {
-            return Err(Failure::http(format!(
-                "{} redirects to {}, which is not HTTPS",
-                redact(base),
-                redact(&target)
+        let Some(path) = moved.path().strip_suffix("/info/refs") else {
+            return Err(Failure::Http(format!(
+                "{from} redirects to {moved}, which is not a Git remote"
+            )));
+        };
+        if !matches!(moved.scheme(), "http" | "https")
+            || (from.scheme() == "https" && moved.scheme() != "https")
+        {
+            return Err(Failure::Http(format!(
+                "{from} redirects to {moved}, which is less secure"
             )));
         }
-        if !origin(moved).eq_ignore_ascii_case(&origin(base)) {
+        if moved.origin() != from.origin() {
             if !options.follows_offsite {
-                return Err(Failure::http(format!(
-                    "{} redirects to {}, which is another server",
-                    redact(base),
-                    redact(&target)
+                return Err(Failure::Http(format!(
+                    "{from} redirects to {moved}, which is another server"
                 )));
             }
             self.authorization = None;
+            remote.credentials = None;
+            remote.username = None;
         }
-        self.base = Some(moved.to_owned());
+        let mut url = moved.clone();
+        url.set_path(path);
+        url.set_query(None);
+        remote.url = url;
         Ok(())
     }
+}
+
+/// Takes the username, the password and the fragment out of `url`.
+fn without_credentials(url: &mut Url) -> Url {
+    // A URL that cannot hold a username holds none.
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_fragment(None);
+    url.clone()
 }
 
 /// A `401` response that accepts a username and a password.
@@ -329,37 +346,6 @@ fn offers_basic(response: &Response<ureq::Body>) -> bool {
         .get_all(header::WWW_AUTHENTICATE)
         .iter()
         .filter_map(|challenge| challenge.to_str().ok())
-        .any(|challenge| {
-            challenge
-                .get(..5)
-                .is_some_and(|scheme| scheme.eq_ignore_ascii_case("basic"))
-        })
-}
-
-fn is_https(url: &str) -> bool {
-    url.get(..8)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
-}
-
-/// The scheme, host and port of `url`.
-fn origin(url: &str) -> String {
-    let (prefix, _) = split_path(url);
-    redact(prefix)
-}
-
-/// `url` without its username and password.
-pub(crate) fn redact(url: &str) -> String {
-    let (prefix, path) = split_path(url);
-    let scheme = prefix.find("://").map_or(0, |scheme| scheme + 3);
-    let host = prefix.rfind('@').map_or(scheme, |user| user + 1);
-    format!("{}{}{path}", &prefix[..scheme], &prefix[host..])
-}
-
-/// Splits `url` before its path.
-fn split_path(url: &str) -> (&str, &str) {
-    let authority = url.find("://").map_or(0, |scheme| scheme + 3);
-    let end = url[authority..]
-        .find(['/', '?', '#'])
-        .map_or(url.len(), |path| authority + path);
-    url.split_at(end)
+        .filter_map(|challenge| challenge.split_ascii_whitespace().next())
+        .any(|scheme| scheme.eq_ignore_ascii_case("basic"))
 }

@@ -9,10 +9,12 @@ publish.workspace = true
 
 [dependencies]
 base64 = { workspace = true }
-git2 = { workspace = true }
 libgit2-sys = { workspace = true }
+percent-encoding = { workspace = true }
 rustls = { workspace = true }
 ureq = { workspace = true, features = ["rustls-no-provider"] }
+url = { workspace = true }
 
 [dev-dependencies]
+git2 = { workspace = true }
 tempfile = { workspace = true }

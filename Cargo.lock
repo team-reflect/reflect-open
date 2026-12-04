@@ -1965,9 +1965,11 @@ dependencies = [
  "base64 0.23.1",
  "git2",
  "libgit2-sys",
+ "percent-encoding",
  "rustls",
  "tempfile",
  "ureq",
+ "url",
 ]
 
 [[package]]

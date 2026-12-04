@@ -22,7 +22,11 @@ fn register() {
     static REGISTER: Once = Once::new();
     // SAFETY: `Once` runs it before the first Git operation of a test.
     REGISTER.call_once(|| unsafe {
-        git2_rustls::register(ureq::Agent::new_with_defaults()).unwrap();
+        let agent = ureq::Agent::config_builder()
+            .proxy(None)
+            .build()
+            .new_agent();
+        git2_rustls::register(agent).unwrap();
     });
 }
 
@@ -179,7 +183,9 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .spawn()
             .unwrap();
         backend.stdin.take().unwrap().write_all(&body).unwrap();
-        let output = backend.wait_with_output().unwrap().stdout;
+        let output = backend.wait_with_output().unwrap();
+        assert!(output.status.success(), "git http-backend failed");
+        let output = output.stdout;
         // The CGI output is the headers, an empty line and the body.
         let split = output
             .windows(4)
@@ -466,7 +472,51 @@ fn fails_with_an_auth_error_when_the_remote_wants_a_token() {
 }
 
 #[test]
-fn fails_with_an_auth_error_when_the_remote_refuses_every_credential() {
+fn sends_the_credentials_of_the_url_after_the_remote_asks() {
+    let server = Server::start(Options {
+        private: true,
+        ..Options::default()
+    });
+    let url = server.url.replace("http://", "http://ada:secret@");
+
+    let fetched = fetch(&format!("{url}/remote.git"), RemoteCallbacks::new()).unwrap();
+
+    assert_eq!(fetched, server.head);
+    let requests = server.requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert!(
+        !requests[0]
+            .1
+            .iter()
+            .any(|header| header.starts_with("authorization"))
+    );
+    assert!(
+        requests[1]
+            .1
+            .contains(&format!("authorization: {AUTHORIZATION}"))
+    );
+}
+
+#[test]
+fn gives_the_username_of_the_url_to_the_credentials_callback() {
+    let server = Server::start(Options {
+        private: true,
+        ..Options::default()
+    });
+    let url = server.url.replace("http://", "http://a%40da@");
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(|_, username, _| {
+        assert_eq!(username, Some("a@da"));
+        Cred::userpass_plaintext(USERNAME, PASSWORD)
+    });
+
+    let fetched = fetch(&format!("{url}/remote.git"), callbacks).unwrap();
+
+    assert_eq!(fetched, server.head);
+}
+
+#[test]
+fn stops_when_the_remote_refuses_every_credential() {
     let server = Server::start(Options {
         private: true,
         ..Options::default()
@@ -476,7 +526,11 @@ fn fails_with_an_auth_error_when_the_remote_refuses_every_credential() {
 
     let error = fetch(&format!("{}/remote.git", server.url), callbacks).unwrap_err();
 
-    assert_eq!(error.code(), ErrorCode::Auth);
+    assert_eq!(
+        error.message(),
+        "too many redirects or authentication replays"
+    );
+    assert_eq!(server.request_lines().len(), 15);
 }
 
 #[test]
@@ -494,12 +548,30 @@ fn reports_the_status_code_of_a_refused_request() {
 
 #[test]
 fn keeps_the_password_of_the_url_out_of_the_error() {
-    let server = Server::start(Options::default());
+    let other = Server::start(Options::default());
+    let server = Server::start(Options {
+        moved_to: Some(other.url.replace("http://", "http://grace:hidden@")),
+        ..Options::default()
+    });
     let url = server.url.replace("http://", "http://ada:secret@");
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    let mut options = FetchOptions::new();
+    options.follow_redirects(RemoteRedirect::None);
 
-    let error = fetch(&format!("{url}/missing.git"), RemoteCallbacks::new()).unwrap_err();
+    let error = repository
+        .remote_anonymous(&format!("{url}/remote.git"))
+        .unwrap()
+        .fetch(&["refs/heads/main"], Some(&mut options), None)
+        .unwrap_err();
 
-    assert!(!error.message().contains("secret"), "{}", error.message());
+    assert_eq!(
+        error.message(),
+        format!(
+            "{}/remote.git redirects to {}/remote.git/info/refs?service=git-upload-pack, which is another server",
+            server.url, other.url
+        )
+    );
 }
 
 #[test]
