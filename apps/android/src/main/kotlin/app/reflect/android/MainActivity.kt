@@ -3,6 +3,7 @@ package app.reflect.android
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -81,6 +82,8 @@ private fun createWebView(activity: ComponentActivity): WebView {
                     view: WebView,
                     detail: RenderProcessGoneDetail,
                 ): Boolean {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view.destroy()
                     activity.recreate()
                     return true
                 }
