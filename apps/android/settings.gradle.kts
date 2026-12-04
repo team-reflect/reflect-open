@@ -12,22 +12,23 @@ pluginManagement {
   }
 }
 
-dependencyResolutionManagement {
-  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-  repositories {
-    google {
-      content {
-        includeGroupByRegex("androidx.*")
-        includeGroupByRegex("com\\.android.*")
-        includeGroupByRegex("com\\.google.*")
-      }
-    }
-    mavenCentral()
-  }
+plugins {
+  // Must match `agp` in gradle/libs.versions.toml.
+  id("com.android.settings") version "9.5.3"
 }
 
-plugins {
-  id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+android {
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
+  minSdk { version = release(26) }
+  targetSdk { version = release(37) }
+}
+
+dependencyResolutionManagement {
+  repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+  repositories {
+    google()
+    mavenCentral()
+  }
 }
 
 rootProject.name = "Reflect"

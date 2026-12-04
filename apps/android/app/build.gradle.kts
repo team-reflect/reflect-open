@@ -5,11 +5,8 @@ plugins {
 
 android {
   namespace = "com.example.reflect"
-  compileSdk = 37
   defaultConfig {
     applicationId = "com.example.reflect"
-    minSdk = 24
-    targetSdk = 37
     versionCode = 1
     versionName = "1.0"
   }
@@ -36,10 +33,6 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
-}
-
-kotlin {
-  jvmToolchain(17)
 }
 
 dependencies {
