@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, Once};
 use std::thread;
 
 use git2::{
-    Cred, ErrorClass, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks, Repository,
+    Cred, ErrorClass, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks, RemoteRedirect,
+    Repository,
 };
 use tempfile::TempDir;
 
@@ -25,16 +26,19 @@ fn register() {
     });
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct Options {
     /// Answers `401` to a request without the test credentials.
     private: bool,
     /// Redirects `/old/…` to `/…`.
     moved: bool,
+    /// Redirects every request to the same path of this server.
+    moved_to: Option<String>,
 }
 
-/// One request line and its `User-Agent`, as the server received them.
-type Requests = Arc<Mutex<Vec<(String, String)>>>;
+/// One request line and its lowercase `name: value` headers, as the server
+/// received them.
+type Requests = Arc<Mutex<Vec<(String, Vec<String>)>>>;
 
 /// A bare repository `remote.git` with one commit on `main`, served over HTTP.
 struct Server {
@@ -58,7 +62,7 @@ impl Server {
         let (projects, seen) = (root.path().to_owned(), requests.clone());
         thread::spawn(move || {
             for stream in listener.incoming() {
-                answer(stream.unwrap(), &projects, options, &seen);
+                answer(stream.unwrap(), &projects, &options, &seen);
             }
         });
         Self {
@@ -107,7 +111,7 @@ fn commit(repository: &Repository, message: &str) -> Oid {
 }
 
 /// Reads one request and answers it with `git http-backend`.
-fn answer(mut stream: TcpStream, projects: &Path, options: Options, requests: &Requests) {
+fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &Requests) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     let mut line = String::new();
     reader.read_line(&mut line).unwrap();
@@ -130,12 +134,18 @@ fn answer(mut stream: TcpStream, projects: &Path, options: Options, requests: &R
     };
     let mut body = vec![0; header("content-length").parse().unwrap_or(0)];
     reader.read_exact(&mut body).unwrap();
-    requests
-        .lock()
-        .unwrap()
-        .push((request_line.clone(), header("user-agent").to_owned()));
+    requests.lock().unwrap().push((
+        request_line.clone(),
+        headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {value}"))
+            .collect(),
+    ));
 
-    let response = if let Some(moved) = target.strip_prefix("/old").filter(|_| options.moved) {
+    let response = if let Some(server) = &options.moved_to {
+        format!("HTTP/1.1 302 Found\r\nLocation: {server}{target}\r\nContent-Length: 0\r\n")
+            .into_bytes()
+    } else if let Some(moved) = target.strip_prefix("/old").filter(|_| options.moved) {
         format!("HTTP/1.1 301 Moved Permanently\r\nLocation: {moved}\r\nContent-Length: 0\r\n")
             .into_bytes()
     } else if options.private && header("authorization") != AUTHORIZATION {
@@ -214,7 +224,33 @@ fn fetches_a_public_remote() {
         "GET /remote.git/info/refs?service=git-upload-pack"
     );
     assert_eq!(requests[1].0, "POST /remote.git/git-upload-pack");
-    assert!(requests[0].1.starts_with("git/2.0 (git2-rustls "));
+    assert!(
+        requests[0]
+            .1
+            .iter()
+            .any(|header| header.starts_with("user-agent: git/2.0 (git2-rustls "))
+    );
+}
+
+#[test]
+fn sends_the_custom_headers() {
+    let server = Server::start(Options::default());
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    let mut options = FetchOptions::new();
+    options.custom_headers(&["X-Graph: notes"]);
+
+    repository
+        .remote_anonymous(&format!("{}/remote.git", server.url))
+        .unwrap()
+        .fetch(&["refs/heads/main"], Some(&mut options), None)
+        .unwrap();
+
+    let requests = server.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for (_, headers) in requests.iter() {
+        assert!(headers.contains(&"x-graph: notes".to_owned()));
+    }
 }
 
 #[test]
@@ -321,6 +357,65 @@ fn follows_a_redirect_of_the_first_request() {
             "POST /remote.git/git-upload-pack",
         ]
     );
+}
+
+#[test]
+fn asks_credentials_for_the_remote_after_a_redirect_to_another_server() {
+    let private = Server::start(Options {
+        private: true,
+        ..Options::default()
+    });
+    let public = Server::start(Options {
+        moved_to: Some(private.url.clone()),
+        ..Options::default()
+    });
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let urls = asked.clone();
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(move |url, _, _| {
+        urls.lock().unwrap().push(url.to_owned());
+        Cred::userpass_plaintext(USERNAME, PASSWORD)
+    });
+
+    let fetched = fetch(&format!("{}/remote.git", public.url), callbacks).unwrap();
+
+    assert_eq!(fetched, private.head);
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [format!("{}/remote.git", private.url)]
+    );
+    assert_eq!(public.request_lines().len(), 1);
+}
+
+#[test]
+fn refuses_a_redirect_when_the_fetch_follows_none() {
+    let server = Server::start(Options {
+        moved: true,
+        ..Options::default()
+    });
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    let mut options = FetchOptions::new();
+    options.follow_redirects(RemoteRedirect::None);
+
+    let error = repository
+        .remote_anonymous(&format!("{}/old/remote.git", server.url))
+        .unwrap()
+        .fetch(&["refs/heads/main"], Some(&mut options), None)
+        .unwrap_err();
+
+    assert_eq!(error.class(), ErrorClass::Http);
+    assert_eq!(server.request_lines().len(), 1);
+}
+
+#[test]
+fn keeps_the_password_of_the_url_out_of_the_error() {
+    let server = Server::start(Options::default());
+    let url = server.url.replace("http://", "http://ada:secret@");
+
+    let error = fetch(&format!("{url}/missing.git"), RemoteCallbacks::new()).unwrap_err();
+
+    assert!(!error.message().contains("secret"), "{}", error.message());
 }
 
 #[test]

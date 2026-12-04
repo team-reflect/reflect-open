@@ -120,6 +120,16 @@ impl From<ureq::Error> for Failure {
     }
 }
 
+/// What the owner of the remote asks of its requests.
+pub(crate) struct Options {
+    pub(crate) follows_redirects: bool,
+    /// The extra headers of each request, as `name: value` lines.
+    pub(crate) headers: Vec<String>,
+}
+
+/// Answers a username and a password for a URL.
+type AskCredentials<'a> = dyn FnMut(&str) -> Result<(String, String), Failure> + 'a;
+
 /// The requests of one remote connection.
 pub(crate) struct Session {
     agent: ureq::Agent,
@@ -137,49 +147,71 @@ impl Session {
         }
     }
 
+    /// Forgets the remote, so the next connection starts from its own URL.
+    pub(crate) fn close(&mut self) {
+        self.base = None;
+        self.authorization = None;
+    }
+
     /// Sends `body` to `service` of the remote at `url` and returns the
-    /// response body. `ask_credentials` answers a username and a password
-    /// each time the remote refuses the request.
+    /// response body. `ask_credentials` gets the URL that refused the request
+    /// and answers a username and a password for it.
     pub(crate) fn send(
         &mut self,
         url: &str,
         service: Service,
         body: &[u8],
-        ask_credentials: &mut dyn FnMut() -> Result<(String, String), Failure>,
-    ) -> Result<Box<dyn Read>, Failure> {
+        options: &Options,
+        ask_credentials: &mut AskCredentials<'_>,
+    ) -> Result<Box<dyn Read + Send>, Failure> {
+        if service.is_advertisement() {
+            self.close();
+        }
         for _ in 0..MAX_REQUESTS {
             let base = self
                 .base
-                .get_or_insert_with(|| url.trim_end_matches('/').to_owned());
+                .get_or_insert_with(|| url.trim_end_matches('/').to_owned())
+                .clone();
             let target = format!("{base}{}", service.path());
-            let response = self.request(&target, service, body)?;
+            let response = self.request(&target, service, body, options)?;
             match response.status() {
                 StatusCode::OK => {
                     let expected = service.response_type();
                     let actual = response.headers().get(header::CONTENT_TYPE);
                     if actual.is_none_or(|actual| actual != expected.as_str()) {
                         return Err(Failure::http(format!(
-                            "{target} did not answer with the content type {expected}"
+                            "{} did not answer with the content type {expected}",
+                            redact(&target)
                         )));
                     }
                     return Ok(Box::new(response.into_body().into_reader()));
                 }
                 StatusCode::UNAUTHORIZED => {
-                    let (username, password) = ask_credentials()?;
+                    let (username, password) = ask_credentials(&base)?;
                     let token = base64::engine::general_purpose::STANDARD
                         .encode(format!("{username}:{password}"));
                     self.authorization = Some(format!("Basic {token}"));
                 }
                 // Like libgit2, follow redirects only on the first request.
-                status if status.is_redirection() && service.is_advertisement() => {
+                status
+                    if status.is_redirection()
+                        && service.is_advertisement()
+                        && options.follows_redirects =>
+                {
                     self.redirect(&response, service)?;
                 }
                 status => {
-                    return Err(Failure::http(format!("{target} answered with {status}")));
+                    return Err(Failure::http(format!(
+                        "{} answered with {status}",
+                        redact(&target)
+                    )));
                 }
             }
         }
-        Err(Failure::http(format!("too many requests to {url}")))
+        Err(Failure::http(format!(
+            "too many requests to {}",
+            redact(url)
+        )))
     }
 
     fn request(
@@ -187,10 +219,16 @@ impl Session {
         target: &str,
         service: Service,
         body: &[u8],
+        options: &Options,
     ) -> Result<Response<ureq::Body>, Failure> {
         let mut request = Request::builder()
             .uri(target)
             .header(header::USER_AGENT, USER_AGENT);
+        for line in &options.headers {
+            if let Some((name, value)) = line.split_once(':') {
+                request = request.header(name.trim(), value.trim());
+            }
+        }
         if let Some(authorization) = &self.authorization {
             request = request.header(header::AUTHORIZATION, authorization);
         }
@@ -233,7 +271,9 @@ impl Session {
             .headers()
             .get(header::LOCATION)
             .and_then(|location| location.to_str().ok())
-            .ok_or_else(|| Failure::http(format!("{base} redirects without a location")))?;
+            .ok_or_else(|| {
+                Failure::http(format!("{} redirects without a location", redact(base)))
+            })?;
         let target = if location.starts_with('/') {
             format!("{}{location}", origin(base))
         } else {
@@ -241,15 +281,19 @@ impl Session {
         };
         let moved = target.strip_suffix(&service.path()).ok_or_else(|| {
             Failure::http(format!(
-                "{base} redirects to {target}, which is not a Git remote"
+                "{} redirects to {}, which is not a Git remote",
+                redact(base),
+                redact(&target)
             ))
         })?;
-        if base.starts_with("https://") && !moved.starts_with("https://") {
+        if is_https(base) && !is_https(moved) {
             return Err(Failure::http(format!(
-                "{base} redirects to {target}, which is not HTTPS"
+                "{} redirects to {}, which is not HTTPS",
+                redact(base),
+                redact(&target)
             )));
         }
-        if origin(moved) != origin(base) {
+        if !origin(moved).eq_ignore_ascii_case(&origin(base)) {
             self.authorization = None;
         }
         self.base = Some(moved.to_owned());
@@ -257,11 +301,30 @@ impl Session {
     }
 }
 
-/// The scheme and authority of `url`.
-fn origin(url: &str) -> &str {
+fn is_https(url: &str) -> bool {
+    url.get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+}
+
+/// The scheme, host and port of `url`.
+fn origin(url: &str) -> String {
+    let (prefix, _) = split_path(url);
+    redact(prefix)
+}
+
+/// `url` without its username and password.
+pub(crate) fn redact(url: &str) -> String {
+    let (prefix, path) = split_path(url);
+    let scheme = prefix.find("://").map_or(0, |scheme| scheme + 3);
+    let host = prefix.rfind('@').map_or(scheme, |user| user + 1);
+    format!("{}{}{path}", &prefix[..scheme], &prefix[host..])
+}
+
+/// Splits `url` before its path.
+fn split_path(url: &str) -> (&str, &str) {
     let authority = url.find("://").map_or(0, |scheme| scheme + 3);
     let end = url[authority..]
-        .find('/')
+        .find(['/', '?', '#'])
         .map_or(url.len(), |path| authority + path);
-    &url[..end]
+    url.split_at(end)
 }
