@@ -1,14 +1,14 @@
 //! The JNI bindings of the Android shell's `app.reflect.android.NativeCore`.
 
 use std::path::Path;
-use std::ptr;
 use std::sync::{Arc, OnceLock};
 
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
-use jni::objects::{Global, JByteArray, JClass, JObject, JObjectArray, JString, JValue};
+use jni::objects::{Global, JByteArray, JClass, JObject, JString, JValue};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use reflect_core::{Host, Reply};
 use reflect_types::{AppError, AppResult};
+use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::{
     Gate, MainTask, REFLECT_STATUS_BYTES, REFLECT_STATUS_ERROR, REFLECT_STATUS_JSON, ReflectCore,
@@ -89,6 +89,23 @@ impl Host for AndroidHost {
     }
 }
 
+/// Sends Git over HTTP through rustls and the certificate verifier of the
+/// system. libgit2 has no TLS of its own on Android.
+fn register_git_transport() -> AppResult<()> {
+    // An installed provider stays.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let tls = TlsConfig::builder()
+        .root_certs(RootCerts::PlatformVerifier)
+        .build();
+    let agent = ureq::Agent::config_builder()
+        .tls_config(tls)
+        .build()
+        .new_agent();
+    // SAFETY: `create` runs once per process, before the core uses libgit2.
+    unsafe { git2_rustls::register(agent) }
+        .map_err(|error| AppError::io(format!("Git cannot register its HTTP transport: {error}")))
+}
+
 /// Starts the core once per process. Throws a `RuntimeException` with the
 /// error JSON when the core does not start.
 #[unsafe(no_mangle)]
@@ -115,7 +132,9 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
             rustls_platform_verifier::android::init_with_env(env, context)?;
 
             let host = Arc::new(AndroidHost(env.new_global_ref(&host)?));
-            let started = parse_config(config.try_to_string(env)?.as_bytes())
+            let config = config.try_to_string(env)?;
+            let started = register_git_transport()
+                .and_then(|()| parse_config(config.as_bytes()))
                 .and_then(|config| ReflectCore::start(config, host, Arc::new(Gate::new())));
             match started {
                 Ok(core) => {
@@ -124,51 +143,6 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
                 }
                 Err(error) => env.throw(error_json(&error)),
             }
-        })
-        .resolve::<ThrowRuntimeExAndDefault>();
-}
-
-/// Adds DER CA certificates to the trust store of libgit2's OpenSSL, which
-/// has none on Android.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_NativeCore_addCertificates<'caller>(
-    mut unowned_env: EnvUnowned<'caller>,
-    _class: JClass<'caller>,
-    certificates: JObjectArray<'caller, JByteArray<'caller>>,
-) {
-    unowned_env
-        .with_env(|env| -> Result<(), Error> {
-            libgit2_sys::init();
-            let mut refused = 0;
-            for index in 0..certificates.len(env)? {
-                let der = certificates.get_element(env, index)?;
-                let der = env.convert_byte_array(&der)?;
-                let mut cursor = der.as_ptr();
-                // SAFETY: `cursor` points at `der.len()` readable bytes.
-                // `GIT_OPT_ADD_SSL_X509_CERT` calls `X509_STORE_add_cert` on
-                // the store of libgit2's SSL context. The store takes its own
-                // lock and its own reference, so a concurrent Git operation is
-                // safe and `X509_free` drops only this reference.
-                unsafe {
-                    let x509 = openssl_sys::d2i_X509(ptr::null_mut(), &mut cursor, der.len() as _);
-                    if x509.is_null() {
-                        refused += 1;
-                        continue;
-                    }
-                    let status = libgit2_sys::git_libgit2_opts(
-                        libgit2_sys::GIT_OPT_ADD_SSL_X509_CERT as _,
-                        x509,
-                    );
-                    openssl_sys::X509_free(x509);
-                    if status < 0 {
-                        refused += 1;
-                    }
-                }
-            }
-            if refused > 0 {
-                log::warn!("Git over HTTPS does not trust {refused} system CA certificates");
-            }
-            Ok(())
         })
         .resolve::<ThrowRuntimeExAndDefault>();
 }

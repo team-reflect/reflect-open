@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.system.Os
 import java.io.File
-import java.security.KeyStore
-import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /** The Rust core of the process, in `libreflect_ffi.so`. */
@@ -43,16 +41,6 @@ object NativeCore {
                 .put("appDataDir", files.path)
                 .put("userAgent", "Reflect/${BuildConfig.VERSION_NAME}")
         create(application, config.toString(), this)
-        thread(name = "ca-certificates") {
-            val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
-            val certificates =
-                store
-                    .aliases()
-                    .toList()
-                    .filter { it.startsWith("system:") }
-                    .mapNotNull { store.getCertificate(it)?.encoded }
-            addCertificates(certificates.toTypedArray())
-        }
     }
 
     fun emit(name: String, json: String) {
@@ -60,9 +48,6 @@ object NativeCore {
     }
 
     @JvmStatic private external fun create(context: Context, configJson: String, host: NativeCore)
-
-    /** Adds DER certificates to the trust store of Git over HTTPS. */
-    @JvmStatic private external fun addCertificates(certificates: Array<ByteArray>)
 
     /** Runs one command of the core. `reply` runs on a Rust thread. */
     @JvmStatic

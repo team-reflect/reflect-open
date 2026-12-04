@@ -20,11 +20,12 @@ reflect-types = { workspace = true }
 serde_json = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
+git2-rustls = { workspace = true }
 jni = { workspace = true }
-libgit2-sys = { workspace = true }
 ndk-context = { workspace = true }
-openssl-sys = { workspace = true }
+rustls = { workspace = true }
 rustls-platform-verifier = { workspace = true }
+ureq = { workspace = true, features = ["platform-verifier"] }
 
 [dev-dependencies]
 reflect-graph-io = { workspace = true }
