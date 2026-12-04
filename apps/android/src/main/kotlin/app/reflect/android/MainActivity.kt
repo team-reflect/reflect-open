@@ -3,7 +3,6 @@ package app.reflect.android
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Bundle
-import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -39,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     AndroidView(
                         factory = { createWebView(this@MainActivity) },
+                        onRelease = { it.destroy() },
                         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     )
                 }
@@ -82,8 +82,6 @@ private fun createWebView(activity: ComponentActivity): WebView {
                     view: WebView,
                     detail: RenderProcessGoneDetail,
                 ): Boolean {
-                    (view.parent as? ViewGroup)?.removeView(view)
-                    view.destroy()
                     activity.recreate()
                     return true
                 }
