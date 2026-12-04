@@ -95,7 +95,6 @@ jobs:
             'scripts/ios-simulator.ts'
             'scripts/test-ios.ts'
           )
-
           android_files=(
             '.github/*'
             'apps/android/*'
