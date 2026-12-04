@@ -58,6 +58,8 @@ detekt {
   buildUponDefaultConfig = true
 }
 
+tasks.named("check") { dependsOn("detektMain") }
+
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
