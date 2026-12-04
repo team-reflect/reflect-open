@@ -60,11 +60,6 @@ detekt {
 
 tasks.named("check") { dependsOn("detektMain") }
 
-dependencyLocking {
-    lockAllConfigurations()
-    lockMode = LockMode.STRICT
-}
-
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
