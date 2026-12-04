@@ -16,6 +16,8 @@ pluginManagement {
         // https://maven-central.storage.googleapis.com/index.html
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
+        // Last, so only artifacts missing from the mirror and the portal reach it.
+        mavenCentral()
     }
 }
 
@@ -32,6 +34,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
     }
 }
 
