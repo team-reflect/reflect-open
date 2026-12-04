@@ -49,10 +49,11 @@ describe('createAndroidIpcTransport', () => {
 
     void ipc.invoke('ping', { a: 1 })
 
-    expect(new Uint8Array(port.sent[1] as ArrayBuffer)).toEqual(
+    expect(port.sent).toEqual([
+      'ready',
       // id, command length, command, headers length, args
-      bytes([1, 0, 0, 0], [4, 0], 'ping', [0, 0, 0, 0], '{"a":1}'),
-    )
+      bytes([1, 0, 0, 0], [4, 0], 'ping', [0, 0, 0, 0], '{"a":1}').buffer,
+    ])
   })
 
   it('sends a binary command with its headers as JSON and its body as raw bytes', () => {
@@ -60,22 +61,23 @@ describe('createAndroidIpcTransport', () => {
 
     void ipc.invokeBinary!('up', new Uint8Array([7, 8, 9]), { 'x-id': 'u1' })
 
-    expect(new Uint8Array(port.sent[1] as ArrayBuffer)).toEqual(
+    expect(port.sent).toEqual([
+      'ready',
       // id, command length, command, headers length, headers, body
-      bytes([1, 0, 0, 0], [2, 0], 'up', [13, 0, 0, 0], '{"x-id":"u1"}', [7, 8, 9]),
-    )
+      bytes([1, 0, 0, 0], [2, 0], 'up', [13, 0, 0, 0], '{"x-id":"u1"}', [7, 8, 9]).buffer,
+    ])
   })
 
   it('numbers the calls and settles each with the reply of its id', async () => {
     const { port, ipc } = connect()
-    const first = ipc.invoke('app_version', {})
+    const first = ipc.invoke('note_read', { path: 'a.md' })
     const second = ipc.invoke('app_version', {})
 
-    port.receive(reply(2, 0, encoder.encode('"second"')))
+    port.receive(reply(2, 0, encoder.encode('"1.2.3"')))
     port.receive(reply(1, 0, encoder.encode('{"text":"# Today"}')))
 
     await expect(first).resolves.toEqual({ text: '# Today' })
-    await expect(second).resolves.toBe('second')
+    await expect(second).resolves.toBe('1.2.3')
   })
 
   it('resolves a bytes reply with an `ArrayBuffer`', async () => {

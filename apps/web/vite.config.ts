@@ -10,8 +10,9 @@ import pkg from './package.json' with { type: 'json' }
 // `TAURI_ENV_PLATFORM` picks the platform root and the output directory. The
 // Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`
 // and `pnpm build:web:android` to `android`.
+const env = process.env.TAURI_ENV_PLATFORM
+
 const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
-  const env = process.env.TAURI_ENV_PLATFORM
   if (!env) {
     return 'unknown'
   }
@@ -31,7 +32,7 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
 })()
 
 // iOS and Android share the mobile root but are separate bundles: the platform is compiled in.
-const outDir = process.env.TAURI_ENV_PLATFORM === 'android' ? 'dist/android' : `dist/${platform}`
+const outDir = env === 'android' ? 'dist/android' : `dist/${platform}`
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({

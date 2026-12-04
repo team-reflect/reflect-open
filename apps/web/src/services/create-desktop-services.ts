@@ -9,7 +9,6 @@ import {
   createBrowserHttpService,
   createNoDeepLinkSource,
   createPosixPathTransport,
-  localhostFileSrc,
   reachWebStorage,
   type ClockService,
   type CoreAdapters,
@@ -103,7 +102,9 @@ export function createDesktopAdapters(
         ...common,
         http: createAndroidHttpService(transport),
         path: createPosixPathTransport('/'),
-        convertFileSrc: localhostFileSrc,
+        convertFileSrc: (filePath, protocol) => {
+          return `https://${protocol}.localhost/${encodeURIComponent(filePath)}`
+        },
         deepLink: createNoDeepLinkSource(),
       }
     case 'browser':

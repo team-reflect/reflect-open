@@ -5,9 +5,9 @@ import { createAndroidHttpService } from './android-http.ts'
 
 interface Call {
   command: string
-  args?: Record<string, unknown>
-  body?: Uint8Array
-  headers?: Record<string, string>
+  args?: Record<string, unknown> | undefined
+  body?: Uint8Array | undefined
+  headers?: Record<string, string> | undefined
 }
 
 const HEAD = {
@@ -18,10 +18,10 @@ const HEAD = {
 }
 
 interface ShellOptions {
-  head?: object
-  chunks?: string[]
-  startGate?: Promise<void>
-  holdReads?: boolean
+  head?: typeof HEAD | undefined
+  chunks?: string[] | undefined
+  startGate?: Promise<void> | undefined
+  holdReads?: boolean | undefined
 }
 
 /**
@@ -126,6 +126,15 @@ describe('createAndroidHttpService', () => {
     controller.abort()
 
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
+    expect(shell.commands()).toEqual(['host.http_start', 'host.http_read', 'host.http_cancel'])
+  })
+
+  it('cancels the native request when the reader cancels the body', async () => {
+    const shell = createShell({ chunks: ['a', 'b'] })
+
+    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a')
+    await response.body!.cancel()
+
     expect(shell.commands()).toEqual(['host.http_start', 'host.http_read', 'host.http_cancel'])
   })
 

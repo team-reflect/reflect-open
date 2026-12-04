@@ -17,8 +17,8 @@ declare global {
   }
 }
 
+const STATUS_JSON = 0
 const STATUS_BYTES = 1
-const STATUS_ERROR = 2
 
 /**
  * The largest message that the WebView message port carries.
@@ -26,14 +26,36 @@ const STATUS_ERROR = 2
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
 
 /**
+ * Encode a call as
+ * `[u32 id][u16 commandLength][command][u32 headersLength][headers JSON][body]`,
+ * little-endian.
+ */
+function encodeCall(
+  id: number,
+  command: Uint8Array,
+  headers: Uint8Array,
+  body: Uint8Array,
+): ArrayBuffer {
+  const headersAt = 4 + 2 + command.length + 4
+  const frame = new Uint8Array(headersAt + headers.length + body.length)
+  const view = new DataView(frame.buffer)
+  view.setUint32(0, id, true)
+  view.setUint16(4, command.length, true)
+  frame.set(command, 6)
+  view.setUint32(headersAt - 4, headers.length, true)
+  frame.set(headers, headersAt)
+  frame.set(body, headersAt + headers.length)
+  return frame.buffer
+}
+
+/**
  * Connect to the Android shell through `port`, then tell the shell that the
  * page takes events.
  *
- * A call is an `ArrayBuffer` frame
- * `[u32 id][u16 commandLength][command][u32 headersLength][headers JSON][body]`,
- * little-endian. A JSON command has no headers and the JSON args as its body.
- * The shell answers `[u32 id][u8 status][payload]`: JSON, raw bytes, or a
- * `{ kind, message }` error. An event is the string `<name>\n<payload JSON>`.
+ * A JSON command is a call with no headers and the JSON args as its body. The
+ * shell answers `[u32 id][u8 status][payload]`: JSON (status 0), raw bytes
+ * (status 1), or a `{ kind, message }` error (status 2). An event is the
+ * string `<name>\n<payload JSON>`.
  */
 export function createAndroidIpcTransport(
   port: AndroidMessagePort,
@@ -65,37 +87,28 @@ export function createAndroidIpcTransport(
       return
     }
     const value: unknown = JSON.parse(decoder.decode(payload))
-    if (status === STATUS_ERROR) {
-      call.reject(toAppError(value))
-    } else {
+    if (status === STATUS_JSON) {
       call.resolve(value)
+    } else {
+      call.reject(toAppError(value))
     }
   }
+  port.postMessage('ready')
 
-  function send(command: string, headers: Uint8Array, body: Uint8Array): Promise<unknown> {
-    const name = encoder.encode(command)
-    const frame = new Uint8Array(10 + name.length + headers.length + body.length)
-    if (frame.length > MAX_FRAME_BYTES) {
-      return Promise.reject(
-        new AppError('io', `the call "${command}" is larger than ${MAX_FRAME_BYTES} bytes`),
-      )
-    }
+  async function send(command: string, headers: Uint8Array, body: Uint8Array): Promise<unknown> {
     const id = nextId
     nextId += 1
-    const view = new DataView(frame.buffer)
-    view.setUint32(0, id, true)
-    view.setUint16(4, name.length, true)
-    frame.set(name, 6)
-    view.setUint32(6 + name.length, headers.length, true)
-    frame.set(headers, 10 + name.length)
-    frame.set(body, 10 + name.length + headers.length)
+    const frame = encodeCall(id, encoder.encode(command), headers, body)
+    if (frame.byteLength > MAX_FRAME_BYTES) {
+      throw new AppError('io', `the call "${command}" is larger than ${MAX_FRAME_BYTES} bytes`)
+    }
     const call = Promise.withResolvers<unknown>()
     pending.set(id, call)
-    port.postMessage(frame.buffer)
-    return call.promise
+    port.postMessage(frame)
+    return await call.promise
   }
 
-  const ipc: IpcBridge = {
+  return {
     invoke: (command, args) => {
       return send(command, new Uint8Array(), encoder.encode(JSON.stringify(args)))
     },
@@ -110,7 +123,4 @@ export function createAndroidIpcTransport(
       return Promise.resolve()
     },
   }
-
-  port.postMessage('ready')
-  return ipc
 }

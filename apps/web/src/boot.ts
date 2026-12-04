@@ -29,23 +29,25 @@ const facts = detectPlatformFacts(hostKind)
  */
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
+const consoleLogger = createConsoleLogger()
+
 const transport =
   pendingDevIpc?.transport ??
   (hostKind === 'swift'
     ? createSwiftIpcTransport(fetch)
     : hostKind === 'android' && window.reflectHost !== undefined
-      ? createAndroidIpcTransport(window.reflectHost, createConsoleLogger())
+      ? createAndroidIpcTransport(window.reflectHost, consoleLogger)
       : createTauriIpcTransport())
 
 function createLogger(): LoggerService {
   switch (hostKind) {
     case 'tauri':
-      return createTauriLogger(createConsoleLogger())
+      return createTauriLogger(consoleLogger)
     case 'swift':
-      return createSwiftLogger(createConsoleLogger(), transport)
+      return createSwiftLogger(consoleLogger, transport)
     case 'android':
     case 'browser':
-      return createConsoleLogger()
+      return consoleLogger
   }
 }
 

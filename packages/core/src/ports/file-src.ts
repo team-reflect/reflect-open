@@ -20,10 +20,3 @@ export interface FileSrcSource {
 export function appleFileSrc(filePath: string, protocol: string): string {
   return `${protocol}://localhost/${encodeURIComponent(filePath)}`
 }
-
-/**
- * The `https://<protocol>.localhost` URL shape of the Android shell.
- */
-export function localhostFileSrc(filePath: string, protocol: string): string {
-  return `https://${protocol}.localhost/${encodeURIComponent(filePath)}`
-}
