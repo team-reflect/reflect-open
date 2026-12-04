@@ -83,6 +83,8 @@ jobs:
             '*.sql'
             'apps/tauri/*.json'
           )
+          # We don't need to cover every case for Swift and Android, just the most common cases
+          # that would require a Swift build. The CI on master will run all the tests anyway.
           swift_files=(
             '.github/*'
             '*.swift'
@@ -97,18 +99,11 @@ jobs:
           )
           android_files=(
             '.github/*'
-            '*.gradle.kts'
-            '*.toml'
+            '*.kts'
             'apps/android/*'
-            'apps/tauri/tauri.conf.json'
-            'apps/web/vite.config.ts'
-            'Cargo.lock'
-            'crates/*'
             'gradle/*'
             'gradle.properties'
             'gradlew'
-            'mise.lock'
-            'package.json'
             'scripts/build-android-*.sh'
           )
 
