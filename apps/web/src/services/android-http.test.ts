@@ -14,7 +14,6 @@ const HEAD = {
   stream: 7,
   status: 200,
   statusText: 'OK',
-  url: 'https://example.com/stream',
   headers: [['content-type', 'text/event-stream']],
 }
 
@@ -128,5 +127,18 @@ describe('createAndroidHttpService', () => {
 
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
     expect(shell.commands()).toEqual(['host.http_start', 'host.http_read', 'host.http_cancel'])
+  })
+
+  it('keeps the native stream after the body ends and the signal aborts later', async () => {
+    const shell = createShell({ chunks: ['done'] })
+    const controller = new AbortController()
+
+    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a', {
+      signal: controller.signal,
+    })
+    expect(await response.text()).toBe('done')
+    controller.abort()
+
+    expect(shell.commands()).not.toContain('host.http_cancel')
   })
 })

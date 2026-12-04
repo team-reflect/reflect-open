@@ -10,11 +10,13 @@ interface ResponseHead {
 
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
+const unreadBodies = new FinalizationRegistry<() => Promise<void>>((cancel) => void cancel())
+
 /**
  * HTTP through the Android shell's `host.http_*` commands. The shell sends the
  * request from native code, so webview CORS does not apply, and the page pulls
- * the response body chunk by chunk. Aborting the request's signal cancels the
- * native request.
+ * the response body chunk by chunk. Aborting the request's signal, or the
+ * garbage collection of an unfinished body, cancels the native request.
  */
 export function createAndroidHttpService(ipc: IpcBridge): HttpService {
   return {
@@ -48,7 +50,11 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
         void cancel()
         return new Response(null, responseInit)
       }
-      request.signal.addEventListener('abort', () => void cancel(), { once: true })
+      const bodyEnd = new AbortController()
+      request.signal.addEventListener('abort', () => void cancel(), {
+        once: true,
+        signal: bodyEnd.signal,
+      })
 
       const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
@@ -61,12 +67,15 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
           }
           if (chunk.byteLength === 0) {
             controller.close()
+            bodyEnd.abort()
+            unreadBodies.unregister(stream)
           } else {
             controller.enqueue(new Uint8Array(chunk))
           }
         },
         cancel,
       })
+      unreadBodies.register(stream, cancel, stream)
       return new Response(stream, responseInit)
     },
   }

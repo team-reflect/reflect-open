@@ -107,7 +107,6 @@ internal class HttpProxy {
                 .put("stream", stream)
                 .put("status", status)
                 .put("statusText", connection.responseMessage.orEmpty())
-                .put("url", connection.url.toString())
                 .put("headers", headers)
         reply.succeed(answer.toString())
     }
