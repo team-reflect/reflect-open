@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window background in night mode, so the window does not flash
+         white before Compose draws the dark color scheme. -->
+    <style name="Theme.Reflect" parent="android:Theme.Material.NoActionBar" />
+</resources>
