@@ -1,8 +1,8 @@
 package app.reflect.android
 
-import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
       ReflectTheme {
         Surface(Modifier.fillMaxSize()) {
           AndroidView(
-            factory = ::createWebView,
+            factory = { createWebView(this@MainActivity) },
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
           )
         }
@@ -60,13 +60,13 @@ private fun ReflectTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
-private fun createWebView(context: Context): WebView {
+private fun createWebView(activity: ComponentActivity): WebView {
   val assetLoader =
     WebViewAssetLoader.Builder()
       .setDomain(DOMAIN)
-      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
       .build()
-  return WebView(context).apply {
+  return WebView(activity).apply {
     settings.javaScriptEnabled = true
     webViewClient =
       object : WebViewClientCompat() {
@@ -74,6 +74,11 @@ private fun createWebView(context: Context): WebView {
           view: WebView,
           request: WebResourceRequest,
         ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+          activity.recreate()
+          return true
+        }
       }
     loadUrl(INDEX_URL)
   }
