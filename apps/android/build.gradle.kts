@@ -7,9 +7,9 @@
 // every module that applies a plugin with a version loads its own copy of
 // it. With more than one module, AGP and the Kotlin plugin then run as
 // several copies, and the Kotlin plugin warns that it was "loaded multiple
-// times in different subprojects". With only
-// `:app` the build also works without this file (tested); it stays so that
-// a second module needs no build changes.
+// times in different subprojects". With only `:app` the build also works
+// without this file (tested); it stays so that a second module needs no
+// build changes.
 //
 // `android create` generated this file once. No tool regenerates or
 // overwrites it: Gradle only reads it, and plugin versions live in
