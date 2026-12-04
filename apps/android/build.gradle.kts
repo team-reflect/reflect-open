@@ -40,6 +40,7 @@ android {
 kotlin {
   compilerOptions {
     allWarningsAsErrors = true
+    extraWarnings = true
     freeCompilerArgs.add("-Xreturn-value-checker=full")
   }
 }
