@@ -84,9 +84,7 @@ jobs:
             'Cargo.lock'
             '*.sql'
             'apps/tauri/*.json'
-            'apple/Sources/TypesShared/*'
           )
-          # FIXME: why do we need apple/Sources/TypesShared/ in rust_files
           swift_files=(
             '.github/*'
             '*.swift'
