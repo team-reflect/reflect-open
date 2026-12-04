@@ -33,6 +33,13 @@ android {
   }
 }
 
+kotlin {
+  compilerOptions {
+    allWarningsAsErrors = true
+    freeCompilerArgs.add("-Xreturn-value-checker=full")
+  }
+}
+
 ktfmt {
   googleStyle()
 }
