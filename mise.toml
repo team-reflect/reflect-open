@@ -14,3 +14,11 @@ mr-boxington = "1.31.0"
 [wrappers.cargo]
 command = "mbx"
 env = { MBX_CARGO_SHIM_MODE = "1" }
+
+# Runs Gradle in the current directory. mise installs Gradle when this task
+# runs, not on `mise install`. ./gradlew runs this task.
+[tasks.gradle]
+description = "Run Gradle, e.g. `mise run gradle :apps-android:assembleDebug`"
+dir = "{{cwd}}"
+tools.gradle = "9.9.3"
+run = "gradle"
