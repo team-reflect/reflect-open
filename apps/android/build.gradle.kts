@@ -1,6 +1,7 @@
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.detekt)
   alias(libs.plugins.ktfmt)
 }
 
@@ -47,10 +48,16 @@ ktfmt {
   googleStyle()
 }
 
+detekt {
+  config.setFrom("detekt.yml")
+  buildUponDefaultConfig = true
+}
+
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.webkit)
   lintChecks(libs.slack.compose.lints)
+  detektPlugins(libs.compose.rules.detekt)
 }
