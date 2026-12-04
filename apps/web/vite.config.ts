@@ -31,7 +31,7 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   throw new Error(`Unknown environment variable TAURI_ENV_PLATFORM: ${env}`)
 })()
 
-// iOS and Android share the mobile root but are separate bundles: the platform is compiled in.
+// iOS and Android share the mobile root but are separate bundles: the platform is compiled in. // FIXME: remove this comment
 const outDir = env === 'android' ? 'dist/android' : `dist/${platform}` // FIXME: I don't understand this. Let's just make platform as "ios" | "android" | "desktop" | "unknown" so that we can just use outDir = `dist/${platform}` here.
 
 // https://vite.dev/config/
