@@ -76,6 +76,7 @@ internal class Bridge(webView: WebView) {
     private val lock = Any()
     private var page: JavaScriptReplyProxy? = null
     private val pending = ArrayDeque<String>()
+    private val eventHandler: (String, String) -> Unit = ::emit
 
     init {
         WebViewCompat.addWebMessageListener(webView, "reflectHost", setOf(APP_ORIGIN)) {
@@ -91,7 +92,7 @@ internal class Bridge(webView: WebView) {
                 }
             }
         }
-        NativeCore.onEvent = ::emit
+        NativeCore.onEvent = eventHandler
     }
 
     /** Sends an event to the page, or queues it until the page is ready. */
@@ -115,7 +116,7 @@ internal class Bridge(webView: WebView) {
     }
 
     fun destroy() {
-        NativeCore.onEvent = { _, _ -> }
+        if (NativeCore.onEvent === eventHandler) NativeCore.onEvent = { _, _ -> }
         http.closeAll()
     }
 

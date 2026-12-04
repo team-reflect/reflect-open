@@ -22,10 +22,12 @@ internal class HttpProxy {
 
     private val streams = ConcurrentHashMap<Int, Stream>()
     private val nextStream = AtomicInteger(1)
+    private val generation = AtomicInteger()
 
     /** Takes `{ url, method, headers }`, where `headers` is the JSON text of `[name, value][]`. */
     fun start(meta: JSONObject, body: ByteArray, reply: NativeCore.Reply) {
         val headers = JSONArray(meta.getString("headers"))
+        val opened = generation.get()
         executor.execute {
             try {
                 val url = URL(meta.getString("url"))
@@ -45,7 +47,7 @@ internal class HttpProxy {
                     connection.setFixedLengthStreamingMode(body.size)
                     connection.outputStream.use { it.write(body) }
                 }
-                respond(connection, reply)
+                respond(connection, opened, reply)
             } catch (error: IOException) {
                 reply.fail("network", error.toString())
             } catch (error: IllegalArgumentException) {
@@ -78,11 +80,12 @@ internal class HttpProxy {
     }
 
     fun closeAll() {
+        generation.incrementAndGet()
         val ids = streams.keys.toList()
         executor.execute { ids.forEach(::close) }
     }
 
-    private fun respond(connection: HttpURLConnection, reply: NativeCore.Reply) {
+    private fun respond(connection: HttpURLConnection, opened: Int, reply: NativeCore.Reply) {
         val status = connection.responseCode
         val headers = JSONArray()
         for ((name, values) in connection.headerFields) {
@@ -97,6 +100,8 @@ internal class HttpProxy {
             }
         val stream = nextStream.getAndIncrement()
         streams[stream] = Stream(connection, body)
+        // Registering before the check lets `closeAll` or this line close an outdated stream.
+        if (opened != generation.get()) return close(stream)
         val answer =
             JSONObject()
                 .put("stream", stream)

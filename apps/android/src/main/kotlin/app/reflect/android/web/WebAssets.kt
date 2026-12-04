@@ -61,13 +61,16 @@ internal object AssetRoute {
         val range =
             request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
         val latch = CountDownLatch(1)
-        var answer: ByteArray? = null
-        NativeCore.assetResolve(path, request.url.encodedQuery, range) { _, payload ->
+        var status = NativeCore.STATUS_ERROR
+        lateinit var answer: ByteArray
+        NativeCore.assetResolve(path, request.url.encodedQuery, range) { replyStatus, payload ->
+            status = replyStatus
             answer = payload
             latch.countDown()
         }
         latch.await()
-        return JSONObject(answer?.decodeToString().orEmpty())
+        if (status != NativeCore.STATUS_JSON) throw IOException(answer.decodeToString())
+        return JSONObject(answer.decodeToString())
     }
 
     private fun answer(file: JSONObject): WebResourceResponse {
@@ -78,7 +81,7 @@ internal object AssetRoute {
         val selected = file.optJSONObject("range")
         val start = selected?.getLong("start") ?: 0
         val end = selected?.getLong("end") ?: (total - 1)
-        val length = if (total == 0L) 0 else end - start + 1
+        val length = end - start + 1
         val headers =
             mutableMapOf(
                 "Access-Control-Allow-Origin" to APP_ORIGIN,

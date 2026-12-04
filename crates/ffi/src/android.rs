@@ -1,5 +1,4 @@
 //! The JNI bindings of the Android shell's `app.reflect.android.NativeCore`.
-//! Each native method calls the C ABI function of the same purpose.
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
@@ -24,7 +23,7 @@ fn optional_c_string(env: &mut Env, string: &JString) -> Result<Option<CString>,
 }
 
 fn c_string(env: &mut Env, string: &JString) -> Result<CString, Error> {
-    Ok(CString::new(string.try_to_string(env)?).unwrap_or_default())
+    CString::new(string.try_to_string(env)?).map_err(|error| Error::ParseFailed(error.to_string()))
 }
 
 /// Calls `callback` with the thread attached to the JVM. A Java exception or

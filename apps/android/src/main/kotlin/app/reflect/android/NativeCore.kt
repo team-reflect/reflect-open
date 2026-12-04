@@ -40,7 +40,11 @@ object NativeCore {
         thread(name = "ca-certificates") {
             val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
             val certificates =
-                store.aliases().toList().mapNotNull { store.getCertificate(it)?.encoded }
+                store
+                    .aliases()
+                    .toList()
+                    .filter { it.startsWith("system:") }
+                    .mapNotNull { store.getCertificate(it)?.encoded }
             addCertificates(certificates.toTypedArray())
         }
     }
