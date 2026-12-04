@@ -18,8 +18,9 @@ const platform: 'ios' | 'android' | 'desktop' | 'unknown' = (() => {
 
   switch (env) {
     case 'ios':
+      return 'ios'
     case 'android':
-      return env
+      return 'android'
     case 'windows':
     case 'darwin':
     case 'linux':
@@ -30,7 +31,8 @@ const platform: 'ios' | 'android' | 'desktop' | 'unknown' = (() => {
   throw new Error(`Unknown environment variable TAURI_ENV_PLATFORM: ${env}`)
 })()
 
-const platformRoot = platform === 'ios' || platform === 'android' ? 'mobile' : platform
+const platformRoot: 'mobile' | 'desktop' | 'unknown' =
+  platform === 'ios' || platform === 'android' ? 'mobile' : platform
 const outDir = `dist/${platform}`
 
 // https://vite.dev/config/
