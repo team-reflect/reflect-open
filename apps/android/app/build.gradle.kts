@@ -4,11 +4,16 @@ plugins {
 }
 
 android {
-  namespace = "com.example.reflect"
+  namespace = "app.reflect.android"
   defaultConfig {
-    applicationId = "com.example.reflect"
+    applicationId = "app.reflect.android"
     versionCode = 1
-    versionName = "1.0"
+    versionName = "0.0.0"
+  }
+  buildTypes {
+    debug {
+      applicationIdSuffix = ".dev"
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
