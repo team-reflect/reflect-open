@@ -1,4 +1,9 @@
 pluginManagement {
+    val agp =
+        file("gradle/libs.versions.toml").readLines().firstNotNullOf {
+            Regex("""^agp = "(.+)"$""").find(it)?.groupValues?.get(1)
+        }
+    plugins { id("com.android.settings") version agp }
     repositories {
         google {
             content {
@@ -12,10 +17,7 @@ pluginManagement {
     }
 }
 
-plugins {
-    // Must match `agp` in gradle/libs.versions.toml.
-    id("com.android.settings") version "9.5.3"
-}
+plugins { id("com.android.settings") }
 
 android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
