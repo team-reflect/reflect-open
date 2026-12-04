@@ -1,4 +1,4 @@
-# https://detekt.dev/docs/2.0.0-alpha.7/introduction/compose/
+# https://detekt.dev/docs/2.0.0-alpha.6/introduction/compose/
 complexity:
   LongParameterList:
     ignoreDefaultParameters: true
