@@ -32,6 +32,11 @@ dist-ssr
 .env.*
 !.env.example
 
+.gradle/
+.kotlin/
+build/
+local.properties
+
 # Monorepo / build caches
 .turbo
 /target

@@ -15,7 +15,18 @@
     ".": {
       "package-name": "reflect-open",
       "changelog-path": "apps/web/CHANGELOG.md",
-      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension"],
+      "exclude-paths": [
+        "docs",
+        "fixtures",
+        ".github",
+        "apps/extension",
+        "apps/android",
+        "build.gradle.kts",
+        "gradle",
+        "gradle.properties",
+        "gradlew",
+        "settings.gradle.kts"
+      ],
       "extra-files": [
         {
           "type": "json",
