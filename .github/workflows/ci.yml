@@ -443,8 +443,6 @@ jobs:
         if: matrix.name == 'Linux'
         run: cargo shear
 
-  # A single job for branch protection to require, instead of listing every
-  # job as a required status check.
   test-android:
     needs: classify
     if: needs.classify.outputs.test-android == 'true'
@@ -489,6 +487,8 @@ jobs:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: echo "[Download the debug APK]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
+  # A single job for branch protection to require, instead of listing every
+  # job as a required status check.
   all-green:
     runs-on: ubuntu-slim
     timeout-minutes: 10
