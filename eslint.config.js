@@ -109,8 +109,99 @@ const maybePromiseRule = {
   },
 }
 
+/**
+ * Zod, not a type assertion, for parsed JSON: `JSON.parse(text) as T` and
+ * `<T>JSON.parse(text)` skip the check that the data has the shape of `T`.
+ */
+const jsonParseAssertionRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      useZod:
+        'Parse JSON with a Zod schema (`schema.parse(JSON.parse(text))`), not a type assertion.',
+    },
+  },
+  create(context) {
+    const isJsonParse = (node) => {
+      return (
+        node.type === 'CallExpression' &&
+        node.callee.type === 'MemberExpression' &&
+        node.callee.object.type === 'Identifier' &&
+        node.callee.object.name === 'JSON' &&
+        node.callee.property.type === 'Identifier' &&
+        node.callee.property.name === 'parse'
+      )
+    }
+    const check = (node) => {
+      if (isJsonParse(node.expression)) {
+        context.report({ node, messageId: 'useZod' })
+      }
+    }
+    return { TSAsExpression: check, TSTypeAssertion: check }
+  },
+}
+
+/**
+ * No `'use client'` / `'use server'` directives: the app is a Vite SPA with no
+ * server components.
+ */
+const noServerDirectivesRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      noDirective: 'Remove `{{directive}}`: the app is a Vite SPA with no server components.',
+    },
+  },
+  create(context) {
+    return {
+      ExpressionStatement(node) {
+        if (node.directive === 'use client' || node.directive === 'use server') {
+          context.report({ node, messageId: 'noDirective', data: { directive: node.directive } })
+        }
+      },
+    }
+  },
+}
+
+/**
+ * Only the composition roots import `boot.ts`: everything else reads services
+ * from `useCoreServices()` / `useAppServices()` or takes them in `deps`.
+ */
+const bootImportRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      noBootImport:
+        'Only `main.tsx` and `platform-root.*.tsx` import `boot.ts`. Read services from `useCoreServices()` / `useAppServices()`, or take them in `deps`.',
+    },
+  },
+  create(context) {
+    const check = (node) => {
+      const source = node.source
+      if (source?.type === 'Literal' && /(?:^@\/|\/)boot(?:\.ts)?$/.test(String(source.value))) {
+        context.report({ node, messageId: 'noBootImport' })
+      }
+    }
+    return {
+      ImportDeclaration: check,
+      ImportExpression: check,
+      ExportAllDeclaration: check,
+      ExportNamedDeclaration: check,
+    }
+  },
+}
+
 const architecturePlugin = {
-  rules: { 'maybe-promise': maybePromiseRule, 'vi-mock-allowlist': viMockAllowlistRule },
+  rules: {
+    'boot-import': bootImportRule,
+    'json-parse-assertion': jsonParseAssertionRule,
+    'maybe-promise': maybePromiseRule,
+    'no-server-directives': noServerDirectivesRule,
+    'vi-mock-allowlist': viMockAllowlistRule,
+  },
 }
 
 // ---------------------------------------------------------------------------
@@ -269,7 +360,13 @@ export default defineESLintConfig(
     jsdoc: false,
   },
   {
-    ignores: ['./design-system/', '**/.wxt/', '**/.output/', 'apps/ios/Extensions/'],
+    ignores: [
+      './design-system/',
+      '**/.wxt/',
+      '**/.output/',
+      'apps/ios/Extensions/',
+      'packages/index-wasm/pkg/',
+    ],
   },
   {
     linterOptions: {
@@ -292,6 +389,9 @@ export default defineESLintConfig(
       // `import('x').T` in a type position: write a top-level `import type`.
       '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
       'architecture/maybe-promise': 'error',
+      'architecture/no-server-directives': 'error',
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      'unicorn/filename-case': ['error', { case: 'kebabCase' }],
       'no-restricted-properties': [
         'error',
         {
@@ -310,10 +410,41 @@ export default defineESLintConfig(
     },
   },
 
+  // Rule: untrusted JSON goes through Zod. IPC and wasm results are typed by
+  // the Rust command table; tests and scripts parse their own output.
+  {
+    files: [
+      `apps/web/src/**/*.${SOURCE_EXTENSIONS}`,
+      `apps/extension/**/*.${SOURCE_EXTENSIONS}`,
+      `packages/{app,core,modules,utils}/src/**/*.${SOURCE_EXTENSIONS}`,
+    ],
+    ignores: [`**/*.test.${SOURCE_EXTENSIONS}`, '**/testing/**', '**/test-utils/**'],
+    plugins: { architecture: architecturePlugin },
+    rules: { 'architecture/json-parse-assertion': 'error' },
+  },
+
+  // `NoteTools` is a `type`: the AI SDK's `ToolSet` needs an index signature,
+  // which an interface does not have.
+  {
+    files: ['packages/core/src/ai/chat/note-tools-service.ts'],
+    rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
+  },
+
+  // Rule: only the composition roots import `boot.ts`.
+  {
+    files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
+    ignores: ['apps/web/src/main.tsx', 'apps/web/src/platform-root.*.tsx'],
+    plugins: { architecture: architecturePlugin },
+    rules: { 'architecture/boot-import': 'error' },
+  },
+
   // Generated from Rust: `Option<serde_json::Value>` prints as `unknown | null`.
   {
     files: ['packages/types/src/*-gen.ts'],
-    rules: { '@typescript-eslint/no-redundant-type-constituents': 'off' },
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': 'off',
+      '@typescript-eslint/no-redundant-type-constituents': 'off',
+    },
   },
 
   // Rule: no module-level state in core. Every service is built by

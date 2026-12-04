@@ -81,7 +81,11 @@ function request(overrides: Partial<DescribeAssetRequest> = {}): Promise<string>
   })
 }
 
-type PromptPart = { type: string; mediaType?: string; text?: string }
+interface PromptPart {
+  type: string
+  mediaType?: string
+  text?: string
+}
 
 function partsOf(calls: LanguageModelV3CallOptions[]): PromptPart[] {
   return calls[0]!.prompt[0]!.content as PromptPart[]

@@ -27,7 +27,10 @@ export interface ShellBarsProps {
 /**
  * A user back swipe of the mobile stack.
  */
-export type StackMotion = { type: 'backSwipe'; phase: 'start' | 'cancel' }
+export interface StackMotion {
+  type: 'backSwipe'
+  phase: 'start' | 'cancel'
+}
 
 /**
  * Draws the mobile chrome. The app picks one renderer at its root; screens

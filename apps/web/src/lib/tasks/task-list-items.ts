@@ -24,7 +24,11 @@ export type TaskListRow =
       showSource: boolean
     }
 
-type TaskListHeader = { kind: 'header'; key: string; group: TaskGroup }
+interface TaskListHeader {
+  kind: 'header'
+  key: string
+  group: TaskGroup
+}
 
 /**
  * One item of a flat Tasks list: a group header or a row.
