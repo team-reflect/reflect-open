@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktfmt)
 }
@@ -39,6 +40,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     lint {
         warningsAsErrors = true
@@ -66,8 +68,12 @@ detekt {
 tasks.named("check") { dependsOn("detektMain") }
 
 dependencies {
-    implementation(libs.androidx.activity)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.webkit)
     implementation(libs.rustls.platform.verifier)
     testImplementation(libs.junit)
+    lintChecks(libs.slack.compose.lints)
+    detektPlugins(libs.compose.rules.detekt)
 }

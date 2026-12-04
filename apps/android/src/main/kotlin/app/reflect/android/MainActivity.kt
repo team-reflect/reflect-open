@@ -3,12 +3,30 @@ package app.reflect.android
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
@@ -25,42 +43,48 @@ internal fun isSupportedWebView(versionName: String?): Boolean =
     (versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= MINIMUM_WEBVIEW_MAJOR
 
 class MainActivity : ComponentActivity() {
-    private var webView: WebView? = null
-    private var bridge: Bridge? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (!isSupportedWebView(WebViewCompat.getCurrentWebViewPackage(this)?.versionName)) {
-            setContentView(R.layout.update_webview)
-            return
+        val supported =
+            isSupportedWebView(WebViewCompat.getCurrentWebViewPackage(this)?.versionName)
+        setContent {
+            ReflectTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    if (supported) {
+                        AndroidView(
+                            factory = { createWebView() },
+                            onRelease = {
+                                (it.webViewClient as Client).bridge.destroy()
+                                it.destroy()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        UpdateWebView()
+                    }
+                }
+            }
         }
+    }
+
+    private fun createWebView(): WebView {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val webView = WebView(this)
-        val bridge = Bridge(webView)
+        // A WebView that wraps its content lays out `height: 100%` against a zero height.
+        webView.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowContentAccess = false
             setSupportZoom(false)
         }
-        webView.webViewClient = Client(bridge)
+        webView.webViewClient = Client(Bridge(webView))
         webView.loadUrl("https://$APP_HOST/")
-        setContentView(webView)
-        this.webView = webView
-        this.bridge = bridge
+        return webView
     }
 
-    override fun onDestroy() {
-        bridge?.destroy()
-        webView?.let {
-            (it.parent as ViewGroup).removeView(it)
-            it.destroy()
-        }
-        super.onDestroy()
-    }
-
-    private inner class Client(private val bridge: Bridge) : WebViewClientCompat() {
+    private inner class Client(val bridge: Bridge) : WebViewClientCompat() {
         private val assetLoader =
             WebViewAssetLoader.Builder()
                 .setDomain(APP_HOST)
@@ -92,5 +116,21 @@ class MainActivity : ComponentActivity() {
             recreate()
             return true
         }
+    }
+}
+
+@Composable
+private fun ReflectTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val colorScheme =
+        if (isSystemInDarkTheme()) dynamicDarkColorScheme(context)
+        else dynamicLightColorScheme(context)
+    MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
+@Composable
+private fun UpdateWebView() {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.update_webview))
     }
 }
