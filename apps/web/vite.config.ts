@@ -32,7 +32,7 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
 })()
 
 // iOS and Android share the mobile root but are separate bundles: the platform is compiled in.
-const outDir = env === 'android' ? 'dist/android' : `dist/${platform}`
+const outDir = env === 'android' ? 'dist/android' : `dist/${platform}` // FIXME: I don't understand this. Let's just make platform as "ios" | "android" | "desktop" | "unknown" so that we can just use outDir = `dist/${platform}` here.
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
