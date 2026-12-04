@@ -12,8 +12,7 @@ interface SettingsFieldProps {
 /**
  * One labeled control inside a {@link SettingsSection} card: a fieldset whose
  * legend and help text share the settings page's type treatment. Every section
- * renders its controls through this so the row rhythm stays uniform — see
- * docs/contributing/adding-a-setting.md.
+ * renders its controls through this so the row rhythm stays uniform.
  */
 export function SettingsField({ legend, description, children }: SettingsFieldProps): ReactElement {
   return (

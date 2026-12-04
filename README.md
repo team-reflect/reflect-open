@@ -136,8 +136,7 @@ reflect-open/
 └── docs/                  # Product, architecture, and contributor docs
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/contributing/](docs/contributing/),
-and [AGENTS.md](AGENTS.md) for conventions and development guides.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for conventions.
 
 ## Development
 
@@ -152,9 +151,6 @@ pnpm test path/to/test
 pnpm --filter @reflect/tauri sidecar
 cargo test --workspace
 ```
-
-The iOS simulator setup is in
-[docs/contributing/mobile-simulator.md](docs/contributing/mobile-simulator.md).
 
 Release and TestFlight builds are in [docs/distribution.md](docs/distribution.md).
 

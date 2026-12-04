@@ -20,8 +20,7 @@ than the ones above.
 
 **Playwright WebKit is not Safari for scroll snap.** The two differ on snap behavior (see
 [DOM changes under a snapped scroller](#dom-changes-under-a-snapped-scroller)). Verify every snap
-assumption in Safari or in the iOS simulator
-([docs/contributing/mobile-simulator.md](contributing/mobile-simulator.md)).
+assumption in Safari or in the iOS simulator.
 
 ## Scroll snap
 

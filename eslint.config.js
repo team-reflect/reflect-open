@@ -1,7 +1,7 @@
 import reactGoogleTranslate from 'eslint-plugin-react-google-translate'
 import { defineESLintConfig } from '@ocavue/eslint-config'
 
-// Lint rules that keep the service architecture (`docs/contributing/services.md`).
+// Lint rules that keep the service architecture.
 // Each block names the rule of the architecture that it protects. An exception
 // is a file in a list here, with its reason: never an inline disable comment.
 
