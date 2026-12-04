@@ -97,11 +97,13 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
     _class: JClass<'caller>,
     context: JObject<'caller>,
     config: JString<'caller>,
-    callbacks: JObject<'caller>,
+    host: JObject<'caller>,
 ) {
     unowned_env
         .with_env(|env| -> Result<(), Error> {
             let app_context = env.new_global_ref(&context)?.into_raw();
+            // `android-native-keyring-store` reads the VM and context from
+            // `ndk-context`.
             // SAFETY: the VM lives as long as the process, and `into_raw`
             // leaks the global reference, so it does too.
             unsafe {
@@ -112,7 +114,7 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
             }
             rustls_platform_verifier::android::init_with_env(env, context)?;
 
-            let host = Arc::new(AndroidHost(env.new_global_ref(&callbacks)?));
+            let host = Arc::new(AndroidHost(env.new_global_ref(&host)?));
             let started = parse_config(config.try_to_string(env)?.as_bytes())
                 .and_then(|config| ReflectCore::start(config, host, Arc::new(Gate::new())));
             match started {

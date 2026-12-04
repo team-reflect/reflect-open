@@ -100,12 +100,15 @@ jobs:
             '*.gradle.kts'
             '*.toml'
             'apps/android/*'
+            'apps/tauri/tauri.conf.json'
+            'apps/web/vite.config.ts'
             'Cargo.lock'
             'crates/*'
             'gradle/*'
             'gradle.properties'
             'gradlew'
             'mise.lock'
+            'package.json'
             'scripts/build-android-*.sh'
           )
 

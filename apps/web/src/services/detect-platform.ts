@@ -79,9 +79,9 @@ export function detectHostKind(globals: HostGlobals): HostKind {
   if (globals.isTauri === true) {
     return 'tauri'
   }
-  // The shell is known only at runtime: one dev server serves a browser tab,
-  // a Tauri window and the native shells. Each shell names itself with a
-  // global that exists before any page script runs.
+  // The shell is known only at runtime: one build, and one dev server, serves
+  // a browser tab, a Tauri window and the Swift shell. Each shell names
+  // itself with a global that exists before any page script runs.
   if (globals.webkit?.messageHandlers?.reflectHost !== undefined) {
     return 'swift'
   }

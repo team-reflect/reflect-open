@@ -1,8 +1,8 @@
-//! The JSON that crosses the C interface of `reflect-ffi` (Swift and Rust).
+//! The JSON that crosses the C and JNI interfaces of `reflect-ffi`.
 
 use serde::{Deserialize, Serialize};
 
-/// The directories and user agent the iOS shell starts the core with.
+/// The directories and user agent a native shell starts the core with.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]

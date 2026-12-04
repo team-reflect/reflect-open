@@ -13,7 +13,7 @@ import org.json.JSONObject
 internal const val MAX_FRAME_BYTES = 16 * 1024 * 1024
 // Literal JSON: `org.json` is a stub in the JVM unit tests that cover `encodeReply`.
 private val TOO_LARGE =
-    """{"kind":"io","message":"The reply is larger than ${MAX_FRAME_BYTES shr 20} MiB."}"""
+    """{"kind":"io","message":"the reply is larger than ${MAX_FRAME_BYTES shr 20} MiB"}"""
         .toByteArray()
 private const val PORT = "reflectHost"
 
@@ -131,7 +131,7 @@ internal class HostBridge(webView: WebView) {
             "host.open_url" -> {
                 val url = call.body.toJson().getString("url")
                 if (openExternalUrl(context, url.toUri())) reply.json("null")
-                else reply.error("io", "No app opens $url")
+                else reply.error("io", "no app opens $url")
             }
             "host.http_start" -> http.start(call.headers.toJson(), call.body, reply)
             "host.http_read" -> http.read(call.stream, reply)

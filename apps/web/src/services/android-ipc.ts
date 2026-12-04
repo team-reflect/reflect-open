@@ -21,7 +21,7 @@ const STATUS_JSON = 0
 const STATUS_BYTES = 1
 
 /**
- * The largest message that the WebView message port carries.
+ * The largest frame in either direction, the same as `MAX_FRAME_BYTES` in `HostBridge.kt`.
  */
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
 
@@ -100,7 +100,10 @@ export function createAndroidIpcTransport(
     nextId += 1
     const frame = encodeCall(id, encoder.encode(command), headers, body)
     if (frame.byteLength > MAX_FRAME_BYTES) {
-      throw new AppError('io', `the call "${command}" is larger than ${MAX_FRAME_BYTES} bytes`)
+      throw new AppError(
+        'io',
+        `the call "${command}" is larger than ${MAX_FRAME_BYTES / 2 ** 20} MiB`,
+      )
     }
     const call = Promise.withResolvers<unknown>()
     pending.set(id, call)

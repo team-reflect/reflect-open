@@ -19,10 +19,10 @@ const unreadBodies = new FinalizationRegistry<() => Promise<void>>((cancel) => v
  * the response body chunk by chunk. Aborting the request's signal, or the
  * garbage collection of an unfinished body, cancels the native request.
  */
-export function createAndroidHttpService(ipc: IpcBridge): HttpService {
+export function createAndroidHttpService(transport: IpcBridge): HttpService {
   return {
     fetch: async (input, init) => {
-      if (ipc.invokeBinary === undefined) {
+      if (transport.invokeBinary === undefined) {
         throw new AppError('unknown', 'the Android transport has no binary calls')
       }
       const request = new Request(input, init)
@@ -30,7 +30,7 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
       const body = new Uint8Array(await request.arrayBuffer())
       signal.throwIfAborted()
       const head = responseHeadSchema.safeParse(
-        await ipc.invokeBinary('host.http_start', body, {
+        await transport.invokeBinary('host.http_start', body, {
           url: request.url,
           method: request.method,
           headers: JSON.stringify([...request.headers]),
@@ -41,7 +41,7 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
       }
       const { stream: id, ...responseInit } = head.data
       const cancelNative = (): Promise<void> => {
-        return ipc.invoke('host.http_cancel', { stream: id }).then(noop)
+        return transport.invoke('host.http_cancel', { stream: id }).then(noop)
       }
       // `host.http_start` answers after the headers arrive, so an abort while
       // it was pending cancels here.
@@ -64,7 +64,7 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
       const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
           try {
-            const chunk = await ipc.invoke('host.http_read', { stream: id })
+            const chunk = await transport.invoke('host.http_read', { stream: id })
             // The abort closes the native stream, so the read fails or ends: report the abort.
             signal.throwIfAborted()
             if (!(chunk instanceof ArrayBuffer)) {

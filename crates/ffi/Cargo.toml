@@ -1,7 +1,7 @@
 [package]
 name = "reflect-ffi"
 version = "0.0.0"
-description = "A C ABI over `reflect-core`: create and free a core, dispatch a command by name, and receive events and main-thread work through callbacks."
+description = "A C ABI and Android JNI bindings over `reflect-core`: create and free a core, dispatch a command by name, and receive events and main-thread work through callbacks."
 authors.workspace = true
 edition.workspace = true
 license.workspace = true

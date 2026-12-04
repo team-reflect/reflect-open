@@ -12,7 +12,7 @@ mr-boxington = "1.31.0"
 [env]
 # The Android SDK for Gradle. CI and other setups keep their own `ANDROID_HOME`.
 ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/Library/Android/sdk') }}"
-# The NDK for `cargo ndk`. CI installs this version with sdkmanager.
+# The NDK for `cargo ndk` and Gradle. CI installs this version with sdkmanager.
 ANDROID_NDK_VERSION = "30.0.16248370"
 ANDROID_NDK_HOME = "{{ env.ANDROID_HOME }}/ndk/{{ env.ANDROID_NDK_VERSION }}"
 

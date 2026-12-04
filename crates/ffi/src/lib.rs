@@ -1,6 +1,7 @@
 //! A C ABI over [`reflect_core::Core`]. The host creates one core with
 //! [`reflect_core_new`], sends commands with [`reflect_core_dispatch`], and
 //! frees the core with [`reflect_core_free`].
+//! On Android, `android.rs` exposes the same core over JNI.
 //!
 //! Contract:
 //!
@@ -75,7 +76,7 @@ pub type ReflectMainFn = Option<unsafe extern "C" fn(ctx: *mut c_void, task: *mu
 pub type ReflectOpenUrlFn =
     Option<unsafe extern "C" fn(ctx: *mut c_void, url: *const c_char) -> bool>;
 
-/// A core created by `reflect_core_new`.
+/// A core created by `reflect_core_new` or the Android `NativeCore.create`.
 pub struct ReflectCore {
     core: CoreRef,
     gate: Arc<Gate>,

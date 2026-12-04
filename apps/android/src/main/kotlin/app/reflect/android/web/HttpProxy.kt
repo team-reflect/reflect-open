@@ -16,10 +16,7 @@ private const val READ_TIMEOUT_MS = 60_000
 private const val CHUNK_BYTES = 64 * 1024
 private val executor = Executors.newCachedThreadPool()
 
-/**
- * Sends one page's HTTP requests from native code, so the WebView's CORS rules do not apply. The
- * bridge closes it when the page goes.
- */
+/** Sends one page's HTTP requests from native code, so the WebView's CORS rules do not apply. */
 internal class HttpProxy {
     private class Stream(val connection: HttpURLConnection, val body: InputStream)
 

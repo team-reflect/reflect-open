@@ -41,7 +41,7 @@ object NativeCore {
             JSONObject()
                 .put("documentDir", File(files, "Documents").apply { mkdirs() }.path)
                 .put("appDataDir", files.path)
-                .put("userAgent", "Reflect/${BuildConfig.VERSION_NAME} (Android)")
+                .put("userAgent", "Reflect/${BuildConfig.VERSION_NAME}")
         create(application, config.toString(), this)
         thread(name = "ca-certificates") {
             val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
@@ -59,8 +59,7 @@ object NativeCore {
         onEvent?.invoke(name, json)
     }
 
-    @JvmStatic
-    private external fun create(context: Context, configJson: String, callbacks: NativeCore)
+    @JvmStatic private external fun create(context: Context, configJson: String, host: NativeCore)
 
     /** Adds DER certificates to the trust store of Git over HTTPS. */
     @JvmStatic private external fun addCertificates(certificates: Array<ByteArray>)
@@ -71,5 +70,5 @@ object NativeCore {
     @JvmStatic external fun assetResolve(path: String, query: String?, range: String?, reply: Reply)
 }
 
-internal fun errorJson(kind: String, message: String): ByteArray =
+private fun errorJson(kind: String, message: String): ByteArray =
     JSONObject().put("kind", kind).put("message", message).toString().toByteArray()
