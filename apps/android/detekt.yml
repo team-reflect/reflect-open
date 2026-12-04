@@ -1,4 +1,17 @@
+# https://detekt.dev/docs/2.0.0-alpha.7/introduction/compose/
+complexity:
+  LongParameterList:
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    ignoreAnnotatedFunctions:
+      - Preview
 naming:
   FunctionNaming:
     ignoreAnnotated:
       - Composable
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+  UnusedPrivateFunction:
+    ignoreAnnotated:
+      - Preview
