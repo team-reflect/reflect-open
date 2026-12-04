@@ -464,6 +464,9 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Print the Gradle version
+        run: ./gradlew --version
+
       - name: Build the debug APK
         run: ./gradlew :android-app:assembleDebug
 
