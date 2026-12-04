@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture
 import org.json.JSONObject
 
 private const val TAG = "Reflect"
-internal const val APP_HOST = "android.reflect.localhost"
+internal const val APP_HOST = "reflect-android.localhost"
 internal const val APP_ORIGIN = "https://$APP_HOST"
 internal const val ASSET_HOST = "reflect-asset.localhost"
 
