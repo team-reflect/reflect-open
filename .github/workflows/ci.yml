@@ -96,6 +96,7 @@ jobs:
             'scripts/test-ios.ts'
           )
           android_files=(
+            '.cargo/*'
             '.github/*'
             'apps/android/*'
             'apps/tauri/tauri.conf.json'
@@ -111,11 +112,14 @@ jobs:
             'mise.toml'
             'package.json'
             'packages/*'
+            'patches/*'
             'pnpm-lock.yaml'
+            'pnpm-workspace.yaml'
             'rust-toolchain.toml'
             'scripts/build-android-core.sh'
-            'scripts/sync-android-web.sh'
+            'scripts/build-android-web.sh'
             'settings.gradle.kts'
+            'turbo.jsonc'
           )
 
           changed() {
@@ -480,9 +484,7 @@ jobs:
         run: ./scripts/build-android-core.sh x86_64
 
       - name: Build the web app
-        run: |
-          pnpm build:web:android
-          ./scripts/sync-android-web.sh
+        run: ./scripts/build-android-web.sh
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
