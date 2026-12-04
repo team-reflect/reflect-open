@@ -10,6 +10,14 @@ android {
     versionCode = 1
     versionName = "0.0.0"
   }
+  signingConfigs {
+    getByName("debug") {
+      storeFile = file("debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
+  }
   buildTypes {
     debug {
       applicationIdSuffix = ".dev"
