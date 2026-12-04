@@ -1,16 +1,20 @@
 package app.reflect.android
 
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
-import androidx.webkit.WebViewCompat
 import app.reflect.android.web.APP_HOST
 import app.reflect.android.web.ASSET_HOST
 import app.reflect.android.web.AssetRoute
@@ -43,11 +46,21 @@ internal fun isSupportedWebView(versionName: String?): Boolean =
     (versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= MINIMUM_WEBVIEW_MAJOR
 
 class MainActivity : ComponentActivity() {
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val openDocument =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+            answerFileChooser(listOfNotNull(it))
+        }
+    private val openDocuments =
+        registerForActivityResult(
+            ActivityResultContracts.OpenMultipleDocuments(),
+            ::answerFileChooser,
+        )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val supported =
-            isSupportedWebView(WebViewCompat.getCurrentWebViewPackage(this)?.versionName)
+        val supported = isSupportedWebView(WebView.getCurrentWebViewPackage()?.versionName)
         setContent {
             ReflectTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -80,8 +93,33 @@ class MainActivity : ComponentActivity() {
             setSupportZoom(false)
         }
         webView.webViewClient = Client(Bridge(webView))
+        webView.webChromeClient = ChromeClient()
         webView.loadUrl("https://$APP_HOST/")
         return webView
+    }
+
+    /** An empty list cancels the chooser, so the page can open it again. */
+    private fun answerFileChooser(uris: List<Uri>) {
+        fileCallback?.onReceiveValue(uris.toTypedArray().takeIf { it.isNotEmpty() })
+        fileCallback = null
+    }
+
+    private inner class ChromeClient : WebChromeClient() {
+        override fun onShowFileChooser(
+            view: WebView,
+            callback: ValueCallback<Array<Uri>>,
+            params: FileChooserParams,
+        ): Boolean {
+            fileCallback?.onReceiveValue(null)
+            fileCallback = callback
+            val types = params.acceptTypes.filter { '/' in it }.ifEmpty { listOf("*/*") }
+            if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                openDocuments.launch(types.toTypedArray())
+            } else {
+                openDocument.launch(types.toTypedArray())
+            }
+            return true
+        }
     }
 
     private inner class Client(val bridge: Bridge) : WebViewClientCompat() {
