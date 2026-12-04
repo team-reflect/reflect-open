@@ -107,7 +107,7 @@ export function createDesktopAdapters(
         convertFileSrc: (filePath) => {
           return `https://reflect-asset.localhost/${encodeURIComponent(filePath)}`
         },
-        deepLink: createSwiftDeepLinkSource(ipc, logger),
+        deepLink: createNoDeepLinkSource(),
       }
     case 'browser':
       return {

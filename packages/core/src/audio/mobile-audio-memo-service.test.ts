@@ -34,7 +34,6 @@ import {
 } from '../testing/index.ts'
 import type { AudioRecorderFinalSegment, AudioRecorderSegment } from './audio-recorder-service.ts'
 import type { StagedRecordingFile } from '../ipc/recording-plugin.ts'
-import type { AppPlatform } from '../ports/platform-facts.ts'
 import { sleep } from '@ocavue/utils'
 
 const PROVIDERS: AiProvidersState = {
@@ -81,8 +80,7 @@ function stagedFile(path: string, sessionStartedMs: number, end: boolean): Stage
 
 interface SetupOptions {
   providers?: AiProvidersState
-  appPlatform?: AppPlatform
-  isNativeShell?: boolean
+  isSwiftMobile?: boolean
 }
 
 async function setup(options?: SetupOptions) {
@@ -110,8 +108,8 @@ async function setup(options?: SetupOptions) {
   const logger = createTestLoggerService()
   const clock = createTestClockService()
   const platform = createTestPlatformService({
-    appPlatform: options?.appPlatform ?? 'ios',
-    isNativeShell: options?.isNativeShell ?? true,
+    appPlatform: 'ios',
+    isSwiftMobile: options?.isSwiftMobile ?? true,
   })
   const listDirMock = vi.spyOn(noteFile, 'listDir')
   const aiCredentials = createAiCredentialService({ secretStore: createTestSecretStoreService() })
@@ -647,8 +645,8 @@ describe('MobileAudioMemoService.openSession', () => {
     expect(kit.count('start')).toBe(0)
   })
 
-  it('is unavailable outside the native shell, and nothing reaches the recorder', async () => {
-    const kit = await setup({ isNativeShell: false })
+  it('is unavailable outside the Swift shell, and nothing reaches the recorder', async () => {
+    const kit = await setup({ isSwiftMobile: false })
     const session = await kit.open()
     expect(session.get().available).toBe(false)
 
@@ -657,18 +655,6 @@ describe('MobileAudioMemoService.openSession', () => {
 
     expect(kit.recorder.calls()).toEqual([])
     expect(session.get().drawerOpen).toBe(false)
-  })
-
-  it('is unavailable in the Android shell, and nothing reaches the recorder', async () => {
-    const kit = await setup({ appPlatform: 'android' })
-    const session = await kit.open()
-    expect(session.get().available).toBe(false)
-
-    session.toggle()
-    kit.activity.emitVisible()
-    await flush()
-
-    expect(kit.recorder.calls()).toEqual([])
   })
 
   it('dispose detaches from the recorder and leaves a live recording running', async () => {

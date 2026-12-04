@@ -5,23 +5,21 @@ import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
-import app.reflect.android.core.ReflectCore
+import app.reflect.android.NativeCore
 import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.util.concurrent.CountDownLatch
-import org.json.JSONException
 import org.json.JSONObject
 
 private const val TAG = "Reflect"
-private const val IMMUTABLE = "public, max-age=31536000, immutable"
+internal const val APP_HOST = "android.reflect.localhost"
+internal const val APP_ORIGIN = "https://$APP_HOST"
+internal const val ASSET_HOST = "reflect-asset.localhost"
 
-/**
- * The file under `assets/web/` for a path of the app's origin. A path with no extension is
- * `index.html`.
- */
+/** The file under `assets/web/` for a path of the app's origin: `index.html` without extension. */
 internal fun bundleFile(path: String): String =
     if ('.' in path.substringAfterLast('/')) path else "index.html"
 
@@ -36,9 +34,8 @@ internal class WebBundle(context: Context) : WebViewAssetLoader.PathHandler {
     override fun handle(path: String): WebResourceResponse? {
         val file = bundleFile(path)
         val response = assets.handle("web/$file") ?: return null
-        response.responseHeaders = buildMap {
-            put("Cache-Control", if (file.startsWith("assets/")) IMMUTABLE else "no-cache")
-            if (file == "index.html") put("Content-Security-Policy", contentSecurityPolicy)
+        if (file == "index.html") {
+            response.responseHeaders = mapOf("Content-Security-Policy" to contentSecurityPolicy)
         }
         return response
     }
@@ -46,19 +43,15 @@ internal class WebBundle(context: Context) : WebViewAssetLoader.PathHandler {
 
 /**
  * Serves graph files at `https://reflect-asset.localhost/<percent-encoded "<generation>/<path>">`,
- * with `Range` support. Every response allows the page `origin` to read it.
+ * with `Range` support.
  */
-internal class AssetRoute(private val core: ReflectCore, private val origin: String) {
+internal object AssetRoute {
     fun respond(request: WebResourceRequest): WebResourceResponse =
         try {
-            if (request.method == "GET") answer(resolve(request))
-            else refuse(HttpURLConnection.HTTP_BAD_METHOD, null)
+            answer(resolve(request))
         } catch (error: IOException) {
-            fail(error)
-        } catch (error: JSONException) {
-            fail(error)
-        } catch (error: InterruptedException) {
-            fail(error)
+            Log.w(TAG, "The asset route failed", error)
+            refuse(HttpURLConnection.HTTP_INTERNAL_ERROR, null)
         }
 
     /** Asks the core for the file of the request and waits for its answer. */
@@ -69,7 +62,7 @@ internal class AssetRoute(private val core: ReflectCore, private val origin: Str
             request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
         val latch = CountDownLatch(1)
         var answer: ByteArray? = null
-        core.assetResolve(path, request.url.encodedQuery, range) { _, json, _ ->
+        NativeCore.assetResolve(path, request.url.encodedQuery, range) { _, json, _ ->
             answer = json
             latch.countDown()
         }
@@ -88,7 +81,7 @@ internal class AssetRoute(private val core: ReflectCore, private val origin: Str
         val length = if (total == 0L) 0 else end - start + 1
         val headers =
             mutableMapOf(
-                "Access-Control-Allow-Origin" to origin,
+                "Access-Control-Allow-Origin" to APP_ORIGIN,
                 "Accept-Ranges" to "bytes",
                 "Content-Length" to length.toString(),
             )
@@ -105,13 +98,8 @@ internal class AssetRoute(private val core: ReflectCore, private val origin: Str
         )
     }
 
-    private fun fail(error: Exception): WebResourceResponse {
-        Log.w(TAG, "The asset route failed", error)
-        return refuse(HttpURLConnection.HTTP_INTERNAL_ERROR, null)
-    }
-
     private fun refuse(status: Int, total: Long?): WebResourceResponse {
-        val headers = mutableMapOf("Access-Control-Allow-Origin" to origin)
+        val headers = mutableMapOf("Access-Control-Allow-Origin" to APP_ORIGIN)
         if (total != null) headers["Content-Range"] = "bytes */$total"
         return WebResourceResponse(
             "text/plain",

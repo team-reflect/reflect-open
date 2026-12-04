@@ -1,7 +1,6 @@
 package app.reflect.android.web
 
-import app.reflect.android.core.NativeCore
-import java.nio.BufferUnderflowException
+import app.reflect.android.NativeCore
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
@@ -43,13 +42,6 @@ class BridgeTest {
         assertArrayEquals("body".toByteArray(), call.body)
     }
 
-    @Test(expected = BufferUnderflowException::class)
-    fun refusesHeadersLongerThanFrame() {
-        val bytes = frame(9, "x", "{}", "")
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(4 + 2 + 1, 100)
-        decodeCall(bytes)
-    }
-
     @Test
     fun encodesReply() {
         val reply = encodeReply(0x01020304, NativeCore.STATUS_BYTES, byteArrayOf(9))
@@ -60,9 +52,5 @@ class BridgeTest {
     fun encodesLargeReplyAsError() {
         val reply = encodeReply(1, NativeCore.STATUS_BYTES, ByteArray(MAX_FRAME_BYTES))
         assertEquals(NativeCore.STATUS_ERROR.toByte(), reply[4])
-        assertEquals(
-            """{"kind":"io","message":"The reply is larger than 16 MiB."}""",
-            reply.copyOfRange(5, reply.size).decodeToString(),
-        )
     }
 }

@@ -67,9 +67,6 @@ jobs:
       - name: Generate the iOS CSP
         run: pnpm gen:ios-csp
 
-      - name: Generate the Android CSP
-        run: pnpm gen:android-csp
-
       - name: Fix (Swift)
         run: scripts/check-swift.sh --fix
 

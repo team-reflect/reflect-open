@@ -14,7 +14,6 @@ android {
         versionCode = 1
         versionName = "0.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
-        proguardFiles("proguard-rules.pro")
     }
     signingConfigs {
         getByName("debug") {
@@ -64,22 +63,6 @@ detekt {
     config.setFrom("detekt.yml")
     buildUponDefaultConfig = true
 }
-
-val checkBuildInputs =
-    tasks.register("checkBuildInputs") {
-        val jniLibs = file("build/rust/jniLibs")
-        val index = file("build/web-assets/web/index.html")
-        doLast {
-            val hasCore = jniLibs.listFiles().orEmpty().any { File(it, "libreflect_ffi.so").isFile }
-            if (!hasCore || !index.isFile) {
-                throw GradleException(
-                    "The Rust core or the web bundle is missing. Run `mise run android:build`.",
-                )
-            }
-        }
-    }
-
-tasks.named("preBuild") { dependsOn(checkBuildInputs) }
 
 tasks.named("check") { dependsOn("detektMain") }
 

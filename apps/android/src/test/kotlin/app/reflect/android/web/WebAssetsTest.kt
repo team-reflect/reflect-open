@@ -1,11 +1,12 @@
 package app.reflect.android.web
 
+import app.reflect.android.isSupportedWebView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class WebHostTest {
+class WebAssetsTest {
     @Test
     fun mapsPathsToBundleFiles() {
         assertEquals("index.html", bundleFile(""))

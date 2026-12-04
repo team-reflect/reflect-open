@@ -1,21 +1,26 @@
-//! The JNI bindings of the Android shell's `app.reflect.android.core.NativeCore`.
+//! The JNI bindings of the Android shell's `app.reflect.android.NativeCore`.
 //! Each native method calls the C ABI function of the same purpose.
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
+use std::sync::OnceLock;
 
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
 use jni::objects::{Global, JByteArray, JClass, JObject, JObjectArray, JString, JValue};
 use jni::strings::JNIString;
-use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 
-use crate::{
-    ReflectCore, reflect_core_asset_resolve, reflect_core_dispatch, reflect_core_log,
-    reflect_core_new, reflect_core_run_task, reflect_core_string_free,
-};
+use crate::{ReflectCore, reflect_core_asset_resolve, reflect_core_dispatch, reflect_core_new};
 
 type JavaRef = Global<JObject<'static>>;
+
+/// The address of the process's core.
+static CORE: OnceLock<usize> = OnceLock::new();
+
+fn core() -> *const ReflectCore {
+    CORE.get()
+        .map_or(ptr::null(), |&core| core as *const ReflectCore)
+}
 
 fn optional_bytes(env: &mut Env, array: &JByteArray) -> Result<Option<Vec<u8>>, Error> {
     if array.is_null() {
@@ -91,7 +96,7 @@ unsafe extern "C" fn on_event(
     json: *const u8,
     json_len: usize,
 ) {
-    // SAFETY: `ctx` is the leaked `Callbacks` reference from `start`. `name`
+    // SAFETY: `ctx` is the leaked `NativeCore` reference from `create`. `name`
     // is a C string and `json` has `json_len` bytes for the call.
     let (callbacks, name, json) = unsafe {
         (
@@ -100,12 +105,12 @@ unsafe extern "C" fn on_event(
             String::from_utf8_lossy(std::slice::from_raw_parts(json, json_len)),
         )
     };
-    with_env("onEvent", |env| {
+    with_env("emit", |env| {
         let name = env.new_string(name.as_ref())?;
         let json = env.new_string(json.as_ref())?;
         env.call_method(
             callbacks.as_ref(),
-            jni_str!("onEvent"),
+            jni_str!("emit"),
             jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
             &[JValue::Object(&name), JValue::Object(&json)],
         )?;
@@ -113,57 +118,18 @@ unsafe extern "C" fn on_event(
     });
 }
 
-unsafe extern "C" fn on_main(ctx: *mut c_void, task: *mut c_void) {
-    // SAFETY: `ctx` is the leaked `Callbacks` reference from `start`.
-    let callbacks = unsafe { &*ctx.cast::<JavaRef>() };
-    with_env("onMain", |env| {
-        env.call_method(
-            callbacks.as_ref(),
-            jni_str!("onMain"),
-            jni_sig!("(J)V"),
-            &[JValue::Long(task as jlong)],
-        )?;
-        Ok(())
-    });
-}
-
-unsafe extern "C" fn on_open_url(ctx: *mut c_void, url: *const c_char) -> bool {
-    // SAFETY: `ctx` is the leaked `Callbacks` reference from `start`, and
-    // `url` is a C string for the call.
-    let (callbacks, url) = unsafe {
-        (
-            &*ctx.cast::<JavaRef>(),
-            CStr::from_ptr(url).to_string_lossy(),
-        )
-    };
-    let mut accepted = false;
-    with_env("onOpenUrl", |env| {
-        let url = env.new_string(url.as_ref())?;
-        accepted = env
-            .call_method(
-                callbacks.as_ref(),
-                jni_str!("onOpenUrl"),
-                jni_sig!("(Ljava/lang/String;)Z"),
-                &[JValue::Object(&url)],
-            )?
-            .z()?;
-        Ok(())
-    });
-    accepted
-}
-
-/// `NativeCore.start(context, configJson, callbacks): Long`. Throws a
-/// `RuntimeException` with the error JSON when the core does not start.
+/// Starts the core once per process. Throws a `RuntimeException` with the
+/// error JSON when the core does not start.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_start<'caller>(
+pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     context: JObject<'caller>,
     config: JString<'caller>,
     callbacks: JObject<'caller>,
-) -> jlong {
+) {
     unowned_env
-        .with_env(|env| -> Result<jlong, Error> {
+        .with_env(|env| -> Result<(), Error> {
             let app_context: &JavaRef = Box::leak(Box::new(env.new_global_ref(&context)?));
             let vm = env.get_java_vm()?;
             // SAFETY: the VM and the leaked global reference live as long as
@@ -180,41 +146,38 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_start<'caller>(
             let callbacks = Box::into_raw(Box::new(env.new_global_ref(&callbacks)?));
             let mut error: *mut c_char = ptr::null_mut();
             // SAFETY: `config` is a C string, `error` is writable, and
-            // `callbacks` stays alive for the life of the core.
+            // `callbacks` stays alive for the life of the process.
             let core = unsafe {
                 reflect_core_new(
                     config.as_ptr(),
                     Some(on_event),
-                    Some(on_main),
-                    Some(on_open_url),
+                    None,
+                    None,
                     callbacks.cast(),
                     &mut error,
                 )
             };
             if !core.is_null() {
-                return Ok(core as jlong);
+                let _ = CORE.set(core as usize);
+                return Ok(());
             }
             // SAFETY: on failure `reflect_core_new` stores an error C string
-            // in `error`, and nothing else owns `callbacks`.
-            let message = unsafe {
-                drop(Box::from_raw(callbacks));
-                let message = CStr::from_ptr(error).to_string_lossy().into_owned();
-                reflect_core_string_free(error);
-                message
-            };
+            // in `error`.
+            let message = unsafe { CStr::from_ptr(error) }
+                .to_string_lossy()
+                .into_owned();
             env.throw_new(
                 jni_str!("java/lang/RuntimeException"),
                 JNIString::from(message),
-            )?;
-            Ok(0)
+            )
         })
-        .resolve::<ThrowRuntimeExAndDefault>()
+        .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// `NativeCore.addCertificates(certificates)`: adds DER CA certificates to
-/// the trust store of libgit2's OpenSSL, which has none on Android.
+/// Adds DER CA certificates to the trust store of libgit2's OpenSSL, which
+/// has none on Android.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_addCertificates<'caller>(
+pub extern "system" fn Java_app_reflect_android_NativeCore_addCertificates<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     certificates: JObjectArray<'caller, JByteArray<'caller>>,
@@ -248,13 +211,10 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_addCertificates<
         .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// `NativeCore.dispatch(core, command, args, headers, body, reply)`.
 #[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_dispatch<'caller>(
+pub extern "system" fn Java_app_reflect_android_NativeCore_dispatch<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
-    core: jlong,
     command: JString<'caller>,
     args: JByteArray<'caller>,
     headers: JByteArray<'caller>,
@@ -268,11 +228,11 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_dispatch<'caller
             let headers = optional_bytes(env, &headers)?.unwrap_or_default();
             let body = optional_bytes(env, &body)?;
             let reply = Box::into_raw(Box::new(env.new_global_ref(&reply)?));
-            // SAFETY: `core` comes from `start`. Each buffer outlives the call,
+            // SAFETY: `core()` is the started core or NULL. Each buffer outlives the call,
             // and `on_reply` frees `reply` once.
             unsafe {
                 reflect_core_dispatch(
-                    core as *const ReflectCore,
+                    core(),
                     command.as_ptr(),
                     args.as_ptr(),
                     args.len(),
@@ -289,12 +249,10 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_dispatch<'caller
         .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// `NativeCore.assetResolve(core, path, query, range, reply)`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_assetResolve<'caller>(
+pub extern "system" fn Java_app_reflect_android_NativeCore_assetResolve<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
-    core: jlong,
     path: JString<'caller>,
     query: JString<'caller>,
     range: JString<'caller>,
@@ -306,11 +264,11 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_assetResolve<'ca
             let query = optional_c_string(env, &query)?;
             let range = optional_c_string(env, &range)?;
             let reply = Box::into_raw(Box::new(env.new_global_ref(&reply)?));
-            // SAFETY: `core` comes from `start`. Each string outlives the call,
+            // SAFETY: `core()` is the started core or NULL. Each string outlives the call,
             // and `on_reply` frees `reply` once.
             unsafe {
                 reflect_core_asset_resolve(
-                    core as *const ReflectCore,
+                    core(),
                     path.as_ptr(),
                     query.as_ref().map_or(ptr::null(), |query| query.as_ptr()),
                     range.as_ref().map_or(ptr::null(), |range| range.as_ptr()),
@@ -321,33 +279,4 @@ pub extern "system" fn Java_app_reflect_android_core_NativeCore_assetResolve<'ca
             Ok(())
         })
         .resolve::<ThrowRuntimeExAndDefault>();
-}
-
-/// `NativeCore.log(level, message)`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_log<'caller>(
-    mut unowned_env: EnvUnowned<'caller>,
-    _class: JClass<'caller>,
-    level: jint,
-    message: JString<'caller>,
-) {
-    unowned_env
-        .with_env(|env| -> Result<(), Error> {
-            let message = c_string(env, &message)?;
-            // SAFETY: `message` is a C string that outlives the call.
-            unsafe { reflect_core_log(level, message.as_ptr()) };
-            Ok(())
-        })
-        .resolve::<ThrowRuntimeExAndDefault>();
-}
-
-/// `NativeCore.runTask(task)`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_app_reflect_android_core_NativeCore_runTask<'caller>(
-    _unowned_env: EnvUnowned<'caller>,
-    _class: JClass<'caller>,
-    task: jlong,
-) {
-    // SAFETY: `task` comes from `onMain` and runs once.
-    unsafe { reflect_core_run_task(task as *mut c_void) };
 }

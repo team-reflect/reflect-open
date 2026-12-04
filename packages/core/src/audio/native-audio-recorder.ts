@@ -1,5 +1,4 @@
 import type { LoggerService } from '../ports/logger-service.ts'
-import type { PlatformFacts } from '../ports/platform-facts.ts'
 import type { IpcBridgeService, PluginSubscription } from '../ipc/ipc-service.ts'
 import { WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
@@ -33,14 +32,6 @@ import { noop } from '@ocavue/utils'
  * All native recordings are AAC in an `.m4a` container.
  */
 export const NATIVE_RECORDING_MIME = 'audio/mp4'
-
-/**
- * The shell answers the native recorder's commands: the Swift iOS shell. The
- * Android shell runs the mobile app without a native recorder.
- */
-export function hasNativeRecorder(platform: PlatformFacts): boolean {
-  return platform.isNativeShell && platform.appPlatform !== 'android'
-}
 
 export interface NativeAudioRecorderDeps {
   readonly ipc: IpcBridgeService

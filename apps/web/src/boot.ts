@@ -1,6 +1,6 @@
 import { installQueryInvalidation } from '@/lib/query-invalidation.ts'
 import { installUncaughtErrorLogging } from '@/lib/uncaught-errors.ts'
-import { createAndroidHost } from '@/services/android-host.ts'
+import { createAndroidIpcTransport } from '@/services/android-ipc.ts'
 import { createDesktopAdapters, createDesktopHost } from '@/services/create-desktop-services.ts'
 import { createDeferredIpcTransport } from '@/services/deferred-ipc.ts'
 import { detectHostKind, detectPlatformFacts } from '@/services/detect-platform.ts'
@@ -29,15 +29,15 @@ const facts = detectPlatformFacts(hostKind)
  */
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
-// The transport exists before the logger, so the Android host logs to the console.
-const androidHost =
+// The transport exists before the logger, so the Android transport logs to the console.
+const androidIpc =
   hostKind === 'android' && window.reflectHost !== undefined
-    ? createAndroidHost(window.reflectHost, createConsoleLogger())
+    ? createAndroidIpcTransport(window.reflectHost, createConsoleLogger())
     : null
 
 const transport =
   pendingDevIpc?.transport ??
-  androidHost?.ipc ??
+  androidIpc ??
   (hostKind === 'swift' ? createSwiftIpcTransport(fetch) : createTauriIpcTransport())
 
 function createLogger(): LoggerService {
@@ -45,8 +45,8 @@ function createLogger(): LoggerService {
     case 'tauri':
       return createTauriLogger(createConsoleLogger())
     case 'swift':
-    case 'android':
       return createSwiftLogger(createConsoleLogger(), transport)
+    case 'android':
     case 'browser':
       return createConsoleLogger()
   }

@@ -1,5 +1,5 @@
 import type { AppPlatform, BuildPlatform, PlatformFacts } from '@reflect/core'
-import type { AndroidMessagePort } from '@/services/android-host.ts'
+import type { AndroidMessagePort } from '@/services/android-ipc.ts'
 import type { SwiftMessageHandler } from '@/services/swift-events.ts'
 import { version } from '../../package.json' with { type: 'json' }
 

@@ -1,12 +1,12 @@
 import { AppError, type HttpService, type IpcBridge } from '@reflect/core'
-import { z } from 'zod'
+import { noop } from '@ocavue/utils'
 
-const responseHeadSchema = z.object({
-  stream: z.number(),
-  status: z.number(),
-  statusText: z.string(),
-  headers: z.array(z.tuple([z.string(), z.string()])),
-})
+interface ResponseHead {
+  readonly stream: number
+  readonly status: number
+  readonly statusText: string
+  readonly headers: [string, string][]
+}
 
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
@@ -25,25 +25,13 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
       if (ipc.invokeBinary === undefined) {
         throw new AppError('unknown', 'the Android transport has no binary calls')
       }
-      const head = responseHeadSchema.parse(
-        await ipc.invokeBinary('host.http_start', body, {
-          url: request.url,
-          method: request.method,
-          headers: JSON.stringify([...request.headers]),
-        }),
-      )
-
-      let open = true
-      const cancel = async (): Promise<void> => {
-        if (!open) {
-          return
-        }
-        open = false
-        try {
-          await ipc.invoke('host.http_cancel', { stream: head.stream })
-        } catch {
-          // The shell drops a stream once it ends, so a late cancel finds none.
-        }
+      const head = (await ipc.invokeBinary('host.http_start', body, {
+        url: request.url,
+        method: request.method,
+        headers: JSON.stringify([...request.headers]),
+      })) as ResponseHead
+      const cancel = (): Promise<void> => {
+        return ipc.invoke('host.http_cancel', { stream: head.stream }).then(noop)
       }
       // `host.http_start` answers after the headers arrive, so an abort while
       // it was pending cancels here.
@@ -65,13 +53,11 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
       const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
           request.signal.throwIfAborted()
-          const chunk = await ipc.invoke('host.http_read', { stream: head.stream })
+          const chunk = (await ipc.invoke('host.http_read', {
+            stream: head.stream,
+          })) as ArrayBuffer
           request.signal.throwIfAborted()
-          if (!(chunk instanceof ArrayBuffer)) {
-            throw new AppError('parse', 'the Android shell answered no bytes for `host.http_read`')
-          }
           if (chunk.byteLength === 0) {
-            open = false
             controller.close()
           } else {
             controller.enqueue(new Uint8Array(chunk))

@@ -1,5 +1,5 @@
 import { AppError, toAppError, type IpcBridge, type LoggerService } from '@reflect/core'
-import { createHostEvents, type HostEvents } from '@/services/host-events.ts'
+import { createHostEvents } from '@/services/swift-events.ts'
 
 /**
  * The message port that the Android shell injects as `window.reflectHost`
@@ -17,14 +17,6 @@ declare global {
   }
 }
 
-/**
- * The calls and the events of the Android shell, over its one message port.
- */
-export interface AndroidHost {
-  readonly ipc: IpcBridge
-  readonly events: HostEvents
-}
-
 const STATUS_BYTES = 1
 const STATUS_ERROR = 2
 
@@ -32,8 +24,6 @@ const STATUS_ERROR = 2
  * The largest message that the WebView message port carries.
  */
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
-
-const NO_HEADERS = new Uint8Array(0)
 
 /**
  * Connect to the Android shell through `port`, then tell the shell that the
@@ -45,7 +35,10 @@ const NO_HEADERS = new Uint8Array(0)
  * The shell answers `[u32 id][u8 status][payload]`: JSON, raw bytes, or a
  * `{ kind, message }` error. An event is the string `<name>\n<payload JSON>`.
  */
-export function createAndroidHost(port: AndroidMessagePort, logger: LoggerService): AndroidHost {
+export function createAndroidIpcTransport(
+  port: AndroidMessagePort,
+  logger: LoggerService,
+): IpcBridge {
   const events = createHostEvents(logger)
   const pending = new Map<number, PromiseWithResolvers<unknown>>()
   const encoder = new TextEncoder()
@@ -110,7 +103,7 @@ export function createAndroidHost(port: AndroidMessagePort, logger: LoggerServic
 
   const ipc: IpcBridge = {
     invoke: (command, args) => {
-      return send(command, NO_HEADERS, encoder.encode(JSON.stringify(args)))
+      return send(command, new Uint8Array(), encoder.encode(JSON.stringify(args)))
     },
     invokeBinary: (command, body, headers) => {
       return send(command, encoder.encode(JSON.stringify(headers)), body)
@@ -125,5 +118,5 @@ export function createAndroidHost(port: AndroidMessagePort, logger: LoggerServic
   }
 
   port.postMessage('ready')
-  return { ipc, events }
+  return ipc
 }

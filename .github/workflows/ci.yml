@@ -98,6 +98,7 @@ jobs:
           android_files=(
             '.github/*'
             'apps/android/*'
+            'apps/tauri/tauri.conf.json'
             'apps/web/*'
             'build.gradle.kts'
             'Cargo.lock'
@@ -112,7 +113,6 @@ jobs:
             'pnpm-lock.yaml'
             'rust-toolchain.toml'
             'scripts/build-android-core.sh'
-            'scripts/generate-android-csp.ts'
             'scripts/sync-android-web.sh'
             'settings.gradle.kts'
           )

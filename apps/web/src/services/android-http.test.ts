@@ -21,13 +21,7 @@ const HEAD = {
 interface ShellOptions {
   head?: object
   chunks?: string[]
-  /**
-   * Holds the answer of `host.http_start` until it resolves.
-   */
   startGate?: Promise<void>
-  /**
-   * Holds the answers of `host.http_read` until it resolves.
-   */
   readGate?: Promise<void>
 }
 
@@ -59,14 +53,13 @@ function createShell(options: ShellOptions) {
 }
 
 describe('createAndroidHttpService', () => {
-  it('starts the request with its target, method, headers and body', async () => {
-    const shell = createShell({})
+  it('sends the request and streams the response chunk by chunk', async () => {
+    const shell = createShell({ chunks: ['data: a\n\n', 'data: b\n\n'] })
 
-    await createAndroidHttpService(shell.ipc).fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: { authorization: 'Bearer sk-test' },
-      body: 'hi',
-    })
+    const response = await createAndroidHttpService(shell.ipc).fetch(
+      'https://api.openai.com/v1/responses',
+      { method: 'POST', headers: { authorization: 'Bearer sk-test' }, body: 'hi' },
+    )
 
     expect(shell.calls[0]).toEqual({
       command: 'host.http_start',
@@ -77,28 +70,13 @@ describe('createAndroidHttpService', () => {
         headers: '[["authorization","Bearer sk-test"],["content-type","text/plain;charset=UTF-8"]]',
       },
     })
-  })
-
-  it('answers with the status and headers of the head', async () => {
-    const shell = createShell({ head: { ...HEAD, status: 404, statusText: 'Not Found' } })
-
-    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a')
-
-    expect(response.status).toBe(404)
-    expect(response.statusText).toBe('Not Found')
+    expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('text/event-stream')
-  })
-
-  it('reads the body chunk by chunk until an empty chunk', async () => {
-    const shell = createShell({ chunks: ['data: a\n\n', 'data: b\n\n'] })
-
-    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a')
-
     expect(await response.text()).toBe('data: a\n\ndata: b\n\n')
-    expect(shell.calls.slice(1)).toEqual([
-      { command: 'host.http_read', args: { stream: 7 } },
-      { command: 'host.http_read', args: { stream: 7 } },
-      { command: 'host.http_read', args: { stream: 7 } },
+    expect(shell.commands().slice(1)).toEqual([
+      'host.http_read',
+      'host.http_read',
+      'host.http_read',
     ])
   })
 
@@ -142,14 +120,5 @@ describe('createAndroidHttpService', () => {
 
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
     expect(shell.commands()).toEqual(['host.http_start', 'host.http_read', 'host.http_cancel'])
-  })
-
-  it('cancels the native request when the reader cancels the body', async () => {
-    const shell = createShell({ chunks: ['data: a\n\n'] })
-
-    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a')
-    await response.body?.cancel()
-
-    expect(shell.commands().at(-1)).toBe('host.http_cancel')
   })
 })

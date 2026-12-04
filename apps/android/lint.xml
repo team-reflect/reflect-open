@@ -2,7 +2,7 @@
 <lint>
     <!-- The web app is the UI of the app, and it needs JavaScript. -->
     <issue id="SetJavaScriptEnabled">
-        <ignore path="src/main/kotlin/app/reflect/android/web/WebHost.kt" />
+        <ignore path="src/main/kotlin/app/reflect/android/MainActivity.kt" />
     </issue>
     <!-- MainActivity opens the bridge only on WebView 145 or later, which has these features. -->
     <issue id="RequiresFeature">

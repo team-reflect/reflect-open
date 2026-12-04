@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestLoggerService } from '@reflect/core/testing'
-import { createAndroidHost, type AndroidMessagePort } from './android-host.ts'
+import { createAndroidIpcTransport, type AndroidMessagePort } from './android-ipc.ts'
 
 const encoder = new TextEncoder()
 
@@ -25,22 +25,16 @@ function createFakePort(): FakePort {
 
 function connect() {
   const port = createFakePort()
-  const host = createAndroidHost(port, createTestLoggerService())
-  return { port, ipc: host.ipc }
+  const ipc = createAndroidIpcTransport(port, createTestLoggerService())
+  return { port, ipc }
 }
 
-/**
- * The bytes of `parts`: numbers as they are, strings as UTF-8.
- */
 function bytes(...parts: (number[] | string)[]): Uint8Array {
   return new Uint8Array(
     parts.flatMap((part) => (typeof part === 'string' ? [...encoder.encode(part)] : part)),
   )
 }
 
-/**
- * A reply frame: `[u32 id][u8 status][payload]`.
- */
 function reply(id: number, status: number, payload: Uint8Array): ArrayBuffer {
   const frame = new Uint8Array(5 + payload.length)
   new DataView(frame.buffer).setUint32(0, id, true)
@@ -49,14 +43,7 @@ function reply(id: number, status: number, payload: Uint8Array): ArrayBuffer {
   return frame.buffer
 }
 
-describe('createAndroidHost', () => {
-  it('tells the shell that the page takes events', () => {
-    const { port } = connect()
-
-    expect(port.onmessage).not.toBeNull()
-    expect(port.sent).toEqual(['ready'])
-  })
-
+describe('createAndroidIpcTransport', () => {
   it('sends a JSON command as a frame without headers', () => {
     const { port, ipc } = connect()
 

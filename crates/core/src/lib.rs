@@ -5,7 +5,6 @@
 pub mod background_task;
 pub mod capture;
 mod chatgpt;
-mod config_dir;
 pub mod contacts;
 mod db;
 pub mod editor_link_preview;
@@ -108,10 +107,6 @@ impl Core {
         // command can run a libgit2 operation on another thread.
         unsafe { reflect_git::set_network_timeouts() };
         reflect_git::configure_libgit2();
-        #[cfg(target_os = "android")]
-        if let Some(app_data_dir) = &config.app_data_dir {
-            config_dir::set_android_config_dir(app_data_dir);
-        }
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()

@@ -1,8 +1,3 @@
-complexity:
-  LongParameterList:
-    # The JNI functions take the arguments of the C functions of the core.
-    excludes:
-      - '**/core/NativeCore.kt'
 style:
   MagicNumber:
     ignorePropertyDeclaration: true

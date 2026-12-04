@@ -15,7 +15,7 @@ import type {
   AudioRecorderService,
   AudioRecorderState,
 } from './audio-recorder-service.ts'
-import { hasNativeRecorder, NATIVE_RECORDING_MIME } from './native-audio-recorder.ts'
+import { NATIVE_RECORDING_MIME } from './native-audio-recorder.ts'
 import type { NativeActionService } from './native-action-service.ts'
 
 const MIC_DENIED_REASON = 'Microphone access was denied. Allow it for Reflect in the Settings app.'
@@ -30,7 +30,7 @@ export interface MobileAudioMemoSessionState {
    */
   readonly pendingCount: number
   /**
-   * False without a shell that has the native recorder.
+   * False outside the Swift shell (the recorder is a native plugin).
    */
   readonly available: boolean
   /**
@@ -238,7 +238,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     this.#pipeline = audioMemo.openPipeline({
       isErrorSurfaceVisible: () => this.#drawerOpen,
     })
-    this.#available = hasNativeRecorder(platform)
+    this.#available = platform.isSwiftMobile
     this.#state = new WritableStore(this.#snapshot(), isShallowEqual)
 
     this.#unlisten = [
@@ -277,7 +277,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
         },
       }),
     ]
-    if (this.#available) {
+    if (platform.isSwiftMobile) {
       void this.#scan()
       this.#unlisten.push(activity.subscribeVisible(() => void this.#scan()))
     }

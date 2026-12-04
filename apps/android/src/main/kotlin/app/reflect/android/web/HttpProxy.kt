@@ -1,7 +1,6 @@
 package app.reflect.android.web
 
-import app.reflect.android.core.NativeCore
-import app.reflect.android.core.ReflectCore
+import app.reflect.android.NativeCore
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -15,43 +14,7 @@ import org.json.JSONObject
 private const val CONNECT_TIMEOUT_MS = 30_000
 private const val READ_TIMEOUT_MS = 60_000
 private const val CHUNK_BYTES = 64 * 1024
-private const val MAX_REDIRECTS = 10
-private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 private val executor = Executors.newCachedThreadPool()
-
-internal class HttpRequest(
-    val url: URL,
-    val method: String,
-    val headers: List<Pair<String, String>>,
-    val body: ByteArray?,
-)
-
-/** Returns `url` when it is an `http` or `https` URL. */
-internal fun checkScheme(url: URL): URL {
-    if (url.protocol != "http" && url.protocol != "https") {
-        throw IOException("Only http and https URLs are allowed: $url")
-    }
-    return url
-}
-
-/**
- * The request that follows a redirect response, or null when the response is no redirect. A 303,
- * and a 301 or 302 to a POST, becomes a GET with no body. `Authorization` stays only within one
- * origin.
- */
-internal fun redirect(request: HttpRequest, status: Int, location: String?): HttpRequest? {
-    if (status !in REDIRECTS || location == null) return null
-    val url = checkScheme(URL(request.url, location))
-    val toGet = status == 303 || (status in 301..302 && request.method == "POST")
-    val sameOrigin = url.protocol == request.url.protocol && url.authority == request.url.authority
-    return HttpRequest(
-        url,
-        if (toGet) "GET" else request.method,
-        if (sameOrigin) request.headers
-        else request.headers.filterNot { it.first.equals("Authorization", ignoreCase = true) },
-        if (toGet) null else request.body,
-    )
-}
 
 /** Sends the page's HTTP requests from native code, so the WebView's CORS rules do not apply. */
 internal class HttpProxy {
@@ -62,15 +25,27 @@ internal class HttpProxy {
 
     /** Takes `{ url, method, headers }`, where `headers` is the JSON text of `[name, value][]`. */
     fun start(meta: JSONObject, body: ByteArray?, reply: NativeCore.Reply) {
-        val url = meta.getString("url")
-        val method = meta.getString("method")
-        val pairs = JSONArray(meta.getString("headers"))
-        val headers =
-            List(pairs.length()) { pairs.getJSONArray(it).run { getString(0) to getString(1) } }
+        val headers = JSONArray(meta.getString("headers"))
         executor.execute {
             try {
-                val payload = body?.takeIf { it.isNotEmpty() }
-                open(HttpRequest(checkScheme(URL(url)), method, headers, payload), reply)
+                val url = URL(meta.getString("url"))
+                require(url.protocol == "http" || url.protocol == "https") {
+                    "Only http and https URLs are allowed: $url"
+                }
+                val connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = meta.getString("method")
+                connection.connectTimeout = CONNECT_TIMEOUT_MS
+                connection.readTimeout = READ_TIMEOUT_MS
+                for (index in 0 until headers.length()) {
+                    val header = headers.getJSONArray(index)
+                    connection.addRequestProperty(header.getString(0), header.getString(1))
+                }
+                if (body != null && body.isNotEmpty()) {
+                    connection.doOutput = true
+                    connection.setFixedLengthStreamingMode(body.size)
+                    connection.outputStream.use { it.write(body) }
+                }
+                respond(connection, reply)
             } catch (error: IOException) {
                 reply.fail("network", error.toString())
             } catch (error: IllegalArgumentException) {
@@ -108,47 +83,8 @@ internal class HttpProxy {
         executor.execute { ids.forEach(::close) }
     }
 
-    private fun open(first: HttpRequest, reply: NativeCore.Reply) {
-        var request = first
-        var redirects = 0
-        while (true) {
-            val connection = connect(request)
-            val status = connection.responseCode
-            val next =
-                if (redirects < MAX_REDIRECTS) {
-                    redirect(request, status, connection.getHeaderField("Location"))
-                } else {
-                    null
-                }
-            if (next == null) {
-                respond(connection, status, reply)
-                return
-            }
-            connection.disconnect()
-            request = next
-            redirects += 1
-        }
-    }
-
-    private fun connect(request: HttpRequest): HttpURLConnection {
-        val connection = request.url.openConnection() as HttpURLConnection
-        connection.instanceFollowRedirects = false
-        connection.requestMethod = request.method
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        for ((name, value) in request.headers) connection.addRequestProperty(name, value)
-        if (request.headers.none { it.first.equals("User-Agent", ignoreCase = true) }) {
-            connection.setRequestProperty("User-Agent", ReflectCore.USER_AGENT)
-        }
-        request.body?.let {
-            connection.doOutput = true
-            connection.setFixedLengthStreamingMode(it.size)
-            connection.outputStream.use { output -> output.write(it) }
-        }
-        return connection
-    }
-
-    private fun respond(connection: HttpURLConnection, status: Int, reply: NativeCore.Reply) {
+    private fun respond(connection: HttpURLConnection, reply: NativeCore.Reply) {
+        val status = connection.responseCode
         val headers = JSONArray()
         for ((name, values) in connection.headerFields) {
             if (name == null) continue

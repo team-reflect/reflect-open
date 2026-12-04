@@ -4,7 +4,6 @@ import {
   createTestClockService,
   createTestLoggerService,
   createTestPlatformService,
-  type TestPlatformOptions,
 } from '../testing/index.ts'
 import type { AudioRecorderFinalSegment } from './audio-recorder-service.ts'
 import {
@@ -22,7 +21,7 @@ const ORPHANED: AudioRecorderFinalSegment = {
   durationMs: 30_000,
 }
 
-function setup(platform?: TestPlatformOptions) {
+function setup(options?: { isSwiftMobile?: boolean }) {
   const recorder = createTestAudioRecorderService()
   const clock = createTestClockService()
   const logger = createTestLoggerService()
@@ -30,7 +29,7 @@ function setup(platform?: TestPlatformOptions) {
     audioRecorder: recorder,
     clock,
     logger,
-    platform: createTestPlatformService(platform),
+    platform: createTestPlatformService({ isSwiftMobile: options?.isSwiftMobile ?? true }),
   })
   const handler = {
     start: vi.fn<NativeRecordActionHandler['start']>().mockResolvedValue(undefined),
@@ -201,19 +200,8 @@ describe('NativeActionService.open', () => {
     expect(methods()).toEqual(['status'])
   })
 
-  it('does nothing outside the native shell', async () => {
-    const { recorder, clock, service, handler, methods } = setup({ isNativeShell: false })
-
-    service.open(handler)
-    await clock.advance(0)
-    recorder.emitNativeAction({ action: 'recordAudio' })
-
-    expect(methods()).toEqual([])
-    expect(handler.start).not.toHaveBeenCalled()
-  })
-
-  it('does nothing in the Android shell', async () => {
-    const { recorder, clock, service, handler, methods } = setup({ appPlatform: 'android' })
+  it('does nothing outside the Swift shell', async () => {
+    const { recorder, clock, service, handler, methods } = setup({ isSwiftMobile: false })
 
     service.open(handler)
     await clock.advance(0)

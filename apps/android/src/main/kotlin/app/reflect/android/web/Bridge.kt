@@ -1,21 +1,18 @@
 package app.reflect.android.web
 
-import android.util.Log
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.webkit.WebView
+import androidx.core.net.toUri
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
-import app.reflect.android.core.NativeCore
-import app.reflect.android.core.ReflectCore
-import app.reflect.android.core.openExternalUrl
-import java.nio.BufferUnderflowException
+import app.reflect.android.NativeCore
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import org.json.JSONException
 import org.json.JSONObject
 
-private const val TAG = "Reflect"
-private const val PENDING_LIMIT = 1024
 internal const val MAX_FRAME_BYTES = 16 * 1024 * 1024
 private val TOO_LARGE =
     """{"kind":"io","message":"The reply is larger than 16 MiB."}""".toByteArray()
@@ -40,10 +37,7 @@ internal fun decodeCall(frame: ByteArray): Call {
     else Call(id, command, null, headers, body)
 }
 
-private fun ByteBuffer.take(count: Int): ByteArray {
-    if (count !in 0..remaining()) throw BufferUnderflowException()
-    return ByteArray(count).also { get(it) }
-}
+private fun ByteBuffer.take(count: Int) = ByteArray(count).also { get(it) }
 
 /** Encodes `[u32 id][u8 status][payload]`. A frame over `MAX_FRAME_BYTES` becomes an `io` error. */
 internal fun encodeReply(id: Int, status: Int, payload: ByteArray): ByteArray {
@@ -67,17 +61,32 @@ internal fun NativeCore.Reply.fail(kind: String, message: String) {
 
 private fun ByteArray?.toJson() = JSONObject(this?.decodeToString().orEmpty())
 
+private val EXTERNAL_SCHEMES = setOf("http", "https", "mailto")
+
+/** Opens an `http`, `https`, or `mailto` URL in another app. Returns whether an app opened it. */
+internal fun openExternalUrl(context: Context, url: String): Boolean {
+    val uri = url.toUri().normalizeScheme()
+    if (uri.scheme !in EXTERNAL_SCHEMES) return false
+    return try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+}
+
 /** The `reflectHost` message port: the page's calls, their replies, and events to the page. */
-internal class Bridge(webView: WebView, origins: Set<String>, private val core: ReflectCore) {
+internal class Bridge(webView: WebView) {
     private val context = webView.context
     private val http = HttpProxy()
     private val lock = Any()
     private var page: JavaScriptReplyProxy? = null
     private val pending = ArrayDeque<String>()
-    private val listener = ReflectCore.EventListener(::emit)
 
     init {
-        WebViewCompat.addWebMessageListener(webView, "reflectHost", origins) {
+        WebViewCompat.addWebMessageListener(webView, "reflectHost", setOf(APP_ORIGIN)) {
             _,
             message,
             _,
@@ -90,7 +99,7 @@ internal class Bridge(webView: WebView, origins: Set<String>, private val core: 
                 }
             }
         }
-        core.addEventListener(listener)
+        NativeCore.onEvent = ::emit
     }
 
     /** Sends an event to the page, or queues it until the page is ready. */
@@ -102,7 +111,6 @@ internal class Bridge(webView: WebView, origins: Set<String>, private val core: 
             if (target != null) {
                 target.postMessage(event)
             } else {
-                if (pending.size == PENDING_LIMIT) pending.removeFirst()
                 pending.addLast(event)
             }
         }
@@ -115,7 +123,7 @@ internal class Bridge(webView: WebView, origins: Set<String>, private val core: 
     }
 
     fun destroy() {
-        core.removeEventListener(listener)
+        NativeCore.onEvent = { _, _ -> }
         http.closeAll()
     }
 
@@ -128,37 +136,12 @@ internal class Bridge(webView: WebView, origins: Set<String>, private val core: 
     }
 
     private fun onCall(frame: ByteArray, target: JavaScriptReplyProxy) {
-        val call =
-            try {
-                decodeCall(frame)
-            } catch (error: BufferUnderflowException) {
-                Log.w(TAG, "Dropped a malformed call frame", error)
-                return
-            }
+        val call = decodeCall(frame)
         // `postMessage` runs on any thread.
         val reply = NativeCore.Reply { status, json, bytes ->
             target.postMessage(encodeReply(call.id, status, bytes ?: json ?: ByteArray(0)))
         }
-        try {
-            handle(call, reply)
-        } catch (error: JSONException) {
-            reply.fail("parse", "${call.command}: ${error.message}")
-        }
-    }
-
-    private fun handle(call: Call, reply: NativeCore.Reply) {
         when (call.command) {
-            "host.log" -> {
-                val args = call.args.toJson()
-                val level =
-                    when (args.getString("level")) {
-                        "error" -> NativeCore.LOG_ERROR
-                        "warn" -> NativeCore.LOG_WARN
-                        else -> NativeCore.LOG_INFO
-                    }
-                NativeCore.log(level, args.getString("message"))
-                reply.succeed("null")
-            }
             "host.open_url" -> {
                 val url = call.args.toJson().getString("url")
                 if (openExternalUrl(context, url)) reply.succeed("null")
@@ -167,12 +150,7 @@ internal class Bridge(webView: WebView, origins: Set<String>, private val core: 
             "host.http_start" -> http.start(call.headers.toJson(), call.body, reply)
             "host.http_read" -> http.read(call.args.toJson().getInt("stream"), reply)
             "host.http_cancel" -> http.cancel(call.args.toJson().getInt("stream"), reply)
-            else ->
-                if (call.command.startsWith("host.") || call.command.startsWith("plugin:")) {
-                    reply.fail("notFound", "The Android shell has no command ${call.command}")
-                } else {
-                    core.dispatch(call.command, call.args, call.headers, call.body, reply)
-                }
+            else -> NativeCore.dispatch(call.command, call.args, call.headers, call.body, reply)
         }
     }
 }
