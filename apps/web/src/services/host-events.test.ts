@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestLoggerService } from '@reflect/core/testing'
-import { createHostEvents } from './swift-events.ts'
+import { createHostEvents } from './host-events.ts'
 
 describe('createHostEvents', () => {
   it('delivers an event to every handler of its name', () => {

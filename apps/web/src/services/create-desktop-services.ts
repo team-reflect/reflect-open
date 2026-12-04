@@ -45,7 +45,7 @@ import { createTauriWindowHost } from '@/services/tauri-window.ts'
 import { createSwiftDeepLinkSource } from '@/services/swift-deep-link.ts'
 import { createSwiftHttpService } from '@/services/swift-http.ts'
 import { createSwiftNativeChromeHost } from '@/services/swift-native-chrome.ts'
-import { createSwiftOpenerTransport } from '@/services/swift-opener.ts'
+import { createHostOpenerTransport } from '@/services/host-opener.ts'
 
 /**
  * The host primitives that `boot.ts` builds once and shares between the layers.
@@ -155,7 +155,7 @@ export function createDesktopHost(
       return {
         ...common,
         dialog: createSwiftDialogService(ipc),
-        opener: createSwiftOpenerTransport(ipc),
+        opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
         nativeChrome: createSwiftNativeChromeHost(window),
       }
@@ -163,7 +163,7 @@ export function createDesktopHost(
       return {
         ...common,
         dialog: createBrowserDialogService(),
-        opener: createSwiftOpenerTransport(ipc),
+        opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
         contextMenu: createBrowserContextMenuService(),
       }

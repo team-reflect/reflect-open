@@ -1,5 +1,5 @@
 import { AppError, toAppError, type IpcBridge, type LoggerService } from '@reflect/core'
-import { createHostEvents } from '@/services/swift-events.ts'
+import { createHostEvents } from '@/services/host-events.ts'
 
 /**
  * The message port that the Android shell injects as `window.reflectHost`
