@@ -31,6 +31,9 @@ android {
   buildFeatures {
     compose = true
   }
+  lint {
+    warningsAsErrors = true
+  }
 }
 
 kotlin {
@@ -49,4 +52,5 @@ dependencies {
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.webkit)
+  lintChecks(libs.slack.compose.lints)
 }

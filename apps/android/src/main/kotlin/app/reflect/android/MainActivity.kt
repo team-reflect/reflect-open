@@ -1,5 +1,6 @@
 package app.reflect.android
 
+import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Bundle
 import android.webkit.RenderProcessGoneDetail
@@ -60,6 +61,7 @@ private fun ReflectTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 private fun createWebView(activity: ComponentActivity): WebView {
   val assetLoader =
     WebViewAssetLoader.Builder()
