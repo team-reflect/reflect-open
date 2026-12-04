@@ -5,7 +5,7 @@
 
     <!--
     The `rustls-platform-verifier` library adds a `networkSecurityConfig`: HTTP only to the revocation lists of the certificate authorities.
-    TODO FIXME: add a github premlink here that points to the "networkSecurityConfig" part in rustls-platform-verifier
+    https://github.com/rustls/rustls-platform-verifier/blob/0c2b41714a59d9117412db98d8b6031d2735393b/android/rustls-platform-verifier/src/main/AndroidManifest.xml#L5
     -->
     <application
         android:name=".ReflectApplication"
