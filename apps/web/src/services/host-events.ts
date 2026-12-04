@@ -10,8 +10,8 @@ const PENDING_LIMIT = 64
 /**
  * The events of the native shell. The shell delivers an event with
  * `dispatch(name, payload)`, and every handler of `name` runs. An event whose
- * name has no listener yet waits: the first listener of that name gets the
- * waiting events in order, before any later event.
+ * name has no listener yet waits: the listeners of that name get the waiting
+ * events in order, before any later event.
  */
 export interface HostEvents {
   /**
@@ -28,11 +28,13 @@ export function createHostEvents(logger: LoggerService): HostEvents {
   const listeners = new Map<string, Set<Handler>>()
   const pending = new Map<string, unknown[]>()
 
-  function run(name: string, handler: Handler, payload: unknown): void {
-    try {
-      handler(payload)
-    } catch (error) {
-      logger.error(`A listener of "${name}" threw`, error)
+  function deliver(name: string, handlers: Set<Handler>, payload: unknown): void {
+    for (const handler of handlers) {
+      try {
+        handler(payload)
+      } catch (error) {
+        logger.error(`A listener of "${name}" threw`, error)
+      }
     }
   }
 
@@ -44,15 +46,16 @@ export function createHostEvents(logger: LoggerService): HostEvents {
         listeners.set(name, handlers)
       }
       handlers.add(handler)
-      const waiting = pending.get(name)
-      if (waiting !== undefined) {
-        pending.delete(name)
+      if (pending.has(name)) {
         queueMicrotask(() => {
-          for (const payload of waiting) {
-            if (handlers.has(handler)) {
-              run(name, handler, payload)
-            }
+          const waiting = pending.get(name)
+          if (waiting === undefined || handlers.size === 0) {
+            return
           }
+          for (const payload of waiting) {
+            deliver(name, handlers, payload)
+          }
+          pending.delete(name)
         })
       }
       return () => {
@@ -61,7 +64,7 @@ export function createHostEvents(logger: LoggerService): HostEvents {
     },
     dispatch(name, payload) {
       const handlers = listeners.get(name)
-      if (handlers === undefined || handlers.size === 0) {
+      if (handlers === undefined || handlers.size === 0 || pending.has(name)) {
         const waiting = pending.get(name) ?? []
         waiting.push(payload)
         if (waiting.length > PENDING_LIMIT) {
@@ -70,9 +73,7 @@ export function createHostEvents(logger: LoggerService): HostEvents {
         pending.set(name, waiting)
         return
       }
-      for (const handler of handlers) {
-        run(name, handler, payload)
-      }
+      deliver(name, handlers, payload)
     },
   }
 }
