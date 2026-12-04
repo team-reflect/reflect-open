@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -41,8 +44,9 @@ kotlin {
   compilerOptions {
     allWarningsAsErrors = true
     extraWarnings = true
-    freeCompilerArgs.add("-Xreturn-value-checker=full")
   }
+  @OptIn(ExperimentalKotlinGradlePluginApi::class)
+  returnValueCheckerMode = ReturnValueCheckerMode.Full
 }
 
 ktfmt {
