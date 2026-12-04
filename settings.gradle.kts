@@ -12,8 +12,12 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
             }
         }
-        mavenCentral()
+        // Google's Maven Central mirror: Maven Central rate-limits GitHub runners.
+        // https://maven-central.storage.googleapis.com/index.html
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
+        // Last, so only artifacts missing from the mirror and the portal reach it.
+        mavenCentral()
     }
 }
 
@@ -29,6 +33,7 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         exclusiveContent {
             forRepository {
