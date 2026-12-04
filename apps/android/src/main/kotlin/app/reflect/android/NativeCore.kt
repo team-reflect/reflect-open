@@ -16,7 +16,7 @@ object NativeCore {
 
     fun interface Reply {
         /** Runs once, on any thread. */
-        fun onReply(status: Int, json: ByteArray?, bytes: ByteArray?)
+        fun onReply(status: Int, payload: ByteArray)
     }
 
     /** Receives the core's events, on a Rust thread. */
@@ -45,7 +45,6 @@ object NativeCore {
         }
     }
 
-    /** Called by the core for each event. */
     fun emit(name: String, json: String) = onEvent(name, json)
 
     @JvmStatic
@@ -55,13 +54,7 @@ object NativeCore {
     @JvmStatic private external fun addCertificates(certificates: Array<ByteArray>)
 
     @JvmStatic
-    external fun dispatch(
-        command: String,
-        args: ByteArray?,
-        headers: ByteArray?,
-        body: ByteArray?,
-        reply: Reply,
-    )
+    external fun dispatch(command: String, headers: ByteArray, body: ByteArray, reply: Reply)
 
     @JvmStatic external fun assetResolve(path: String, query: String?, range: String?, reply: Reply)
 }

@@ -61,10 +61,8 @@ export interface DesktopPrimitives {
 }
 
 /**
- * The desktop app's core adapters for `hostKind`: the Tauri ones in the
- * Tauri shell, the Swift ones in the Swift shell, the Android ones in the
- * Android shell, the browser ones in plain-browser dev. `role` is this
- * webview's window role.
+ * The desktop app's core adapters for `hostKind`. `role` is this webview's
+ * window role.
  */
 export function createDesktopAdapters(
   facts: PlatformFacts,
@@ -104,8 +102,8 @@ export function createDesktopAdapters(
         ...common,
         http: createAndroidHttpService(transport),
         path: createPosixPathTransport('/'),
-        convertFileSrc: (filePath) => {
-          return `https://reflect-asset.localhost/${encodeURIComponent(filePath)}`
+        convertFileSrc: (filePath, protocol) => {
+          return `https://${protocol}.localhost/${encodeURIComponent(filePath)}`
         },
         deepLink: createNoDeepLinkSource(),
       }

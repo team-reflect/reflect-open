@@ -21,7 +21,6 @@ import app.reflect.android.web.openExternalUrl
 
 private const val MINIMUM_WEBVIEW_MAJOR = 145
 
-/** Whether a WebView `versionName` is at least the oldest WebView that the app supports. */
 internal fun isSupportedWebView(versionName: String?): Boolean =
     (versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= MINIMUM_WEBVIEW_MAJOR
 

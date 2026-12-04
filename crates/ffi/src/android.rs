@@ -3,7 +3,7 @@
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicPtr, Ordering};
 
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
 use jni::objects::{Global, JByteArray, JClass, JObject, JObjectArray, JString, JValue};
@@ -14,20 +14,7 @@ use crate::{ReflectCore, reflect_core_asset_resolve, reflect_core_dispatch, refl
 
 type JavaRef = Global<JObject<'static>>;
 
-/// The address of the process's core.
-static CORE: OnceLock<usize> = OnceLock::new();
-
-fn core() -> *const ReflectCore {
-    CORE.get()
-        .map_or(ptr::null(), |&core| core as *const ReflectCore)
-}
-
-fn optional_bytes(env: &mut Env, array: &JByteArray) -> Result<Option<Vec<u8>>, Error> {
-    if array.is_null() {
-        return Ok(None);
-    }
-    env.convert_byte_array(array).map(Some)
-}
+static CORE: AtomicPtr<ReflectCore> = AtomicPtr::new(ptr::null_mut());
 
 fn optional_c_string(env: &mut Env, string: &JString) -> Result<Option<CString>, Error> {
     if string.is_null() {
@@ -38,19 +25,6 @@ fn optional_c_string(env: &mut Env, string: &JString) -> Result<Option<CString>,
 
 fn c_string(env: &mut Env, string: &JString) -> Result<CString, Error> {
     Ok(CString::new(string.try_to_string(env)?).unwrap_or_default())
-}
-
-fn java_bytes<'local>(
-    env: &mut Env<'local>,
-    data: *const u8,
-    len: usize,
-) -> Result<JObject<'local>, Error> {
-    if data.is_null() {
-        return Ok(JObject::null());
-    }
-    // SAFETY: the C ABI passes `len` readable bytes at `data` for the call.
-    let slice = unsafe { std::slice::from_raw_parts(data, len) };
-    Ok(env.byte_array_from_slice(slice)?.into())
 }
 
 /// Calls `callback` with the thread attached to the JVM. A Java exception or
@@ -71,20 +45,24 @@ unsafe extern "C" fn on_reply(
     bytes_len: usize,
 ) {
     // SAFETY: `ctx` is the boxed `Reply` of one dispatch, and the C ABI calls
-    // `reply` exactly once.
-    let reply = unsafe { Box::from_raw(ctx.cast::<JavaRef>()) };
+    // `reply` exactly once. A reply carries JSON or bytes, each valid for the call.
+    let (reply, payload) = unsafe {
+        (
+            Box::from_raw(ctx.cast::<JavaRef>()),
+            if json.is_null() {
+                crate::bytes(bytes, bytes_len)
+            } else {
+                crate::bytes(json, json_len)
+            },
+        )
+    };
     with_env("onReply", |env| {
-        let json = java_bytes(env, json, json_len)?;
-        let bytes = java_bytes(env, bytes, bytes_len)?;
+        let payload = env.byte_array_from_slice(payload)?;
         env.call_method(
             reply.as_ref(),
             jni_str!("onReply"),
-            jni_sig!("(I[B[B)V"),
-            &[
-                JValue::Int(status),
-                JValue::Object(&json),
-                JValue::Object(&bytes),
-            ],
+            jni_sig!("(I[B)V"),
+            &[JValue::Int(status), JValue::Object(&payload)],
         )?;
         Ok(())
     });
@@ -158,7 +136,7 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
                 )
             };
             if !core.is_null() {
-                let _ = CORE.set(core as usize);
+                CORE.store(core, Ordering::Release);
                 return Ok(());
             }
             // SAFETY: on failure `reflect_core_new` stores an error C string
@@ -216,7 +194,6 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_dispatch<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     command: JString<'caller>,
-    args: JByteArray<'caller>,
     headers: JByteArray<'caller>,
     body: JByteArray<'caller>,
     reply: JObject<'caller>,
@@ -224,15 +201,20 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_dispatch<'caller>(
     unowned_env
         .with_env(|env| -> Result<(), Error> {
             let command = c_string(env, &command)?;
-            let args = optional_bytes(env, &args)?.unwrap_or_default();
-            let headers = optional_bytes(env, &headers)?.unwrap_or_default();
-            let body = optional_bytes(env, &body)?;
+            let headers = env.convert_byte_array(&headers)?;
+            let body = env.convert_byte_array(&body)?;
+            // A call without headers is a JSON command, and its body is the arguments.
+            let (args, body) = if headers.is_empty() {
+                (body, None)
+            } else {
+                (Vec::new(), Some(body))
+            };
             let reply = Box::into_raw(Box::new(env.new_global_ref(&reply)?));
-            // SAFETY: `core()` is the started core or NULL. Each buffer outlives the call,
+            // SAFETY: `CORE` is the started core or NULL. Each buffer outlives the call,
             // and `on_reply` frees `reply` once.
             unsafe {
                 reflect_core_dispatch(
-                    core(),
+                    CORE.load(Ordering::Acquire),
                     command.as_ptr(),
                     args.as_ptr(),
                     args.len(),
@@ -264,11 +246,11 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_assetResolve<'caller>
             let query = optional_c_string(env, &query)?;
             let range = optional_c_string(env, &range)?;
             let reply = Box::into_raw(Box::new(env.new_global_ref(&reply)?));
-            // SAFETY: `core()` is the started core or NULL. Each string outlives the call,
+            // SAFETY: `CORE` is the started core or NULL. Each string outlives the call,
             // and `on_reply` frees `reply` once.
             unsafe {
                 reflect_core_asset_resolve(
-                    core(),
+                    CORE.load(Ordering::Acquire),
                     path.as_ptr(),
                     query.as_ref().map_or(ptr::null(), |query| query.as_ptr()),
                     range.as_ref().map_or(ptr::null(), |range| range.as_ptr()),

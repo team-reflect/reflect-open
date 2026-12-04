@@ -64,13 +64,7 @@ export function createAndroidIpcTransport(
       call.resolve(payload)
       return
     }
-    let value: unknown
-    try {
-      value = JSON.parse(decoder.decode(payload))
-    } catch (error) {
-      call.reject(new AppError('parse', 'the Android shell answered no JSON', { cause: error }))
-      return
-    }
+    const value: unknown = JSON.parse(decoder.decode(payload))
     if (status === STATUS_ERROR) {
       call.reject(toAppError(value))
     } else {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { IpcBridge } from '@reflect/core'
+import { AppError, type IpcBridge } from '@reflect/core'
 import { noop } from '@ocavue/utils'
 import { createAndroidHttpService } from './android-http.ts'
 
@@ -22,24 +22,33 @@ interface ShellOptions {
   head?: object
   chunks?: string[]
   startGate?: Promise<void>
-  readGate?: Promise<void>
+  holdReads?: boolean
 }
 
 /**
  * A shell that answers `host.http_start` with `head` and each `host.http_read`
- * with the next of `chunks`, then with an empty chunk.
+ * with the next of `chunks`, then with an empty chunk. With `holdReads`, a
+ * read waits until `host.http_cancel` and then fails, as the closed native
+ * connection does.
  */
 function createShell(options: ShellOptions) {
   const calls: Call[] = []
   const chunks = [...(options.chunks ?? [])]
   const encoder = new TextEncoder()
+  const cancelled = Promise.withResolvers<void>()
   const ipc: IpcBridge = {
     invoke: async (command, args) => {
       calls.push({ command, args })
+      if (command === 'host.http_cancel') {
+        cancelled.resolve()
+      }
       if (command !== 'host.http_read') {
         return null
       }
-      await options.readGate
+      if (options.holdReads) {
+        await cancelled.promise
+        throw new AppError('network', 'java.net.SocketException: Socket closed')
+      }
       return encoder.encode(chunks.shift() ?? '').buffer
     },
     invokeBinary: async (command, body, headers) => {
@@ -106,17 +115,16 @@ describe('createAndroidHttpService', () => {
     expect(shell.commands()).toEqual(['host.http_start', 'host.http_cancel'])
   })
 
-  it('cancels the native request and fails the body on an abort while reading', async () => {
-    const gate = Promise.withResolvers<void>()
-    const shell = createShell({ chunks: ['data: a\n\n'], readGate: gate.promise })
+  it('cancels the native request and fails the body with an abort while reading', async () => {
+    const shell = createShell({ holdReads: true })
     const controller = new AbortController()
 
     const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a', {
       signal: controller.signal,
     })
     const read = response.text()
+    await vi.waitFor(() => expect(shell.commands()).toContain('host.http_read'))
     controller.abort()
-    gate.resolve()
 
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
     expect(shell.commands()).toEqual(['host.http_start', 'host.http_read', 'host.http_cancel'])

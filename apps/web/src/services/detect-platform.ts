@@ -111,13 +111,10 @@ export function detectPlatformFacts(hostKind: HostKind): PlatformFacts {
     navigator.userAgent.includes('Macintosh') &&
     navigator.maxTouchPoints === 0
 
-  // The Swift shell runs only on iPhone and iPad, and the Android shell only
-  // on Android, so a dev server without a build target (`pnpm dev:ios`)
-  // serves each shell its own mobile tree.
-  const hostPlatform = hostKind === 'swift' ? 'ios' : hostKind === 'android' ? 'android' : null
+  // The Swift shell runs only on iPhone and iPad, so a dev server without a
+  // build target (`pnpm dev:ios`) serves it the iOS tree.
   const appPlatform =
-    devPlatformOverride(env) ??
-    (env === '' && hostPlatform !== null ? hostPlatform : envPlatform(env))
+    devPlatformOverride(env) ?? (env === '' && hostKind === 'swift' ? 'ios' : envPlatform(env))
   const mobile = appPlatform !== 'desktop'
 
   return {

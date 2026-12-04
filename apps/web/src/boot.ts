@@ -30,15 +30,13 @@ const facts = detectPlatformFacts(hostKind)
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
 // The transport exists before the logger, so the Android transport logs to the console.
-const androidIpc =
-  hostKind === 'android' && window.reflectHost !== undefined
-    ? createAndroidIpcTransport(window.reflectHost, createConsoleLogger())
-    : null
-
 const transport =
   pendingDevIpc?.transport ??
-  androidIpc ??
-  (hostKind === 'swift' ? createSwiftIpcTransport(fetch) : createTauriIpcTransport())
+  (hostKind === 'swift'
+    ? createSwiftIpcTransport(fetch)
+    : window.reflectHost !== undefined
+      ? createAndroidIpcTransport(window.reflectHost, createConsoleLogger())
+      : createTauriIpcTransport())
 
 function createLogger(): LoggerService {
   switch (hostKind) {

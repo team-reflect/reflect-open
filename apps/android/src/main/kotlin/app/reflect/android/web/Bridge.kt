@@ -17,14 +17,8 @@ internal const val MAX_FRAME_BYTES = 16 * 1024 * 1024
 private val TOO_LARGE =
     """{"kind":"io","message":"The reply is larger than 16 MiB."}""".toByteArray()
 
-/** A call from the page. A JSON command has `args`; a binary command has `headers` and `body`. */
-internal class Call(
-    val id: Int,
-    val command: String,
-    val args: ByteArray?,
-    val headers: ByteArray?,
-    val body: ByteArray?,
-)
+/** A call from the page. A JSON command has no `headers`, and its `body` is the arguments. */
+internal class Call(val id: Int, val command: String, val headers: ByteArray, val body: ByteArray)
 
 /** Decodes `[u32 id][u16 commandLength][command][u32 headersLength][headers JSON][body]`. */
 internal fun decodeCall(frame: ByteArray): Call {
@@ -32,9 +26,7 @@ internal fun decodeCall(frame: ByteArray): Call {
     val id = buffer.int
     val command = buffer.take(buffer.short.toInt() and 0xffff).decodeToString()
     val headers = buffer.take(buffer.int)
-    val body = buffer.take(buffer.remaining())
-    return if (headers.isEmpty()) Call(id, command, body, null, null)
-    else Call(id, command, null, headers, body)
+    return Call(id, command, headers, buffer.take(buffer.remaining()))
 }
 
 private fun ByteBuffer.take(count: Int) = ByteArray(count).also { get(it) }
@@ -52,14 +44,14 @@ internal fun encodeReply(id: Int, status: Int, payload: ByteArray): ByteArray {
 }
 
 internal fun NativeCore.Reply.succeed(json: String) =
-    onReply(NativeCore.STATUS_JSON, json.toByteArray(), null)
+    onReply(NativeCore.STATUS_JSON, json.toByteArray())
 
 internal fun NativeCore.Reply.fail(kind: String, message: String) {
     val error = JSONObject().put("kind", kind).put("message", message)
-    onReply(NativeCore.STATUS_ERROR, error.toString().toByteArray(), null)
+    onReply(NativeCore.STATUS_ERROR, error.toString().toByteArray())
 }
 
-private fun ByteArray?.toJson() = JSONObject(this?.decodeToString().orEmpty())
+private fun ByteArray.toJson() = JSONObject(decodeToString())
 
 private val EXTERNAL_SCHEMES = setOf("http", "https", "mailto")
 
@@ -138,19 +130,19 @@ internal class Bridge(webView: WebView) {
     private fun onCall(frame: ByteArray, target: JavaScriptReplyProxy) {
         val call = decodeCall(frame)
         // `postMessage` runs on any thread.
-        val reply = NativeCore.Reply { status, json, bytes ->
-            target.postMessage(encodeReply(call.id, status, bytes ?: json ?: ByteArray(0)))
+        val reply = NativeCore.Reply { status, payload ->
+            target.postMessage(encodeReply(call.id, status, payload))
         }
         when (call.command) {
             "host.open_url" -> {
-                val url = call.args.toJson().getString("url")
+                val url = call.body.toJson().getString("url")
                 if (openExternalUrl(context, url)) reply.succeed("null")
                 else reply.fail("io", "No app opens $url")
             }
             "host.http_start" -> http.start(call.headers.toJson(), call.body, reply)
-            "host.http_read" -> http.read(call.args.toJson().getInt("stream"), reply)
-            "host.http_cancel" -> http.cancel(call.args.toJson().getInt("stream"), reply)
-            else -> NativeCore.dispatch(call.command, call.args, call.headers, call.body, reply)
+            "host.http_read" -> http.read(call.body.toJson().getInt("stream"), reply)
+            "host.http_cancel" -> http.cancel(call.body.toJson().getInt("stream"), reply)
+            else -> NativeCore.dispatch(call.command, call.headers, call.body, reply)
         }
     }
 }

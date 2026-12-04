@@ -5,7 +5,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BridgeTest {
@@ -25,19 +24,10 @@ class BridgeTest {
     }
 
     @Test
-    fun decodesJsonCommand() {
-        val call = decodeCall(frame(7, "note_read", "", """{"path":"a.md"}"""))
-        assertEquals(7, call.id)
-        assertEquals("note_read", call.command)
-        assertArrayEquals("""{"path":"a.md"}""".toByteArray(), call.args)
-        assertNull(call.headers)
-        assertNull(call.body)
-    }
-
-    @Test
-    fun decodesBinaryCommand() {
+    fun decodesCall() {
         val call = decodeCall(frame(8, "host.http_start", "{}", "body"))
-        assertNull(call.args)
+        assertEquals(8, call.id)
+        assertEquals("host.http_start", call.command)
         assertArrayEquals("{}".toByteArray(), call.headers)
         assertArrayEquals("body".toByteArray(), call.body)
     }

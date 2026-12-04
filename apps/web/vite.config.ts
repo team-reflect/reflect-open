@@ -63,7 +63,7 @@ export default defineConfig(({ command }) => ({
   // If the CSS target is below Safari 17.5, Lightning CSS downlevels `light-dark()` to a broken polyfill.
   build: {
     outDir,
-    target: ['safari16', 'chrome145'],
+    target: 'safari16',
     cssTarget: 'safari17.5',
     sourcemap: 'hidden',
   },

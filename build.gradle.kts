@@ -1,4 +1,4 @@
-// The Kotlin version of the built-in Kotlin of AGP.
+// Pins the Kotlin Gradle plugin that AGP's built-in Kotlin uses.
 buildscript { dependencies { classpath(libs.kotlin.gradle.plugin) } }
 
 plugins {

@@ -64,13 +64,6 @@ describe('detectPlatformFacts', () => {
     expect(facts.surface).toEqual(MOBILE_SURFACE)
   })
 
-  it('is the Android surface in the Android shell without a build target', () => {
-    vi.stubEnv('TAURI_ENV_PLATFORM', '')
-    const facts = detectPlatformFacts('android')
-    expect(facts.appPlatform).toBe('android')
-    expect(facts.surface).toEqual(MOBILE_SURFACE)
-  })
-
   it.each(['ios', 'android'] as const)(
     'follows the `?platform=%s` override in plain-browser dev',
     (platform) => {

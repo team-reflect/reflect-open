@@ -98,15 +98,6 @@ describe('createAndroidIpcTransport', () => {
     await expect(call).rejects.toMatchObject({ kind: 'notFound', message: 'no such note' })
   })
 
-  it('rejects with a `parse` error for a JSON reply that is not JSON', async () => {
-    const { port, ipc } = connect()
-    const call = ipc.invoke('app_version', {})
-
-    port.receive(reply(1, 0, encoder.encode('<html>')))
-
-    await expect(call).rejects.toMatchObject({ kind: 'parse' })
-  })
-
   it('rejects a call larger than the message limit without sending it', async () => {
     const { port, ipc } = connect()
 

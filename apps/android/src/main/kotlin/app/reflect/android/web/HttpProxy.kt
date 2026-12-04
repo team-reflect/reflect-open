@@ -24,7 +24,7 @@ internal class HttpProxy {
     private val nextStream = AtomicInteger(1)
 
     /** Takes `{ url, method, headers }`, where `headers` is the JSON text of `[name, value][]`. */
-    fun start(meta: JSONObject, body: ByteArray?, reply: NativeCore.Reply) {
+    fun start(meta: JSONObject, body: ByteArray, reply: NativeCore.Reply) {
         val headers = JSONArray(meta.getString("headers"))
         executor.execute {
             try {
@@ -40,7 +40,7 @@ internal class HttpProxy {
                     val header = headers.getJSONArray(index)
                     connection.addRequestProperty(header.getString(0), header.getString(1))
                 }
-                if (body != null && body.isNotEmpty()) {
+                if (body.isNotEmpty()) {
                     connection.doOutput = true
                     connection.setFixedLengthStreamingMode(body.size)
                     connection.outputStream.use { it.write(body) }
@@ -56,14 +56,13 @@ internal class HttpProxy {
 
     /** Answers the next chunk of the body. An empty chunk ends the body. */
     fun read(id: Int, reply: NativeCore.Reply) {
-        val stream =
-            streams[id] ?: return reply.onReply(NativeCore.STATUS_BYTES, null, ByteArray(0))
+        val stream = streams[id] ?: return reply.onReply(NativeCore.STATUS_BYTES, ByteArray(0))
         executor.execute {
             try {
                 val buffer = ByteArray(CHUNK_BYTES)
                 val count = stream.body.read(buffer)
                 if (count <= 0) close(id)
-                reply.onReply(NativeCore.STATUS_BYTES, null, buffer.copyOf(count.coerceAtLeast(0)))
+                reply.onReply(NativeCore.STATUS_BYTES, buffer.copyOf(count.coerceAtLeast(0)))
             } catch (error: IOException) {
                 close(id)
                 reply.fail("network", error.toString())

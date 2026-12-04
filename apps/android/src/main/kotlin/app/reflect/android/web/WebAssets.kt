@@ -62,8 +62,8 @@ internal object AssetRoute {
             request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
         val latch = CountDownLatch(1)
         var answer: ByteArray? = null
-        NativeCore.assetResolve(path, request.url.encodedQuery, range) { _, json, _ ->
-            answer = json
+        NativeCore.assetResolve(path, request.url.encodedQuery, range) { _, payload ->
+            answer = payload
             latch.countDown()
         }
         latch.await()

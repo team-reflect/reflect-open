@@ -52,11 +52,13 @@ export function createAndroidHttpService(ipc: IpcBridge): HttpService {
 
       const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
-          request.signal.throwIfAborted()
-          const chunk = (await ipc.invoke('host.http_read', {
-            stream: head.stream,
-          })) as ArrayBuffer
-          request.signal.throwIfAborted()
+          // The abort closes the native stream, so the read fails or ends: report the abort.
+          let chunk: ArrayBuffer
+          try {
+            chunk = (await ipc.invoke('host.http_read', { stream: head.stream })) as ArrayBuffer
+          } finally {
+            request.signal.throwIfAborted()
+          }
           if (chunk.byteLength === 0) {
             controller.close()
           } else {
