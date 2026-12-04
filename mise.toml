@@ -14,6 +14,7 @@ mr-boxington = "1.31.0"
 [wrappers.cargo]
 command = "mbx"
 env = { MBX_CARGO_SHIM_MODE = "1" }
+
 # Runs Gradle in apps/android/.
 [tasks.android]
 description = "Run the Android Gradle wrapper, e.g. `mise run android :app:assembleDebug`"
