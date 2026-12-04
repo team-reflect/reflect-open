@@ -22,7 +22,9 @@
         "apps/extension",
         "apps/android",
         "build.gradle.kts",
+        "buildscript-gradle.lockfile",
         "gradle",
+        "gradle.lockfile",
         "gradle.properties",
         "gradlew",
         "settings.gradle.kts"
