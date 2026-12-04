@@ -13,11 +13,6 @@
       "draftPR": false,
       "semanticCommitType": "fix",
       "semanticCommitScope": null
-    },
-    {
-      "description": "Its version follows `rustls-platform-verifier-android` in Cargo.lock.",
-      "matchPackageNames": ["org.rustls:rustls-platform-verifier"],
-      "enabled": false
     }
   ]
 }
