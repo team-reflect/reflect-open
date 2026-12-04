@@ -59,6 +59,8 @@ jobs:
           js_files=(
             '.github/*'
             'patches/*'
+            'packages/*'
+            'apps/web/*'
             # The TypeScript tests run the Rust index, built to wasm.
             'crates/index/*'
             'crates/index-schema/*'
@@ -75,7 +77,6 @@ jobs:
             '*.yml'
           )
           # FIXME: do we really need yml and yaml in js_files? If yes, explain why.
-          # FIXME: Also add packages/ and apps/web/ to js_files
           rust_files=(
             '.github/*'
             '*.rs'
