@@ -59,6 +59,10 @@ jobs:
           js_files=(
             '.github/*'
             'patches/*'
+            # The TypeScript tests run the Rust index, built to wasm.
+            'crates/index/*'
+            'crates/index-schema/*'
+            'crates/index-wasm/*'
             '*.ts'
             '*.tsx'
             '*.js'
@@ -82,20 +86,6 @@ jobs:
             'apple/Sources/TypesShared/*'
           )
           # FIXME: why do we need apple/Sources/TypesShared/ in rust_files
-
-          # The TypeScript tests run the Rust index, built to wasm.
-          # FIXME: this is too complex, just add  'crates/index/*'  'crates/index-schema/*'  'crates/index-wasm/*' into js_files and delete index_wasm_files. we don't really care rust-toolchain.toml and '.cargo/config.toml' etc. the master branch will run all jobs anyway. We can save some time in the PR CI
-          index_wasm_files=(
-            'crates/index/*'
-            'crates/index-schema/*'
-            'crates/index-wasm/*'
-            'crates/types/*'
-            'Cargo.lock'
-            'Cargo.toml'
-            'rust-toolchain.toml'
-            'xtask/*'
-            '.cargo/config.toml'
-          )
           swift_files=(
             '.github/*'
             '*.swift'
@@ -134,7 +124,7 @@ jobs:
             skip_slow=false
           else
             git diff --name-only --no-renames HEAD^1 HEAD
-            if changed "${js_files[@]}" "${index_wasm_files[@]}"; then
+            if changed "${js_files[@]}"; then
               js=true
             fi
             if changed "${rust_files[@]}"; then
