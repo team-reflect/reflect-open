@@ -1,12 +1,17 @@
 package app.reflect.android
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
@@ -16,12 +21,23 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+
+private const val INDEX_URL = "https://appassets.androidplatform.net/assets/index.html"
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent { ReflectTheme { Surface(Modifier.fillMaxSize()) {} } }
+    setContent {
+      ReflectTheme {
+        Surface(Modifier.fillMaxSize()) {
+          AndroidView(factory = ::createWebView, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+        }
+      }
+    }
   }
 }
 
@@ -38,4 +54,18 @@ private fun ReflectTheme(content: @Composable () -> Unit) {
       else -> lightColorScheme()
     }
   MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
+private fun createWebView(context: Context): WebView {
+  val assetLoader =
+    WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+  return WebView(context).apply {
+    settings.javaScriptEnabled = true
+    webViewClient =
+      object : WebViewClientCompat() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+          assetLoader.shouldInterceptRequest(request.url)
+      }
+    loadUrl(INDEX_URL)
+  }
 }
