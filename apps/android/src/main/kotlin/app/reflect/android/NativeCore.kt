@@ -64,9 +64,14 @@ object NativeCore {
     /** Adds DER certificates to the trust store of Git over HTTPS. */
     @JvmStatic private external fun addCertificates(certificates: Array<ByteArray>)
 
+    /** Runs one command of the core. `reply` runs on a Rust thread. */
     @JvmStatic
     external fun dispatch(command: String, headers: ByteArray, body: ByteArray, reply: Reply)
 
+    /**
+     * Resolves a `reflect-asset` request to an `AssetResolveReply` JSON. `reply` runs on a Rust
+     * thread.
+     */
     @JvmStatic external fun assetResolve(path: String, query: String?, range: String?, reply: Reply)
 }
 

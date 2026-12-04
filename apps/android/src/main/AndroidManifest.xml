@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The `rustls-platform-verifier` library adds a `networkSecurityConfig`: HTTP only to the revocation lists of the certificate authorities. -->
     <application
         android:name=".ReflectApplication"
         android:allowBackup="false"

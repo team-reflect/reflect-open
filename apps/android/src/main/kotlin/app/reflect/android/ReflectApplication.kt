@@ -6,7 +6,7 @@ import android.webkit.WebView
 class ReflectApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        WebView.setWebContentsDebuggingEnabled(true)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         NativeCore.start(this)
     }
 }
