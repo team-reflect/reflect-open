@@ -29,6 +29,7 @@ jobs:
       test-swift: ${{ steps.classify.outputs.test-swift }}
       test-ios: ${{ steps.classify.outputs.test-ios }}
       test-rust: ${{ steps.classify.outputs.test-rust }}
+      test-android: ${{ steps.classify.outputs.test-android }}
     steps:
       # The merge commit's first parent is the base branch, so the diff
       # against it is the change that the PR brings in.
@@ -103,6 +104,13 @@ jobs:
             'scripts/test-ios.ts'
           )
 
+          android_files=(
+            '.github/*'
+            'apps/android/*'
+          )
+          # Android-only files must not start the JS or Rust tests.
+          not_android=':(exclude)apps/android/*'
+
           changed() {
             ! git diff --quiet --no-renames HEAD^1 HEAD -- "$@"
           }
@@ -110,6 +118,7 @@ jobs:
           js=false
           rust=false
           swift=false
+          android=false
           skip_slow=$PR_IS_DRAFT
 
           if [[ $PR_IS_STACK_MIDDLE == true ]]; then
@@ -118,17 +127,21 @@ jobs:
             js=true
             rust=true
             swift=true
+            android=true
             skip_slow=false
           else
             git diff --name-only --no-renames HEAD^1 HEAD
-            if changed "${js_files[@]}" "${index_wasm_files[@]}"; then
+            if changed "${js_files[@]}" "${index_wasm_files[@]}" "$not_android"; then
               js=true
             fi
-            if changed "${rust_files[@]}"; then
+            if changed "${rust_files[@]}" "$not_android"; then
               rust=true
             fi
             if changed "${swift_files[@]}"; then
               swift=true
+            fi
+            if changed "${android_files[@]}"; then
+              android=true
             fi
           fi
 
@@ -146,6 +159,7 @@ jobs:
             echo "test-swift=$swift"
             echo "test-ios=$ios"
             echo "test-rust=$rust"
+            echo "test-android=$android"
           } | tee -a "$GITHUB_OUTPUT"
 
   test-node:
@@ -435,6 +449,47 @@ jobs:
 
   # A single job for branch protection to require, instead of listing every
   # job as a required status check.
+  test-android:
+    needs: classify
+    if: needs.classify.outputs.test-android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+
+      - name: Build the debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Name the APK after the commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: mv app/build/outputs/apk/debug/app-debug.apk "reflect-android-dev-${HEAD_SHA::7}.apk"
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: apps/android/reflect-android-dev-*.apk
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Link the APK in the job summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: echo "[Download the debug APK]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+
   all-green:
     runs-on: ubuntu-slim
     timeout-minutes: 10
@@ -445,6 +500,7 @@ jobs:
       - test-node
       - test-chromium
       - test-swift
+      - test-android
       # Not part of `all-green`
       # - test-webkit
       # - test-ios

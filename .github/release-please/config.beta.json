@@ -19,7 +19,7 @@
       "package-name": "reflect-open",
       "component": "reflect-open-beta",
       "changelog-path": "apps/web/CHANGELOG.beta.md",
-      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension"],
+      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension", "apps/android"],
       "extra-files": [
         {
           "type": "json",

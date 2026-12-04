@@ -15,7 +15,7 @@
     ".": {
       "package-name": "reflect-open",
       "changelog-path": "apps/web/CHANGELOG.md",
-      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension"],
+      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension", "apps/android"],
       "extra-files": [
         {
           "type": "json",
