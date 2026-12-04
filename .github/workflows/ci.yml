@@ -73,10 +73,10 @@ jobs:
             '*.css'
             '*.html'
             '*.json'
-            '*.yaml'
-            '*.yml'
+            # The only YAML files outside .github/: the pnpm dependencies.
+            'pnpm-lock.yaml'
+            'pnpm-workspace.yaml'
           )
-          # FIXME: do we really need yml and yaml in js_files? If yes, explain why.
           rust_files=(
             '.github/*'
             '*.rs'
