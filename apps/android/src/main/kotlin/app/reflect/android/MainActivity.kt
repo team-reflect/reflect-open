@@ -1,6 +1,5 @@
 package app.reflect.android
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
@@ -36,7 +35,7 @@ import androidx.webkit.WebViewClientCompat
 import app.reflect.android.web.APP_HOST
 import app.reflect.android.web.ASSET_HOST
 import app.reflect.android.web.AssetRoute
-import app.reflect.android.web.Bridge
+import app.reflect.android.web.HostBridge
 import app.reflect.android.web.WebBundle
 import app.reflect.android.web.openExternalUrl
 
@@ -46,6 +45,7 @@ internal fun isSupportedWebView(versionName: String?): Boolean =
     (versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= MINIMUM_WEBVIEW_MAJOR
 
 class MainActivity : ComponentActivity() {
+    private lateinit var bridge: HostBridge
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val openDocument =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) {
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
                         AndroidView(
                             factory = { createWebView() },
                             onRelease = {
-                                (it.webViewClient as Client).bridge.destroy()
+                                bridge.destroy()
                                 it.destroy()
                             },
                             modifier = Modifier.fillMaxSize(),
@@ -81,21 +81,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun createWebView(): WebView {
-        val webView = WebView(this)
-        // A WebView that wraps its content lays out `height: 100%` against a zero height.
-        webView.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowContentAccess = false
-            setSupportZoom(false)
+    private fun createWebView() =
+        WebView(this).apply {
+            // A WebView that wraps its content lays out `height: 100%` against a zero height.
+            layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowContentAccess = false
+                setSupportZoom(false)
+            }
+            bridge = HostBridge(this)
+            webViewClient = Client()
+            webChromeClient = ChromeClient()
+            loadUrl("https://$APP_HOST/")
         }
-        webView.webViewClient = Client(Bridge(webView))
-        webView.webChromeClient = ChromeClient()
-        webView.loadUrl("https://$APP_HOST/")
-        return webView
-    }
 
     /** An empty list cancels the chooser, so the page can open it again. */
     private fun answerFileChooser(uris: List<Uri>) {
@@ -112,16 +112,15 @@ class MainActivity : ComponentActivity() {
             fileCallback?.onReceiveValue(null)
             fileCallback = callback
             val types = params.acceptTypes.filter { '/' in it }.ifEmpty { listOf("*/*") }
-            if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                openDocuments.launch(types.toTypedArray())
-            } else {
-                openDocument.launch(types.toTypedArray())
-            }
+            val launcher =
+                if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) openDocuments
+                else openDocument
+            launcher.launch(types.toTypedArray())
             return true
         }
     }
 
-    private inner class Client(val bridge: Bridge) : WebViewClientCompat() {
+    private inner class Client : WebViewClientCompat() {
         private val assetLoader =
             WebViewAssetLoader.Builder()
                 .setDomain(APP_HOST)
@@ -141,12 +140,8 @@ class MainActivity : ComponentActivity() {
         /** A main-frame navigation to another host opens outside the app. */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame || request.url.host == APP_HOST) return false
-            openExternalUrl(view.context, request.url.toString())
+            openExternalUrl(view.context, request.url)
             return true
-        }
-
-        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            bridge.reset()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

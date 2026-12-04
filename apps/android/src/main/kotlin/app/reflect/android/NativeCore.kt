@@ -17,10 +17,16 @@ object NativeCore {
     fun interface Reply {
         /** Runs once, on any thread. */
         fun onReply(status: Int, payload: ByteArray)
+
+        fun json(json: String) = onReply(STATUS_JSON, json.toByteArray())
+
+        fun bytes(bytes: ByteArray) = onReply(STATUS_BYTES, bytes)
+
+        fun error(kind: String, message: String) = onReply(STATUS_ERROR, errorJson(kind, message))
     }
 
     /** Receives the core's events, on a Rust thread. */
-    @Volatile var onEvent: (name: String, json: String) -> Unit = { _, _ -> }
+    @Volatile var onEvent: ((name: String, json: String) -> Unit)? = null
 
     init {
         System.loadLibrary("reflect_ffi")
@@ -49,7 +55,9 @@ object NativeCore {
         }
     }
 
-    fun emit(name: String, json: String) = onEvent(name, json)
+    fun emit(name: String, json: String) {
+        onEvent?.invoke(name, json)
+    }
 
     @JvmStatic
     private external fun create(context: Context, configJson: String, callbacks: NativeCore)
@@ -62,3 +70,6 @@ object NativeCore {
 
     @JvmStatic external fun assetResolve(path: String, query: String?, range: String?, reply: Reply)
 }
+
+internal fun errorJson(kind: String, message: String): ByteArray =
+    JSONObject().put("kind", kind).put("message", message).toString().toByteArray()

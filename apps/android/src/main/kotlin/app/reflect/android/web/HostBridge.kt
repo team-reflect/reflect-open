@@ -1,8 +1,5 @@
 package app.reflect.android.web
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.webkit.WebView
 import androidx.core.net.toUri
 import androidx.webkit.JavaScriptReplyProxy
@@ -14,8 +11,11 @@ import java.nio.ByteOrder
 import org.json.JSONObject
 
 internal const val MAX_FRAME_BYTES = 16 * 1024 * 1024
+// Literal JSON: `org.json` is a stub in the JVM unit tests that cover `encodeReply`.
 private val TOO_LARGE =
-    """{"kind":"io","message":"The reply is larger than 16 MiB."}""".toByteArray()
+    """{"kind":"io","message":"The reply is larger than ${MAX_FRAME_BYTES shr 20} MiB."}"""
+        .toByteArray()
+private const val PORT = "reflectHost"
 
 /** A call from the page. A JSON command has no `headers`, and its `body` is the arguments. */
 internal class Call(val id: Int, val command: String, val headers: ByteArray, val body: ByteArray)
@@ -24,7 +24,7 @@ internal class Call(val id: Int, val command: String, val headers: ByteArray, va
 internal fun decodeCall(frame: ByteArray): Call {
     val buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN)
     val id = buffer.int
-    val command = buffer.take(buffer.short.toInt() and 0xffff).decodeToString()
+    val command = buffer.take(buffer.short.toUShort().toInt()).decodeToString()
     val headers = buffer.take(buffer.int)
     return Call(id, command, headers, buffer.take(buffer.remaining()))
 }
@@ -43,43 +43,26 @@ internal fun encodeReply(id: Int, status: Int, payload: ByteArray): ByteArray {
         .array()
 }
 
-internal fun NativeCore.Reply.succeed(json: String) =
-    onReply(NativeCore.STATUS_JSON, json.toByteArray())
-
-internal fun NativeCore.Reply.fail(kind: String, message: String) {
-    val error = JSONObject().put("kind", kind).put("message", message)
-    onReply(NativeCore.STATUS_ERROR, error.toString().toByteArray())
-}
-
 private fun ByteArray.toJson() = JSONObject(decodeToString())
 
-private val EXTERNAL_SCHEMES = setOf("http", "https", "mailto")
+private val Call.stream
+    get() = body.toJson().getInt("stream")
 
-/** Opens an `http`, `https`, or `mailto` URL in another app. Returns whether an app opened it. */
-internal fun openExternalUrl(context: Context, url: String): Boolean {
-    val uri = url.toUri().normalizeScheme()
-    if (uri.scheme !in EXTERNAL_SCHEMES) return false
-    return try {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-}
-
-/** The `reflectHost` message port: the page's calls, their replies, and events to the page. */
-internal class Bridge(webView: WebView) {
+/**
+ * The `reflectHost` message port: the page's calls, their replies, and events to the page. Each new
+ * main-frame document posts `document-start`, and events wait until it posts `ready`.
+ */
+internal class HostBridge(webView: WebView) {
     private val context = webView.context
-    private val http = HttpProxy()
+    private var http = HttpProxy()
     private val lock = Any()
     private var page: JavaScriptReplyProxy? = null
     private val pending = ArrayDeque<String>()
     private val eventHandler: (String, String) -> Unit = ::emit
 
     init {
-        WebViewCompat.addWebMessageListener(webView, "reflectHost", setOf(APP_ORIGIN)) {
+        val origins = setOf(APP_ORIGIN)
+        WebViewCompat.addWebMessageListener(webView, PORT, origins) {
             _,
             message,
             _,
@@ -88,22 +71,32 @@ internal class Bridge(webView: WebView) {
             if (isMainFrame) {
                 when (message.type) {
                     WebMessageCompat.TYPE_ARRAY_BUFFER -> onCall(message.arrayBuffer, replyProxy)
-                    WebMessageCompat.TYPE_STRING -> if (message.data == "ready") onReady(replyProxy)
+                    WebMessageCompat.TYPE_STRING ->
+                        when (message.data) {
+                            "document-start" -> reset()
+                            "ready" -> onReady(replyProxy)
+                        }
                 }
             }
         }
+        WebViewCompat.addDocumentStartJavaScript(
+            webView,
+            "$PORT.postMessage('document-start')",
+            origins,
+        )
         NativeCore.onEvent = eventHandler
     }
 
-    /** Queues events until the new page is ready and closes the old page's HTTP streams. */
-    fun reset() {
-        synchronized(lock) { page = null }
-        http.closeAll()
+    fun destroy() {
+        if (NativeCore.onEvent === eventHandler) NativeCore.onEvent = null
+        http.close()
     }
 
-    fun destroy() {
-        if (NativeCore.onEvent === eventHandler) NativeCore.onEvent = { _, _ -> }
-        http.closeAll()
+    /** Queues events until the new page is ready and closes the old page's HTTP streams. */
+    private fun reset() {
+        synchronized(lock) { page = null }
+        http.close()
+        http = HttpProxy()
     }
 
     /** Sends an event to the page, or queues it until the page is ready. */
@@ -137,12 +130,12 @@ internal class Bridge(webView: WebView) {
         when (call.command) {
             "host.open_url" -> {
                 val url = call.body.toJson().getString("url")
-                if (openExternalUrl(context, url)) reply.succeed("null")
-                else reply.fail("io", "No app opens $url")
+                if (openExternalUrl(context, url.toUri())) reply.json("null")
+                else reply.error("io", "No app opens $url")
             }
             "host.http_start" -> http.start(call.headers.toJson(), call.body, reply)
-            "host.http_read" -> http.read(call.body.toJson().getInt("stream"), reply)
-            "host.http_cancel" -> http.cancel(call.body.toJson().getInt("stream"), reply)
+            "host.http_read" -> http.read(call.stream, reply)
+            "host.http_cancel" -> http.cancel(call.stream, reply)
             else -> NativeCore.dispatch(call.command, call.headers, call.body, reply)
         }
     }
