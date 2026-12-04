@@ -108,10 +108,25 @@ describe('createAndroidHttpService', () => {
     })
     await vi.waitFor(() => expect(shell.commands()).toEqual(['host.http_start']))
     controller.abort()
-    gate.resolve()
 
     await expect(response).rejects.toMatchObject({ name: 'AbortError' })
-    expect(shell.commands()).toEqual(['host.http_start', 'host.http_cancel'])
+    gate.resolve()
+    await vi.waitFor(() => {
+      expect(shell.commands()).toEqual(['host.http_start', 'host.http_cancel'])
+    })
+  })
+
+  it('fails a buffered body on an abort', async () => {
+    const shell = createShell({ chunks: ['a'] })
+    const controller = new AbortController()
+
+    const response = await createAndroidHttpService(shell.ipc).fetch('https://example.com/a', {
+      signal: controller.signal,
+    })
+    await vi.waitFor(() => expect(shell.commands()).toContain('host.http_read'))
+    controller.abort()
+
+    await expect(response.text()).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('cancels the native request and fails the body with an abort while reading', async () => {
