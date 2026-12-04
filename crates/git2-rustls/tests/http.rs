@@ -34,6 +34,10 @@ struct Options {
     moved: bool,
     /// Redirects every request to the same path of this server.
     moved_to: Option<String>,
+    /// Asks for a token instead of a username and a password.
+    bearer: bool,
+    /// Answers `403` to every request.
+    forbidden: bool,
 }
 
 /// One request line and its lowercase `name: value` headers, as the server
@@ -142,14 +146,22 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .collect(),
     ));
 
-    let response = if let Some(server) = &options.moved_to {
+    let response = if options.forbidden {
+        b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n".to_vec()
+    } else if options.private && header("authorization") != AUTHORIZATION {
+        let scheme = if options.bearer { "Bearer" } else { "Basic" };
+        format!(
+            "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {scheme} realm=\"test\"\r\nContent-Length: 0\r\n"
+        )
+        .into_bytes()
+    } else if let Some(server) = &options.moved_to {
         format!("HTTP/1.1 302 Found\r\nLocation: {server}{target}\r\nContent-Length: 0\r\n")
             .into_bytes()
     } else if let Some(moved) = target.strip_prefix("/old").filter(|_| options.moved) {
+        // Without the query, as most servers redirect.
+        let moved = moved.split('?').next().unwrap();
         format!("HTTP/1.1 301 Moved Permanently\r\nLocation: {moved}\r\nContent-Length: 0\r\n")
             .into_bytes()
-    } else if options.private && header("authorization") != AUTHORIZATION {
-        b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\n".to_vec()
     } else {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let mut backend = Command::new("git")
@@ -174,8 +186,15 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .position(|window| window == b"\r\n\r\n")
             .unwrap();
         let (cgi_headers, cgi_body) = (&output[..split], &output[split + 4..]);
-        let mut response =
-            format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n", cgi_body.len()).into_bytes();
+        let status = String::from_utf8_lossy(cgi_headers)
+            .lines()
+            .find_map(|line| line.strip_prefix("Status: ").map(str::to_owned))
+            .unwrap_or_else(|| "200 OK".to_owned());
+        let mut response = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\n",
+            cgi_body.len()
+        )
+        .into_bytes();
         response.extend_from_slice(cgi_headers);
         response.extend_from_slice(b"\r\n");
         let mut response = [response, b"Connection: close\r\n\r\n".to_vec()].concat();
@@ -388,9 +407,33 @@ fn asks_credentials_for_the_remote_after_a_redirect_to_another_server() {
 }
 
 #[test]
-fn refuses_a_redirect_when_the_fetch_follows_none() {
+fn keeps_the_credentials_from_the_server_of_a_redirect() {
+    let other = Server::start(Options::default());
+    let private = Server::start(Options {
+        private: true,
+        moved_to: Some(other.url.clone()),
+        ..Options::default()
+    });
+
+    let fetched = fetch(&format!("{}/remote.git", private.url), credentials()).unwrap();
+
+    assert_eq!(fetched, other.head);
+    let requests = other.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for (_, headers) in requests.iter() {
+        assert!(
+            !headers
+                .iter()
+                .any(|header| header.starts_with("authorization"))
+        );
+    }
+}
+
+#[test]
+fn refuses_a_redirect_to_another_server_when_the_fetch_follows_none() {
+    let other = Server::start(Options::default());
     let server = Server::start(Options {
-        moved: true,
+        moved_to: Some(other.url.clone()),
         ..Options::default()
     });
     let local = tempfile::tempdir().unwrap();
@@ -399,13 +442,54 @@ fn refuses_a_redirect_when_the_fetch_follows_none() {
     options.follow_redirects(RemoteRedirect::None);
 
     let error = repository
-        .remote_anonymous(&format!("{}/old/remote.git", server.url))
+        .remote_anonymous(&format!("{}/remote.git", server.url))
         .unwrap()
         .fetch(&["refs/heads/main"], Some(&mut options), None)
         .unwrap_err();
 
     assert_eq!(error.class(), ErrorClass::Http);
+    assert!(other.request_lines().is_empty());
+}
+
+#[test]
+fn fails_with_an_auth_error_when_the_remote_wants_a_token() {
+    let server = Server::start(Options {
+        private: true,
+        bearer: true,
+        ..Options::default()
+    });
+
+    let error = fetch(&format!("{}/remote.git", server.url), credentials()).unwrap_err();
+
+    assert_eq!(error.code(), ErrorCode::Auth);
     assert_eq!(server.request_lines().len(), 1);
+}
+
+#[test]
+fn fails_with_an_auth_error_when_the_remote_refuses_every_credential() {
+    let server = Server::start(Options {
+        private: true,
+        ..Options::default()
+    });
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(|_, _, _| Cred::userpass_plaintext(USERNAME, "wrong"));
+
+    let error = fetch(&format!("{}/remote.git", server.url), callbacks).unwrap_err();
+
+    assert_eq!(error.code(), ErrorCode::Auth);
+}
+
+#[test]
+fn reports_the_status_code_of_a_refused_request() {
+    let server = Server::start(Options {
+        forbidden: true,
+        ..Options::default()
+    });
+
+    let error = fetch(&format!("{}/remote.git", server.url), credentials()).unwrap_err();
+
+    assert_eq!(error.class(), ErrorClass::Http);
+    assert_eq!(error.message(), "unexpected http status code: 403");
 }
 
 #[test]
@@ -428,7 +512,7 @@ fn fails_with_an_http_error_for_a_missing_remote() {
     )
     .unwrap_err();
 
-    assert_eq!(error.class(), ErrorClass::Http);
+    assert_eq!(error.message(), "unexpected http status code: 404");
 }
 
 #[test]

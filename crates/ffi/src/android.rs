@@ -2,6 +2,7 @@
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
 use jni::objects::{Global, JByteArray, JClass, JObject, JString, JValue};
@@ -18,6 +19,11 @@ use crate::{
 type JavaRef = Global<JObject<'static>>;
 
 static CORE: OnceLock<ReflectCore> = OnceLock::new();
+
+const GIT_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The longest silence of a Git remote during a request.
+const GIT_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn read_optional_string(env: &Env, string: &JString) -> Result<Option<String>, Error> {
     (!string.is_null())
@@ -99,9 +105,12 @@ fn register_git_transport() -> AppResult<()> {
         .build();
     let agent = ureq::Agent::config_builder()
         .tls_config(tls)
+        .timeout_connect(Some(GIT_CONNECT_TIMEOUT))
+        .timeout_per_read(Some(GIT_IDLE_TIMEOUT))
+        .timeout_per_write(Some(GIT_IDLE_TIMEOUT))
         .build()
         .new_agent();
-    // SAFETY: `create` runs once per process, before the core uses libgit2.
+    // SAFETY: the core is not started, so no thread uses libgit2.
     unsafe { git2_rustls::register(agent) }
         .map_err(|error| AppError::io(format!("Git cannot register its HTTP transport: {error}")))
 }

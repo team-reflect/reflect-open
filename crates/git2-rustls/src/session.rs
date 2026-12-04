@@ -108,21 +108,23 @@ impl From<ureq::Error> for Failure {
             ureq::Error::Io(io) => io.get_ref().and_then(|inner| inner.downcast_ref()),
             _ => None,
         };
-        if matches!(tls, Some(rustls::Error::InvalidCertificate(_))) {
-            Self::New {
-                code: raw::GIT_ECERTIFICATE,
-                class: raw::GIT_ERROR_SSL,
-                message: error.to_string(),
-            }
-        } else {
-            Self::network(error)
+        let code = match tls {
+            Some(rustls::Error::InvalidCertificate(_)) => raw::GIT_ECERTIFICATE,
+            Some(_) => raw::GIT_ERROR,
+            None => return Self::network(error),
+        };
+        Self::New {
+            code,
+            class: raw::GIT_ERROR_SSL,
+            message: error.to_string(),
         }
     }
 }
 
 /// What the owner of the remote asks of its requests.
 pub(crate) struct Options {
-    pub(crate) follows_redirects: bool,
+    /// Follows a redirect to another origin.
+    pub(crate) follows_offsite: bool,
     /// The extra headers of each request, as `name: value` lines.
     pub(crate) headers: Vec<String>,
 }
@@ -179,39 +181,48 @@ impl Session {
                     let expected = service.response_type();
                     let actual = response.headers().get(header::CONTENT_TYPE);
                     if actual.is_none_or(|actual| actual != expected.as_str()) {
+                        let actual =
+                            actual.map(|actual| String::from_utf8_lossy(actual.as_bytes()));
                         return Err(Failure::http(format!(
-                            "{} did not answer with the content type {expected}",
-                            redact(&target)
+                            "invalid content-type: '{}'",
+                            actual.unwrap_or_default()
                         )));
                     }
                     return Ok(Box::new(response.into_body().into_reader()));
                 }
                 StatusCode::UNAUTHORIZED => {
+                    if !offers_basic(&response) {
+                        return Err(Failure::auth(
+                            "server requires authentication that we do not support",
+                        ));
+                    }
                     let (username, password) = ask_credentials(&base)?;
                     let token = base64::engine::general_purpose::STANDARD
                         .encode(format!("{username}:{password}"));
                     self.authorization = Some(format!("Basic {token}"));
                 }
                 // Like libgit2, follow redirects only on the first request.
-                status
-                    if status.is_redirection()
-                        && service.is_advertisement()
-                        && options.follows_redirects =>
+                StatusCode::MOVED_PERMANENTLY
+                | StatusCode::FOUND
+                | StatusCode::SEE_OTHER
+                | StatusCode::TEMPORARY_REDIRECT
+                | StatusCode::PERMANENT_REDIRECT
+                    if service.is_advertisement() =>
                 {
-                    self.redirect(&response, service)?;
+                    self.redirect(&response, options)?;
                 }
+                // The wording of libgit2, which callers match on.
                 status => {
                     return Err(Failure::http(format!(
-                        "{} answered with {status}",
-                        redact(&target)
+                        "unexpected http status code: {}",
+                        status.as_u16()
                     )));
                 }
             }
         }
-        Err(Failure::http(format!(
-            "too many requests to {}",
-            redact(url)
-        )))
+        Err(Failure::auth(
+            "too many redirects or authentication replays",
+        ))
     }
 
     fn request(
@@ -252,7 +263,7 @@ impl Session {
     ) -> Result<Response<ureq::Body>, Failure> {
         let request = self
             .agent
-            .configure_request(request.map_err(Failure::network)?)
+            .configure_request(request.map_err(|error| Failure::http(error.to_string()))?)
             .http_status_as_error(false)
             .max_redirects(0)
             .max_redirects_will_error(false)
@@ -264,28 +275,31 @@ impl Session {
     fn redirect(
         &mut self,
         response: &Response<ureq::Body>,
-        service: Service,
+        options: &Options,
     ) -> Result<(), Failure> {
         let base = self.base.as_deref().unwrap_or_default();
         let location = response
             .headers()
             .get(header::LOCATION)
             .and_then(|location| location.to_str().ok())
-            .ok_or_else(|| {
-                Failure::http(format!("{} redirects without a location", redact(base)))
-            })?;
-        let target = if location.starts_with('/') {
+            .unwrap_or_default();
+        let target = if location.starts_with('/') && !location.starts_with("//") {
             format!("{}{location}", origin(base))
         } else {
             location.to_owned()
         };
-        let moved = target.strip_suffix(&service.path()).ok_or_else(|| {
-            Failure::http(format!(
-                "{} redirects to {}, which is not a Git remote",
-                redact(base),
-                redact(&target)
-            ))
-        })?;
+        // Servers redirect with or without the query of the request.
+        let path = target.split_once('?').map_or(&*target, |(path, _)| path);
+        let moved = path
+            .strip_suffix("/info/refs")
+            .filter(|moved| moved.contains("://"))
+            .ok_or_else(|| {
+                Failure::http(format!(
+                    "{} redirects to '{}', which is not a Git remote",
+                    redact(base),
+                    redact(&target)
+                ))
+            })?;
         if is_https(base) && !is_https(moved) {
             return Err(Failure::http(format!(
                 "{} redirects to {}, which is not HTTPS",
@@ -294,11 +308,32 @@ impl Session {
             )));
         }
         if !origin(moved).eq_ignore_ascii_case(&origin(base)) {
+            if !options.follows_offsite {
+                return Err(Failure::http(format!(
+                    "{} redirects to {}, which is another server",
+                    redact(base),
+                    redact(&target)
+                )));
+            }
             self.authorization = None;
         }
         self.base = Some(moved.to_owned());
         Ok(())
     }
+}
+
+/// A `401` response that accepts a username and a password.
+fn offers_basic(response: &Response<ureq::Body>) -> bool {
+    response
+        .headers()
+        .get_all(header::WWW_AUTHENTICATE)
+        .iter()
+        .filter_map(|challenge| challenge.to_str().ok())
+        .any(|challenge| {
+            challenge
+                .get(..5)
+                .is_some_and(|scheme| scheme.eq_ignore_ascii_case("basic"))
+        })
 }
 
 fn is_https(url: &str) -> bool {

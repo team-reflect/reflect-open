@@ -135,7 +135,7 @@ extern "C" fn open_stream(
         // SAFETY: libgit2 gives a NUL-terminated `url`.
         let url = unsafe { CStr::from_ptr(url) }
             .to_str()
-            .map_err(Failure::network)?;
+            .map_err(|_| Failure::http("the remote URL is not UTF-8"))?;
         let stream = Box::new(Stream {
             raw: raw::git_smart_subtransport_stream {
                 subtransport,
@@ -262,7 +262,7 @@ impl ConnectOptions {
             .map(|header| header.to_string_lossy().into_owned())
             .collect();
         Options {
-            follows_redirects: self.0.follow_redirects != raw::GIT_REMOTE_REDIRECT_NONE,
+            follows_offsite: self.0.follow_redirects != raw::GIT_REMOTE_REDIRECT_NONE,
             headers,
         }
     }
@@ -272,7 +272,7 @@ impl ConnectOptions {
         let Some(callback) = self.0.callbacks.credentials else {
             return Err(Failure::auth("authentication required but no callback set"));
         };
-        let url = CString::new(redact(url)).map_err(Failure::network)?;
+        let url = CString::new(redact(url)).map_err(|error| Failure::http(error.to_string()))?;
         let mut credential = ptr::null_mut();
         let code = callback(
             &mut credential,
