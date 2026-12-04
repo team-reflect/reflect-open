@@ -25,7 +25,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 
-private const val INDEX_URL = "https://appassets.androidplatform.net/assets/index.html"
+private const val DOMAIN = "android.reflect.localhost"
+private const val INDEX_URL = "https://$DOMAIN/assets/index.html"
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,7 +59,10 @@ private fun ReflectTheme(content: @Composable () -> Unit) {
 
 private fun createWebView(context: Context): WebView {
   val assetLoader =
-    WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+    WebViewAssetLoader.Builder()
+      .setDomain(DOMAIN)
+      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+      .build()
   return WebView(context).apply {
     settings.javaScriptEnabled = true
     webViewClient =
