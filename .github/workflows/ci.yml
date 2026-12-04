@@ -96,30 +96,17 @@ jobs:
             'scripts/test-ios.ts'
           )
           android_files=(
-            '.cargo/*'
             '.github/*'
+            '*.gradle.kts'
+            '*.toml'
             'apps/android/*'
-            'apps/tauri/tauri.conf.json'
-            'apps/web/*'
-            'build.gradle.kts'
             'Cargo.lock'
-            'Cargo.toml'
             'crates/*'
             'gradle/*'
             'gradle.properties'
             'gradlew'
             'mise.lock'
-            'mise.toml'
-            'package.json'
-            'packages/*'
-            'patches/*'
-            'pnpm-lock.yaml'
-            'pnpm-workspace.yaml'
-            'rust-toolchain.toml'
-            'scripts/build-android-core.sh'
-            'scripts/build-android-web.sh'
-            'settings.gradle.kts'
-            'turbo.jsonc'
+            'scripts/build-android-*.sh'
           )
 
           changed() {
@@ -462,9 +449,7 @@ jobs:
     needs: classify
     if: needs.classify.outputs.test-android == 'true'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -481,7 +466,7 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
 
       - name: Build the Rust core
-        run: ./scripts/build-android-core.sh x86_64
+        run: ./scripts/build-android-core.sh arm64-v8a
 
       - name: Build the web app
         run: ./scripts/build-android-web.sh
@@ -493,8 +478,8 @@ jobs:
       - name: Print the Gradle version
         run: ./gradlew --version
 
-      - name: Build the debug APK
-        run: ./gradlew :android-app:assembleDebug
+      - name: Build the debug APK and run ktfmt, detekt, Android Lint, and unit tests
+        run: ./gradlew --continue :android-app:assembleDebug :ktfmtCheck :android-app:check
 
       - name: Name the APK after the commit
         env:
@@ -513,12 +498,6 @@ jobs:
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: echo "[Download the debug APK]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Check the root Gradle scripts with ktfmt
-        run: ./gradlew :ktfmtCheck
-
-      - name: Run ktfmt, detekt, Android Lint, and unit tests
-        run: ./gradlew --continue :android-app:check
 
   # A single job for branch protection to require, instead of listing every
   # job as a required status check.

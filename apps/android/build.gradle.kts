@@ -10,6 +10,7 @@ plugins {
 
 android {
     namespace = "app.reflect.android"
+    providers.environmentVariable("ANDROID_NDK_VERSION").orNull?.let { ndkVersion = it }
     defaultConfig {
         applicationId = "app.reflect.android"
         versionCode = 1

@@ -10,6 +10,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Reflect">
+        <!-- The WebView holds the app state, so the activity handles configuration changes instead of restarting. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|fontWeightAdjustment|layoutDirection|locale"

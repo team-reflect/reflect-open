@@ -109,15 +109,17 @@ Rust lint warnings fail the build (`.cargo/config.toml`). Use
 ### Repo layout
 
 A **Turborepo + pnpm monorepo**: a React + TypeScript web app bundled by Vite, shown
-by a **Tauri 2** desktop shell and a Swift iOS shell. The Rust crates form one
-**Cargo workspace** at the repository root.
+by a **Tauri 2** desktop shell, a Swift iOS shell and a Kotlin Android shell. The Rust
+crates form one **Cargo workspace** at the repository root.
 
 - `apps/web/`: the React frontend. `TAURI_ENV_PLATFORM` selects the platform root and
-  the output directory, `dist/<desktop|mobile|unknown>/`.
+  the output directory, `dist/<desktop|mobile|unknown|android>/`.
 - `apps/tauri/`: the Tauri 2 desktop shell (Rust crate `reflect-open`) and its build
   scripts. It serves `apps/web/dist/desktop`.
 - `apps/ios/`: the Swift iOS shell. It serves `apps/web/dist/mobile` and links the
   Rust core through `crates/ffi`. It never references `apps/tauri/`.
+- `apps/android/`: the Kotlin Android shell. It serves `apps/web/dist/android` and loads
+  the Rust core from `crates/ffi` as a `cdylib`. `mise run android:build` builds a debug APK.
 - `apps/cli/`: `reflect`, the Rust read/discovery CLI ([docs/cli.md](docs/cli.md)).
 - `apps/extension/`: the Chrome and Safari capture extension;
   `apps/native-host/`: its Chrome native-messaging sidecar `reflect-capture-host`

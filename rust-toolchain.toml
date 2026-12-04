@@ -6,7 +6,7 @@ components = ["clippy", "rustfmt", "llvm-tools"]
 targets = [
   "aarch64-apple-ios",
   "aarch64-apple-ios-sim",
-  "wasm32-unknown-unknown",
   "aarch64-linux-android",
+  "wasm32-unknown-unknown",
   "x86_64-linux-android",
 ]
