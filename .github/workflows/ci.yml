@@ -477,14 +477,14 @@ jobs:
       - name: Print the Gradle version
         run: ./gradlew --version
 
+      - name: Build the debug APK # FIXME: can we just run `mise run android:build` and remove the "Build the Rust core" and "Build the web app" above?
+        run: ./gradlew :android-app:assembleDebug
+
       - name: Check the root Gradle scripts with ktfmt
         run: ./gradlew :ktfmtCheck
 
       - name: Run ktfmt, detekt, and Android Lint
         run: ./gradlew :android-app:check
-
-      - name: Build the debug APK
-        run: ./gradlew :android-app:assembleDebug
 
       - name: Name the APK after the commit
         env:
