@@ -30,58 +30,61 @@ private const val DOMAIN = "android.reflect.localhost"
 private const val INDEX_URL = "https://$DOMAIN/assets/index.html"
 
 class MainActivity : ComponentActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-    setContent {
-      ReflectTheme {
-        Surface(Modifier.fillMaxSize()) {
-          AndroidView(
-            factory = { createWebView(this@MainActivity) },
-            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-          )
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            ReflectTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    AndroidView(
+                        factory = { createWebView(this@MainActivity) },
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    )
+                }
+            }
         }
-      }
     }
-  }
 }
 
 @Composable
 private fun ReflectTheme(content: @Composable () -> Unit) {
-  val dark = isSystemInDarkTheme()
-  val colorScheme =
-    when {
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-        val context = LocalContext.current
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-      }
-      dark -> darkColorScheme()
-      else -> lightColorScheme()
-    }
-  MaterialTheme(colorScheme = colorScheme, content = content)
+    val dark = isSystemInDarkTheme()
+    val colorScheme =
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                val context = LocalContext.current
+                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
+            dark -> darkColorScheme()
+            else -> lightColorScheme()
+        }
+    MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun createWebView(activity: ComponentActivity): WebView {
-  val assetLoader =
-    WebViewAssetLoader.Builder()
-      .setDomain(DOMAIN)
-      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
-      .build()
-  return WebView(activity).apply {
-    settings.javaScriptEnabled = true
-    webViewClient =
-      object : WebViewClientCompat() {
-        override fun shouldInterceptRequest(
-          view: WebView,
-          request: WebResourceRequest,
-        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+    val assetLoader =
+        WebViewAssetLoader.Builder()
+            .setDomain(DOMAIN)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
+            .build()
+    return WebView(activity).apply {
+        settings.javaScriptEnabled = true
+        webViewClient =
+            object : WebViewClientCompat() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
 
-        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-          activity.recreate()
-          return true
-        }
-      }
-    loadUrl(INDEX_URL)
-  }
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail,
+                ): Boolean {
+                    activity.recreate()
+                    return true
+                }
+            }
+        loadUrl(INDEX_URL)
+    }
 }
