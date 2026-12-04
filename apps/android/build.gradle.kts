@@ -6,7 +6,8 @@
 // Each project's build script gets its own classloader. Without this file,
 // every module that applies a plugin with a version loads its own copy of
 // it. With more than one module, AGP and the Kotlin plugin then run as
-// several copies and warn that they were "loaded multiple times". With only
+// several copies, and the Kotlin plugin warns that it was "loaded multiple
+// times in different subprojects". With only
 // `:app` the build also works without this file (tested); it stays so that
 // a second module needs no build changes.
 //
