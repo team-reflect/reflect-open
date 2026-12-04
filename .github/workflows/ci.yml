@@ -70,6 +70,8 @@ jobs:
             '*.yaml'
             '*.yml'
           )
+          # FIXME: do we really need yml and yaml in js_files? If yes, explain why.
+          # FIXME: Also add packages/ and apps/web/ to js_files
           rust_files=(
             '.github/*'
             '*.rs'
@@ -79,7 +81,10 @@ jobs:
             'apps/tauri/*.json'
             'apple/Sources/TypesShared/*'
           )
+          # FIXME: why do we need apple/Sources/TypesShared/ in rust_files
+
           # The TypeScript tests run the Rust index, built to wasm.
+          # FIXME: this is too complex, just add  'crates/index/*'  'crates/index-schema/*'  'crates/index-wasm/*' into js_files and delete index_wasm_files. we don't really care rust-toolchain.toml and '.cargo/config.toml' etc. the master branch will run all jobs anyway. We can save some time in the PR CI
           index_wasm_files=(
             'crates/index/*'
             'crates/index-schema/*'
@@ -110,6 +115,7 @@ jobs:
           )
           # Android-only files must not start the JS or Rust tests.
           not_android=':(exclude)apps/android/*'
+          # FIXME: not_android is too complex, just delete it so we can make the script simpler. we don't really care about running extra CI jobs
 
           changed() {
             ! git diff --quiet --no-renames HEAD^1 HEAD -- "$@"
