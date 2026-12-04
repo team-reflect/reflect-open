@@ -5,12 +5,15 @@ idiomatic_version_file_enable_tools = ["rust"]
 [tools]
 mr-boxington = "1.31.0"
 "github:Boshen/cargo-shear" = "1.14.0"
+"github:bbqsrc/cargo-ndk" = "4.1.2"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
 "github:MobAI-App/simslim" = { version = "0.15.0", os = ["macos"] }
 
 [env]
 # The Android SDK for Gradle. CI and other setups keep their own `ANDROID_HOME`.
 ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/Library/Android/sdk') }}"
+# The NDK for `cargo ndk`.
+ANDROID_NDK_HOME = "{{ get_env(name='ANDROID_NDK_HOME', default=env.ANDROID_HOME ~ '/ndk/30.0.16248370') }}"
 
 # Runs cargo through mbx. The same as the `mr_boxington` option of mise's
 # `rust` tool, which needs a `rust` entry in [tools].
@@ -29,3 +32,13 @@ run = "gradle"
 description = "Regenerate the Gradle dependency verification files after a dependency change"
 dir = "{{config_root}}"
 run = "./gradlew --write-verification-metadata sha256,pgp --export-keys --refresh-keys"
+
+[tasks."android:build"]
+description = "Build the Android debug APK with the arm64 Rust core and the web app"
+dir = "{{config_root}}"
+run = [
+  "./scripts/build-android-core.sh arm64-v8a",
+  "pnpm build:web:android",
+  "./scripts/sync-android-web.sh",
+  "./gradlew :android-app:assembleDebug",
+]

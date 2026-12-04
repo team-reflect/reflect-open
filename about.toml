@@ -28,5 +28,7 @@ targets = [
   "aarch64-pc-windows-msvc",
   "x86_64-unknown-linux-gnu",
   "aarch64-unknown-linux-gnu",
+  "aarch64-linux-android",
+  "x86_64-linux-android",
 ]
 private = { ignore = true }

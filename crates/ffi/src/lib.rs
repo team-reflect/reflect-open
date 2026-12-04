@@ -18,6 +18,9 @@
 //! - A Rust panic does not cross the ABI: a panicking command replies with
 //!   the error `{"kind":"unknown"}`.
 
+#[cfg(target_os = "android")]
+mod android;
+
 use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};

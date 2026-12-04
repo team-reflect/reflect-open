@@ -447,6 +447,14 @@ describe('MobileSettings', () => {
     await expect.element(page.getByText('Quick notes')).not.toBeInTheDocument()
   })
 
+  it('hides the ChatGPT plan sign-in outside iOS', async () => {
+    await mount()
+
+    await expect
+      .element(page.getByRole('button', { name: 'Use your ChatGPT plan' }))
+      .not.toBeInTheDocument()
+  })
+
   it('tracks a prompt that hydrates while its editor is open', async () => {
     const user = userEvent
     const view = await mount()

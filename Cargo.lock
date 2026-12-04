@@ -50,6 +50,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "android-native-keyring-store"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e7549eeb03c580838eb31a569a6784b55e81411c04e33de4e2756369c04f8f9"
+dependencies = [
+ "base64 0.22.1",
+ "jni 0.21.1",
+ "keyring-core",
+ "log",
+ "ndk-context",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "android_log-sys"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4332,6 +4350,7 @@ dependencies = [
 name = "reflect-core"
 version = "0.0.0"
 dependencies = [
+ "android-native-keyring-store",
  "apple-native-keyring-store",
  "base64 0.23.1",
  "block2",
@@ -4390,10 +4409,15 @@ name = "reflect-ffi"
 version = "0.0.0"
 dependencies = [
  "futures-util",
+ "jni 0.22.4",
+ "libgit2-sys",
  "log",
+ "ndk-context",
+ "openssl-sys",
  "reflect-core",
  "reflect-graph-io",
  "reflect-types",
+ "rustls-platform-verifier",
  "serde_json",
  "tempfile",
 ]

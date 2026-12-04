@@ -13,6 +13,7 @@ import {
   type ClockService,
   type CoreAdapters,
   type GraphRole,
+  type IpcBridge,
   type IpcBridgeService,
   type LoggerService,
   type PlatformFacts,
@@ -23,6 +24,7 @@ import {
   createExceptionTelemetry,
   sentryExceptionTelemetrySdk,
 } from '@/lib/exception-telemetry.ts'
+import { createAndroidHttpService } from '@/services/android-http.ts'
 import { createNavigatorClipboardService } from '@/services/browser-clipboard.ts'
 import { createBrowserDialogService } from '@/services/browser-dialog.ts'
 import { createBrowserOpenerTransport } from '@/services/browser-opener.ts'
@@ -50,19 +52,24 @@ import { createSwiftOpenerTransport } from '@/services/swift-opener.ts'
  */
 export interface DesktopPrimitives {
   readonly ipc: IpcBridgeService
+  /**
+   * The transport under `ipc`, for shell commands outside the command table.
+   */
+  readonly transport: IpcBridge
   readonly clock: ClockService
   readonly logger: LoggerService
 }
 
 /**
  * The desktop app's core adapters for `hostKind`: the Tauri ones in the
- * Tauri shell, the Swift ones in the Swift shell, the browser ones in
- * plain-browser dev. `role` is this webview's window role.
+ * Tauri shell, the Swift ones in the Swift shell, the Android ones in the
+ * Android shell, the browser ones in plain-browser dev. `role` is this
+ * webview's window role.
  */
 export function createDesktopAdapters(
   facts: PlatformFacts,
   hostKind: HostKind,
-  { ipc, logger, clock }: DesktopPrimitives,
+  { ipc, transport, logger, clock }: DesktopPrimitives,
   role: GraphRole,
 ): Omit<CoreAdapters, 'ipc' | 'activity' | 'progress' | 'role' | 'createGraphServices'> {
   const common = {
@@ -90,6 +97,16 @@ export function createDesktopAdapters(
         ...common,
         http: createSwiftHttpService(fetch),
         path: createPosixPathTransport('/'),
+        deepLink: createSwiftDeepLinkSource(ipc, logger),
+      }
+    case 'android':
+      return {
+        ...common,
+        http: createAndroidHttpService(transport),
+        path: createPosixPathTransport('/'),
+        convertFileSrc: (filePath) => {
+          return `https://reflect-asset.localhost/${encodeURIComponent(filePath)}`
+        },
         deepLink: createSwiftDeepLinkSource(ipc, logger),
       }
     case 'browser':
@@ -143,6 +160,14 @@ export function createDesktopHost(
         opener: createSwiftOpenerTransport(ipc),
         exceptionTelemetry,
         nativeChrome: createSwiftNativeChromeHost(window),
+      }
+    case 'android':
+      return {
+        ...common,
+        dialog: createBrowserDialogService(),
+        opener: createSwiftOpenerTransport(ipc),
+        exceptionTelemetry,
+        contextMenu: createBrowserContextMenuService(),
       }
     case 'browser':
       return {

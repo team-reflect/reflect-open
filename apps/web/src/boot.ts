@@ -1,5 +1,6 @@
 import { installQueryInvalidation } from '@/lib/query-invalidation.ts'
 import { installUncaughtErrorLogging } from '@/lib/uncaught-errors.ts'
+import { createAndroidHost } from '@/services/android-host.ts'
 import { createDesktopAdapters, createDesktopHost } from '@/services/create-desktop-services.ts'
 import { createDeferredIpcTransport } from '@/services/deferred-ipc.ts'
 import { detectHostKind, detectPlatformFacts } from '@/services/detect-platform.ts'
@@ -28,8 +29,15 @@ const facts = detectPlatformFacts(hostKind)
  */
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
+// The transport exists before the logger, so the Android host logs to the console.
+const androidHost =
+  hostKind === 'android' && window.reflectHost !== undefined
+    ? createAndroidHost(window.reflectHost, createConsoleLogger())
+    : null
+
 const transport =
   pendingDevIpc?.transport ??
+  androidHost?.ipc ??
   (hostKind === 'swift' ? createSwiftIpcTransport(fetch) : createTauriIpcTransport())
 
 function createLogger(): LoggerService {
@@ -37,6 +45,7 @@ function createLogger(): LoggerService {
     case 'tauri':
       return createTauriLogger(createConsoleLogger())
     case 'swift':
+    case 'android':
       return createSwiftLogger(createConsoleLogger(), transport)
     case 'browser':
       return createConsoleLogger()
@@ -50,10 +59,11 @@ if (hostKind === 'swift') {
 const clock = createSystemClock()
 const ipc = createIpcBridgeService({ transport, logger })
 
-const host = createDesktopHost(facts, hostKind, { ipc, clock, logger })
+const primitives = { ipc, transport, clock, logger }
+const host = createDesktopHost(facts, hostKind, primitives)
 const role = host.window.isMainWindow() ? 'main' : 'note-window'
 
-const adapters = createDesktopAdapters(facts, hostKind, { ipc, logger, clock }, role)
+const adapters = createDesktopAdapters(facts, hostKind, primitives, role)
 
 /**
  * The app-scoped services of this webview.

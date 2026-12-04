@@ -17,7 +17,6 @@ reflect-graph-paths = { workspace = true }
 tracing = { workspace = true, features = ["log"] }
 jiff = { workspace = true }
 log = { workspace = true, features = ["std"] }
-dirs = { workspace = true }
 keyring-core = { workspace = true }
 reflect-embed = { workspace = true }
 reflect-git = { workspace = true }
@@ -60,6 +59,12 @@ apple-native-keyring-store = { workspace = true, features = ["protected"] }
 block2 = { workspace = true }
 objc2-foundation = { workspace = true, features = ["std", "NSString"] }
 objc2-ui-kit = { workspace = true, features = ["std", "UIApplication", "block2"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = { workspace = true }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+dirs = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = { workspace = true }

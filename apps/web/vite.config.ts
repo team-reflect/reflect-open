@@ -8,7 +8,8 @@ import react from '@vitejs/plugin-react'
 import pkg from './package.json' with { type: 'json' }
 
 // `TAURI_ENV_PLATFORM` picks the platform root and the output directory. The
-// Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`.
+// Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`
+// and `pnpm build:web:android` to `android`.
 const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   const env = process.env.TAURI_ENV_PLATFORM
   if (!env) {
@@ -28,6 +29,9 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   // The Tauri CLI sets only the values above, so any other value is a typo.
   throw new Error(`Unknown environment variable TAURI_ENV_PLATFORM: ${env}`)
 })()
+
+// iOS and Android share the mobile root but are separate bundles: the platform is compiled in.
+const outDir = process.env.TAURI_ENV_PLATFORM === 'android' ? 'dist/android' : `dist/${platform}`
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
@@ -50,7 +54,7 @@ export default defineConfig(({ command }) => ({
         name: `reflect@${pkg.version}`,
       },
       sourcemaps: {
-        filesToDeleteAfterUpload: [`./dist/${platform}/**/*.map`],
+        filesToDeleteAfterUpload: [`./${outDir}/**/*.map`],
       },
     }),
   ],
@@ -58,8 +62,8 @@ export default defineConfig(({ command }) => ({
   // The JS target lowers syntax that Safari 16.4 introduced (class static blocks).
   // If the CSS target is below Safari 17.5, Lightning CSS downlevels `light-dark()` to a broken polyfill.
   build: {
-    outDir: `dist/${platform}`,
-    target: 'safari16',
+    outDir,
+    target: ['safari16', 'chrome145'],
     cssTarget: 'safari17.5',
     sourcemap: 'hidden',
   },

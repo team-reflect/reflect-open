@@ -3,6 +3,7 @@ import type { LoggerService } from '../ports/logger-service.ts'
 import type { PlatformFacts } from '../ports/platform-facts.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { AudioRecorderFinalSegment, AudioRecorderService } from './audio-recorder-service.ts'
+import { hasNativeRecorder } from './native-audio-recorder.ts'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -52,7 +53,7 @@ export interface NativeActionServiceDeps {
 export interface NativeActionService {
   /**
    * Mount the reconcile-then-handshake lifecycle for `handler`; the returned
-   * function ends it. Does nothing outside the native shell.
+   * function ends it. Does nothing without a shell that has the native recorder.
    */
   open(handler: NativeRecordActionHandler): Unlisten
 }
@@ -66,7 +67,7 @@ class NativeActionServiceImpl implements NativeActionService {
 
   open(handler: NativeRecordActionHandler): Unlisten {
     const { audioRecorder, clock, platform, logger } = this.#deps
-    if (!platform.isNativeShell) {
+    if (!hasNativeRecorder(platform)) {
       return noop
     }
     let disposed = false

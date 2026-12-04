@@ -9,13 +9,14 @@
 
 use std::path::PathBuf;
 
-use reflect_types::{AppError, AppResult, SettingsDoc};
+use reflect_types::{AppResult, SettingsDoc};
 
 use crate::Core;
+use crate::config_dir::config_dir;
 use crate::json_store::{load_json, save_json};
 
 fn store_path() -> AppResult<PathBuf> {
-    let base = dirs::config_dir().ok_or_else(|| AppError::io("no OS config dir"))?;
+    let base = config_dir()?;
     Ok(base.join("reflect-open").join("settings.json"))
 }
 

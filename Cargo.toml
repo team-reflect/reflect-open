@@ -49,6 +49,7 @@ reflect-types = { path = "crates/types" }
 reflect-utils = { path = "crates/utils" }
 
 # Third-party crates
+android-native-keyring-store = "2.0.0"
 apple-native-keyring-store = "1.0.2"
 base64 = "0.23.1"
 block2 = "0.6.2"
@@ -79,12 +80,15 @@ image = { version = "0.25.10", default-features = false }
 infer = "0.22.0"
 js-sys = "0.3.103"
 jiff = { version = "1.0.0", default-features = false, features = ["std"] }
+jni = "0.22.4"
 keyring-core = "1.0.1"
+libgit2-sys = "0.18.8"
 # The default features add OpenMP and llama.cpp's `common` library, which the
 # embedding runtime does not use.
 llama-cpp-2 = { version = "0.1.161", default-features = false }
 llama-cpp-sys-2 = { version = "0.1.161", default-features = false }
 log = "0.4.35"
+ndk-context = "0.1.1"
 notify-debouncer-full = "0.8.0"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false }
@@ -93,6 +97,7 @@ objc2-event-kit = { version = "0.3.2", default-features = false }
 objc2-foundation = { version = "0.3.2", default-features = false }
 objc2-link-presentation = { version = "0.3.2", default-features = false }
 objc2-ui-kit = { version = "0.3.2", default-features = false }
+openssl-sys = "0.9.118"
 percent-encoding = "2.3.2"
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
@@ -107,6 +112,7 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rusqlite_migration = "2.9.0"
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
 saphyr = "0.4.0"
 sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
 serde = { version = "1.0.229", features = ["derive"] }

@@ -4,6 +4,7 @@ import {
   createTestClockService,
   createTestLoggerService,
   createTestPlatformService,
+  type TestPlatformOptions,
 } from '../testing/index.ts'
 import type { AudioRecorderFinalSegment } from './audio-recorder-service.ts'
 import {
@@ -21,7 +22,7 @@ const ORPHANED: AudioRecorderFinalSegment = {
   durationMs: 30_000,
 }
 
-function setup(options?: { isNativeShell?: boolean }) {
+function setup(platform?: TestPlatformOptions) {
   const recorder = createTestAudioRecorderService()
   const clock = createTestClockService()
   const logger = createTestLoggerService()
@@ -29,7 +30,7 @@ function setup(options?: { isNativeShell?: boolean }) {
     audioRecorder: recorder,
     clock,
     logger,
-    platform: createTestPlatformService({ isNativeShell: options?.isNativeShell ?? true }),
+    platform: createTestPlatformService(platform),
   })
   const handler = {
     start: vi.fn<NativeRecordActionHandler['start']>().mockResolvedValue(undefined),
@@ -202,6 +203,17 @@ describe('NativeActionService.open', () => {
 
   it('does nothing outside the native shell', async () => {
     const { recorder, clock, service, handler, methods } = setup({ isNativeShell: false })
+
+    service.open(handler)
+    await clock.advance(0)
+    recorder.emitNativeAction({ action: 'recordAudio' })
+
+    expect(methods()).toEqual([])
+    expect(handler.start).not.toHaveBeenCalled()
+  })
+
+  it('does nothing in the Android shell', async () => {
+    const { recorder, clock, service, handler, methods } = setup({ appPlatform: 'android' })
 
     service.open(handler)
     await clock.advance(0)

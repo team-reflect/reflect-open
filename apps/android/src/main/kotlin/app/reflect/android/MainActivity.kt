@@ -1,91 +1,51 @@
 package app.reflect.android
 
-import android.annotation.SuppressLint
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
-
-private const val DOMAIN = "android.reflect.localhost"
-private const val INDEX_URL = "https://$DOMAIN/assets/index.html"
+import androidx.webkit.WebViewCompat
+import app.reflect.android.core.ReflectCore
+import app.reflect.android.web.APP_HOST
+import app.reflect.android.web.WebHost
+import app.reflect.android.web.isSupportedWebView
+import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
+    private var host: WebHost? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            ReflectTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { createWebView(this@MainActivity) },
-                        onRelease = { it.destroy() },
-                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                    )
-                }
-            }
+        if (!isSupportedWebView(WebViewCompat.getCurrentWebViewPackage(this)?.versionName)) {
+            setContentView(R.layout.update_webview)
+            return
         }
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        // A debug build loads the dev server URL of the `url` extra.
+        val url = intent.getStringExtra("url")?.takeIf { BuildConfig.DEBUG } ?: "https://$APP_HOST/"
+        val host = WebHost(this, ReflectCore.get(application), url, ::recreate)
+        this.host = host
+        setContentView(host.webView)
+        // `recreate()` runs `onCreate` again with the same intent.
+        if (savedInstanceState == null) deliver(intent)
     }
-}
 
-@Composable
-private fun ReflectTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val colorScheme =
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                val context = LocalContext.current
-                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            dark -> darkColorScheme()
-            else -> lightColorScheme()
-        }
-    MaterialTheme(colorScheme = colorScheme, content = content)
-}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        deliver(intent)
+    }
 
-@SuppressLint("SetJavaScriptEnabled")
-private fun createWebView(activity: ComponentActivity): WebView {
-    val assetLoader =
-        WebViewAssetLoader.Builder()
-            .setDomain(DOMAIN)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
-            .build()
-    return WebView(activity).apply {
-        settings.javaScriptEnabled = true
-        webViewClient =
-            object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest,
-                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+    override fun onDestroy() {
+        host?.destroy()
+        super.onDestroy()
+    }
 
-                override fun onRenderProcessGone(
-                    view: WebView,
-                    detail: RenderProcessGoneDetail,
-                ): Boolean {
-                    activity.recreate()
-                    return true
-                }
-            }
-        loadUrl(INDEX_URL)
+    /** Sends a `reflect://` link to the page as `host:open-url`. */
+    private fun deliver(intent: Intent) {
+        val url =
+            intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme == "reflect" }
+        if (url != null) host?.emit("host:open-url", JSONArray().put(url.toString()).toString())
     }
 }

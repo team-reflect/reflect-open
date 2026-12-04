@@ -26,6 +26,7 @@ use reflect_types::{
 use reflect_types::{QUICK_NOTE_DEFAULTS_FILE, QuickNoteDefaultsFile};
 
 use crate::Core;
+use crate::config_dir::config_dir;
 #[cfg(test)]
 use crate::web_fetch::classify_fetch_status;
 use crate::web_fetch::{fetch_capture_html, fetch_capture_json};
@@ -55,7 +56,7 @@ const EXTENSION_ORIGINS: [&str; 2] = [
 /// `settings.rs`/`recents.rs`; the shape is versioned so a future change reads
 /// as a typed host error, never a silent mis-spool.
 fn pointer_path() -> AppResult<PathBuf> {
-    let base = dirs::config_dir().ok_or_else(|| AppError::io("no OS config dir"))?;
+    let base = config_dir()?;
     Ok(CAPTURE_POINTER_PATH
         .iter()
         .fold(base, |path, part| path.join(part)))
@@ -185,7 +186,7 @@ impl Core {
                 tracing::warn!(path = %host_path.display(), "capture host binary not staged; skipping manifest registration");
                 return Ok(());
             }
-            let app_support = dirs::config_dir().ok_or_else(|| AppError::io("no OS config dir"))?;
+            let app_support = config_dir()?;
             let written = register_manifests(&app_support, &host_path)?;
             tracing::info!(written, "registered capture host manifests");
         }

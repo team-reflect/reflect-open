@@ -21,7 +21,7 @@ plugins { id("com.android.settings") }
 
 android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
-    minSdk { version = release(26) }
+    minSdk { version = release(36) }
     targetSdk { version = release(37) }
 }
 
@@ -30,6 +30,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven(
+                    "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/",
+                )
+            }
+            filter { includeGroup("org.rustls") }
+        }
     }
 }
 

@@ -7,15 +7,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use reflect_types::{AppError, AppResult, RecentGraph};
+use reflect_types::{AppResult, RecentGraph};
 
 use crate::Core;
+use crate::config_dir::config_dir;
 use crate::json_store::{load_json, save_json};
 
 const MAX_RECENTS: usize = 12;
 
 fn store_path() -> AppResult<PathBuf> {
-    let base = dirs::config_dir().ok_or_else(|| AppError::io("no OS config dir"))?;
+    let base = config_dir()?;
     Ok(base.join("reflect-open").join("recent-graphs.json"))
 }
 

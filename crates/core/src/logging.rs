@@ -91,6 +91,8 @@ impl Log for Logger {
             record.args()
         );
         eprint!("{line}");
+        #[cfg(target_os = "android")]
+        write_logcat(record.level(), &line);
         let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(file) = file.as_mut() {
             // A failed write must not fail the caller; stderr has the line.
@@ -103,6 +105,30 @@ impl Log for Logger {
         if let Some(file) = file.as_mut() {
             let _ = file.file.flush();
         }
+    }
+}
+
+/// Writes `line` to logcat under the tag `Reflect`.
+#[cfg(target_os = "android")]
+fn write_logcat(level: Level, line: &str) {
+    #[link(name = "log")]
+    unsafe extern "C" {
+        fn __android_log_write(
+            priority: i32,
+            tag: *const std::ffi::c_char,
+            text: *const std::ffi::c_char,
+        ) -> i32;
+    }
+    // The `android_LogPriority` values.
+    let priority = match level {
+        Level::Error => 6,
+        Level::Warn => 5,
+        Level::Info => 4,
+        Level::Debug | Level::Trace => 3,
+    };
+    if let Ok(text) = std::ffi::CString::new(line) {
+        // SAFETY: both pointers are NUL-terminated strings that outlive the call.
+        unsafe { __android_log_write(priority, c"Reflect".as_ptr(), text.as_ptr()) };
     }
 }
 
