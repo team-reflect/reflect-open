@@ -61,7 +61,6 @@ jobs:
             'patches/*'
             'packages/*'
             'apps/web/*'
-            # The TypeScript tests run the Rust index, built to wasm.
             'crates/index/*'
             'crates/index-schema/*'
             'crates/index-wasm/*'
@@ -72,8 +71,7 @@ jobs:
             '*.cjs'
             '*.css'
             '*.html'
-            '*.json'
-            # The only YAML files outside .github/: the pnpm dependencies.
+            'package.json'
             'pnpm-lock.yaml'
             'pnpm-workspace.yaml'
           )
