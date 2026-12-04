@@ -58,7 +58,12 @@ export { isMobilePlatform, type AppPlatform } from './ports/platform-facts.ts'
 export { createSystemClock, type ClockService, type TimerHandle } from './ports/clock-service.ts'
 export { type IdService } from './ports/id-service.ts'
 export { type BuildPlatform, type PlatformFacts } from './ports/platform-facts.ts'
-export { appleFileSrc, type FileSrcConverter, type FileSrcSource } from './ports/file-src.ts'
+export {
+  appleFileSrc,
+  localhostFileSrc,
+  type FileSrcConverter,
+  type FileSrcSource,
+} from './ports/file-src.ts'
 
 export {
   createPathService,

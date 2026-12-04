@@ -92,7 +92,7 @@ impl Log for Logger {
         );
         eprint!("{line}");
         #[cfg(target_os = "android")]
-        write_logcat(record.level(), &line);
+        write_logcat(record.level(), line.trim_end());
         let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(file) = file.as_mut() {
             // A failed write must not fail the caller; stderr has the line.

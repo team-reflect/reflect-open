@@ -29,7 +29,6 @@ const facts = detectPlatformFacts(hostKind)
  */
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
-// The transport exists before the logger, so the Android transport logs to the console.
 const transport =
   pendingDevIpc?.transport ??
   (hostKind === 'swift'

@@ -95,8 +95,19 @@ internal class Bridge(webView: WebView) {
         NativeCore.onEvent = eventHandler
     }
 
+    /** Queues events until the new page is ready and closes the old page's HTTP streams. */
+    fun reset() {
+        synchronized(lock) { page = null }
+        http.closeAll()
+    }
+
+    fun destroy() {
+        if (NativeCore.onEvent === eventHandler) NativeCore.onEvent = { _, _ -> }
+        http.closeAll()
+    }
+
     /** Sends an event to the page, or queues it until the page is ready. */
-    fun emit(name: String, json: String) {
+    private fun emit(name: String, json: String) {
         val event = "$name\n$json"
         // Sending under the lock keeps the events in order.
         synchronized(lock) {
@@ -107,17 +118,6 @@ internal class Bridge(webView: WebView) {
                 pending.addLast(event)
             }
         }
-    }
-
-    /** Queues events until the new page is ready and closes the old page's HTTP streams. */
-    fun reset() {
-        synchronized(lock) { page = null }
-        http.closeAll()
-    }
-
-    fun destroy() {
-        if (NativeCore.onEvent === eventHandler) NativeCore.onEvent = { _, _ -> }
-        http.closeAll()
     }
 
     private fun onReady(target: JavaScriptReplyProxy) {
