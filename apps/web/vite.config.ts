@@ -10,9 +10,8 @@ import pkg from './package.json' with { type: 'json' }
 // `TAURI_ENV_PLATFORM` picks the platform root and the output directory. The
 // Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`
 // and `pnpm build:web:android` to `android`.
-const env = process.env.TAURI_ENV_PLATFORM
-
-const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
+const platform: 'ios' | 'android' | 'desktop' | 'unknown' = (() => {
+  const env = process.env.TAURI_ENV_PLATFORM
   if (!env) {
     return 'unknown'
   }
@@ -20,7 +19,7 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   switch (env) {
     case 'ios':
     case 'android':
-      return 'mobile'
+      return env
     case 'windows':
     case 'darwin':
     case 'linux':
@@ -31,8 +30,8 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   throw new Error(`Unknown environment variable TAURI_ENV_PLATFORM: ${env}`)
 })()
 
-// iOS and Android share the mobile root but are separate bundles: the platform is compiled in. // FIXME: remove this comment
-const outDir = env === 'android' ? 'dist/android' : `dist/${platform}` // FIXME: I don't understand this. Let's just make platform as "ios" | "android" | "desktop" | "unknown" so that we can just use outDir = `dist/${platform}` here.
+const platformRoot = platform === 'ios' || platform === 'android' ? 'mobile' : platform
+const outDir = `dist/${platform}`
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
@@ -72,7 +71,7 @@ export default defineConfig(({ command }) => ({
   resolve: {
     alias: {
       '@platform-root': fileURLToPath(
-        new URL(`./src/platform-root.${platform}.tsx`, import.meta.url),
+        new URL(`./src/platform-root.${platformRoot}.tsx`, import.meta.url),
       ),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },

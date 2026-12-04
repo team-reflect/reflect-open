@@ -113,10 +113,10 @@ by a **Tauri 2** desktop shell, a Swift iOS shell and a Kotlin Android shell. Th
 crates form one **Cargo workspace** at the repository root.
 
 - `apps/web/`: the React frontend. `TAURI_ENV_PLATFORM` selects the platform root and
-  the output directory, `dist/<desktop|mobile|unknown|android>/`.
+  the output directory, `dist/<desktop|ios|android|unknown>/`.
 - `apps/tauri/`: the Tauri 2 desktop shell (Rust crate `reflect-open`) and its build
   scripts. It serves `apps/web/dist/desktop`.
-- `apps/ios/`: the Swift iOS shell. It serves `apps/web/dist/mobile` and links the
+- `apps/ios/`: the Swift iOS shell. It serves `apps/web/dist/ios` and links the
   Rust core through `crates/ffi`. It never references `apps/tauri/`.
 - `apps/android/`: the Kotlin Android shell. It serves `apps/web/dist/android` and loads
   the Rust core from `crates/ffi` as a `cdylib`. `mise run android:build` builds a debug APK.

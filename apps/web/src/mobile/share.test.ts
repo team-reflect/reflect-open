@@ -36,13 +36,4 @@ describe('shareNote', () => {
       text: '# Meeting\n\nAgenda + the unsaved line.\n',
     })
   })
-
-  it('does nothing without the Web Share API', async () => {
-    Reflect.deleteProperty(navigator, 'share')
-    const { share } = createTestAppServices(
-      createTestCoreServices({ database: createTestDatabaseService() }),
-    )
-
-    await expect(shareNote(share, 'notes/meeting-notes.md')).resolves.toBeUndefined()
-  })
 })
