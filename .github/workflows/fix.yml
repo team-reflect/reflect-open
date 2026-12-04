@@ -70,6 +70,8 @@ jobs:
       - name: Fix (Swift)
         run: scripts/check-swift.sh --fix
 
+        # FIXME: add here "可以加一个脚本，比较 Cargo.lock 和 libs.versions.toml 的版本，在 CI 里运行。这个 PR 没有做"
+
       - name: Generate licenses
         if: steps.changes.outputs.licenses == 'true'
         run: pnpm gen:licenses
