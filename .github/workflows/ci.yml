@@ -466,19 +466,13 @@ jobs:
       - name: Install the NDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
 
-      - name: Build the Rust core
-        run: ./scripts/build-android-core.sh arm64-v8a
-
-      - name: Build the web app
-        run: ./scripts/build-android-web.sh
-
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Print the Gradle version
         run: ./gradlew --version
 
-      - name: Build the debug APK # FIXME: can we just run `mise run android:build` and remove the "Build the Rust core" and "Build the web app" above?
-        run: ./gradlew :android-app:assembleDebug
+      - name: Build the debug APK
+        run: mise run android:build
 
       - name: Check the root Gradle scripts with ktfmt
         run: ./gradlew :ktfmtCheck
