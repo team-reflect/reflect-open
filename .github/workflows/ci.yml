@@ -494,7 +494,6 @@ jobs:
         run: ./gradlew :ktfmtCheck
 
       - name: Run ktfmt, detekt, and Android Lint
-        if: ${{ !cancelled() }}
         run: ./gradlew --continue :android-app:check
 
   # A single job for branch protection to require, instead of listing every
