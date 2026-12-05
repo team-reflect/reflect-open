@@ -11,6 +11,7 @@ members = [
   "crates/graph-io",
   "crates/git",
   "crates/git2-rustls",
+  "crates/git2-ssh",
   "crates/graph-paths",
   "crates/index",
   "crates/index-schema",
@@ -65,10 +66,11 @@ dispatch2 = "0.3.1"
 expect-test = "1.5.1"
 form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-# `crates/git` adds the HTTPS and SSH features on every platform but Android,
-# where `git2-rustls` is the HTTP transport.
+# `crates/git` adds the network features per platform. `git2-rustls` is the
+# HTTP and HTTPS transport on Unix.
 git2 = { version = "0.21.0", default-features = false, features = ["cred", "vendored-libgit2"] }
 git2-rustls = { path = "crates/git2-rustls" }
+git2-ssh = { path = "crates/git2-ssh" }
 http-range-header = "1.0.0"
 ignore = "0.4.34"
 image = { version = "0.25.10", default-features = false }

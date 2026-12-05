@@ -107,6 +107,11 @@ default (post-CVE-2023-22742); we keep the default and **do not** install a
 permissive `certificate_check`. An unknown host fails with a hint:
 "connect once with `ssh <host>` so it's added to known_hosts".
 
+Update: on macOS and Linux the `git2-ssh` crate now runs the system `ssh`
+with `BatchMode=yes` instead of libssh2, so `ssh` itself checks
+`known_hosts` and reads `~/.ssh/config`. Windows keeps libssh2. iOS and
+Android have no SSH transport. See `docs/generic-git-remotes.md`.
+
 ### 4. Adoption gating (backup controller) — V1
 
 `start()` adopts when `status.initialized && remoteUrl !== null` — and then:

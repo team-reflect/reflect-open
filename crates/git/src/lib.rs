@@ -36,18 +36,28 @@ use reflect_types::{
     RemoteTip,
 };
 
-/// How long libgit2 waits to open a connection to a remote.
+/// How long a Git transport waits to open a connection to a remote.
 const CONNECT_TIMEOUT_MS: i32 = 10_000;
 
 /// How long one read or write on a remote connection may make no progress.
 /// It bounds a stall, not a whole transfer.
 const IO_TIMEOUT_MS: i32 = 30_000;
 
-/// Set libgit2's network timeouts for the process. Without them a stalled
-/// connection, or a socket that died while iOS suspended the app, blocks a
-/// fetch or push (and the sync engine's single flight behind it) for
-/// minutes. libgit2 has no per-call timeout: these process-wide options are
-/// its only one. Calls after the first do nothing.
+/// `CONNECT_TIMEOUT_MS` for the HTTPS transport on a phone. It also covers
+/// the TLS handshake.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+const MOBILE_CONNECT_TIMEOUT_MS: i32 = 30_000;
+
+/// `IO_TIMEOUT_MS` for the HTTPS transport on a phone.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+const MOBILE_IO_TIMEOUT_MS: i32 = 120_000;
+
+/// Set libgit2's network timeouts for the process. They bound the transports
+/// of libgit2 itself; on Unix the agent of `register_transports` bounds
+/// HTTPS. Without them a stalled connection, or a socket that died while iOS
+/// suspended the app, blocks a fetch or push (and the sync engine's single
+/// flight behind it) for minutes. libgit2 has no per-call timeout: these
+/// process-wide options are its only one. Calls after the first do nothing.
 ///
 /// # Safety
 ///
@@ -66,6 +76,74 @@ pub unsafe fn set_network_timeouts() {
             tracing::warn!("setting git network timeouts failed: {err}");
         }
     });
+}
+
+/// Sends Git over HTTP through `git2-rustls`, with rustls and the certificate
+/// verifier of the system, and on desktop Unix over SSH through the `ssh`
+/// program of the system. Calls after the first do nothing.
+///
+/// # Errors
+///
+/// Fails when libgit2 refuses the transport, on every call.
+///
+/// # Safety
+///
+/// No other thread runs a libgit2 operation during the call.
+#[cfg(unix)]
+pub unsafe fn register_transports() -> Result<(), String> {
+    use std::sync::OnceLock;
+    use std::time::Duration;
+
+    use ureq::tls::{RootCerts, TlsConfig};
+
+    // A phone network stalls longer than a desktop one.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let (connect_ms, io_ms) = (MOBILE_CONNECT_TIMEOUT_MS, MOBILE_IO_TIMEOUT_MS);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let (connect_ms, io_ms) = (CONNECT_TIMEOUT_MS, IO_TIMEOUT_MS);
+    let connect = Duration::from_millis(connect_ms.unsigned_abs().into());
+    let io = Duration::from_millis(io_ms.unsigned_abs().into());
+
+    static REGISTERED: OnceLock<Result<(), String>> = OnceLock::new();
+    let registered = REGISTERED.get_or_init(|| {
+        // An installed provider stays.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let tls = TlsConfig::builder()
+            .root_certs(RootCerts::PlatformVerifier)
+            .build();
+        let agent = ureq::Agent::config_builder()
+            .tls_config(tls)
+            .timeout_resolve(Some(connect))
+            .timeout_connect(Some(connect))
+            .timeout_per_read(Some(io))
+            .timeout_per_write(Some(io))
+            .build()
+            .new_agent();
+        // SAFETY: the caller keeps other threads out of libgit2.
+        unsafe { git2_rustls::register(agent) }
+            .map_err(|error| format!("Git has no HTTP transport: {error}"))?;
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        {
+            let ssh = git2_ssh::Config {
+                program: if cfg!(target_os = "macos") {
+                    // A GUI app gets a short `PATH`, and the system client
+                    // reads the keychain.
+                    "/usr/bin/ssh".into()
+                } else {
+                    "ssh".into()
+                },
+                extra_args: Vec::new(),
+                connect_timeout: connect,
+                idle_timeout: io,
+            };
+            // SAFETY: as above. The desktop apps are Rust binaries, which
+            // ignore `SIGPIPE`.
+            unsafe { git2_ssh::register(ssh) }
+                .map_err(|error| format!("Git has no SSH transport: {error}"))?;
+        }
+        Ok(())
+    });
+    registered.clone()
 }
 
 /// GitHub rejects files over 100 MB, failing the whole push; stop just under.
