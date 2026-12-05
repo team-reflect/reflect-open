@@ -136,7 +136,8 @@ pub unsafe fn register_transports() -> Result<(), String> {
                 connect_timeout: connect,
                 idle_timeout: io,
             };
-            // SAFETY: as above.
+            // SAFETY: as above. The desktop apps are Rust binaries, which
+            // ignore `SIGPIPE`.
             unsafe { git2_ssh::register(ssh) }
                 .map_err(|error| format!("Git has no SSH transport: {error}"))?;
         }

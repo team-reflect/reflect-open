@@ -112,11 +112,20 @@ impl Process {
         Ok(read)
     }
 
+    /// Writes `data` in chunks, so the idle timeout bounds each chunk, not
+    /// the whole buffer.
     pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
+        for chunk in data.chunks(CHUNK_BYTES) {
+            self.write_chunk(chunk)?;
+        }
+        Ok(())
+    }
+
+    fn write_chunk(&mut self, chunk: &[u8]) -> Result<(), Failure> {
         let sent = self
             .stdin
             .as_ref()
-            .is_some_and(|stdin| stdin.send(data.to_vec()).is_ok());
+            .is_some_and(|stdin| stdin.send(chunk.to_vec()).is_ok());
         let written = if sent {
             match self.written.recv_timeout(self.idle_timeout) {
                 Ok(written) => written,
@@ -131,6 +140,8 @@ impl Process {
 
     /// Kills `ssh`, whose remote made no progress for the idle timeout.
     fn stalled(&mut self, what: &str) -> Failure {
+        // Later writes fail at once, and never take the answer of this one.
+        self.stdin = None;
         let _ = self.child.kill();
         Failure::Network(format!(
             "{} {what} for {} seconds",

@@ -51,6 +51,8 @@ struct Subtransport {
     /// The stream of the connection. libgit2 frees it before the
     /// subtransport, and asks for it again after the reference advertisement.
     current: *mut Stream,
+    /// The service that `current` advertised.
+    service: raw::git_smart_service_t,
 }
 
 /// The pipes of one `ssh`. libgit2 holds a pointer to `raw`, so `raw` is the
@@ -74,7 +76,8 @@ struct Stream {
 /// # Safety
 ///
 /// No other thread calls into libgit2, directly or through git2, during the
-/// call.
+/// call. The process ignores `SIGPIPE`, as a Rust binary does, so a write to
+/// an `ssh` that exited returns an error.
 pub unsafe fn register(config: Config) -> Result<(), RegisterError> {
     static REGISTERED: AtomicBool = AtomicBool::new(false);
     if REGISTERED.swap(true, Ordering::SeqCst) {
@@ -157,6 +160,7 @@ extern "C" fn create_subtransport(
             },
             config,
             current: ptr::null_mut(),
+            service: raw::GIT_SERVICE_UPLOADPACK,
         });
         // SAFETY: libgit2 gives a valid `out`. `free_subtransport` takes the box back.
         unsafe { *out = Box::into_raw(subtransport).cast() };
@@ -175,20 +179,22 @@ extern "C" fn open_stream(
     guard(|| {
         // SAFETY: `subtransport` is the box of `create_subtransport`.
         let owner = unsafe { &mut *subtransport.cast::<Subtransport>() };
-        let program = match service {
-            raw::GIT_SERVICE_UPLOADPACK_LS => "git-upload-pack",
-            raw::GIT_SERVICE_RECEIVEPACK_LS => "git-receive-pack",
+        let (program, next) = match service {
+            raw::GIT_SERVICE_UPLOADPACK_LS if owner.current.is_null() => {
+                ("git-upload-pack", raw::GIT_SERVICE_UPLOADPACK)
+            }
+            raw::GIT_SERVICE_RECEIVEPACK_LS if owner.current.is_null() => {
+                ("git-receive-pack", raw::GIT_SERVICE_RECEIVEPACK)
+            }
             raw::GIT_SERVICE_UPLOADPACK | raw::GIT_SERVICE_RECEIVEPACK
-                if !owner.current.is_null() =>
+                if !owner.current.is_null() && service == owner.service =>
             {
                 // SAFETY: libgit2 gives a valid `out`.
                 unsafe { *out = owner.current.cast() };
                 return Ok(());
             }
             _ => {
-                return Err(Failure::Network(
-                    "the service has no advertisement before it".to_owned(),
-                ));
+                return Err(Failure::Network("invalid transport state".to_owned()));
             }
         };
         // SAFETY: libgit2 gives a NUL-terminated `url`.
@@ -211,6 +217,7 @@ extern "C" fn open_stream(
             process,
         }));
         owner.current = stream;
+        owner.service = next;
         // SAFETY: libgit2 gives a valid `out`. `free_stream` takes the box back.
         unsafe { *out = stream.cast() };
         Ok(())
