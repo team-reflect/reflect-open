@@ -144,29 +144,6 @@ const jsonParseAssertionRule = {
 }
 
 /**
- * No `'use client'` / `'use server'` directives: the app is a Vite SPA with no
- * server components.
- */
-const noServerDirectivesRule = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      noDirective: 'Remove `{{directive}}`: the app is a Vite SPA with no server components.',
-    },
-  },
-  create(context) {
-    return {
-      ExpressionStatement(node) {
-        if (node.directive === 'use client' || node.directive === 'use server') {
-          context.report({ node, messageId: 'noDirective', data: { directive: node.directive } })
-        }
-      },
-    }
-  },
-}
-
-/**
  * Only the composition roots import `boot.ts`: everything else reads services
  * from `useCoreServices()` / `useAppServices()` or takes them in `deps`.
  */
@@ -307,7 +284,6 @@ const architecturePlugin = {
     'json-parse-assertion': jsonParseAssertionRule,
     'maybe-promise': maybePromiseRule,
     'no-commented-out-code': noCommentedOutCodeRule,
-    'no-server-directives': noServerDirectivesRule,
     'todo-issue-link': todoIssueLinkRule,
     'vi-mock-allowlist': viMockAllowlistRule,
   },
@@ -421,7 +397,15 @@ const SAFE_AREA_SELECTORS = [
   },
 ]
 
+const DIRECTIVE_SELECTOR = {
+  selector: 'ExpressionStatement[directive=/^use (client|server)$/]',
+  message: 'Remove the directive: the app is a Vite SPA with no server components.',
+}
+
+// Every later `no-restricted-syntax` list spreads this one, so the directive
+// selector applies to all source files.
 const CODE_SHAPE_SELECTORS = [
+  DIRECTIVE_SELECTOR,
   {
     selector: 'TSDeclareFunction',
     message: 'No function overloads. Write one function per signature.',
@@ -499,8 +483,8 @@ export default defineESLintConfig(
       '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
       'architecture/maybe-promise': 'error',
       'architecture/no-commented-out-code': 'error',
-      'architecture/no-server-directives': 'error',
       'architecture/todo-issue-link': 'error',
+      'no-restricted-syntax': ['error', DIRECTIVE_SELECTOR],
       '@eslint-community/eslint-comments/require-description': 'error',
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
