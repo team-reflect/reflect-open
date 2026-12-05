@@ -96,8 +96,7 @@ impl Sender {
         };
         let thread = thread::Builder::new()
             .name("git2-rustls sender".to_owned())
-            .spawn(move || send(reader))
-            .map_err(|error| Failure::Network(error.to_string()))?;
+            .spawn(move || send(reader))?;
         Ok(Self {
             writer: Some(writer),
             thread: Some(thread),
@@ -149,7 +148,7 @@ impl Drop for Sender {
 
 /// The body of a streamed request: the chunks of a `Sender`. It ends when the
 /// `Sender` closes, and fails when the `Sender` cancels.
-pub(crate) struct ChunkReader {
+struct ChunkReader {
     chunks: Receiver<Chunk>,
     chunk: Vec<u8>,
     position: usize,
@@ -326,13 +325,13 @@ extern "C" fn read_stream(
         let response = match &mut stream.response {
             Some(response) => response,
             None => {
-                let response = match &mut stream.request {
-                    Body::Buffered(request) => {
-                        subtransport.send(&stream.url, stream.service, &std::mem::take(request))?
-                    }
-                    Body::Streamed(sender) => sender.finish()?,
-                };
-                stream.request = Body::Buffered(Vec::new());
+                let response =
+                    match std::mem::replace(&mut stream.request, Body::Buffered(Vec::new())) {
+                        Body::Buffered(request) => {
+                            subtransport.send(&stream.url, stream.service, &request)?
+                        }
+                        Body::Streamed(mut sender) => sender.finish()?,
+                    };
                 stream.response.insert(response)
             }
         };
@@ -343,9 +342,7 @@ extern "C" fn read_stream(
                 0
             } else {
                 let buffer = slice::from_raw_parts_mut(buffer.cast::<u8>(), size);
-                response
-                    .read(buffer)
-                    .map_err(|error| Failure::Network(error.to_string()))?
+                response.read(buffer)?
             };
         }
         Ok(())
@@ -407,8 +404,7 @@ impl Subtransport {
     /// cannot repeat.
     fn stream(&mut self, url: &str, service: Service) -> Result<Sender, Failure> {
         let mut probe = self.send(url, service, PROBE)?;
-        io::copy(&mut probe, &mut io::sink())
-            .map_err(|error| Failure::Network(error.to_string()))?;
+        io::copy(&mut probe, &mut io::sink())?;
         let connection = ConnectOptions::copy(self.owner)?;
         let request = self.session.stream(service, &connection.options())?;
         Sender::start(move |body| request.send(body))
@@ -563,4 +559,44 @@ fn guard(run: impl FnOnce() -> Result<(), Failure>) -> c_int {
     // SAFETY: `message` is NUL-terminated, and libgit2 copies it.
     unsafe { raw::git_error_set_str(class as c_int, message.as_ptr()) };
     code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Starts a sender whose request reads the whole body and reports
+    /// whether the body ended with an error.
+    fn start() -> (Sender, mpsc::Receiver<bool>) {
+        let (result, outcome) = mpsc::channel();
+        let sender = Sender::start(move |mut body| {
+            result
+                .send(io::copy(&mut body, &mut io::sink()).is_err())
+                .unwrap();
+            Err(Failure::Http(String::new()))
+        })
+        .ok()
+        .unwrap();
+        (sender, outcome)
+    }
+
+    #[test]
+    fn cancels_an_unfinished_body() {
+        let (mut sender, outcome) = start();
+        assert!(sender.write(PROBE.to_vec()).is_ok());
+
+        drop(sender);
+
+        assert!(outcome.recv().unwrap());
+    }
+
+    #[test]
+    fn ends_a_finished_body() {
+        let (mut sender, outcome) = start();
+        assert!(sender.write(PROBE.to_vec()).is_ok());
+
+        assert!(sender.finish().is_err());
+
+        assert!(!outcome.recv().unwrap());
+    }
 }

@@ -42,8 +42,10 @@ struct Options {
     bearer: bool,
     /// Answers `403` to every request.
     forbidden: bool,
-    /// Answers `413` to a chunked request before it reads the body.
+    /// Answers `413` to a chunked request that waits for `100 Continue`.
     refuses_chunks: bool,
+    /// Answers `401` to a POST without the test credentials.
+    private_posts: bool,
 }
 
 /// One request line and its lowercase `name: value` headers, as the server
@@ -142,11 +144,18 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .find(|(key, _)| key == name)
             .map_or("", |(_, value)| value)
     };
-    if options.refuses_chunks && header("transfer-encoding") == "chunked" {
-        requests
-            .lock()
-            .unwrap()
-            .push((request_line.clone(), Vec::new()));
+    let recorded = headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}"))
+        .collect();
+    requests
+        .lock()
+        .unwrap()
+        .push((request_line.clone(), recorded));
+    if options.refuses_chunks
+        && header("transfer-encoding") == "chunked"
+        && header("expect") == "100-continue"
+    {
         let _ = stream.write_all(
             b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         );
@@ -162,17 +171,12 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
         reader.read_exact(&mut body).unwrap();
         body
     };
-    requests.lock().unwrap().push((
-        request_line.clone(),
-        headers
-            .iter()
-            .map(|(name, value)| format!("{name}: {value}"))
-            .collect(),
-    ));
 
     let response = if options.forbidden {
         b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n".to_vec()
-    } else if options.private && header("authorization") != AUTHORIZATION {
+    } else if (options.private || (options.private_posts && method == "POST"))
+        && header("authorization") != AUTHORIZATION
+    {
         let scheme = if options.bearer { "Bearer" } else { "Basic" };
         format!(
             "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {scheme} realm=\"test\"\r\nContent-Length: 0\r\n"
@@ -440,11 +444,7 @@ fn commit_large_blob(repository: &Repository, size: usize) -> Oid {
 }
 
 /// Pushes a 4 MiB commit to `pushed` of the server.
-fn push_large_commit(server: &Server) -> Oid {
-    try_push_large_commit(server).unwrap()
-}
-
-fn try_push_large_commit(server: &Server) -> Result<Oid, git2::Error> {
+fn push_large_commit(server: &Server) -> Result<Oid, git2::Error> {
     let local = tempfile::tempdir().unwrap();
     let repository = Repository::init(local.path()).unwrap();
     let pushed = commit_large_blob(&repository, 4 * 1024 * 1024);
@@ -461,7 +461,7 @@ fn try_push_large_commit(server: &Server) -> Result<Oid, git2::Error> {
 fn streams_a_large_push_after_a_probe() {
     let server = Server::start(Options::default());
 
-    let pushed = push_large_commit(&server);
+    let pushed = push_large_commit(&server).unwrap();
 
     assert_eq!(
         server.remote().refname_to_id("refs/heads/pushed").unwrap(),
@@ -492,11 +492,39 @@ fn streams_a_large_push_with_the_credentials_of_the_callback() {
         ..Options::default()
     });
 
-    let pushed = push_large_commit(&server);
+    let pushed = push_large_commit(&server).unwrap();
 
     assert_eq!(
         server.remote().refname_to_id("refs/heads/pushed").unwrap(),
         pushed
+    );
+    let requests = server.requests.lock().unwrap();
+    let streamed = &requests.last().unwrap().1;
+    assert!(streamed.contains(&"transfer-encoding: chunked".to_owned()));
+    assert!(streamed.contains(&format!("authorization: {AUTHORIZATION}")));
+}
+
+#[test]
+fn streams_a_large_push_after_the_remote_asks_for_credentials() {
+    let server = Server::start(Options {
+        private_posts: true,
+        ..Options::default()
+    });
+
+    let pushed = push_large_commit(&server).unwrap();
+
+    assert_eq!(
+        server.remote().refname_to_id("refs/heads/pushed").unwrap(),
+        pushed
+    );
+    assert_eq!(
+        server.request_lines(),
+        [
+            "GET /remote.git/info/refs?service=git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+        ]
     );
     let requests = server.requests.lock().unwrap();
     let streamed = &requests.last().unwrap().1;
@@ -511,9 +539,17 @@ fn fails_when_the_remote_refuses_a_streamed_request() {
         ..Options::default()
     });
 
-    let error = try_push_large_commit(&server).unwrap_err();
+    let error = push_large_commit(&server).unwrap_err();
 
     assert_eq!(error.message(), "unexpected http status code: 413");
+    let requests = server.requests.lock().unwrap();
+    assert!(
+        requests
+            .last()
+            .unwrap()
+            .1
+            .contains(&"expect: 100-continue".to_owned())
+    );
     assert!(server.remote().refname_to_id("refs/heads/pushed").is_err());
 }
 

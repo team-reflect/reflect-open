@@ -11,7 +11,7 @@
 //! have no effect. A request body over 1 MiB goes out in chunks after a probe
 //! request, as with `http.postBuffer` in Git, so a push never holds its whole
 //! pack in memory. The per-read and per-write timeouts of the agent bound
-//! every wait of the transport, freeing a stream included.
+//! every wait of the transport, also the wait when libgit2 frees a stream.
 
 mod session;
 mod transport;

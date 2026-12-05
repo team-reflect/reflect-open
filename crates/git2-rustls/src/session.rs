@@ -1,6 +1,6 @@
 //! The smart HTTP protocol of Git over a [`ureq::Agent`].
 
-use std::io::Read;
+use std::io::{self, Read};
 
 use base64::Engine;
 use percent_encoding::percent_decode_str;
@@ -24,7 +24,7 @@ pub(crate) enum Service {
 
 impl Service {
     /// The first request of a fetch or a push: it lists the references.
-    pub(crate) fn is_advertisement(self) -> bool {
+    fn is_advertisement(self) -> bool {
         matches!(self, Self::UploadPackLs | Self::ReceivePackLs)
     }
 
@@ -85,6 +85,12 @@ impl From<ureq::Error> for Failure {
             Some(_) => Self::Tls(error.to_string()),
             None => Self::Network(error.to_string()),
         }
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        ureq::Error::Io(error).into()
     }
 }
 
@@ -215,7 +221,7 @@ impl Session {
                 {
                     self.redirect(remote, &target, &response, options)?;
                 }
-                status => return Err(unexpected(status)),
+                status => return Err(fail_with_status(status)),
             }
         }
         // libgit2's wording.
@@ -234,7 +240,7 @@ impl Session {
         // The remote can refuse the request before the body goes out, as
         // with `post_rpc` in Git.
         let request = self
-            .builder(&remote.target(service), service, options)
+            .start_request(&remote.target(service), service, options)
             .header(header::EXPECT, "100-continue");
         Ok(Streamed {
             agent: self.agent.clone(),
@@ -243,7 +249,7 @@ impl Session {
         })
     }
 
-    fn builder(
+    fn start_request(
         &self,
         target: &str,
         service: Service,
@@ -277,7 +283,7 @@ impl Session {
         body: &[u8],
         options: &Options,
     ) -> Result<Response<ureq::Body>, Failure> {
-        let request = self.builder(target, service, options);
+        let request = self.start_request(target, service, options);
         if service.is_advertisement() {
             run(&self.agent, request.body(()))
         } else {
@@ -344,7 +350,7 @@ pub(crate) struct Streamed {
 }
 
 impl Streamed {
-    /// Sends the request with the chunked body of `body` and returns the
+    /// Sends the request with `body` as its chunked body and returns the
     /// response body. It neither follows redirects nor replays credentials.
     pub(crate) fn send(self, body: impl Read + 'static) -> Result<Reader, Failure> {
         let response = run(
@@ -356,7 +362,7 @@ impl Streamed {
             StatusCode::UNAUTHORIZED => Err(Failure::Auth(
                 "the remote refused the credentials during the request".to_owned(),
             )),
-            status => Err(unexpected(status)),
+            status => Err(fail_with_status(status)),
         }
     }
 }
@@ -387,8 +393,8 @@ fn accept(service: Service, response: Response<ureq::Body>) -> Result<Reader, Fa
     Ok(Box::new(response.into_body().into_reader()))
 }
 
-/// libgit2's wording.
-fn unexpected(status: StatusCode) -> Failure {
+fn fail_with_status(status: StatusCode) -> Failure {
+    // libgit2's wording.
     Failure::Http(format!("unexpected http status code: {}", status.as_u16()))
 }
 
