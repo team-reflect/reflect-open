@@ -27,8 +27,8 @@ export interface AssetStoreService {
   /**
    * Stream a blob into `assets/` as `desiredName`, or the first free
    * `-2`-suffixed variant, and resolve with the final graph-relative path.
-   * Bytes travel in 4 MiB raw binary chunks; a failure aborts the upload and
-   * rethrows. Requires a binary transport.
+   * Bytes travel in `CHUNK_BYTES` raw binary chunks; a failure aborts the
+   * upload and rethrows. Requires a binary transport.
    */
   uploadBlob(desiredName: string, contents: Blob, generation: number): Promise<string>
   /**
@@ -43,13 +43,7 @@ export interface AssetStoreService {
    * webview memory.
    */
   importFile(sourcePath: string, desiredName: string, generation: number): MaybePromise<string>
-  /**
-   * Write base64-encoded bytes to a graph-relative path.
-   */
   writeBase64(path: string, contentsBase64: string, generation: number): MaybePromise<void>
-  /**
-   * A file's bytes, base64-encoded.
-   */
   readBase64(path: string, generation: number): MaybePromise<string>
   /**
    * A file's bytes. Read as a raw binary response when the transport carries

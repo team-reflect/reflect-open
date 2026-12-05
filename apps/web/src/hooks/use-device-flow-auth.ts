@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@reflect/core'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
-/** What a device-flow surface renders: nothing yet, or the code to enter. */
+/**
+ * What a device-flow surface renders: nothing yet, or the code to enter.
+ */
 export type DeviceFlowView =
   | { view: 'idle' }
   | { view: 'code'; userCode: string; verificationUri: string }
@@ -12,33 +14,28 @@ export interface DeviceFlowAuth {
   busy: boolean
   error: string | null
   /**
-   * Run the device flow: GitHub issues a code (surfaced via `view`), then
-   * polling waits for the user to enter it. The browser is *not* opened
-   * here — the surface does that after the user has the code in hand, so
-   * the page asking for the code never steals focus from the code itself.
-   * Resolves `true` once the credential is stored in the keychain, `false`
-   * on failure (the error is in `error`) or unmount.
+   * Run the device flow: GitHub issues a code (shown through `view`), then
+   * polling waits for the user to enter it. The surface opens the browser
+   * after the user has the code, so the page never steals focus from it.
+   * Resolves `true` once the keychain stores the credential, `false` on
+   * failure (see `error`) or unmount.
    */
   signIn: () => Promise<boolean>
 }
 
 /**
- * The GitHub device-flow state machine, separated from rendering so any
- * surface (the connect dialog, restore, a future onboarding screen) can drive
- * the same auth. Polling policy lives further down in core's
- * `GithubAuthService.runDeviceFlow`; this hook owns the React side: the
- * view/busy/error states and aborting the poll when the owning component
- * unmounts.
+ * The React side of the GitHub device flow: the view/busy/error states, and
+ * aborting the poll on unmount. Core's `GithubAuthService.runDeviceFlow`
+ * owns the polling policy.
  */
 export function useDeviceFlowAuth(): DeviceFlowAuth {
   const { githubAuth } = useCoreServices()
   const [view, setView] = useState<DeviceFlowView>({ view: 'idle' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // One controller per *mount*, created in the effect: a ref-initialized
-  // controller would be aborted once by StrictMode's probe unmount and the
-  // surviving instance would then poll with a dead signal forever (the code
-  // renders, polling never starts).
+  // One controller per *mount*, created in the effect. StrictMode's probe
+  // unmount would abort a ref-initialized controller, and the surviving
+  // instance would poll with a dead signal.
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {

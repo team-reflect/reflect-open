@@ -7,17 +7,19 @@ import { AddMeetingDialog } from './add-meeting-dialog.tsx'
 import { SidebarSection } from './sidebar-section.tsx'
 
 interface DailyEventsSectionProps {
-  /** The day whose events to show — a validated ISO date. */
+  /**
+   * The day whose events to show, a validated ISO date.
+   */
   date: string
 }
 
 /**
  * The day's meetings from Apple Calendar as a context-sidebar section
- * (docs/porting/calendar-meetings-integration.md) — v1's Events sidebar.
+ * (docs/porting/calendar-meetings-integration.md), Reflect Classic's Events sidebar.
  * Each row's one action opens the add-meeting dialog, which writes the
  * meeting into the daily note as plain markdown. Renders nothing when the
  * integration is off, access is missing, or the day has no displayable
- * events — an empty box would just advertise an absent feature.
+ * events, an empty box would just advertise an absent feature.
  */
 export function DailyEventsSection({ date }: DailyEventsSectionProps): ReactElement | null {
   const calendarEnabled = useCalendarEnabled()

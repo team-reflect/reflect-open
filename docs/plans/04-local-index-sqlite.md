@@ -64,10 +64,10 @@ export interface Database {
 
 ### Alternatives considered: `wa-sqlite` (client-side WASM)
 
-V1 used [`wa-sqlite`](https://github.com/rhashimoto/wa-sqlite) (a WASM SQLite that
-Reflect sponsored) and stored data in IndexedDB/OPFS. That was correct **for V1's
+Reflect Classic used [`wa-sqlite`](https://github.com/rhashimoto/wa-sqlite) (a WASM SQLite that
+Reflect sponsored) and stored data in IndexedDB/OPFS. That was correct **for Reflect Classic's
 constraint: a browser web app with no native process**, where WASM was the only way to
-get local SQLite. **V2 removes that constraint** (Tauri ships a native Rust process), so
+get local SQLite. **Reflect Open removes that constraint** (Tauri ships a native Rust process), so
 the rationale no longer holds. Running `wa-sqlite` in the WebView is rejected here,
 chiefly on **file permissions**:
 
@@ -93,7 +93,7 @@ chiefly on **file permissions**:
   graphs. Embeddings already run in Rust (Plan 09).
 
 `wa-sqlite` would only buy us no per-query IPC (Kysely could run a JS dialect directly) —
-outweighed by the above. Revisit only for a hypothetical pure-web build, which V2 does
+outweighed by the above. Revisit only for a hypothetical pure-web build, which Reflect Open does
 not target.
 
 > **Sub-decision — where the index file lives: DECIDED — inside the graph.** The index is

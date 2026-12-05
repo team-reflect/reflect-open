@@ -13,11 +13,14 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 const SUGGESTION_LIMIT = 6
 
 interface AttendeeComboboxProps {
-  /** The input's id, for the field label's `htmlFor`. */
   id: string
-  /** Attendees already chosen — kept out of the suggestion list. */
+  /**
+   * Attendees already chosen, kept out of the suggestion list.
+   */
   attendees: readonly MeetingAttendee[]
-  /** Adds one attendee. The caller owns dedup and the chip list. */
+  /**
+   * Adds one attendee. The caller owns dedup and the chip list.
+   */
   onAdd: (attendee: MeetingAttendee) => void
 }
 
@@ -25,7 +28,9 @@ function entryKey(entry: AutocompleteEntry): string {
   return `${entry.kind}:${entryName(entry)}`
 }
 
-/** The attendee name selecting this entry would add. */
+/**
+ * The attendee name selecting this entry would add.
+ */
 function entryName(entry: AutocompleteEntry): string {
   switch (entry.kind) {
     case 'suggestion':
@@ -47,12 +52,12 @@ function entryAttendee(entry: AutocompleteEntry): MeetingAttendee {
 
 /**
  * The add-meeting dialog's attendee field: a combobox over the same sources
- * as the editor's `[[` menu — ranked note titles, Apple Contacts (when the
+ * as the editor's `[[` menu, ranked note titles, Apple Contacts (when the
  * integration is on and readable), and a trailing `Add "…"` row for names
  * that match nothing. Enter picks the highlighted row, or adds the typed
  * text verbatim when no suggestion is highlighted; Escape dismisses the
  * suggestions without closing the dialog. Daily-note suggestions are
- * filtered out — an attendee is a person, not a date.
+ * filtered out, an attendee is a person, not a date.
  */
 export function AttendeeCombobox({ id, attendees, onAdd }: AttendeeComboboxProps): ReactElement {
   const graph = useGraphInfo()
@@ -99,7 +104,7 @@ export function AttendeeCombobox({ id, attendees, onAdd }: AttendeeComboboxProps
     (entry) => !chosen.has(foldKey(entryName(entry))),
   )
   const open = !dismissed && query.trim() !== '' && entries.length > 0
-  // The list lags the input twice over (the deferred value, then the fetch —
+  // The list lags the input twice over (the deferred value, then the fetch ,
   // keepPreviousData shows the prior query's rows meanwhile). Enter may only
   // take the highlighted row or add typed text only when the rows answer
   // exactly what is typed. Pending results must not discard Contact emails.

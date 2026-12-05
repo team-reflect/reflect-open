@@ -104,8 +104,8 @@ fn index_commands() -> String {
 
 /// Renames each Swift shell command in `Commands` from its identifier to its
 /// name (`recording_start` to `"plugin:recording|start_recording"`).
-// TODO: put `#[serde(rename)]` on the fields instead once specta reads it on
-// a type that does not derive serde.
+// specta reads `#[serde(rename)]` only on a type that derives serde, and
+// `Commands` does not.
 fn name_shell_commands(ts: &str) -> String {
     let mut out = ts.to_owned();
     for (ident, name) in commands::SHELL_COMMANDS {
@@ -119,8 +119,8 @@ fn name_shell_commands(ts: &str) -> String {
 /// Serde omits a `None` field, but TypeScript code often builds the object
 /// with `field: undefined`. With `exactOptionalPropertyTypes`, an optional
 /// property must say `| undefined` to accept that.
-// TODO: remove once specta-typescript can emit `| undefined` for optional
-// properties; this needs an upstream pull request.
+// specta-typescript has no option to emit `| undefined` for optional
+// properties.
 fn add_undefined(ts: &str) -> String {
     let mut out = String::with_capacity(ts.len());
     for line in ts.split_inclusive('\n') {
@@ -243,8 +243,6 @@ fn add_public_inits(swift: &str) -> String {
 /// specta-swift names a case after its serde name (`case index:changed`),
 /// which is not a Swift identifier. Renames such a case after the words of
 /// its name (`case indexChanged`); the raw value keeps the wire name.
-// TODO: remove once specta-swift names cases after the Rust variant; this
-// needs an upstream pull request.
 fn rename_cases(swift: &str) -> String {
     let mut out = String::new();
     for line in swift.split_inclusive('\n') {
@@ -280,8 +278,6 @@ fn camel_case<'a>(words: impl Iterator<Item = &'a str>) -> String {
 
 /// Removes the generated `Value` enum, which does not compile:
 /// `apple/Sources/TypesShared/Value.swift` defines it by hand.
-// TODO: remove once specta-swift renders `serde_json::Value`; this needs an
-// upstream pull request.
 fn drop_value(swift: &str) -> String {
     let Some(start) = swift.find("public enum Value: ") else {
         return swift.to_owned();

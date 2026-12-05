@@ -32,17 +32,11 @@ export interface TestCaptureInboxService extends CaptureInboxService {
    * Put a file into the inbox. Non-string contents are stored as JSON.
    */
   add(name: string, contents: unknown, options?: { modifiedMs?: number }): void
-  /**
-   * The inbox files by spool filename.
-   */
   files(): ReadonlyMap<string, string>
   spooled(): readonly { name: string; json: string; generation: number }[]
   removed(): readonly string[]
   rejected(): readonly string[]
   hostRegistrations(): number
-  /**
-   * Every value passed to {@link CaptureInboxService.writeQuickNoteDefaults}, in order.
-   */
   quickNoteDefaults(): readonly string[]
 }
 
@@ -364,25 +358,13 @@ export function createTestXArchiveService(options?: {
  */
 export interface TestCaptureSessionState {
   generation: number
-  /**
-   * How many times `start()` ran.
-   */
   starts: number
-  /**
-   * How many times `schedule()` ran.
-   */
   schedules: number
   disposed: boolean
 }
 
 export interface TestCaptureService extends CaptureService {
-  /**
-   * Every session opened, in order.
-   */
   sessions(): readonly TestCaptureSessionState[]
-  /**
-   * Notify every `onXPostsWritten` listener.
-   */
   emitXPostsWritten(): void
 }
 

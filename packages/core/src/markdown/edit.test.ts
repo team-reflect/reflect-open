@@ -51,7 +51,7 @@ describe('setTaskDueDate', () => {
   })
 
   it('skips an impossible date and appends a fresh one', () => {
-    // [[2026-02-31]] isn't a real day, so it isn't a due date — append, don't replace.
+    // [[2026-02-31]] isn't a real day, so it isn't a due date: append, don't replace.
     expect(setTaskDueDate('plan [[2026-02-31]]', '2026-07-01')).toBe(
       'plan [[2026-02-31]] [[2026-07-01]]',
     )

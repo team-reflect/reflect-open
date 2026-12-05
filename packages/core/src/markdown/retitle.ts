@@ -4,10 +4,9 @@ import { parseNote } from './extract.ts'
 import { foldKey } from './keys.ts'
 
 /**
- * The source-level half of a retitle (Plan 07b): given one note that links to a
- * renamed subject, rewrite the links that addressed it. Pure and position-based
- * like the rest of `edit.ts` — deciding *which* targets belong to the subject
- * needs the index, and lives in `indexing/rename.ts`.
+ * The source-level half of a retitle: rewrite the links in one note that
+ * addressed a renamed subject. Pure and position-based. Deciding *which*
+ * targets belong to the subject needs the index (`indexing/rename.ts`).
  */
 
 interface Splice {
@@ -16,7 +15,9 @@ interface Splice {
   text: string
 }
 
-/** Apply non-overlapping splices, right-to-left so earlier offsets stay valid. */
+/**
+ * Apply non-overlapping splices, right-to-left so earlier offsets stay valid.
+ */
 function applySplices(source: string, splices: Splice[]): string {
   let result = source
   for (const splice of [...splices].sort((a, b) => b.from - a.from)) {
@@ -25,7 +26,9 @@ function applySplices(source: string, splices: Splice[]): string {
   return result
 }
 
-/** Which links one source's retitle touches, and how. The caller decides each. */
+/**
+ * Which links one source's retitle touches, and how.
+ */
 export interface WikiLinkRetitleOptions {
   /**
    * Repoint every link whose folded target equals `fromKey`, or `null` to leave
@@ -35,9 +38,9 @@ export interface WikiLinkRetitleOptions {
   repoint: { fromKey: string; to: string } | null
   /**
    * Replace a pipe display that still *exactly* mirrors `from`, or `null` to
-   * leave every display alone. Exactness is the whole policy: a label the user
-   * wrote (`[[stable-address|Mum]]`) is not derived text. Proving `to` is
-   * writable belongs to the caller (`isWikiLinkSafeText`).
+   * leave every display alone. A label the user wrote
+   * (`[[stable-address|Mum]]`) is not derived text. The caller proves `to` is
+   * writable (`isWikiLinkSafeText`).
    */
   display: { from: string; to: string } | null
   /**
@@ -57,8 +60,8 @@ export interface WikiLinkRetitleOptions {
  */
 export function retitleWikiLinks(source: string, options: WikiLinkRetitleOptions): string {
   const { repoint, display, subjectTargetKeys } = options
-  // `[[…]]` has no escaping, so a target can't contain the bracket/pipe/newline
-  // characters that delimit the syntax — writing one would corrupt the link.
+  // `[[…]]` has no escaping, so a target cannot contain the bracket, pipe, or
+  // newline characters that delimit the syntax.
   if (repoint !== null && /[[\]|\r\n]/.test(repoint.to)) {
     throw new Error(`invalid wiki-link target (cannot contain [ ] | or a newline): ${repoint.to}`)
   }
@@ -90,11 +93,17 @@ export function retitleWikiLinks(source: string, options: WikiLinkRetitleOptions
   return applySplices(source, splices)
 }
 
-/** How one source's path links move with a renamed file. */
+/**
+ * How one source's path links move with a renamed file.
+ */
 export interface PathWikiLinkRepointOptions {
-  /** Folded vault path the moved file answered to (`foldGraphPath`). */
+  /**
+   * Folded vault path the moved file answered to (`foldGraphPath`).
+   */
   fromPathKey: string
-  /** The new target text, the destination path without `.md`. */
+  /**
+   * The destination path without `.md`.
+   */
   to: string
 }
 
@@ -108,10 +117,9 @@ export interface PathWikiLinkRepointOptions {
  */
 export function repointPathWikiLinks(source: string, options: PathWikiLinkRepointOptions): string {
   const { fromPathKey, to } = options
-  // The written target must survive the round trip through the same
-  // reduction every reader applies: a `#` would re-open fragment syntax, a
-  // backslash or loose slash segment would turn the path into a *name*, and
-  // enumerating bad characters can never prove the opposite direction.
+  // The written target must survive the round trip through the reduction
+  // every reader applies. A `#` would open fragment syntax, and a backslash
+  // or loose slash segment would turn the path into a *name*.
   const reduced = wikiNoteReference(to)
   if ((reduced?.kind !== 'path' && reduced?.kind !== 'pathOrKey') || reduced.path !== `${to}.md`) {
     throw new Error(`invalid wiki-link path target: ${to}`)

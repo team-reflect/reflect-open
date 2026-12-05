@@ -6,41 +6,47 @@ import { noop } from '@ocavue/utils'
 
 export interface AllNotesKeyboardOptions {
   selection: ListSelection
-  /** The note paths in render order — the selection's keys resolve against these. */
+  /**
+   * The note paths in render order, the selection's keys resolve against these.
+   */
   orderedPaths: readonly string[]
-  /** Open a note (Enter in place, ⌘Enter in a new window). */
+  /**
+   * Open a note (Enter in place, ⌘Enter in a new window).
+   */
   onOpen: (path: string, event?: ModClickEvent) => void
-  /** Ask to trash the selection (⌘⌫) — the screen opens its confirm dialog. */
+  /**
+   * Ask to trash the selection (⌘⌫).
+   */
   onRequestTrash: () => void
-  /** The All Notes surface; shortcuts back off when focus is outside it. */
+  /**
+   * The All Notes surface; shortcuts back off when focus is outside it.
+   */
   rootRef: RefObject<HTMLElement | null>
-  /** Bring a row into view after a keyboard move (V1 scrolls the selection). */
+  /**
+   * Bring a row into view after a keyboard move (Reflect Classic scrolls the selection).
+   */
   scrollToIndex: (index: number) => void
 }
 
-/** Elements that own their own keyboard nav — the shortcuts back off entirely. */
+/**
+ * Elements that own their own keyboard nav, the shortcuts back off entirely.
+ */
 const OWNS_KEYS = '[role="menu"], [role="dialog"], [role="listbox"], input, textarea'
 
 /**
- * The All Notes view's keyboard shortcuts (V1 parity), bound to a single
- * `document` keydown listener for the screen's life — so they work the moment
- * you're on the screen (which focuses its surface on mount), without first
- * clicking into the list. Mirrors {@link import('@/lib/tasks/use-task-keyboard.ts').useTaskKeyboard},
- * with a smaller map: there's no inline editor and no add/complete here.
+ * The All Notes view's keyboard shortcuts (Reflect Classic parity), bound to one
+ * `document` keydown listener for the screen's life, so they work without first
+ * clicking into the list. Mirrors {@link import('@/lib/tasks/use-task-keyboard.ts').useTaskKeyboard}
+ * with a smaller map: no inline editor, no add or complete.
  *
- * The map: ↑/↓ move a single selection (Shift to extend the range), ⌘A select
- * all, Return opens the first selected note (⌘Return in a new window), ⌘⌫
- * trash the selection (the screen confirms first — plain ⌫/Delete is
- * deliberately *not* bound, so a stray keypress can't bulk-trash), Esc clear.
+ * Plain ⌫/Delete is deliberately not bound, so a stray keypress cannot
+ * bulk-trash. ⌘⌫ asks the screen to confirm first.
  *
- * Scoping: the listener is on `document`, but backs off when focus sits outside
- * the surface (the sidebar or another panel keeps its own keys — only `body`/no
- * focus and elements inside the surface drive the shortcuts), and within the
- * surface it backs off for a focused control that owns the key — the Custom
- * filter combobox, a portaled menu, or the trash-confirm dialog.
+ * The listener backs off when focus sits outside the surface, and inside it for
+ * a control that owns the key: the Custom filter combobox, a portaled menu, or
+ * the trash-confirm dialog.
  *
- * The handler closes over the latest render's state but registers once: a ref
- * carries the current closure so the listener stays stable.
+ * The listener registers once; a ref carries the latest render's closure.
  */
 export function useAllNotesKeyboard({
   selection,
@@ -58,7 +64,7 @@ export function useAllNotesKeyboard({
       if (event.defaultPrevented) {
         return
       }
-      const target = event.target as HTMLElement | null
+      const target = event.target instanceof Element ? event.target : null
       // Focus outside the surface keeps its own keys; `body`/no-focus and elements
       // inside the surface drive the shortcuts.
       const root = rootRef.current
@@ -71,7 +77,7 @@ export function useAllNotesKeyboard({
         return
       }
       // Back off for a focused control inside the surface that owns the key.
-      if (target?.closest?.(OWNS_KEYS) != null) {
+      if (target?.closest(OWNS_KEYS) != null) {
         return
       }
       const mod = isModEvent(event)
@@ -103,10 +109,10 @@ export function useAllNotesKeyboard({
         selection.selectAll()
       } else if (event.key === 'Enter') {
         // A focused control owns Return (the New note / Trash buttons, a filter
-        // tab, a row's own indicator/subject) — let it activate, don't also open
+        // tab, a row's own indicator/subject), let it activate, don't also open
         // a note. The surface root and the list body aren't controls, so the
         // keyboard flow (arrow to a row, Return to open) still works.
-        if (target?.closest?.('button, a, [role="button"], [role="link"]') != null) {
+        if (target?.closest('button, a, [role="button"], [role="link"]') != null) {
           return
         }
         // Return opens the first selected note (render order).

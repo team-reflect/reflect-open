@@ -10,17 +10,17 @@ import {
 
 type MenuEntry = MenuItem | CheckMenuItem | Submenu | PredefinedMenuItemOptions
 
-async function buildContextMenuEntries(
-  items: readonly ContextMenuItem[],
-  onSelect: (id: string) => void,
+async function buildContextMenuEntries<Id extends string>(
+  items: readonly ContextMenuItem<Id>[],
+  onSelect: (id: Id) => void,
   onBuilt: (resource: Resource) => void,
 ): Promise<MenuEntry[]> {
   return await Promise.all(items.map((item) => buildContextMenuEntry(item, onSelect, onBuilt)))
 }
 
-async function buildContextMenuEntry(
-  item: ContextMenuItem,
-  onSelect: (id: string) => void,
+async function buildContextMenuEntry<Id extends string>(
+  item: ContextMenuItem<Id>,
+  onSelect: (id: Id) => void,
   onBuilt: (resource: Resource) => void,
 ): Promise<MenuEntry> {
   if (item.type === 'separator') {
@@ -49,14 +49,17 @@ async function buildContextMenuEntry(
 }
 
 /**
- * Context menus through Tauri's menu API. Use this adapter only in the native shell.
+ * Context menus through Tauri's menu API, for the native shell only.
  */
 export function createTauriContextMenuService(): ContextMenuService {
   // The pick arrives after `popup()` resolves, so the previous menu is closed when the next one opens.
   let resources: Resource[] = []
   let latestPopup: Promise<void> = Promise.resolve()
 
-  async function popupNow({ items, onSelect }: ContextMenuOptions): Promise<void> {
+  async function popupNow<Id extends string>({
+    items,
+    onSelect,
+  }: ContextMenuOptions<Id>): Promise<void> {
     await Promise.allSettled(resources.map((resource) => resource.close()))
     const built: Resource[] = []
     resources = built

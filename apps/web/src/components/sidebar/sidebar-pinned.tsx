@@ -21,7 +21,7 @@ import { useNoteLabel } from '@/hooks/use-note-label.ts'
 /**
  * The sidebar's Pinned section (the Mac app's "Pinned notes" shelf):
  * every pinned note, shelf-ordered, above the Recents feed. Hidden entirely
- * while nothing is pinned — an empty shelf is sidebar noise, not an affordance.
+ * while nothing is pinned, an empty shelf is sidebar noise, not an affordance.
  */
 export function SidebarPinned(): ReactElement | null {
   const pinned = usePinnedNotes()

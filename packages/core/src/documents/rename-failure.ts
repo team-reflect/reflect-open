@@ -1,10 +1,10 @@
 /**
- * Failure reporting for one settled rename (Plan 07b/17). The three phases
- * fail independently, and the report says what *held*: a failed rewrite with
- * a placed alias still resolves every old link, while a failed alias after a
- * clean rewrite breaks none — only both failing leaves links dangling. A
- * failed move is cosmetic (filename drift; resolution never reads
- * filenames). One combined "failure" string couldn't say any of that.
+ * Failure reporting for one settled rename. The three phases fail
+ * independently, and the report says what held: a failed rewrite with a
+ * placed alias still resolves every old link, and a failed alias after a
+ * clean rewrite breaks none. Only both failing leaves links dangling. A
+ * failed move only leaves the old filename, because resolution never reads
+ * filenames.
  */
 
 /** Per-phase failure messages from one rename; `null` means the phase held. */
@@ -16,8 +16,8 @@ export interface RenamePhaseFailures {
 
 /**
  * The operation-status message for a settled rename of `from`, or `null`
- * when every phase succeeded. The operation label already names the rename;
- * the message says what failed and what that means for the user's links.
+ * when every phase succeeded. It says what failed and what that means for
+ * links; the operation label already names the rename.
  */
 export function composeRenameFailure(from: string, failures: RenamePhaseFailures): string | null {
   const parts: string[] = []

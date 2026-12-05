@@ -104,7 +104,7 @@ export interface SectionTarget {
 }
 
 /**
- * The section the Tasks view and task captures file new tasks in.
+ * The plain `Tasks` section that holds new tasks.
  */
 export const TASKS_SECTION: SectionTarget = { titles: ['Tasks'], linked: false }
 
@@ -295,8 +295,7 @@ export interface ListItemInsert {
 }
 
 /**
- * Append one list item to a note the way captures, meetings, and audio memos
- * file their entries: into the section's first joinable list, directly under
+ * Append one list item to a note: into the section's first joinable list, directly under
  * its heading when it has none, or in a new section after the note's last
  * content; without a section, after the note's last content too. With a
  * parent, as the last child of that top-level bullet instead. Trailing
@@ -311,9 +310,8 @@ export function appendListItem(source: string, insert: ListItemInsert): string {
     if (!(cause instanceof NoteEditError && cause.kind === 'notWritable')) {
       throw cause
     }
-    // A note the serializer would alter still takes the entry: as a fresh
-    // list at the end, the way captures were always filed. Nothing is lost,
-    // and no capture, meeting, or memo stalls on one unusual note.
+    // A note the serializer would alter still takes the entry, as a new list
+    // at the end, so no entry is lost on an unusual note.
     const marker = insert.kind === 'task' ? '+' : '-'
     const payload =
       insert.kind === 'bullet' ? insert.markdown.trim() : `[ ] ${insert.markdown.trim()}`

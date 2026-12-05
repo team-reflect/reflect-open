@@ -21,9 +21,6 @@ export const MAIN_WINDOW_LABEL = 'main'
  */
 export const WINDOW_NAVIGATE_EVENT = 'window:navigate'
 
-/**
- * The event passed to an {@link WindowService.onCloseRequested} handler.
- */
 export interface CloseRequestedEvent {
   /**
    * Keep the window open. Call it before the handler's first `await`.
@@ -65,9 +62,6 @@ export interface WindowHost {
 export interface WindowService {
   readonly label: string
   isMainWindow(): boolean
-  /**
-   * Set the OS window title.
-   */
   setTitle(title: string): MaybePromise<void>
   /**
    * Open or focus a note window on a `reflect://` link. Concurrent calls for
@@ -92,9 +86,6 @@ export interface WindowService {
    * Listen for shell requests to re-navigate this window.
    */
   subscribeNavigate(listener: (url: string) => void): Unlisten
-  /**
-   * Listen for committed index writes.
-   */
   subscribeIndexCommitted(listener: () => void): Unlisten
   /**
    * Listen for an event that another window sent here with {@link emitTo}.

@@ -14,13 +14,10 @@ import { useAppServices } from '@/services/services-provider.tsx'
 
 /**
  * TanStack Query hooks over `CalendarEventsService`
- * (docs/porting/calendar-meetings-integration.md). Events are fetched live —
+ * (docs/porting/calendar-meetings-integration.md). Events are fetched live:
  * nothing is cached beyond the query layer, and nothing is indexed.
  */
 
-/**
- * Whether calendar queries can run at all in this environment.
- */
 function useCalendarAvailable(): boolean {
   const { calendarEvents } = useAppServices()
   return calendarEvents.isAvailable()
@@ -49,15 +46,12 @@ export function useCalendarAuthorization(
 export interface CalendarsResult {
   calendars: CalendarInfo[]
   /**
-   * True once a fetch has succeeded — an empty `calendars` only means "none
-   * on this Mac" when this is set, not "still loading".
+   * True once a fetch has succeeded. An empty `calendars` means "none on this
+   * Mac" only when this is set, not "still loading".
    */
   isLoaded: boolean
 }
 
-/**
- * Every calendar on the Mac, for the Settings section's checkbox list.
- */
 export function useCalendars(enabled: boolean): CalendarsResult {
   const { calendarEvents } = useAppServices()
   const available = useCalendarAvailable()
@@ -75,8 +69,8 @@ export function useCalendars(enabled: boolean): CalendarsResult {
 /**
  * The day's displayable events (filtered and sorted by `displayEvents`) from
  * the enabled calendars. Off (or empty-selection, or non-macOS) resolves to
- * an empty list. The minute-level `staleTime` is only a backstop — the
- * EventKit change subscription (below) invalidates on real changes.
+ * an empty list. `staleTime` is only a backstop: the EventKit change
+ * subscription (below) invalidates on real changes.
  */
 export function useDayEvents(date: string): CalendarEvent[] {
   const calendarEnabled = useCalendarEnabled()
@@ -91,15 +85,14 @@ export function useDayEvents(date: string): CalendarEvent[] {
     staleTime: 60_000,
   })
   // Gate on `enabled`, not just the cache: the query keeps its last payload
-  // after the integration is switched off, and stale meetings must not
-  // linger in the sidebar.
+  // after the integration is switched off.
   return useMemo(() => (enabled ? displayEvents(query.data ?? []) : []), [enabled, query.data])
 }
 
 /**
  * Re-run every calendar query when EventKit reports a change (an edit in
- * Calendar.app, an account sync, a permission flip) — live reads instead of
- * v1's ten-minute poll. Mount once per surface that shows calendar data.
+ * Calendar.app, an account sync, a permission flip), so reads stay live
+ * without polling. Mount once per surface that shows calendar data.
  */
 export function useCalendarChangeInvalidation(enabled: boolean): void {
   const queryClient = useQueryClient()

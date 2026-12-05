@@ -405,7 +405,7 @@ async fn fetch_bytes(
     .await
 }
 
-/// Fetch capture HTML while preserving capture's existing intranet behavior.
+/// Fetch capture HTML from any HTTP destination, intranet hosts included.
 pub async fn fetch_capture_html(value: &str) -> AppResult<FetchResponse> {
     fetch_html(value, NetworkScope::AnyHttp).await
 }

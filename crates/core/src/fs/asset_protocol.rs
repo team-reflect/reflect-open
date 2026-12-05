@@ -3,9 +3,9 @@
 //! the scheme handler and the file read.
 //!
 //! Request path shape: `<generation>/<graph-relative path>`. The generation
-//! pins the request to the graph session that issued it, exactly like
-//! mutating commands — a request racing a graph switch is refused, never
-//! resolved against the new graph. The path must be a supported attachment
+//! pins the request to the graph session that issued it, like mutating
+//! commands: a request racing a graph switch is refused, never resolved
+//! against the new graph. The path must be a supported attachment
 //! and passes the shared symlink-aware traversal guard before any IO.
 //! Passive previews are served only when byte sniffing identifies PNG, JPEG,
 //! GIF, or WebP content, so an SVG renamed with a raster extension cannot
@@ -66,7 +66,7 @@ pub fn is_preview_safe_raster_mime(mime: &str) -> bool {
 // https://github.com/tauri-apps/tauri/blob/tauri-utils-v2.10.2/crates/tauri-utils/src/mime_type.rs#L54-L99
 pub fn asset_mime(content: &[u8], uri: &str) -> String {
     let mime = if uri.ends_with(".svg") {
-        // when reading svg, we can't use `infer`
+        // `infer` cannot sniff SVG.
         None
     } else {
         infer::get(content).map(|info| info.mime_type())

@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// One static, dateless entry — the widget is a button, not a data view.
+/// One static entry: the widget is a button, not a data view.
 struct RecordEntry: TimelineEntry {
   let date: Date
 }
@@ -20,11 +20,10 @@ struct RecordProvider: TimelineProvider {
   }
 }
 
-/// The "start an audio memo" widget (V1's lock-screen widget): tapping opens
-/// the app through `reflect://record-audio`, which the app hands to the
-/// recording engine's persisted action queue — recording starts once the
-/// webview is ready, and the request survives cold starts and webview
-/// crashes (the V1 handshake).
+/// The "start an audio memo" widget. A tap opens the app through
+/// `reflect://record-audio`, which the app hands to the recording engine's
+/// persisted action queue: recording starts once the webview is ready, and the
+/// request survives cold starts and webview crashes.
 struct RecordAudioWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "app.reflect.record-audio", provider: RecordProvider()) { _ in

@@ -1,47 +1,37 @@
 //! The iCloud change watcher: an `NSMetadataQuery` over the graph (Plan 21
-//! Phase 2). **Mobile only.**
+//! Phase 2). Mobile only.
 //!
-//! On iOS this query is the *sole* external-change source — there is no file
-//! watcher on mobile — so its snapshot diffs become the standard
-//! `index:changed` batches the indexer and open sessions already consume,
-//! and its `HasUnresolvedConflicts` flags are the conflict signal that
-//! triggers a prompt, candidate-scoped sweep.
+//! On iOS this query is the only external-change source (no file watcher), so
+//! its snapshot diffs become the standard `index:changed` batches, and its
+//! `HasUnresolvedConflicts` flags trigger a candidate-scoped sweep.
 //!
-//! Desktop deliberately never installs it (issue #1180). The `notify` watcher
-//! already reports every iCloud write there as a plain FS event, and the
-//! query's cost is not confined to the graph: CloudDocs gathers the app's
-//! *entire* ubiquity container whatever the predicate says, building one
-//! observed collection per directory — including the sync-excluded
-//! `.reflect/` and `.git/` trees (`fs::io::mark_dir_local_only`), which carry
-//! no provider identity. Each of those fails with
-//! `NSFileProviderInternalErrorDomain 15`, is retried, and is finally given
-//! up on (`BRItemCollectionGatherer - Repeatedly can't watch item`), and every
-//! retry reloads the whole item tree through `fileproviderd`. macOS 26 bounds
-//! that at a handful of rounds per excluded directory; on macOS 15 the reload
-//! cycle was observed never to settle, pinning `fileproviderd` near 200% CPU
-//! for as long as the app stayed open. Excluding the trees from the
-//! predicate, restricting `searchItems`, or naming them `.nosync` changes
-//! nothing — the gather is scoped by the container, not by the query (see
-//! `docs/icloud-sync.md`). Desktop conflict handling rides the sweeps
-//! instead: arrival-scoped after external writes, full on resume.
+//! Desktop never installs it (issue #1180). The `notify` watcher already
+//! reports every iCloud write there, and CloudDocs gathers the app's entire
+//! ubiquity container whatever the predicate says. That includes the
+//! sync-excluded `.reflect/` and `.git/` trees
+//! (`reflect_graph_io::io::mark_dir_local_only`), which carry no provider
+//! identity: each fails with `NSFileProviderInternalErrorDomain 15` and every
+//! retry reloads the whole item tree through `fileproviderd`, which can pin
+//! it for as long as the app stays open. Predicate exclusions, `searchItems`,
+//! and `.nosync` names do not change the gather scope (see
+//! `docs/icloud-sync.md`). Desktop conflict handling rides the sweeps instead:
+//! arrival-scoped after external writes, full on resume.
 //!
 //! Threading follows the platform contract: the query starts/stops on the
-//! main thread (kept there via `MainThreadBound`), results are delivered on a
-//! private `NSOperationQueue`, and the notification handler diffs a plain
-//! Rust snapshot — no Objective-C state crosses threads.
+//! main thread (`MainThreadBound`), results arrive on a private
+//! `NSOperationQueue`, and the handler diffs a plain Rust snapshot, so no
+//! Objective-C state crosses threads.
 //!
 //! Items whose download status is not "current" are tracked but never
-//! reported as upserts (their bytes aren't local yet — the indexer would read
-//! a stub) and never as removes (eviction is not deletion; the item is still
-//! listed). When iCloud finishes a download, the next update round reports
-//! the real upsert.
+//! reported as upserts (the indexer would read a stub) or removes (eviction
+//! is not deletion). When iCloud finishes a download, the next update round
+//! reports the real upsert.
 //!
-//! Download nudges are **changed-only**: a placeholder is requested when its
-//! content is something this device lacks (a new arrival, or a remote edit
-//! reaching an evicted item), never because the OS evicted content we already
-//! indexed — that would fight Optimize Storage indefinitely. Open-path
-//! catch-up (placeholders the *index* lacks) is the reconcile's targeted
-//! `icloud_request_downloads`, not this watch.
+//! Download nudges are changed-only: a placeholder is requested when this
+//! device lacks its content (a new arrival, or a remote edit reaching an
+//! evicted item), never because the OS evicted content already indexed,
+//! which would fight Optimize Storage. Open-path catch-up is the reconcile's
+//! targeted `icloud_request_downloads`.
 
 use std::sync::Arc;
 
@@ -50,19 +40,16 @@ use reflect_types::AppResult;
 use crate::Core;
 
 impl Core {
-    /// Command: watch the graph at `root` for iCloud changes — snapshot diffs
+    /// Command: watch the graph at `root` for iCloud changes. Snapshot diffs
     /// emit as `index:changed` batches, conflict paths as `icloud:conflicts`.
     /// Mobile only: the module docs explain why desktop never calls this.
     pub async fn icloud_watch_start(self: &Arc<Self>, root: String) -> AppResult<()> {
-        // Whether the query's scope actually covers this root — it lists the
-        // app's own ubiquity container only, so for any other iCloud path (a
-        // desktop graph in the user's general iCloud Drive) the gather produces
-        // an empty view that must read as "unknown", never "no conflicts".
-        // Resolved off the main thread: the container API can block on first
-        // use. Best-effort — a failed probe degrades to "not authoritative"
-        // (sweeps go full, the safe direction) rather than failing the start:
-        // on mobile this watch is the sole external-change source, and losing
-        // it over a coverage probe would be the far worse trade.
+        // The query lists only the app's own ubiquity container, so for any
+        // other root the empty view must read as "unknown", never "no
+        // conflicts". Resolved off the main thread because the container API
+        // can block on first use. A failed probe reads as "not authoritative"
+        // (sweeps go full) instead of failing the start, because this watch is
+        // the only external-change source on mobile.
         let authoritative = {
             let root = root.clone();
             self.spawn_blocking(move || Ok(query_covers_root(&root)))
@@ -73,9 +60,9 @@ impl Core {
     }
 }
 
-/// See [`Core::icloud_watch_start`]: `root` lives inside the app's own ubiquity
-/// container. The lookup is a pure path resolve — watching a graph kept
-/// elsewhere in iCloud Drive must not create the container as a side effect.
+/// Whether `root` lives inside the app's own ubiquity container. The lookup
+/// creates nothing, so watching a graph kept elsewhere never creates the
+/// container.
 fn query_covers_root(root: &str) -> bool {
     match super::storage::ubiquity_documents_path() {
         Some(documents) => root_within(std::path::Path::new(root), &documents),
@@ -83,9 +70,9 @@ fn query_covers_root(root: &str) -> bool {
     }
 }
 
-/// Canonicalized prefix check — iOS containers sit behind the `/var` →
-/// `/private/var` symlink, and a lexical compare would miss. A path that
-/// fails to canonicalize (not on disk) compares as spelled.
+/// Canonicalized prefix check, because iOS containers sit behind the `/var` →
+/// `/private/var` symlink. A path that fails to canonicalize (not on disk)
+/// compares as spelled.
 fn root_within(root: &std::path::Path, documents: &std::path::Path) -> bool {
     fn canonical(path: &std::path::Path) -> std::path::PathBuf {
         std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
@@ -105,8 +92,8 @@ mod coverage_tests {
         std::os::unix::fs::symlink(dir.path().join("container"), dir.path().join("alias")).unwrap();
 
         assert!(root_within(&documents.join("Graph"), &documents));
-        // The same graph reached through a symlinked spelling still matches —
-        // the iOS `/var` → `/private/var` shape.
+        // The same graph reached through a symlinked spelling still matches,
+        // like the iOS `/var` → `/private/var` shape.
         assert!(root_within(
             &dir.path().join("alias/Documents/Graph"),
             &documents
@@ -126,14 +113,12 @@ impl Core {
 }
 
 /// The paths the live metadata query currently flags as carrying unresolved
-/// conflict versions — the scoped conflict sweep's candidate set. `None`
-/// whenever the query cannot answer completely (no watch installed, or the
-/// gather round hasn't seeded the view yet); callers must treat `None` as
-/// "check everything". The set may run momentarily stale in the harmless
-/// direction only: a just-resolved path lingers until its update round lands
-/// (an extra no-op check), while a new conflict is always in the set before
-/// the `icloud:conflicts` signal that triggers a sweep, because both come
-/// from the same notification round.
+/// conflict versions. `None` whenever the query cannot answer completely (no
+/// watch installed, or the gather round has not seeded the view yet), which
+/// means "check everything". The set is stale only in the harmless direction:
+/// a just-resolved path lingers until its update round lands, while a new
+/// conflict is in the set before its `icloud:conflicts` signal, because both
+/// come from the same notification round.
 pub(crate) fn conflicted_paths() -> Option<std::collections::HashSet<String>> {
     platform::conflicted_paths()
 }
@@ -164,19 +149,17 @@ mod platform {
     use crate::Core;
 
     /// How long the query buckets live updates before delivering one
-    /// `DidUpdate` notification. During an initial mass download thousands of
-    /// files flip to current one by one; without an explicit interval each
-    /// flip can arrive as its own notification, and every notification costs
-    /// a JS `index:changed` round downstream. Two seconds keeps "a Mac edit
-    /// appears in seconds" while collapsing a download burst into a handful
-    /// of batches.
+    /// `DidUpdate` notification. During a mass download files flip to current
+    /// one by one, and each notification costs a JS `index:changed` round.
+    /// The interval collapses a burst into a few batches while a Mac edit
+    /// still appears quickly.
     const UPDATE_BATCHING_INTERVAL_S: f64 = 2.0;
 
     /// The live query plus everything that must stay alive (and on the main
     /// thread) with it.
     struct Watch {
         query: Retained<NSMetadataQuery>,
-        /// Never read — held so the delivery queue outlives the query.
+        /// Held so the delivery queue outlives the query.
         _queue: Retained<NSOperationQueue>,
         tokens: Vec<Retained<AnyObject>>,
     }
@@ -191,33 +174,29 @@ mod platform {
         /// Bytes are local, at this content-change mtime (epoch ms).
         Local(u64),
         /// Listed but not downloaded (a placeholder, or an eviction). The
-        /// provider's content-change date rides along — it is cloud
-        /// metadata, present without local bytes — so a *remote edit*
-        /// reaching an evicted item is distinguishable from the eviction
-        /// itself.
+        /// content-change date is cloud metadata, present without local
+        /// bytes, so a remote edit reaching an evicted item is
+        /// distinguishable from the eviction itself.
         Evicted(Option<u64>),
     }
 
-    /// Last reported state per graph-relative path. Plain Rust — safe to
-    /// touch from the delivery queue.
+    /// Last reported state per graph-relative path. Plain Rust, so the
+    /// delivery queue may touch it.
     static SNAPSHOT: LazyLock<Mutex<HashMap<String, TrackedState>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
 
     /// The scoped sweep's candidate view: the paths the provider currently
     /// flags as carrying unresolved conflict versions, maintained by the
     /// same rounds that emit `icloud:conflicts`. Everything that decides
-    /// whether the view may be *trusted* lives in the same struct, under one
-    /// lock, so a reader can never observe a torn combination (readiness
-    /// from one watch, paths from another):
+    /// whether the view may be trusted lives under one lock, so a reader never
+    /// sees readiness from one watch and paths from another:
     ///
-    /// - `epoch` pins the view to one install; rounds carry the epoch their
-    ///   watch was installed with, and a stale round — an old query's
-    ///   in-flight gather completing after teardown or after a newer graph's
-    ///   install — folds into nothing.
-    /// - `authoritative` records whether the query's scope actually covers
-    ///   the watched root (the app's own ubiquity container). For any other
-    ///   iCloud path the query gathers an *empty* view that must read as
-    ///   "unknown", never "no conflicts".
+    /// - `epoch` pins the view to one install. A stale round (an old query's
+    ///   gather completing after teardown or a newer install) folds into
+    ///   nothing.
+    /// - `authoritative` records whether the query's scope covers the watched
+    ///   root (the app's own ubiquity container). For any other path the
+    ///   empty view must read as "unknown", never "no conflicts".
     /// - `gathered` flips only when a full listing of this epoch lands;
     ///   before that the set is empty for the wrong reason.
     #[derive(Default)]
@@ -234,13 +213,11 @@ mod platform {
         LazyLock::new(|| Mutex::new(ConflictView::default()));
 
     /// Content-change date last download-requested, per graph-relative path.
-    /// The OS treats repeat requests as no-ops, but *issuing* them is not
-    /// free: during an initial sync every update round used to re-request
-    /// every still-pending placeholder — O(N) `NSFileManager` calls per
-    /// round, O(N²) across a large download. Each (path, date) is requested
-    /// once; completion (or removal from the listing) clears the entry. A
-    /// download that silently stalls is retried by the resume-path
-    /// `icloud_download_pending` walk, which requests unconditionally.
+    /// The OS treats repeat requests as no-ops, but issuing them per round
+    /// costs quadratic `NSFileManager` calls across a large download. Each
+    /// (path, date) is requested once; completion or removal from the listing
+    /// clears the entry. The resume-path `icloud_download_pending` walk
+    /// retries a stalled download, because it requests unconditionally.
     static NUDGED: LazyLock<Mutex<HashMap<String, Option<u64>>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -249,11 +226,10 @@ mod platform {
 
     /// Lifecycle epoch: every `start`/`stop` bumps it, and a queued install
     /// only proceeds when its epoch is still current. Commands run off the
-    /// main thread while installs run *on* it, so without this a second
-    /// `start` could slip in before the first's install executed — `stop`
-    /// would find `ACTIVE` still empty, and the first query would leak,
-    /// its observers emitting events for the wrong graph root forever
-    /// (dropping observer tokens does not deregister them).
+    /// main thread while installs run on it, so a second `start` can slip in
+    /// before the first install runs. Without the epoch, `stop` would find
+    /// `ACTIVE` empty and the first query would leak, emitting events for the
+    /// wrong graph root (dropping observer tokens does not deregister them).
     static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     pub fn start(core: &Arc<Core>, root: String, authoritative: bool) -> AppResult<()> {
@@ -276,8 +252,8 @@ mod platform {
         use std::sync::atomic::Ordering;
         // Invalidate any queued-but-not-yet-run install…
         EPOCH.fetch_add(1, Ordering::SeqCst);
-        // …and tear down whatever is actually live, on the main thread —
-        // where installs also run, so the two can never interleave.
+        // …and tear down whatever is live on the main thread, where installs
+        // also run, so the two never interleave.
         core.host()
             .run_on_main(Box::new(move || {
                 let mtm = MainThreadMarker::new().expect("run_on_main_thread is the main thread");
@@ -291,9 +267,8 @@ mod platform {
             })
     }
 
-    /// Stop and deregister the live watch, if any. Main thread only — every
-    /// caller is a main-thread closure, which is what serializes teardown
-    /// against installs.
+    /// Stop and deregister the live watch, if any. Running on the main thread
+    /// serializes teardown against installs.
     fn teardown_active(mtm: MainThreadMarker) {
         // A stopped watch must answer "unknown", never "no conflicts".
         *CONFLICT_VIEW.lock().expect("conflict view lock") = ConflictView::default();
@@ -311,11 +286,9 @@ mod platform {
     }
 
     /// The root plus its canonicalized twin, both slash-terminated. Spotlight
-    /// reports real paths — on iOS the container lives behind the `/var` →
-    /// `/private/var` symlink, so a predicate (or a prefix strip) built from
-    /// the un-resolved root alone would match nothing and the watch would sit
-    /// silent. The trailing slash makes both the predicate and the strip a
-    /// real path boundary: `…/Notes` must never claim `…/Notes-old/…`.
+    /// reports real paths, and on iOS the container lives behind the `/var` →
+    /// `/private/var` symlink. The trailing slash makes the predicate and the
+    /// strip a path boundary: `…/Notes` never claims `…/Notes-old/…`.
     fn root_variants(root: &str) -> Vec<String> {
         let with_slash = |value: &str| format!("{}/", value.trim_end_matches('/'));
         let mut variants = vec![with_slash(root)];
@@ -328,17 +301,16 @@ mod platform {
         variants
     }
 
-    /// Build, wire, and start the query. Main thread only. Tears down any
-    /// live watch first (installs and stops all run here, serially), and
-    /// aborts when a later `start`/`stop` has superseded this one's epoch —
-    /// so rapid graph switches can never leave two queries running or
+    /// Build, wire, and start the query on the main thread. Tears down any
+    /// live watch first, and aborts when a later `start`/`stop` superseded
+    /// this epoch, so rapid graph switches never leave two queries running or
     /// install a watch after its graph closed.
     fn install(core: Weak<Core>, root: String, authoritative: bool, epoch: u64) {
         use std::sync::atomic::Ordering;
         let mtm = MainThreadMarker::new().expect("run_on_main_thread is the main thread");
         teardown_active(mtm);
         if EPOCH.load(Ordering::SeqCst) != epoch {
-            return; // superseded while queued — a newer install/stop owns the lifecycle
+            return; // superseded while queued
         }
         SNAPSHOT.lock().expect("snapshot lock").clear();
         NUDGED.lock().expect("nudge lock").clear();
@@ -354,7 +326,7 @@ mod platform {
         let scope: Retained<NSString> = unsafe { NSMetadataQueryUbiquitousDocumentsScope.copy() };
         let scopes = NSArray::from_retained_slice(&[scope]);
         // setSearchScopes/argumentArray take untyped NSArrays the bindings
-        // can't coerce typed arrays into — message directly.
+        // cannot coerce typed arrays into, so message directly.
         unsafe {
             let _: () = msg_send![&query, setSearchScopes: &*scopes];
         }
@@ -383,13 +355,11 @@ mod platform {
         query.setPredicate(Some(&predicate));
 
         let queue = NSOperationQueue::new();
-        // Must stay serial: CloudDocs (BRQuery) schedules its own internal,
-        // unsynchronized gatherer work on this queue — not just notification
-        // delivery. On the default concurrent queue the initial gather and
-        // update batches classify items in parallel and corrupt BRQuery's
-        // result index sets, aborting with an uncaught NSRangeException
-        // (crash: NSMutableIndexSet addIndexesInRange in
-        // _handleReplacedItemsNotifications, ~10s after launch).
+        // Must stay serial: CloudDocs (BRQuery) schedules its own
+        // unsynchronized gatherer work on this queue. On a concurrent queue
+        // the gather and update batches corrupt BRQuery's result index sets
+        // and abort with an uncaught NSRangeException (NSMutableIndexSet
+        // addIndexesInRange in _handleReplacedItemsNotifications).
         queue.setMaxConcurrentOperationCount(1);
         unsafe { query.setOperationQueue(Some(&queue)) };
 
@@ -418,14 +388,10 @@ mod platform {
         }
 
         if !query.startQuery() {
-            // Per Apple docs this means "already running" or "no predicate" —
-            // neither can happen for this fresh, predicated query, but if it
-            // ever does, an installed-but-dead watch would silently eat the
-            // stop/start lifecycle. Tear the observers down and leave ACTIVE
-            // empty instead; the controller's resume-triggered sweeps keep
-            // conflict handling alive without the query. (The install runs
-            // fire-and-forget on the main thread, so the command has already
-            // returned — an error can't reach the caller from here.)
+            // Per Apple docs this means "already running" or "no predicate",
+            // neither expected for this fresh query. Tear the observers down
+            // and leave ACTIVE empty so the stop/start lifecycle stays sound;
+            // resume-triggered sweeps keep conflict handling alive.
             tracing::warn!("iCloud metadata query failed to start; falling back to sweep triggers");
             let center = NSNotificationCenter::defaultCenter();
             for token in &tokens {
@@ -433,11 +399,10 @@ mod platform {
                     let _: () = msg_send![&center, removeObserver: &**token];
                 }
             }
-            // The command returned long ago (this closure is fire-and-forget
-            // on the main thread), so surface the failure as an event: the
-            // controller logs it loudly and runs an immediate fallback sweep
-            // — on iOS the query is the sole live change source, and a
-            // silently dead watch would otherwise read as "no changes".
+            // The command already returned (this closure is fire-and-forget),
+            // so surface the failure as an event. The controller runs an
+            // immediate fallback sweep, because on iOS a dead watch would
+            // otherwise read as "no changes".
             if let Some(core) = emit_core.upgrade() {
                 core.host()
                     .emit("icloud:watch-failed", serde_json::Value::Null);
@@ -481,7 +446,7 @@ mod platform {
     }
 
     /// Extract the tracked state from one metadata item; `None` for items
-    /// outside the graph's note directories.
+    /// that are not eligible notes ([`tracked_note_relpath`]).
     fn item_state(item: &NSMetadataItem, roots: &[String]) -> Option<ItemState> {
         let abs = attr_string(item, unsafe { NSMetadataItemPathKey })?;
         let rel = tracked_note_relpath(&abs, roots)?;
@@ -512,19 +477,14 @@ mod platform {
     }
 
     /// Pure half of the nudge bookkeeping: the placeholders this round should
-    /// request downloads for. Only content the device *provably lacks* is
-    /// nudged — an item new to the snapshot (e.g. a note created on another
-    /// device), or one whose content-change date moved to a *known different*
-    /// date (a remote edit reaching an evicted item). Everything ambiguous
-    /// stays silent: an eviction of already-seen content, and any report
-    /// without a usable date on either side — re-downloading whatever the OS
-    /// just evicted turns Optimize Storage into a tug-of-war that keeps
-    /// `fileproviderd` pinned for as long as the app runs, and a genuinely
-    /// missed remote edit is caught by the reconcile's mtime comparison on
-    /// the next pass. Gather rounds never nudge (see
-    /// [`handle_notification`]) — open-path catch-up belongs to the
-    /// reconcile's targeted `icloud_request_downloads`, which consults the
-    /// *index* rather than this watch's session-local snapshot.
+    /// request downloads for. Only content the device provably lacks is
+    /// nudged: an item new to the snapshot, or one whose content-change date
+    /// moved to a known different date (a remote edit reaching an evicted
+    /// item). Everything ambiguous stays silent: an eviction of seen content,
+    /// and any report without a usable date on either side. Re-downloading
+    /// what the OS just evicted fights Optimize Storage and pins
+    /// `fileproviderd`; the reconcile's mtime comparison catches a missed
+    /// remote edit. Gather rounds never nudge (see [`handle_notification`]).
     fn plan_nudges(
         nudged: &mut HashMap<String, Option<u64>>,
         snapshot: &HashMap<String, TrackedState>,
@@ -553,7 +513,7 @@ mod platform {
     }
 
     /// Request downloads for the placeholders [`plan_nudges`] marked. Must
-    /// run *before* the round's delta folds into [`SNAPSHOT`] — the plan
+    /// run before the round's delta folds into [`SNAPSHOT`], because the plan
     /// compares against the previous states.
     fn nudge_pending(items: &[ItemState]) {
         let request = {
@@ -595,11 +555,10 @@ mod platform {
         }
     }
 
-    /// The scoped sweep's candidate set — see the outer
-    /// [`super::conflicted_paths`] for the contract. One lock read: the
-    /// trust conditions and the paths come from the same view, and the
-    /// epoch check also covers "the watch was stopped but its main-thread
-    /// teardown hasn't run yet" (stop bumps [`EPOCH`] synchronously).
+    /// See [`super::conflicted_paths`] for the contract. The trust conditions
+    /// and the paths come from one lock read. The epoch check also covers a
+    /// stopped watch whose main-thread teardown has not run yet (stop bumps
+    /// [`EPOCH`] synchronously).
     pub(crate) fn conflicted_paths() -> Option<HashSet<String>> {
         use std::sync::atomic::Ordering;
         let view = CONFLICT_VIEW.lock().expect("conflict view lock");
@@ -607,12 +566,10 @@ mod platform {
             .then(|| view.paths.clone())
     }
 
-    /// Fold one round's conflict information into the live view, iff the
-    /// round belongs to the view's install epoch — a stale round from a
-    /// torn-down watch (an old query's gather completing late) must never
-    /// seed or poison a newer watch's view. A full listing (`rebuild`)
-    /// replaces the set wholesale and is the only round shape that may
-    /// declare the view gathered.
+    /// Fold one round's conflict information into the live view, only when
+    /// the round belongs to the view's install epoch, so a stale round never
+    /// seeds a newer watch's view. A full listing (`rebuild`) replaces the
+    /// set and is the only round that may declare the view gathered.
     fn fold_conflicts_into_view(
         view: &mut ConflictView,
         epoch: u64,
@@ -633,10 +590,9 @@ mod platform {
     }
 
     /// One gathering/update round. Updates apply the notification's own
-    /// added/changed/removed delta — O(changed items); a full results
-    /// enumeration here would be O(all items) per round, O(n²) across an
-    /// initial mass download. The gather round (and an update without a
-    /// usable delta) still snapshots the full listing.
+    /// added/changed/removed delta, so cost scales with changed items. The
+    /// gather round (and an update without a usable delta) snapshots the full
+    /// listing.
     fn handle_notification(
         core: &Weak<Core>,
         roots: &[String],
@@ -658,12 +614,10 @@ mod platform {
                 None => full_round(&query, roots, true, epoch),
             }
         } else {
-            // The gather round: this watch just started, with an empty
-            // snapshot — every placeholder would compare as "new". Nudging
-            // here used to re-request every evicted file in the graph on
-            // every app open, an unpaced download storm that pinned
-            // fileproviderd. The reconcile's targeted downloads own
-            // open-path catch-up; this round only seeds the snapshot.
+            // The gather round starts from an empty snapshot, so every
+            // placeholder would compare as "new" and nudging would re-request
+            // every evicted file. This round only seeds the snapshot; the
+            // reconcile's targeted downloads own open-path catch-up.
             full_round(&query, roots, false, epoch)
         };
 
@@ -687,17 +641,12 @@ mod platform {
             }
         }
         if !is_update {
-            // The gather round diffs against an empty snapshot, so its
-            // "changes" are every downloaded note in the graph — not news,
-            // just the watch coming up. Emitting them sent an O(graph)
-            // payload through every index:changed listener on each open.
-            // The open-path reconcile already covers on-disk state; one
-            // coarse reconcile signal (coalesced by the frontend) closes the
-            // window between its listing and the gather completing. Emitted
-            // regardless of the round's diff: what raced in may be invisible
-            // to it — a deletion leaves the empty-snapshot diff empty, and
-            // placeholders never appear as changes at all — so an empty
-            // gather proves nothing about that window.
+            // The gather round's "changes" are every downloaded note, which
+            // the open-path reconcile already covers. One coarse reconcile
+            // signal closes the window between its listing and the gather.
+            // It fires even for an empty diff: a deletion leaves the
+            // empty-snapshot diff empty, and placeholders never appear as
+            // changes.
             core.host().emit(
                 reflect_types::events::EventName::IndexReconcile.as_str(),
                 serde_json::Value::Null,
@@ -736,13 +685,11 @@ mod platform {
         }
     }
 
-    /// Snapshot the query's full results listing — the gather round (`nudge:
-    /// false`), and the fallback for an update notification without a usable
-    /// delta (`nudge: true`; the gather already seeded the snapshot, so the
-    /// changed-only comparison works). Expressed through
-    /// [`apply_update_delta`] (every listed item as an upsert, every
-    /// snapshot row missing from the listing as a remove) so the full and
-    /// incremental paths share one set of diff rules and can never drift.
+    /// Snapshot the query's full results listing: the gather round (`nudge:
+    /// false`), or the fallback for an update without a usable delta (`nudge:
+    /// true`). Expressed through [`apply_update_delta`] (listed items as
+    /// upserts, missing snapshot rows as removes) so the full and incremental
+    /// paths share one set of diff rules.
     fn full_round(query: &NSMetadataQuery, roots: &[String], nudge: bool, epoch: u64) -> Round {
         query.disableUpdates();
         let results = query.results();
@@ -762,7 +709,7 @@ mod platform {
         }
         let listed: HashSet<&str> = items.iter().map(|item| item.rel.as_str()).collect();
         {
-            // Placeholders that vanished from the listing can't complete —
+            // Placeholders that vanished from the listing cannot complete, so
             // drop their nudge marks along with the snapshot rows.
             let mut nudged = NUDGED.lock().expect("nudge lock");
             nudged.retain(|rel, _| listed.contains(rel.as_str()));
@@ -777,9 +724,8 @@ mod platform {
             apply_update_delta(&mut snapshot, &items, &removed)
         };
         {
-            // A full listing is authoritative — rebuild the set wholesale;
-            // only a full listing may declare the view complete, and only
-            // for the epoch it belongs to.
+            // A full listing is authoritative: rebuild the set for its
+            // epoch.
             let mut view = CONFLICT_VIEW.lock().expect("conflict view lock");
             fold_conflicts_into_view(&mut view, epoch, &items, &[], true);
         }
@@ -831,14 +777,11 @@ mod platform {
         Some((upserted, removed))
     }
 
-    /// Apply a delta to the snapshot, returning the events to emit — the one
-    /// home of the diff rules (both the incremental update path and the
-    /// full-listing round route through it, kept free of Objective-C so it is
-    /// unit testable): upserts only for content that is **local**
-    /// (downloaded) and new or mtime-changed; removes only for paths gone
-    /// from the listing entirely; and an eviction (downloaded → placeholder)
-    /// is silent in both directions — eviction is not deletion, and its bytes
-    /// aren't local to upsert — until iCloud downloads the item again.
+    /// Apply a delta to the snapshot, returning the events to emit. The one
+    /// home of the diff rules, free of Objective-C so it is unit testable:
+    /// upserts only for local content that is new or mtime-changed; removes
+    /// only for paths gone from the listing; and an eviction is silent until
+    /// iCloud downloads the item again.
     fn apply_update_delta(
         snapshot: &mut HashMap<String, TrackedState>,
         upserted: &[ItemState],
@@ -849,7 +792,7 @@ mod platform {
             let state = item.snapshot_state();
             let previous = snapshot.insert(item.rel.clone(), state);
             let TrackedState::Local(mtime) = state else {
-                continue; // placeholder (or eviction): bytes aren't local
+                continue; // placeholder or eviction: bytes are not local
             };
             if previous != Some(TrackedState::Local(mtime)) {
                 changes.push(FileChange {
@@ -874,10 +817,9 @@ mod platform {
     /// The watcher's note-tracking rule, over absolute metadata paths: an
     /// eligible Markdown note anywhere visible (the shared
     /// `reflect-graph-paths` policy), graph-relative. Tries every root
-    /// variant — Spotlight may report either side of the
+    /// variant, because Spotlight may report either side of the
     /// `/var` ↔ `/private/var` symlink. Variants are slash-terminated
-    /// ([`root_variants`]), so the strip is a path boundary, not a string
-    /// prefix — a sibling `…/Notes-old/` can never masquerade as the graph.
+    /// ([`root_variants`]), so a sibling `…/Notes-old/` never matches.
     fn tracked_note_relpath(path: &str, roots: &[String]) -> Option<String> {
         let rel = roots
             .iter()
@@ -968,8 +910,8 @@ mod platform {
         fn a_stale_rounds_conflicts_never_reach_a_newer_view() {
             // The race: an old query's in-flight round completes after
             // teardown (epoch 0) or after a newer install (epoch 2). Either
-            // way it must fold into nothing — a candidate sweep trusting a
-            // poisoned or resurrected view would skip real conflicts.
+            // way it folds into nothing, or a candidate sweep would skip real
+            // conflicts.
             let mut view = ConflictView {
                 epoch: 2,
                 authoritative: true,
@@ -1093,8 +1035,8 @@ mod platform {
         #[test]
         fn plan_nudges_leaves_evictions_alone() {
             // The OS evicted content we already saw locally: same content
-            // date, bytes offloaded. Re-requesting it would fight Optimize
-            // Storage — the eviction must be silent.
+            // date, bytes offloaded. The eviction stays silent so it does not
+            // fight Optimize Storage.
             let mut nudged: HashMap<String, Option<u64>> = HashMap::new();
             let snapshot = state(&[("notes/a.md", local(5))]);
             let evictee = item("notes/a.md", false, Some(5));
@@ -1104,17 +1046,16 @@ mod platform {
         #[test]
         fn plan_nudges_stays_silent_when_the_content_date_is_unknown() {
             let mut nudged: HashMap<String, Option<u64>> = HashMap::new();
-            // An eviction reported without a content-change date must not
-            // read as "missing" — that would re-request what the OS just
-            // offloaded, the exact tug-of-war the policy forbids. A missed
-            // real edit is caught by the reconcile's mtime comparison.
+            // An eviction reported without a content-change date does not read
+            // as "missing". The reconcile's mtime comparison catches a missed
+            // real edit.
             let snapshot = state(&[("notes/a.md", local(5)), ("notes/b.md", evicted(None))]);
             let dateless = item("notes/a.md", false, None);
             assert!(
                 plan_nudges(&mut nudged, &snapshot, std::slice::from_ref(&dateless)).is_empty()
             );
             // A date appearing on an item whose previous date was unknown is
-            // metadata arriving, not a provable remote edit — silent too.
+            // metadata arriving, not a provable remote edit: silent too.
             let dated = item("notes/b.md", false, Some(7));
             assert!(plan_nudges(&mut nudged, &snapshot, std::slice::from_ref(&dated)).is_empty());
         }
@@ -1122,7 +1063,7 @@ mod platform {
         #[test]
         fn plan_nudges_requests_a_remote_edit_reaching_an_evicted_item() {
             let mut nudged: HashMap<String, Option<u64>> = HashMap::new();
-            // Already evicted at content date 5; the cloud now reports 7 — a
+            // Already evicted at content date 5; the cloud now reports 7: a
             // remote edit whose bytes this device lacks.
             let snapshot = state(&[("notes/a.md", evicted(Some(5)))]);
             let edited = item("notes/a.md", false, Some(7));
@@ -1166,8 +1107,7 @@ mod platform {
             );
             // The snapshot now carries the delta: the placeholder and the
             // evictee as evicted (content dates preserved for the changed-only
-            // nudge), the arrival's mtime, and no deleted row — exactly what
-            // a later round must diff against.
+            // nudge), the arrival's mtime, and no deleted row.
             assert_eq!(
                 snapshot,
                 state(&[
@@ -1189,7 +1129,7 @@ mod platform {
                 vec![("notes/a.md".to_string(), "upsert".to_string(), Some(5))]
             );
             // The same completion reported again (e.g. an attribute-only
-            // change round) is snapshot-equal — no duplicate event.
+            // change round) is snapshot-equal, so no duplicate event.
             let changes =
                 apply_update_delta(&mut snapshot, &[item("notes/a.md", true, Some(5))], &[]);
             assert!(changes.is_empty());
@@ -1234,7 +1174,7 @@ mod platform {
             );
             assert_eq!(tracked_note_relpath("/elsewhere/notes/a.md", &roots), None);
             // A sibling directory sharing the root as a string prefix is not
-            // inside the graph — the slash-terminated variant refuses it.
+            // inside the graph: the slash-terminated variant refuses it.
             assert_eq!(
                 tracked_note_relpath("/var/mobile/Containers/Notes-old/notes/a.md", &roots),
                 None
@@ -1251,8 +1191,7 @@ mod platform {
 
     use crate::Core;
 
-    /// No iCloud metadata queries off Apple platforms — honest no-ops so the
-    /// command surface never branches.
+    /// No iCloud metadata queries off Apple platforms, so these are no-ops.
     pub fn start(_core: &Arc<Core>, _root: String, _authoritative: bool) -> AppResult<()> {
         Ok(())
     }
@@ -1261,7 +1200,7 @@ mod platform {
         Ok(())
     }
 
-    /// No query, no view — "unknown", so scoped sweeps fall back to full.
+    /// No query, so "unknown": scoped sweeps fall back to full.
     pub(crate) fn conflicted_paths() -> Option<std::collections::HashSet<String>> {
         None
     }

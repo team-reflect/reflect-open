@@ -17,7 +17,6 @@ use rusqlite::Connection;
 
 use crate::error::CliError;
 
-/// One search result row.
 #[derive(Debug)]
 pub struct SearchHit {
     pub path: String,

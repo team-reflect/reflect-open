@@ -14,12 +14,12 @@ import {
 
 /**
  * Publishes this editor's formatting-toolbar surface while it holds focus
- * (Plan 19, decision 8: the toolbar is webview-drawn, and V1's item set with
+ * (the toolbar is webview-drawn, and Reflect Classic's item set with
  * selection-aware enablement is the spec). Mounted inside the editor's
  * ProseKit context; a no-op off the touch surface.
  *
- * Deliberately not `useEditor({ update: true })` — that option is
- * incompatible with the React Compiler — nor a widening of
+ * Deliberately not `useEditor({ update: true })`, that option is
+ * incompatible with the React Compiler, nor a widening of
  * `NoteEditorHandle`: commands close over the ProseKit editor instance and
  * flow out through the module store, so the toolbar never needs to know
  * which of the carousel's mounted editors is focused.
@@ -27,9 +27,6 @@ import {
  * Capabilities recompute on DOM `selectionchange` (WebKit fires it for every
  * caret move in the contenteditable) and after each toolbar command, whose
  * own document change is not guaranteed to move the DOM selection.
- *
- * The command surface also carries `scrollCaretIntoView` for the keyboard's
- * caret reveal; no toolbar button calls it.
  *
  * `saveFile` is the same handler meowdown gets for paste and drop, so the
  * toolbar's attach button persists files down the one path and inserts the
@@ -39,7 +36,9 @@ import {
 export function FormattingToolbarBridge({
   saveFile,
 }: {
-  /** Persist a file and resolve its markdown destination (undefined declines). */
+  /**
+   * Persist a file and resolve its markdown destination (undefined declines).
+   */
   saveFile?: ((file: File) => Promise<string | undefined>) | undefined
 }): null {
   const editor = useEditor<EditorExtension>()
@@ -111,7 +110,7 @@ export function FormattingToolbarBridge({
             }
           }
           // The picker outlives the keyboard, and on iOS the sheet took focus
-          // away to open — refocusing puts the caret (and the keyboard) back
+          // away to open, refocusing puts the caret (and the keyboard) back
           // where the tap left them, and the insert lands there.
           if (markdown.length === 0 || !editor.mounted) {
             return
@@ -132,7 +131,7 @@ export function FormattingToolbarBridge({
 
       // `selectionchange` (and the focus that a caret-placing tap raises)
       // fires before ProseMirror ingests the new DOM selection into its
-      // state (the ingest runs on a deferred flush, up to ~20ms later), so an
+      // state (the ingest runs on a deferred flush), so an
       // immediate `canExec` read computes capabilities for the previous caret
       // position. Coalesce each burst and publish after the ingest window.
       let publishTimer: ReturnType<typeof setTimeout> | undefined
@@ -167,7 +166,7 @@ export function FormattingToolbarBridge({
         signal: listeners.signal,
       })
       // autoFocus can land before these listeners attach (the arrival-intent
-      // focus fires on editor mount) — an already-focused editor publishes now.
+      // focus fires on editor mount), an already-focused editor publishes now.
       if (editor.focused) {
         publish()
       }

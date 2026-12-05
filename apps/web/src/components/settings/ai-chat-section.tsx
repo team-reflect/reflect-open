@@ -4,7 +4,9 @@ import { useChatSystemPrompt, useSettingsService } from '@/providers/settings-pr
 import { SettingsSection } from './section.tsx'
 import { SettingsTextareaField } from './textarea-field.tsx'
 
-/** Additional user instructions applied to every AI chat turn. */
+/**
+ * Additional user instructions applied to every AI chat turn.
+ */
 export function AiChatSection(): ReactElement {
   const chatSystemPrompt = useChatSystemPrompt()
   const settingsService = useSettingsService()

@@ -52,9 +52,6 @@ export interface BackPagerOptions {
   onSwipe?: ((phase: 'start' | 'cancel') => void) | undefined
 }
 
-/**
- * Rests the scroller on its last page, the end of its scroll range.
- */
 function pinToLastPage(scroller: HTMLElement): void {
   scroller.scrollLeft = restLeft(scroller)
 }

@@ -2,11 +2,11 @@ import type { ReactElement, ReactNode } from 'react'
 import { cn } from '@/lib/utils.ts'
 
 interface SettingsOptionCardProps {
-  /** Whether this card's radio input is the chosen value. */
   selected: boolean
-  /** Layout for the card's contents (column of icon+label, row of radio+text). */
+  /**
+   * Layout for the card's contents (column of icon+label, row of radio+text).
+   */
   className?: string
-  /** The radio input plus its visual content. */
   children: ReactNode
 }
 

@@ -20,9 +20,8 @@ export interface NoteSessionSnapshot {
    */
   loadedContent: string
   /**
-   * True when the editor cannot faithfully round-trip this note (a converter
-   * gap, e.g. task lists today) — the note opens read-only and is **never**
-   * auto-rewritten, so no content can be silently lost.
+   * True when the editor cannot round-trip this note. The note opens read-only
+   * and is never auto-rewritten, so no content is lost.
    */
   protected: boolean
   /**
@@ -74,12 +73,9 @@ export interface NoteSessionOptions {
    * reopen of that graph carries over.
    */
   path: string
-  /**
-   * {@link NoteSession.id}.
-   */
   id: number
   /**
-   * Round-trip fidelity check gating editability (meowdown's `checkRoundTrip`).
+   * Round-trip fidelity check that gates editability (meowdown's `checkRoundTrip`).
    */
   classify: (markdown: string) => RoundTripFidelity
   /**
@@ -91,23 +87,19 @@ export interface NoteSessionOptions {
    * Receives the full document (frontmatter + body) whenever it transitions
    * to a known-on-disk state: the initial load, an adopted external change
    * (including a save that merged with a newer disk text), or a landed save.
-   * `saved` is the only user-driven origin: the title-rename tracker
-   * (Plan 07b) keys off it.
+   * `saved` is the only user-driven origin.
    */
   onContent?: ((content: string, origin: NoteContentOrigin) => void) | undefined
   /**
-   * Treat a missing file as an empty note on load instead of an error; the
-   * file is then created by the first save — Plan 06's lazy daily-note
-   * contract: opening a day never litters the graph, writing does.
+   * Treat a missing file as an empty note on load instead of an error. The
+   * first save creates the file, so opening a note never writes one.
    */
   createIfMissing?: boolean | undefined
   /**
-   * Markdown to seed a **missing** note's buffer with (only meaningful with
-   * `createIfMissing`) — the new-note title template. The seed is adopted as
-   * the clean dirty-comparison baseline, so opening still writes nothing: the
-   * file is created only once the user edits, lazy contract intact. The
-   * rename tracker baselines on the real (empty) disk content, so the first
-   * authored title stays a birth, not a rename.
+   * Markdown to seed a **missing** note's buffer with (only with
+   * `createIfMissing`). The seed is the clean baseline for `dirty`, so the
+   * file is created only once the user edits. The rename tracker baselines
+   * on the real (empty) disk content, so the first title is not a rename.
    */
   missingSeed?: string | undefined
   saveDebounceMs?: number | undefined
@@ -176,24 +168,19 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    */
   attachEditor(editor: NoteSessionEditor, revision: number): Unlisten
   /**
-   * Persist pending edits now (e.g. on window blur). Resolves once the
-   * flushed write has settled — quit-time teardown awaits this so the webview
-   * can't die before the bytes land.
+   * Persist pending edits now. Resolves once the flushed write has settled.
    */
   flush(): Promise<void>
   /**
    * The live document **only when the session has loaded** (`status` is
-   * `ready`), else `null`. Distinguishes a genuinely-empty loaded note (return
-   * `''` — authoritative) from one still loading (return `null` — the buffer
-   * is `''` only because the read hasn't landed). Callers that read the live
-   * buffer for an out-of-band use (e.g. sharing) fall back to disk on `null`
-   * rather than treating the loading buffer's emptiness as the truth.
+   * `ready`), else `null`. An empty loaded note returns `''`; a note still
+   * loading returns `null`, so callers fall back to disk instead of trusting
+   * the empty loading buffer.
    */
   liveContent(): string | null
   /**
-   * Whether the buffer holds unsaved edits right now. A pull accessor for
-   * out-of-band consumers (the iCloud conflict sweep skips dirty notes,
-   * Plan 21) — everything reactive should keep using snapshots.
+   * Whether the buffer holds unsaved edits right now. Reactive code reads
+   * `dirty` from snapshots instead.
    */
   isDirty(): boolean
   /**
@@ -207,7 +194,7 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
   /** Resume normal persistence after a prepared filesystem deletion fails. */
   cancelDelete(): void
   /**
-   * Patch frontmatter keys (e.g. `aliases`, Plan 07b) without touching the
+   * Patch frontmatter keys (e.g. `aliases`) without touching the
    * editor, and land the patch on disk now through a flush. Returns false
    * (and does nothing) when the session can't take the patch: disposed,
    * protected, or not yet `ready`. The caller then writes the note file,
@@ -216,9 +203,8 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
   commitFrontmatter(patch: FrontmatterPatch): Promise<boolean>
   /**
    * Apply a synchronous full-source transform to the live buffer (so unsaved
-   * edits survive), reflect it in the open editor, and flush now. The Tasks
-   * view routes its edits here whenever the note is open: the buffer is read
-   * synchronously, so there is no read/write race with the editor. A session
+   * edits survive), reflect it in the open editor, and flush now. The buffer
+   * is read synchronously, so there is no read/write race with the editor. A session
    * still loading waits for the load, then applies the edit to the loaded
    * buffer. Returns `null` when the session can't take it (failed to load,
    * protected, or disposed) so the caller refuses rather than clobber the
@@ -234,7 +220,7 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
  */
 export interface ManagedNoteSession extends NoteSession {
   /**
-   * Rebind the session to a renamed path (Plan 17). The *file* moved; the
+   * Rebind the session to a renamed path. The *file* moved; the
    * document didn't: buffer, header, and dirtiness are all
    * untouched, and every subsequent read/write uses `to`. Call after flushing,
    * right before the file move lands, so a racing save can never resurrect
@@ -251,9 +237,6 @@ export interface ManagedNoteSession extends NoteSession {
    * {@link ManagedNoteSession.externalChanged}.
    */
   revalidate(): Promise<void>
-  /**
-   * Whether a write is queued or in flight.
-   */
   isSaving(): boolean
   /**
    * Detach **without** flushing, for a deleted note: a flush would rewrite the
@@ -294,13 +277,7 @@ export interface NoteSessionService {
    * Returns the session of `path` when one exists, after it has caught up with the note file.
    */
   currentSessionFor(path: string): Promise<NoteSession | null>
-  /**
-   * Starts the load of the session of `path` before a view needs it.
-   */
   prefetch(path: string): void
-  /**
-   * Paths of sessions that hold unsaved edits right now.
-   */
   dirtyPaths(): string[]
   /**
    * The note file of `path` may have changed with no event: as for
@@ -314,7 +291,7 @@ export interface NoteSessionService {
    */
   invalidateAll(): void
   /**
-   * Carry the session of `from` to `to` (Plan 17): its later writes go to
+   * Carry the session of `from` to `to`: its later writes go to
    * `to`, and its title rename tracks `to`. A session already at `to` is
    * disposed. Returns the moved session, or `null` when `from` has none.
    */

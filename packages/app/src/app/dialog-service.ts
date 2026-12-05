@@ -1,7 +1,4 @@
 import type { MaybePromise } from '@reflect/utils'
-/**
- * A file type filter for {@link DialogService.pickFiles}.
- */
 export interface DialogFilter {
   name: string
   extensions: readonly string[]

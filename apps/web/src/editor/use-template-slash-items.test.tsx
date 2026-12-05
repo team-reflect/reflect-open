@@ -77,7 +77,7 @@ describe('useTemplateSlashItems', () => {
         keywords: item.keywords,
       })),
     ).toEqual([
-      // The shared "template" keyword is the v1 `/template` affordance.
+      // The shared "template" keyword is the Reflect Classic `/template` affordance.
       { id: 'templates/journal.md', label: 'Journal', keywords: ['template'] },
       { id: 'templates/person.md', label: 'Person', keywords: ['template'] },
     ])
@@ -87,7 +87,7 @@ describe('useTemplateSlashItems', () => {
   })
 
   it('resolves the editor at select time, not capture time', async () => {
-    // The pane unmounted between the menu opening and the select — the shared
+    // The pane unmounted between the menu opening and the select, the shared
     // flow receives null and surfaces the failure, never a stale editor.
     const { core, operations } = setup()
     const { result } = await renderHookInApp(() => useTemplateSlashItems(returnNull), { core })

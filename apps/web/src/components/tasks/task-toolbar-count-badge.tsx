@@ -2,11 +2,12 @@ import type { ReactElement } from 'react'
 import { Badge } from '@/components/ui/badge.tsx'
 
 interface TaskToolbarCountBadgeProps {
-  /** Number of tasks affected by the adjacent toolbar action. */
+  /**
+   * Number of tasks affected by the adjacent toolbar action.
+   */
   readonly count: number
 }
 
-/** Compact neutral count badge for task toolbar actions. */
 export function TaskToolbarCountBadge({ count }: TaskToolbarCountBadgeProps): ReactElement {
   return (
     <Badge

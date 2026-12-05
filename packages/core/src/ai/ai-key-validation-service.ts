@@ -8,15 +8,13 @@ import type { HttpService } from '../ports/http-service.ts'
 
 /**
  * BYOK key validation (Plan 10): one cheap authenticated probe against the
- * provider, so a typo'd or wrong-provider key is caught at entry instead of
- * failing later inside an AI call. Only the response status is read — no body
- * parsing, no data retained.
+ * provider, so a typo'd or wrong-provider key is caught at entry. Only the
+ * response status is read; no body is parsed or retained.
  */
 
 /**
- * `'unreachable'` means the probe couldn't make an auth decision (offline,
- * provider outage, rate limit) — callers should let the user save anyway
- * rather than hard-blocking on connectivity.
+ * `'unreachable'` means the probe could not make an auth decision (offline,
+ * provider outage, rate limit), so the user may save the key anyway.
  */
 export type ApiKeyValidation = 'valid' | 'invalid' | 'unreachable'
 

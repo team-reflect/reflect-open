@@ -26,19 +26,14 @@ import { noop, returnFalse, sleep } from '@ocavue/utils'
 let haptics: TestHapticsService
 
 /**
- * The mobile Tasks tab (V1 mobile's third tab over Plan 18 data): desktop's
- * groups and guarded write-backs with a touch surface — checkbox toggles,
- * the quick-edit sheet (edit / schedule / complete / convert / open note /
- * delete), the filter sheet, and "+" add. The task service's reads and writes
- * are spied, like the desktop screen's tests; the sheet's markdown
- * editor is a textarea stand-in; grouping/merge
- * rules are unit-tested in task-visibility.test.ts.
+ * The task service's reads and writes are spied, and the sheet's markdown
+ * editor is a textarea stand-in. Grouping and merge rules are unit-tested in
+ * task-visibility.test.ts.
  */
 
 const editorProbe = vi.hoisted(() => ({ focusCalls: 0 }))
 
-// The sheet hosts the real markdown editor (desktop's inline task-editor
-// surface), which is covered separately. This stand-in is a
+// The real markdown editor is covered separately. This stand-in is a
 // textarea over the same NoteEditor contract: uncontrolled seed from
 // `initialContent`, `onDocChange` on each edit, a **silent** `setMarkdown`
 // (no `onDocChange` echo, matching meowdown), plus probes for focus and wiki-link
@@ -148,9 +143,6 @@ function RouteProbe(): ReactNode {
   return <output data-testid="route">{JSON.stringify(route)}</output>
 }
 
-/**
- * A button that navigates to the Tasks route again.
- */
 function ArriveAgain(): ReactNode {
   const { navigate } = useRouterActions()
   return (
@@ -160,9 +152,6 @@ function ArriveAgain(): ReactNode {
   )
 }
 
-/**
- * The scroll container of the task list.
- */
 function getScroller(view: { getByRole: (role: 'list') => Locator }): HTMLElement {
   return view.getByRole('list').element().parentElement!
 }
@@ -276,7 +265,6 @@ beforeEach(async () => {
   insertTask = spies.insertTask
   storage = core.storage
   haptics = core.mobile.haptics
-  // Today is 2026-06-14.
   core.clock.setNow(new Date(2026, 5, 14, 12).getTime())
   // A wiki-link tap resolves to this note.
   vi.spyOn(core.noteCreation, 'resolveOrCreateNoteWithTitle').mockResolvedValue({
@@ -378,7 +366,7 @@ describe('MobileTasks', () => {
 
     expect(haptics.impacts()).toBe(1)
     expect(writesOf('toggle')).toHaveLength(1)
-    // V1's middle state: the completed row stays visible, struck, reopenable.
+    // Reflect Classic's middle state: the completed row stays visible, struck, reopenable.
     await view.findByRole('button', { name: 'Reopen: buy milk' })
 
     // Archive hides this session's completed rows.
@@ -1047,7 +1035,6 @@ describe('MobileTasks', () => {
       const offset = Math.round(row.getBoundingClientRect().top - header.bottom)
       return `${row.getAttribute('data-task-key')} ${offset}`
     }
-    // Waits until the top row keeps its place over five reads, 50 ms apart:
     // virtua moves the list for some time after a scroll, while it measures rows.
     const waitForRest = async (): Promise<void> => {
       let last: string | undefined

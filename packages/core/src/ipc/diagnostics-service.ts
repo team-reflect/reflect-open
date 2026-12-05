@@ -8,9 +8,6 @@ import type { IpcBridgeService } from './ipc-service.ts'
  * `reveal_logs` on desktop (`apps/tauri/src/logging.rs`).
  */
 
-/**
- * The app's diagnostic data for support.
- */
 export interface DiagnosticsService {
   /**
    * Hand the log files to the user: the share sheet on iOS, the log folder in

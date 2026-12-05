@@ -2,13 +2,12 @@ import { WritableStore, type Store } from '@reflect/core'
 
 /**
  * The software keyboard's overlap height in px, as the UI last measured it:
- * `0` when the keyboard is closed. Imperative consumers read `get()` (a swipe
- * guard fires at drag start, outside any render); reactive ones subscribe.
- * Members are function properties so surfaces can pass them around unbound.
+ * `0` when the keyboard is closed. Members are function properties, so
+ * callers can pass them around unbound.
  */
 export interface KeyboardService extends Store<number> {
   /**
-   * Record the keyboard overlap height. A height equal to the current one notifies nobody.
+   * A height equal to the current one notifies nobody.
    */
   publish(height: number): void
 }

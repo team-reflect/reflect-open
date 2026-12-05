@@ -45,9 +45,6 @@ function useDrawer(): DrawerContextValue {
  * The props of {@link Drawer}. The drawer is always controlled.
  */
 export interface DrawerProps {
-  /**
-   * Whether the drawer is open.
-   */
   open: boolean
   /**
    * Called when a swipe, a tap above the sheet, or Escape asks to close, and
@@ -75,9 +72,6 @@ export function Drawer({ open, onOpenChange, children }: DrawerProps): ReactElem
   )
 }
 
-/**
- * A button that opens the drawer.
- */
 export function DrawerTrigger(props: DialogPrimitive.Trigger.Props): ReactElement {
   return <DialogPrimitive.Trigger data-slot="drawer-trigger" {...props} />
 }
@@ -108,7 +102,6 @@ export function DrawerContent({
       <DialogPrimitive.Popup
         ref={popupRef}
         data-slot="drawer-content"
-        // Focus the sheet, not its first field, so opening never raises the keyboard.
         initialFocus={initialFocus ?? popupRef}
         className="scroll-drawer-popup fixed inset-0 z-50 outline-none"
         {...props}
@@ -230,9 +223,6 @@ export function DrawerBody({ className, ...props }: ComponentProps<'div'>): Reac
   )
 }
 
-/**
- * Muted text that describes the dialog.
- */
 export function DrawerDescription({
   className,
   ...props

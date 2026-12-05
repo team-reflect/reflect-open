@@ -142,7 +142,7 @@ async function setup(options?: {
 }
 
 /**
- * One macrotask — long enough for a would-be reaction to have started.
+ * One macrotask: long enough for a would-be reaction to have started.
  */
 function flush(): Promise<void> {
   return sleep(0)
@@ -236,8 +236,7 @@ describe('start', () => {
     await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(1))
 
     settings.update({ semanticSearchEnabled: false })
-    // A batch still in flight when the teardown ran must be dropped, not
-    // embedded behind the user's back.
+    // A batch still in flight when the teardown ran is dropped, not embedded.
     indexLifecycle.emitApplied([{ kind: 'remove', path: 'notes/b.md' }], 7)
     await flush()
 

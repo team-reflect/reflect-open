@@ -74,9 +74,8 @@ function isSorted(shelf: readonly PinnedNoteRow[]): boolean {
 
 /**
  * An order strictly between two neighbours, or `null` when no whole number
- * fits. Past the last note the next order opens a fresh gap rather than
- * jumping halfway to {@link HI}, which would write a ten-digit number for
- * dragging a two-note shelf.
+ * fits. Past the last note the next order opens a fresh gap instead of
+ * jumping halfway to {@link HI}, which would write a huge number.
  */
 function getOrderBetween(before?: number | null, after?: number | null): number | null {
   if (before == null) {

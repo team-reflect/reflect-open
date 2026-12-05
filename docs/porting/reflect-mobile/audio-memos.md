@@ -1,6 +1,6 @@
 # Porting audio memos (mobile)
 
-**v2 status: all three waves implemented; physical-device pass owed.**
+**Reflect Open status: all three waves implemented; physical-device pass owed.**
 Desktop audio memos shipped first (raw-first recording into the graph +
 async BYOK transcription; see the desktop
 [audio-memos porting doc](../audio-memos.md)). The mobile waves reuse that
@@ -30,14 +30,14 @@ Absent vs. this doc's original sketch: an App Group **audio** inbox.
 Recording always happens in the main app process (widgets can't record),
 so the plugin's sandbox staging directory is the can't-lose buffer and no
 extension writes audio. Still owed: the physical-device pass (entry points,
-interruptions, lock-screen continuation). V1's server upload is forbidden
-in v2, but V1's *reliability engineering* is the bar.
+interruptions, lock-screen continuation). Reflect Classic's server upload is forbidden
+in Reflect Open, but Reflect Classic's *reliability engineering* is the bar.
 
-This is V1 mobile's most engineered feature and the clearest statement of
+This is Reflect Classic mobile's most engineered feature and the clearest statement of
 its philosophy: **critical capture must not depend on the webview being
 alive.**
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### Entry points
 
@@ -75,9 +75,9 @@ Transcription preferences are pushed reactively from the webview into the
 plugin. Push permission is requested at record time (processing
 notifications).
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
-V1's reliability came from a server that received the payload. v2 inverts
+Reflect Classic's reliability came from a server that received the payload. Reflect Open inverts
 to local-first:
 
 - **Raw-first is the durable artifact.** Recordings land in the graph
@@ -101,9 +101,9 @@ to local-first:
 - Waveform metering ports naturally as plugin events, like the keyboard
   plugin.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                              | v2                                                            |
+| Reflect Classic                                              | Reflect Open                                                            |
 | ----------------------------------------------- | -------------------------------------------------------------- |
 | Swift upload → Firebase Storage → server        | Raw `.m4a` into the graph (App Group inbox if app is dead)     |
 | Server transcription → synced into daily note   | Async BYOK transcription reconciler → daily note               |

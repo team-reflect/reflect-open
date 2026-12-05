@@ -5,7 +5,6 @@ import { InlineAlert } from '@/components/inline-alert.tsx'
 import { Input } from '@/components/ui/input.tsx'
 
 interface ConnectGitHostFieldsProps {
-  /** The form's submit handler ({@link useConnectGitHostForm}). */
   onSubmit: (event?: React.BaseSyntheticEvent) => Promise<void>
   /**
    * True when the form updates the sign-in of the remote already set: the
@@ -48,11 +47,10 @@ function checkAddress(value: string): true | string {
 }
 
 /**
- * The "Other host" fields, shared by desktop's dialog and mobile's drawer,
- * inside the `FormProvider` of {@link useConnectGitHostForm}: the
- * repository's https address, the username, and the access token or
- * password the host takes. No help text: each mistake gets its own message
- * when it happens.
+ * The "Other host" fields, inside the `FormProvider` of
+ * {@link useConnectGitHostForm}: the repository's https address, the username,
+ * and the access token or password the host takes. No help text: each mistake
+ * gets its own message when it happens.
  */
 export function ConnectGitHostFields({
   onSubmit,

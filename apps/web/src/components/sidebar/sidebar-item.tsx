@@ -3,20 +3,24 @@ import { ShortcutKeys } from '@/components/shortcut-keys.tsx'
 import { cn } from '@/lib/utils.ts'
 
 interface SidebarItemProps {
-  /** A 24px icon node — the V1 custom glyphs, or a Lucide icon in a 24px box. */
+  /**
+   * An icon node: a Reflect Classic custom glyph, or a Lucide icon in a box of the same size.
+   */
   icon: ReactNode
   label: string
-  /** Keymap binding hinted on hover/focus (e.g. `Mod-d`). */
+  /**
+   * Keymap binding hinted on hover/focus (e.g. `Mod-d`).
+   */
   binding?: string | undefined
   active?: boolean
   onClick: () => void
 }
 
 /**
- * One primary-navigation row, in the original sidebar's idiom: 24px icon +
+ * One primary-navigation row, in the original sidebar's idiom: icon +
  * medium label on a translucent hover wash; selected rows keep the wash in
  * light mode and tint the text brand-indigo in dark, with the keyboard
- * shortcut revealed on hover — chrome that teaches the fast path.
+ * shortcut revealed on hover, chrome that teaches the fast path.
  */
 export function SidebarItem({
   icon,

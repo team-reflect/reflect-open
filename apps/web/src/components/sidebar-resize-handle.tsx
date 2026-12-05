@@ -16,15 +16,14 @@ interface SidebarResizeHandleProps {
 }
 
 /**
- * The draggable divider on a sidebar's inner edge: an 8px invisible hit strip
- * whose 2px edge line fades in on a lingered hover, while dragging, and on
- * keyboard focus — at rest the aside's hairline border stays the only chrome.
+ * The draggable divider on a sidebar's inner edge: an invisible hit strip
+ * whose edge line fades in on a lingered hover, while dragging, and on
+ * keyboard focus, at rest the aside's hairline border stays the only chrome.
  * The states follow the design system's restraint rules: hover is a quiet
- * grey wash (border-strong at 60% — dark mode lands on V1's exact .03 hover
- * opacity) revealed only after the slow-motion delay, so mouse traffic past
+ * grey wash revealed only after the slow-motion delay, so mouse traffic past
  * the edge never flickers; the cursor alone signals the affordance
- * immediately. Indigo is reserved for the active states — dragging and
- * keyboard focus — which appear without delay. A focusable `separator`
+ * immediately. Indigo is reserved for the active states, dragging and
+ * keyboard focus, which appear without delay. A focusable `separator`
  * controlling its aside: arrow keys nudge the divider, Home/End jump the rail
  * to its minimum/maximum width, and double-click resets to the default.
  */

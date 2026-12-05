@@ -21,7 +21,6 @@ use reflect_index_schema::{
 use crate::error::CliError;
 use crate::note_file::{read_note_text, walk_notes};
 
-/// A successfully-opened read-only index.
 pub struct OpenIndex {
     pub conn: Connection,
     /// The index schema is too new for this CLI; callers should warn.
@@ -39,7 +38,6 @@ pub enum IndexOpen {
     Unusable(String),
 }
 
-/// Open the graph's index strictly read-only.
 pub fn open_read_only(root: &Path) -> IndexOpen {
     let file = root.join(REFLECT_DIR).join(INDEX_FILE);
     if !file.is_file() {

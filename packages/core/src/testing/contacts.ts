@@ -37,9 +37,6 @@ export interface TestContactsService extends ContactsService {
    */
   setStatus(status: ContactsAuthorization): Promise<void>
   setContacts(contacts: readonly ContactMatch[]): void
-  /**
-   * How many times `requestAccess` ran.
-   */
   accessRequests(): number
   lookups(): readonly ContactsLookup[]
 }

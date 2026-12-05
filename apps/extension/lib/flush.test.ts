@@ -84,10 +84,9 @@ describe('flushQueue', () => {
   })
 
   it('a flush requested mid-pass starts a fresh pass that sees later enqueues', async () => {
-    // The first pass blocks inside sendToHost; a capture enqueued (and
-    // flushed) during that window must NOT be handed the stale pass — its
-    // own flush promise must cover it, and the stale pass's per-key removals
-    // must not clobber it out of storage.
+    // The first pass blocks inside sendToHost. A capture enqueued and flushed
+    // in that window gets its own pass, and the stale pass's per-key removals
+    // leave it in storage.
     const pendingFirst = Promise.withResolvers<SendOutcome>()
     sendMock.mockImplementationOnce(() => pendingFirst.promise)
     await enqueueCapture(wire(FIRST))
@@ -142,7 +141,7 @@ describe('flushQueue', () => {
     const result = await flushQueue()
 
     expect(result).toEqual({ sent: 0, failed: 0, rejectedIds: [], held: 2, holdReason: 'no-host' })
-    expect(sendMock).toHaveBeenCalledTimes(1) // the condition affects all — stop
+    expect(sendMock).toHaveBeenCalledTimes(1) // a hold affects every entry, so the pass stops
     const queue = await readQueue()
     expect(queue.map((entry) => entry.attempts)).toEqual([1, 0])
     expect(warn).toHaveBeenCalledExactlyOnceWith('captures held (no-host): host not found')

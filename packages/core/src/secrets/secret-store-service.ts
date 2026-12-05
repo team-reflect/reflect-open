@@ -10,9 +10,6 @@ export interface SecretStoreServiceDeps {
  * or the settings document. Which names exist is each domain's policy.
  */
 export interface SecretStoreService {
-  /**
-   * The secret stored under `name`, or `null` when none exists.
-   */
   get(name: string): Promise<string | null>
   /**
    * Stores `value` under `name`, replacing any prior value.
@@ -24,9 +21,6 @@ export interface SecretStoreService {
   delete(name: string): Promise<void>
 }
 
-/**
- * A keychain over the `secret_get`, `secret_set` and `secret_delete` commands.
- */
 class SecretStoreServiceImpl implements SecretStoreService {
   readonly #deps: SecretStoreServiceDeps
 

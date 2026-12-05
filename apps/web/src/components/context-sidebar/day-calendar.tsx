@@ -18,9 +18,13 @@ import { useRouterActions } from '@/routing/router.tsx'
 import { isModEvent } from '@meowdown/core'
 
 interface DayCalendarProps {
-  /** The day the sidebar describes (highlighted as selected). */
+  /**
+   * The day the sidebar describes (highlighted as selected).
+   */
   selectedDate: string
-  /** Today's live ISO date. */
+  /**
+   * Today's live ISO date.
+   */
   today: string
 }
 
@@ -31,10 +35,10 @@ const HEADER_BUTTON_CLASS =
 
 /**
  * Compact month calendar in the old app's visual idiom: weeks start per the
- * week-start setting, the selected day sits on a 32px inverse square (today
+ * week-start setting, the selected day sits on an inverse square (today
  * on a grey one), and days that already have a daily note carry a dot marker
  * revealed while the pointer is over the calendar (an indexed `dailyDate`
- * row — daily files exist only once written, so a row means real content).
+ * row, daily files exist only once written, so a row means real content).
  * Clicking a day navigates to it; modifier-clicking opens that daily note in
  * a secondary window. The month view follows the selected day, and the
  * calendar glyph between the month arrows jumps back to today.
@@ -142,12 +146,12 @@ export function DayCalendar({ selectedDate, today }: DayCalendarProps): ReactEle
                     className={cn(
                       'relative cursor-default py-1.5 text-xs',
                       // Today stays fully visible even as an adjacent-month
-                      // padding cell (a fix over V1, which dims it there too).
+                      // padding cell (a fix over Reflect Classic, which dims it there too).
                       !cell.inMonth && !isSelected && !isToday && 'opacity-20',
                     )}
                   >
                     {isSelected || isToday ? (
-                      // The 32px rounded square behind the day number.
+                      // The rounded square behind the day number.
                       <span
                         aria-hidden
                         className={cn(

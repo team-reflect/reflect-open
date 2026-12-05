@@ -32,7 +32,9 @@ interface SimulatorDevice {
   name: string
 }
 
-/** Returns the udid of the only booted simulator. */
+/**
+ * Returns the udid of the only booted simulator.
+ */
 async function findBootedSimulator(): Promise<string> {
   const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], {
     throwOnError: true,
@@ -50,7 +52,9 @@ async function findBootedSimulator(): Promise<string> {
   return device.udid
 }
 
-/** Returns the Web Inspector socket of a booted simulator. */
+/**
+ * Returns the Web Inspector socket of a booted simulator.
+ */
 async function findSocketPath(udid: string): Promise<string> {
   const { stdout } = await exec('xcrun', ['simctl', 'getenv', udid, 'RWI_LISTEN_SOCKET'], {
     throwOnError: true,
@@ -65,7 +69,9 @@ interface Target {
   url: string
 }
 
-/** Connects to the Web Inspector and selects the first page that is not blank. */
+/**
+ * Connects to the Web Inspector and selects the first page that is not blank.
+ */
 async function connect(socketPath: string): Promise<Target> {
   const remoteDebugger = createRemoteDebugger(
     {
@@ -92,7 +98,6 @@ async function connect(socketPath: string): Promise<Target> {
   return { debugger: remoteDebugger, appIdKey, pageIdKey, url: page.url }
 }
 
-/** Rejects when a promise takes longer than the given time. */
 async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -105,7 +110,9 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, message: string):
   }
 }
 
-/** Evaluates source text in the page and returns the string it produces. */
+/**
+ * Evaluates source text in the page and returns the string it produces.
+ */
 async function evaluateString(target: Target, source: string): Promise<string> {
   const send = target.debugger.requireRpcClient(true).send('Runtime.evaluate', {
     expression: source,
@@ -170,7 +177,9 @@ const socketPath = await findSocketPath(udid)
 const timeoutMs = Number(values.timeout)
 let target: Target | undefined
 
-/** Closes a connection and ignores a failure to close it. */
+/**
+ * Closes a connection and ignores a failure to close it.
+ */
 async function disconnect(remoteDebugger: RemoteDebugger): Promise<void> {
   try {
     await withTimeout(remoteDebugger.disconnect(), 2000, 'The connection did not close')
@@ -179,7 +188,9 @@ async function disconnect(remoteDebugger: RemoteDebugger): Promise<void> {
   }
 }
 
-/** Evaluates on the open connection, and opens a new one when it is dead. */
+/**
+ * Evaluates on the open connection, and opens a new one when it is dead.
+ */
 async function evaluateWithReconnect(expression: string): Promise<unknown> {
   if (target) {
     try {

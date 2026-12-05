@@ -3,7 +3,9 @@ import { LicenseList } from '@/components/licenses/license-list.tsx'
 import { ChromeTopBar } from '@/mobile/chrome/chrome-top-bar.tsx'
 import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
-/** The Open Source Licenses screen (route kind `licenses`), pushed from Settings. */
+/**
+ * The Open Source Licenses screen (route kind `licenses`).
+ */
 export function MobileLicenses(): ReactElement {
   const { canBack } = useScreenEntry()
   const { back, navigate } = useRouterActions()

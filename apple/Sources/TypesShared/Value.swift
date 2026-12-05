@@ -1,9 +1,8 @@
 /// Any JSON value: the Swift side of Rust's `serde_json::Value`.
 ///
-/// TODO: specta-swift renders `serde_json::Value` as an enum that does not
-/// compile (`case null(Void)`, an undefined `Number`), so `pnpm gen:types`
-/// drops it and this file defines it. Remove this file once specta-swift
-/// renders it correctly; this needs an upstream pull request.
+/// specta-swift renders `serde_json::Value` as an enum that does not compile
+/// (`case null(Void)`, an undefined `Number`), so `pnpm gen:types` drops it
+/// and this file defines it by hand.
 public enum Value: Codable, Sendable, Equatable {
   case null
   case bool(Bool)

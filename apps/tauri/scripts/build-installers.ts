@@ -23,7 +23,6 @@ interface BundleKind {
   readonly suffix: string
 }
 
-/** The Tauri bundles of a target triple. */
 function resolveBundleKinds(target: string): BundleKind[] {
   if (target.includes('-windows-')) {
     // NSIS only: WiX rejects prerelease versions such as 0.11.0-beta.
@@ -38,7 +37,6 @@ function resolveBundleKinds(target: string): BundleKind[] {
   throw new Error(`unsupported target "${target}"`)
 }
 
-/** Builds the installers and returns their paths. */
 async function buildInstallers(target: string, tempDir: string): Promise<string[]> {
   const kinds = resolveBundleKinds(target)
   const bundleNames = kinds.map((kind) => kind.name).join(',')

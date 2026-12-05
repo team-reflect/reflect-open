@@ -6,9 +6,13 @@ import { CustomFilterMenu } from './custom-filter-menu.tsx'
 import { FilterTab } from './filter-tab.tsx'
 
 interface AllNotesFiltersProps {
-  /** The active tag filter (`null` = the All tab). */
+  /**
+   * The active tag filter (`null` = the All tab).
+   */
   tag: string | null
-  /** Every tag carried by a non-daily note, for the Custom menu. */
+  /**
+   * Every tag carried by a non-daily note, for the Custom menu.
+   */
   facets: TagFacet[]
   onSelect: (tag: string | null) => void
 }
@@ -22,7 +26,7 @@ interface AllNotesFiltersProps {
 export function AllNotesFilters({ tag, facets, onSelect }: AllNotesFiltersProps): ReactElement {
   const allNotesFilterTags = useAllNotesFilterTags()
 
-  // The setting is user-edited JSON — dedupe case-insensitively and drop
+  // The setting is user-edited JSON, dedupe case-insensitively and drop
   // blanks so a hand-edited document can't render twin or empty tabs.
   const pinned: string[] = []
   const pinnedKeys = new Set<string>()

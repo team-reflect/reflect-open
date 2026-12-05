@@ -8,7 +8,9 @@ import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 interface BacklinkSourceGroupProps {
   source: BacklinkSource
-  /** The first group renders without the leading hairline divider. */
+  /**
+   * The first group renders without the leading hairline divider.
+   */
   first: boolean
   /**
    * Panel-level toggle. Each change resets the group's own state, which the
@@ -20,7 +22,6 @@ interface BacklinkSourceGroupProps {
    * event rides along so ⌘-click can open a new window.
    */
   onOpen: (path: string, event?: ModClickEvent) => void
-  /** Navigate a clicked `[[wiki link]]` inside a snippet to its target. */
   onWikilinkClick: WikilinkClickHandler
 }
 
@@ -28,7 +29,7 @@ interface BacklinkSourceGroupProps {
  * One referencing note in the incoming-backlinks section, in old Reflect's
  * presentation: an accent-colored title that opens the note, the linking
  * lines beneath as selectable text, and a chevron in the indent to its
- * left — revealed on hover — that toggles just this group. The group chevron
+ * left, revealed on hover, that toggles just this group. The group chevron
  * deliberately overrides the panel-level toggle (old Reflect's behavior):
  * collapsing the panel collapses every group, after which one source can be
  * peeked at without re-expanding the rest. Groups are separated by hairline

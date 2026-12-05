@@ -15,9 +15,6 @@ export function AllSearchProvider({ children }: { children: ReactNode }): ReactE
   return <AllSearchContext value={search}>{children}</AllSearchContext>
 }
 
-/**
- * The All tab's search text and its setter.
- */
 export function useAllSearch(): AllSearch {
   const search = use(AllSearchContext)
   if (search === null) {

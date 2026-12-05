@@ -1,12 +1,8 @@
 //! The native half of the open-path reconcile (`index_reconcile_scan`).
 //!
-//! Comparing the file listing against the stored index rows used to happen in
-//! the webview: `list_files` serialized every entry over IPC, TS loaded every
-//! stored row through the query bridge, and a JS loop with event-loop yields
-//! crawled the listing — seconds of overhead on a large graph to conclude,
-//! almost always, "nothing changed". This module does the same comparison in
-//! native code and returns only the **delta**, so the TS reconcile touches
-//! exactly the files that need work (typically none).
+//! Compares the file listing against the stored index rows in native code and
+//! returns only the **delta**, so the TS reconcile reads only the files that
+//! need work and no listing crosses IPC.
 
 use std::collections::HashSet;
 
@@ -17,20 +13,19 @@ use reflect_types::{AppResult, FileMeta, ReconcileScan, ScanCandidate, ScanOrpha
 use crate::read::notes::stored_file_facts;
 
 /// Mirrors `MTIME_TRUST_AGE_MS` in `packages/core/src/indexing/hash.ts`: an
-/// mtime match may only skip the read once the file has settled — local write
+/// mtime match skips the read only once the file has settled. Local write
 /// echoes stamp rows at write time, so two same-millisecond saves could
 /// otherwise read as "unchanged".
 const MTIME_TRUST_AGE_MS: u64 = 5_000;
 
 /// Compare `files` (the note listing) against the stored `notes` rows.
 ///
-/// Classification mirrors the TS reconcile it replaces: an eviction
-/// placeholder is present-but-unreadable (never a candidate, never orphaned);
-/// a row whose mtime equals the listing and has settled past
-/// [`MTIME_TRUST_AGE_MS`] is skipped without a read; everything else — moved
-/// mtimes, too-fresh mtimes, and rowless arrivals — is a candidate the TS
-/// side reads and hashes (hashes stay the authority for "did content
-/// change"). Rows with no listed file are orphans.
+/// An eviction placeholder is present-but-unreadable (never a candidate, never
+/// orphaned). A row whose mtime equals the listing and has settled past
+/// [`MTIME_TRUST_AGE_MS`] is skipped without a read. Everything else (moved
+/// mtimes, too-fresh mtimes, rowless arrivals) is a candidate that the TS side
+/// reads and hashes: hashes stay the authority for "did content change". Rows
+/// with no listed file are orphans.
 pub(super) fn scan_reconcile(
     conn: &Connection,
     files: &[FileMeta],
@@ -44,7 +39,7 @@ pub(super) fn scan_reconcile(
     for file in files {
         on_disk.insert(file.path.as_str());
         if file.placeholder {
-            // Evicted to iCloud — unreadable until re-download, so never a
+            // Evicted to iCloud: unreadable until re-download, so never a
             // candidate. But when the index has no current row for it, the
             // content is *missing*, not merely offloaded: report it so the
             // caller can request exactly that download.

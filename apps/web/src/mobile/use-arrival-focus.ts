@@ -3,7 +3,9 @@ import type { Focusable } from '@/mobile/chrome/screen-chrome.ts'
 import { useArrival } from '@/routing/router.tsx'
 
 export interface ArrivalFocusOptions {
-  /** Select existing text after focusing text controls. */
+  /**
+   * Select existing text after focusing text controls.
+   */
   selectText?: boolean
 }
 

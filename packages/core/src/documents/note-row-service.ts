@@ -6,13 +6,9 @@ import type { Unlisten } from '../unlisten.ts'
 import { isValidPinOrder } from './pin-order.ts'
 
 /**
- * Index-row fields an action may assert ahead of the re-index: a pin
- * (`isPinned`, `pinnedOrder`), a private toggle (`isPrivate`), a publish
- * (`gistUrl`, `gistStale`), and a trash (`trashed`: the note is gone from
- * lists until the index drops its row). These overlays are short-lived
- * read-model facts that retire as soon as the index catches up. As a *stored*
- * value every field is concrete: an `undefined` field is stripped before it
- * lands.
+ * Index-row fields an action may assert ahead of the re-index. Each field
+ * retires once the index catches up. `trashed` hides the note from lists until
+ * the index drops its row. A stored overlay never holds an `undefined` field.
  */
 export interface NoteRowOverlay {
   readonly isPinned?: boolean
@@ -45,9 +41,7 @@ export type NoteRowFacts = {
 }
 
 /**
-
  * A listed note's {@link NoteRowFacts}, keyed by its path.
-
  */
 export type NoteListRowFacts = NoteRowFacts & { readonly path: string }
 
@@ -93,22 +87,14 @@ const EMPTY_OVERLAYS: ReadonlyMap<string, NoteRowOverlay> = new Map()
 /**
  * The optimistic read overlay for note index rows (Plan 12 follow-up).
  *
- * The index lags an in-app frontmatter write by one watcher round-trip, so a
- * just-published, just-pinned, or just-trashed note would briefly read as it
- * was. Rather than each surface carrying its own pending-state "bridge", the
- * optimism lives **once, in the read model**: an action records what it just
- * wrote, the reader merges it over the index row, and it retires the moment
- * the index agrees. Every reader sees a single consistent value, so there is
- * no second value to disagree.
+ * The index lags an in-app frontmatter write by one watcher round-trip. An
+ * action records what it wrote, readers merge it over the index row, and it
+ * retires once the index agrees, so every reader sees one value.
  *
- * Each entry is keyed by graph-relative path and stamped with the **graph
- * generation** it was written under. A reader only sees overlays matching its
- * current generation, so an action that resolves *after* a graph switch can't
- * surface on the new graph (its generation no longer matches): a path shared
- * across graphs never shows the wrong note's state. {@link NoteRowService.reset}
- * on graph teardown is then just memory hygiene, not load-bearing for
- * correctness. Readers and reconciles act on the open graph's generation;
- * writers pass the generation their action captured.
+ * Each entry is keyed by graph-relative path and stamped with the graph
+ * generation it was written under. Readers and reconciles see only the open
+ * graph's generation, so an action that resolves after a graph switch stays
+ * hidden. Writers pass the generation their action captured.
  *
  * Its value is every overlay on the open graph, by path. The same map is
  * returned until an overlay on the open graph changes, or the open graph does.
@@ -121,8 +107,7 @@ export interface NoteRowService extends Store<ReadonlyMap<string, NoteRowOverlay
    * patch from a newer generation replaces a stale one. An unpin
    * (`isPinned: false`) drops a recorded `pinnedOrder`, and any patch without
    * `trashed` drops a recorded `trashed` (the note is acted on, so it exists).
-   * An empty patch (or one that is all `undefined`) is ignored: it would only
-   * leave a non-reconcilable entry and leak `undefined` into merged rows.
+   * An empty or all-`undefined` patch is ignored.
    */
   setOverlay(path: string, generation: number, patch: NoteRowOverlayPatch): void
   /**
@@ -153,9 +138,7 @@ export interface NoteRowService extends Store<ReadonlyMap<string, NoteRowOverlay
 }
 
 /**
-
  * Strip `undefined` fields: an all-`undefined` patch must never be stored.
-
  */
 function definedFields(patch: NoteRowOverlayPatch): MutableNoteRowOverlay {
   const result: Record<string, unknown> = {}
@@ -168,9 +151,7 @@ function definedFields(patch: NoteRowOverlayPatch): MutableNoteRowOverlay {
 }
 
 /**
-
  * Copy the `overlay` fields that `row` carries onto it; `null` when none changes a value.
-
  */
 function mergeOverlay<Row extends object>(row: Row, overlay: NoteRowOverlay): Row | null {
   let merged: Row | null = null
@@ -287,9 +268,7 @@ export function applyPinnedNoteOverlays(
 }
 
 /**
-
  * The overlay with the fields `row` agrees with removed; `null` when none agrees.
-
  */
 function retireAgreeing(overlay: NoteRowOverlay, row: NoteRowFacts): MutableNoteRowOverlay | null {
   const remaining: MutableNoteRowOverlay = { ...overlay }
@@ -333,10 +312,8 @@ class NoteRowServiceImpl implements NoteRowService {
       return
     }
     const existing = this.#entries.get().get(path)
-    // Never let an older generation's late write clobber a newer graph's overlay.
-    // Rust already rejects stale-generation file writes before an action reaches
-    // here, so this is defence in depth: the store owns the invariant rather
-    // than trusting the caller.
+    // An older generation's late write never replaces a newer overlay. Rust
+    // also rejects stale-generation writes; the store owns the invariant too.
     if (existing !== undefined && existing.generation > generation) {
       return
     }

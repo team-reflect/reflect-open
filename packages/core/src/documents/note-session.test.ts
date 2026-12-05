@@ -47,9 +47,7 @@ function toggleTransform(task: TaskLocator): NoteSourceTransform {
 }
 
 /**
- * Direct tests of the document state machine, no React. The desktop hook test
- * in `use-note-session.test.tsx` covers only how the hook binds a session to
- * the editor.
+ * Direct tests of the document state machine, no React.
  */
 
 const PATH = 'notes/a.md'

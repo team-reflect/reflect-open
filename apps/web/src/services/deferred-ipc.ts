@@ -62,10 +62,6 @@ class DeferredIpcTransportImpl implements DeferredIpcTransport {
   }
 }
 
-/**
- * A transport for a host whose real transport is created asynchronously
- * after the services are composed.
- */
 export function createDeferredIpcTransport(): DeferredIpcTransport {
   return new DeferredIpcTransportImpl()
 }

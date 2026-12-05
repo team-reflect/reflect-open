@@ -13,7 +13,9 @@ afterEach(async () => {
   await cleanup()
 })
 
-/** Pin Date.now so tap spacing is exact (the gesture-test convention). */
+/**
+ * Pin Date.now so tap spacing is exact (the gesture-test convention).
+ */
 function atTimes(...times: number[]): void {
   const clock = vi.spyOn(Date, 'now')
   for (const time of times) {
@@ -60,7 +62,7 @@ describe('useDoubleTap', () => {
 
   it('survives the active-key change the first tap itself causes', async () => {
     // The mobile tab bar's case: tapping All from Daily moves the route onto
-    // the All root before the second tap — the pending tap must still pair.
+    // the All root before the second tap, and the pending tap still pairs.
     const hook = await mountTaps('a')
     atTimes(1000, 1100)
     await act(() => {

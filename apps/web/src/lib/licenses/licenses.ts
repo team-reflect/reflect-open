@@ -6,20 +6,23 @@ const LicenseEntrySchema = z.object({
   ecosystem: z.enum(['npm', 'cargo', 'other']),
   license: z.string(),
   url: z.string().optional(),
-  /** Keys into {@link Licenses.texts}; empty when the package ships no license file. */
+  /**
+   * Keys into {@link Licenses.texts}; empty when the package ships no license file.
+   */
   texts: z.array(z.string()),
 })
 
 const LicensesSchema = z.object({
   entries: z.array(LicenseEntrySchema),
-  /** License texts keyed by a unique prefix of their content hash. */
+  /**
+   * License texts keyed by a unique prefix of their content hash.
+   */
   texts: z.record(z.string(), z.string()),
 })
 
 export type LicenseEntry = z.infer<typeof LicenseEntrySchema>
 export type Licenses = z.infer<typeof LicensesSchema>
 
-/** Loads the generated notices, which Vite splits into their own lazy chunk. */
 async function loadLicenses(): Promise<Licenses> {
   const { default: data } = await import('./licenses.gen.json')
   return LicensesSchema.parse(data)

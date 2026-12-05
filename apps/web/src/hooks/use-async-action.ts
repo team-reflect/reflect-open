@@ -4,25 +4,26 @@ import { errorMessage } from '@reflect/core'
 
 export interface AsyncAction {
   /**
-   * Run one async action: clears the previous error, flips `pending` for the
-   * duration, and captures a failure as a display message instead of letting
-   * it escape the event handler. A call made while another is still running
-   * is ignored. Never rejects; resolves `true` when the action ran (whether
-   * it succeeded or failed) and `false` when it was skipped.
+   * Run one async action: clears the previous error, sets `pending` for the
+   * duration, and turns a failure into a display message. A call while
+   * another runs is skipped. Never rejects; resolves `true` when the action
+   * ran (success or failure) and `false` when it was skipped.
    */
   run: (action: () => MaybePromise<void>) => Promise<boolean>
   pending: boolean
-  /** The last failure; null when clean. Throw from the action to show a validation message. */
+  /**
+   * The last failure. Throw from the action to show a validation message.
+   */
   error: string | null
-  /** Clear the error without running anything, e.g. when a reused dialog closes. */
+  /**
+   * Clear the error without running anything, e.g. when a reused dialog closes.
+   */
   reset: () => void
 }
 
 /**
- * The shared busy/error envelope for button-triggered async work (connect,
- * restore, back-up-now…): every action renders the same way, a disabled
- * button while pending and an inline message on failure, so the state machine
- * lives once, here, instead of per component.
+ * The busy/error state for button-triggered async work: a disabled button
+ * while pending and an inline message on failure.
  */
 export function useAsyncAction(): AsyncAction {
   const [pending, setPending] = useState(false)

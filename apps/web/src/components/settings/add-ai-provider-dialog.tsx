@@ -9,7 +9,9 @@ import {
 import type { NewAiProvider } from '@reflect/core'
 
 interface AddAiProviderDialogProps {
-  /** Persists the new provider (keychain + settings); rejects on failure. */
+  /**
+   * Persists the new provider (keychain and settings); rejects on failure.
+   */
   onAdd: (draft: NewAiProvider) => Promise<void>
   onClose: () => void
 }

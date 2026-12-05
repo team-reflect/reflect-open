@@ -10,9 +10,6 @@ import type {
   StartRecordingOptions,
 } from '../ipc/recording-plugin.ts'
 
-/**
- * The local recorder state.
- */
 export type AudioRecorderState = 'idle' | 'requesting' | 'recording'
 
 /**
@@ -28,9 +25,6 @@ export type RecordedAudio =
    */
   | { kind: 'blob'; blob: Blob }
 
-/**
- * One finished segment of a recording session.
- */
 export interface AudioRecorderSegment {
   audio: RecordedAudio
   /**
@@ -51,14 +45,8 @@ export interface AudioRecorderSegment {
   end: boolean
 }
 
-/**
- * A session's final segment.
- */
 export interface AudioRecorderFinalSegment extends AudioRecorderSegment {
   end: true
-  /**
-   * The whole session's length.
-   */
   durationMs: number
 }
 

@@ -5,17 +5,20 @@ import { cn } from '@/lib/utils.ts'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 interface ShortcutListProps {
-  /** Group heading (a keymap scope: "App", "Editor"). */
   heading: string
   shortcuts: Shortcut[]
-  /** Wrapper spacing — the settings card and the ⌘/ dialog pad differently. */
+  /**
+   * Wrapper spacing, the settings card and the ⌘/ dialog pad differently.
+   */
   className?: string
-  /** Responsive column utilities for dense surfaces such as the ⌘/ dialog. */
+  /**
+   * Responsive column utilities for dense surfaces such as the ⌘/ dialog.
+   */
   listClassName?: string
 }
 
 /**
- * One headed group of shortcut rows — description left, keycaps right — shared
+ * One headed group of shortcut rows, description left, keycaps right, shared
  * by the Keyboard settings section and the ⌘/ cheat-sheet so the two surfaces
  * can't drift in either content or idiom.
  */

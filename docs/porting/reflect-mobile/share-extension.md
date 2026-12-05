@@ -1,6 +1,6 @@
 # Porting the share extension
 
-**v2 status: implemented.** The `ShareExtension` target
+**Reflect Open status: implemented.** The `ShareExtension` target
 (`gen/apple/ShareExtension/`, declared in `gen/apple/project.yml`) accepts URLs,
 web pages, and text from the share sheet and spools Plan 11 capture
 envelopes into the App Group inbox (`group.app.reflect/inbox/`), offline,
@@ -17,7 +17,7 @@ TestFlight build (earlier TestFlight builds failed every share because CI
 export dropped the appex App Group entitlement; see the CI-signing note
 below).
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 A SwiftUI extension target, `ios/App/ShareExtension/`:
 
@@ -31,7 +31,7 @@ A SwiftUI extension target, `ios/App/ShareExtension/`:
   `ios/App/Shared/ReflectDefaults.swift`), written by the auth-sync bridge
   at sign-in.
 - **POSTs to the API**: `POST /api/graphs/{graphId}/links/async` with url,
-  title, description, and highlights. Enrichment runs in V1's server
+  title, description, and highlights. Enrichment runs in Reflect Classic's server
   pipeline; the client later applies the link note, and the daily note
   gets its `[[Links]]` entry.
 - **UI states**: loading → "Saved to Reflect!"; "Please sign in using
@@ -41,7 +41,7 @@ A SwiftUI extension target, `ios/App/ShareExtension/`:
   `ReflectDefaults.extensionErrors` and go to Sentry the next time the app
   foregrounds.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 No API to POST to, so the design inverts to *write locally, ingest on
 launch*:
@@ -62,9 +62,9 @@ launch*:
 - The two-tap UX, in-page metadata extraction, and
   queued-errors-surface-later port as requirements.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                            | v2                                                            |
+| Reflect Classic                                            | Reflect Open                                                            |
 | --------------------------------------------- | -------------------------------------------------------------- |
 | POST `/links/async` with App Group tokens     | Capture envelope into the App Group inbox                      |
 | Server-side enrichment via operations         | BYOK enrichment at ingest, in-app, privacy-checked              |

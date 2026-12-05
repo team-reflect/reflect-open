@@ -15,7 +15,6 @@ final class FormattingAccessory: NSObject, PHPickerViewControllerDelegate {
   private static let logger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "app.reflect.ios", category: "chrome")
 
-  /// Sends an intent to the page.
   var send: (ChromeIntent) -> Void = { _ in }
   /// The controller that presents the photo picker.
   var presenter: () -> UIViewController? = { nil }

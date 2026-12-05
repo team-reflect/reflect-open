@@ -1,10 +1,10 @@
-# Reflect V1 Mobile: Audio Memos Grounding Brief
+# Reflect Classic Mobile: Audio Memos Grounding Brief
 
-How audio memos work in the Reflect V1 mobile app, as a reference for the V2 rewrite. All file
-paths refer to the V1 mobile codebase (`~/repos/reflect-mobile`), not this repository.
+How audio memos work in the Reflect Classic mobile app, as a reference for the Reflect Open rewrite. All file
+paths refer to the Reflect Classic mobile codebase (`~/repos/reflect-mobile`), not this repository.
 
-For broader context, see [Reflect V1 Overview](./reflect-v1-overview.md) and
-[Reflect V1 Mobile Overview](./reflect-v1-mobile-overview.md).
+For broader context, see [Reflect Classic Overview](./reflect-classic-overview.md) and
+[Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md).
 
 ## What It Is
 
@@ -14,7 +14,7 @@ because recording must work from the lock screen, Siri, widgets, and quick actio
 React app may not be fully alive yet.
 
 For the user it is simple: start recording, speak, stop, and the transcript appears in today's
-daily note through normal sync. The implementation is the clearest V1 example of "critical
+daily note through normal sync. The implementation is the clearest Reflect Classic example of "critical
 capture must not depend on the webview."
 
 ## Entry Points
@@ -34,7 +34,7 @@ reload or crash the webview, and the action must not be lost or run twice.
 
 Recording opens as an Ionic modal (`components/recording-modal/`):
 
-- Opening it requests push permission, because V1 processing is server-side and may finish
+- Opening it requests push permission, because Reflect Classic processing is server-side and may finish
   later.
 - Recording starts as soon as the modal appears. Tapping or swiping outside does not dismiss
   it; only the recording lifecycle closes it.
@@ -60,7 +60,7 @@ interruption), JavaScript may not wake up in time.
 
 ## Upload and Transcription
 
-The upload carries metadata for the V1 backend: `processAs: audioRecording-v2`, user and graph
+The upload carries metadata for the Reflect Classic backend: `processAs: audioRecording-v2`, user and graph
 IDs, today's daily note ID, native OAuth token details, and the transcription prompt, format,
 and language. The webview preference store owns those preferences. `RecordingView` pushes
 changes to Swift through `Recording.setup`, so uploads carry the latest values.
@@ -88,10 +88,10 @@ note content: ID, status, creation time, optional completion time. `AudioRecordi
 to the graph's Firestore audio-recordings collection and exposes `isProcessing` and
 `processingCount`. These are display aids only; the transcript lands in the daily note.
 
-## What V2 Should Learn
+## What Reflect Open Should Learn
 
-The lesson is the reliability boundary, not the server architecture. V1 depends on
-Reflect-hosted Firebase Storage and backend transcription, which does not fit V2's
+The lesson is the reliability boundary, not the server architecture. Reflect Classic depends on
+Reflect-hosted Firebase Storage and backend transcription, which does not fit Reflect Open's
 no-Reflect-hosted-APIs and BYOK principles. What carries forward:
 
 - Voice capture is a first-class mobile affordance, and OS-level entry points are part of its
@@ -103,7 +103,7 @@ no-Reflect-hosted-APIs and BYOK principles. What carries forward:
   device.
 - The transcript flows into the daily note, the user's capture inbox.
 
-The likely V2 shape: native capture into local durable storage, then app-owned BYOK
+The likely Reflect Open shape: native capture into local durable storage, then app-owned BYOK
 transcription and markdown insertion.
 
 ## Code Map

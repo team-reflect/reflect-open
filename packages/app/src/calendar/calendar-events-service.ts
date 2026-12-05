@@ -14,9 +14,6 @@ import {
 } from '@reflect/core'
 import type { AppLifecycleService } from '../app/lifecycle-service.ts'
 
-/**
- * What a {@link CalendarEventsService} knows of the calendar permission.
- */
 export interface CalendarEventsState {
   /**
    * The macOS calendar permission state; `null` until the first read.
@@ -25,9 +22,8 @@ export interface CalendarEventsState {
 }
 
 /**
- * The calendar integration behind the daily note's events panel and the
- * settings field (docs/porting/calendar-meetings-integration.md). Events are
- * fetched live: nothing here is cached, and nothing is indexed.
+ * The calendar integration (docs/porting/calendar-meetings-integration.md).
+ * Events are fetched live: nothing here is cached, and nothing is indexed.
  */
 export interface CalendarEventsService extends Store<CalendarEventsState> {
   /**
@@ -40,9 +36,6 @@ export interface CalendarEventsService extends Store<CalendarEventsState> {
    * Whether calendar reads can run at all: the macOS desktop shell only.
    */
   isAvailable(): boolean
-  /**
-   * Every calendar on the Mac, for the settings chooser.
-   */
   listCalendars(): Promise<CalendarInfo[]>
   /**
    * The raw events of the local day `date` (ISO `YYYY-MM-DD`) from
@@ -51,8 +44,7 @@ export interface CalendarEventsService extends Store<CalendarEventsState> {
   listDayEvents(date: string, calendarIds: readonly string[]): Promise<CalendarEvent[]>
   /**
    * Call `listener` when EventKit reports a change (an edit in Calendar.app,
-   * an account sync, a permission flip): live reads instead of v1's
-   * ten-minute poll.
+   * an account sync, a permission flip).
    */
   subscribeChanged(listener: () => void): Unlisten
   /**
@@ -67,9 +59,6 @@ export interface CalendarEventsService extends Store<CalendarEventsState> {
    * `accessRequested` then tells the caller to re-read the calendars.
    */
   setEnabled(enabled: boolean): Promise<{ accessRequested: boolean }>
-  /**
-   * Add `id` to, or remove it from, the calendars the daily note shows.
-   */
   toggleCalendar(id: string, checked: boolean): void
 }
 
@@ -103,8 +92,7 @@ export function groupCalendarsBySource(
 
 /**
  * How many of `calendars` are chosen. Counts only ids the Mac still knows:
- * settings may hold identifiers from since-removed accounts, and "3/2
- * calendars" would be nonsense.
+ * settings may hold identifiers from since-removed accounts.
  */
 export function countSelectedCalendars(
   calendars: readonly CalendarInfo[],

@@ -1,16 +1,16 @@
 import { gfmParser, type Tree } from '@meowdown/markdown'
 
 /**
- * The one canonical grammar (Plan 03): meowdown's `gfmParser` — the editor's
- * own parser (GFM plus `[[wiki links]]`, `![[embeds]]`, hashtags, highlights,
- * math, and bare autolinks) — so the indexer and the editor can never disagree
- * on what a piece of markdown means.
+ * The canonical grammar is meowdown's `gfmParser`, the editor's own parser,
+ * so the indexer and the editor read markdown the same way.
  *
- * Frontmatter is stripped separately (see `frontmatter.ts`) — neither Lezer nor
- * the YAML loader parse the other's syntax — so this parser only sees the body.
+ * Frontmatter is stripped separately (`frontmatter.ts`), because Lezer does not
+ * parse YAML, so this parser only sees the body.
  */
 
-/** Parse markdown **body** text (frontmatter already removed) into a Lezer tree. */
+/**
+ * Parse markdown **body** text, with frontmatter already removed.
+ */
 export function parseBody(body: string): Tree {
   return gfmParser.parse(body)
 }

@@ -14,7 +14,9 @@ export type GitRemote =
   | { kind: 'path' }
 
 const GITHUB_PATH = /^\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/
-/** `host:path`, as `git clone` reads it; a Windows drive (`C:/…`) is a path. */
+/**
+ * `host:path`, as `git clone` reads it. A Windows drive (`C:/`) is a path.
+ */
 const SCP_LIKE = /^(?![a-z]:[\\/])(?:[^@/]+@)?([^:/]+):.+$/i
 const ANY_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 const URL_USER_INFO = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i
@@ -62,8 +64,8 @@ export function githubRemoteUrl(ref: GithubRepoRef): string {
 }
 
 /**
- * The remote URL as a surface may show it: any user info a URL-form remote
- * embeds (`https://alex:token@host/...`) is dropped. Other forms carry none.
+ * Drops any user info a URL-form remote embeds (`https://alex:token@host/...`).
+ * Other forms carry none.
  */
 export function redactRemoteUrl(url: string): string {
   const parsed = safeParseUrl(url)
@@ -76,9 +78,6 @@ export function redactRemoteUrl(url: string): string {
   return parsed.href
 }
 
-/**
- * The GitHub ref of a remote, for the surfaces that only exist for GitHub.
- */
 export function githubRepoOf(remote: GitRemote): GithubRepoRef | null {
   return remote.kind === 'github' ? remote.repo : null
 }

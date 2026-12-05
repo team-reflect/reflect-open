@@ -112,14 +112,14 @@ describe('GraphChooser', () => {
     })
 
     // Wait for the status to land (the existing graph is listed) so the
-    // compact create row — not the pre-status empty-container form — is the
+    // compact create row, not the pre-status empty-container form, is the
     // input under test. Next to an existing list the row starts empty.
     await expect.element(page.getByRole('button', { name: 'Notes' })).toBeVisible()
     const nameInput = page.getByRole('textbox', { name: 'Name' })
     await expect.element(nameInput).toHaveValue('')
     await expect.element(page.getByRole('button', { name: 'Create' })).toBeDisabled()
 
-    // "notes" collides (case-insensitively) with the existing graph —
+    // "notes" collides (case-insensitively) with the existing graph ,
     // creating it would land inside that folder, so Create refuses and the
     // field says why.
     await userEvent.type(nameInput, 'notes')

@@ -16,8 +16,8 @@ const pmRoot = page.locate('.ProseMirror')
 
 /**
  * Navigates to the note once (a real arrival, so the router's focus intent
- * is set exactly as a wiki-link tap would) and renders the screen the way
- * `MobileScreen` does — keyed by path.
+ * is set as a wiki-link tap would set it) and renders the screen the way
+ * `MobileScreen` does: keyed by path.
  */
 function Arrival({
   path,

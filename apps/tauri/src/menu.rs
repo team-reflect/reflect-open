@@ -60,8 +60,8 @@ use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::ns_string;
 
 /// Adds "Paste and Match Style" under Edit > Paste in the current app menu.
-/// Called by the webview's `installAppMenu` right after it installs the
-/// menu (the module docs explain why the order matters). Safe to call more
+/// Takes effect only after the app menu is installed (the module docs
+/// explain why). Safe to call more
 /// than once; when the Edit menu cannot be found it logs a warning and
 /// changes nothing. A no-op on non-macOS platforms.
 #[tauri::command]

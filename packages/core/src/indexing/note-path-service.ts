@@ -4,34 +4,28 @@ import { slugForTitle } from '../markdown/slug.ts'
 import type { DatabaseService } from './database-service.ts'
 
 /**
- * Collision-free note-path selection — where a note's file should live for
- * its title. New notes are `notes/<slug>.md`; when that's taken,
- * `<slug>-2.md`, `-3`, … — the numeric suffix is the *entire* collision
- * policy (no id-tails on every filename for the rare clash). A candidate is
- * taken when **either** the index has a row for it or the file exists on
- * disk: the index lags the watcher by a debounce, and an unindexed file must
- * never be clobbered by a new note's slug.
+ * Collision-free note-path selection: where a note's file should live for
+ * its title. Notes are `notes/<slug>.md`; when that's taken, `<slug>-2.md`,
+ * `-3`, and so on. The numeric suffix is the *entire* collision policy. A
+ * candidate is taken when **either** the index has a row for it or the file
+ * exists on disk: the index lags the watcher by a debounce, and an unindexed
+ * file must never be clobbered.
  *
- * The entry points share one probe loop: `slugPathForTitle` /
- * `templateSlugPathForTitle` for the rename pipeline (the note's own
- * path always counts as free — a note never collides with itself, and never
- * "tightens" to a shorter suffix) and `availableTemplatePath` for
- * template creation. Note creation no longer probes here: it claims each
- * candidate atomically through the no-clobber `note_create` command
- * (`createNoteWithTitle`), where disk occupancy is the only authority.
- * See `docs/readable-filenames.md`.
+ * Note creation does not probe here: it claims each candidate atomically
+ * through the no-clobber `note_create` command, where disk occupancy is the
+ * only authority. See `docs/readable-filenames.md`.
  */
 
 /**
- * Far beyond any real graph's same-slug population; hitting it means the
- * probe is lying (e.g. always-true), and failing loud beats spinning.
+ * Far beyond any real graph's same-slug population. Hitting it means the
+ * probe always answers taken, so the loop throws instead of spinning.
  */
 const MAX_COLLISION_PROBES = 1000
 
 /**
- * The one probe loop the entry points share: candidates are the bare slug,
- * then `-2`, `-3`, …; the note's own current path (when given) is always an
- * acceptable answer — a note never collides with itself.
+ * Candidates are the bare slug, then `-2`, `-3`, and so on. The note's own
+ * current path (when given) is always an acceptable answer, so a note never
+ * collides with itself or tightens to a shorter suffix.
  */
 async function probeNotePath(
   slug: string,
@@ -61,16 +55,13 @@ export interface NotePathServiceDeps {
  */
 export interface NotePathService {
   /**
-   * The first available `templates/…` path for `slug` (template creation) —
-   * the shared probe and collision suffix, in the templates directory. `taken`
-   * is injectable for tests; the default probes the index and the filesystem.
+   * The first available `templates/…` path for `slug`. `taken` is injectable
+   * for tests; the default probes the index and the filesystem.
    */
   availableTemplatePath(slug: string, taken?: (path: string) => Promise<boolean>): Promise<string>
   /**
-   * Where `path`'s template file should live for `title` (the settings rename's
-   * target) — {@link NotePathService.slugPathForTitle}'s semantics in the templates directory:
-   * the template's own path always counts as free, so a no-op rename never
-   * "moves" a file onto a `-2` suffix.
+   * Where `path`'s template file should live for `title`:
+   * {@link NotePathService.slugPathForTitle}'s semantics in the templates directory.
    */
   templateSlugPathForTitle(
     path: string,
@@ -78,10 +69,9 @@ export interface NotePathService {
     taken?: (candidate: string) => Promise<boolean>,
   ): Promise<string>
   /**
-   * Where `path`'s file should live for `title` (the rename pipeline's target,
-   * Plan 17): the slug path with a collision suffix — or `path` unchanged when
-   * its name already matches, so a note never moves onto (or collides with)
-   * itself.
+   * Where `path`'s file should live for `title`: the slug path with a
+   * collision suffix, or `path` unchanged when its name already matches, so a
+   * no-op rename never moves a file onto a `-2` suffix.
    */
   slugPathForTitle(
     path: string,
@@ -120,9 +110,6 @@ class NotePathServiceImpl implements NotePathService {
     return await probeNotePath(slugForTitle(title), taken, path)
   }
 
-  /**
-   * Is `path` already taken — indexed, or present on disk?
-   */
   async #pathTaken(path: string): Promise<boolean> {
     const { database, noteFile } = this.#deps
     if (await database.read('index_path_taken', { path })) {

@@ -14,9 +14,6 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface V1ImportContextValue {
   service: V1ImportService
-  /**
-   * `V1ImportService.start`.
-   */
   startImport: V1ImportService['start']
 }
 
@@ -27,11 +24,10 @@ interface V1ImportProviderProps {
 }
 
 /**
- * Owns the Reflect V1 import for the workspace: the settings section only
- * picks the zip; the import itself lives in a `V1ImportService` of this
- * workspace so navigating away from settings can't orphan it. Renders the
- * modal progress dialog ({@link V1ImportDialog}) above the routed views — the
- * import is the only activity until it finishes, errors, or is cancelled.
+ * Owns the Reflect Classic import for the workspace, so navigating away from
+ * settings does not orphan it. Renders the modal progress dialog above the
+ * routed views: the import is the only activity until it finishes, errors, or
+ * is cancelled.
  */
 export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElement {
   const { ipc, fileChanges, graphSession, clock, logger } = useCoreServices()
@@ -63,9 +59,6 @@ export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElem
   )
 }
 
-/**
- * The workspace's Reflect V1 import: the service, whose state is a `Store`, and its controls.
- */
 export function useV1Import(): V1ImportContextValue {
   const context = use(V1ImportContext)
   if (context === null) {

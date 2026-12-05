@@ -169,7 +169,7 @@ describe('chat hooks', () => {
     chatEngine.setScript(async function* (request) {
       signal = request.signal
       yield { type: 'text-delta', text: 'Hi' }
-      // Never settles — the turn only ends through the abort signal.
+      // Never settles: the turn ends only through the abort signal.
       await new Promise<never>(noop)
     })
 

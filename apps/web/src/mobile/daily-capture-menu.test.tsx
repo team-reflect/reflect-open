@@ -102,7 +102,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.set(INITIAL)
   core = createTestCoreServices({ database: createTestDatabaseService() })
-  // Today is 2026-06-14.
   core.clock.setNow(new Date(2026, 5, 14, 12).getTime())
   getOpenTasks = vi.fn<() => Promise<OpenTask[]>>().mockResolvedValue([])
   const taskIndex = new TestTaskIndex(core.database, getOpenTasks, () => Promise.resolve([]))

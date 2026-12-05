@@ -23,7 +23,7 @@ export interface GraphBootService {
    * path of the window. The desktop main window reopens the most recent graph
    * or parks on the chooser. A note window adopts the main window's sessions
    * and follows its deep links. A mobile window waits for the mobile
-   * onboarding to open a graph. The returned function stops the boot.
+   * onboarding to open a graph.
    */
   boot(): Unlisten
   /**
@@ -77,10 +77,8 @@ class GraphBootServiceImpl implements GraphBootService {
   }
 
   /**
-   * Close every note window before a graph switch or delete replaces the
-   * session they adopted. Must run BEFORE anything bumps the graph/index
-   * generations: each child's close-requested flush lands against the
-   * still-valid session. A no-op on mobile, where secondary windows don't exist.
+   * Runs before anything bumps the graph or index generations, so each note
+   * window's close-requested flush lands against the session it adopted.
    */
   async #closeSecondaryWindows(): Promise<void> {
     if (this.#isMobile()) {
@@ -95,9 +93,8 @@ class GraphBootServiceImpl implements GraphBootService {
     const unlisteners = [graphSession.attach()]
 
     if (!this.#isMobile() && window.isMainWindow()) {
-      // Desktop main window: reopen the most recent graph so the app resumes
-      // where the user left off, or park on the chooser. The window stays
-      // hidden until then, so a fast launch shows no loading screen.
+      // The window stays hidden until the graph opens or the chooser shows,
+      // so a fast launch shows no loading screen.
       void (async () => {
         const list = await graphSession.loadRecents({ surfaceErrors: true })
         if (!active) {
@@ -111,10 +108,8 @@ class GraphBootServiceImpl implements GraphBootService {
         void window.revealMainWindow()
       })()
     } else if (!this.#isMobile()) {
-      // A secondary note window ADOPTS the main window's open session, never
-      // `graph_open`/`index_open`, whose generation bumps would strand every
-      // command the main window has pinned, and runs no index lifecycle of
-      // its own.
+      // A note window adopts the main window's session: `graph_open` and
+      // `index_open` bump generations and strand the main window's pinned commands.
       void (async () => {
         try {
           const adopted = await window.bootstrap()
@@ -151,20 +146,16 @@ class GraphBootServiceImpl implements GraphBootService {
    */
   #followWindowLinks(initialDeepLink: string | null): Unlisten {
     const { window, deepLinkRouter } = this.#deps
-    // The initial deep link seeds the router directly whenever it resolves
-    // synchronously (⌘-click builds path-shaped links), so the window's
-    // first workspace render is already the clicked note: no flash of
-    // today's daily note. Only a target that needs the index (an
-    // id/title-shaped link) rides the ordinary intake, buffering until
-    // DeepLinkProvider attaches.
+    // A path-shaped link seeds the route directly, so the first render is the
+    // clicked note. A link that needs the index waits in the intake.
     const seeded = initialRouteForDeepLink(initialDeepLink)
     if (seeded !== null) {
       deepLinkRouter.setInitialWindowRoute(seeded)
     } else if (initialDeepLink !== null) {
       deepLinkRouter.dispatch(initialDeepLink)
     }
-    // Re-⌘-clicking this window's target focuses it AND re-navigates it
-    // there (it may have navigated elsewhere since it opened).
+    // A repeat ⌘-click on this window's target re-navigates it, because it may
+    // have moved elsewhere since it opened.
     return window.subscribeNavigate((url) => {
       deepLinkRouter.dispatch(url)
     })
@@ -172,26 +163,21 @@ class GraphBootServiceImpl implements GraphBootService {
 
   async openRecent(root: string): Promise<boolean> {
     if (this.#deps.window.isMainWindow()) {
-      await this.#closeSecondaryWindows() // before graph_open bumps the session
+      await this.#closeSecondaryWindows()
     }
     return await this.#deps.graphSession.openRecent(root)
   }
 
   async createGraphAt(root: string): Promise<boolean> {
     if (this.#deps.window.isMainWindow()) {
-      await this.#closeSecondaryWindows() // before the open bumps the session
+      await this.#closeSecondaryWindows()
     }
     return await this.#deps.graphSession.createGraphAt(root)
   }
 
   /**
-   * On a macOS first run (no recents yet), start the folder picker in iCloud
-   * Drive, the recommended home for a graph (Plan 21): notes back up
-   * automatically and the iOS app's container lives there too. Suggestion
-   * only: the user can navigate anywhere, and once they have a graph the
-   * picker reverts to the OS default (their last-used location). Best-effort:
-   * a resolution failure (or a signed-out account's missing folder, which the
-   * open panel falls back from on its own) must never block picking.
+   * On a macOS first run, suggest iCloud Drive, the recommended graph home
+   * (Plan 21). A resolution failure falls back to the OS default.
    */
   async #pickerDefaultPath(hasRecents: boolean): Promise<{ defaultPath: string } | null> {
     if (hasRecents || !this.#deps.platform.isMacosDesktop) {
@@ -228,7 +214,7 @@ class GraphBootServiceImpl implements GraphBootService {
       logger.warn('switching graphs is only available from the main window')
       return
     }
-    await this.#closeSecondaryWindows() // the session they adopted is ending
+    await this.#closeSecondaryWindows()
     await graphSession.close()
     await graphSession.loadRecents({ surfaceErrors: true })
   }
@@ -236,8 +222,7 @@ class GraphBootServiceImpl implements GraphBootService {
   async forgetRecent(root: string): Promise<void> {
     const { graphSession } = this.#deps
     if (graphSession.get().graph?.root === root) {
-      // Forgetting the ACTIVE graph ends the session its note windows
-      // adopted: same close-first rule as switch/delete.
+      // Forgetting the active graph ends the session its note windows adopted.
       await this.#closeSecondaryWindows()
     }
     await graphSession.forgetRecent(root)
@@ -246,7 +231,7 @@ class GraphBootServiceImpl implements GraphBootService {
   async deleteGraph(): Promise<void> {
     const { graphSession, window } = this.#deps
     if (window.isMainWindow() && graphSession.get().graph !== null) {
-      await this.#closeSecondaryWindows() // before the delete invalidates the session
+      await this.#closeSecondaryWindows()
     }
     await graphSession.deleteGraph()
   }

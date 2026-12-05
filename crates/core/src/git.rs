@@ -39,10 +39,10 @@ impl Core {
     }
 
     /// Command: initialize (or adopt) the graph's repository, optionally point
-    /// `origin` at `remote_url`, and align the local branch with `branch` (the
-    /// remote's default — fetch/merge/push must target the branch the backup
-    /// repo actually uses, e.g. an existing repo on `master` while fresh
-    /// graphs init `main`). Idempotent.
+    /// `origin` at `remote_url`, and align the local branch with `branch`, the
+    /// remote's default. Fetch, merge and push target the branch the backup
+    /// repo uses, which can be `master` while fresh graphs init `main`.
+    /// Idempotent.
     pub async fn git_setup(
         &self,
         remote_url: Option<String>,

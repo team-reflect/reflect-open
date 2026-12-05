@@ -74,7 +74,6 @@ fn load_weights(backend: &LlamaBackend, path: &Path) -> Result<&'static LlamaMod
 }
 
 impl Model {
-    /// Loads the model file at `path`.
     pub fn load(path: &Path) -> Result<Self, String> {
         let backend = backend()?;
         let model = load_weights(backend, path)?;

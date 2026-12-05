@@ -143,16 +143,15 @@ impl Core {
 
     /// Command: compute the open-path reconcile delta natively: list the
     /// graph's notes, compare against the stored rows, and return only what
-    /// needs work. The walk runs **without** the index lock held, so thousands
-    /// of stats never block concurrent reads. A stale generation returns the
-    /// empty scan.
+    /// needs work. The walk runs **without** the index lock held, so its stats
+    /// never block concurrent reads. A stale generation returns the empty scan.
     pub async fn index_reconcile_scan(
         self: &Arc<Self>,
         generation: u64,
     ) -> AppResult<ReconcileScan> {
-        // Async on purpose: this is one uninterruptible O(graph) walk + table
-        // read, and as a sync command it occupied the iOS main thread — the
-        // post-paint "I can see a note but can't tap it" freeze on every open.
+        // Async on purpose: this is one uninterruptible O(graph) walk and table
+        // read. A sync command runs on the iOS main thread and blocks taps
+        // after the first paint.
         let core = Arc::clone(self);
         self.spawn_blocking(move || {
             let started = std::time::Instant::now();

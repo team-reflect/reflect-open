@@ -46,7 +46,9 @@ const TauriConfigSchema = z.object({
 })
 type TauriConfig = z.infer<typeof TauriConfigSchema>
 
-/** The plist at `path` (XML or binary), parsed through JSON. */
+/**
+ * The plist at `path` (XML or binary), parsed through JSON.
+ */
 async function readPlist(path: string): Promise<Entitlements> {
   const json = await exec('plutil', ['-convert', 'json', '-o', '-', path], { throwOnError: true })
   return EntitlementsSchema.parse(JSON.parse(json.stdout))
@@ -79,7 +81,9 @@ async function readEntitlements(path: string, tempDir: string): Promise<Entitlem
   return await readPlist(plist)
 }
 
-/** The Tauri config file `name` in `apps/tauri/`, alone: no base or platform merge. */
+/**
+ * The Tauri config file `name` in `apps/tauri/`, alone: no base or platform merge.
+ */
 function readTauriConfig(name: string): TauriConfig {
   return TauriConfigSchema.parse(JSON.parse(readFileSync(join(APP_DIR, name), 'utf8')))
 }
@@ -102,7 +106,9 @@ function configuredEntitlementsPath(identifier: string): string {
   return join(APP_DIR, file)
 }
 
-/** Signs `path` with the hardened runtime and `entitlements`. */
+/**
+ * Signs `path` with the hardened runtime and `entitlements`.
+ */
 async function sign(
   path: string,
   identity: string,

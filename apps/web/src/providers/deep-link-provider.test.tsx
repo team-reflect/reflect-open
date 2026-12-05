@@ -195,9 +195,9 @@ describe('DeepLinkProvider', () => {
 
   it('a StrictMode probe cycle does not stale a link the probe attach drained', async () => {
     // The note window's initial deep link buffers in the intake and is drained
-    // by the FIRST attach — which in dev is StrictMode's probe run. Its async
-    // note resolution must survive the probe's detach/reattach (same session),
-    // or ⌘-clicked windows open on Today instead of the note.
+    // by the first attach, which in dev is StrictMode's probe run. Its async
+    // note resolution survives the probe's detach and reattach (same session),
+    // so a ⌘-clicked window opens on the note.
     const { tree, navigated, dispatchPendingNote, render } = setup()
     const pending = dispatchPendingNote('x')
 

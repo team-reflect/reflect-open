@@ -4,9 +4,8 @@
 // description lands in the envelope's `metaDescription`, so an offline
 // capture still saves with one; the app's enrichment pass replaces it later.
 //
-// Keys with null/undefined values must be omitted entirely: they break the
-// NSSecureCoding → NSDictionary bridge on the Swift side (V1 hit this on
-// pages with no description).
+// Keys with null or undefined values are omitted entirely: they break the
+// NSSecureCoding to NSDictionary bridge on the Swift side.
 
 class ExtensionClass {
   run(args) {

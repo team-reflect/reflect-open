@@ -2,9 +2,6 @@ import type { WritableStore } from '@reflect/core'
 import { useCallback } from 'react'
 import { useSelector } from '@/lib/use-store.ts'
 
-/**
- * One row's state and callbacks, from `useRevealedRow`.
- */
 export interface RevealedRow {
   /**
    * Whether this row is the open one.

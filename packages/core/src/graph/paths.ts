@@ -1,20 +1,26 @@
 import { isIsoDate } from '@reflect/utils'
 
 /**
- * Pure helpers for the graph's on-disk path conventions (Plan 02). These build
- * and recognize **graph-relative** paths; the Rust layer owns the root and the
- * traversal guard. Shared by every later phase (daily notes, backlinks, CLI).
+ * Pure helpers for the graph's on-disk path conventions. These build and
+ * recognize **graph-relative** paths; the Rust layer owns the root and the
+ * traversal guard.
  */
 
 export const DAILY_DIR = 'daily'
 export const NOTES_DIR = 'notes'
-/** Note templates — indexed as their own kind, excluded from note surfaces. */
+/**
+ * Note templates: indexed as their own kind, excluded from note surfaces.
+ */
 export const TEMPLATES_DIR = 'templates'
 export const ASSETS_DIR = 'assets'
-/** Audio-memo recordings live apart from pasted/dropped `assets/` files. */
+/**
+ * Audio-memo recordings live apart from pasted/dropped `assets/` files.
+ */
 export const AUDIO_MEMOS_DIR = 'audio-memos'
 
-/** Root trees whose Markdown files are attachment metadata, never notes. */
+/**
+ * Root trees whose Markdown files are attachment metadata, never notes.
+ */
 const RESERVED_NOTE_TREES = new Set([ASSETS_DIR, AUDIO_MEMOS_DIR])
 
 /**
@@ -77,7 +83,9 @@ const ATTACHMENT_EXTENSIONS = new Set([
   'zip',
 ])
 
-/** A supported content kind at a safe, visible graph-relative path. */
+/**
+ * A supported content kind at a safe, visible graph-relative path.
+ */
 export type GraphPathKind = 'note' | 'attachment'
 
 /**
@@ -89,10 +97,8 @@ function asciiLowerCase(value: string): string {
   return value.replaceAll(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32))
 }
 
-/** Matches a daily-note path and captures its ISO date. */
 const DAILY_PATH_RE = /^daily\/(\d{4}-\d{2}-\d{2})\.md$/
 
-/** Graph-relative path to a daily note for an ISO `YYYY-MM-DD` date. */
 export function dailyPath(date: string): string {
   if (!isIsoDate(date)) {
     throw new Error(`dailyPath expects an ISO YYYY-MM-DD date, got: ${date}`)
@@ -105,27 +111,27 @@ export function dailyPath(date: string): string {
  * (macOS hands back NFD for some filenames), then the same ASCII-only
  * lowering {@link classifyGraphPath} uses.
  *
- * Deliberately not `foldKey`: every comparand of a path key passes through
- * this one fold, and keeping the lowering ASCII-only means it can never
- * disagree about case with the Rust walker's `eq_ignore_ascii_case` view of
- * the same filenames. (NFC's own singleton mappings, e.g. KELVIN SIGN to K,
- * are fine: they apply to both sides of every comparison.)
+ * Deliberately not `foldKey`: ASCII-only lowering always agrees about case
+ * with the Rust walker's `eq_ignore_ascii_case`.
  */
 export function foldGraphPath(path: string): string {
   return asciiLowerCase(path.normalize('NFC'))
 }
 
-/** Graph-relative path to a regular note for a filename slug (without `.md`). */
+/**
+ * Graph-relative path to a regular note for a filename slug (without `.md`).
+ */
 export function notePath(slug: string): string {
   return `${NOTES_DIR}/${slug}.md`
 }
 
-/** Graph-relative path to a template for a filename slug (without `.md`). */
+/**
+ * Graph-relative path to a template for a filename slug (without `.md`).
+ */
 export function templatePath(slug: string): string {
   return `${TEMPLATES_DIR}/${slug}.md`
 }
 
-/** Graph-relative path to an attachment under `assets/`. */
 export function assetPath(name: string): string {
   return `${ASSETS_DIR}/${name}`
 }
@@ -145,33 +151,29 @@ export function pickFreeAssetPath(desiredName: string, exists: (path: string) =>
   return path
 }
 
-/** Graph-relative path to a stored recording under `audio-memos/`. */
 export function audioMemoPath(name: string): string {
   return `${AUDIO_MEMOS_DIR}/${name}`
 }
 
 /**
- * Suffix of a managed asset-description file (Plan 20): the AI description +
- * OCR for an asset lives beside it as `<asset>.reflect.md`.
+ * Suffix of a managed asset-description file: the AI description and OCR for
+ * an asset live beside it as `<asset>.reflect.md`.
  */
 export const DESCRIPTION_SUFFIX = '.reflect.md'
 
-/** Graph-relative description path for an asset (`assets/x.png` → `assets/x.png.reflect.md`). */
 export function descriptionPathFor(assetPath: string): string {
   return `${assetPath}${DESCRIPTION_SUFFIX}`
 }
 
 /**
  * Is this graph-relative path an asset under `assets/` (and not a managed
- * description file)? A coarse predicate — it does not check the file
- * extension — used to decide whether a watcher batch is relevant to the
- * asset-description pass; precise eligibility is `isEligibleAssetPath`.
+ * description file)? A coarse predicate that ignores the file extension;
+ * precise eligibility is `isEligibleAssetPath`.
  */
 export function isAssetPath(path: string): boolean {
   return path.startsWith(`${ASSETS_DIR}/`) && !path.endsWith(DESCRIPTION_SUFFIX)
 }
 
-/** Is this graph-relative path a daily note (`daily/YYYY-MM-DD.md`)? */
 export function isDaily(path: string): boolean {
   return DAILY_PATH_RE.test(path)
 }
@@ -219,24 +221,20 @@ export function classifyGraphPath(path: string): GraphPathKind | null {
 
 /**
  * Is this graph-relative path an indexable markdown note? The file-change
- * stream carries more than notes — the watcher also reports `audio-memos/`
- * recordings — so consumers that read or index note *content* gate on this.
- * Templates count: they are indexed and editable like notes, just excluded
- * from note surfaces (gate on {@link isTemplatePath} where that matters,
- * e.g. embeddings).
+ * stream also carries recordings and attachments. Templates count as notes;
+ * gate on {@link isTemplatePath} to exclude them.
  */
 export function isNotePath(path: string): boolean {
   return classifyGraphPath(path) === 'note'
 }
 
-/** Is this graph-relative path a supported local attachment? */
 export function isAttachmentPath(path: string): boolean {
   return classifyGraphPath(path) === 'attachment'
 }
 
 /**
- * Can an eligible note exist below this graph-relative directory? Walkers use
- * this to prune hidden and reserved root trees before descending.
+ * Can an eligible note exist below this graph-relative directory? False for
+ * hidden and reserved root trees.
  */
 export function mayContainNotes(path: string): boolean {
   if (!isSafeVisibleGraphPath(path)) {
@@ -246,12 +244,10 @@ export function mayContainNotes(path: string): boolean {
   return first !== undefined && !RESERVED_NOTE_TREES.has(asciiLowerCase(first))
 }
 
-/** Is this graph-relative path a note template (`.md` under `templates/`)? */
 export function isTemplatePath(path: string): boolean {
   return path.startsWith(`${TEMPLATES_DIR}/`) && isNotePath(path)
 }
 
-/** Extract the ISO date from a daily-note path, or `null` if it isn't one. */
 export function dateFromDailyPath(path: string): string | null {
   return DAILY_PATH_RE.exec(path)?.[1] ?? null
 }

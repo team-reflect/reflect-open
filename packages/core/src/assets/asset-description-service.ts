@@ -34,18 +34,15 @@ import type { AssetPrivacyService } from './asset-privacy-service.ts'
 import { returnNull } from '@ocavue/utils'
 
 /**
- * Largest source we send to a provider; bigger assets are skipped, not sent.
+ * Largest source sent to a provider. Bigger assets are skipped.
  */
 const MAX_ASSET_BYTES = 20 * 1024 * 1024
 
-/**
- * Whether new eligible assets are described automatically vs. only on backfill.
- */
 export type AssetDescriptionMode = 'incremental' | 'backfill'
 
 export interface ReconcileAssetDescriptionsInput {
   /**
-   * `GraphInfo.generation` — pins every read/write to the issuing graph.
+   * `GraphInfo.generation`. Pins every read and write to the issuing graph.
    */
   generation: number
   /**
@@ -71,38 +68,31 @@ export interface ReconcileAssetDescriptionsOutcome {
    * Eligible assets this pass considered.
    */
   pending: number
-  /**
-   * Assets described and written this pass.
-   */
   described: number
   /**
-   * Skipped — a managed description already matched the source hash.
+   * A managed description already matched the source hash.
    */
   skippedUpToDate: number
   /**
-   * Skipped — referenced by no public note (or none at all).
+   * Referenced by no public note. Also counts assets that vanished mid-pass.
    */
   skippedUnreferenced: number
   /**
-   * Skipped — referenced by a private note (the hard block).
+   * Referenced by a private note (the hard block).
    */
   skippedPrivate: number
   /**
-   * Skipped — an existing description was user-authored, never overwritten.
+   * An existing description is user-authored and is never overwritten.
    */
   skippedUserAuthored: number
-  /**
-   * Skipped — larger than the size cap.
-   */
   skippedOversize: number
   /**
-   * Permanent provider refusals — logged, no description written.
+   * Permanent provider refusals. No description is written.
    */
   refused: number
   /**
-   * Asset paths for which a description was written this pass. The session
-   * and the backfill re-index the notes referencing them so the new text
-   * becomes searchable (`IndexLifecycleService.reindexNotesReferencing`).
+   * Asset paths that got a description this pass. Their referencing notes
+   * need a re-index to make the new text searchable.
    */
   describedAssetPaths: string[]
   /**
@@ -111,9 +101,6 @@ export interface ReconcileAssetDescriptionsOutcome {
   stopped: ReconcileStop | null
 }
 
-/**
- * Why an asset was skipped (no description written, nothing sent).
- */
 type AssetSkipReason =
   | 'up-to-date'
   | 'unreferenced'
@@ -123,7 +110,7 @@ type AssetSkipReason =
   | 'gone'
 
 /**
- * Per-asset result; `stop` ends the whole pass, everything else is a tally.
+ * Per-asset result. `stop` ends the whole pass, everything else is a tally.
  */
 type AssetStep =
   | { kind: 'described' }
@@ -131,9 +118,6 @@ type AssetStep =
   | { kind: 'refused' }
   | { kind: 'stop'; stopped: ReconcileStop }
 
-/**
- * The mutable counters a pass accumulates; spread verbatim into the outcome.
- */
 interface AssetTally {
   described: number
   skippedUpToDate: number
@@ -145,9 +129,8 @@ interface AssetTally {
 }
 
 /**
- * Which {@link AssetTally} counter each skip reason increments. `gone` (the asset
- * vanished since it was observed, or an ineligible path slipped in) counts as
- * unreferenced — either way nothing was read, hashed, or sent.
+ * `gone` (the asset vanished since it was observed, or an ineligible path
+ * slipped in) counts as unreferenced: nothing was read, hashed, or sent.
  */
 const SKIP_COUNTER: Readonly<Record<AssetSkipReason, keyof AssetTally>> = {
   'up-to-date': 'skippedUpToDate',
@@ -164,7 +147,7 @@ interface AssetContext {
   generation: number
   isStale: () => boolean
   /**
-   * `assets/` file stats (size + mtime), to skip reads we can prove are stale.
+   * `assets/` file stats, for the size cap before a read.
    */
   statByPath: Map<string, FileMeta>
 }
@@ -176,9 +159,6 @@ function basename(path: string): string {
 }
 
 interface AssetCandidates {
-  /**
-   * Eligible asset paths to consider this pass.
-   */
   paths: string[]
   /**
    * The `assets/` listing when the mode already fetched it (backfill), else null.
@@ -187,20 +167,15 @@ interface AssetCandidates {
 }
 
 /**
- * The automatic asset-description lifecycle for one graph session. Built on
- * `BackgroundReconcilerFactory` (shared with capture and transcription):
- * the single-flight loop, focus/online retries, and teardown live there; this
- * supplies the asset-specific pass and triggers.
+ * The automatic asset-description lifecycle for one graph session, built on
+ * `BackgroundReconcilerFactory`.
  *
- * Triggers fire off `IndexLifecycleService.onApplied` — the indexer's
- * POST-APPLY signal — not the raw watcher stream, so the privacy gate always
- * reads a settled index and can't race a just-written private note's
- * indexing. It describes **new** eligible assets only — there is no launch
- * backfill ({@link AssetDescriptionService.backfillVisibly} handles existing
- * assets). Observed assets accumulate in a dirty set; each pass reconciles it.
- * A transient (auth/network) stop leaves the set intact so the next trigger
- * retries; a clean pass clears it. Re-describing an unchanged asset is cheap —
- * its managed description's hash matches, so no provider call is made.
+ * Triggers fire off `IndexLifecycleService.onApplied`, not the raw watcher
+ * stream, so the privacy gate reads a settled index and cannot race the
+ * indexing of a just-written private note. It describes new eligible assets
+ * only. {@link AssetDescriptionService.backfillVisibly} handles existing ones.
+ * A transient (auth/network) stop keeps the dirty set so the next trigger
+ * retries. A clean pass clears it.
  */
 export interface AssetDescriptionSession {
   /**
@@ -208,7 +183,7 @@ export interface AssetDescriptionSession {
    */
   start(): void
   /**
-   * Request a pass; coalesces while one runs (at most one follow-up).
+   * Request a pass. Coalesces while one runs (at most one follow-up).
    */
   schedule(): void
   /**
@@ -218,9 +193,6 @@ export interface AssetDescriptionSession {
 }
 
 export interface AssetDescriptionSessionOptions {
-  /**
-   * The open graph's generation — every pass's reads and writes pin to it.
-   */
   generation: number
   /**
    * The open graph's index generation, or `null` when its index failed to open.
@@ -230,39 +202,31 @@ export interface AssetDescriptionSessionOptions {
 
 /**
  * Asset descriptions (Plan 20). For each eligible image/PDF under `assets/`
- * that is safely associated with public notes, generate a managed markdown
- * description file (`<asset>.reflect.md`) holding an AI description + OCR,
- * then fold the new text into the referencing notes' search rows.
+ * that only public notes reference, writes a managed `<asset>.reflect.md`
+ * with an AI description and OCR, then re-indexes the referencing notes.
  *
- * Privacy is a hard block — an asset referenced by any private note is never
+ * Privacy is a hard block: an asset referenced by any private note is never
  * sent.
  */
 export interface AssetDescriptionService {
   /**
-   * Describe every candidate asset that needs it. `incremental` mode handles the
-   * eligible paths in `changed`; `backfill` mode enumerates every eligible asset
-   * under `assets/`. Idempotent in both modes: a managed description whose source
-   * hash still matches is skipped, so re-runs are cheap. Never throws.
-   *
-   * Generation-pinned, abortable between items via `isStale`, and the retry
-   * layer for transient provider failures (auth/network stop the pass; the
-   * next trigger re-runs it). The caller serializes passes. The default
-   * provider and its key are read at the start of every pass — a provider
-   * added in Settings mid-session must be seen by the very next pass.
+   * Idempotent: a managed description whose source hash still matches is
+   * skipped. Never throws. Auth and network failures stop the pass, and the
+   * next trigger re-runs it. The caller serializes passes. The default
+   * provider and its key are read at the start of every pass, so a provider
+   * added in Settings mid-session takes effect on the next pass.
    */
   reconcile(input: ReconcileAssetDescriptionsInput): Promise<ReconcileAssetDescriptionsOutcome>
   /**
-   * Build the automatic lifecycle for one graph session. `dispose()` is terminal.
+   * `dispose()` on the returned session is terminal.
    */
   openSession(options: AssetDescriptionSessionOptions): AssetDescriptionSession
   /**
-   * Describe every existing eligible asset with user-visible status (Plan 20):
-   * the explicit backfill behind the Settings button + cost warning. Unlike the
-   * automatic path it enumerates all of `assets/`, but obeys the same privacy and
-   * idempotency rules — already-described assets are skipped, and private or
-   * unreferenced ones are never sent. Pinned to the open graph; coalesces
-   * while a run for that graph is in flight. Without an open graph it stops
-   * at once with a `noGraph` stop and no operation.
+   * The explicit backfill behind the Settings button, with user-visible
+   * progress. Enumerates all of `assets/` under the same privacy and
+   * idempotency rules as `reconcile`. Coalesces while a run for the open
+   * graph is in flight. Without an open graph it returns a `noGraph` stop and
+   * starts no operation.
    */
   backfillVisibly(): Promise<ReconcileAssetDescriptionsOutcome>
   /**
@@ -324,19 +288,17 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
     const { indexLifecycle } = this.#deps
     const { indexGeneration } = this.#options
     if (this.#started || this.#loop.isStale()) {
-      return // idempotent: never register the wake/index listeners twice
+      return
     }
     this.#started = true
-    this.#loop.retryOnWake() // retry assets a prior pass left dirty after coming back online
-    // Drive off the indexer's POST-APPLY signal, not the raw watcher stream: when
-    // this fires the batch's note rows (privacy flags, `assets` projection) are
-    // already in the index, so the privacy gate can't race a just-written private
-    // note's indexing. Carries the full batch — asset-file upserts (a dropped
-    // image) and note upserts (which may newly reference an asset).
+    this.#loop.retryOnWake()
+    // When this fires, the batch's note rows (privacy flags, `assets`) are
+    // already in the index. Note upserts matter too: they may newly
+    // reference an asset.
     this.#loop.onDispose(
       indexLifecycle.onApplied((event) => {
         if (event.generation !== indexGeneration || event.changes === null) {
-          return // a delayed emit from a graph we've switched away from, or a sync pass
+          return // a delayed emit from a previous graph, or a sync pass
         }
         const newAssets: string[] = []
         const changedNotes: string[] = []
@@ -373,11 +335,8 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
       this.#loggedStop = null
       return
     }
-    // Automatic description is background, best-effort work, so it never toasts:
-    // self-healing stops (network/config/stale) stay silent, and the Settings
-    // backfill is the user-initiated path that surfaces progress and errors. An
-    // index-not-ready (io) failure during startup is unexpected here, so it is
-    // logged (deduped) for diagnosis only.
+    // Background work never toasts. The Settings backfill surfaces errors.
+    // Unexpected stops (for example io) are logged once for diagnosis.
     if (isSilentStop(stopped) || this.#loggedStop === stopped.message) {
       return
     }
@@ -386,17 +345,14 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
   }
 
   /**
-   * One reconcile pass over the dirty set, then fold any new descriptions into
-   * the referencing notes' search rows so a query matching a description
-   * surfaces the note (Plan 20 search integration). Returns `'stop'` on a
-   * transient/config stop so the loop keeps the batch for the next trigger
-   * instead of spinning.
+   * Returns `'stop'` on a transient or config stop so the loop keeps the
+   * batch for the next trigger instead of spinning.
    */
   readonly #pass = async (isStale: () => boolean): Promise<void | 'stop'> => {
     const { indexLifecycle, logger, reconcile, emitDescriptionsIndexed } = this.#deps
     const { generation, indexGeneration } = this.#options
     if (this.#dirty.size === 0) {
-      return // nothing pending
+      return
     }
     const batch = [...this.#dirty]
     const outcome = await reconcile({
@@ -409,13 +365,10 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
     if (isStale()) {
       return 'stop'
     }
-    // Runs even on a stop — whatever was described is real. A re-index failure
-    // must not crash the loop: the descriptions are written, so search catches
-    // up on the note's next re-index or a rebuild. The re-index emits the
-    // post-apply signal for the refreshed notes (the embedding sync re-embeds
-    // them off it); our own index-applied trigger hears that emit too and
-    // re-marks the notes' assets, which the next pass skips as up-to-date —
-    // one cheap extra cycle, no loop (a clean pass writes nothing new).
+    // Runs even on a stop, since the written descriptions are real. A failed
+    // re-index is only logged: search catches up on the next re-index. The
+    // re-index emits `onApplied`, which re-marks the notes' assets. The next
+    // pass skips them as up-to-date and writes nothing, so this cannot loop.
     if (outcome.describedAssetPaths.length > 0 && indexGeneration !== null) {
       try {
         await indexLifecycle.reindexNotesReferencing(outcome.describedAssetPaths, {
@@ -425,9 +378,7 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
       } catch (cause) {
         logger.warn('asset-description re-index failed:', cause)
       }
-      // The re-index wrote search rows directly (not via the watcher → onApplied
-      // path), so nothing invalidated the index-backed query caches. Listeners
-      // refresh them so ⌘K reflects the new descriptions.
+      // The re-index bypasses the watcher, so index-backed caches need this.
       emitDescriptionsIndexed()
     }
     if (isStale()) {
@@ -455,11 +406,8 @@ class AssetDescriptionSessionImpl implements AssetDescriptionSession {
   }
 
   /**
-   * A note changed — re-evaluate the eligible assets it references. This is the
-   * "relevant note changes" trigger: an asset already on disk that a note edit
-   * newly makes public (referenced by a non-private note) gets described, even
-   * though the asset file itself did not change. Already-described assets fall
-   * through the reconcile's hash check cheaply, so re-marking is harmless.
+   * A note edit can newly make an existing asset public, so the assets it
+   * references get re-marked. Already-described assets pass the hash check.
    */
   async #markAssetsFromNotes(notePaths: readonly string[]): Promise<void> {
     const referenced = new Set<string>()
@@ -528,9 +476,8 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       return outcome(0, null)
     }
 
-    // Re-resolved every pass: a provider added in Settings mid-session must be
-    // seen by the very next pass. Unlike capture there is no non-AI fallback —
-    // no provider means nothing can be described, so the pass stops.
+    // Re-resolved every pass so a provider added mid-session takes effect.
+    // Unlike capture there is no non-AI fallback, so the pass stops.
     const config = aiProviderConfig.defaultProvider()
     if (config === null) {
       return outcome(total, { reason: 'config', message: 'No AI provider is configured.' })
@@ -653,19 +600,17 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
   }
 
   /**
-   * Process one asset. Throws on transient (auth/network) failure to stop the pass.
+   * Throws on a transient (auth/network) failure to stop the pass.
    */
   async #processAsset(assetPath: string, ctx: AssetContext): Promise<AssetStep> {
     const { assetStore, noteFile, assetPrivacy, assetDescriber, clock } = this.#deps
     const assetType = assetTypeFor(assetPath)
     if (assetType === null) {
-      return { kind: 'skipped', reason: 'gone' } // defensive: an ineligible path slipped in
+      return { kind: 'skipped', reason: 'gone' } // an ineligible path slipped in
     }
 
-    // Gate first, on the notes index: never read or send an asset's bytes until a
-    // non-private note is associated with it (and no private note is). Waiting for
-    // the association before attempting keeps private and unreferenced assets
-    // entirely untouched — they are never read, hashed, or sent to a provider.
+    // Gate first on the notes index, so private and unreferenced assets are
+    // never read, hashed, or sent to a provider.
     const verdict = await assetPrivacy.classifyAsset(assetPath, ctx.generation)
     if (ctx.isStale()) {
       return { kind: 'stop', stopped: STALE }
@@ -677,12 +622,9 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       return { kind: 'skipped', reason: 'unreferenced' }
     }
 
-    // Read the (small) description and identify a user-authored file we must never
-    // touch. The up-to-date decision is the content hash below — never mtime/size,
-    // which an mtime-preserving replacement (`cp -p`, a restore, a sync) could spoof
-    // into a false skip and strand a stale description; the index compares content
-    // hashes for the same reason (see indexing/hash). The stat is used only for the
-    // pre-read size cap.
+    // The up-to-date check uses the content hash below, never mtime or size:
+    // an mtime-preserving replacement (`cp -p`, a restore, a sync) would cause
+    // a false skip. The stat serves only the pre-read size cap.
     const stat = ctx.statByPath.get(assetPath)
     const descriptionPath = descriptionPathFor(assetPath)
     const existing = await this.#readDescriptionSource(descriptionPath, ctx.generation)
@@ -694,8 +636,7 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       }
     }
 
-    // Cap before reading when the stat is known — never pull an oversize file's
-    // bytes into memory just to skip it.
+    // Cap before reading so an oversize file never loads into memory.
     if (stat !== undefined && stat.size > MAX_ASSET_BYTES) {
       return { kind: 'skipped', reason: 'oversize' }
     }
@@ -705,19 +646,19 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       base64 = await assetStore.readBase64(assetPath, ctx.generation)
     } catch (cause) {
       if (isAppError(cause) && cause.kind === 'notFound') {
-        return { kind: 'skipped', reason: 'gone' } // removed since it was observed
+        return { kind: 'skipped', reason: 'gone' }
       }
       throw cause
     }
 
     const sourceSize = base64ByteLength(base64)
     if (sourceSize > MAX_ASSET_BYTES) {
-      return { kind: 'skipped', reason: 'oversize' } // belt: no stat was available
+      return { kind: 'skipped', reason: 'oversize' } // when no stat was available
     }
 
     const sourceHash = await sha256Hex(base64)
     if (managed !== null && managed.sourceHash === sourceHash) {
-      return { kind: 'skipped', reason: 'up-to-date' } // mtime moved but content identical
+      return { kind: 'skipped', reason: 'up-to-date' }
     }
 
     if (ctx.isStale()) {
@@ -736,9 +677,9 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       })
     } catch (cause) {
       if (isAssetDescriptionRejected(cause)) {
-        return { kind: 'refused' } // permanent — log only, no failure description
+        return { kind: 'refused' }
       }
-      throw cause // auth/network — stop the pass, retry on the next trigger
+      throw cause // auth/network: stop the pass, retry on the next trigger
     }
     if (ctx.isStale()) {
       return { kind: 'stop', stopped: STALE }
@@ -770,8 +711,8 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
     if (input.mode === 'backfill') {
       const listing = await noteFile.listDir(ASSETS_DIR, input.generation)
       return {
-        // iCloud-evicted assets list under their logical names but aren't
-        // readable until downloaded — they get described on a later pass.
+        // iCloud-evicted assets are unreadable until downloaded, so a later
+        // pass describes them.
         paths: listing
           .filter((file) => file.placeholder !== true)
           .map((file) => file.path)
@@ -789,9 +730,8 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
   }
 
   /**
-   * File stats for the candidates, keyed by path. Reuses backfill's listing; for
-   * incremental it lists `assets/` best-effort — a failure just means the pass
-   * reads every asset instead of skipping unchanged ones by stat.
+   * Reuses the backfill listing. Incremental lists `assets/` best-effort: on
+   * failure the size cap runs only after the read.
    */
   async #statMap(
     input: ReconcileAssetDescriptionsInput,
@@ -814,16 +754,13 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
         onProgress: (done, total) => operation.progress(done, total),
       })
     } catch (cause) {
-      // `reconcile` is contracted not to throw, but finalize the operation
-      // defensively so an unexpected failure never strands a "running" entry
-      // in the operations UI.
+      // `reconcile` never throws by contract. This keeps an unexpected failure
+      // from stranding a "running" entry in the operations UI.
       operation.fail('Failed to describe assets.')
       throw cause
     }
-    // Make the new descriptions searchable: re-index the notes that reference the
-    // assets we just described (Plan 20 search integration). A failure here must
-    // not fail the backfill — the descriptions are written; search folds them on
-    // the next re-index or a rebuild.
+    // A failed re-index does not fail the backfill: the descriptions are
+    // written, and search folds them in on the next re-index.
     if (outcome.describedAssetPaths.length > 0 && indexGeneration !== null) {
       try {
         await indexLifecycle.reindexNotesReferencing(outcome.describedAssetPaths, {
@@ -833,9 +770,7 @@ class AssetDescriptionServiceImpl implements AssetDescriptionService {
       } catch (cause) {
         logger.warn('asset-description re-index failed:', cause)
       }
-      // The re-index wrote search rows directly (not via the watcher → onApplied
-      // path), so the index-backed query caches need a refresh for ⌘K to reflect
-      // the new descriptions.
+      // The re-index bypasses the watcher, so index-backed caches need this.
       this.#emitDescriptionsIndexed()
     }
     if (outcome.stopped === null || outcome.stopped.reason === 'stale') {

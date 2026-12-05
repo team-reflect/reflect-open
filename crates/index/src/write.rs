@@ -29,18 +29,17 @@ pub(super) mod claim_tier {
     /// Frontmatter or derived alias (same test-only story as `TITLE`).
     #[cfg(test)]
     pub const ALIAS: i64 = 3;
-    /// Filename stem — the weakest address.
+    /// Filename stem, the weakest address.
     pub const BASENAME: i64 = 4;
 }
 
 /// Replace all rows for `note.path` with its current projection. Caller wraps
 /// this in a transaction; statements are cached so a batch rebuild reuses them.
 ///
-/// We clear the note via `remove_note` (which deletes the `notes` row and lets
-/// `ON DELETE CASCADE` clear every child table) and then insert fresh rows.
-/// The schema's foreign keys — not a hand-maintained `DELETE` list here — are the
-/// single source of truth for what belongs to a note, so new child tables (Plan
-/// 09 embeddings, etc.) need no change to this function.
+/// `remove_note` deletes the `notes` row and lets `ON DELETE CASCADE` clear
+/// every child table, then fresh rows go in. The schema's foreign keys, not a
+/// `DELETE` list here, define what belongs to a note, so a new child table
+/// needs no change to this function.
 pub(super) fn apply_note(conn: &Connection, note: &IndexedNote) -> AppResult<()> {
     remove_note(conn, &note.path)?;
     let path = note.path.as_str();
@@ -196,7 +195,7 @@ pub(super) fn apply_note(conn: &Connection, note: &IndexedNote) -> AppResult<()>
     )?;
     // The FTS body carries the note text plus any referenced assets' description
     // text (Plan 20), so a query matching a description surfaces the note. Only
-    // the search index is enriched — `preview` and the AI-reachable text above
+    // the search index is enriched: `preview` and the AI-reachable text above
     // stay the note body alone.
     let search_body = if note.asset_text.is_empty() {
         note.text.clone()
@@ -213,18 +212,18 @@ pub(super) fn apply_note(conn: &Connection, note: &IndexedNote) -> AppResult<()>
     Ok(())
 }
 
-/// Move every row keyed by `from` to `to` — the projection half of a file
+/// Move every row keyed by `from` to `to`: the projection half of a file
 /// rename (Plan 17). The row *moves* rather than being re-created so nothing
-/// derived is lost: pinned state, conflict flags, and (critically) embedding
-/// chunks, whose vectors must survive a rename — re-embedding costs the user
-/// real BYOK money for identical content.
+/// derived is lost: pinned state, conflict flags, and embedding chunks, whose
+/// vectors survive a rename because re-embedding identical content costs the
+/// user BYOK money.
 ///
 /// Caller wraps this in a transaction with `defer_foreign_keys` ON: the child
 /// tables reference `notes(path)` and SQLite would otherwise reject updating
 /// the parent key while children point at it.
 ///
-/// An occupied destination refuses (loudly), like the filesystem half
-/// (`move_note_file`): the collision probe raced something — the caller's
+/// An occupied destination is an error, like the filesystem half
+/// (`move_note_file`): the collision probe raced something, the caller's
 /// transaction rolls back, the rename reports failed, and the filename
 /// drifts until the next settled rename retries. One rule, no adoption
 /// heuristics. A missing `from` row is fine: an unindexed file can still be
@@ -344,7 +343,7 @@ fn claim_unless_held(conn: &Connection, path: &str, key: &str, tier: i64) -> App
 }
 
 /// Wipe every derived table (for a full rebuild driven by TS). Deleting `notes`
-/// cascades to every child table; `search_fts` (a virtual table, no FK) is
+/// cascades to every child table; `search_fts` and the embedding tables are
 /// cleared explicitly. `index_meta` is intentionally preserved across a rebuild.
 pub(super) fn clear_index(conn: &Connection) -> AppResult<()> {
     sql::execute(conn, Query::delete().from_table(Notes::Table))?;
@@ -356,8 +355,8 @@ pub(super) fn clear_index(conn: &Connection) -> AppResult<()> {
 
 /// Re-stamp a note row's stored `mtime` (and `updated_at`, which `apply_note`
 /// keeps equal to it) without touching the projection. The reconcile calls
-/// this when a file's content hash still matches but its listed mtime doesn't
-/// — otherwise the stale stamp costs a re-read on every future pass. A path
+/// this when a file's content hash still matches but its listed mtime does
+/// not, since a stale stamp costs a re-read on every future pass. A path
 /// with no row matches nothing: a touch must never resurrect a removed note.
 pub(super) fn touch_note(conn: &Connection, path: &str, mtime: i64) -> AppResult<()> {
     sql::execute(
@@ -389,7 +388,6 @@ pub(super) fn remove_note(conn: &Connection, path: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Upsert one `index_meta` key.
 pub(super) fn set_meta(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
     sql::execute(
         conn,

@@ -10,8 +10,7 @@ import { placeOldTitleAlias } from './alias-placement.ts'
 
 /**
  * The pure helpers (`parseNote`, `nextAliases`, `upsertFrontmatter`) stay real
- * so the alias math is exercised, not restated — the same split as the
- * coordinator tests.
+ * so the alias math is exercised, not restated.
  */
 
 const PATH = 'notes/subject.md'

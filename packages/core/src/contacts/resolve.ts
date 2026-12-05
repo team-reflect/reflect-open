@@ -4,11 +4,8 @@ import type { ContactMatch } from './commands.ts'
  * Attendee resolution for the calendar flow (see
  * docs/porting/calendar-meetings-integration.md): a meeting attendee's email
  * is looked up in Apple Contacts so the created person note can be pre-filled.
- * Exported ahead of that flow shipping — the suggested-contact card and the
- * meeting flow share this policy.
  */
 
-/** Normalize an email for comparison: trimmed, lowercased. */
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase()
 }

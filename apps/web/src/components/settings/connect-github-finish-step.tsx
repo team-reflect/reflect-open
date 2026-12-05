@@ -7,8 +7,8 @@ interface ConnectGithubFinishStepProps {
   state: Extract<ConnectGithubWizardState, { step: 'finish' }>
   wizard: ConnectGithubWizardService
   /**
-   * `row`: desktop dialog — small buttons side by side, escape hatches
-   * leading. `stack`: mobile sheet — full-width buttons, primary action
+   * `row`: desktop dialog, small buttons side by side, escape hatches
+   * leading. `stack`: mobile sheet, full-width buttons, primary action
    * first (the platform's bottom-sheet convention).
    */
   layout: 'row' | 'stack'
@@ -16,10 +16,10 @@ interface ConnectGithubFinishStepProps {
 
 /**
  * The connect wizard's finish step, shared by the desktop dialog and the
- * mobile drawer so every user-facing string lives once. Renders the finish
- * view: the public-repo consent question, the create/grant handoffs, the
- * in-flight state, or a failure with its escape back to the repo step. Only
- * button sizing/stacking varies by `layout`.
+ * mobile drawer so every user-facing string lives once: the public-repo
+ * consent question, the create/grant handoffs, the in-flight state, or a
+ * failure with its escape back to the repo step. Only button sizing and
+ * stacking varies by `layout`.
  */
 export function ConnectGithubFinishStep({
   state,

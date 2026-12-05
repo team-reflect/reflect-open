@@ -15,12 +15,11 @@ import { renderSelectionPrompt } from './selection-prompts.ts'
 import { returnNull } from '@ocavue/utils'
 
 /**
- * The editor AI menu's provider call: one BYOK streaming completion that
- * transforms a text selection with a chosen prompt. Unlike the chat engine
- * there is no history and no tools — the model sees the rendered prompt and
- * nothing else (broader context is the copilot's job). The selection only
- * enters the payload as a {@link CloudSafe} value, so a private note's
- * content cannot typecheck its way here.
+ * One BYOK streaming completion that transforms a text selection with a
+ * chosen prompt. There is no history and no tools: the model sees the
+ * rendered prompt and nothing else. The selection only enters the payload as
+ * a {@link CloudSafe} value, so a private note's content cannot typecheck its
+ * way here.
  */
 
 /**
@@ -36,12 +35,9 @@ const TRANSFORM_SYSTEM_PROMPT = [
 
 export interface SelectionTransformRequest {
   /**
-   * The note the selection comes from, with its live privacy flag (the privacy subject).
+   * The note the selection comes from, with its live privacy flag.
    */
   note: CloudSendable
-  /**
-   * The selected text. It reaches the provider only through the privacy gate.
-   */
   selectedText: string
   /**
    * The prompt body (may contain `{{selectedText}}`).
@@ -57,9 +53,6 @@ export interface SelectionTransformRequest {
   signal?: AbortSignal
 }
 
-/**
- * One normalized event in a selection transform's stream.
- */
 export type TransformStreamEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'complete'; text: string }
@@ -74,14 +67,11 @@ export interface SelectionTransformServiceDeps {
   readonly privacy: PrivacyService
 }
 
-/**
- * Runs a prompt on an editor selection and streams the replacement text.
- */
 export interface SelectionTransformService {
   /**
-   * Stream a selection transform from the user's configured provider, yielding
-   * normalized {@link TransformStreamEvent}s. The stream terminates with exactly
-   * one of `complete` (carrying the full accumulated text), `aborted`, or
+   * Stream a selection transform from the user's configured provider. The
+   * stream terminates with exactly one of `complete` (carrying the full
+   * accumulated text), `aborted`, or
    * `error`. A missing provider, a private note and a missing API key each
    * end the stream with an `error` before any provider call.
    */
@@ -154,23 +144,17 @@ export function createSelectionTransformService(
   return new SelectionTransformServiceImpl(deps)
 }
 
-/**
- * {@link streamTransformTurn}'s options: the rendered prompt plus the abort signal.
- */
 export interface TransformTurnOptions {
   /**
    * The fully rendered, model-facing prompt.
    */
   prompt: string
-  /**
-   * Aborts the provider call mid-stream.
-   */
   signal?: AbortSignal | undefined
 }
 
 /**
- * The engine under {@link SelectionTransformService.transform}, taking a concrete model — the
- * seam tests drive with a mock model instead of a provider.
+ * The engine under {@link SelectionTransformService.transform}, taking a
+ * concrete model so it runs without a provider.
  */
 export async function* streamTransformTurn(
   ctx: { logger: LoggerService },
@@ -212,8 +196,8 @@ export async function* streamTransformTurn(
 
     yield { type: 'complete', text }
   } catch (cause) {
-    // Belt and braces: most failures surface as `error` parts above, but a
-    // synchronous throw (bad config, aborted before first byte) lands here.
+    // Most failures surface as `error` parts above, but a synchronous throw
+    // (bad config, aborted before first byte) lands here.
     if (options.signal?.aborted === true) {
       yield { type: 'aborted' }
       return

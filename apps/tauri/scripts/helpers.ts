@@ -9,7 +9,9 @@ export const TARGET_DIR = join(ROOT_DIR, 'target')
 
 const BETA_OVERLAY = 'tauri.beta.conf.json'
 
-/** Runs the Tauri CLI with inherited stdio. `env` is added to the current environment. */
+/**
+ * Runs the Tauri CLI with inherited stdio. `env` is added to the current environment.
+ */
 export async function runTauri(args: readonly string[], env?: NodeJS.ProcessEnv): Promise<void> {
   await exec(join(APP_DIR, 'node_modules', '.bin', 'tauri'), args, {
     throwOnError: true,
@@ -40,7 +42,9 @@ export function getFlavorOverlay(): string | null {
   return packageJson.version.includes('-') ? BETA_OVERLAY : null
 }
 
-/** The `--config` arguments that select the flavor. */
+/**
+ * The `--config` arguments that select the flavor.
+ */
 export function getFlavorConfigArgs(): string[] {
   const overlay = getFlavorOverlay()
   return overlay ? ['--config', overlay] : []

@@ -3,50 +3,54 @@ import { isDeepEqual } from '@ocavue/utils'
 import { WritableStore } from '@reflect/core'
 import { useSelector } from '@/lib/use-store.ts'
 
-/** Autocomplete-trigger characters the toolbar can type into the editor. */
 export type FormattingTriggerText = '/' | '[[' | '#'
 
 /**
  * The command surface a focused editor offers the toolbar. Each closes over
- * the live ProseKit editor instance; none require the caller to know the
- * editor's identity or path.
+ * the live ProseKit editor instance.
  */
 export interface FormattingToolbarCommands {
-  /** Cycle other content -> bullet -> ordered -> text */
+  /**
+   * Cycle other content -> bullet -> ordered -> text
+   */
   cycleBulletOrderedList: () => void
-  /** Cycle other content → square checklist → round task → square checklist. */
+  /**
+   * Cycle other content → square checklist → round task → square checklist.
+   */
   cycleCheckableList: () => void
   indent: () => void
   dedent: () => void
   moveUp: () => void
   moveDown: () => void
-  /** Type an autocomplete trigger at the caret, opening its menu. */
+  /**
+   * Type an autocomplete trigger at the caret, opening its menu.
+   */
   insertTrigger: (text: FormattingTriggerText) => void
-  /** Blur the editor, dropping the software keyboard (and this toolbar). */
+  /**
+   * Blur the editor, dropping the software keyboard (and this toolbar).
+   */
   dismissKeyboard: () => void
   /**
    * Persist picked files into the graph's `assets/` and insert their markdown
-   * at the caret — `![](…)` for an image, a `[name](…)` link otherwise, the
+   * at the caret: `![](…)` for an image, a `[name](…)` link otherwise, the
    * same markdown a paste or drop produces. A no-op without
    * {@link ToolbarState.canAttachFiles}.
    */
   attachFiles: (files: File[]) => Promise<void>
   /**
-   * Scroll the caret back into view if it left the visible area; a no-op
-   * while it is visible. Called by the keyboard reveal, not a toolbar button.
+   * Scroll the caret back into view if it left the visible area.
    */
   scrollCaretIntoView: () => void
 }
 
-/** What the mobile shell's toolbar renders for the focused editor. */
+/**
+ * What the mobile shell's toolbar renders for the focused editor.
+ */
 export interface FormattingToolbar {
   capabilities: ToolbarState
   commands: FormattingToolbarCommands
 }
 
-/**
- * The active toolbar and the bridge instance (an opaque token) that owns it.
- */
 interface ActiveFormattingToolbar {
   owner: symbol
   toolbar: FormattingToolbar
@@ -54,10 +58,10 @@ interface ActiveFormattingToolbar {
 
 /**
  * Module-scope store for "the focused editor's toolbar". The daily carousel
- * keeps up to three editors mounted at once, so ownership is claimed per
- * bridge instance (an opaque token) on focus and released on blur — a stale
- * release from a blurring editor can never clobber the one that just took
- * focus, because focusout always precedes the next editor's focusin.
+ * keeps several editors mounted at once, so ownership is claimed per bridge
+ * instance on focus and released on blur. A stale release from a blurring
+ * editor never clobbers the one that just took focus, because focusout
+ * always precedes the next editor's focusin.
  */
 const active = new WritableStore<ActiveFormattingToolbar | null>(null, isDeepEqual)
 
@@ -71,7 +75,7 @@ export function publishFormattingToolbar(owner: symbol, toolbar: FormattingToolb
 }
 
 /**
- * Release the active toolbar, but only if `owner` still holds it — a blurred
+ * Release the active toolbar, but only if `owner` still holds it, a blurred
  * editor unpublishing after another editor already took over is a no-op.
  */
 export function clearFormattingToolbar(owner: symbol): void {
@@ -86,9 +90,9 @@ function selectToolbar(value: ActiveFormattingToolbar | null): FormattingToolbar
 }
 
 /**
- * The focused editor's toolbar as reactive state — `null` when no editor is
+ * The focused editor's toolbar as reactive state, `null` when no editor is
  * focused (e.g. the keyboard was raised by the All-tab search field, where a
- * formatting toolbar would be nine dead buttons).
+ * formatting toolbar would be all dead buttons).
  */
 export function useFormattingToolbar(): FormattingToolbar | null {
   return useSelector(active, selectToolbar)
@@ -97,7 +101,7 @@ export function useFormattingToolbar(): FormattingToolbar | null {
 /**
  * The focused editor's commands, or `null` when none is focused (always the
  * case off the touch surface). The non-reactive twin of
- * {@link useFormattingToolbar}, for the keyboard caret reveal.
+ * {@link useFormattingToolbar}.
  */
 export function focusedEditorCommands(): FormattingToolbarCommands | null {
   return active.get()?.toolbar.commands ?? null

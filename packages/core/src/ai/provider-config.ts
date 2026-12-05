@@ -1,21 +1,28 @@
 import type { AiProviderConfig } from '../settings/schema.ts'
 
 /**
- * Pure transforms over the configured-AI-provider state (Plan 10). The
- * default is a single id (`defaultAiProviderId` in the settings document), so
- * "at most one default" holds by construction; a dangling id resolves through
- * {@link defaultAiProvider}'s first-entry fallback. Callers pair these with
- * the keychain bindings in `secrets.ts` — the state never carries the keys
- * themselves.
+ * Pure transforms over the configured-AI-provider state. The default is a
+ * single id (`defaultAiProviderId` in the settings document), so "at most one
+ * default" holds by construction; a dangling id resolves through
+ * {@link defaultAiProvider}'s first-entry fallback. The state never carries
+ * the API keys: they live in the keychain (`secrets.ts`).
  */
 
-/** The two settings-document keys these transforms operate on, together. */
+/**
+
+ * The two settings-document keys these transforms operate on, together.
+
+ */
 export interface AiProvidersState {
   providers: AiProviderConfig[]
   defaultProviderId: string | null
 }
 
-/** How many trailing key characters are kept as the display hint. */
+/**
+
+ * How many trailing key characters are kept as the display hint.
+
+ */
 export const KEY_HINT_LENGTH = 5
 
 /**
@@ -77,7 +84,11 @@ export const TRANSCRIPTION_PROVIDERS = ['openai', 'google'] as const
 
 export type TranscriptionProvider = (typeof TRANSCRIPTION_PROVIDERS)[number]
 
-/** A configured entry known to belong to a transcription-capable provider. */
+/**
+
+ * A configured entry known to belong to a transcription-capable provider.
+
+ */
 export type TranscriptionConfig = AiProviderConfig & { provider: TranscriptionProvider }
 
 /**
@@ -102,20 +113,28 @@ export function pickTranscriptionConfig(state: AiProvidersState): TranscriptionC
   return null
 }
 
-/** The transcription entry a pass should use, with its keychain key. */
+/**
+
+ * The transcription entry a pass should use, with its keychain key.
+
+ */
 export interface TranscriptionTarget {
   config: TranscriptionConfig
   apiKey: string
 }
 
-/** Why no target resolved: nothing configured, or nothing with a key. */
+/**
+
+ * Why no target resolved: nothing configured, or nothing with a key.
+
+ */
 export type TranscriptionMiss = 'no-provider' | 'no-key'
 
 /**
  * Size guard for one recording segment, applied before any bytes are read.
- * Rotation-sized segments run a few megabytes, far under every provider's
- * request ceiling — this guards against encoder surprises (an ignored
- * bitrate hint), and tripping it skips the segment, never tombstones it.
+ * Rotation-sized segments sit far under every provider's request ceiling, so
+ * this guards against encoder surprises (an ignored bitrate hint). Tripping it
+ * skips the segment, never tombstones it.
  */
 export const TRANSCRIPTION_MAX_SEGMENT_BYTES = 24 * 1024 * 1024
 

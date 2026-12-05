@@ -108,7 +108,7 @@ function findBelow(state: NavigationState): Route {
 }
 
 /**
- * The animation an arrival deserves, V1 semantics: entering the note stack
+ * The animation an arrival deserves, Reflect Classic semantics: entering the note stack
  * slides in, leaving it slides out, moving within it follows history order,
  * and root-to-root moves (tab switches, date links) stay instant. Only a card
  * pushed onto the screen being left slides in; one that lands over any other

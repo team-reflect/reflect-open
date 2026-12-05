@@ -14,15 +14,14 @@ import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 /**
- * The Graphs screen (route kind `graphs`) — the mobile graph switcher as an
- * iOS checkmark-selection list, pushed from Settings. iCloud Drive graphs
- * list first (they sync across devices), the on-device root below; tapping a
- * row switches to it, and a confirmed switch remounts the whole workspace
- * (the router is keyed by graph root), which pops this screen implicitly.
- * Creating a graph lives in its own sheet ({@link NewGraphDrawer}) rather
- * than an inline form. Storage roots are re-read on every mount — container
- * paths must never be cached across sessions, and another device may have
- * added a graph since the last look.
+ * The Graphs screen (route kind `graphs`): the mobile graph switcher as an
+ * iOS checkmark-selection list. iCloud Drive graphs list first (they sync
+ * across devices), the on-device root below. Tapping a row switches to it,
+ * and a confirmed switch remounts the whole workspace (the router is keyed by
+ * graph root), which pops this screen. Creating a graph lives in its own
+ * sheet ({@link NewGraphDrawer}). Storage roots are re-read on every mount:
+ * container paths are never cached across sessions, and another device may
+ * have added a graph since the last look.
  */
 export function MobileGraphs(): ReactElement {
   const { canBack } = useScreenEntry()

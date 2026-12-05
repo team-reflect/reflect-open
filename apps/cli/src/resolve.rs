@@ -14,7 +14,6 @@ use crate::note_file::{checked_note_path, parse_note_meta, read_note, read_note_
 use crate::paths::{daily_path, parse_calendar_date};
 use reflect_index::text::keys::fold_key;
 
-/// What a `<note>` argument resolved to.
 pub enum ResolvedNote {
     /// A daily reference; the file may not exist yet (dailies are lazy).
     Daily { date: String, rel_path: String },

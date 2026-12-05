@@ -20,7 +20,7 @@ describe('editorBodyWithDefaultBullet', () => {
 
   it('never seeds a note that already has content', () => {
     expect(editorBodyWithDefaultBullet('- existing\n', true)).toBe('- existing\n')
-    // A titled new note (⌘N) keeps its `#` heading body — caret in the title,
+    // A titled new note (⌘N) keeps its `#` heading body, caret in the title,
     // not a bullet.
     expect(editorBodyWithDefaultBullet('#\n', true)).toBe('#\n')
   })

@@ -12,55 +12,56 @@ import { attachSnapPager, type SnapPager } from '@/lib/snap-pager.ts'
 import { usePrefersReducedMotion } from '@/mobile/use-reduced-motion.ts'
 
 /**
- * How close (in weeks) a settled page may get to a window edge before the
+ * How close a settled page may get to a window edge before the
  * window re-centers around the displayed week.
  */
-export const WEEK_RECENTER_MARGIN = 3
+export const WEEK_RECENTER_MARGIN_WEEKS = 3
 
 /**
- * True when `index` sits within `margin` weeks of either window edge — the
- * signal to rebuild the window centered on the displayed week. Pure for
- * testing.
+ * True when `index` sits within `margin` weeks of either window edge, so the
+ * window must rebuild centered on the displayed week.
  */
 export function shouldRecenterWeeks(
   window: WeekWindow,
   index: number,
-  margin: number = WEEK_RECENTER_MARGIN,
+  margin: number = WEEK_RECENTER_MARGIN_WEEKS,
 ): boolean {
   return index < margin || index >= window.count - margin
 }
 
 export interface WeekStrip {
-  /** Attach to the strip's horizontal scroller. */
+  /**
+   * Attach to the strip's horizontal scroller.
+   */
   scrollerRef: RefObject<HTMLDivElement | null>
-  /** The current window of week slides. */
   weekWindow: WeekWindow
-  /** Week-start of the visible (possibly browsed-to) week — the month header. */
+  /**
+   * Week-start of the visible, possibly browsed-to, week. The month header
+   * follows it.
+   */
   displayedWeekStart: string
   /**
    * Bring `target`'s week into view. For arrivals that don't change the
-   * selected `date` (Today / title taps while already on today, tab
-   * re-arrivals) — a changed `date` re-centers the strip by itself.
+   * selected `date` (Today or title taps while already on today, tab
+   * re-arrivals). A changed `date` re-centers the strip by itself.
    */
   showWeekOf: (target: string) => void
 }
 
 /**
- * Drives the calendar strip's week paging (V1 parity): a native horizontal
- * scroller that snaps to one week slide at a time, over a re-centering
- * {@link WeekWindow}. Paging **browses** — it moves the visible week (and the
- * month header) without changing the selection; tapping a day navigates, and
- * the strip scrolls back to the selected `date` whenever it changes (a carousel
- * swipe, a date link, Today).
+ * Drives the calendar strip's week paging: a native horizontal scroller that
+ * snaps to one week slide at a time, over a re-centering {@link WeekWindow}.
+ * Paging only browses: it moves the visible week and the month header, not
+ * the selection. Tapping a day navigates, and the strip scrolls back to the
+ * selected `date` whenever it changes.
  *
  * The browser moves the strip with the finger and snaps it, so the gesture
  * never waits for the main thread. The month header follows the week nearest
  * a user scroll; a scroll to the selection shows its target week at once.
  *
- * Window rebuilds — a far `date` jump, a week-start setting change, or paging
- * near an edge — always land the rebuilt window's **anchor** week on screen:
- * every rebuild centers the window on the week it needs to show, so the
- * follow effect moves the scroller onto the anchor index uniformly.
+ * Every window rebuild (a far `date` jump, a week-start change, or paging near
+ * an edge) centers the window on the week it must show, so the follow effect
+ * always lands on the anchor index.
  */
 export function useWeekStrip(date: string, weekStartDay: WeekStartDay): WeekStrip {
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -70,10 +71,10 @@ export function useWeekStrip(date: string, weekStartDay: WeekStartDay): WeekStri
     return createWeekWindow(date, weekStartDay)
   })
   const [displayedIndex, setDisplayedIndex] = useState(weekWindow.anchorIndex)
-  // The window start we last reconciled against — a change means a rebuild,
+  // The window start we last reconciled against. A change means a rebuild,
   // so the scroller must move onto the new slides at the anchor.
   const windowStartRef = useRef(weekWindow.start)
-  // The `date` the strip last followed — browsing must not snap back to it.
+  // The `date` the strip last followed, so browsing does not snap back to it.
   const followedDateRef = useRef(date)
 
   const count = useEffectEvent(() => weekWindow.count)
@@ -124,7 +125,7 @@ export function useWeekStrip(date: string, weekStartDay: WeekStartDay): WeekStri
   // position lands in the same frame as the day carousel's (no visible lag).
   useLayoutEffect(() => {
     if (weekWindow.start !== windowStartRef.current) {
-      // Any rebuild centers the window on the week to show — land on it.
+      // Any rebuild centers the window on the week to show.
       windowStartRef.current = weekWindow.start
       followedDateRef.current = date
       pagerRef.current?.restOn(weekWindow.anchorIndex)
@@ -136,10 +137,8 @@ export function useWeekStrip(date: string, weekStartDay: WeekStartDay): WeekStri
     followedDateRef.current = date
     const index = weekIndexOf(weekWindow, date, weekStartDay)
     if (index === -1) {
-      // A far jump: rebuild around the new date; the branch above lands on
-      // it. Runs only on that rare miss, and the rebuilt window contains the
-      // date, so it cannot loop.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // A far jump: rebuild around the new date, and the branch above lands on it.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the rebuilt window contains the date, so this cannot loop
       setWeekWindow(createWeekWindow(date, weekStartDay))
       return
     }

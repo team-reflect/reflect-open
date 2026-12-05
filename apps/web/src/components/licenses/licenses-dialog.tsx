@@ -2,7 +2,6 @@ import type { ReactElement } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.tsx'
 import { LicenseList } from './license-list.tsx'
 
-/** The desktop Open Source Licenses dialog. */
 export function LicensesDialog({
   open,
   onOpenChange,

@@ -1,7 +1,7 @@
-# Reflect V2 Sync Strategy
+# Reflect Open Sync Strategy
 
-The V2 sync direction: a storage/sync adapter model, with AI-assisted conflict resolution above
-the adapters. It complements [Reflect V2 Product Vision](./reflect-v2-product-vision.md).
+The Reflect Open sync direction: a storage/sync adapter model, with AI-assisted conflict resolution above
+the adapters. It complements [Reflect Open Product Vision](./reflect-open-product-vision.md).
 
 > **Status: what shipped** ([Plan 12](./plans/12-backup-and-sync.md),
 > [Plan 16](./plans/16-generic-git-remotes.md), and [Plan 21](./plans/21-icloud-drive-sync.md)
@@ -30,7 +30,7 @@ Git/GitHub is the first serious target: it gives free backup, history, merge bas
 mental model. But Git must not leak into the product as commits, branches, rebases, remotes, or
 merge markers. Plain product states hide them.
 
-Reflect hosts no sync API for the V2 core. An adapter that needs a network service talks
+Reflect hosts no sync API for the Reflect Open core. An adapter that needs a network service talks
 directly to a user-approved provider. Reflect owns the local UX and the adapter interface, not a
 proprietary server path.
 

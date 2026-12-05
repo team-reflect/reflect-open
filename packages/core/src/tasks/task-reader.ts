@@ -11,9 +11,6 @@ import type { Unlisten } from '../unlisten.ts'
  */
 const READ_RETRY_MIN_MS = 250
 
-/**
- * The longest wait between retries of a failed read.
- */
 const READ_RETRY_MAX_MS = 30_000
 
 const indexCommittedSchema = z.object({

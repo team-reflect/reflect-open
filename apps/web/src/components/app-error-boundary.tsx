@@ -10,16 +10,17 @@ import { useCoreServices } from '@/services/services-provider.tsx'
  * indistinguishable from a hang, since WKWebView's console is out of reach.
  * Sentry still records the error: with a boundary present it arrives through
  * the root's `onCaughtError` handler instead of `onUncaughtError` (both are
- * wired in `main.tsx`). Ten quick taps on the settings version field reveal
- * debug actions whose `Trigger test error` row crashes the tree on purpose to
- * drill this screen (`useCrashTest`).
+ * wired in `main.tsx`). The debug action `Trigger test error` crashes the tree on
+ * purpose to drill this screen (`useCrashTest`).
  */
 export function AppErrorBoundary({
   children,
   besideFallback,
 }: {
   children: ReactNode
-  /** Rendered next to the crash card, e.g. to take down native chrome. */
+  /**
+   * Rendered next to the crash card, e.g. to take down native chrome.
+   */
   besideFallback?: ReactNode
 }): ReactElement {
   const { logger } = useCoreServices()

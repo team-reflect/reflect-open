@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { slugForTitle } from './slug.ts'
 
 /**
- * The golden corpus FREEZES the slug rules: changing `slugForTitle`'s output
- * for any of these titles re-slugs existing graphs differently — a rename
- * storm. A failure here is a deliberate-breaking-change gate, not a bug to
- * "fix" by updating the expectation casually.
+ * The golden corpus freezes the slug rules: a changed `slugForTitle` output
+ * re-slugs existing graphs. A failure here marks a breaking change; do not
+ * update the expectation casually.
  */
 const GOLDEN: ReadonlyArray<readonly [title: string, slug: string]> = [
   ['Meeting Notes', 'meeting-notes'],
@@ -64,14 +63,12 @@ describe('slugForTitle', () => {
       const slug = slugForTitle(title)
       expect(slug).not.toBe('')
       expect([...slug].length).toBeLessThanOrEqual(60)
-      // The byte budget is the real filesystem constraint: basenames cap at
-      // 255 *bytes* (APFS/ext4/NTFS), and astral letters cost 4 each — the
-      // 60-point cap must keep every slug inside it.
+      // Basenames cap at 255 *bytes* (APFS, ext4, NTFS), and astral letters
+      // cost 4 bytes each, so the code point cap must keep every slug inside it.
       expect(new TextEncoder().encode(slug).length).toBeLessThanOrEqual(240)
       expect(slug).toBe(slug.toLowerCase())
       expect(slug).toBe(slug.normalize('NFC'))
-      // No path separators, no Windows-reserved characters, no whitespace,
-      // no edge dashes/dots (Windows trims trailing dots/spaces).
+      // Windows trims trailing dots and spaces.
       expect(slug).not.toMatch(/[\s/\\:*?"<>|.]/)
       expect(slug).not.toMatch(/^-|-$/)
     },

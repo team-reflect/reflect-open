@@ -8,10 +8,9 @@ function selectConnected(state: GithubAuthState): boolean | null {
 }
 
 /**
- * Whether a GitHub credential is stored on this machine (keychain presence,
- * not validity — a dead token surfaces at use time with its real error).
- * Gates GitHub-only affordances like private-link sharing; machine-level.
- * False until the first keychain read answers.
+ * Whether this machine's keychain holds a GitHub credential. It checks
+ * presence, not validity: a dead token fails at use time with its real
+ * error. False until the first keychain read answers.
  */
 export function useGithubConnected(): boolean {
   const { githubAuth, logger } = useCoreServices()

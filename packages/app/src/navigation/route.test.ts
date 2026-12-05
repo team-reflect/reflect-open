@@ -17,7 +17,8 @@ describe('routeForPath', () => {
   })
 
   it('routes a daily file with an impossible calendar date as a plain note', () => {
-    // dailyPath() would throw on 2026-02-31 — navigation must not crash.
+    // `dailyPath()` throws on 2026-02-31, so the path stays a plain note.
+
     expect(routeForPath('daily/2026-02-31.md')).toEqual({
       kind: 'note',
       path: 'daily/2026-02-31.md',

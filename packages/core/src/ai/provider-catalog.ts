@@ -10,45 +10,48 @@ import type {
 
 import { DEFAULT_OPENAI_COMPATIBLE_MODEL } from './openai-compatible.ts'
 
-/** A compile-time guarantee that an array has at least one element. */
 type NonEmptyArray<ElementType> = [ElementType, ...ElementType[]]
 
 /**
  * The static BYOK provider catalog (Plan 10): display names, key hints, and
- * the curated model list the settings UI offers per provider. This is policy
- * data, not configuration — the user's chosen entries live in settings as
- * `AiProviderConfig` values.
+ * the curated model list per provider. The user's chosen entries live in
+ * settings as `AiProviderConfig` values.
  */
 
-/** One selectable model in a provider's curated list. */
+/**
+ * One selectable model in a provider's curated list.
+ */
 export interface AiModelOption<Id extends string = string> {
-  /** The provider's model identifier, sent verbatim on API calls. */
+  /**
+   * The provider's model identifier, sent verbatim on API calls.
+   */
   id: Id
-  /** Human-readable name shown in pickers. */
   label: string
   /**
-   * The model's context window in tokens — a deliberate floor, not a spec
-   * sheet: the chat engine only needs a budget that never exceeds the real
-   * window (`ai/chat/context-window`), so undershooting is safe and exact
-   * vendor numbers don't matter.
+   * The model's context window in tokens. A deliberate floor: the chat budget
+   * (`ai/chat/context-window`) must never exceed the real window, so
+   * undershooting is safe.
    */
   contextWindow: number
 }
 
-/** One supported BYOK provider. */
 export interface AiProviderInfo<Id extends AiProviderId = AiProviderId> {
   id: Id
-  /** Human-readable provider name shown in pickers. */
   label: string
-  /** Whether a non-empty key must be stored before this provider can be used. */
   apiKeyRequired: boolean
-  /** Placeholder illustrating the provider's API-key format. */
+  /**
+   * Placeholder illustrating the provider's API-key format.
+   */
   keyPlaceholder: string
-  /** Curated models, most capable first (the first is the picker default). */
+  /**
+   * Curated models, most capable first. The first is the picker default.
+   */
   models: NonEmptyArray<AiModelOption>
 }
 
-/** Drop the `(string & {})` escape hatch, leaving only the known literals. */
+/**
+ * Drop the `(string & {})` escape hatch, leaving only the known literals.
+ */
 type KnownId<T> = T extends string ? (string extends T ? never : T) : never
 
 type AnthropicModelId = KnownId<Parameters<AnthropicProvider>[0]>
@@ -99,7 +102,9 @@ const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', contextWindow: 1_000_000 },
 ]
 
-/** The providers a user adds with an API key form, in picker order. */
+/**
+ * The providers a user adds with an API key form, in picker order.
+ */
 export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProviderId>> = [
   {
     id: 'openai',
@@ -150,7 +155,6 @@ export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProvider
   },
 ]
 
-/** Every supported provider. */
 export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
   ...API_KEY_AI_PROVIDERS,
   {
@@ -164,7 +168,9 @@ export const AI_PROVIDERS: NonEmptyArray<AiProviderInfo> = [
   },
 ]
 
-/** The catalog entry for `id` (every `AiProviderId` is in the catalog). */
+/**
+ * The catalog entry for `id`. Every `AiProviderId` is in the catalog.
+ */
 export function aiProvider(id: AiProviderId): AiProviderInfo {
   const provider = AI_PROVIDERS.find((candidate) => candidate.id === id)
   if (!provider) {
@@ -173,7 +179,6 @@ export function aiProvider(id: AiProviderId): AiProviderInfo {
   return provider
 }
 
-/** Whether a configured provider must have a non-empty keychain secret. */
 export function aiProviderRequiresApiKey(id: AiProviderId): boolean {
   return aiProvider(id).apiKeyRequired
 }

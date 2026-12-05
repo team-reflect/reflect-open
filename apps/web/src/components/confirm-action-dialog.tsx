@@ -17,22 +17,27 @@ interface ConfirmActionDialogProps {
   confirmLabel: string
   pendingLabel: string
   variant?: 'default' | 'destructive'
-  /** An extra guard on confirm, e.g. a typed-name check. */
+  /**
+   * An extra guard on confirm, e.g. a typed-name check.
+   */
   confirmDisabled?: boolean
-  /** Focus the confirm button on open instead of the dialog's default target. */
   focusConfirm?: boolean
-  /** Rejects to show its message inline; resolves to close the dialog. */
+  /**
+   * Rejects to show its message inline; resolves to close the dialog.
+   */
   onConfirm: () => Promise<unknown>
   onClose: () => void
-  /** Extra controls between the description and the error, e.g. a name input. */
+  /**
+   * Extra controls between the description and the error, e.g. a name input.
+   */
   children?: (controls: { confirm: () => void; pending: boolean }) => ReactNode
 }
 
 /**
  * A confirm dialog whose confirm button runs an async action. Render it only
  * while open (`{open ? <ConfirmActionDialog … /> : null}`): each mount starts
- * with a clean pending/error state, so callers never reset anything. While
- * the action runs, the dialog can't be dismissed and both buttons are dead.
+ * with a clean pending/error state. While the action runs, the dialog cannot
+ * be dismissed and both buttons are disabled.
  */
 export function ConfirmActionDialog({
   title,

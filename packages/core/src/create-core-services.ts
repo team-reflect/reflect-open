@@ -262,9 +262,6 @@ export interface CoreServices {
    * The typed IPC boundary that turns an untyped native response into a validated domain value.
    */
   readonly ipc: IpcBridgeService
-  /**
-   * Diagnostic logging.
-   */
   readonly logger: LoggerService
   /**
    * Wall time, monotonic time, and timers.
@@ -528,9 +525,6 @@ export interface CoreServices {
  * The mobile-only services that the app reads.
  */
 export interface MobileServices {
-  /**
-   * The haptic engine.
-   */
   readonly haptics: HapticsService
   /**
    * The current App Store subscription, seeded from the last launch.

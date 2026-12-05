@@ -1,8 +1,7 @@
 //! Recent-graphs list (Plan 02).
 //!
-//! The recents list lives in the OS config dir — **never** inside any one
-//! graph's `.reflect/` — so it survives graph deletion and isn't synced as note
-//! content.
+//! The recents list lives in the OS config dir, never inside a graph's
+//! `.reflect/`, so it survives graph deletion and is not synced as note content.
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,7 +18,7 @@ fn store_path() -> AppResult<PathBuf> {
     Ok(base.join("reflect-open").join("recent-graphs.json"))
 }
 
-/// Prepend `entry`, dedupe by `root`, and cap the list. Pure (unit-tested).
+/// Prepend `entry`, dedupe by `root`, and cap the list.
 fn with_entry(mut recents: Vec<RecentGraph>, entry: RecentGraph) -> Vec<RecentGraph> {
     recents.retain(|r| r.root != entry.root);
     recents.insert(0, entry);
@@ -50,7 +49,6 @@ pub fn list() -> AppResult<Vec<RecentGraph>> {
     load_json(&store_path()?)
 }
 
-/// Drop a graph from the recents list (by root path).
 pub fn forget(root: &str) -> AppResult<()> {
     let path = store_path()?;
     let mut recents: Vec<RecentGraph> = load_json(&path)?;

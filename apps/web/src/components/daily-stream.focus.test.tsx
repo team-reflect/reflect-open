@@ -16,8 +16,8 @@ import { noop, returnFalse } from '@ocavue/utils'
 
 /**
  * The stream's arrival-focus contract: every fresh arrival autofocuses the
- * target day, and only a capture arrival — `navigate(..., { focusEditor:
- * true })`, i.e. ⌘D or the sidebar's Daily notes row — asks for the caret at
+ * target day, and only a capture arrival, `navigate(..., { focusEditor:
+ * true })`, i.e. ⌘D or the sidebar's Daily notes row, asks for the caret at
  * the *end* of the day's content (append semantics, mobile double-tap
  * parity). NotePane is replaced by a probe that just reports the focus props
  * it was handed; the real mount-and-focus mechanics live in NotePane.
@@ -30,7 +30,7 @@ import { noop, returnFalse } from '@ocavue/utils'
 
 /**
  * Focus/selection calls the probe's registered handles receive, as
- * `"<method>:<date>[:<arg>]"` — hoisted so the NotePane mock factory can
+ * `"<method>:<date>[:<arg>]"`, hoisted so the NotePane mock factory can
  * reach it.
  */
 const focusLog = vi.hoisted(() => ({ calls: [] as string[] }))
@@ -194,7 +194,7 @@ describe('DailyStream arrival focus', () => {
 
   it('a heading click focuses even while a selection stands elsewhere', async () => {
     // The heading is unselectable chrome (`user-select: none`), so mousedown
-    // on it leaves an editor selection uncollapsed — the click must still
+    // on it leaves an editor selection uncollapsed, the click must still
     // focus rather than treating the stale selection as a copy gesture.
     const today = getIsoToday()
     const { view, anchored, paneFor } = await renderStream()

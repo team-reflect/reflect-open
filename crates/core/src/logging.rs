@@ -10,7 +10,6 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
-/// The active log file.
 const FILE_NAME: &str = "reflect.log";
 
 /// `reflect.log` rotates once it reaches this size.

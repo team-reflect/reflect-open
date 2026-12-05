@@ -1,17 +1,15 @@
 /**
- * Contact-field emails — the canonical `- Email: ada@example.com` V2 shape,
- * plus V1's `- Email:` / nested-value shape. The indexer projects these into
- * `note_emails` so an invite email can find the person note that owns it
- * (attendee resolution in the calendar flow).
+ * Contact-field emails: the canonical `- Email: ada@example.com` Reflect Open shape,
+ * plus Reflect Classic's `- Email:` / nested-value shape. These map an invite
+ * email to the person note that owns it.
  *
  * Ownership is deliberately narrow: only an explicit `Email:` field bullet
- * counts. A bare address in prose — a daily note quoting an email, a meeting
- * note pasting a thread — is a mention, not ownership, and must not capture
- * the address.
+ * counts. A bare address in prose (a daily note quoting an email, a meeting
+ * note pasting a thread) is a mention, not ownership.
  */
 
 /**
- * An `Email:` field bullet (or pre-2023 V1 `Emails`), capturing indentation
+ * An `Email:` field bullet (or pre-2023 Reflect Classic `Emails`), capturing indentation
  * and an optional inline value (group 3, or group 4 when the colon sits inside
  * the emphasis). The label may be wrapped in one emphasis marker (`**`, `__`,
  * `*`, `_`), with the colon inside or outside it. A missing colon is accepted
@@ -20,7 +18,9 @@
 const EMAIL_FIELD_PATTERN =
   /^([ \t]*)[-+*][ \t]+((?:\*\*|__|\*|_)?)emails?(?:\2[ \t]*(?::(.*))?|[ \t]*:\2(.*))$/i
 
-/** A nested unordered-list item, capturing indentation and value. */
+/**
+ * A nested unordered-list item, capturing indentation and value.
+ */
 const LIST_ITEM_PATTERN = /^([ \t]*)[-+*][ \t](.*)$/
 const LEADING_WHITESPACE_PATTERN = /^[ \t]*/
 const MARKDOWN_TAB_WIDTH = 4
@@ -49,7 +49,9 @@ export function canonicalEmail(email: string): string {
   return (mailto?.[1] ?? unwrapped).trim().toLowerCase()
 }
 
-/** Canonicalize, remove blanks, and deduplicate email identities in order. */
+/**
+ * Canonicalize, remove blanks, and deduplicate email identities in order.
+ */
 export function canonicalEmails(values: readonly string[]): string[] {
   const seen = new Set<string>()
   const emails: string[] = []
@@ -90,8 +92,8 @@ function appendEmails(value: string, seen: Set<string>, emails: string[]): void 
 
 /**
  * Every email a note body owns via a contact field, in document order and
- * case-insensitively deduplicated (first casing kept). V2 writes the value on
- * the `- Email:` line. V1 wrote an empty parent followed by nested address
+ * case-insensitively deduplicated (first casing kept). Reflect Open writes the value on
+ * the `- Email:` line. Reflect Classic wrote an empty parent followed by nested address
  * bullets. Run this on the body, frontmatter split off.
  */
 export function extractEmailFields(body: string): string[] {

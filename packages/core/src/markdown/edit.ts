@@ -2,20 +2,15 @@ import { normalizeWikiTarget } from './resolve.ts'
 import { scanInlineWikiLinks } from './scan.ts'
 
 /**
- * Source-level edit helpers (Plan 03). These splice the original string by node
- * position rather than re-serializing the document, so untouched bytes — and
- * thus sync diffs (Plan 12) — stay minimal. (Frontmatter edits live in
- * `frontmatter.ts`'s `upsertFrontmatter`.)
+ * Source-level edit helpers. They splice the original string instead of
+ * re-serializing the document, so untouched bytes and sync diffs stay minimal.
  */
 
 /**
- * Schedule a task by setting its due date to `isoDate` (a `YYYY-MM-DD`), working
- * on the task's **content** — the markdown after the marker. A task's due date is
- * the first calendar-valid `[[YYYY-MM-DD]]` link inside it (the same rule the
- * projection reads), so this replaces that link's target when one exists, else
- * appends `[[isoDate]]` to the content. Returned content is fed back through
- * {@link editTaskLine}; the caller supplies a valid ISO date (the calendar only
- * yields real days).
+ * Set a task's due date on the task's **content** (the markdown after the
+ * marker). The due date is the first calendar-valid `[[YYYY-MM-DD]]` link, the
+ * same rule the projection reads. This replaces that link when one exists,
+ * else appends `[[isoDate]]`. The caller supplies a valid ISO date.
  */
 export function setTaskDueDate(content: string, isoDate: string): string {
   const existing = scanInlineWikiLinks(content).find(
@@ -29,9 +24,8 @@ export function setTaskDueDate(content: string, isoDate: string): string {
 }
 
 /**
- * Unschedule a task: drop its first calendar-valid `[[YYYY-MM-DD]]` due-date link
- * from the content (collapsing the surrounding whitespace), or return the content
- * unchanged when it has no due date. The inverse of {@link setTaskDueDate}.
+ * The inverse of {@link setTaskDueDate}: drop the due-date link and collapse
+ * the surrounding whitespace.
  */
 export function clearTaskDueDate(content: string): string {
   const existing = scanInlineWikiLinks(content).find(
@@ -45,8 +39,8 @@ export function clearTaskDueDate(content: string): string {
 }
 
 /**
- * `[[…]]` has no escaping — strip the characters that would corrupt a link
- * before embedding untrusted text (a page title, a meeting name) in one.
+ * `[[…]]` has no escaping, so this strips the characters that would corrupt a
+ * link before untrusted text goes into one.
  */
 export function wikiLinkSafe(text: string): string {
   return text

@@ -43,9 +43,6 @@ function rewriteInputItem(item: unknown): unknown {
   return item
 }
 
-/**
- * The body gzip-compressed when it is larger than the threshold.
- */
 async function compressBody(
   text: string,
 ): Promise<{ body: string | Uint8Array<ArrayBuffer>; encoding: string | null }> {

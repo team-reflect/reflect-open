@@ -1809,7 +1809,7 @@ export type GraphImportSummary = {
    *  name is held by a differing existing file — a genuine same-name file,
    *  or one the filesystem merely aliases to the same path
    *  (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
-   *  the V1 export keeps them distinct notes). Renamed assets have the
+   *  the Reflect Classic export keeps them distinct notes). Renamed assets have the
    *  imported notes' `assets/…` links rewritten to the suffixed name.
    */
   renamedFiles: number

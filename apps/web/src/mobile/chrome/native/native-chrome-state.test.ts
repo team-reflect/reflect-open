@@ -63,7 +63,7 @@ describe('buildShellChromeState', () => {
       },
       sidebar: {
         selection: 'pinned:reflect-v2.md',
-        pinned: [{ path: 'reflect-v2.md', title: 'Reflect V2' }],
+        pinned: [{ path: 'reflect-v2.md', title: 'Reflect Open' }],
         graphName: 'My Graph',
         graphColor: '#3b82f6',
         graphMenu: [{ type: 'action', id: 'graphs', title: 'Switch Graph…', destructive: false }],

@@ -8,9 +8,13 @@ export interface DailyArrivals {
    * the top and the strip re-centers.
    */
   resetSeq: number
-  /** The day whose editor should focus with the caret at its end, if any. */
+  /**
+   * The day whose editor should focus with the caret at its end.
+   */
   focusDate: string | null
-  /** Clear {@link focusDate} once the focus request has been applied. */
+  /**
+   * Call once the focus request has been applied.
+   */
   consumeFocus: () => void
 }
 

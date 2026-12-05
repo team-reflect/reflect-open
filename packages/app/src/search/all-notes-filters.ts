@@ -10,26 +10,20 @@ import {
 } from '@reflect/core'
 
 /**
- * The All tab's badge-filter model (Plan 19, V1 parity): AND-composed filters
- * that ride alongside the free-text search. V2 vocabulary drops V1's
- * *Published* (publishing has no v2 meaning) and *Created at* (the index has
- * no creation time — markdown carries none, and file birthtimes don't survive
- * Git/iCloud sync); everything else maps onto {@link ParsedSearchQuery}'s
- * existing filter dimensions, so the badges and typed `#tag`/`is:` tokens are
+ * The All tab's badge-filter model (Plan 19): AND-composed filters beside the
+ * free-text search. Reflect Classic's *Published* filter has no meaning here.
+ * *Created at* is dropped because the index has no creation time: markdown
+ * carries none, and file birthtimes do not survive Git or iCloud sync. The
+ * badges map onto {@link ParsedSearchQuery}, so badges and typed tokens share
  * one search path.
  */
 
-/**
- * A note chosen in a link-filter picker.
- */
 export interface NoteFilterRef {
   /**
-   * The picked note's exact path — what the link filter targets, so a duplicated title can never retarget it.
+   * The link filter targets the exact path, so a duplicated title can never
+   * retarget it.
    */
   path: string
-  /**
-   * The note's title — the chip's label.
-   */
   title: string
 }
 
@@ -63,9 +57,6 @@ export const EMPTY_ALL_NOTES_FILTERS: AllNotesFilters = {
   updated: null,
 }
 
-/**
- * True when any badge is active — shows the Reset control.
- */
 export function hasActiveFilters(filters: AllNotesFilters): boolean {
   return (
     filters.pinned ||
@@ -89,15 +80,15 @@ export interface PendingTag {
    */
   rest: string
   /**
-   * What follows the `#` so far (may be empty — bare `#` lists every tag).
+   * What follows the `#` so far. Empty for a bare `#`, which lists every tag.
    */
   partial: string
 }
 
 /**
- * A trailing `#…` token switches search into tag matching (V1): the token is
- * held out of the search text and drives tag suggestions instead, so a
- * half-typed tag never becomes a zero-result hard filter.
+ * A trailing `#…` token switches search into tag matching: the token is held
+ * out of the search text and drives tag suggestions instead, so a half-typed
+ * tag never becomes a zero-result hard filter.
  */
 export function pendingTagToken(query: string): PendingTag | null {
   const match = PENDING_TAG_RE.exec(query)
@@ -107,9 +98,6 @@ export function pendingTagToken(query: string): PendingTag | null {
   return { rest: query.slice(0, match.index).trimEnd(), partial: match[1] ?? '' }
 }
 
-/**
- * The later of two inclusive lower bounds (AND semantics), null-tolerant.
- */
 function laterBound(first: number | null, second: number | null): number | null {
   if (first === null) {
     return second
@@ -117,9 +105,6 @@ function laterBound(first: number | null, second: number | null): number | null 
   return second === null ? first : Math.max(first, second)
 }
 
-/**
- * The earlier of two exclusive upper bounds (AND semantics), null-tolerant.
- */
 function earlierBound(first: number | null, second: number | null): number | null {
   if (first === null) {
     return second
@@ -129,9 +114,9 @@ function earlierBound(first: number | null, second: number | null): number | nul
 
 /**
  * Compose the live query into the one search input: typed tokens parse first
- * (`parseSearchQuery`), then the badges and the route's tag AND in on top —
- * typed filters win where the two name the same single-value dimension. A
- * trailing `#…` token is excluded (it is a suggestion, not a filter yet).
+ * (`parseSearchQuery`), then the badges and the route's tag AND in on top.
+ * Typed filters win where the two name the same single-value dimension. A
+ * trailing `#…` token is excluded: it is a suggestion, not a filter yet.
  */
 export function buildAllNotesSearch(
   query: string,
@@ -173,15 +158,14 @@ export function buildAllNotesSearch(
 }
 
 /**
- * Free-text searches cap at the same row budget V1's list search used.
+ * The row budget of Reflect Classic's list search.
  */
 export const ALL_NOTES_SEARCH_LIMIT = 50
 
 /**
  * How the All tab runs a composed query: free text is a ranked, capped
- * search; without text the query is the list itself — uncapped (the screen
- * virtualizes), notes-only (dailies live in the stream unless the Daily
- * filter asks for them), pinned first (V1's list order).
+ * search. Without text the query is the list itself: uncapped (the screen
+ * virtualizes), notes-only (dailies live in the stream), and pinned first.
  */
 export function searchPlanFor(parsed: ParsedSearchQuery): FilteredSearchOptions {
   return parsed.text !== ''
@@ -191,8 +175,8 @@ export function searchPlanFor(parsed: ParsedSearchQuery): FilteredSearchOptions 
 
 /**
  * Resolve a custom range from the two date inputs (`''` = unbounded side).
- * The end date is inclusive — its bound is the start of the following day.
- * Returns null when both sides are empty (no constraint was formed).
+ * The end date is inclusive: its bound is the start of the following day.
+ * Returns null when both sides are empty.
  */
 export function updatedRangeFilter(
   fromIso: string,

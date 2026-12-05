@@ -124,8 +124,8 @@ describe('NativeActionService.open', () => {
     recorder.emitNativeAction({ action: 'recordAudio' })
     expect(handler.start).toHaveBeenCalledTimes(1)
 
-    // Confirmation waits until the recording UI has survived presentation —
-    // a crash in that window must leave the action queued for next launch.
+    // Confirmation waits until the recording UI has survived presentation, so
+    // a crash in that window leaves the action queued for the next launch.
     await clock.advance(1999)
     expect(methods()).not.toContain('actionPerformed')
     await clock.advance(1)

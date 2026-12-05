@@ -142,7 +142,7 @@ describe('IncomingBacklinks', () => {
 
     await userEvent.click(view.getByText('Meeting Notes'))
     await expect.element(view.getByTestId('route')).toMatchTextContent('notes/meeting.md')
-    // A backlink tap must not request focus — that would raise the keyboard
+    // A backlink tap requests no focus: focus would raise the keyboard
     // through the mobile stack animation.
     await expect.element(view.getByTestId('route')).toHaveAttribute('data-focus', 'false')
     await view.unmount()

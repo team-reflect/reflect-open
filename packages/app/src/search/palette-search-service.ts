@@ -23,13 +23,7 @@ import type { CommandService } from '../commands/command-service.ts'
 import { ALL_NOTES_SEARCH_LIMIT, searchPlanFor } from './all-notes-filters.ts'
 import { buildPaletteSections, type PaletteHit, type PaletteSections } from './palette-entries.ts'
 
-/**
- * What {@link PaletteSearchService.sections} merges.
- */
 export interface PaletteSectionsInput {
-  /**
-   * The live query, as typed.
-   */
   query: string
   /**
    * The query the data arrays actually answer (the deferred value).
@@ -37,7 +31,7 @@ export interface PaletteSectionsInput {
   dataQuery: string
   suggestions: WikiSuggestion[]
   /**
-   * The one search path's results (filters may be empty — Plan 08b).
+   * The one search path's results (Plan 08b).
    */
   hits: PaletteHit[]
   /**
@@ -47,12 +41,9 @@ export interface PaletteSectionsInput {
 }
 
 /**
- * The command palette's data layer (Plan 08): the two index reads (title
- * suggestions + the one search path, whose filters may be empty) and the
- * merge into the sectioned result model. Query deferral, caching and the
- * settled/failed accounting stay with the caller. The pure rules live in
- * `palette-entries.ts`; the mobile All tab's query model in
- * `all-notes-filters.ts`.
+ * The command palette's data layer (Plan 08): the title suggestions, the one
+ * search path, and the merge into the sectioned result model. Query deferral,
+ * caching, and the settled/failed accounting stay with the caller.
  */
 export interface PaletteSearchService {
   /**
@@ -70,7 +61,7 @@ export interface PaletteSearchService {
    * links:, linked-from:, updated:) switch the search into constrained mode
    * (Plan 08b); plain text is the same query with empty filters. With
    * `hybrid`, plain text blends semantic hits via RRF; filtered queries stay
-   * constraint-based — filters are exact by nature.
+   * constraint-based, because filters are exact.
    */
   search(text: string, options: { hybrid: boolean }): Promise<PaletteHit[]>
   /**
@@ -83,7 +74,7 @@ export interface PaletteSearchService {
     options: { hybrid: boolean },
   ): Promise<FilteredSearchHit[]>
   /**
-   * Merge the data with every registered command into the palette's sections.
+   * Merge the data with every handled command into the palette's sections.
    */
   sections(input: PaletteSectionsInput): PaletteSections<Command>
   /**

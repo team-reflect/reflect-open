@@ -5,17 +5,18 @@ import { useChatActions, useChatProviders } from '@/providers/chat-provider.tsx'
 import { useRouterActions } from '@/routing/router.tsx'
 
 interface MobileAskRowProps {
-  /** The All tab's search text, asked as typed. */
+  /**
+   * The All tab's search text, asked as typed.
+   */
   query: string
 }
 
 /**
- * The All tab's Ask row: the search text, offered as a question to Chat. It
- * sits above the results while there is text to ask. Tapping starts a fresh conversation with the question already
- * sent (or reopens the open one if it began with this question, so a second
- * tap after Back shows the same answer) and pushes Chat over All, so Back
- * returns to the same results. With no AI provider the row is muted and
- * leads to Settings, where keys are added.
+ * The All tab's Ask row: the search text, offered as a question to Chat,
+ * above the results. A tap starts a conversation with the question sent (or
+ * reopens the open one if it began with this question) and pushes Chat over
+ * All, so Back returns to the same results. With no AI provider the row is
+ * muted and leads to Settings.
  */
 export function MobileAskRow({ query }: MobileAskRowProps): ReactElement | null {
   const providers = useChatProviders()

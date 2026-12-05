@@ -16,35 +16,31 @@ import { useRouterActions } from '@/routing/router.tsx'
 
 interface CalendarStripProps {
   /**
-   * The day the strip should highlight — the route's selected day, or the
-   * destination of an in-flight carousel swipe (the parent hands the swipe
-   * target over mid-swipe so the strip and month title lead the route).
+   * The day the strip highlights: the route's selected day, or the target of
+   * an in-flight carousel swipe, so the strip and month title lead the route.
    */
   date: string
-  /** Today's live ISO date — owned by the parent so the strip and the
-   *  parent's select logic share one value (no midnight-rollover skew). */
+  /**
+   * Today's ISO date. The parent owns it, so the strip and the parent's
+   * select logic share one value across midnight.
+   */
   today: string
   /**
    * Bumped on an explicit re-arrival at the shown day (Daily tab tapped
-   * while already there): re-center the strip on the selection even though
-   * `date` didn't change.
+   * while already there). It re-centers the strip with an unchanged `date`.
    */
   resetSeq: number
-  /** Select a day — drives the carousel and the route. */
   onSelect: (date: string) => void
   plus: ChromePlus
 }
 
 /**
- * V1's calendar strip: a month header over a **pageable** week row — seven
- * day-of-week / day-number cells per week, swipe left/right to browse whole
- * weeks, tap a cell to select that day. Browsing moves the header month with
- * the visible week; the strip snaps back to the selection's week whenever the
- * selection itself changes, so strip and carousel stay in lockstep through
- * the parent's `date`. Month changes roll through {@link MonthTitle} rather
- * than swapping. The month title is a {@link MonthPicker} to jump across
- * months, and a **Today** affordance appears in the header when
- * the selection has wandered off today.
+ * Reflect Classic's calendar strip: a month header over a pageable week row.
+ * Swipes browse whole weeks and a tap selects a day. Browsing moves the
+ * header month with the visible week; the strip snaps back to the
+ * selection's week when the selection changes, so strip and carousel stay in
+ * lockstep through `date`. The month title is a {@link MonthPicker}, and a
+ * **Today** button shows when the selection is not today.
  */
 export function CalendarStrip({
   date,
@@ -75,8 +71,8 @@ export function CalendarStrip({
   const jumpToToday = (): void => {
     hapticImpactLight(haptics)
     onSelect(today)
-    // Selecting today only moves the strip when `date` changes — re-center
-    // explicitly so a browse-away strip snaps back even when already on today.
+    // Selecting today moves the strip only when `date` changes. Re-center, so
+    // a browsed-away strip snaps back when the selection is already today.
     showWeekOf(today)
   }
 
@@ -101,13 +97,13 @@ export function CalendarStrip({
   const pickMonth = (picked: string): void => {
     const target = monthPickTarget(picked, date, today)
     onSelect(target)
-    // Selecting the target only moves the strip when `date` changes — picking
-    // the selection's own month must still snap a browsed-away strip back.
+    // Selecting the target moves the strip only when `date` changes. Picking
+    // the selection's own month still snaps a browsed-away strip back.
     showWeekOf(target)
   }
 
-  // An explicit re-arrival doesn't change `date`, so the follow effect won't
-  // move a browsed-away strip — re-center it here.
+  // An explicit re-arrival keeps `date`, so the follow effect keeps a
+  // browsed-away strip in place. Re-center it here.
   const lastResetSeqRef = useRef(resetSeq)
   useEffect(() => {
     if (resetSeq === lastResetSeqRef.current) {

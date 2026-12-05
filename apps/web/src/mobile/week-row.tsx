@@ -7,25 +7,30 @@ import { useMobileServices } from '@/mobile/mobile-services.ts'
 import { useDateFormat } from '@/providers/settings-provider.tsx'
 
 interface WeekRowProps {
-  /** The ISO date of this week's first day (per the week-start setting). */
+  /**
+   * The ISO date of this week's first day, per the week-start setting.
+   */
   weekStart: string
-  /** The selected day when it falls in this week, else `null`. */
+  /**
+   * The selected day when it falls in this week, else `null`.
+   */
   selectedDay: string | null
-  /** Today when it falls in this week, else `null`. */
+  /**
+   * Today when it falls in this week, else `null`.
+   */
   todayDay: string | null
-  /** Dates backed by an indexed daily note. */
+  /**
+   * Dates backed by an indexed daily note.
+   */
   dailyNoteDates: ReadonlySet<string>
-  /** Select a day — drives the carousel and the route. */
   onSelect: (date: string) => void
 }
 
 /**
- * One week slide of the calendar strip: seven day-of-week / day-number cells,
- * the selected day circled, today dotted (V1's presentation). The selection
- * circle is a single shared element that slides between the row's days.
- * Memoized on the narrowed `selectedDay`/`todayDay` props so the dozens of
- * off-screen week slides skip re-rendering when the selection moves within
- * another week.
+ * One week slide of the calendar strip: the selected day circled, today
+ * dotted (Reflect Classic's presentation). Memoized on the narrowed
+ * `selectedDay` and `todayDay` props, so off-screen week slides skip
+ * re-rendering when the selection moves within another week.
  */
 function WeekRowComponent({
   weekStart,
@@ -42,14 +47,10 @@ function WeekRowComponent({
     <div className="relative flex w-full shrink-0 snap-start snap-always">
       {selectedIndex >= 0 && (
         /* One circle per row, translated to the selected column, so moving
-           within the week slides it behind the day numbers (the buttons are
-           `relative` and paint above). It mounts only when the selection
-           enters this week — the cross-week case, where the strip is paging
-           anyway — and a mount-time transform doesn't transition, so the
-           circle pops in at the right column instead of sliding from a stale
-           one. The wrapper mirrors a cell's column structure (invisible
-           weekday glyph, then the circle) so it lands exactly behind the
-           number for any font metrics. */
+           within the week slides it behind the day numbers. A mount-time
+           transform does not transition, so on a cross-week move the circle
+           pops in at the right column. The wrapper mirrors a cell's column
+           structure so it lands behind the number for any font metrics. */
         <span
           aria-hidden
           className="pointer-events-none absolute inset-y-0 left-0 flex w-[calc(100%/7)] flex-col items-center gap-0.5 py-1 transition-transform duration-200 ease-out motion-reduce:transition-none"
@@ -91,7 +92,7 @@ function WeekRowComponent({
               {formatDate(day, 'd')}
             </span>
             {/* A daily note takes the strip's marker slot. Otherwise it keeps
-                V1's Today dot when today is not selected. */}
+                Reflect Classic's Today dot when today is not selected. */}
             <span
               aria-hidden
               data-testid={hasDailyNote ? `note-dot-${day}` : undefined}

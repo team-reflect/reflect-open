@@ -70,9 +70,7 @@ pub struct CoreConfig {
 /// The result of [`Core::dispatch`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
-    /// A serialized JSON value.
     Json(String),
-    /// Raw bytes.
     Bytes(Vec<u8>),
 }
 
@@ -81,15 +79,12 @@ pub enum Reply {
 pub struct Core {
     /// The open graph session.
     pub graph: GraphState,
-    /// The open index session.
     pub index: IndexSession,
-    /// The native background assertions.
     pub background_tasks: BackgroundTaskState,
     /// The file watcher over the open graph.
     pub watcher: watcher::WatcherState,
-    /// The embedding runtime.
     pub embed: embed::EmbedState,
-    /// The running Reflect V1 import's cancellation flag.
+    /// The running Reflect Classic import's cancellation flag.
     pub import_cancel: ImportCancel,
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,

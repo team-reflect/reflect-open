@@ -61,7 +61,6 @@ final class NavigationBarPresenter: NSObject, UISearchResultsUpdating, UISearchB
     return label
   }()
 
-  /// The integrated search field.
   private lazy var search = makeSearch()
 
   /// The search field of a row with no title and no leading button, in the

@@ -74,7 +74,7 @@ export function mountPerfHud(): () => void {
     }
     const endMs = event.timeStamp + SETTLE_TAIL_MS
     clearTimeout(tail)
-    // 50 ms extra so the last frame of the tail is in the buffer.
+    // Extra time so the last frame of the tail is in the buffer.
     tail = setTimeout(() => {
       gestureStart = null
       finishGesture(startMs, endMs)

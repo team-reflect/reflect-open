@@ -4,29 +4,23 @@ import { useWikiLinkNavigation } from '@/editor/use-wiki-link-navigation.ts'
 import { useNoteLinkNavigation, type ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
 import { routeForPath } from '@reflect/app'
 
-/** The click plumbing a backlinks surface wires into its rows and snippets. */
 export interface BacklinkNavigation {
   /**
-   * Open an already-resolved source-note path: a daily note opens the daily
-   * view (on mobile that swipes the carousel to the date — the surface stays
-   * mounted), anything else opens the note. The arrival never requests focus
-   * — on mobile that would raise the keyboard through the stack animation;
-   * desktop autofocuses note arrivals anyway. `event` (desktop) lets ⌘-click
-   * open a new window; mobile taps omit it.
+   * Open a resolved source-note path: a daily note opens the daily view, and
+   * anything else opens the note. The arrival requests no focus: on mobile it
+   * would raise the keyboard during the stack animation. `event` (desktop)
+   * lets ⌘-click open a new window.
    */
   openSource: (path: string, event?: ModClickEvent) => void
   /**
-   * Navigate a `[[wiki link]]` clicked *inside* a snippet — resolves its
-   * target the same way the editor does, distinct from {@link openSource}.
-   * Stable, so it never rebuilds the snippet trees.
+   * Navigate a `[[wiki link]]` clicked inside a snippet. It resolves the
+   * target like the editor does. Stable, so it never rebuilds the snippet trees.
    */
   onWikilinkClick: WikilinkClickHandler
 }
 
 /**
- * Navigation for an incoming-backlinks surface, shared by the desktop panel
- * and the mobile section. Wiki links inside snippets resolve through the same
- * pipeline as the editor.
+ * Navigation for an incoming-backlinks surface.
  */
 export function useBacklinkNavigation(): BacklinkNavigation {
   const navigateNoteLink = useNoteLinkNavigation()

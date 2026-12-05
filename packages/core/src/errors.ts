@@ -44,7 +44,6 @@ export class AppError extends Error {
   }
 }
 
-/** Type guard: is this value an {@link AppError}? */
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError
 }
@@ -80,9 +79,8 @@ export function toAppError(value: unknown): AppError {
 }
 
 /**
- * The display message for any thrown/rejected value — {@link toAppError}'s
- * normalization, as a string. The standard way to render a caught `unknown`
- * to the user (or a log line) without `[object Object]` surprises.
+ * The display message for any thrown or rejected value, normalized by
+ * {@link toAppError}, so a caught `unknown` never renders as `[object Object]`.
  */
 export function errorMessage(value: unknown): string {
   return toAppError(value).message

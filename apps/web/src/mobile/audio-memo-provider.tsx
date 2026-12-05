@@ -18,11 +18,9 @@ import { useSelector } from '@/lib/use-store.ts'
 import { noop } from '@ocavue/utils'
 
 /**
- * The mobile React surface for audio memos: a thin shell over the
- * `MobileAudioMemoService` session of the open graph, which owns the native
- * recorder state, the capture queue, the orphan scan, and the native-action
- * handshake. Desktop's provider presents recording in a sidebar popover; here
- * it is a bottom drawer plus the mic action in the Daily capture menu.
+ * The mobile React surface for audio memos: a thin shell over the open
+ * graph's `MobileAudioMemoService` session, which owns the native recorder
+ * state, the capture queue, the orphan scan, and the native-action handshake.
  */
 
 /**
@@ -44,9 +42,6 @@ interface MobileAudioMemoContextValue extends Pick<
   onDrawerOpenChange: (open: boolean) => void
 }
 
-/**
- * The mobile audio-memo session and its actions.
- */
 export const MobileAudioMemoContext = createContext<MobileAudioMemoContextValue | null>(null)
 
 /**
@@ -143,10 +138,9 @@ export function MobileAudioMemoProvider({
 }
 
 /**
- * Access the mobile audio-memo session and its actions. Use within
- * MobileAudioMemoProvider. Reading the context does not subscribe to the
- * state: read fields with the `useMobileAudioMemo*` field hooks, and the per-tick
- * values with `useStore(session.elapsedMs)` and `useStore(session.level)`.
+ * Reading the context does not subscribe to the state: read fields with the
+ * `useMobileAudioMemo*` field hooks, and the per-tick values with
+ * `useStore(session.elapsedMs)` and `useStore(session.level)`.
  */
 export function useMobileAudioMemo(): MobileAudioMemoContextValue {
   const context = use(MobileAudioMemoContext)

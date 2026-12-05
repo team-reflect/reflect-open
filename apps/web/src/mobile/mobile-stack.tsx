@@ -25,7 +25,9 @@ import { BACK_PAGER_OVERSHOOT_PX, useBackPager } from '@/mobile/use-back-pager.t
 import { ScreenProvider, useRouterState, useRouterActions } from '@/routing/router.tsx'
 import './mobile-stack.css'
 
-/** The stacked card's leading-edge shadow, visible while it slides. */
+/**
+ * The stacked card's leading-edge shadow, visible while it slides.
+ */
 const CARD_SHADOW = '-8px 0 24px rgb(0 0 0 / 0.18)'
 
 interface LayerPresentation {
@@ -130,53 +132,54 @@ function presentScrim(transition: StackTransition): LayerPresentation {
 }
 
 interface ScreenProps {
-  /** The All tab's search text (owned by the shell — survives navigation). */
+  /**
+   * The All tab's search text, owned by the shell so it survives navigation.
+   */
   allQuery: string
   onAllQueryChange: (query: string) => void
-  /** The All tab's badge filters (owned by the shell — survive navigation). */
+  /**
+   * The All tab's badge filters, owned by the shell so they survive navigation.
+   */
   allFilters: AllNotesFilters
   onAllFiltersChange: (filters: AllNotesFilters) => void
   /**
-   * The Tasks tab's search text (owned by the shell — survives navigation).
+   * The Tasks tab's search text, owned by the shell so it survives navigation.
    */
   tasksQuery: string
   onTasksQueryChange: (query: string) => void
 }
 
 /**
- * The mobile navigation stack: V1's native-feeling push/pop restored over the
- * typed-route history. A note screen is a card over its tab root: pushing
- * slides it in from the right and popping slides it out, both as CSS
- * keyframes. The screen underneath stays mounted (hidden and inert) while a
- * card covers it, so a pop reveals it live with scroll intact instead of
- * remounting it, bounded to the one screen `back()` would land on. The tab
- * roots share one layer that is always mounted: the tabs that are not shown
- * stay mounted and hidden, so a tab switch keeps their state.
+ * The mobile navigation stack: Reflect Classic's push/pop over the typed-route
+ * history. A note screen is a card over its tab root: pushing slides it in
+ * from the right and popping slides it out, both as CSS keyframes. The screen
+ * underneath stays mounted (hidden and inert) while a card covers it, so a pop
+ * reveals it live with scroll intact. Only the one screen `back()` would land
+ * on stays mounted. The tab roots share one layer that is always mounted, so a
+ * tab switch keeps their state.
  *
  * The layers are pages of a horizontal scroll-snap pager, each sticky at the
- * left edge with the current one last, after a spacer that puts the pop
- * snap point past the screen edge. A back-swipe is a native scroll of
- * that pager ({@link useBackPager}): the browser moves the card with the
- * finger and snaps it home or off, so the drag never waits for the main
- * thread. A horizontal drag reaches the pager from the background of a
- * stacked screen and from rows marked `data-back-swipe="on"`; controls, the
- * editor and `data-back-swipe="off"` pan only vertically (`.mobile-pager-content`
- * in index.css). A strip along the card's left edge takes the horizontal
- * drag over any of them, by finger or by mouse, and hands taps to what lies
- * under it. A horizontal scroller inside a stacked screen needs
- * `data-scroll-x`. The layers under the current card take no hits. From the
- * release of a swipe until the pager settles, the pager and every layer take
- * no hits either ({@link useBackPager}), so a touch while the card snaps
- * leaves the snap running. At rest the pager takes hits: on iOS a scroller
- * with `pointer-events: none` moves only from a nested scroller, so the
- * edge strip, the header and a short screen could not swipe it.
+ * left edge with the current one last, after a spacer that puts the pop snap
+ * point past the screen edge. A back-swipe is a native scroll of that pager
+ * ({@link useBackPager}), so the drag never waits for the main thread. A
+ * horizontal drag reaches the pager from the background of a stacked screen
+ * and from rows marked `data-back-swipe="on"`; controls, the editor, and
+ * `data-back-swipe="off"` pan only vertically (`.mobile-pager-content` in
+ * index.css). A strip along the card's left edge takes the horizontal drag
+ * over any of them, by finger or by mouse, and hands taps to what lies under
+ * it. A horizontal scroller inside a stacked screen needs `data-scroll-x`.
+ * The layers under the current card take no hits. From the release of a
+ * swipe until the pager settles, the pager and every layer take no hits
+ * either, so a touch leaves the snap running. At rest the pager takes hits:
+ * on iOS a scroller with `pointer-events: none` moves only from a nested
+ * scroller.
  *
  * A stacked screen must not hold a `position: fixed` element: it stays put
  * while the card moves. Put floating UI in a portal or the top layer.
  *
- * Deliberately not the View Transitions API: view transitions commit the DOM
- * swap before animating, which would unmount the editor at gesture start and
- * remount it on a canceled swipe.
+ * Not the View Transitions API: view transitions commit the DOM swap before
+ * animating, which would unmount the editor at gesture start and remount it
+ * on a canceled swipe.
  */
 export function MobileStack(props: ScreenProps): ReactElement {
   const state = useRouterState()

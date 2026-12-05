@@ -9,7 +9,7 @@ import {
 } from './date-labels.ts'
 
 describe('date labels', () => {
-  it('formatDayLabel renders the V1 daily-subject format per the date format', () => {
+  it('formatDayLabel renders the Reflect Classic daily-subject format per the date format', () => {
     expect(formatDayLabel('2026-06-09', 'mdy')).toBe('Tue, June 9th, 2026')
     expect(formatDayLabel('2026-06-09', 'dmy')).toBe('Tue, 9th June, 2026')
     expect(formatDayLabel('2026-06-09', 'iso')).toBe('2026-06-09')

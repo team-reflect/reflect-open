@@ -17,9 +17,6 @@ import { createWasmIndexBackend, type WasmIndexBackend } from '@reflect/index-wa
  */
 export const DEV_GRAPH_ROOT = '/dev-graph'
 
-/**
- * Everything the command router needs.
- */
 export interface DevBridgeBackend {
   readonly files: DevFileStore
   readonly assets: DevAssetStore
@@ -48,8 +45,8 @@ class DevBridgeImpl implements IpcBridge {
   readonly #uploads = new Map<string, Uint8Array<ArrayBuffer>[]>()
   #uploadCount = 0
   #ownedProductId: string | null = null
-  // In-memory keychain stand-in so the AI-provider settings flow (and chat,
-  // against a CORS-permissive provider) works end-to-end in the harness.
+  // In-memory keychain stand-in, so the AI-provider settings flow (and chat,
+  // against a CORS-permissive provider) runs end-to-end in the harness.
   readonly #secrets = new Map<string, string>()
   readonly #listeners = new Map<string, Set<(payload: unknown) => void>>()
 
@@ -99,7 +96,7 @@ class DevBridgeImpl implements IpcBridge {
     switch (command) {
       case 'background_task_begin':
         // Browser previews are never suspended like an iOS process, so the
-        // native finite-length assertion is honestly unavailable.
+        // native finite-length assertion is unavailable.
         return null
       case 'plugin:mobile-haptics|impact_light':
       case 'plugin:screen|keep_awake':
@@ -131,9 +128,8 @@ class DevBridgeImpl implements IpcBridge {
         return null
       }
       case 'mobile_storage':
-        // No iCloud in a plain browser — the dev harness exercises the
-        // local-storage path (and, via `mobileOnboarded` above, skips
-        // onboarding entirely).
+        // No iCloud in a plain browser: the harness takes the local-storage
+        // path (and skips onboarding through `mobileOnboarded` above).
         return { localRoot: DEV_GRAPH_ROOT, icloudDocumentsRoot: null, icloudGraphRoots: [] }
       case 'mobile_storage_local':
         return DEV_GRAPH_ROOT
@@ -144,8 +140,8 @@ class DevBridgeImpl implements IpcBridge {
       case 'graph_create':
         return this.#graphInfo
       case 'recent_graphs':
-        // One seeded recent so the desktop chooser has something to open —
-        // the browser has no folder picker, so this is the only entry point.
+        // One seeded recent, the only entry point of the desktop chooser:
+        // the browser has no folder picker.
         return [{ root: this.#graphInfo.root, name: this.#graphInfo.name, openedMs: Date.now() }]
       case 'icloud_status':
         // No iCloud container in a browser; the chooser's iCloud card hides.
@@ -369,10 +365,10 @@ class DevBridgeImpl implements IpcBridge {
   }
 
   // The index events (`index:committed`, `note:moved`) fire like the native
-  // broadcast: after the command that caused them has replied. The other native event streams (watcher, embeddings, EventKit)
-  // do not exist in the browser: those subscriptions succeed and never fire.
-  // Plugin event registrations do the same, so the keyboard and recorder
-  // hooks mount in the harness.
+  // broadcast: after the command that caused them has replied. The other
+  // native event streams (watcher, embeddings, EventKit) do not exist in the
+  // browser: those subscriptions succeed and never fire. Plugin event
+  // registrations do the same, so the keyboard and recorder hooks mount.
   listen(event: string, handler: (payload: unknown) => void): Promise<() => void> {
     const handlers = this.#listeners.get(event) ?? new Set()
     this.#listeners.set(event, handlers)
@@ -396,16 +392,13 @@ class DevBridgeImpl implements IpcBridge {
 }
 
 /**
- * The in-browser stand-in for the Rust shell (dev builds only): answers the
- * command surface the desktop and mobile trees exercise from an in-memory
- * file map and the Rust index compiled to wasm. The in-memory graph has one fixed
- * generation (`1`); the
- * no-clobber note-create command validates that value before touching the
- * store, matching its native race-safety contract.
+ * The in-browser stand-in for the Rust shell (dev builds only). It answers
+ * commands from an in-memory file map and the Rust index compiled to wasm.
+ * The graph has one fixed generation (`1`); the no-clobber note-create
+ * command validates it before it touches the store, like the native command.
  *
- * Anything unimplemented rejects loudly with the command name — a surface
- * quietly rendering empty because a stub answered wrong is worse than an
- * error naming the gap.
+ * An unimplemented command rejects with its name, so a missing stub shows up
+ * as an error instead of an empty surface.
  */
 export function createDevBridge(backend: DevBridgeBackend): IpcBridge {
   return new DevBridgeImpl(backend)

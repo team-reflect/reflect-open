@@ -16,7 +16,7 @@ import { MobileQuickOpen } from '@/mobile/quick-open.tsx'
 import { useMobileShortcuts } from '@/mobile/use-mobile-shortcuts.ts'
 
 /**
- * The tabbed mobile shell (Plan 19, V1 parity): screens above, the
+ * The tabbed mobile shell (Plan 19, Reflect Classic parity): screens above, the
  * Daily / All / Tasks bar below. The active tab is the section of the
  * history entry on screen, so a note keeps the tab it was opened from. The
  * All tab's search text and filter badges live here, not in the screen, so
@@ -41,7 +41,7 @@ export function MobileShell(): ReactElement {
   const keyboardVisible = useKeyboardVisible()
   const chromeRenderer = useChromeRenderer()
   const form = useMobileForm()
-  // V1's wake-to-today: foregrounding on a new calendar date lands on today.
+  // Reflect Classic's wake-to-today: foregrounding on a new calendar date lands on today.
   useWakeToToday()
   useSyncChatSection()
   useMobileShortcuts()

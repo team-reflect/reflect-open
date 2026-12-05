@@ -3,13 +3,10 @@ import { InlineAlert } from '@/components/inline-alert.tsx'
 import type { AssetSaveError } from '@reflect/core'
 
 interface NoteSaveAlertsProps {
-  /** The session's save error, if its last write failed. */
   saveError: string | null
-  /** A pasted image or dropped file that could not be saved. */
   assetSaveError?: AssetSaveError | null | undefined
 }
 
-/** What went wrong saving a ready document. */
 export function NoteSaveAlerts({
   saveError,
   assetSaveError = null,

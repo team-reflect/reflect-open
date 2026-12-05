@@ -5,19 +5,15 @@ import TypesShared
 #if canImport(AppIntents)
 import AppIntents
 
-/// Siri / Shortcuts / Action-button quick capture (Plan 24): spools the
-/// text into the App Group capture inbox as an `ios-intent` envelope
-/// through `CaptureInbox` from the `CaptureShared` module (`apple/`).
-/// Durability, not visibility: the app relays + drains the inbox into the
-/// capture-day daily note on its next launch/foreground, so the dialog says
-/// "Saved", never "added". The note nests under the parent bullet set in
-/// Settings (`QuickNoteDefaults`).
+/// Siri, Shortcuts, and Action-button quick capture: spools the text into the
+/// App Group capture inbox as an `ios-intent` envelope. The app drains the
+/// inbox into the capture-day daily note on its next launch or foreground, so
+/// the dialog says "Saved", never "added". The note nests under the parent
+/// bullet set in Settings (`QuickNoteDefaults`).
 ///
-/// `openAppWhenRun = false`: when the app is not running, iOS launches it
-/// in the background to run this — but `perform()` touches only Foundation
-/// and the App Group container, and never waits on the webview or graph.
-/// Deliberately not `@MainActor`: the file write must not queue behind
-/// app-boot main-thread work.
+/// `perform()` touches only Foundation and the App Group container, so it
+/// runs with the app launched in the background. It is not `@MainActor`, so
+/// the file write does not queue behind app-boot main-thread work.
 struct QuickNoteIntent: AppIntent {
   static let title: LocalizedStringResource = "Add quick note"
   static let description = IntentDescription(
@@ -46,7 +42,7 @@ struct QuickNoteIntent: AppIntent {
     return .result(dialog: Self.savedDialog(parent: parent))
   }
 
-  /// "Saved to Inbox" when the note nests under a parent bullet, else "Saved".
+  /// "Saved to <parent>" when the note nests under a parent bullet, else "Saved".
   static func savedDialog(parent: String?) -> IntentDialog {
     guard let parent else {
       return "Saved"

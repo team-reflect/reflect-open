@@ -5,19 +5,17 @@ import type { ChatAttachment } from './transcript.ts'
 
 /**
  * Image attachments for the chat composer. A dropped, pasted, or picked photo
- * is read once into a {@link ChatAttachment} whose `data:` URL serves double
- * duty — it is the `<img src>` for the composer preview and the transcript
- * bubble, and the image payload the AI SDK sends to the provider.
+ * is read once into a {@link ChatAttachment} whose `data:` URL is both the
+ * `<img src>` for previews and the image payload sent to the provider.
  *
- * Oversized images are downscaled before they enter the attachment (Plan 23):
- * a camera photo re-encodes to a bounded JPEG instead of riding the provider
- * payload, the saved conversation row, and webview memory at full resolution.
+ * Oversized images are downscaled to a bounded JPEG first, so full-resolution
+ * bytes never reach the provider payload, the saved row, or webview memory.
  */
 
 /**
- * Long-edge cap for attached images. Providers tile images at roughly this
- * scale anyway (Anthropic's documented ceiling is 1568px), so pixels beyond
- * it cost payload and memory without adding anything the model can see.
+ * Long-edge cap for attached images: Anthropic's documented image ceiling.
+ * Providers downscale beyond it anyway, so extra pixels add nothing the
+ * model can see.
  */
 const MAX_IMAGE_EDGE = 1568
 
@@ -31,9 +29,8 @@ const PROVIDER_SAFE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'i
 /**
  * Re-encode `file` to a JPEG within {@link MAX_IMAGE_EDGE}, or null when the
  * original bytes should be used: already small in a provider-safe format, no
- * decoder on this surface (jsdom, old webviews), or undecodable — sending the
- * original is then the honest fallback, and the provider's own error surfaces
- * in the transcript if it can't read it either.
+ * decoder on this surface (jsdom, old webviews), or undecodable. In the last
+ * case the provider's own error surfaces in the transcript.
  */
 async function downscaledImage(
   imageCodec: ImageCodecService,
@@ -67,9 +64,6 @@ async function dataUrlOf(blob: Blob): Promise<string> {
   return `data:${blob.type};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`
 }
 
-/**
- * Read an image file into an attachment, bytes inlined as a `data:` URL.
- */
 export async function readChatAttachment(
   ctx: { imageCodec: ImageCodecService; id: IdService },
   file: File,

@@ -84,9 +84,6 @@ export interface Store<T> {
    * Returns the current value. It must return the same reference until the value changes.
    */
   get: () => T
-  /**
-   * Subscribes to changes. Returns an `Unlisten` function to tear down the subscription.
-   */
   subscribe: (listener: VoidFunction) => Unlisten
 }
 

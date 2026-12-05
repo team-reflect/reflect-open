@@ -10,9 +10,6 @@ export interface ArchivedXPost {
   data: XPost
 }
 
-/**
- * One adapter shared by captured messages and archive files.
- */
 export const xPostSchema = z.unknown().transform((value, context) => {
   const result = parseXPost(value)
   if (!result.issues) return result.value
@@ -83,9 +80,6 @@ export interface XArchiveService {
    * The archive files that reference an `assets/x/` media file. Other paths have no owners.
    */
   owners(assetPath: string, generation?: number): Promise<string[]>
-  /**
-   * Save one archived post.
-   */
   write(generation: number, post: ArchivedXPost): Promise<void>
   /**
    * The post from X's syndication API, or `null` when X has no renderable public post with this id.

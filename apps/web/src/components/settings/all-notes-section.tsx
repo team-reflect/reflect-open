@@ -30,9 +30,9 @@ export function AllNotesSection(): ReactElement {
     if (tag === '') {
       return
     }
-    // The indexer can never produce a name outside the `#tag` grammar, so a
-    // pin that fails it would be a forever-empty filter — reject it here,
-    // keeping the draft so the user can fix it.
+    // The indexer never produces a name outside the `#tag` grammar, so a pin
+    // that fails it would be a forever-empty filter. Keep the draft so the user
+    // can fix it.
     if (!isTagName(tag)) {
       setDraftError(
         `"${tag}" can't be a tag — tags start with a letter and use letters, numbers, /, _ or -.`,

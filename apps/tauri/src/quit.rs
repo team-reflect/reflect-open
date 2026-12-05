@@ -87,9 +87,9 @@ impl QuitState {
         true
     }
 
-    /// Whether a deferred quit is waiting on confirmations. Window creation
-    /// checks this: a webview born mid-handshake would never join the
-    /// pending set, and the armed windows' confirms would exit underneath it.
+    /// Whether a deferred quit is waiting on confirmations. A webview born
+    /// mid-handshake never joins the pending set, so the armed windows'
+    /// confirms would exit underneath it.
     /// A flush lets windows open: a window it misses only makes it report
     /// a little early.
     pub fn armed(&self) -> bool {

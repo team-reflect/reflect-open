@@ -55,8 +55,7 @@ export function useCommandKeys(): void {
 
     // The focused editor gets first refusal. meowdown's `Mod-k` consumes the
     // keydown (preventDefault) only when it turns a selection or the link at
-    // the caret into a link; the palette must not also open. When the editor
-    // has nothing to do it leaves the event alone and `Mod-k` falls through.
+    // the caret into a link; otherwise `Mod-k` falls through to the palette.
     function onKeyDown(event: KeyboardEvent): void {
       if (!event.defaultPrevented) {
         run(event, false)

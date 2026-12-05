@@ -2,10 +2,10 @@ import { groupTasks, type TaskGroup } from './group-tasks.ts'
 import type { OpenTask } from './open-task.ts'
 
 /**
- * Which task groups the Tasks view shows (V1's task filter store). The five date
- * / pin buckets default on; `archived` (completed tasks) defaults off. Pinned vs
- * other distinguishes tasks in pinned notes from those in ordinary notes — the
- * two per-note group families V1 lets you toggle independently.
+ * Which task groups the Tasks view shows (Reflect Classic's task filter store).
+ * The date and pin buckets default on; `archived` (completed tasks) defaults
+ * off. `pinned` and `other` toggle tasks in pinned notes and in ordinary notes
+ * independently, as in Reflect Classic.
  */
 export interface TaskFilters {
   pinned: boolean
@@ -17,7 +17,7 @@ export interface TaskFilters {
 }
 
 /**
- * Keep only the groups the active filters allow (V1's per-bucket toggles).
+ * Keep only the groups the active filters allow (Reflect Classic's per-bucket toggles).
  */
 export function visibleGroups(groups: TaskGroup[], filters: TaskFilters): TaskGroup[] {
   return groups.filter((group) => {
@@ -65,11 +65,10 @@ function taskMatchesNeedle(task: OpenTask, needle: string): boolean {
 }
 
 /**
- * The Tasks list every surface renders (Plan 18): the open rows and the
- * struck rows, plus every completed row with archived on, searched, grouped
- * ({@link groupTasks}) and narrowed to the buckets the filters allow. Shared
- * by the desktop screen and the mobile Tasks tab. A task has one row, so a
- * struck row that the completed list holds too shows once.
+ * The Tasks list (Plan 18): the open rows and the struck rows, plus every
+ * completed row with archived on, searched, grouped ({@link groupTasks}) and
+ * narrowed to the buckets the filters allow. A task has one row, so a struck
+ * row that the completed list holds too shows once.
  */
 export function composeVisibleTaskGroups({
   open,

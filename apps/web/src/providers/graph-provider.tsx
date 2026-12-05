@@ -25,17 +25,10 @@ type GraphContextValue = Pick<
   GraphBootService,
   'pickAndOpen' | 'chooseGraph' | 'openRecent' | 'deleteGraph'
 > & {
-  /**
-   * `GraphBootService.createGraphAt`.
-   */
   createAt: GraphBootService['createGraphAt']
-  /**
-   * `GraphBootService.forgetRecent`.
-   */
   forget: GraphBootService['forgetRecent']
   /**
-   * Which UI family the shell was built for (Plan 19's root gate), fixed at
-   * boot; gates platform-only surfaces like the iOS subscription paywall.
+   * Which UI family the shell was built for, fixed at boot.
    */
   platform: AppPlatform
 }
@@ -77,17 +70,11 @@ function selectServices(state: State): GraphServices | null {
 const GraphContext = createContext<GraphContextValue | null>(null)
 
 /**
- * Owns the active graph and the open/choose flow. On mount it auto-opens the
- * most-recent graph (so the app reopens where you left off) and otherwise shows
- * the chooser. All durable file access goes through `@reflect/core` commands.
- *
- * On mobile (Plans 19/21) there is no chooser and no recents-driven reopen:
- * the graph lives in one of two fixed roots — the app's iCloud Drive
- * container (the recommended default; syncs across devices) or the app
- * sandbox `Documents/` — and only the *kind* is persisted. Absolute paths are
- * **derived fresh every launch** because iOS container paths change across
- * restore/update, so a persisted recent would point at a dead path.
- * Everything downstream of the open is shared.
+ * Owns the active graph and starts the boot flows. Desktop reopens the most
+ * recent graph or shows the chooser. Mobile has no chooser: the graph lives in
+ * the iCloud Drive container or the app sandbox `Documents/`, and only that
+ * kind is persisted. iOS container paths change across restore and update, so
+ * the absolute root is derived fresh on every launch.
  */
 export function GraphProvider({
   children,
@@ -109,8 +96,8 @@ export function GraphProvider({
   // opens through the onboarding service below.
   useEffect(() => graphBoot.boot(), [graphBoot])
 
-  // The mobile bootstrap + onboarding (Plans 19/21) lives in its own
-  // service; it opens and parks through the session. Inert on desktop.
+  // The mobile bootstrap and onboarding open and park through the session.
+  // Inert on desktop.
   useEffect(() => mobileOnboarding.boot(), [mobileOnboarding])
 
   // Losing window focus is a settle point: every open note flushes, then its
@@ -143,9 +130,6 @@ export function GraphProvider({
   )
 }
 
-/**
- * The graph open/choose actions and the platform. Use within a GraphProvider.
- */
 export function useGraphActions(): GraphContextValue {
   const context = use(GraphContext)
   if (!context) {
@@ -154,51 +138,30 @@ export function useGraphActions(): GraphContextValue {
   return context
 }
 
-/**
- * A slice of the core graph session's state.
- */
 function useGraphSelector<T>(selector: (state: State) => T): T {
   return useSelector(useCoreServices().graphSession, selector)
 }
 
-/**
- * The lifecycle status of the active graph.
- */
 export function useGraphStatus(): GraphStatus {
   return useGraphSelector(selectStatus)
 }
 
-/**
- * The open graph, or `null` while none is open.
- */
 export function useGraphInfo(): GraphInfo | null {
   return useGraphSelector(selectGraph)
 }
 
-/**
- * The open index session generation (`GraphSessionState.indexGeneration`).
- */
 export function useIndexGeneration(): number | null {
   return useGraphSelector(selectIndexGeneration)
 }
 
-/**
- * True while the background index reconcile is running.
- */
 export function useGraphIndexing(): boolean {
   return useSelector(useCoreServices().indexLifecycle.progress, selectReconciling)
 }
 
-/**
- * The last error of the graph flows, or `null`.
- */
 export function useGraphError(): string | null {
   return useGraphSelector(selectError)
 }
 
-/**
- * The recently opened graphs.
- */
 export function useGraphRecents(): RecentGraph[] {
   return useGraphSelector(selectRecents)
 }

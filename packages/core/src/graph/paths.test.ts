@@ -133,9 +133,9 @@ describe('foldGraphPath', () => {
   it('lowers ASCII only, never the full Unicode fold', () => {
     expect(foldGraphPath('Projects/Plan.MD')).toBe('projects/plan.md')
     // NFC's singleton mappings apply (KELVIN SIGN decomposes to K, then the
-    // ASCII fold lowers it) — safe because every comparand passes through
-    // this same fold. What must NOT happen is toLowerCase-style folding of
-    // characters NFC leaves alone.
+    // ASCII fold lowers it). This is safe because every comparand passes
+    // through this same fold. Characters NFC leaves alone are never folded
+    // toLowerCase-style.
     expect(foldGraphPath('\u{212A}.md')).toBe('k.md')
     expect(foldGraphPath('\u{130}.md')).toBe('\u{130}.md')
   })

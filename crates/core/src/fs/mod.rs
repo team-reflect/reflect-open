@@ -1,10 +1,10 @@
 //! Graph file-IO primitives (Plan 02).
 //!
 //! Markdown files are the durable source of truth; this module moves bytes and
-//! paths, not meaning. All paths are **graph-relative** — the graph root lives
-//! in Rust state and the frontend can never address files outside it
+//! paths, not meaning. All paths are graph-relative: the graph root lives in
+//! Rust state and the frontend can never address files outside it
 //! (path-traversal guard, [`resolve`]). Writes are atomic (temp file + rename,
-//! [`io`]) and deletes go to the OS trash. Parsing/indexing live in later plans.
+//! [`io`]) and deletes go to the OS trash.
 
 pub mod asset_protocol;
 pub mod asset_request;
@@ -42,15 +42,14 @@ impl Core {
         open_graph(&self.graph, &root)
     }
 
-    /// Command: import a user-selected Reflect V1 export `.zip` into the open
-    /// graph. V1's export is already the graph folder shape, so this extracts
-    /// safe entries directly under the current root; existing files are never
-    /// replaced (and never fail the import — identical files skip,
-    /// conflicting notes rename, conflicting daily notes merge). Attachments
-    /// the notes link to on Firebase Storage or Reflect's asset CDN are
-    /// downloaded into `assets/` first and the links rewritten, so the
-    /// imported graph doesn't depend on Reflect V1's infrastructure staying
-    /// up. Progress is emitted as `import:progress` events, and
+    /// Command: import a user-selected Reflect Classic export `.zip` into the open
+    /// graph. The export already has the graph folder shape, so this extracts
+    /// safe entries directly under the current root. Existing files are never
+    /// replaced and never fail the import: identical files skip, conflicting
+    /// notes rename, conflicting daily notes merge. Attachments on Firebase
+    /// Storage or Reflect's asset CDN are downloaded into `assets/` first and
+    /// the links rewritten, so the graph outlives Reflect Classic's
+    /// infrastructure. Progress is emitted as `import:progress` events, and
     /// [`Core::graph_import_cancel`] aborts the run before anything lands in
     /// the graph.
     pub async fn graph_import_reflect_v1_zip(
@@ -60,7 +59,7 @@ impl Core {
     ) -> AppResult<GraphImportSummary> {
         let root = root_for_generation(&self.graph, generation)?;
         let cancel = &self.import_cancel;
-        // Holds the one import slot until this command returns on any path — a
+        // Holds the one import slot until this command returns on any path. A
         // second import starting mid-run would clear a cancel meant for the
         // first and race its writes.
         let _running = cancel.begin()?;
@@ -89,13 +88,11 @@ impl Core {
                 }),
             )
             .await?;
-        // The downloads can take a while; refuse to write into a graph the user
-        // has switched away from (or an import the user cancelled) in the
-        // meantime — nothing has been written yet.
+        // The downloads can take a while. Nothing is written yet, so refuse a
+        // graph the user switched away from or an import the user cancelled.
         cancel.ensure_active()?;
         root_for_generation(&self.graph, generation)?;
-        // Writing is fast and local; throttle the events to ~100 per import so a
-        // large graph doesn't flood the webview.
+        // Throttle the events so a large graph does not flood the webview.
         let mut last_emitted = 0usize;
         let summary = with_graph_lock(&root, || {
             cancel.ensure_active()?;
@@ -112,7 +109,7 @@ impl Core {
         Ok(summary)
     }
 
-    /// Command: cancel the running Reflect V1 import (a no-op when none is
+    /// Command: cancel the running Reflect Classic import (a no-op when none is
     /// running). The import aborts before any graph write, so cancellation is
     /// always safe.
     pub fn graph_import_cancel(&self) {
@@ -135,11 +132,9 @@ impl Core {
     /// when given, pins the read to the issuing graph session (see
     /// [`root_for`]).
     ///
-    /// Off the main thread on purpose: this read *does* materialize an evicted
-    /// iCloud note (that is its contract — bulk passes use
-    /// [`Core::note_read_local`]), and an on-demand download from a sync
-    /// command would freeze the whole app for its duration, exactly like the
-    /// old synchronous asset protocol.
+    /// Runs off the main thread because this read materializes an evicted
+    /// iCloud note (bulk passes use [`Core::note_read_local`]), and an
+    /// on-demand download in a sync command freezes the whole app.
     pub async fn note_read(&self, path: String, generation: Option<u64>) -> AppResult<NoteRead> {
         let root = root_for(&self.graph, generation)?;
         let abs = resolve(&root, &path)?;
@@ -151,18 +146,14 @@ impl Core {
         .await
     }
 
-    /// Command: read a note's markdown **only when its bytes are local**. Bulk
-    /// background passes (the embedding backfill, asset-description
-    /// gathering) must use this instead of [`Core::note_read`]: reading an
-    /// evicted note makes `fileproviderd` materialize it on demand, and a
-    /// whole-graph pass over an evicted iCloud graph becomes thousands of
-    /// serial blocking downloads. Runs off the main thread — even a local read
-    /// must not stall the UI under a busy provider. Dataless materialization
-    /// is switched off for the whole check-and-read ([`io::NoMaterialize`],
-    /// per TN3150), so an eviction racing the stat reports `Evicted` instead
-    /// of blocking on a download; engaging the policy is best-effort, and on
-    /// the rare refusal a narrow stat-then-read race remains (see the
-    /// call-site comment).
+    /// Command: read a note's markdown only when its bytes are local. Bulk
+    /// background passes must use this instead of [`Core::note_read`]: reading
+    /// an evicted note makes `fileproviderd` materialize it, and a whole-graph
+    /// pass becomes a long chain of serial blocking downloads. Runs off the
+    /// main thread so a busy provider cannot stall the UI. Dataless
+    /// materialization is off for the whole check-and-read
+    /// ([`io::NoMaterialize`], per TN3150), so an eviction racing the stat
+    /// reports `Evicted` instead of blocking on a download.
     pub async fn note_read_local(
         &self,
         path: String,
@@ -264,9 +255,8 @@ impl Core {
     }
 
     /// Command: atomically write a binary asset (pasted/dropped image) by
-    /// graph-relative path. Contents arrive base64-encoded — Tauri IPC args
-    /// are JSON, and pasted images are small enough that the ~33% encoding
-    /// overhead is irrelevant.
+    /// graph-relative path. Contents arrive base64-encoded because Tauri IPC
+    /// args are JSON, and pasted images are small enough for the overhead.
     pub fn asset_write(
         &self,
         path: String,
@@ -286,11 +276,10 @@ impl Core {
         Ok(())
     }
 
-    /// Command: delete one recording under `audio-memos/`: cancelling a
-    /// recording session discards the segments it already landed.
-    /// Deliberately scoped to the `audio-memos/` prefix so this command can
-    /// never grow into a general file-delete IPC. Idempotent — a segment
-    /// deleted twice (or never written) is fine.
+    /// Command: delete one recording under `audio-memos/`, so a cancelled
+    /// recording session discards the segments it already landed. Scoped to
+    /// the `audio-memos/` prefix so it never becomes a general file-delete IPC.
+    /// Idempotent: a segment deleted twice, or never written, succeeds.
     pub fn audio_memo_delete(&self, path: String, generation: u64) -> AppResult<()> {
         if !path.starts_with("audio-memos/") {
             return Err(AppError::traversal(format!(
@@ -301,9 +290,8 @@ impl Core {
         with_graph_lock(&root, || {
             root_for_generation(&self.graph, generation)?;
             let abs = resolve(&root, &path)?;
-            // An iCloud-evicted segment exists only as its `.name.icloud` stub,
-            // mirror `note_delete` so a cancelled session's evicted parts still
-            // delete.
+            // An iCloud-evicted segment exists only as its `.name.icloud` stub.
+            // Like `note_delete`, delete the stub then.
             let target = if abs.exists() {
                 abs
             } else {
@@ -333,7 +321,7 @@ impl Core {
     }
 
     /// Command: cache one segment's transcription result. A torn write is
-    /// harmless — the reader treats undecodable JSON as "no cache" and
+    /// harmless: the reader treats undecodable JSON as "no cache" and
     /// re-transcribes.
     pub fn transcript_cache_write(
         &self,
@@ -346,11 +334,9 @@ impl Core {
         Ok(())
     }
 
-    /// Command: read a binary asset's bytes as a **raw IPC response** — no
-    /// base64, no JSON. Long audio memos read back for transcription would
-    /// otherwise cross the bridge ~1.33× inflated inside one giant JSON
-    /// string. Pinned to `generation` for the same reason as
-    /// [`Core::asset_read`].
+    /// Command: read a binary asset's bytes as a raw IPC response, so long audio
+    /// memos skip base64 inflation inside one giant JSON string. Pinned to
+    /// `generation` for the same reason as [`Core::asset_read`].
     pub fn asset_read_binary(&self, path: String, generation: u64) -> AppResult<Vec<u8>> {
         let root = root_for_generation(&self.graph, generation)?;
         Ok(fs::read(resolve(&root, &path)?)?)
@@ -359,9 +345,8 @@ impl Core {
     /// Command: read a binary asset's bytes, base64-encoded for the JSON IPC
     /// (e.g. audio memos read back for transcription). Pinned to `generation`,
     /// unlike `note_read`: the caller is a background pass that can span a
-    /// graph switch, and an unpinned read would resolve against the *new*
-    /// root — handing back (and possibly sending to a provider) another
-    /// graph's file.
+    /// graph switch, and an unpinned read would resolve against the new root
+    /// and hand back (and maybe send to a provider) another graph's file.
     pub fn asset_read(&self, path: String, generation: u64) -> AppResult<String> {
         use base64::Engine;
         ensure_readable_attachment_path(&path)?;
@@ -401,7 +386,7 @@ impl Core {
     /// Command: list every file (any extension) under a graph-relative
     /// directory, e.g. `audio-memos`. Which directory means what is the
     /// TypeScript layer's policy; a missing directory lists as empty. Pinned
-    /// to `generation` for the same reason as `asset_read` — the listing seeds
+    /// to `generation` for the same reason as `asset_read`: the listing seeds
     /// a background pass that must never mix graphs.
     pub fn dir_list(&self, dir: String, generation: u64) -> AppResult<Vec<FileMeta>> {
         let root = root_for_generation(&self.graph, generation)?;
@@ -412,9 +397,8 @@ impl Core {
     }
 
     /// Command: does a graph-relative path currently exist as a file? The
-    /// collision picker (Plan 17) probes disk as well as the index — the index
-    /// lags the watcher by a debounce, and an unindexed file must never be
-    /// clobbered by a new note.
+    /// collision picker (Plan 17) probes disk as well as the index, because the
+    /// index lags the watcher by a debounce.
     pub fn note_exists(&self, path: String) -> AppResult<bool> {
         let root = current_root(&self.graph)?;
         // Occupied, not merely readable: an iCloud-evicted note is only a stub on
@@ -450,8 +434,8 @@ impl Core {
     /// queued behind this delete fails instead of recreating directories under
     /// the trashed path. If the trash move itself then fails, the session
     /// stays invalidated and the frontend re-opens the intact directory to
-    /// restore a writable session. Pinned to `generation` — a delete enqueued
-    /// before a graph switch must never trash the newly opened graph.
+    /// restore a writable session. Pinned to `generation`, so a delete enqueued
+    /// before a graph switch never trashes the newly opened graph.
     /// Desktop-only: mobile's fixed roots have no OS trash and no delete UI.
     pub fn graph_delete(&self, generation: u64) -> AppResult<()> {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -486,7 +470,7 @@ impl Core {
     /// (see [`root_for`]).
     ///
     /// Async because a cold catalog is a full-tree walk; the cached case pays
-    /// one thread hop, which is noise next to the IPC round-trip itself.
+    /// one thread hop.
     pub async fn list_files(self: &Arc<Self>, generation: Option<u64>) -> AppResult<Vec<FileMeta>> {
         self.catalog_off_main(generation, |catalog| catalog.notes)
             .await
@@ -545,10 +529,9 @@ fn emit_import_progress(host: &dyn Host, stage: GraphImportStage, done: usize, t
     }
 }
 
-/// Activate `root` and record it in recents. Recents is a convenience cache:
-/// a failure to persist it must not fail the open (which would leave Rust
-/// treating the graph as open while the command returns an error, out of sync
-/// with the UI). Best-effort, log and move on.
+/// Activate `root` and record it in recents. Recents is a best-effort cache:
+/// a failed persist only logs, because failing the open would leave Rust
+/// treating the graph as open while the UI sees an error.
 fn open_graph(state: &GraphState, root: &Path) -> AppResult<GraphInfo> {
     let info = activate(state, root)?;
     if let Err(err) = crate::recents::record(root, &info.name) {

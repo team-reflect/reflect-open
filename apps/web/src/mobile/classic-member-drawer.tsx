@@ -11,7 +11,9 @@ interface ClassicMemberDrawerProps {
   onWebClaim: () => void
 }
 
-/** The two ways a Reflect Classic member unlocks the app: sign in here, or claim a code on the web. */
+/**
+ * The two ways a Reflect Classic member unlocks the app: sign in here, or claim a code on the web.
+ */
 export function ClassicMemberDrawer({
   open,
   onOpenChange,

@@ -8,18 +8,17 @@ import { cn } from '@/lib/utils.ts'
 interface TagFilterDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Every tag in the graph (display casing + note count). */
   facets: TagFacet[]
-  /** The selected folded tag keys. */
+  /**
+   * Folded tag keys.
+   */
   selected: string[]
-  /** Toggle one folded tag key in or out of the selection. */
   onToggle: (tagKey: string) => void
 }
 
 /**
- * The Tags badge's multi-select picker (V1's tag modal as a bottom sheet):
- * every tag with its note count, checkmarks on the selected set. Selection is
- * ANDed — each added tag narrows the list further.
+ * The Tags badge's multi-select picker. Selection is ANDed: each added tag
+ * narrows the list further.
  */
 export function TagFilterDrawer({
   open,

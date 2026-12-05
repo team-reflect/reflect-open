@@ -1,26 +1,26 @@
-# Reflect V2 Mobile Grounding Brief
+# Reflect Open Mobile Grounding Brief
 
-**Purpose:** A product-oriented overview of the Reflect V2 mobile app for a mobile-implementation agent: the product model, the inherited V2 constraints, the lessons from V1 mobile, and the shape of the later waves.
+**Purpose:** A product-oriented overview of the Reflect Open mobile app for a mobile-implementation agent: the product model, the inherited Reflect Open constraints, the lessons from Reflect Classic mobile, and the shape of the later waves.
 
-**Decision status:** Grounding material, not the source of truth. When this brief conflicts with them, these win: [Plan 19 (mobile companion)](./plans/19-mobile.md), [TDR 0003 (Tauri 2 mobile)](./decisions/0003-mobile-shell.md), [Reflect V2 Product Vision](./reflect-v2-product-vision.md), [Reflect V2 Indexing Strategy](./reflect-v2-indexing-strategy.md), [Reflect V2 Sync Strategy](./reflect-v2-sync-strategy.md), and, for storage and sync, [Plan 21 (iCloud Drive sync)](./plans/21-icloud-drive-sync.md) with its user contract in [iCloud Drive Sync](./icloud-sync.md). The product owner confirmed the section 3 scope calls on 2026-06-12. The brief was last trued up on 2026-07-05, after Plan 21 shipped iCloud Drive as the primary sync backend.
+**Decision status:** Grounding material, not the source of truth. When this brief conflicts with them, these win: [Plan 19 (mobile companion)](./plans/19-mobile.md), [TDR 0003 (Tauri 2 mobile)](./decisions/0003-mobile-shell.md), [Reflect Open Product Vision](./reflect-open-product-vision.md), [Reflect Open Indexing Strategy](./reflect-open-indexing-strategy.md), [Reflect Open Sync Strategy](./reflect-open-sync-strategy.md), and, for storage and sync, [Plan 21 (iCloud Drive sync)](./plans/21-icloud-drive-sync.md) with its user contract in [iCloud Drive Sync](./icloud-sync.md). The product owner confirmed the section 3 scope calls on 2026-06-12. The brief was last trued up on 2026-07-05, after Plan 21 shipped iCloud Drive as the primary sync backend.
 
-**Primary sources:** [Reflect V1 Mobile Overview](./reflect-v1-mobile-overview.md), Plan 19, TDR 0003, and the V2 decision docs above.
+**Primary sources:** [Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md), Plan 19, TDR 0003, and the Reflect Open decision docs above.
 
 ---
 
 ## 1. Executive Summary
 
-Reflect V2 mobile is **the same app as desktop, on a phone**, not a second product.
+Reflect Open mobile is **the same app as desktop, on a phone**, not a second product.
 
-- **One codebase, three platforms.** Mobile is a build target of the Tauri 2 app (`apps/desktop`): the same Rust core (git2 sync, rusqlite/FTS5 index, keychain), the same `@reflect/core`, and the same React frontend behind a lazy platform gate with a mobile surface tree (`src/mobile/`). V1 mobile was a separate Capacitor repo kept alive by rsyncing web code. TDR 0003 records why (the Rust core decides it) and keeps Capacitor as the fallback, with explicit triggers.
+- **One codebase, three platforms.** Mobile is a build target of the Tauri 2 app (`apps/desktop`): the same Rust core (git2 sync, rusqlite/FTS5 index, keychain), the same `@reflect/core`, and the same React frontend behind a lazy platform gate with a mobile surface tree (`src/mobile/`). Reflect Classic mobile was a separate Capacitor repo kept alive by rsyncing web code. TDR 0003 records why (the Rust core decides it) and keeps Capacitor as the fallback, with explicit triggers.
 - **Same graph, same files.** The phone holds a real markdown workspace (`daily/`, `notes/`, `assets/`, ignored `.reflect/`), visible in the Files app. Its primary home is the app's iCloud Drive container (**iCloud Drive → Reflect → <graph>**), where the OS moves files between iPhone and Mac. The self-managed alternative is the sandbox `Documents/` root, device-only or GitHub-synced. No server, no account, no encryption password. Onboarding is iCloud-first, with keep-on-device and Connect GitHub behind it.
 - **Narrow capture-and-edit scope.** Open to today, swipe through days, **edit in place with the real editor**, create notes, lexical search, minimal settings. Plan 19 says a read-only browser is not a shippable v1.
-- **The V1 reliability lesson, re-solved locally.** V1's critical capture survived webview death by POSTing to Reflect servers, which V2 forbids. V2 uses flush-on-background with a local commit, raw-first artifacts, and (later) an App Group capture inbox.
+- **The Reflect Classic reliability lesson, re-solved locally.** Reflect Classic's critical capture survived webview death by POSTing to Reflect servers, which Reflect Open forbids. Reflect Open uses flush-on-background with a local commit, raw-first artifacts, and (later) an App Group capture inbox.
 - **Mobile must not distort desktop.** Desktop avoids choices that make mobile impossible (libgit2 over system git, SQLite everywhere). Mobile reuses desktop seams: an in-process file-change channel replaces the watcher, the document stack is reused whole, and there is no second write path.
 
 ---
 
-## 2. What V2 Mobile Is, and Is Not
+## 2. What Reflect Open Mobile Is, and Is Not
 
 ### 2.1 Identity
 
@@ -45,11 +45,11 @@ Plan 19 defines the binding scope. Summary, with the 2026-06-12 product calls:
 
 | Capability | First mobile release | Notes |
 | --- | --- | --- |
-| Today + day pager, daily notes | **In** | Default screen. V1 design parity: month header, week strip, swipeable day carousel (Embla), in a Daily / All tab shell. |
+| Today + day pager, daily notes | **In** | Default screen. Reflect Classic design parity: month header, week strip, swipeable day carousel (Embla), in a Daily / All tab shell. |
 | Full editing (meowdown) | **In** | Hard requirement. The on-device gate spike (Plan 19 step 2) passed; the CM6 fallback was never needed. |
 | New note (`+` button) | **In** | **No capture sheet**: the daily note is the capture surface. `+` opens a fresh untitled note via desktop's ⌘N flow. |
 | All notes + lexical search (FTS5) | **In** | Same index and getters as desktop. Search sits in the All tab with filter badges. |
-| Note actions (pin, share, trash) | **In** | Full V1 parity: pin (frontmatter flag), share via `navigator.share` (works in the Tauri iOS WKWebView, no plugin), trash to `.reflect/trash/`. |
+| Note actions (pin, share, trash) | **In** | Full Reflect Classic parity: pin (frontmatter flag), share via `navigator.share` (works in the Tauri iOS WKWebView, no plugin), trash to `.reflect/trash/`. |
 | Settings sheet | **In** | Graph name, storage (iCloud Drive / This device), **Switch graph**, note count, GitHub connect/disconnect, sync status, version. |
 | iCloud Drive sync (Plan 21) | **In** | Primary transport. The OS moves files; conflicts resolve on-device (section 6). iCloud and Git are exclusive per graph. |
 | GitHub sync (device flow, HTTPS) | **In** | For on-device graphs. Foreground-only: on resume, after debounced edits, and on network regain. |
@@ -66,13 +66,13 @@ The later-wave rows still bind v1: the workspace layout, privacy enforcement poi
 
 ---
 
-## 4. Inherited V2 Decisions That Bind Mobile
+## 4. Inherited Reflect Open Decisions That Bind Mobile
 
 Settled in the decision docs, not negotiable on mobile:
 
 - **Markdown is the source of truth.** Notes are `.md` files, attachments live under `assets/`, and the workspace is visible in the Files app.
 - **SQLite under `.reflect/` is a rebuildable projection**, except the durable `chat_*` tables. `.reflect/` is per-device and never synced, so the phone builds its own index and desktop chat history does not appear. Mobile deletes notes to sync-ignored `.reflect/trash/`, not the OS trash.
-- **No Reflect-hosted APIs.** Every V1 mobile flow that used a Reflect endpoint (share extension, link enrichment, audio upload/transcription, OAuth token exchange, push) is gone in that form. In mobile v1, the only external calls go to GitHub.
+- **No Reflect-hosted APIs.** Every Reflect Classic mobile flow that used a Reflect endpoint (share extension, link enrichment, audio upload/transcription, OAuth token exchange, push) is gone in that form. In mobile v1, the only external calls go to GitHub.
 - **BYOK AI with `private: true` as a hard block.** Mobile v1 makes no AI or transcription calls at all, by acceptance criterion. When they arrive, they use keys from the iOS keychain, and `private: true` is enforced at every call site, including the capture inbox boundary.
 - **Two sync backends, one per graph.** Plan 21 (2026-07-04) superseded "file-sync providers are unsupported by design": iCloud Drive is now the *primary* backend, made safe by on-device resolution of `NSFileVersion` conflicts over per-device shadow bases (notes merged word by word, other files kept as conflict copies). Git (GitHub over HTTPS with device-flow tokens, via libgit2 since iOS has no system git) is the self-managed path. Two invariants survive: **one sync method per graph is recommended**, and **`.git/`/`.reflect/` never ride a file-sync provider**.
 - **Secrets in the OS keychain.** The GitHub token (later AI keys) goes in the iOS keychain via the same `keyring` module (`apple-native`), never in markdown, Git, or `.reflect/`.
@@ -88,7 +88,7 @@ Plan 19 owns the detail. The mental model:
 - **Rust crate:** builds for `aarch64-apple-ios`, with desktop-only capabilities target-gated (watcher, embeddings, OS trash, window-state, updater). Index, document, and fs modules need no fork.
 - **Frontend:** one bundle with a lazy platform gate (`PlatformRoot`) and a mobile tree under `src/mobile/`: screens over a subset of the typed `Route` union, no URL router. Desktop chrome stays in desktop-only chunks.
 - **No notify watcher on mobile.** Every local write emits its file-change batch in-process (`emitFileChanges`). Reindex, query invalidation, sync dirty-marking, and editor reconciliation all hang off that one channel. For iCloud graphs, an `NSMetadataQuery` watch is the *external*-change source: it feeds the same channel, requests downloads for non-current items at once (iOS never downloads unasked), and carries the conflict signal. One in-process channel plus one container watch keeps mobile from growing its own index or sync logic.
-- **Keyboard:** Tauri iOS has no keyboard handling, so a first-party Swift plugin (`plugins/tauri-plugin-keyboard`) streams keyboard height to JS and keeps the caret above the keyboard. V1's native accessory bar (class-swizzling) was brittle and is **not** ported. The formatting toolbar is **webview-drawn** (Plan 19 decision 8), placed by the plugin's height events.
+- **Keyboard:** Tauri iOS has no keyboard handling, so a first-party Swift plugin (`plugins/tauri-plugin-keyboard`) streams keyboard height to JS and keeps the caret above the keyboard. Reflect Classic's native accessory bar (class-swizzling) was brittle and is **not** ported. The formatting toolbar is **webview-drawn** (Plan 19 decision 8), placed by the plugin's height events.
 - **Lifecycle:** iOS suspends fast and can kill the WebContent process. On background, flush open documents and settings and make a local commit (never a push). On resume, run a sync cycle and survive a dead webview. A relaunch lands on the last route with no buffer loss.
 
 ### The two existential gates (both passed)
@@ -96,7 +96,7 @@ Plan 19 owns the detail. The mental model:
 Plan 19 front-loaded its risk into two timeboxed spikes, and nothing else proceeded until both passed:
 
 1. **The crate on iOS** (spike A, simulator, 2026-06-12: keychain, FTS5, file IO, libgit2 all green; physical-device check remains).
-2. **Editing on a real iPhone** (spike B: **meowdown passed**, CM6 fallback never needed). Editing in WKWebView was V1 mobile's deepest scar (focus, selection, keyboard timing, patched selection crashes). The lessons live in the touch editor: `spellCheck=false` pins iOS smart punctuation, the shell yields by height so popups end at the keyboard, and WKScrollView's caret-reveal scroll is pinned out natively.
+2. **Editing on a real iPhone** (spike B: **meowdown passed**, CM6 fallback never needed). Editing in WKWebView was Reflect Classic mobile's deepest scar (focus, selection, keyboard timing, patched selection crashes). The lessons live in the touch editor: `spellCheck=false` pins iOS smart punctuation, the shell yields by height so popups end at the keyboard, and WKScrollView's caret-reveal scroll is pinned out natively.
 
 ---
 
@@ -112,24 +112,24 @@ The heart of the mobile product. A graph uses exactly one of two transports:
 
 ---
 
-## 7. Lessons Carried from V1 Mobile
+## 7. Lessons Carried from Reflect Classic Mobile
 
-From the [V1 Mobile Overview](./reflect-v1-mobile-overview.md):
+From the [Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md):
 
 ### 7.1 Preserved
 
-- **Open-to-today with day paging.** V1's daily carousel was the right model. Ported flows match V1's interactions unless deliberately decided otherwise.
-- **Few surfaces.** V1 succeeded with three tabs and almost no chrome. Resist adding desktop surfaces.
+- **Open-to-today with day paging.** Reflect Classic's daily carousel was the right model. Ported flows match Reflect Classic's interactions unless deliberately decided otherwise.
+- **Few surfaces.** Reflect Classic succeeded with three tabs and almost no chrome. Resist adding desktop surfaces.
 - **Full local projection = offline trust.** Everything readable and searchable offline.
 - **Editing in WKWebView is the headline risk.** That is why Plan 19 gated the editor on a real device before building screens, with iOS text-input hygiene (smart punctuation vs. `[[`, autocorrect artifacts) in the gate.
-- **Webview storage is not stable ground.** V1 needed webview-crash detection and an IndexedDB workaround for an iOS beta. In V2, canonical state lives in markdown + SQLite below the webview, and the lifecycle assumes the WebContent process can die at any time.
+- **Webview storage is not stable ground.** Reflect Classic needed webview-crash detection and an IndexedDB workaround for an iOS beta. In Reflect Open, canonical state lives in markdown + SQLite below the webview, and the lifecycle assumes the WebContent process can die at any time.
 
-### 7.2 Re-solved (V1's answer is forbidden or was brittle)
+### 7.2 Re-solved (Reflect Classic's answer is forbidden or was brittle)
 
-- **Background capture without a server.** V1's share extension and voice memos worked with the app dead *because a server got the payload*. V2's later waves use a local App Group capture inbox: an extension writes pending items (raw audio, shared URLs/text), and the main app ingests them into markdown on next launch and syncs. Extensions never touch the Git repo or SQLite. `private: true` applies at the inbox boundary.
-- **Transcription.** V1 transcribed server-side. V2 reuses desktop's decision: the raw recording is the durable, sync-safe artifact, with async BYOK transcription, explicit privacy UX, and `private: true` lockout.
-- **The native accessory toolbar.** V1's swizzling was brittle. The keyboard-height plugin is the stable primitive, and the webview-drawn toolbar on top of it worked.
-- **Onboarding.** V1 gated entry behind auth → graph selection → encryption unlock → initial Firestore sync. V2 has none of that: open or create an iCloud graph, keep notes on-device, or connect GitHub, then land on Today. Do not rebuild V1's loading-gate machinery.
+- **Background capture without a server.** Reflect Classic's share extension and voice memos worked with the app dead *because a server got the payload*. Reflect Open's later waves use a local App Group capture inbox: an extension writes pending items (raw audio, shared URLs/text), and the main app ingests them into markdown on next launch and syncs. Extensions never touch the Git repo or SQLite. `private: true` applies at the inbox boundary.
+- **Transcription.** Reflect Classic transcribed server-side. Reflect Open reuses desktop's decision: the raw recording is the durable, sync-safe artifact, with async BYOK transcription, explicit privacy UX, and `private: true` lockout.
+- **The native accessory toolbar.** Reflect Classic's swizzling was brittle. The keyboard-height plugin is the stable primitive, and the webview-drawn toolbar on top of it worked.
+- **Onboarding.** Reflect Classic gated entry behind auth → graph selection → encryption unlock → initial Firestore sync. Reflect Open has none of that: open or create an iCloud graph, keep notes on-device, or connect GitHub, then land on Today. Do not rebuild Reflect Classic's loading-gate machinery.
 
 ### 7.3 Dropped
 
@@ -137,9 +137,9 @@ Push notifications (no server), OAuth token exchange, Firebase, App-Store-tester
 
 ---
 
-## 8. Feature Surface Mapping (V1 Mobile → V2 Mobile)
+## 8. Feature Surface Mapping (Reflect Classic Mobile → Reflect Open Mobile)
 
-| V1 mobile capability | V2 mobile direction |
+| Reflect Classic mobile capability | Reflect Open mobile direction |
 | --- | --- |
 | Daily tab (swiper carousel, calendar strip) | **v1**: Today screen + day pager |
 | Full rich editor + native keyboard toolbar | **v1**: meowdown + keyboard-height plugin; webview-drawn toolbar (Plan 19 decision 8) |
@@ -218,6 +218,6 @@ Closed since the first draft: the daily append/append merge (Plan 21's append-un
 
 > The same local-first markdown app, recompiled for the pocket: today's note on open, real editing under a keyboard that behaves, instant offline search, and sync behind three plain words (iCloud by default, Git for the self-managed), with voice, share-sheet, and AI waves arriving on the same foundations.
 
-Build from what makes V2 distinct: one codebase, markdown visible in the Files app, a rebuildable per-device index, deterministic on-device conflict resolution, no servers, no accounts, and `private: true` as a hard line. Apply V1 mobile's hardest lessons: gate the editor on a real device first, keep canonical state below the webview, and make "lock the phone mid-thought" always safe.
+Build from what makes Reflect Open distinct: one codebase, markdown visible in the Files app, a rebuildable per-device index, deterministic on-device conflict resolution, no servers, no accounts, and `private: true` as a hard line. Apply Reflect Classic mobile's hardest lessons: gate the editor on a real device first, keep canonical state below the webview, and make "lock the phone mid-thought" always safe.
 
 Plan 19 is the route; this brief is the map of why.

@@ -13,12 +13,10 @@ import WebKit
 @MainActor
 final class ChromeTabController: UITabBarController, UITabBarControllerDelegate {
   /// The narrowest window whose sidebar tiles beside the content and starts
-  /// open. A landscape window this wide still leaves the page about 720 pt.
-  /// A narrower window, such as an 11-inch iPad in portrait, shows only the
+  /// open. A narrower window, such as an 11-inch iPad in portrait, shows only the
   /// tab bar until the toggle lays the sidebar over the content.
   private static let sidebarMinWidth: CGFloat = 1000
 
-  /// Sends an intent to the page.
   var send: (ChromeIntent) -> Void = { _ in }
   /// Called when the window controls' reach into the page's top row changes.
   var onWindowControlsWidth: (CGFloat) -> Void = { _ in }
@@ -41,7 +39,7 @@ final class ChromeTabController: UITabBarController, UITabBarControllerDelegate 
   private weak var pinnedTo: UIView?
   /// Set while the selection follows a state, so it sends no intent.
   private var following = false
-  /// The tab to select, with a tap that waits for the page (at most 2 s).
+  /// The tab to select, with a tap that waits a bounded time for the page.
   private var tabFollow = TabFollow()
   /// Counts taps, so the timeout of an earlier tap does nothing.
   private var taps = 0
@@ -235,7 +233,7 @@ final class ChromeTabController: UITabBarController, UITabBarControllerDelegate 
   /// The smallest gap between the bottom capsule and the `+`.
   private static let capsulePlusGap: CGFloat = 12
 
-  /// The system rail's glass capsule, which reaches 2pt past its tabs.
+  /// The system rail's glass capsule, which reaches slightly past its tabs.
   private func railCapsule() -> CGRect? {
     let items = tabs.compactMap { $0.frame(in: view) }.reduce(CGRect.null) { $0.union($1) }
     return items.isNull ? nil : items.insetBy(dx: -2, dy: -2)
@@ -505,7 +503,7 @@ final class ChromeTabController: UITabBarController, UITabBarControllerDelegate 
       tabFollow.tap(next)
       taps += 1
       let tap = taps
-      // The page did not show the tapped tab in 2 s: follow the tab it shows.
+      // The page did not show the tapped tab in time: follow the tab it shows.
       DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
         guard let self, self.taps == tap, let tab = self.tabFollow.timeOut(next) else { return }
         self.follow(tab)
@@ -580,8 +578,8 @@ extension ChromeTab {
     }
   }
 
-  /// A template image of a symbol at the tab bar's 23 pt symbol size. The tab
-  /// bar shows a symbol's `.fill` variant, but shows a bitmap as it is.
+  /// A template image of a symbol at the tab bar's symbol size. The tab bar
+  /// shows a symbol's `.fill` variant, but shows a bitmap as it is.
   private static func outlineSymbol(_ name: String) -> UIImage? {
     let configuration = UIImage.SymbolConfiguration(pointSize: 23)
     guard

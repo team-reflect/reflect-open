@@ -31,21 +31,18 @@ export interface GistPublishResult {
  */
 export interface GistPublishService {
   /**
-   * The publish action as every entry point runs it (Note actions button,
-   * ⌘K command): publish and surface progress through the operations status
-   * line. Resolves the row fields (the gist url) whenever the publish itself
-   * landed, or `null` when the publish failed (already surfaced), another
-   * gist action on the note is in flight, or no graph is open.
+   * Publish and surface progress through the operations status line.
+   * Resolves `null` when the publish failed (already surfaced), another gist
+   * action on the note is in flight, or no graph is open.
    *
-   * On success it records the url in the optimistic note-row overlay, so every
-   * sidebar surface (the gist action's label, the Published URL section)
-   * reflects the publish immediately, before the watcher re-indexes the file.
+   * On success it records the url in the optimistic note-row overlay, so the
+   * UI reflects the publish before the watcher re-indexes the file.
    */
   publish(path: string): Promise<GistPublishResult | null>
   /**
-   * The unpublish action as the sidebar runs it: delete the remote gist, clear
-   * the local gist metadata, and hide the published URL optimistically while
-   * the index catches up. Resolves `null` when it failed (already surfaced),
+   * Delete the remote gist, clear the local gist metadata, and hide the
+   * published URL optimistically while the index catches up. Resolves `null`
+   * when it failed (already surfaced),
    * another gist action on the note is in flight, or no graph is open.
    */
   unpublish(path: string): Promise<GistPublishResult | null>
@@ -142,8 +139,8 @@ class GistPublishServiceImpl implements GistPublishService {
    * body as published, so the indexer's `gist_stale` reflects real edits,
    * never the frontmatter write itself.
    *
-   * Reads and writes through `NoteDocumentService`, exactly like the
-   * pin/private toggles: a direct disk write under a dirty buffer would park
+   * Reads and writes through `NoteDocumentService`: a direct disk write under
+   * a dirty buffer would park
    * a conflict caused by our own action, and a still-loading session is read
    * from disk rather than from its empty placeholder buffer.
    *

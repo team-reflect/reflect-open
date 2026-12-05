@@ -21,9 +21,6 @@ export interface NoteAttachments {
    * the catalog is loaded and waits for it before that.
    */
   resolveImageUrl: ImageUrlResolver
-  /**
-   * Classifies an Obsidian `![[target]]` embed.
-   */
   resolveWikiEmbed: WikiEmbedResolver
 }
 

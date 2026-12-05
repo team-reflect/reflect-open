@@ -1,24 +1,29 @@
 import { addDaysToIsoDate, getIsoToday } from '@reflect/utils'
 /**
- * The demo graph the dev bridge boots with: enough daily notes, tagged notes,
- * wiki links, pins, tasks, and a private note that every mobile surface — the
- * Daily carousel, the All tab with its filter badges, drawers, and search —
- * renders with believable data. Dates are computed relative to "today" so the
- * daily stream always lands on the current week.
+ * The demo graph the dev bridge boots with: daily notes, tagged notes, wiki
+ * links, pins, tasks, and a private note, so every mobile surface renders
+ * believable data. Dates are relative to today, so the daily stream always
+ * lands on the current week.
  */
 
-/** Local-time `YYYY-MM-DD` for `offsetDays` before today. */
+/**
+ * Local-time `YYYY-MM-DD` for `offsetDays` before today.
+ */
 function isoDay(offsetDays: number): string {
   return addDaysToIsoDate(getIsoToday(), -offsetDays)
 }
 
-/** Frontmatter block for a seeded note. Ids are fixed Crockford-base32 ULIDs. */
+/**
+ * Frontmatter block for a seeded note. Ids are fixed Crockford-base32 ULIDs.
+ */
 function frontmatter(entries: Record<string, string>): string {
   const lines = Object.entries(entries).map(([key, value]) => `${key}: ${value}`)
   return `---\n${lines.join('\n')}\n---\n`
 }
 
-/** The demo graph: graph-relative path → markdown source. */
+/**
+ * Graph-relative path to markdown source.
+ */
 export function seedGraphFiles(): Record<string, string> {
   const today = isoDay(0)
   const yesterday = isoDay(1)
@@ -26,7 +31,7 @@ export function seedGraphFiles(): Record<string, string> {
 
   return {
     [`daily/${today}.md`]: [
-      `- Morning review with [[Sarah Chen]] about the [[Reflect V2]] launch`,
+      `- Morning review with [[Sarah Chen]] about the [[Reflect Open]] launch`,
       `+ [ ] Ship the mobile filter badges [[${today}]]`,
       `+ [ ] Reply to the beta feedback thread`,
       `- Started reading [[Atomic Habits]] on the train #book`,
@@ -55,7 +60,7 @@ export function seedGraphFiles(): Record<string, string> {
     ].join('\n'),
     'notes/reflect-v2.md': [
       frontmatter({ id: '01hv3xq7c2dm8k4t9w5e6r1n0a', pinned: '1' }),
-      `# Reflect V2`,
+      `# Reflect Open`,
       ``,
       `The offline-first rewrite. Markdown on disk, SQLite as a rebuildable`,
       `projection, sync over Git.`,
@@ -70,7 +75,7 @@ export function seedGraphFiles(): Record<string, string> {
       `# Sarah Chen`,
       ``,
       `- Type: #person`,
-      `- Engineering lead on [[Reflect V2]]`,
+      `- Engineering lead on [[Reflect Open]]`,
       `- Prefers async updates, Tuesday 1:1s`,
       ``,
     ].join('\n'),
@@ -100,7 +105,7 @@ export function seedGraphFiles(): Record<string, string> {
       `- URL: https://www.inkandswitch.com/local-first/`,
       ``,
       `Seven ideals for software that keeps data on the device and syncs`,
-      `without a server owning it. Core inspiration for [[Reflect V2]].`,
+      `without a server owning it. Core inspiration for [[Reflect Open]].`,
       ``,
     ].join('\n'),
     'notes/reading-list.md': [

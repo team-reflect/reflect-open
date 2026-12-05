@@ -7,13 +7,10 @@
 export const MTIME_TRUST_AGE_MS = 5_000
 
 /**
- * Can a pass skip *reading* this file because the indexed row already
- * matches its on-disk mtime? A layer in front of the hash, not a
- * replacement: hashes stay the authority for "did the content change"
- * (providers rewrite mtimes — a differing mtime with identical content
- * still skips the write via the hash). This only avoids the read+hash for
- * the overwhelmingly common case of a file untouched since it was indexed.
- * Fails open: a missing or fresh mtime means "read it".
+ * Whether a pass may skip reading this file because the indexed row matches
+ * its on-disk mtime. Hashes stay the authority for content changes: providers
+ * rewrite mtimes, and a new mtime with identical content still skips the write
+ * via the hash. A missing or fresh mtime means "read it".
  */
 export function matchesTrustedMtime(
   storedMtime: number | undefined,

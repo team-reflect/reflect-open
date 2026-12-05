@@ -17,9 +17,6 @@ import {
 } from 'lucide-react'
 import type { ChromeIcon } from '@/mobile/chrome/screen-chrome.ts'
 
-/**
- * The web drawing of every chrome icon.
- */
 export const WEB_ICONS: Record<ChromeIcon, LucideIcon> = {
   settings: Settings,
   plus: Plus,

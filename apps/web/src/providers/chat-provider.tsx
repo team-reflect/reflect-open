@@ -11,7 +11,7 @@ import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 import { useMaybeGraphServices } from '@/services/services-provider.tsx'
 
 /**
- * The chat session of the open graph (Plan 10): the conversation lives in the
+ * The chat session of the open graph: the conversation lives in the
  * graph's `ChatSession`, not in the screen, so navigating away and back keeps
  * it. The session (`@reflect/core`) owns the turns, the composer draft and
  * attachments, sending, and persistence. Each hook below reads one field, so
@@ -24,9 +24,6 @@ import { useMaybeGraphServices } from '@/services/services-provider.tsx'
  */
 export type ChatActions = Omit<ChatSession, 'get' | 'subscribe' | 'attach'>
 
-/**
- * The model fields of the chat session state.
- */
 type ChatModels = Pick<ChatSessionState, 'providers' | 'modelOptions' | 'activeModel'>
 
 function selectTurns(state: ChatSessionState): ChatTurn[] {
@@ -96,9 +93,6 @@ export function useChatActions(): ChatActions {
   )
 }
 
-/**
- * The turns of the active conversation.
- */
 export function useChatTurns(): ChatTurn[] {
   return useSelector(useChat(), selectTurns)
 }
@@ -111,9 +105,6 @@ export function useHasChatTurns(): boolean {
   return useSelector(useChat(), selectHasTurns)
 }
 
-/**
- * The composer's unsent text.
- */
 export function useChatDraft(): string {
   return useSelector(useChat(), selectDraft)
 }
@@ -125,9 +116,6 @@ export function useChatAttachments(): ChatAttachment[] {
   return useSelector(useChat(), selectAttachments)
 }
 
-/**
- * Whether a turn is streaming.
- */
 export function useChatStatus(): ChatStatus {
   return useSelector(useChat(), selectStatus)
 }
@@ -146,9 +134,6 @@ export function useChatActiveModel(): ChatModels['activeModel'] {
   return useSelector(useChat(), selectActiveModel)
 }
 
-/**
- * The configured providers, the picker's model options, and the active model.
- */
 export function useChatModels(): ChatModels {
   const session = useChat()
   const providers = useSelector(session, selectProviders)

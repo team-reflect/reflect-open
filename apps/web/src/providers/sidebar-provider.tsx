@@ -8,13 +8,6 @@ import {
   type ReactNode,
 } from 'react'
 
-/**
- * Side-panel visibility state, provided once per workspace so the shell
- * (which renders or hides both sidebar regions) and the command registry
- * (`⌘\` / "Toggle Sidebar") share one source of truth. Session-only by
- * design — a relaunch starts expanded.
- */
-
 interface SidebarContextValue {
   collapsed: boolean
   toggleSidebar: () => void
@@ -22,6 +15,10 @@ interface SidebarContextValue {
 
 const SidebarContext = createContext<SidebarContextValue | null>(null)
 
+/**
+ * Side-panel visibility, one per workspace. Session-only: a relaunch starts
+ * expanded.
+ */
 export function SidebarProvider({ children }: { children: ReactNode }): ReactElement {
   const [collapsed, setCollapsed] = useState(false)
   const toggleSidebar = useCallback(() => {
@@ -35,7 +32,6 @@ export function SidebarProvider({ children }: { children: ReactNode }): ReactEle
   return <SidebarContext value={value}>{children}</SidebarContext>
 }
 
-/** Access side-panel visibility + the toggle. Use within a SidebarProvider. */
 export function useSidebar(): SidebarContextValue {
   const context = use(SidebarContext)
   if (!context) {

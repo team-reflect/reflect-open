@@ -1,22 +1,19 @@
 //! Asset intake: streamed uploads and file-to-file imports into `assets/`.
 //!
-//! Two ways bytes become a graph asset, both landing through one collision
-//! policy ([`persist_unique`]) so a name is decided exactly once, race-free,
-//! by the filesystem:
+//! Both paths land through one collision policy ([`persist_unique`]), so the
+//! filesystem decides a name exactly once, race-free:
 //!
 //! - **Streamed upload** (`asset_upload_begin` / `_append` / `_commit` /
 //!   `_abort`): the paste/drop path. The webview holds a `File` with no OS
-//!   path, so bytes cross the IPC — as **raw request bodies** (no base64, no
-//!   JSON), in chunks, into a temp file under `.reflect/tmp/` (excluded from
-//!   indexing and sync, so the watcher never sees a half-written upload).
-//!   Commit renames into `assets/`.
+//!   path, so bytes cross the IPC as raw request bodies, in chunks, into a
+//!   temp file under `.reflect/tmp/`. That directory is excluded from
+//!   indexing and sync, so the watcher never sees a half-written upload.
 //! - **Import** (`asset_import`): the file-picker path. The source has a real
 //!   OS path, so Rust copies file-to-file and the bytes never enter webview
-//!   memory at all.
+//!   memory.
 //!
-//! Both are generation-pinned like every mutating command: a graph switch
-//! mid-upload strands the temp file in the *old* graph's `.reflect/tmp/` and
-//! the commit is rejected loudly.
+//! Both are generation-pinned: a graph switch mid-upload strands the temp file
+//! in the old graph's `.reflect/tmp/` and the commit fails.
 
 use std::collections::HashMap;
 use std::fs;
@@ -31,7 +28,7 @@ use reflect_types::{AppError, AppResult};
 
 use crate::Core;
 
-/// Header carrying the upload id on `asset_upload_append` calls — raw-body
+/// Header carrying the upload id on `asset_upload_append` calls. Raw-body
 /// requests have no JSON args, so the id travels out-of-band.
 pub const UPLOAD_ID_HEADER: &str = "x-upload-id";
 /// Collision probes before giving up, mirroring `probeNotePath`'s cap.
@@ -117,8 +114,7 @@ fn persist_unique(
 /// guarded. Call it with the graph lock held.
 fn assets_dir_for(root: &Path, name: &str) -> AppResult<std::path::PathBuf> {
     ensure_asset_name(name)?;
-    // Resolve the target through the shared guard even though `name` is
-    // already vetted — defense in depth, and it canonicalizes symlink games.
+    // Defense in depth: the shared guard also catches symlinked `assets/`.
     resolve(root, &format!("assets/{name}"))?;
     let dir = root.join("assets");
     fs::create_dir_all(&dir)?;
@@ -126,14 +122,12 @@ fn assets_dir_for(root: &Path, name: &str) -> AppResult<std::path::PathBuf> {
 }
 
 /// Persist a staged upload at an exact target path, creating parent
-/// directories. No-clobber: the temp file only ever *claims* a free path, so
-/// a concurrent writer's file is never overwritten. Like [`persist_unique`],
-/// fsyncs before the rename — durability is the persist helpers' job, never
-/// their callers'.
+/// directories. The temp file only claims a free path, so a concurrent
+/// writer's file is never overwritten. Like [`persist_unique`], it fsyncs
+/// before the rename.
 fn persist_exact(temp: tempfile::NamedTempFile, target: &Path) -> AppResult<()> {
-    // An iCloud-evicted file occupies its path through its `.icloud` stub
-    // alone — `persist_noclobber` would happily claim the logical name and
-    // collide with the re-download (Plan 21).
+    // An iCloud-evicted file occupies its path only through its `.icloud`
+    // stub, which `persist_noclobber` does not see (Plan 21).
     if file_occupied(target) {
         return Err(AppError::io(format!(
             "target already exists: {}",
@@ -152,11 +146,9 @@ fn persist_exact(temp: tempfile::NamedTempFile, target: &Path) -> AppResult<()> 
 /// Copy `source` into the graph at `target`, staging the bytes under
 /// `.reflect/tmp/` so the watcher never sees a partial file.
 ///
-/// Idempotent by construction, in both directions: a segment's path encodes
-/// its session and position, so an existing target *is* that same segment,
-/// and a source that is already gone means an earlier ingest moved it (or a
-/// cancelled session swept it away while this capture sat in the queue).
-/// Neither is a failure worth parking the capture queue behind.
+/// Idempotent: a segment's path encodes its session and position, so an
+/// existing target is that same segment, and a missing source means an
+/// earlier ingest moved it or a cancelled session swept it away.
 #[cfg(test)]
 fn import_exact(source: &Path, staging: &Path, target: &Path) -> AppResult<()> {
     match stage_import(source, staging, target)? {
@@ -194,9 +186,8 @@ fn persist_import(temp: tempfile::NamedTempFile, target: &Path) -> AppResult<()>
 }
 
 impl Core {
-    /// Command: start a streamed asset upload: creates a temp file in the
-    /// graph's staging dir and returns the upload id for
-    /// `asset_upload_append`/`_commit`.
+    /// Command: start a streamed asset upload in the graph's staging dir and
+    /// return its upload id.
     pub fn asset_upload_begin(&self, generation: u64) -> AppResult<String> {
         // Process-local sequence: ids only need to be unique within this app run
         // (the registry dies with the process), so a counter beats a uuid dep.
@@ -218,9 +209,8 @@ impl Core {
         Ok(())
     }
 
-    /// Command: finish a streamed upload: fsync, then move the staged file
-    /// into `assets/` under `desired_name` (or the first free `-2`-suffixed
-    /// variant). Returns the final graph-relative `assets/…` path.
+    /// Command: move the staged file into `assets/` under `desired_name`, or
+    /// the first free `-2`-suffixed variant. Returns the graph-relative path.
     pub fn asset_upload_commit(
         &self,
         id: String,
@@ -247,13 +237,12 @@ impl Core {
         Ok(format!("assets/{final_name}"))
     }
 
-    /// Command: finish a streamed upload at an **exact graph-relative path** —
-    /// the audio memo intake, where `audio-memos/<base>.<ext>` *is* the memo's
-    /// identity (its transcription note and daily-note backlink share the
-    /// basename), so the `assets/` collision renaming of
-    /// [`Core::asset_upload_commit`] would corrupt it. Memo basenames carry
-    /// millisecond precision; an existing file at `path` is a bug and fails
-    /// loudly rather than being clobbered.
+    /// Command: finish a streamed upload at an exact graph-relative path, for
+    /// audio memos. `audio-memos/<base>.<ext>` is the memo's identity (its
+    /// transcription note and daily-note backlink share the basename), so it
+    /// skips the collision renaming of [`Core::asset_upload_commit`]. Memo
+    /// basenames carry millisecond precision, so an existing file at `path`
+    /// is a bug and fails the commit.
     pub fn asset_upload_commit_path(
         &self,
         id: String,
@@ -278,18 +267,16 @@ impl Core {
         Ok(())
     }
 
-    /// Command: discard an in-flight upload; dropping the temp file deletes
-    /// it. Idempotent — aborting an unknown id (already committed, or lost to
-    /// a restart) is fine.
+    /// Command: discard an in-flight upload. Idempotent: an unknown id (already
+    /// committed, or lost to a restart) succeeds.
     pub fn asset_upload_abort(&self, id: String) -> AppResult<()> {
         lock_uploads(&self.asset_uploads)?.remove(&id);
         Ok(())
     }
 
-    /// Command: copy a file the OS gave us a real path for (file picker) into
-    /// `assets/` under `desired_name`, with the same collision policy as
-    /// uploads. The bytes never cross the IPC. Returns the final
-    /// graph-relative `assets/…` path.
+    /// Command: copy a file-picker file into `assets/` under `desired_name`,
+    /// with the same collision policy as uploads. Returns the graph-relative
+    /// path.
     pub async fn asset_import(
         &self,
         source_path: String,
@@ -320,13 +307,11 @@ impl Core {
         Ok(format!("assets/{final_name}"))
     }
 
-    /// Command: copy a recording the OS gave us a real path for (the iOS
-    /// recorder's staging directory) into `audio-memos/` at an exact path. The
-    /// bytes never enter webview memory, which is what makes meeting-length
-    /// segments affordable on a phone. The destination is fenced to
-    /// `audio-memos/` like `audio_memo_delete`, and the path *is* the memo's
-    /// identity, so the `assets/` collision renaming of [`Core::asset_import`]
-    /// would corrupt it.
+    /// Command: copy a recording from the iOS recorder's staging directory into
+    /// `audio-memos/` at an exact path. The bytes never enter webview memory,
+    /// so long meetings stay affordable on a phone. The destination is fenced
+    /// to `audio-memos/` like `audio_memo_delete`. The path is the memo's
+    /// identity, so it skips the collision renaming of [`Core::asset_import`].
     pub async fn audio_memo_import(
         &self,
         source_path: String,

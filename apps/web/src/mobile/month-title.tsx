@@ -5,12 +5,16 @@ import './month-title.css'
 
 interface OutgoingMonth {
   month: string
-  /** `up` toward a later month, `down` toward an earlier one. */
+  /**
+   * `up` toward a later month, `down` toward an earlier one.
+   */
   direction: 'up' | 'down'
 }
 
 interface MonthTitleProps {
-  /** The `YYYY-MM` month to show. */
+  /**
+   * The `YYYY-MM` month to show.
+   */
   month: string
 }
 
@@ -19,8 +23,7 @@ interface MonthTitleProps {
  * instant swap: moving to a later month the old label fades up and out while
  * the new one fades up in from beneath it; earlier months roll the other way.
  * Under reduced motion the label just swaps. The settled label carries
- * `data-slot="month-title"` so callers (and tests) can read it without
- * catching a mid-roll outgoing label.
+ * `data-slot="month-title"`, which a mid-roll outgoing label lacks.
  */
 export function MonthTitle({ month }: MonthTitleProps): ReactElement {
   const [shown, setShown] = useState(month)
@@ -70,8 +73,8 @@ export function MonthTitle({ month }: MonthTitleProps): ReactElement {
       {outgoing ? (
         <span
           // Keyed so back-to-back month changes in the same direction remount
-          // the label — reusing the element would keep the same animation
-          // class and never restart the exit roll.
+          // the label: a reused element keeps the same animation class and
+          // never restarts the exit roll.
           key={outgoing.month}
           ref={outgoingRef}
           aria-hidden

@@ -51,20 +51,19 @@ function archivedPost(id: string, text: string): ResolvedArchivedPost {
 const editor = () => page.locate('.ProseMirror')
 
 interface RenderPaneOptions {
-  /** Note files on disk. */
   files: Record<string, string>
-  /** The note the pane opens. */
   path: string
-  /** Files that also have an index row. Default: every file. */
+  /**
+   * Files that also have an index row. Default: every file.
+   */
   indexed?: readonly string[] | undefined
   autoFocus?: boolean | undefined
-  /** Spies go here: the providers read services during the first render. */
+  /**
+   * Spies go here: the providers read services during the first render.
+   */
   prepare?: ((core: TestCoreServices) => void) | undefined
 }
 
-/**
- * Render one `NotePane` with the real editor over test services.
- */
 async function renderPane(options: RenderPaneOptions) {
   const { files, path, indexed = Object.keys(files), autoFocus, prepare } = options
   const clock = createTestClockService()
@@ -105,10 +104,7 @@ async function renderPane(options: RenderPaneOptions) {
       settings: { editorMarkdownSyntax: 'hide' },
     },
   )
-  /**
-   * Point the pane at another note in a transition, as router navigation does,
-   * and wait for its body.
-   */
+  // Switches in a transition, as router navigation does.
   const switchTo = async (nextPath: string, title: string): Promise<void> => {
     startTransition(() => setPath(nextPath))
     await expect.element(page.getByText(`${title} body`)).toBeVisible()

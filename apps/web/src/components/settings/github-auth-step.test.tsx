@@ -24,11 +24,10 @@ import { GithubAuthStep } from './github-auth-step.tsx'
 import { noop, sleep } from '@ocavue/utils'
 
 // The device flow leads and the PAT path sits behind a "use a personal access
-// token instead" toggle. The
-// keychain is the in-memory secret store; GET /user (instant token validation) goes
-// through the fake HTTP service. The device-flow tests script the app's
-// GithubAuthService's runDeviceFlow (polling policy is unit-tested in core)
-// to drive the code-handoff view.
+// token instead" toggle. The keychain is the in-memory secret store; GET /user
+// (instant token validation) goes through the fake HTTP service. The
+// device-flow tests script `runDeviceFlow` on the app's GithubAuthService
+// (polling policy is unit-tested in core) to drive the code-handoff view.
 
 const USER_URL = 'https://api.github.com/user'
 let http: TestHttpService
@@ -47,9 +46,6 @@ beforeEach(() => {
   mockFlow.mockReset()
 })
 
-/**
- * Render the step in an app over the test's keychain, HTTP, clipboard and opener.
- */
 async function renderStep(step: ReactNode): Promise<void> {
   const core = createTestCoreServices({
     database: createTestDatabaseService(),
@@ -61,13 +57,11 @@ async function renderStep(step: ReactNode): Promise<void> {
   await renderInApp(step, { core, appServices: { clipboard, opener } })
 }
 
-/** Switch the step from the device-flow lead to PAT entry. */
 async function switchToPat(): Promise<void> {
   await userEvent.click(page.getByRole('button', { name: /use a personal access token instead/i }))
   await expect.element(page.getByLabelText('Personal access token')).toBeVisible()
 }
 
-/** Render with no stored credential and a flow that stays at the code view. */
 async function renderCodeView(): Promise<void> {
   fakeKeychain()
   mockFlow.mockImplementation(async (options) => {
@@ -79,9 +73,6 @@ async function renderCodeView(): Promise<void> {
   await expect.element(page.getByText('ABCD-1234')).toBeVisible()
 }
 
-/**
- * The in-memory keychain of the app under test, holding `initial`.
- */
 function fakeKeychain(initial: Record<string, string> = {}): TestSecretStoreService {
   keychain = createTestSecretStoreService(initial)
   return keychain
@@ -130,7 +121,7 @@ describe('GithubAuthStep', () => {
 
   it('fails a rejected token at entry and clears it from the keychain', async () => {
     // The whole point of verifying here: a mistyped token must fail in this
-    // step, not minutes later at the first sync — and must not stay stored
+    // step, not minutes later at the first sync, and must not stay stored
     // where every later flow would silently skip past sign-in with it.
     const store = fakeKeychain()
     githubRejects()
@@ -170,7 +161,7 @@ describe('GithubAuthStep', () => {
 
   it('reports auth exactly once when the mount probe races a fresh sign-in', async () => {
     // A stored credential's mount-time probe is slow; the user saves a new
-    // PAT meanwhile. Both paths complete — but the parent connects on every
+    // PAT meanwhile. Both paths complete, but the parent connects on every
     // onAuthed, so the late probe must be swallowed, not start a second run.
     fakeKeychain({ 'github-auth': JSON.stringify({ kind: 'pat', token: 'ghp_old' }) })
     let resolveProbe: (response: Response) => void = noop
@@ -191,7 +182,7 @@ describe('GithubAuthStep', () => {
     await userEvent.click(page.getByRole('button', { name: 'Save token' }))
     await vi.waitFor(() => expect(onAuthed).toHaveBeenCalledTimes(1))
 
-    // The old credential turns out valid too — its late arrival must not
+    // The old credential turns out valid too, its late arrival must not
     // re-fire the step's completion.
     resolveProbe(
       new Response(JSON.stringify({ login: 'alex' }), {
@@ -224,7 +215,7 @@ describe('GithubAuthStep', () => {
   })
 
   it('surfaces the device URL when the browser cannot be opened', async () => {
-    // The handoff URL appears only on failure — it is the one way left to
+    // The handoff URL appears only on failure, it is the one way left to
     // reach the page asking for the code.
     openedUrls.mockRejectedValueOnce(new Error('no handler for https'))
     await renderCodeView()

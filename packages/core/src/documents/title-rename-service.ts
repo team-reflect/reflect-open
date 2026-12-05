@@ -21,38 +21,32 @@ import {
 } from './title-rename-tracker.ts'
 
 /**
- * Owns one note's auto-rename lifecycle: the settled-title tracker, serialized
+ * One note's auto-rename lifecycle: the settled-title tracker, serialized
  * link maintenance, old-title alias placement, and the optional **file move**
  * that keeps a Reflect-managed filename a projection of the title
- * (`docs/readable-filenames.md`). Adopted and stable-path notes participate in
- * link maintenance but keep their paths.
+ * (`docs/readable-filenames.md`). Adopted and stable-path notes get link
+ * maintenance but keep their paths.
  *
- * A settled rename can run three phases, each failing independently with an
- * honest report (see `rename-failure.ts`):
+ * A settled rename runs three phases, each failing independently
+ * (`rename-failure.ts`):
  *
- * 1. **Rewrite** inbound title targets and title-mirroring displays;
- * 2. **Alias** the old title onto this note (`alias-placement.ts`) — the
- *    safety net for links the rewrite missed;
+ * 1. **Rewrite** inbound title targets and title-mirroring displays.
+ * 2. **Alias** the old title onto this note (`alias-placement.ts`), the
+ *    safety net for links the rewrite missed.
  * 3. **Move** the file onto the new title's slug (`note-move-service.ts`).
  *
  * A *birth* (the first authored title on an untitled note) runs phase 3 alone
- * for Reflect-managed notes; other notes already have their permanent path.
+ * for Reflect-managed notes.
  *
- * The note session service creates one coordinator per session and disposes
- * it with the session. The rename path holds no session of its own: it reads
- * and writes through `NoteDocumentService`, and status surfaces through the
- * global operations store — a rename is app-level background work, not pane
- * state.
+ * The rename path holds no session of its own: it reads and writes through
+ * `NoteDocumentService`, and reports status through the global operations
+ * store, because a rename is app-level background work.
  *
- * The coordinator tracks its note's **current** path: a move, in-app or
- * healed by id, retargets the session and this coordinator in place, so a
+ * A move, in-app or healed by id, retargets the coordinator in place, so a
  * follow-up rename continues the alias chain against the right file.
  */
 
 export interface RenameCoordinatorOptions {
-  /**
-   * Graph-relative path of the (possibly renamed) note.
-   */
   path: string
 }
 
@@ -75,9 +69,6 @@ export interface TitleRenameServiceDeps {
   readonly notePath: NotePathService
   readonly noteMove: NoteMoveService
   readonly progress: ProgressPort
-  /**
-   * Runs each title tracker's quiet timer.
-   */
   readonly clock: ClockService
   readonly logger: LoggerService
   readonly graphSession: GraphSessionSource
@@ -104,11 +95,11 @@ class RenameCoordinatorImpl implements SessionCoordinator {
   readonly #graph: ReturnType<GraphSessionSource['get']>['session']
   readonly #tracker: TitleRenameTracker
   /**
-   * The note's current path — a landed move advances it (Plan 17).
+   * A landed move advances it.
    */
   #currentPath: string
   /**
-   * Serializes rewrites — a second settle waits for the first.
+   * Serializes rewrites: a second settle waits for the first.
    */
   #chain: Promise<void> = Promise.resolve()
   /**
@@ -138,7 +129,7 @@ class RenameCoordinatorImpl implements SessionCoordinator {
     if (origin === 'saved') {
       this.#tracker.saved(content)
     } else {
-      this.#tracker.baseline(content) // load/external: new ground truth, no rewrite
+      this.#tracker.baseline(content) // a load or external change is a new baseline, no rewrite
     }
   }
 
@@ -159,9 +150,9 @@ class RenameCoordinatorImpl implements SessionCoordinator {
   }
 
   /**
-   * Move the file onto its title's slug path (Plan 17). A failed move leaves
-   * the filename drifting (cosmetic — resolution never reads filenames) until
-   * the next settled rename re-derives it.
+   * Move the file onto its title's slug path. A failed move leaves the
+   * filename drifting until the next settled rename. That is cosmetic, because
+   * resolution never reads filenames.
    */
   async #runMove(
     title: string,
@@ -176,14 +167,10 @@ class RenameCoordinatorImpl implements SessionCoordinator {
     const from = this.#currentPath
     await noteMove.moveNote(from, target, gen)
     this.#currentPath = target
-    // Retarget inbound `[[notes/…]]` path links only after the move landed: a
-    // refused move then touches nothing (rollback for free), while the
-    // reverse order would strand every rewritten source on a destination that
-    // never materialized. The source query still works post-move — the
-    // sources' own index rows keep the old target key until they reproject.
-    // A per-source failure dangles that source alone, the same residue as
-    // before. Births skip this: nothing can hold a path link to a placeholder
-    // path that existed only inside this session.
+    // Retarget inbound `[[notes/…]]` path links only after the move landed,
+    // so a refused move touches nothing. The source query still works after
+    // the move: the sources' index rows keep the old target key until they
+    // reproject. Births skip this, because nothing links to a placeholder path.
     if (options?.rewriteInboundPathLinks === true) {
       try {
         await rewritePathLinksForMove(from, target, {
@@ -198,20 +185,15 @@ class RenameCoordinatorImpl implements SessionCoordinator {
     }
   }
 
-  // Rewrite inbound links across the graph, record the old title as an alias,
-  // then move only a Reflect-managed file onto the new title's slug. Every
-  // write carries the generation read at run time (stale → loud rejection in
-  // Rust). A rename pending across a graph switch is dropped, never
-  // cross-written.
+  // Every write carries the generation read at run time, and Rust rejects a
+  // stale one. A rename pending across a graph switch is dropped.
   #runRename(rename: TitleRename): void {
     const { noteDocuments, wikiResolver, backlinks, progress, logger, graphSession } = this.#deps
     this.#chain = this.#chain.then(async () => {
       const gen = this.#graph === null ? null : writeGenerationFor(graphSession, this.#graph)
       if (gen === null) {
-        // Unreachable in the current wiring (a rename only arms after a save,
-        // which requires an open graph) — but the tracker's baseline has
-        // already advanced, so if a future caller gets here the drop must be
-        // loud, not silent.
+        // A rename arms only after a save, which needs an open graph. The
+        // tracker's baseline has already advanced, so log the drop.
         logger.error(
           `rename dropped (no graph generation): "${rename.from ?? ''}" → "${rename.to}" on ${this.#currentPath}`,
         )
@@ -221,9 +203,8 @@ class RenameCoordinatorImpl implements SessionCoordinator {
         if (!isReflectManagedNote(this.#currentPath, this.#latestSource)) {
           return
         }
-        // A birth: the first authored title on an untitled note. Nothing
-        // links to a title that never existed — no rewrite, no alias — but
-        // the file sheds its placeholder name for the title's slug.
+        // A birth: nothing links to a title that never existed, so it skips
+        // the rewrite and the alias and only moves the file.
         const operation = progress.start(`Naming "${rename.to}"`)
         try {
           await this.#runMove(rename.to, gen)
@@ -238,8 +219,6 @@ class RenameCoordinatorImpl implements SessionCoordinator {
       }
       const from = rename.from
       const operation = progress.start(`Renaming "${from}" → "${rename.to}"`)
-      // The phases fail independently and the report says what held — the
-      // permutations live in `composeRenameFailure`.
       const failures: RenamePhaseFailures = { rewrite: null, alias: null, move: null }
       try {
         let collision = false
@@ -262,17 +241,14 @@ class RenameCoordinatorImpl implements SessionCoordinator {
           })
           collision = result.collision
         } catch (cause) {
-          // A failed rewrite must NOT skip the alias below: the tracker's
-          // baseline has already advanced (re-arming would re-fire with a
-          // stale `from` after further edits), so the alias is the safety
-          // net that keeps every un-rewritten link resolving to this note.
+          // The alias still runs after a failed rewrite: the tracker's baseline
+          // has already advanced, so the alias keeps un-rewritten links resolving.
           failures.rewrite = errorMessage(cause)
           logger.error('rename link rewrite failed:', cause)
         }
-        // The tracker only marks a continuing chain (the title the previous
-        // rename left behind); what that rename actually added is remembered
-        // here, so a chained rename prunes exactly those and never an alias
-        // the user authored.
+        // The tracker only marks a continuing chain. This coordinator remembers
+        // what the previous rename added, so a chained rename never prunes an
+        // alias the user authored.
         const previousAutoAliases = rename.previousAutoAlias === null ? [] : this.#autoAliases
         this.#autoAliases = []
         if (!collision) {
@@ -288,8 +264,7 @@ class RenameCoordinatorImpl implements SessionCoordinator {
             logger.error('rename alias placement failed:', cause)
           }
         }
-        // Link maintenance applies to every editable note. Filename projection
-        // is a separate capability: stable-path and adopted notes stay put.
+        // Stable-path and adopted notes get link maintenance but keep their path.
         if (isReflectManagedNote(this.#currentPath, this.#latestSource)) {
           try {
             await this.#runMove(rename.to, gen, { rewriteInboundPathLinks: true })

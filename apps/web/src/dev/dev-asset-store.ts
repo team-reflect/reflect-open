@@ -21,9 +21,6 @@ export interface DevAssetStore extends FileSrcSource {
    */
   list(): FileMeta[]
   exists(path: string): boolean
-  /**
-   * An asset's bytes, or `null` when the path doesn't exist.
-   */
   read(path: string): Uint8Array<ArrayBuffer> | null
   /**
    * Write an asset, replacing any bytes already at `path`.
@@ -69,9 +66,6 @@ class DevAssetStoreImpl implements DevAssetStore {
   }
 }
 
-/**
- * Create an empty in-memory asset store.
- */
 export function createDevAssetStore(): DevAssetStore {
   return new DevAssetStoreImpl()
 }

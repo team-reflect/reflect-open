@@ -1,7 +1,6 @@
 /**
- * Clip to at most `max` characters, dropping the trailing partial word — the
- * whole-word cut shared by the AI title generators. Falls back to a hard cut
- * when the first word alone overflows.
+ * Clip to at most `max` characters, dropping the trailing partial word. Falls
+ * back to a hard cut when the first word alone overflows.
  */
 export function clipAtWordBoundary(text: string, max: number): string {
   if (text.length <= max) {

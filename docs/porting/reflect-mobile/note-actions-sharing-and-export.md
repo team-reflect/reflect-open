@@ -1,14 +1,14 @@
 # Porting note actions, sharing, and export
 
-**v2 status: v1 for pin / share / trash (the 2026-06-12 product call,
+**Reflect Open status: v1 for pin / share / trash (the 2026-06-12 product call,
 implemented in `apps/desktop/src/mobile/note-actions-menu.tsx`);
 publishing deferred product-wide; JSON export superseded.**
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### Note actions
 
-Each note has an options popover (desktop V1's context sidebar reduced to
+Each note has an options popover (desktop Reflect Classic's context sidebar reduced to
 actions; no suggested backlinks, similar notes, or contacts on mobile):
 
 - **Pin / Unpin**: sets `pinnedIndex`; pinned notes sort first in All Notes
@@ -26,7 +26,7 @@ From the profile modal, **Export notes** writes a whole-graph JSON export
 hands it to the share sheet (`client/screens/profile/export-item.tsx`). No
 per-note markdown export on mobile.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 - **Pin** is the frontmatter `isPinned` flag (as on desktop), written
   through the session-or-disk channel.
@@ -37,14 +37,14 @@ per-note markdown export on mobile.
   (`NoteActionsService.trash` in
   `packages/core/src/documents/note-actions-service.ts`).
 - **Publish is not ported**: it conflicts with local-first files and is
-  deferred product-wide ([product vision](../../reflect-v2-product-vision.md)).
+  deferred product-wide ([product vision](../../reflect-open-product-vision.md)).
 - **JSON export is superseded**: the workspace is plain markdown in
   `Documents/`, visible in Files, so no export step is needed. Whole-graph
   export formats stay a desktop concern under the portability plan.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                      | v2                                                          |
+| Reflect Classic                                      | Reflect Open                                                          |
 | --------------------------------------- | ------------------------------------------------------------ |
 | Pin/unpin (`pinnedIndex`)               | Frontmatter `isPinned` via the shared note-flag path         |
 | Share sheet with markdown               | `navigator.share` with the file's markdown                   |

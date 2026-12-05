@@ -6,14 +6,14 @@ Meowdown owns the hover lifecycle and overlay; Reflect owns side-effect-free
 resolution, generation-pinned reads, and local-only content.
 
 This is separate from the `[[` autocomplete menu
-([Reflect v1: Backlink Menu & Date Generator](../reflect-v1-backlink-menu.md))
-and the incoming-backlinks panel ([Plan 07](../plans/07-backlinks.md)). v1
+([Reflect Classic: Backlink Menu & Date Generator](../reflect-classic-backlink-menu.md))
+and the incoming-backlinks panel ([Plan 07](../plans/07-backlinks.md)). Reflect Classic
 called the inline link a "backlink"; this doc says **wiki link** where that
 avoids confusion.
 
 ## Legacy reference
 
-Verified against Reflect v1 at `a7fa07f6792268f5c15dac35297d39f97e22149c`
+Verified against Reflect Classic at `a7fa07f6792268f5c15dac35297d39f97e22149c`
 and reflect-editor at `6456d2293879e01420fd7bea1a712f39057eb8dc` (`0.28.1`,
 the version that snapshot used).
 
@@ -36,7 +36,7 @@ the version that snapshot used).
 - Pointer-only: wiki links had `tabindex="-1"`, with no keyboard or touch
   equivalent.
 
-v1's graph map reused the component; that is not ported because v2 has no
+Reflect Classic's graph map reused the component; that is not ported because Reflect Open has no
 graph map yet.
 
 ### How it was wired
@@ -65,21 +65,20 @@ and remote media were expensive; pending edits might not appear.
 The value is a quick glimpse of a linked note without leaving the current
 one.
 
-| Preserve from v1 | V2 rule |
+| Preserve from Reflect Classic | Reflect Open rule |
 | --- | --- |
 | Regular and daily-note editor coverage | Install the optional feature only on pointer-capable primary note panes; existing click and `Mod-Enter` navigation remain the touch/keyboard paths. |
 | The actual note, not a generated summary | Resolve and read locally. Never invoke AI, a Reflect service, or another content-processing service. |
 | The same date/title/alias meaning as link navigation | Use a side-effect-free, ambiguity-preserving existing-target resolver. Hover never creates a regular or lazy daily note. |
 | A compact, collision-aware overlay | Meowdown owns link hit testing, anchoring, timing, positioning, focus behavior, and the host-content slot. Reflect owns the local content placed in it. |
 | Dismissal when the link or editor goes away | Close on leave, link deletion/rewrite, navigation, graph switch, window close, or unmount; stale async work can never reopen it. |
-| Generic note content | Do not port the ASIN/book card in the first pass; v2 has no corresponding store. Graph-map reuse waits for a map surface. |
+| Generic note content | Do not port the ASIN/book card in the first pass; Reflect Open has no corresponding store. Graph-map reuse waits for a map surface. |
 
 No mobile long-press: a touch preview needs its own interaction design.
 
-## Implemented v2 shape
+## Implemented Reflect Open shape
 
-The split follows [Editor architecture](../contributing/editor-architecture.md),
-[Plan 05](../plans/05-markdown-editor.md), and the convention that
+The split follows [Plan 05](../plans/05-markdown-editor.md), and the convention that
 editor-level overlays belong upstream in Meowdown.
 
 ### 1. Add a Meowdown wiki-link hover component

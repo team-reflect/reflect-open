@@ -39,8 +39,7 @@ import { noop } from '@ocavue/utils'
 export type SyncErrorKind = 'auth' | 'rejected' | 'other'
 
 /**
- * The product states, as a discriminated union — `{ state: 'idle',
- * errorKind: … }` is unrepresentable. `offline` means the remote was
+ * `offline` means the remote was
  * unreachable; changes stay committed locally and the next cycle (online
  * event, focus, or edit) retries. `waiting` is quiet mode between a local
  * commit and the network pass; `until` is the epoch ms when the quiet window
@@ -53,9 +52,6 @@ export type SyncStatus =
   | { state: 'offline'; message: string }
   | { state: 'error'; errorKind: SyncErrorKind; message: string }
 
-/**
- * Narrows to the `error` arm — the one state that needs user attention.
- */
 export function isSyncError(status: SyncStatus): status is Extract<SyncStatus, { state: 'error' }> {
   return status.state === 'error'
 }
@@ -65,8 +61,8 @@ export interface SyncEngineOptions {
    * The open graph's generation (see `root_for_generation` on the Rust
    * side): every git command this engine issues is pinned to it, so a
    * command that lands after the user switches graphs fails instead of
-   * touching the wrong repository. The engine never refreshes it — the
-   * owner (the git sync service) builds a new engine per graph session.
+   * touching the wrong repository. The engine never refreshes it, so each
+   * graph session builds a new engine.
    */
   generation: number
   /**
@@ -135,7 +131,7 @@ export interface SyncEngineOptions {
   quietMs?: number | undefined
   /**
    * Asked when the quiet window ends. False postpones the network pass,
-   * with a growing delay up to five minutes.
+   * with a growing delay capped at `QUIET_BACKOFF_MAX_MS`.
    */
   networkReady?: (() => MaybePromise<boolean>) | undefined
 }
@@ -175,9 +171,8 @@ const QUIET_BACKOFF_START_MS = 30_000
 const QUIET_BACKOFF_MAX_MS = 5 * 60_000
 
 /**
- * Push attempts per cycle. Each retry fetches + pulls first, so two devices
- * racing converge fast; a remote advancing faster than we can merge for three
- * straight rounds is pathological enough to surface.
+ * Each retry fetches and pulls first, so racing devices converge. A remote
+ * that keeps advancing past every attempt surfaces as an error.
  */
 const MAX_PUSH_ATTEMPTS = 3
 
@@ -229,9 +224,6 @@ class PushRejectedError extends Error {}
  */
 class CycleSuppressedError extends Error {}
 
-/**
- * Builds the {@link SyncEngine} of one graph session.
- */
 export interface SyncEngineFactory {
   /**
    * Build a sync engine for one graph session. The engine starts idle and does
@@ -241,9 +233,6 @@ export interface SyncEngineFactory {
   create(options: SyncEngineOptions): SyncEngine
 }
 
-/**
- * What a {@link SyncEngine} runs on.
- */
 export interface SyncEngineDeps {
   readonly git: GitRepositoryService
   readonly clock: ClockService
@@ -286,10 +275,14 @@ class SyncEngineImpl implements SyncEngine {
    */
   #authFailed = false
   #quietTimer: TimerHandle | null = null
-  /** Bumped by every arm, so a stale `networkReady` answer is ignored. */
+  /**
+   * Bumped by every arm, so a stale `networkReady` answer is ignored.
+   */
   #quietGeneration = 0
   #quietUntil = 0
-  /** True from a quiet window's expiry until its network pass ends. */
+  /**
+   * True from a quiet window's expiry until its network pass ends.
+   */
   #quietBusy = false
   #current: SyncStatus = { state: 'idle' }
 
@@ -357,14 +350,12 @@ class SyncEngineImpl implements SyncEngine {
     this.#options.onStatus?.(status)
   }
 
-  /** Report the end of a cycle: `waiting` while a quiet window is open, else `idle`. */
   #emitSettled(): void {
     this.#emit(
       this.#quietTimer === null ? { state: 'idle' } : { state: 'waiting', until: this.#quietUntil },
     )
   }
 
-  /** Open a fresh quiet window, replacing any window that is open. */
   #armQuiet(delayMs: number, nextBackoffMs = QUIET_BACKOFF_START_MS): void {
     if (this.#signal.aborted) {
       return
@@ -437,7 +428,11 @@ class SyncEngineImpl implements SyncEngine {
     return result
   }
 
-  /** Start one merge notification now, without making later Git commands wait. */
+  /**
+
+   * Start one merge notification now, without making later Git commands wait.
+
+   */
   async #startRemoteChanges(changes: ChangedFile[]): Promise<void> {
     try {
       await this.#options.onRemoteChanges?.(changes)
@@ -446,7 +441,6 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
-  /** Join this cycle's observer tasks and rethrow the first error. */
   async #settleRemoteChanges(
     tasks: readonly Promise<void>[],
     checkSuppression = true,
@@ -493,7 +487,6 @@ class SyncEngineImpl implements SyncEngine {
       return
     }
     if (this.#running !== null) {
-      // Queue one follow-up that does the union of every request.
       if (this.#followUp === null) {
         let settle: () => void = noop
         const done = new Promise<void>((resolve) => {
@@ -619,7 +612,7 @@ class SyncEngineImpl implements SyncEngine {
       pullStarted = true
       const pull = await this.#pull(remoteChanges)
       if (!pull.committed && pull.ahead === 0) {
-        return // pulled cleanly and have nothing of our own — no push needed
+        return
       }
       await this.#push(credential, remoteChanges)
     } catch (error) {
@@ -692,7 +685,11 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
-  /** Commit and merge fetched changes, and start any changed-file notification. */
+  /**
+
+   * Commit and merge fetched changes, and start any changed-file notification.
+
+   */
   async #pull(remoteChanges: (changes: ChangedFile[]) => void): Promise<PullOutcome> {
     return await this.#step(this.#deps.git.pull('Update notes', this.#options.generation), {
       onResult: (outcome) => {

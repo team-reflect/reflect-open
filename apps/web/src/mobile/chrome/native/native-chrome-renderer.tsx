@@ -135,12 +135,9 @@ class NativeChromeRenderer implements ChromeRenderer {
 
   // The native bars sit in the safe area, so the page clears it in every form.
   shellStyle(): CSSProperties {
-    return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' } as CSSProperties
+    return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' }
   }
 
-  /**
-   * The chrome registered for `entryId`.
-   */
   screenChrome(entryId: number): ScreenChrome | undefined {
     return this.#screens.get(entryId)?.current
   }
@@ -212,9 +209,6 @@ class NativeChromeRenderer implements ChromeRenderer {
   }
 }
 
-/**
- * The renderer for the shell that `nativeChrome` talks to.
- */
 export function createNativeChromeRenderer(nativeChrome: NativeChromeService): ChromeRenderer {
   return new NativeChromeRenderer(nativeChrome)
 }

@@ -1,8 +1,7 @@
 // Apply the theme before the design-system CSS does, so the first painted
-// frame is already the theme the user will end up on — otherwise a dark-mode
-// user sees a light-to-dark flash between that paint and the ThemeProvider
-// mounting. Kept as an external file because the app CSP is
-// `script-src 'self'`: inline scripts would be blocked.
+// frame already has the final theme and a dark-mode user sees no light flash
+// before ThemeProvider mounts. It is an external file because the app CSP is
+// `script-src 'self'`, which blocks inline scripts.
 //
 // The persisted preference lives in the settings document, which only arrives
 // over IPC after the first paint, so `ThemeService`

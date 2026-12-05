@@ -14,11 +14,9 @@ interface ChatHistoryDrawerProps {
 }
 
 /**
- * The mobile conversation history: desktop's dropdown as a bottom sheet.
- * Tapping a conversation loads it and closes the sheet; the trash button is
- * always visible (no hover tier on touch) and deleting the active
- * conversation starts a fresh chat, exactly as on desktop — both semantics
- * come from the session, this is only the touch shell.
+ * The mobile conversation history as a bottom sheet. Tapping a conversation
+ * loads it and closes the sheet. The trash button always shows (touch has no
+ * hover), and deleting the active conversation starts a fresh chat.
  */
 export function ChatHistoryDrawer({ open, onOpenChange }: ChatHistoryDrawerProps): ReactElement {
   const graph = useGraphInfo()

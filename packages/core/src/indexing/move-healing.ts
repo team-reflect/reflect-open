@@ -5,20 +5,15 @@ import type { IndexQueryService } from './index-query-service.ts'
 import { pairMovesById, type DetectedMove } from './move-detection.ts'
 
 /**
- * External-move detection (Plan 17), shared by the open-time reconcile
- * (`indexer.ts`) and the index writer (`index-writer.ts`). Both observe the
- * same shape after a rename Reflect didn't perform: an indexed row whose file
- * vanished (an **orphan**) and an unindexed file that appeared (an
- * **arrival**). When an arrival carries an orphan's frontmatter id, the pair
- * is a move — the caller migrates the rows instead of delete+create, so
- * embedding vectors survive (re-embedding identical content costs the user
- * BYOK money).
+ * External-move detection. A rename Reflect did not perform leaves an indexed
+ * row whose file vanished (an **orphan**) and an unindexed file that appeared
+ * (an **arrival**). When an arrival carries an orphan's frontmatter id, the
+ * pair is a move: the caller migrates the rows instead of delete and create,
+ * so embedding vectors survive (re-embedding costs the user BYOK money).
  *
- * Detection is best-effort by contract: callers treat a thrown error or a
- * missed pair as "no move detected" and fall back to plain delete+create,
- * which always converges. The healing flow end-to-end (including how the
- * desktop layer carries open sessions and routes along) is documented in
- * `docs/readable-filenames.md`.
+ * Detection is best-effort: a thrown error or a missed pair means "no move",
+ * and plain delete and create always converges. See
+ * `docs/readable-filenames.md` for the whole healing flow.
  */
 
 /**
@@ -26,12 +21,12 @@ import { pairMovesById, type DetectedMove } from './move-detection.ts'
  */
 export interface ExternalMoveScan {
   /**
-   * Orphan→arrival pairs whose frontmatter ids matched unambiguously.
+   * Orphan and arrival pairs whose frontmatter ids matched unambiguously.
    */
   moves: DetectedMove[]
   /**
-   * Arrival notes read while pairing, keyed by path — handed back so the
-   * caller's indexing pass doesn't read the same files twice.
+   * Arrival notes read while pairing, keyed by path, so the caller's indexing
+   * pass reads each file once.
    */
   notes: Map<string, NoteRead>
 }
@@ -41,16 +36,11 @@ export interface MoveHealingDeps {
   readonly indexQuery: IndexQueryService
 }
 
-/**
- * Pairs vanished index rows with arrived files by frontmatter id.
- */
 export interface MoveHealing {
   /**
    * Pair orphaned index rows with arrived files by frontmatter id. An
-   * unreadable arrival simply can't pair (the caller's plain path retries the
-   * read); an ambiguous id never pairs (see {@link pairMovesById}). An abort
-   * mid-scan returns no moves: the caller is about to bail anyway. Arrivals
-   * are read at the file generation `fileGeneration`.
+   * unreadable arrival or an ambiguous id ({@link pairMovesById}) never pairs.
+   * An abort mid-scan returns no moves.
    */
   detectExternalMoves(
     orphanPaths: string[],
@@ -90,7 +80,7 @@ class MoveHealingImpl implements MoveHealing {
         const parsed = parseNote({ path, source: note.content })
         arrivalIds.set(path, parsed.frontmatter.id ?? null)
       } catch {
-        // Unreadable arrival: it can't pair; the caller's plain path retries.
+        // An unreadable arrival cannot pair; the caller's plain path retries the read.
       }
     }
     return { moves: pairMovesById(orphanIds, arrivalIds), notes }

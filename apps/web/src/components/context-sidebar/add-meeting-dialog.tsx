@@ -26,9 +26,10 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 import { AttendeeCombobox } from './attendee-combobox.tsx'
 
 interface AddMeetingDialogProps {
-  /** The daily note receiving the entry — a validated ISO date. */
+  /**
+   * The daily note receiving the entry, a validated ISO date.
+   */
   date: string
-  /** The calendar event being added; prefills the form. */
   event: CalendarEvent
   onClose: () => void
 }
@@ -36,10 +37,10 @@ interface AddMeetingDialogProps {
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * v1's "Add event" modal: an editable meeting name, an editable attendee
- * list (with note/contact autocomplete — {@link AttendeeCombobox}), and the
- * create-backlinked-note choice (defaulted on for recurring events, as v1
- * did — a recurring meeting's shared note is where its notes accumulate).
+ * Reflect Classic's "Add event" modal: an editable meeting name, an editable attendee
+ * list (with note/contact autocomplete, {@link AttendeeCombobox}), and the
+ * create-backlinked-note choice (defaulted on for recurring events, as Reflect Classic
+ * did, a recurring meeting's shared note is where its notes accumulate).
  * Submitting writes `- [[Meeting]] with [[Person]]…` under the daily note's
  * `## Meetings` heading and creates missing notes; after that nothing stays
  * tied to the calendar. With the contacts integration on, fresh person notes
@@ -56,7 +57,7 @@ export function AddMeetingDialog({ date, event, onClose }: AddMeetingDialogProps
   // Upgrade the prefilled chips once attendee resolution answers: an invite
   // email an existing note owns swaps the calendar's spelling for the note
   // title, so the chip shows exactly what submit will link. Chips are merged
-  // by their prefill name — anything the user removed stays removed, anything
+  // by their prefill name, anything the user removed stays removed, anything
   // they added is untouched. Submit re-resolves authoritatively either way,
   // so a failure (or a submit that beats this) only costs display polish.
   useEffect(() => {

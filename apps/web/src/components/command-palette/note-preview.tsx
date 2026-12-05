@@ -14,12 +14,11 @@ import { useCoreServices } from '@/services/services-provider.tsx'
  * straight from disk and rendered read-only. Keyed under the index scope so an
  * edit that re-indexes while the palette is open refreshes the preview too.
  *
- * A missing file is not an error here — daily suggestions are valid jump
- * targets before their file exists (the lazy contract) — it previews as Empty.
+ * A missing file is not an error: daily suggestions are valid jump targets
+ * before their file exists (the lazy contract), so it previews as Empty.
  */
 
 interface NotePreviewProps {
-  /** The highlighted palette entry to preview. */
   entry: NoteEntry
 }
 
@@ -40,7 +39,7 @@ export function NotePreview({ entry }: NotePreviewProps): ReactElement {
   if (isError) {
     content = <p className="text-sm text-text-muted">This note can’t be previewed.</p>
   } else if (data === undefined) {
-    content = null // still loading; blank beats a flash of the wrong state
+    content = null // blank beats a flash of the wrong state while loading
   } else if (body === null || body.trim() === '') {
     content = <p className="text-sm text-text-muted italic">Empty</p>
   } else {

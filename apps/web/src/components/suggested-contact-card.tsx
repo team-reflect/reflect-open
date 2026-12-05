@@ -11,17 +11,19 @@ import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface SuggestedContactCardProps {
-  /** Graph-relative path of the note the card sits above. */
+  /**
+   * Graph-relative path of the note the card sits above.
+   */
   path: string
   className?: string | undefined
 }
 
 /**
- * The suggested-contact card (the contacts-integration port): shown above a
+ * The suggested-contact card: shown above a
  * note whose title exactly matches an Apple Contact, offering the contact's
  * primary email/phone. **Add** merges them into the note as plain markdown;
  * **Ignore** dismisses the card for this note. Either way the resolution
- * lands in the note's frontmatter, so the card never reappears — and the
+ * lands in the note's frontmatter, so the card never reappears, and the
  * query cache is settled optimistically so it hides without waiting for the
  * watcher round trip.
  */
@@ -44,7 +46,7 @@ export function SuggestedContactCard({
       await action()
       // Invalidate rather than hand-set null: the refetch reads the live
       // source, so a handled note computes null (card hides) while a stale
-      // Ignore — which skipped the mark — computes the renamed title's own
+      // Ignore, which skipped the mark, computes the renamed title's own
       // suggestion instead of suppressing it until the next disk write.
       await queryClient.invalidateQueries({
         queryKey: queryKeys.index.suggestedContact(graph?.root, path),

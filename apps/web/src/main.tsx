@@ -35,9 +35,9 @@ if (!rootElement) {
 
 const reactRootOptions = appServices.exceptionTelemetry.reactRootOptions()
 
-// Platform-neutral providers only — everything desktop- or mobile-specific
+// Platform-neutral providers only. Everything desktop- or mobile-specific
 // (update checks, drag region, graph bootstrap mode) lives inside the
-// platform root (Plan 19).
+// platform root.
 createRoot(rootElement, reactRootOptions).render(
   <StrictMode>
     <CoreServicesProvider services={coreServices}>

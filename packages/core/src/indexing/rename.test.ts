@@ -14,7 +14,9 @@ function fakeIo(
     resolveTo?: string
     resolveByTarget?: Record<string, string>
     backlinks?: Array<{ sourcePath: string; targetRaw: string; alias: string | null }>
-    /** Sources of raw old-title targets. Defaults to every file. */
+    /**
+     * Sources of raw old-title targets. Defaults to every file.
+     */
     sources?: string[]
   },
 ) {

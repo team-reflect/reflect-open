@@ -20,12 +20,16 @@ interface ChatToolChipProps {
   part: Extract<AssistantPart, { kind: 'tool' }>
 }
 
-/** ` · 3 notes` — the settled count suffix of a listing chip. */
+/**
+ * ` · 3 notes`, the settled count suffix of a listing chip.
+ */
 function countSuffix(count: number, noun: string): string {
   return ` · ${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
-/** An asset chip labels entries by filename — the path adds only noise. */
+/**
+ * An asset chip labels entries by filename, the path adds only noise.
+ */
 function assetName(path: string): string {
   return path.split('/').pop() ?? path
 }
@@ -36,7 +40,9 @@ interface ChipFrameProps {
   children: ReactNode
 }
 
-/** The shared marker shell: a spinner while pending, the tool's icon after. */
+/**
+ * The shared marker shell: a spinner while pending, the tool's icon after.
+ */
 function ChipFrame({ pending, icon, children }: ChipFrameProps): ReactElement {
   return (
     <Marker className="text-xs text-text-muted">
@@ -77,11 +83,10 @@ function NoteLinks({ notes, onOpen }: NoteLinksProps): ReactElement | null {
 }
 
 /**
- * The transparent-context chip for one tool call: what the assistant searched
- * for or listed (and how many notes came back), or which note it read.
- * Successful read chips click through to the note; a refused or failed read
- * shows the failure instead of pretending the note was used. This is the only
- * UI that knows tool names — new tools extend `tools.ts` and this switch.
+ * The transparent-context chip for one tool call. Successful read chips click
+ * through to the note; a refused or failed read shows the failure instead of
+ * pretending the note was used. This is the only UI that knows tool names:
+ * new tools extend `tools.ts` and this switch.
  */
 export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   const { navigate } = useRouterActions()

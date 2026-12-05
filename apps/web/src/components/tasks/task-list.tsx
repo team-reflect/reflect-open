@@ -24,21 +24,18 @@ import { leaveListItems } from '@/lib/leave-list-items.ts'
 import { cn } from '@/lib/utils.ts'
 import { useEntryScroll } from '@/routing/use-entry-scroll.ts'
 
-/**
- * Height (px) of a group header.
- */
-const HEADER_HEIGHT = 36
+const GROUP_HEADER_HEIGHT_PX = 36
 
 /**
- * How far (px) past the viewport rows stay mounted.
+ * How far past the viewport rows stay mounted.
  */
-const ROW_BUFFER = 640
+const ROW_BUFFER_PX = 640
 
 /**
- * How far (px) past the viewport a group keeps its header mounted. A header
+ * How far past the viewport a group keeps its header mounted. A header
  * is one small item, so it mounts long before its rows do.
  */
-const HEADER_BUFFER = 2000
+const HEADER_BUFFER_PX = 2000
 
 export interface TaskListHandle {
   /**
@@ -61,9 +58,6 @@ interface TaskListProps {
    * starts at the top of the container.
    */
   className?: string | undefined
-  /**
-   * Called when the list scrolls.
-   */
   onScroll?: (() => void) | undefined
   onContextMenu?: MouseEventHandler<HTMLDivElement> | undefined
   groups: readonly TaskGroup[]
@@ -121,9 +115,6 @@ interface GroupTracks {
    * header item.
    */
   heights: ReadonlyMap<number, number>
-  /**
-   * Reads the groups near the viewport again.
-   */
   update: () => void
 }
 
@@ -143,8 +134,8 @@ function useGroupTracks(
     if (virtualizer === null) {
       return
     }
-    const start = virtualizer.scrollOffset - HEADER_BUFFER
-    const end = virtualizer.scrollOffset + virtualizer.viewportSize + HEADER_BUFFER
+    const start = virtualizer.scrollOffset - HEADER_BUFFER_PX
+    const end = virtualizer.scrollOffset + virtualizer.viewportSize + HEADER_BUFFER_PX
     const next = new Map<number, number>()
     for (const [position, index] of headerIndexes.entries()) {
       const top = virtualizer.getItemOffset(index)
@@ -282,8 +273,8 @@ export function TaskList({
         }
         const top = virtualizer.getItemOffset(index)
         const bottom = top + virtualizer.getItemSize(index)
-        if (top < virtualizer.scrollOffset + HEADER_HEIGHT) {
-          virtualizer.scrollToIndex(index, { align: 'start', offset: -HEADER_HEIGHT })
+        if (top < virtualizer.scrollOffset + GROUP_HEADER_HEIGHT_PX) {
+          virtualizer.scrollToIndex(index, { align: 'start', offset: -GROUP_HEADER_HEIGHT_PX })
         } else if (bottom > virtualizer.scrollOffset + virtualizer.viewportSize) {
           virtualizer.scrollToIndex(index, { align: 'end' })
         }
@@ -344,7 +335,7 @@ export function TaskList({
           item={TaskListItemElement}
           data={items}
           itemSize={rowHeight}
-          bufferSize={ROW_BUFFER}
+          bufferSize={ROW_BUFFER_PX}
           keepMounted={keepMounted}
           onScroll={onScroll}
           onResize={updateTracks}
@@ -366,7 +357,7 @@ export function TaskList({
               )
             }
             return (
-              <div key={item.key} style={{ height: HEADER_HEIGHT }}>
+              <div key={item.key} style={{ height: GROUP_HEADER_HEIGHT_PX }}>
                 <div
                   className="pointer-events-none absolute inset-x-0 top-0"
                   style={{ height: trackHeights.get(index) }}
@@ -374,7 +365,7 @@ export function TaskList({
                   <div
                     data-leave-sticky=""
                     className="pointer-events-auto sticky top-0"
-                    style={{ height: HEADER_HEIGHT }}
+                    style={{ height: GROUP_HEADER_HEIGHT_PX }}
                   >
                     {elements[index]}
                   </div>

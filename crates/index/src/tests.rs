@@ -53,7 +53,7 @@ use super::{Applied, FileIndexConnections, IndexConnections, IndexSession};
 use reflect_types::{BacklinkSourceCursor, SearchRequest};
 
 fn migrated() -> Connection {
-    // Registers sqlite-vec before migrating — the 0002 migration creates a
+    // Registers sqlite-vec before migrating: the 0002 migration creates a
     // vec0 table, so a raw rusqlite open would fail with "no such module".
     let mut conn = open_in_memory().expect("open");
     conn.execute_batch("PRAGMA foreign_keys=ON;").expect("fk");
@@ -258,7 +258,7 @@ fn preview_and_tag_keys_round_trip() {
     let notes = run_query(&conn, "SELECT preview FROM notes", &[]).unwrap();
     assert_eq!(notes[0]["preview"], Value::from("first body line"));
 
-    // Display casing and the TS-folded key are stored side by side — matching
+    // Display casing and the TS-folded key are stored side by side: matching
     // happens on tag_key (SQLite's lower() couldn't fold the É).
     let tags = run_query(&conn, "SELECT tag, tag_key FROM tags", &[]).unwrap();
     assert_eq!(tags[0]["tag"], Value::from("Café"));
@@ -608,7 +608,7 @@ fn asset_description_text_is_searchable_but_stays_out_of_the_preview() {
 fn pinned_migration_drops_stale_note_rows_for_reindex() {
     // Rows indexed before 0003 would keep is_pinned=0 even where the file
     // already says `pinned: true` (the open-time reconcile hash-skips
-    // unchanged files) — the migration wipes the projection so the next open
+    // unchanged files); the migration wipes the projection so the next open
     // re-indexes everything with the new column populated.
     let mut conn = open_in_memory().expect("open");
     migrate_to(&mut conn, 2).expect("migrate to v2");
@@ -769,7 +769,7 @@ fn reconcile_scan_classifies_candidates_orphans_and_skips() {
     assert_eq!(arrival.stored_mtime, None);
     assert_eq!(arrival.stored_hash, None);
 
-    // Only the vanished row is an orphan — eviction must not read as deletion.
+    // Only the vanished row is an orphan; eviction must not read as deletion.
     let orphan_paths: Vec<&str> = scan
         .orphans
         .iter()
@@ -802,7 +802,7 @@ fn touch_note_restamps_mtime_and_updated_at_without_creating_rows() {
     assert_eq!(rows[0]["mtime"], Value::from(4_200));
     assert_eq!(rows[0]["updated_at"], Value::from(4_200));
 
-    // A path with no row updates nothing — a touch must never resurrect a
+    // A path with no row updates nothing; a touch must never resurrect a
     // removed note.
     touch_note(&conn, "notes/gone.md", 4_200).unwrap();
     let count = run_query(&conn, "SELECT COUNT(*) AS n FROM notes", &[]).unwrap();
@@ -967,7 +967,7 @@ fn link_kind_check_rejects_unknown_kinds() {
 #[test]
 fn note_kind_daily_date_invariant_is_enforced() {
     // `kind` and `daily_date` both derive from the path in `buildIndexedNote`,
-    // so they agree by construction — the 0015 CHECK makes SQLite reject any
+    // so they agree by construction: the 0015 CHECK makes SQLite reject any
     // writer that drifts: kind = 'daily' iff daily_date is set.
     let conn = migrated();
 
@@ -1072,7 +1072,7 @@ fn kind_invariant_migration_wipes_the_projection_for_reindex() {
     }
 
     // The write path, the views, and the child cascades all bind to `notes`
-    // by name — prove they resolve against the recreated table.
+    // by name: prove they resolve against the recreated table.
     apply_note(&conn, &note("notes/a.md", "A", vec![wiki("Target")])).unwrap();
     apply_note(&conn, &note("notes/target.md", "Target", vec![])).unwrap();
     let backlink_sources: i64 = conn
@@ -1469,7 +1469,7 @@ fn reindexing_a_note_keeps_its_chunks_but_true_deletion_drops_them() {
     apply_note(&conn, &note("notes/a.md", "Alpha", vec![])).unwrap();
     apply_chunks(&conn, "notes/a.md", &[chunk("a1", Some(vector(0.1)))]).unwrap();
 
-    // Upsert path: apply_note re-creates the note row — chunks must survive
+    // Upsert path: apply_note re-creates the note row; chunks must survive
     // (the hash-skip depends on it).
     apply_note(&conn, &note("notes/a.md", "Alpha edited", vec![])).unwrap();
     assert_eq!(chunk_rows(&conn).len(), 1);
@@ -1487,7 +1487,7 @@ fn reindexing_a_note_keeps_its_chunks_but_true_deletion_drops_them() {
 #[test]
 fn embedding_vectors_use_cosine_distance() {
     // A probe pointing the same direction as a stored vector but at half its
-    // magnitude: cosine distance 0, L2 distance 0.5 — this test discriminates
+    // magnitude: cosine distance 0, L2 distance 0.5: this test discriminates
     // the metric (retrieve.ts thresholds raw distances as cosine).
     let conn = migrated();
     index_note(&conn, "notes/a.md");
@@ -1526,7 +1526,7 @@ fn cosine_migration_preserves_stored_vectors() {
     // matching itself at cosine distance 0.
     let mut conn = open_in_memory().expect("open");
     migrate_to(&mut conn, 2).expect("migrate to 0002");
-    // Stage a note with raw SQL — apply_note writes is_pinned/pinned_order
+    // Stage a note with raw SQL: apply_note writes is_pinned/pinned_order
     // which don't exist until 0004, so we insert the v2-era columns directly.
     conn.execute_batch(
         "INSERT INTO notes(path, title, title_key, file_hash, mtime, updated_at) \
@@ -1656,7 +1656,7 @@ fn move_note_migrates_every_row_and_preserves_derived_state() {
 
     move_in_txn(&mut conn, "notes/old.md", "notes/kept-title.md").unwrap();
 
-    // The notes row moved — same derived state, nothing re-created.
+    // The notes row moved: same derived state, nothing re-created.
     let row = run_query(
         &conn,
         "SELECT path, is_pinned, pinned_order FROM notes WHERE path = ?1",
@@ -1756,7 +1756,7 @@ fn move_note_without_a_source_row_is_a_no_op_success() {
 fn watcher_echo_after_a_move_is_benign_and_vectors_survive() {
     // The fs rename echoes back as remove(old) + upsert(new). Because the DB
     // moved first, the remove finds no rows and the upsert re-applies an
-    // identical projection — and embedding chunks (which live outside
+    // identical projection, and embedding chunks (which live outside
     // apply_note) keep their vectors. A rename must never trigger a re-embed.
     let mut conn = migrated();
     let mut moved = note("notes/old.md", "Kept Title", vec![]);
@@ -1765,7 +1765,8 @@ fn watcher_echo_after_a_move_is_benign_and_vectors_survive() {
     apply_chunks(&conn, "notes/old.md", &[chunk("e1", Some(vector(0.25)))]).unwrap();
     move_in_txn(&mut conn, "notes/old.md", "notes/kept-title.md").unwrap();
 
-    // Echo: remove(old) — no rows — then upsert(new) — identical projection.
+    // Echo: remove(old) finds no rows, then upsert(new) re-applies an
+    // identical projection.
     use super::write::remove_note;
     remove_note(&conn, "notes/old.md").unwrap();
     let mut echoed = note("notes/kept-title.md", "Kept Title", vec![]);
@@ -1826,7 +1827,7 @@ fn chat_message_save_round_trips_and_upserts_the_conversation() {
         Value::from("What did I write about Rust?")
     );
 
-    // A later save bumps updated_ms but never rewrites title/created_ms —
+    // A later save bumps updated_ms but never rewrites title/created_ms;
     // the title is the conversation's identity, set once at creation.
     let mut later = conversation("c1");
     later.title = "ignored".to_string();
@@ -1874,7 +1875,7 @@ fn chat_message_resave_updates_by_id() {
 #[test]
 fn chat_message_seq_is_assigned_per_conversation() {
     // seq is computed inside the insert (MAX + 1 per conversation), never by
-    // the caller — the frontend's view can undercount the table (the read
+    // the caller: the frontend's view can undercount the table (the read
     // path drops rows it cannot parse), so a TS-derived counter could collide
     // with a row it never saw. Counters are independent per conversation, a
     // re-save keeps its slot, and the unique index stays on as a backstop.
@@ -1926,7 +1927,7 @@ fn chat_conversation_delete_cascades_to_messages() {
 
 #[test]
 fn clear_index_preserves_chat_history() {
-    // Chat rows are durable, not a rebuildable projection — the full-rebuild
+    // Chat rows are durable, not a rebuildable projection; the full-rebuild
     // wipe must leave them alone.
     let conn = migrated();
     apply_note(&conn, &note("notes/a.md", "A", vec![])).unwrap();
@@ -2207,7 +2208,7 @@ fn stale_generation_writes_are_dropped_end_to_end() {
     assert_eq!(note_count(&session), Value::from(2));
 
     // set_meta rides the same gate: stale stamps vanish, fresh ones land
-    // (and upsert — the projection-version stamp is written after every rebuild).
+    // (and upsert: the projection-version stamp is written after every rebuild).
     let meta = || {
         session
             .read(fresh, |conn| {

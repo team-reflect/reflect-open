@@ -8,9 +8,9 @@ import { useRouterActions } from '@/routing/router.tsx'
  * the router's `navigate`, and the shared staleness guard
  * ({@link useLinkIntentGuard}).
  *
- * @param scopeKey optional surface-local navigation state that should also
- *   make a pending activation stale (for example, the daily stream's focused
- *   date, which can change without a router navigation).
+ * @param scopeKey surface-local navigation state that also makes a pending
+ *   activation stale (for example, the daily stream's focused date, which
+ *   can change without a router navigation).
  */
 export function useLinkNavigationHost(scopeKey?: string | number | null): LinkNavigationHost {
   const { navigate } = useRouterActions()

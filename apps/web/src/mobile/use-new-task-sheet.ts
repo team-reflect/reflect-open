@@ -5,13 +5,7 @@ import { useToday } from '@/lib/use-today.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { noop } from '@ocavue/utils'
 
-/**
- * The Daily capture menu's new-task sheet state; see {@link useNewTaskSheet}.
- */
 export interface NewTaskSheet {
-  /**
-   * Show a new empty task for today's daily note and open the sheet on it.
-   */
   start: () => void
   /**
    * The task being written: its live row while the sheet is open, else the
@@ -27,12 +21,10 @@ export interface NewTaskSheet {
 }
 
 /**
- * The Daily screen's "New task": the Tasks tab's `+` without leaving the Daily
- * screen. It shows a new empty task for today's daily note (even when the
- * carousel shows another day, like the Tasks tab) and opens the quick-edit
- * sheet on it for the caller to render with the editor focused. The task is
- * written when the sheet closes with text in it; a task left empty is dropped
- * and the note is not touched.
+ * The Daily screen's "New task": a new empty task for today's daily note,
+ * even when the carousel shows another day. The task is written when the
+ * sheet closes with text in it; a task left empty is dropped and the note is
+ * not touched.
  */
 export function useNewTaskSheet(): NewTaskSheet {
   const { tasks: taskService } = useCoreServices()
@@ -41,8 +33,7 @@ export function useNewTaskSheet(): NewTaskSheet {
   const open = created !== null
 
   // Follow the task rows only while the sheet is up: a subscription reads
-  // every open task in the graph and re-reads on each index change, which the
-  // Daily screen otherwise has no use for.
+  // every open task in the graph and re-reads on each index change.
   const subscribe = useCallback(
     (listener: VoidFunction): Unlisten => (open ? taskService.subscribe(listener) : noop),
     [taskService, open],

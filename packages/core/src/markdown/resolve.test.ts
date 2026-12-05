@@ -17,8 +17,8 @@ describe('normalizeWikiTarget', () => {
   })
 
   it('does not flag impossible dates as dailies (shape alone is not enough)', () => {
-    // A shape-only match would be suggested as a daily but click-create as a
-    // regular note — the calendar check keeps every consumer consistent.
+    // A shape-only match would be suggested as a daily but click-create a
+    // regular note, so the calendar check keeps both consistent.
     expect(normalizeWikiTarget('2026-02-31').date).toBeUndefined()
     expect(normalizeWikiTarget('2026-13-01').date).toBeUndefined()
     expect(normalizeWikiTarget('2023-02-29').date).toBeUndefined() // not a leap year

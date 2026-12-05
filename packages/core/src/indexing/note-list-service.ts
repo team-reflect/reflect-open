@@ -3,13 +3,9 @@ import { foldTag } from '../markdown/index.ts'
 import type { DatabaseService } from './database-service.ts'
 
 /**
- * The All Notes list: every regular note, pinned first then newest, optionally
- * narrowed to one tag. The unfiltered list excludes daily notes — the stream is
- * their home — but a tag filter includes tagged daily notes alongside regular
- * notes. Templates remain boilerplate, not graph content.
- * Uncapped: the screen virtualizes, the row
- * snippet is the stored `preview` column (derived once at index time), and
- * neither query carries a per-row parameter, so list size has no SQL ceiling.
+ * The All Notes list is uncapped: the screen virtualizes, the row snippet is
+ * the stored `preview` column, and neither query carries a per-row parameter.
+ * Templates are left out.
  */
 
 export interface NoteListOptions {
@@ -21,7 +17,7 @@ export interface NoteListOptions {
 
 export interface RecentNotesOptions {
   /**
-   * Row cap — the most recently edited notes win.
+   * Row cap: the most recently edited notes win.
    */
   limit: number
   /**
@@ -42,15 +38,13 @@ export interface NoteListService {
    * Notes for the All Notes screen: unfiltered lists include non-daily notes only;
    * tag-filtered lists include both regular and daily notes carrying the tag.
    * Pinned notes appear first (explicit pin order, then unordered pins), then most
-   * recently edited — V1's list order.
+   * recently edited.
    */
   listNotes(options?: NoteListOptions): Promise<NoteListEntry[]>
   /**
    * The most recently edited non-daily notes, newest first. Same population as
-   * {@link NoteListService.listNotes} (dailies live in their own date-keyed listing) but capped,
-   * without the per-note tag fetch, and with private notes excluded in SQL so
-   * they don't consume cap slots — the AI privacy gate still re-checks every
-   * row live before anything leaves the device.
+   * {@link NoteListService.listNotes} but capped, without the per-note tag
+   * fetch, and with private notes excluded in SQL so they take no cap slots.
    */
   listRecentNotes(options: RecentNotesOptions): Promise<RecentNoteRow[]>
   /**

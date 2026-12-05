@@ -4,8 +4,6 @@ import type { AiProviderConfig } from '@reflect/core'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AiProviderActionsDrawer } from './ai-provider-actions-drawer.tsx'
 
-/** The per-provider management sheet: make-default and remove wiring. */
-
 const PROVIDER: AiProviderConfig = {
   id: 'p1',
   provider: 'openai',
@@ -95,7 +93,7 @@ describe('AiProviderActionsDrawer', () => {
       ])
     })
     expect(onOpenChange).not.toHaveBeenCalled()
-    // The pending spinner cleared — the row is pressable again.
+    // The pending spinner cleared, so the row is pressable again.
     await expect.element(page.getByRole('button', { name: 'Remove provider' })).toBeEnabled()
   })
 

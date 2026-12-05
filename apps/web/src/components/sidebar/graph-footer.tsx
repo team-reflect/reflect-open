@@ -50,7 +50,9 @@ function selectConnectedStatus(state: GitSyncState): SyncStatus | null {
   return state.phase === 'connected' ? state.status : null
 }
 
-/** The quiet git sync indicator: a dot and a screen-reader label, nothing when idle. */
+/**
+ * The quiet git sync indicator: a dot and a screen-reader label, nothing when idle.
+ */
 function GitSyncDot(): ReactElement | null {
   const status = useSelector(useGitSyncStore(), selectConnectedStatus)
   if (status === null || status.state === 'idle') {

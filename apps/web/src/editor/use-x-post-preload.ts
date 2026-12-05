@@ -7,7 +7,7 @@ import { queryClient } from '@/lib/query-client.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
-// Longest wait before mounting anyway; cold-start archive reads measured up to 258 ms.
+// Longest wait before mounting anyway.
 const PRELOAD_BUDGET_MS = 300
 
 /**

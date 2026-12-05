@@ -2,15 +2,16 @@ import type { ReactElement } from 'react'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 
 interface ProtectedNoteViewProps {
-  /** The full file content (frontmatter included — honest display). */
+  /**
+   * The full file content (frontmatter included, honest display).
+   */
   content: string
 }
 
 /**
  * The read-only fallback for a note the editor can't faithfully round-trip
  * (a converter gap, e.g. task lists): the file is shown verbatim and never
- * auto-rewritten, so no content can be silently lost (Plan 05's data-loss
- * gate).
+ * auto-rewritten, so no content can be silently lost.
  */
 export function ProtectedNoteView({ content }: ProtectedNoteViewProps): ReactElement {
   return (

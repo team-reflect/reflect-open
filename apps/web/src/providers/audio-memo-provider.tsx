@@ -21,12 +21,10 @@ import { useSelector } from '@/lib/use-store.ts'
 import { noop } from '@ocavue/utils'
 
 /**
- * The desktop React surface for audio memos: a thin shell over the
- * `AudioMemoService` session of the open graph, which owns the recorder state,
- * the capture queue, and the transcription lifecycle. The session is opened
- * here — above the sidebar — because the mic button unmounts with the sidebar
- * (`Mod-\`); the shell tells the session when the sidebar collapses, and the
- * session stops and saves instead of leaving a hidden hot microphone.
+ * The desktop React surface for audio memos: a thin shell over the open
+ * graph's `AudioMemoService` session. The session opens here, above the
+ * sidebar, because the mic button unmounts with the sidebar (`Mod-\`). On a
+ * collapse the session stops and saves instead of leaving a hidden hot mic.
  */
 
 /**
@@ -37,14 +35,12 @@ type AudioMemoSessionStores = Pick<AudioMemoSession, 'get' | 'subscribe' | 'elap
 interface AudioMemoContextValue extends Pick<AudioMemoSession, 'cancel' | 'retry' | 'discard'> {
   readonly session: AudioMemoSessionStores
   /**
-   * Idle → start recording (expanding a collapsed sidebar); recording → stop & save.
+   * Idle: starts recording and expands a collapsed sidebar. Recording: stops
+   * and saves.
    */
   toggle: () => void
 }
 
-/**
- * The audio-memo session and its actions.
- */
 export const AudioMemoContext = createContext<AudioMemoContextValue | null>(null)
 
 /**
@@ -164,8 +160,7 @@ export function AudioMemoProvider({ graph, children }: AudioMemoProviderProps): 
 }
 
 /**
- * Access the audio-memo session and its actions. Use within an
- * AudioMemoProvider. Reading the context does not subscribe to the state:
+ * Reading the context does not subscribe to the state:
  * read fields with the `useAudioMemo*` field hooks, and the elapsed time with
  * `useStore(session.elapsedMs)`.
  */

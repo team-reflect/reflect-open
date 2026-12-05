@@ -114,7 +114,7 @@ describe('ConnectGithubDialog', () => {
     await page.getByLabelText('New repository name').fill('  my-notes  ')
     await page.getByRole('button', { name: 'Continue' }).click()
 
-    // The owner is the verified sign-in — never typed.
+    // The owner is the verified sign-in, never typed.
     await vi.waitFor(() => {
       expect(existingCalls()).toContainEqual({
         ref: { owner: 'alex', name: 'my-notes' },
@@ -153,7 +153,7 @@ describe('ConnectGithubDialog', () => {
     )
     sync.connectExistingRepo.mockResolvedValue('connected')
 
-    // Once the repo exists, a poll connects it — the user clicks nothing.
+    // Once the repo exists, a poll connects it, the user clicks nothing.
     await vi.waitFor(() => {
       expect(existingCalls().at(-1)).toEqual({
         ref: { owner: 'alex', name: 'g-backup' },
@@ -161,7 +161,7 @@ describe('ConnectGithubDialog', () => {
       })
     })
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
-    // The repo exists now — re-running the API create would just 422.
+    // The repo exists now, re-running the API create would just 422.
     expect(sync.connectNewRepo).toHaveBeenCalledTimes(1)
   })
 
@@ -176,7 +176,7 @@ describe('ConnectGithubDialog', () => {
     await expect.element(page.getByText(/is public/i)).toBeInTheDocument()
     await page.getByRole('button', { name: 'Choose another repo' }).click()
 
-    // New attempt with an existing repo; hold it pending to observe the UI —
+    // New attempt with an existing repo; hold it pending to observe the UI ,
     // the stale create guide (and its poll) must not resurface.
     const gate: { resolve: ((value: ConnectExistingResult) => void) | null } = { resolve: null }
     sync.connectExistingRepo.mockImplementationOnce(
@@ -251,7 +251,7 @@ describe('ConnectGithubDialog', () => {
     await expect.element(page.getByText(/not found/i)).toBeInTheDocument()
     expect(sync.connectNewRepo).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
-    // PAT remedy is token scope — the app-install flow is someone else's fix.
+    // PAT remedy is token scope, the app-install flow is someone else's fix.
     expect(page.getByRole('button', { name: /grant access/i }).query()).toBeNull()
   })
 
@@ -266,7 +266,7 @@ describe('ConnectGithubDialog', () => {
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect.element(page.getByText(/not found/i)).toBeInTheDocument()
 
-    // Back, fix the name — the stored sign-in carries the retry through.
+    // Back, fix the name, the stored sign-in carries the retry through.
     await page.getByRole('button', { name: 'Change repository' }).click()
     await page.getByLabelText('Existing repository', { exact: true }).fill('alex/notes')
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -289,7 +289,7 @@ describe('ConnectGithubDialog', () => {
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Create on GitHub…' }).click()
 
-    // The handoff URL is the whole recovery — it must be readable, not lost
+    // The handoff URL is the whole recovery, it must be readable, not lost
     // in a silently rejected promise.
     await expect.element(page.getByText(/open the browser/i)).toBeInTheDocument()
     await expect.element(page.getByText(/github\.com\/new\?name=g-backup/)).toBeInTheDocument()
@@ -299,7 +299,7 @@ describe('ConnectGithubDialog', () => {
     // A GitHub App user token only reaches repos the app is installed on, so a
     // 404 for an app sign-in almost always means "not installed here": granting
     // access is the expected step (not an error), and the poll connects once it
-    // lands — no retry button, no token language.
+    // lands, no retry button, no token language.
     storeCredential(appCredential())
     // The app can't see the repo until access is granted.
     sync.connectExistingRepo.mockResolvedValue('notFound')
@@ -327,7 +327,7 @@ describe('ConnectGithubDialog', () => {
     })
     sync.connectExistingRepo.mockResolvedValue('connected')
 
-    // Back from the browser with access granted — the poll connects, no click.
+    // Back from the browser with access granted, the poll connects, no click.
     await vi.waitFor(() => {
       expect(existingCalls().at(-1)).toEqual({
         ref: { owner: 'alex', name: 'notes' },
@@ -340,7 +340,7 @@ describe('ConnectGithubDialog', () => {
 
   it('skips the grant-access step when an app sign-in can already see the repo', async () => {
     // A returning user whose install already covers the repo: the first lookup
-    // succeeds, so there's no grant-access detour — the dialog just connects.
+    // succeeds, so there's no grant-access detour, the dialog just connects.
     storeCredential(appCredential())
     const onClose = await renderWizard()
 

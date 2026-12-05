@@ -72,9 +72,6 @@ export interface HostGlobals {
     | undefined
 }
 
-/**
- * Detect which shell hosts the webview from its globals.
- */
 export function detectHostKind(globals: HostGlobals): HostKind {
   if (globals.isTauri === true) {
     return 'tauri'
@@ -93,7 +90,6 @@ export function detectHostKind(globals: HostGlobals): HostKind {
 
 /**
  * Detect the host's platform facts from the user agent and the build env.
- * `hostKind` is the shell that hosts the webview.
  *
  * The surface facets follow `appPlatform`, which is also what selects the
  * mobile root (`@platform-root` in `vite.config.ts`, `platform-root.unknown.tsx`
@@ -104,7 +100,7 @@ export function detectPlatformFacts(hostKind: HostKind): PlatformFacts {
   const env = import.meta.env.TAURI_ENV_PLATFORM || ''
   const hasNavigator = typeof navigator !== 'undefined'
   // iPadOS masquerades as macOS in the user agent; the touch-point check excludes it.
-  // TODO: the latest MacBook Pro released on November 6, 2026 has a touch screen. We need to double check this detection logic.
+  // A touch-screen Mac also reports touch points, so this check reads it as iPadOS.
   const macosDesktop =
     nativeShell &&
     hasNavigator &&

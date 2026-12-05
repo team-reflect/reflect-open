@@ -1,7 +1,7 @@
-# Reflect V2 — First-Version Implementation Roadmap
+# Reflect Open — First-Version Implementation Roadmap
 
 This directory holds the numbered, dependency-ordered plans for building the **first
-version (first wave)** of Reflect V2: the open-source, local-first, markdown-native,
+version (first wave)** of Reflect Open: the open-source, local-first, markdown-native,
 AI-native rewrite described in the product docs.
 
 ## Current source status (2026-06-14)
@@ -14,8 +14,8 @@ messaging sidecar (`apps/native-host`), desktop capture commands
 `@reflect/core`.
 
 Plan 13 is **closed by product decision**: the graph folder itself is the portability
-surface, so no dedicated import/export suite is planned. Reflect V1 exports now use a
-V2-compatible markdown graph shape, so there is no separate V1 import surface. Plan 18
+surface, so no dedicated import/export suite is planned. Reflect Classic exports now use a
+Reflect Open-compatible markdown graph shape, so there is no separate Reflect Classic import surface. Plan 18
 remains an unbuilt add-on. Plan 19 is active implementation work, not just a future
 track: the existing Tauri app has a platform root gate, mobile UI tree, fixed-root
 onboarding, target-gated Rust capabilities, and the first-party iOS keyboard plugin;
@@ -30,11 +30,11 @@ wave, per the plan's revision note.
 
 Read these alongside the source docs they implement:
 
-- [V2 Product Vision](../reflect-v2-product-vision.md)
-- [V2 Indexing Strategy](../reflect-v2-indexing-strategy.md)
-- [V2 Sync Strategy](../reflect-v2-sync-strategy.md)
-- [V2 Grounding Brief](../reflect-v2-grounding-brief.md)
-- [V1 Overview](../reflect-v1-overview.md)
+- [Reflect Open Product Vision](../reflect-open-product-vision.md)
+- [Reflect Open Indexing Strategy](../reflect-open-indexing-strategy.md)
+- [Reflect Open Sync Strategy](../reflect-open-sync-strategy.md)
+- [Reflect Open Grounding Brief](../reflect-open-grounding-brief.md)
+- [Reflect Classic Overview](../reflect-classic-overview.md)
 - Repo conventions: [AGENTS.md](../../AGENTS.md)
 
 ## How to read this set

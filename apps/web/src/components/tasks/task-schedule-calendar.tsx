@@ -8,23 +8,32 @@ import { cn } from '@/lib/utils.ts'
 import { useDateFormat, useWeekStartDay } from '@/providers/settings-provider.tsx'
 
 interface TaskScheduleCalendarProps {
-  /** Controlled open state (the ⌘⇧S shortcut toggles it). */
+  /**
+   * Controlled open state (the ⌘⇧S shortcut toggles it).
+   */
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Today's live ISO date — anchors the opening month and marks "today". */
+  /**
+   * Today's live ISO date, anchors the opening month and marks "today".
+   */
   today: string
-  /** Set the selection's due date (an ISO day), or clear it with `null`. */
+  /**
+   * Set the selection's due date (an ISO day), or clear it with `null`.
+   */
   onSchedule: (isoDate: string | null) => void
-  /** The trigger the popover anchors to (the toolbar's "Schedule" button). */
+  /**
+   * The trigger the popover anchors to (the toolbar's "Schedule" button).
+   */
   children: ReactElement
 }
 
 /**
- * The Tasks view's schedule calendar (V1): a month grid in a popover anchored to
- * the "Schedule" button. Picking a day sets the selected tasks' due date — a
- * `[[YYYY-MM-DD]]` link the projection reads — and "Clear date" removes it. The
- * picked day re-buckets the tasks (Current/Overdue/Upcoming) at once. Reuses {@link buildMonthGrid}, so it shares the daily
- * sidebar's calendar math.
+ * The Tasks view's schedule calendar (Reflect Classic): a month grid in a
+ * popover anchored to the "Schedule" button. Picking a day sets the selected
+ * tasks' due date (a `[[YYYY-MM-DD]]` link the projection reads) and "Clear
+ * date" removes it. The picked day re-buckets the tasks
+ * (Current/Overdue/Upcoming) at once. Reuses {@link buildMonthGrid}, so it
+ * shares the daily sidebar's calendar math.
  */
 export function TaskScheduleCalendar({
   open,

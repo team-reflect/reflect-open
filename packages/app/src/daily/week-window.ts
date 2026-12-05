@@ -7,11 +7,8 @@ import {
 import { getUserWeekStart, type WeekStartDay } from '@reflect/core'
 
 /**
- * Date math for the V1-parity Daily surface's **calendar strip** — the month
- * header and pageable week row above the day carousel. Pure; the strip
- * component and its `useWeekStrip` hook stay thin over it. The carousel's own
- * slide-window math is the shared `day-window.ts` (the desktop daily stream
- * uses the same module), so day-paging stays consistent across surfaces.
+ * Date math for the mobile Daily **calendar strip**: the month header and the
+ * pageable week row above the day carousel.
  */
 
 /**
@@ -38,19 +35,14 @@ export function monthPickTarget(month: string, selected: string, today: string):
 }
 
 /**
- * The week strip's slide window: a fixed run of consecutive weeks (each one
- * strip slide), identified by their week-start dates. The strip re-centers it
- * when paging nears an edge — the same virtual-window pattern as the day
- * carousel's `day-window.ts`, in units of weeks.
+ * A fixed run of consecutive weeks, identified by their week-start dates. The
+ * strip re-centers it when paging nears an edge, like `day-window.ts` in weeks.
  */
 export interface WeekWindow {
   /**
    * Week-start ISO date of index 0 (the oldest week in the window).
    */
   start: string
-  /**
-   * Total number of weeks (strip slides).
-   */
   count: number
   /**
    * Index of the anchor week (the window was centered on it).
@@ -59,7 +51,7 @@ export interface WeekWindow {
 }
 
 /**
- * Weeks either side of the strip's anchor (about two months each way).
+ * Weeks either side of the strip's anchor.
  */
 export const WEEK_WINDOW_RADIUS = 8
 
@@ -87,8 +79,8 @@ export function weekAtIndex(window: WeekWindow, index: number): string {
 
 /**
  * The index of the week containing `date`, or `-1` when it lies outside the
- * window — including when the window was built for a **different week-start
- * day** (its weeks no longer align), the strip's signal to rebuild it.
+ * window, including when the window was built for a **different week-start
+ * day** (its weeks no longer align).
  */
 export function weekIndexOf(window: WeekWindow, date: string, weekStart: WeekStartDay): number {
   const target = getUserWeekStart(date, weekStart)

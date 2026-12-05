@@ -61,7 +61,9 @@ const ARCHS: Record<string, string> = {
   [UNIVERSAL_TARGET]: 'universal',
 }
 const MAIN_BINARY = 'reflect-open'
-/** A symbol from each shipped executable's own crate, which stripping removes. */
+/**
+ * A symbol from each shipped executable's own crate, which stripping removes.
+ */
 const CRATE_SYMBOLS = new Map([
   [MAIN_BINARY, 'reflect_open_lib'],
   ['reflect', 'reflect_cli'],
@@ -85,7 +87,9 @@ const TauriConfigSchema = z.object({
 })
 
 interface Dsym {
-  /** The target triple whose build wrote the dSYM. */
+  /**
+   * The target triple whose build wrote the dSYM.
+   */
   readonly triple: string
   readonly path: string
 }
@@ -93,7 +97,9 @@ interface Dsym {
 interface Executable {
   readonly path: string
   readonly symbol: string
-  /** One dSYM per architecture. */
+  /**
+   * One dSYM per architecture.
+   */
   readonly dsyms: readonly Dsym[]
 }
 
@@ -101,16 +107,24 @@ interface Bundle {
   readonly target: string
   readonly arch: string
   readonly identifier: string
-  /** The asset name prefix. GitHub rewrites spaces in asset names to dots, so do it up front. */
+  /**
+   * The asset name prefix. GitHub rewrites spaces in asset names to dots, so do it up front.
+   */
   readonly assetName: string
   readonly version: string
   readonly entitlements: string
-  /** The flavor's provisioning profile in the source tree, when it has one. */
+  /**
+   * The flavor's provisioning profile in the source tree, when it has one.
+   */
   readonly profile: string | null
   readonly app: string
-  /** The Safari app extension inside {@link app}. */
+  /**
+   * The Safari app extension inside {@link app}.
+   */
   readonly appex: string
-  /** The App Group the app and its Safari extension share. */
+  /**
+   * The App Group the app and its Safari extension share.
+   */
   readonly appGroup: string
   readonly sidecars: readonly string[]
   readonly executables: readonly Executable[]
@@ -123,7 +137,9 @@ interface Signer {
   readonly keychain: string | null
 }
 
-/** Resolves the config the way `tauri build` does: base, then platform file, then flavor overlay. */
+/**
+ * Resolves the config the way `tauri build` does: base, then platform file, then flavor overlay.
+ */
 function readTauriConfig(): z.infer<typeof TauriConfigSchema> {
   let config: unknown = {}
   for (const file of ['tauri.conf.json', 'tauri.macos.conf.json', getFlavorOverlay()]) {
@@ -248,7 +264,7 @@ async function runWithSigningKeychain(
   writeFileSync(certificate, Buffer.from(APPLE_CERTIFICATE, 'base64'), { mode: 0o600 })
   const steps = [
     ['create-keychain', '-p', password, keychain],
-    // Notarization can outlast the default five-minute auto-lock.
+    // Notarization can outlast the default keychain auto-lock.
     ['set-keychain-settings', '-lut', '21600', keychain],
     ['unlock-keychain', '-p', password, keychain],
     ['list-keychains', '-d', 'user', '-s', keychain, ...previous],
@@ -289,7 +305,9 @@ async function runCodesign(signer: Signer, args: readonly string[]): Promise<voi
   await exec('codesign', [...base, ...keychain, ...args], INHERIT)
 }
 
-/** Converts plist text to JSON with `plutil`. `args` selects the conversion. */
+/**
+ * Converts plist text to JSON with `plutil`. `args` selects the conversion.
+ */
 async function readPlist(
   plist: string,
   args = ['-convert', 'json'],
@@ -301,7 +319,9 @@ async function readPlist(
   return PlistSchema.parse(JSON.parse(stdout))
 }
 
-/** The entitlements the provisioning profile at `path` grants (a CMS-signed plist). */
+/**
+ * The entitlements the provisioning profile at `path` grants (a CMS-signed plist).
+ */
 async function readProfileEntitlements(path: string): Promise<Record<string, unknown>> {
   const profile = await exec('security', ['cms', '-D', '-i', path], { throwOnError: true })
   return await readPlist(profile.stdout, ['-extract', 'Entitlements', 'json'])
@@ -345,7 +365,9 @@ async function assertProfileAuthorizesAppGroup(bundle: Bundle): Promise<void> {
   }
 }
 
-/** Writes `entitlements` as an XML plist for `codesign --entitlements` and returns its path. */
+/**
+ * Writes `entitlements` as an XML plist for `codesign --entitlements` and returns its path.
+ */
 async function writeEntitlements(
   name: string,
   entitlements: Record<string, unknown>,
@@ -357,7 +379,9 @@ async function writeEntitlements(
   return path
 }
 
-/** The entitlements file for the app: the configured ones, its profile identity and its App Group. */
+/**
+ * The entitlements file for the app: the configured ones, its profile identity and its App Group.
+ */
 async function prepareEntitlements(bundle: Bundle, tempDir: string): Promise<string> {
   const merged = {
     ...(await readPlist(readFileSync(bundle.entitlements, 'utf8'))),
@@ -420,7 +444,9 @@ async function notarizeApp(
   await exec('xcrun', ['stapler', 'staple', bundle.app], INHERIT)
 }
 
-/** The updater payload must come from the re-signed app, so Tauri cannot create it. */
+/**
+ * The updater payload must come from the re-signed app, so Tauri cannot create it.
+ */
 async function createUpdaterArchive(bundle: Bundle): Promise<void> {
   rmSync(`${bundle.updaterArchive}.sig`, { force: true })
   const tarArgs = ['-czf', bundle.updaterArchive, '-C', dirname(bundle.app), basename(bundle.app)]
@@ -433,7 +459,7 @@ async function createUpdaterArchive(bundle: Bundle): Promise<void> {
 }
 
 /**
- * Runs `hdiutil` up to 3 times. On CI runners it sometimes fails with
+ * Runs `hdiutil` with retries. On CI runners it sometimes fails with
  * "Resource busy" while the system still holds the image.
  */
 async function runHdiutil(args: readonly string[]): Promise<void> {
@@ -488,7 +514,9 @@ async function expectOutput(
   }
 }
 
-/** The entitlements `path` was actually signed with, read back from its signature. */
+/**
+ * The entitlements `path` was actually signed with, read back from its signature.
+ */
 async function readSignedEntitlements(path: string): Promise<Record<string, unknown>> {
   const display = ['--display', '--entitlements', '-', '--xml', path]
   return await readPlist((await exec('codesign', display, { throwOnError: true })).stdout)
@@ -536,7 +564,9 @@ async function verifySafariExtension(bundle: Bundle): Promise<void> {
   }
 }
 
-/** A sidecar with a bad signature passes `codesign --verify` and dies at launch, so launch them. */
+/**
+ * A sidecar with a bad signature passes `codesign --verify` and dies at launch, so launch them.
+ */
 async function verifySidecarsLaunch(bundle: Bundle): Promise<void> {
   if (bundle.target === APPLE_SILICON_TARGET && process.arch !== 'arm64') {
     return
@@ -581,7 +611,9 @@ async function verify(bundle: Bundle, notarized: boolean): Promise<void> {
   }
 }
 
-/** Copies the release assets and a zip of the dSYMs under the names they are published with. */
+/**
+ * Copies the release assets and a zip of the dSYMs under the names they are published with.
+ */
 async function exportArtifacts(bundle: Bundle, artifactDir: string): Promise<void> {
   const prefix = `${bundle.assetName}_${bundle.version}_${bundle.arch}`
   mkdirSync(artifactDir, { recursive: true })

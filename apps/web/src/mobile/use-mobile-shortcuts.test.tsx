@@ -21,9 +21,6 @@ function Probe(): ReactElement {
   )
 }
 
-/**
- * The mobile platforms and the modifier of their `Mod` key.
- */
 const PLATFORMS: {
   name: string
   platform: TestPlatformOptions

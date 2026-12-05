@@ -8,7 +8,9 @@ import { whenEditorMounted } from './when-editor-mounted.ts'
  * rather than timing-dependent.
  */
 interface FakeFrames {
-  /** Run the oldest queued frame; `false` when nothing is scheduled. */
+  /**
+   * Run the oldest queued frame; `false` when nothing is scheduled.
+   */
   step: () => boolean
   canceled: () => number
 }
@@ -97,7 +99,7 @@ describe('whenEditorMounted', () => {
     const cancel = whenEditorMounted(createTestLoggerService(), { mounted: false }, run)
     cancel()
     expect(frames.canceled()).toBe(1)
-    // The canceled frame is genuinely gone — nothing left to run.
+    // The canceled frame is genuinely gone, nothing left to run.
     expect(frames.step()).toBe(false)
     expect(run).not.toHaveBeenCalled()
     // Canceling again (or after settling) stays a no-op.

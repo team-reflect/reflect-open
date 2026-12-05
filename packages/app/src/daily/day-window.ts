@@ -3,21 +3,16 @@ import { addDaysToIsoDate, getDaysBetweenIsoDates } from '@reflect/utils'
 /**
  * The daily surfaces' virtual window (Plan 06b / Plan 19): a chronological
  * range of days around an anchor, indexed `0 … count-1` from oldest to newest.
- * Virtual rows/slides are free until mounted, so a generous window that changes
- * only on navigation sidesteps bidirectional infinite scroll's prepend/scroll-
- * compensation problem while the user scrolls. Index↔date is pure offset math.
+ * Virtual rows are free until mounted, so a generous window that changes only
+ * on navigation avoids the scroll compensation of bidirectional infinite scroll.
  *
- * Two surfaces share this module: the desktop daily stream (a wide, asymmetric
- * window it virtualizes with virtua) and the mobile day carousel (a tighter
- * symmetric window a native scroll-snap pager pages through). They differ in
- * radius and in how they treat a date outside the window: the stream grows
- * back to an earlier date ({@link extendDayWindowBack}) and clamps a later one
- * to its end ({@link indexOfDate}), while the carousel re-anchors around it
- * ({@link indexWithin} reports `-1`).
+ * The desktop daily stream grows back to an earlier date
+ * ({@link extendDayWindowBack}) and clamps a later one ({@link indexOfDate}).
+ * The mobile day carousel re-anchors around it ({@link indexWithin} reports `-1`).
  */
 
 /**
- * The desktop stream's default reach: ~5 years back, ~1 year forward.
+ * The desktop stream's default reach.
  */
 export const PAST_DAYS = 5 * 365
 export const FUTURE_DAYS = 365
@@ -27,11 +22,11 @@ export const FUTURE_DAYS = 365
  */
 export interface DayWindowRadius {
   /**
-   * Days before the anchor — index 0 is `anchor - past`.
+   * Days before the anchor: index 0 is `anchor - past`.
    */
   past: number
   /**
-   * Days after the anchor — the last index is `anchor + future`.
+   * Days after the anchor: the last index is `anchor + future`.
    */
   future: number
 }
@@ -41,9 +36,6 @@ export interface DayWindow {
    * ISO date of index 0 (the oldest day in the window).
    */
   start: string
-  /**
-   * Total number of days (virtual rows/slides).
-   */
   count: number
   /**
    * Index of the anchor day (the date the window was built around).
@@ -96,19 +88,15 @@ function offsetOfDate(window: DayWindow, date: string): number {
 }
 
 /**
- * The index of `date` **clamped** to the window's bounds — a date link outside
- * the window still scrolls to the nearest edge instead of erroring. Used by the
- * desktop stream, which first extends its window back to include an earlier
- * day, so only a day past its far end clamps.
+ * The index of `date` **clamped** to the window's bounds, so a date link
+ * outside the window scrolls to the nearest edge.
  */
 export function indexOfDate(window: DayWindow, date: string): number {
   return Math.max(0, Math.min(window.count - 1, offsetOfDate(window, date)))
 }
 
 /**
- * The index of `date` within the window, or `-1` when it lies outside. The
- * mobile carousel uses the `-1` as its signal to re-anchor the window around a
- * far date link rather than scroll to an edge.
+ * The index of `date` within the window, or `-1` when it lies outside.
  */
 export function indexWithin(window: DayWindow, date: string): number {
   const index = offsetOfDate(window, date)

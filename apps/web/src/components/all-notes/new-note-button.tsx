@@ -6,7 +6,7 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 const NEW_NOTE_BINDING = APP_COMMANDS['note.new'].keybinding
 
 /**
- * The All Notes header's primary action — the same fresh-note route as ⌘N
+ * The All Notes header's primary action, the same fresh-note route as ⌘N
  * (created lazily on the first keystroke), with the binding taught inline.
  */
 export function NewNoteButton(): ReactElement {

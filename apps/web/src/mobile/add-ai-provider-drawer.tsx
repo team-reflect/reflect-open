@@ -27,21 +27,19 @@ import { AiProviderConsent } from '@/mobile/ai-provider-consent.tsx'
 interface AddAiProviderDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Persists the new provider (keychain + settings); rejects on failure. */
+  /**
+   * Persists the new provider (keychain + settings); rejects on failure.
+   */
   onAdd: (draft: NewAiProvider) => Promise<void>
 }
 
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * The mobile "Add AI provider" bottom sheet — desktop's dialog as a Drawer
- * (the {@link ConnectGithubDrawer} form idiom: labeled fields, shadcn
- * Selects) over the same {@link useAddAiProviderSubmit} flow: verify key →
- * inline rejection / save-anyway downgrade → persist. Hosted providers use
- * the curated model list; OpenAI-compatible endpoints expose free-form
- * endpoint and model inputs. The sheet body unmounts once the sheet has
- * finished closing, so a dismissed half-typed key does not come back on the
- * next open.
+ * The mobile "Add AI provider" bottom sheet, over {@link useAddAiProviderSubmit}.
+ * Hosted providers use the curated model list; OpenAI-compatible endpoints
+ * take free-form endpoint and model inputs. The body unmounts once the sheet
+ * has closed, so a dismissed half-typed key does not come back.
  */
 export function AddAiProviderDrawer({
   open,
@@ -57,7 +55,9 @@ export function AddAiProviderDrawer({
   )
 }
 
-/** The sheet body — separate so each open starts a fresh draft. */
+/**
+ * The sheet body, separate so each open starts a fresh draft.
+ */
 function AddAiProviderSheet({
   onAdd,
   onClose,

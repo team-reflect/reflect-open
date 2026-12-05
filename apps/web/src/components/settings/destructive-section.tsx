@@ -80,7 +80,9 @@ export function DestructiveSection(): ReactElement {
   )
 }
 
-/** Mounted only while open, so the typed name and any error start fresh each time. */
+/**
+ * Mounted only while open, so the typed name and any error start fresh each time.
+ */
 function DeleteGraphDialog({
   root,
   name,

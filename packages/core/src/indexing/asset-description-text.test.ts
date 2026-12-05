@@ -38,7 +38,6 @@ describe('AssetDescriptionText.gatherText', () => {
 
   it('skips assets with no description file', async () => {
     noteFile.set('assets/a.png.reflect.md', '---\nreflectAsset: true\n---\n\nDescribed.\n')
-    // assets/b.pdf has no description yet
     expect(await assetText.gatherText(['assets/a.png', 'assets/b.pdf'], 1)).toBe('Described.')
   })
 

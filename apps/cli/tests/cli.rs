@@ -490,7 +490,7 @@ fn search_ignores_terms_that_tokenize_to_nothing() {
     );
 }
 
-/// The V1-style exact-title boost (`filtered-search.ts`): a note whose title
+/// The Reflect Classic-style exact-title boost (`filtered-search.ts`): a note whose title
 /// *is* the query ranks ahead of a louder lexical (bm25) match whose title only
 /// contains the query among other words — exact title is promoted before bm25.
 #[test]
@@ -1072,7 +1072,7 @@ fn show_resolves_a_nested_vault_path_argument() {
 #[test]
 fn scan_resolution_agrees_with_the_index_on_stems() {
     // The same vault answers the same way whether or not `.reflect` has an
-    // index — the parity commit 4 exists to keep.
+    // index.
     let fixture = graph();
     fixture.write_note("a/Plan.md", "# One Thing\nfirst body\n");
     fixture.write_note("b/Plan.md", "# Another Thing\nsecond body\n");

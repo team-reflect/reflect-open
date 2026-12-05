@@ -6,8 +6,6 @@ import { useWakeToToday } from './use-wake-to-today.ts'
 import { sleep } from '@ocavue/utils'
 
 /**
- * V1's wake-to-today: foregrounding the app on a later calendar date than it
- * was backgrounded on navigates to today; a same-day foreground stays put.
  * Visibility comes from the test lifecycle service and the date from the test
  * clock.
  */

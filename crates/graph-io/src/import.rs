@@ -1,11 +1,11 @@
-//! Reflect V1 export import.
+//! Reflect Classic export import.
 //!
-//! Reflect V1 now exports the same markdown graph layout Reflect Open reads:
+//! Reflect Classic exports the same markdown graph layout Reflect Open reads:
 //! `daily/`, `notes/`, optional `assets/`, plus ignorable local metadata. The
-//! import path is therefore a bounded archive extraction into the active graph,
-//! not a content migration — with one addition: attachments the notes link
-//! straight to Firebase Storage or Reflect's asset CDN are downloaded into
-//! `assets/` and the links rewritten (see [`super::import_assets`]).
+//! import is a bounded archive extraction into the active graph, not a content
+//! migration. One addition: attachments the notes link straight to Firebase
+//! Storage or Reflect's asset CDN are downloaded into `assets/` and the links
+//! rewritten (see [`super::import_assets`]).
 //!
 //! The flow is three phases so nothing lands in the graph until everything is
 //! in hand: [`prepare_zip_import`] (read + validate, no writes), the async
@@ -16,12 +16,11 @@
 //! identical files are skipped, a conflicting note lands under a `-2`-style
 //! suffixed name (note links resolve by title, so the filename is free to
 //! move), a conflicting daily note has the imported entry's body appended
-//! (one day, one note — the merge is idempotent across re-imports), and a
+//! (one day, one note; the merge is idempotent across re-imports), and a
 //! conflicting asset lands suffixed with the imported notes' literal
-//! `assets/…` links rewritten to follow it. Every real V1 import hits at
-//! least one conflict (a fresh graph seeds `notes/how-to-use-reflect.md`,
-//! which V1 exports also carry), so a fatal conflict policy would fail
-//! practically every import.
+//! `assets/…` links rewritten to follow it. Every real import hits at least
+//! one conflict: a fresh graph seeds `notes/how-to-use-reflect.md`, which
+//! Reflect Classic exports also carry.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -39,11 +38,10 @@ use super::import_assets::{self, DownloadOutcome};
 use super::io::{atomic_write_bytes, file_occupied};
 use super::resolve::resolve;
 
-/// Cooperative cancellation for the single running import, managed as Tauri
-/// state. `begin` claims the one import slot and rearms the flag;
-/// `graph_import_cancel` trips it. Downloads stop promptly and the import
-/// aborts *before any graph write* — cancellation never leaves a
-/// half-imported graph.
+/// Cooperative cancellation for the single running import. `begin` claims the
+/// one import slot and rearms the flag; `cancel` trips it. Downloads stop
+/// promptly and the import aborts *before any graph write*, so cancellation
+/// never leaves a half-imported graph.
 #[derive(Default)]
 pub struct ImportCancel {
     cancelled: Arc<AtomicBool>,
@@ -67,12 +65,10 @@ impl ImportCancel {
         Ok(ImportRunGuard(self))
     }
 
-    /// Request cancellation of the running import.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }
 
-    /// The shared flag, for the download workers.
     pub fn flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.cancelled)
     }
@@ -114,7 +110,6 @@ impl PreparedImport {
     /// Download every remote attachment into the graph's staging directory.
     /// Transient failures abort (nothing has been written to the graph yet);
     /// permanent 4xx failures come back as [`DownloadOutcome::Gone`].
-    /// `user_agent` identifies the configured application version.
     /// `cancelled` stops the workers between fetches; `on_progress` receives
     /// `(completed, total)` after each download settles.
     pub async fn download_assets(
@@ -139,7 +134,7 @@ impl PreparedImport {
     }
 }
 
-/// Read and validate a user-selected Reflect V1 export zip against `root`,
+/// Read and validate a user-selected Reflect Classic export zip against `root`,
 /// without writing anything.
 pub fn prepare_zip_import(root: &Path, zip_path: &Path) -> AppResult<PreparedImport> {
     prepare_zip_import_from(root, zip_path, import_assets::V1_ASSET_URL_PREFIXES)
@@ -180,8 +175,8 @@ fn prepare_zip_import_from(
     })
 }
 
-/// Two distinct URLs can serve the same attachment (V1 stored one upload per
-/// link). When a download matches an already-planned asset's name and bytes,
+/// Two distinct URLs can serve the same attachment (Reflect Classic stored one
+/// upload per link). When a download matches an already-planned asset's name and bytes,
 /// both links share that one file instead of persisting a `-2` duplicate.
 fn planned_duplicate(
     planned: &[(import_assets::FetchedAsset, import_assets::PlannedAssetName)],
@@ -203,7 +198,7 @@ fn ensure_has_notes(entries: &[ImportEntry]) -> AppResult<()> {
         .any(|entry| is_note_markdown(&entry.relative))
     {
         return Err(AppError::not_found(
-            "that doesn't look like a Reflect V1 export — no notes found under daily/ or notes/",
+            "that doesn't look like a Reflect Classic export — no notes found under daily/ or notes/",
         ));
     }
     Ok(())
@@ -211,12 +206,9 @@ fn ensure_has_notes(entries: &[ImportEntry]) -> AppResult<()> {
 
 /// Localize the downloaded attachments, write the zip's assets (renaming
 /// conflicting ones), rewrite the notes' links (renamed `assets/…` paths and
-/// downloaded remote URLs), then write the notes. Existing files are never
-/// replaced and never fail the import: identical bytes are skipped, a
-/// conflicting note lands under a suffixed name (whether the collision is a
-/// genuine same-name file or a filesystem alias — case-insensitive APFS folds
-/// `füße.md` and `füsse.md` to the same path), and a conflicting daily note
-/// has the imported body appended instead. `on_progress` receives
+/// downloaded remote URLs), then write the notes, with the conflict policy of
+/// the module doc. A filesystem alias (case-insensitive APFS folds `füße.md`
+/// and `füsse.md` to one path) counts as a conflict. `on_progress` receives
 /// `(processed, total)` per zip entry for the writing stage.
 pub fn finalize_import(
     root: &Path,
@@ -288,8 +280,8 @@ pub fn finalize_import(
     let total = entries.len();
     let mut processed = 0;
 
-    // Non-note files first (assets a note links must exist — and be named —
-    // before the note is rewritten and written).
+    // Non-note files first: assets a note links must exist, and be named,
+    // before the note is rewritten and written.
     let mut path_replacements = HashMap::new();
     for entry in &entries {
         if is_note_markdown(&entry.relative) {
@@ -394,7 +386,7 @@ fn dedupe_entries(entries: Vec<ImportEntry>) -> AppResult<Vec<ImportEntry>> {
 }
 
 enum EntryPlan {
-    /// Write the entry at `relative` — its own name, or a suffixed one when
+    /// Write the entry at `relative`: its own name, or a suffixed one when
     /// a differing existing file (genuine, filesystem-aliased, or an evicted
     /// iCloud placeholder whose content is unknowable) holds its name.
     Write { relative: String, renamed: bool },
@@ -405,7 +397,7 @@ enum EntryPlan {
 enum NotePlan {
     /// As [`EntryPlan::Write`].
     Write { relative: String, renamed: bool },
-    /// As [`EntryPlan::SkipIdentical`] — including a daily entry whose body
+    /// As [`EntryPlan::SkipIdentical`], including a daily entry whose body
     /// an earlier import already merged into the existing daily note.
     SkipIdentical,
     /// A daily note for this day already exists with different content:
@@ -482,7 +474,7 @@ fn plan_other_entry(
 
 /// Decide what writing a note `entry` should do. Same policy as
 /// [`plan_other_entry`], with one refinement: a *genuinely* same-named daily
-/// note merges (one day, one note) instead of renaming — a suffixed filename
+/// note merges (one day, one note) instead of renaming: a suffixed filename
 /// would fall out of the daily stream, whose dates parse from `YYYY-MM-DD.md`
 /// names. A merely filesystem-aliased name is a distinct note and renames.
 fn plan_note_entry(
@@ -552,9 +544,9 @@ fn suffixed_plan(
 ///
 /// The appended body drops the imported entry's frontmatter (the existing
 /// note keeps its identity) and its leading H1 (both apps render the day as
-/// an H1 first line — appending it verbatim would repeat the date heading
+/// an H1 first line, so appending it verbatim would repeat the date heading
 /// mid-note). An empty remainder, or one the existing note already contains
-/// (a re-import after an earlier merge), skips instead — the merge is
+/// (a re-import after an earlier merge), skips instead, so the merge is
 /// idempotent.
 fn plan_daily_merge(existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
     let existing = std::str::from_utf8(existing).ok()?;
@@ -598,7 +590,7 @@ fn without_leading_h1(text: &str) -> &str {
 }
 
 /// Is this relative path a daily note (`daily/YYYY-MM-DD.md`)? Mirrors the
-/// frontend's `DAILY_PATH_RE` — only dated names are part of the daily
+/// frontend's `DAILY_PATH_RE`: only dated names are part of the daily
 /// stream; anything else under `daily/` is an ordinary note.
 fn is_daily_note(relative: &str) -> bool {
     let Some(stem) = relative
@@ -614,8 +606,8 @@ fn is_daily_note(relative: &str) -> bool {
         })
 }
 
-/// `notes/füße.md` + 2 → `notes/füße-2.md` — the `-2` collision suffix the
-/// rest of the app uses for note filenames (`availableNotePath`).
+/// `notes/füße.md` + 2 → `notes/füße-2.md`: the `-2` collision suffix of the
+/// frontend's `availableNotePath`.
 fn suffixed_relative(relative: &str, suffix: usize) -> String {
     let (dir, name) = match relative.rsplit_once('/') {
         Some((dir, name)) => (Some(dir), name),
@@ -634,7 +626,7 @@ fn suffixed_relative(relative: &str, suffix: usize) -> String {
 fn read_zip_entries(path: &Path) -> AppResult<Vec<ImportEntry>> {
     let file = fs::File::open(path).map_err(|err| {
         AppError::io(format!(
-            "could not open Reflect V1 export {}: {err}",
+            "could not open Reflect Classic export {}: {err}",
             path.display()
         ))
     })?;
@@ -792,8 +784,8 @@ mod tests {
             .collect()
     }
 
-    /// The old single-call import shape, for tests that exercise extraction
-    /// and collision policy without remote assets.
+    /// A single-call import, for tests that exercise extraction and collision
+    /// policy without remote assets.
     fn import_entries_into_graph(
         root: &Path,
         entries: Vec<ImportEntry>,
@@ -995,19 +987,20 @@ mod tests {
         assert!(!root.path().join("notes/.DS_Store").exists());
     }
 
-    /// The reported migration blocker: a fresh graph seeds
-    /// `notes/how-to-use-reflect.md` and every V1 export carries its own
-    /// differing copy, so a fatal conflict policy failed practically every
-    /// import. A conflicting note now lands under a suffixed name, with the
-    /// existing note untouched.
+    /// A fresh graph seeds `notes/how-to-use-reflect.md` and every Reflect
+    /// Classic export carries its own differing copy. The conflicting note
+    /// lands under a suffixed name, with the existing note untouched.
     #[test]
     fn conflicting_notes_import_under_suffixed_names() {
         let root = tempdir().unwrap();
         fs::create_dir_all(root.path().join("notes")).unwrap();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("notes/a.md", "# V1\n")])).unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("notes/a.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.imported_files, 1);
         assert_eq!(summary.renamed_files, 1);
@@ -1018,11 +1011,11 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(root.path().join("notes/a-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 
-    /// A conflicting daily note merges instead of renaming — one day, one
+    /// A conflicting daily note merges instead of renaming: one day, one
     /// note (a suffixed daily filename would fall out of the daily stream).
     /// The imported entry's duplicate date heading is dropped.
     #[test]
@@ -1031,7 +1024,7 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(
             root.path().join("daily/2026-07-04.md"),
-            "# July 4th, 2026\n\n- written in V2\n",
+            "# July 4th, 2026\n\n- written in Reflect Open\n",
         )
         .unwrap();
 
@@ -1039,7 +1032,7 @@ mod tests {
             root.path(),
             entries(&[(
                 "daily/2026-07-04.md",
-                "---\nid: abc\n---\n\n# July 4th, 2026\n\n- written in V1\n",
+                "---\nid: abc\n---\n\n# July 4th, 2026\n\n- written in Reflect Classic\n",
             )]),
         )
         .unwrap();
@@ -1052,7 +1045,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(root.path().join("daily/2026-07-04.md")).unwrap(),
-            "# July 4th, 2026\n\n- written in V2\n\n- written in V1\n"
+            "# July 4th, 2026\n\n- written in Reflect Open\n\n- written in Reflect Classic\n"
         );
     }
 
@@ -1064,12 +1057,12 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(
             root.path().join("daily/2026-07-04.md"),
-            "# July 4th, 2026\n\n- written in V2\n",
+            "# July 4th, 2026\n\n- written in Reflect Open\n",
         )
         .unwrap();
         let pairs = [(
             "daily/2026-07-04.md",
-            "# July 4th, 2026\n\n- written in V1\n",
+            "# July 4th, 2026\n\n- written in Reflect Classic\n",
         )];
         import_entries_into_graph(root.path(), entries(&pairs)).unwrap();
 
@@ -1080,12 +1073,12 @@ mod tests {
         assert!(second.changed_paths.is_empty());
         assert_eq!(
             fs::read_to_string(root.path().join("daily/2026-07-04.md")).unwrap(),
-            "# July 4th, 2026\n\n- written in V2\n\n- written in V1\n"
+            "# July 4th, 2026\n\n- written in Reflect Open\n\n- written in Reflect Classic\n"
         );
     }
 
     /// A daily entry that is nothing but its date heading (and frontmatter)
-    /// has no body to merge — the existing note stays untouched.
+    /// has no body to merge, so the existing note stays untouched.
     #[test]
     fn empty_daily_bodies_do_not_merge() {
         let root = tempdir().unwrap();
@@ -1118,15 +1111,17 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(root.path().join("daily/scratch.md"), "# Mine\n").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("daily/scratch.md", "# V1\n")]))
-                .unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("daily/scratch.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.renamed_files, 1);
         assert_eq!(summary.merged_files, 0);
         assert_eq!(
             fs::read_to_string(root.path().join("daily/scratch-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 
@@ -1151,10 +1146,9 @@ mod tests {
         names
     }
 
-    /// The reported German/Swiss bug: a V1 export holding both `füsse.md`
-    /// and `füße.md` — distinct notes that macOS folds to one path — must
-    /// import both, the aliased one under a `-2` suffix, instead of failing
-    /// with "import would overwrite existing files".
+    /// An export holding both `füsse.md` and `füße.md` (distinct notes that
+    /// macOS folds to one path) imports both, the aliased one under a `-2`
+    /// suffix.
     #[test]
     fn filesystem_aliased_names_import_under_suffixed_names() {
         let root = tempdir().unwrap();
@@ -1276,7 +1270,7 @@ mod tests {
     }
 
     /// A conflicting asset lands under a suffixed name, and the imported
-    /// notes' literal `assets/…` links are rewritten to follow it — unlike
+    /// notes' literal `assets/…` links are rewritten to follow it. Unlike
     /// note links (which resolve by title), asset links are paths.
     #[test]
     fn conflicting_assets_rename_and_imported_links_follow() {
@@ -1345,7 +1339,7 @@ mod tests {
         );
     }
 
-    /// Identical bytes under an aliased name are already in the graph — skip
+    /// Identical bytes under an aliased name are already in the graph: skip
     /// them rather than minting a suffixed duplicate.
     #[test]
     fn identical_content_under_an_aliased_name_is_skipped() {
@@ -1434,15 +1428,18 @@ mod tests {
     }
 
     /// An evicted iCloud placeholder occupies its note's name with unknowable
-    /// content — the entry renames rather than racing the download.
+    /// content, so the entry renames rather than racing the download.
     #[test]
     fn evicted_icloud_placeholder_renames_the_entry() {
         let root = tempdir().unwrap();
         fs::create_dir_all(root.path().join("notes")).unwrap();
         fs::write(root.path().join("notes/.a.md.icloud"), "placeholder").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("notes/a.md", "# V1\n")])).unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("notes/a.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.imported_files, 1);
         assert_eq!(summary.renamed_files, 1);
@@ -1450,7 +1447,7 @@ mod tests {
         assert!(root.path().join("notes/.a.md.icloud").exists());
         assert_eq!(
             fs::read_to_string(root.path().join("notes/a-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 
@@ -1680,7 +1677,7 @@ mod tests {
     }
 
     /// A cancelled import stops downloading and errors before any graph
-    /// write — the graph is untouched and the import can simply be rerun.
+    /// write, so the graph is untouched and the import can be rerun.
     #[test]
     fn cancelled_downloads_abort_before_any_write() {
         let root = tempdir().unwrap();

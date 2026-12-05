@@ -7,7 +7,9 @@ import {
   type WikiSuggestion,
 } from './suggest.ts'
 
-/** Verified editor rows plus facts that remain true when rows are filtered. */
+/**
+ * Verified editor rows plus facts that remain true when rows are filtered.
+ */
 export interface WikiLinkSuggestionResult {
   readonly suggestions: readonly WikiLinkSuggestion[]
   /**
@@ -15,20 +17,12 @@ export interface WikiLinkSuggestionResult {
    * unsafe claims that could not become selectable rows.
    */
   readonly claimedTargetKeys: readonly string[]
-  /** Whether the raw query produced at least one generated date candidate. */
+  /**
+   * Whether the raw query produced at least one generated date candidate.
+   */
   readonly queryReadsAsDate: boolean
 }
 
-/**
- * Turn ranked candidates into selectable suggestions using `note_keys` as the
- * authoritative one-winner-per-key address map. Every target must also have
- * exactly one claimant in its winning tier, matching the ambiguity guard that
- * writable navigation applies to date-shaped and ordinary spellings alike.
- * The canonical title is preferred for alias rows; when it is ambiguous or
- * lost, a unique alias can rescue the note. A pathless generated date is
- * reattached to an existing daily even when its custom title kept it out of
- * the search rows. Candidates with no safe textual address are omitted.
- */
 interface WikiAddressWinner {
   path: string
   dailyDate: string | null
@@ -40,12 +34,10 @@ function winnerAddressesPath(path: string, winner: WikiAddressWinner | undefined
 }
 
 /**
- * The verified suggestion for an existing note using only its ranked
- * spellings (canonical target, then the matched alias), or `null` when
- * neither is a safe winning address for `candidate.path`. The display half
- * of `target|display` is cosmetic: when the matched alias cannot ride along
- * in wiki-link syntax (`Dad|Junior`), the bare canonical address still opens
- * the same note, which beats hiding the note from the menu.
+ * The verified suggestion for an existing note from its ranked spellings
+ * (canonical target, then the matched alias), or `null` when neither is a safe
+ * winning address. When the alias cannot be a display (`Dad|Junior`), the bare
+ * canonical address still opens the same note.
  */
 function addressableAsRanked(
   candidate: WikiSuggestion,
@@ -93,16 +85,11 @@ async function winningAliasesByPath(
 
 /**
  * Last resort for a note whose every name is ambiguous or unserializable:
- * address it by its own path. `[[notes/plan-2]]` names exactly one file, so
- * the row stays selectable instead of vanishing, and the link the user writes
- * never needs disambiguating later. A root-level file gains a `/` so the
- * target reads as a path rather than a name.
+ * address it by its own path, which names exactly one file. A root-level file
+ * gains a `/` so the target reads as a path rather than a name.
  *
- * The address is proven by round trip: {@link wikiNoteReference} must reduce
- * the spelling back to exactly this file. A path with no such spelling — a
- * `#` reads as a fragment separator, a loose slash segment reads as a name —
- * stays reachable through search and Markdown hrefs but cannot be inserted
- * from the `[[` menu.
+ * {@link wikiNoteReference} must reduce the spelling back to exactly this file.
+ * A path with no such spelling (a `#`, a loose slash segment) returns `null`.
  */
 function pathQualifiedInsert(path: string, candidate: WikiSuggestion): string | null {
   const target = path.replace(/\.md$/, '')
@@ -125,6 +112,14 @@ function fallbackInsert(address: string, candidate: WikiSuggestion): string | nu
   )
 }
 
+/**
+ * Turn ranked candidates into selectable suggestions, with `note_keys` as the
+ * one-winner-per-key address map. Every target needs exactly one claimant in
+ * its winning tier, the same ambiguity guard writable navigation applies. The
+ * canonical title is preferred; a unique alias can rescue an ambiguous or lost
+ * one. A pathless generated date reattaches to an existing daily. Candidates
+ * with no safe textual address are omitted.
+ */
 export async function verifyWikiSuggestionAddresses(
   database: DatabaseService,
   candidates: readonly WikiSuggestion[],

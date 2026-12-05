@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { repointPathWikiLinks, retitleWikiLinks } from './retitle.ts'
 
-/** Repoint only: the shape the pre-stable-display rewrite always used. */
+/**
+ * Options that only repoint links, with no display rewrite.
+ */
 function repointOnly(fromKey: string, to: string) {
   return { repoint: { fromKey, to }, display: null, subjectTargetKeys: new Set<string>() }
 }

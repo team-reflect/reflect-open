@@ -61,16 +61,13 @@ let tail: Promise<FlushResult> | null = null
 
 /**
  * Send every queued capture to the host, oldest first. A `queued` ack
- * removes the entry; `invalid-payload` drops it (it can never succeed); any
- * hold (host missing, no graph, IO) stops the pass — the condition affects
- * every later entry too — and the next trigger retries.
+ * removes the entry; `invalid-payload` drops it (it can never succeed). Any
+ * hold (host missing, no graph, IO) stops the pass, because the condition
+ * affects every later entry too. The next trigger retries.
  *
- * Passes never overlap, but a caller is never handed an already-running
- * pass either: its pass **starts after** every earlier request, so a save
- * that enqueued just before calling this is guaranteed a pass whose
- * snapshot includes it (an in-flight pass started earlier would miss it
- * and falsely report it queued). A pass over an already-empty queue is one
- * storage read, so the occasional chained extra pass costs nothing.
+ * Passes never overlap, and each caller's pass **starts after** every earlier
+ * request. So a save that enqueued just before this call gets a pass whose
+ * snapshot includes it. A pass over an empty queue is one storage read.
  */
 export function flushQueue(): Promise<FlushResult> {
   const next = tail === null ? runFlush() : tail.then(runFlush, runFlush)

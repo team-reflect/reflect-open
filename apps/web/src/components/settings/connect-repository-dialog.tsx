@@ -12,11 +12,15 @@ import {
 } from '@/components/ui/dialog.tsx'
 import { useGithubConnected } from '@/hooks/use-github-connected.ts'
 
-/** Where a repository can be: GitHub, through the account, or any other Git host, by address. */
+/**
+ * GitHub, through the account, or any other Git host, by address.
+ */
 export type RepositoryHost = 'github' | 'other'
 
 interface ConnectRepositoryDialogProps {
-  /** The host the user chose; the caller opens that host's own flow. */
+  /**
+   * The host the user chose; the caller opens that host's own flow.
+   */
   onChoose: (host: RepositoryHost) => void
   onClose: () => void
 }

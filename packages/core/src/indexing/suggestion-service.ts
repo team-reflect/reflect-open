@@ -7,9 +7,6 @@ import { generateDateSuggestions } from './date-suggestions.ts'
 import { verifyWikiSuggestionAddresses, type WikiLinkSuggestionResult } from './queries-shared.ts'
 import { mergeDateSuggestions, rankWikiSuggestions, type WikiSuggestion } from './suggest.ts'
 
-/**
- * How many ranked-in-SQL rows each candidate query hands to the in-memory ranker.
- */
 interface WikiTargetCandidateResult {
   readonly candidates: readonly WikiSuggestion[]
   readonly candidateTargetKeys: readonly string[]
@@ -41,9 +38,8 @@ export interface SuggestionService {
   ): MaybePromise<WikiSuggestion[]>
   /**
    * `[[` autocomplete candidates whose serialized target is safe and verified to
-   * resolve to the selected path. Navigation-only surfaces should use
-   * {@link suggestWikiTargets}; they can navigate collision losers directly by
-   * path and must not lose them merely because markdown cannot address them.
+   * resolve to the selected path. {@link suggestWikiTargets} keeps collision
+   * losers, which a navigation can still open by path.
    */
   suggestWikiLinkTargets(
     query: string,

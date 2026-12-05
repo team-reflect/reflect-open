@@ -36,29 +36,22 @@ const BLOCKED_SCHEMES: ReadonlySet<string> = new Set([
 
 /**
  * Whether `href` is an absolute URL that may be handed to the OS opener.
- * Any app scheme qualifies (`https:`, `x-devonthink-item:`, `bear:`, …) —
- * the OS resolves the handler — but the blocked schemes and scheme-less
- * relative hrefs never do. The opener capability mirrors this policy
- * (`*://*` allowed, `file://*` denied) as the Rust-side backstop.
+ * Any app scheme qualifies (`https:`, `x-devonthink-item:`, `bear:`, …) and
+ * the OS resolves the handler. Blocked schemes and scheme-less relative hrefs
+ * never qualify. The opener capability mirrors this policy (`*://*` allowed,
+ * `file://*` denied) as the Rust-side backstop.
  */
 export function isOpenableExternalUrl(href: string): boolean {
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)?.[1]
   return scheme !== undefined && !BLOCKED_SCHEMES.has(scheme.toLowerCase())
 }
 
-/**
-
- * The route a clicked inline `#tag` opens: the All Notes screen filtered by that tag.
-
- */
 export function routeForTag(tag: string): Route {
   return { kind: 'allNotes', tag }
 }
 
 /**
-
  * What one link activation needs from the surface that hosts the link.
-
  */
 export interface LinkNavigationHost {
   /**
@@ -86,18 +79,17 @@ export interface LinkNavigationService {
    */
   beginIntent(): () => boolean
   /**
-   * Open `route` in a secondary note window. False — never a throw —
-   * when this surface can't (no shell, mobile, a route the
-   * deep-link grammar doesn't name, or a failed command). Modifier-click
-   * callers then navigate in place, so the gesture degrades to a plain click
-   * instead of doing nothing.
+   * Open `route` in a secondary note window. Resolves false, never throws,
+   * when this surface can't (no shell, mobile, a route the deep-link grammar
+   * doesn't name, or a failed command), so a modifier click can fall back to
+   * in-place navigation.
    */
   openRouteInNewWindow(route: Route): Promise<boolean>
   /**
-   * Open an in-note `reflect://` link in a secondary window — only links that
-   * *address* something (navigate / openNote). Capture links (append, task)
-   * are writes, not places: a modifier click still dispatches them normally.
-   * Same false-not-throw contract as {@link openRouteInNewWindow}.
+   * Open an in-note `reflect://` link in a secondary window. Only links that
+   * address something (navigate, openNote) qualify. Capture links (append,
+   * task) are writes, not places. Same false-not-throw contract as
+   * {@link openRouteInNewWindow}.
    */
   openDeepLinkInNewWindow(href: string): Promise<boolean>
   /**
@@ -123,8 +115,8 @@ export interface LinkNavigationService {
    * resolver and unresolved titles are a no-op.
    *
    * Resolution is async, and the host can unmount or the user can act again
-   * while it's in flight — a late navigate would yank the user somewhere
-   * they've already left, so every navigation is gated on the host's intent.
+   * while it is in flight, so every navigation is gated on the host's intent.
+
    */
   followWikiLink: (
     options: { target: string; openInNewWindow: boolean; readOnly?: boolean },

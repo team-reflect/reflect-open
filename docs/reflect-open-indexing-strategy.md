@@ -1,8 +1,8 @@
-# Reflect V2 Indexing Strategy
+# Reflect Open Indexing Strategy
 
-The V2 indexing direction: a local database for fast lookup, search, backlinks, semantic
+The Reflect Open indexing direction: a local database for fast lookup, search, backlinks, semantic
 search, and AI context, with markdown files as the durable source of truth. It complements
-[Reflect V2 Product Vision](./reflect-v2-product-vision.md).
+[Reflect Open Product Vision](./reflect-open-product-vision.md).
 
 > **Status (2026-06-12): shipped as designed**, with these specifics:
 >
@@ -52,7 +52,7 @@ conflicts.
 
 - Notes split into sentence-aware chunks, each referencing its note path, ID, heading, and
   range where practical.
-- Chunks are hashed; only new or changed chunks are embedded (mirrors V1).
+- Chunks are hashed; only new or changed chunks are embedded (mirrors Reflect Classic).
 - Vectors are stored locally in sqlite-vec. Search runs by vector distance, then
   deduplicates chunks back to notes.
 - The embedding model/runtime is recorded per vector, so the index can be rebuilt when the
@@ -60,8 +60,8 @@ conflicts.
 - First-wave embeddings run locally, not through BYOK cloud APIs. The default model is
   downloaded on demand, not bundled.
 
-V2 can run embeddings outside the WebView because it has no web app. What must survive
-from V1 is local chunking, local embedding, local vector storage, and incremental updates.
+Reflect Open can run embeddings outside the WebView because it has no web app. What must survive
+from Reflect Classic is local chunking, local embedding, local vector storage, and incremental updates.
 
 Be honest about the cost: local embeddings keep chunks off external providers, but need
 model downloads, device checks, indexing time, storage, and graceful unavailable states.
@@ -93,7 +93,7 @@ them while still allowing local-only recall.
 
 Sync and indexing are separate but coordinated: sync adapters write markdown, then notify
 the indexer, which updates projections. Conflicts use the normalized model in
-[Reflect V2 Sync Strategy](./reflect-v2-sync-strategy.md). The database does not become
+[Reflect Open Sync Strategy](./reflect-open-sync-strategy.md). The database does not become
 the sync source of truth unless a future decision changes the architecture. `.reflect/` is
 ignored by backup; markdown and attachment files are the durable data boundary.
 

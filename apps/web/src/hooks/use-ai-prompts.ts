@@ -10,7 +10,7 @@ interface UseAiPromptsValue {
 }
 
 /**
- * The saved-AI-prompts surface (the editor AI menu's user library), over the `AiPromptService`.
+ * The saved AI prompts of the editor AI menu, over the `AiPromptService`.
  */
 export function useAiPrompts(): UseAiPromptsValue {
   const { aiPrompts: service } = useCoreServices()

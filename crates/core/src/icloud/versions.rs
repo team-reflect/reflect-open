@@ -2,7 +2,7 @@
 //! conflict versions, and the resolve/cleanup calls.
 //!
 //! When two devices edit apart, iCloud keeps one content as the current file
-//! and stashes the others as conflict versions — full content in the local
+//! and stashes the others as conflict versions: full content in the local
 //! version store, plus its modification date. The sweep reads them through
 //! this module, resolves, then marks the versions handled so iCloud stops
 //! reporting the conflict.
@@ -14,8 +14,8 @@ pub struct VersionRef {
     /// Where the version's content lives in the local version store. May be
     /// read like any file while the version is unresolved.
     pub store_path: PathBuf,
-    /// The version's modification time (epoch ms) — shared metadata, the
-    /// deterministic ordering key.
+    /// Shared metadata, so it is the deterministic ordering key across
+    /// devices.
     pub modified_ms: u64,
 }
 
@@ -69,13 +69,12 @@ mod platform {
         VersionScan { versions, complete }
     }
 
-    /// The on-disk content's modification time (epoch ms) as the **version
-    /// store** records it. This is the same shared metadata another device
-    /// sees for this content as a *conflict* version, so ordering the
-    /// working-copy side by it — rather than by the filesystem mtime, which
-    /// iCloud does not propagate bit-exactly — keeps the ladder's side order
-    /// (and therefore its output bytes) identical across devices. `None`
-    /// when the file has no current version (not under iCloud) or no date.
+    /// The on-disk content's modification time (epoch ms) as the version
+    /// store records it. Another device sees the same value for this content
+    /// as a conflict version, while iCloud does not propagate the filesystem
+    /// mtime bit-exactly. So ordering by it keeps the ladder's output bytes
+    /// identical across devices. `None` when the file has no current version
+    /// (not under iCloud) or no date.
     pub fn current_version_modified_ms(abs: &Path) -> Option<u64> {
         let url = file_url(abs);
         let version = NSFileVersion::currentVersionOfItemAtURL(&url)?;

@@ -51,10 +51,10 @@ function ProgressBar({ phase }: { phase: SemanticSearchPhase }): ReactElement {
 }
 
 /**
- * The search settings: the semantic-search opt-in (Plan 09) and the index
- * rebuild action. The semantic search control follows the same phases as the
- * mobile settings: the model download and the first indexing pass show as a
- * progress bar.
+ * The search settings: the semantic-search opt-in and the index rebuild
+ * action. The semantic search control follows the same phases as the mobile
+ * settings: the model download and the first indexing pass show as a progress
+ * bar.
  */
 export function SearchSection(): ReactElement {
   const { phase, enable, disable, retry, downloadNow } = useSemanticSearchControls()

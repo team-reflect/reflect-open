@@ -33,9 +33,6 @@ export interface ParsedTask extends TaskSnapshot {
   dueDate: string | null
 }
 
-/**
- * Whether two tasks have the same Markdown and the same checked state.
- */
 export function hasSameTaskContent(
   left: Pick<TaskSnapshot, 'markdown' | 'checked'>,
   right: Pick<TaskSnapshot, 'markdown' | 'checked'>,

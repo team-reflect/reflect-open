@@ -1,11 +1,11 @@
 # Porting the app shell and navigation
 
-**v2 status: v1, shipped-in-progress.** The Daily/All tab shell, screens,
+**Reflect Open status: v1, shipped-in-progress.** The Daily/All tab shell, screens,
 and settings exist under `apps/desktop/src/mobile/` (Plan 19 steps 3–4).
-This doc records the V1 interaction details to measure parity against, and
-what v2 deliberately changed.
+This doc records the Reflect Classic interaction details to measure parity against, and
+what Reflect Open deliberately changed.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### Shell
 
@@ -56,9 +56,9 @@ avatar/email, graph switcher, note + recording counts, a settings subset
 (font size, week start, date format, time format), JSON export,
 recovery-kit creation, sign out, delete account.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
-- **Two tabs, not three.** v2 ships **Daily / All**
+- **Two tabs, not three.** Reflect Open ships **Daily / All**
   (`apps/desktop/src/mobile/mobile-shell.tsx`, `mobile-tab-bar.tsx`); Tasks
   is post-release (see [tasks](./tasks.md)). Screens render a subset of the
   typed `Route` union with no URL router, so the
@@ -71,7 +71,7 @@ recovery-kit creation, sign out, delete account.
   Connect GitHub with device flow, clone, and initial index progress) and
   graph open.
 - **Settings replaces the profile modal**
-  (`apps/desktop/src/mobile/screens/settings.tsx`), in V1's avatar spot:
+  (`apps/desktop/src/mobile/screens/settings.tsx`), in Reflect Classic's avatar spot:
   graph name, storage kind, note count, GitHub connect/disconnect, sync
   status, version, and (since Plan 21) **Switch graph** (other
   iCloud-container graphs + the on-device root; one graph open at a time).
@@ -80,7 +80,7 @@ recovery-kit creation, sign out, delete account.
 
 ## Worth porting deliberately
 
-Cheap V1 details that carry the native feel:
+Cheap Reflect Classic details that carry the native feel:
 
 - Tab-bar hide on keyboard (from the `--keyboard-height` CSS variable set
   by `plugins/tauri-plugin-keyboard`).
@@ -99,9 +99,9 @@ Cheap V1 details that carry the native feel:
   every canceled swipe.
 - Status-bar tap → scroll to top, if reachable from the Tauri shell.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                          | v2                                                          |
+| Reflect Classic                                          | Reflect Open                                                          |
 | ------------------------------------------- | ------------------------------------------------------------ |
 | Ionic tabs Daily / Tasks / All              | Daily / All tab shell; Tasks post-release                    |
 | react-router v5 URLs (`/:graph/…`)          | Typed `Route` union subset, no URL router                    |

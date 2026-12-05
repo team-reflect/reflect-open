@@ -8,7 +8,9 @@ interface LightboxChromeButtonProps extends ComponentProps<typeof Button> {
   wrapperStyle?: CSSProperties | undefined
 }
 
-/** A translucent lightbox control pinned inside the iOS safe area. */
+/**
+ * A translucent lightbox control pinned inside the iOS safe area.
+ */
 export function LightboxChromeButton({
   side,
   wrapperRef,

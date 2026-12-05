@@ -1,7 +1,9 @@
 /**
  * An opaque timer handle owned by a {@link ClockService}.
  */
-export type TimerHandle = { readonly id: number }
+export interface TimerHandle {
+  readonly id: number
+}
 
 /**
  * Wall time, monotonic time, and timers.

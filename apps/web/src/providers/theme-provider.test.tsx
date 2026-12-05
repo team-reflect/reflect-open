@@ -124,8 +124,8 @@ describe('ThemeEffect', () => {
   })
 
   it('still applies the theme after a failed load', async () => {
-    // A failed load must unblock applying the theme, or the app would be stuck
-    // on theme-init.js's guess with no way to change it.
+    // A failed load still unblocks the theme, so the app can leave
+    // theme-init.js's guess.
     paintDarkFirstFrame()
     install({})
     settings.failLoad()

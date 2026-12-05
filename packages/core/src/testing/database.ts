@@ -23,9 +23,6 @@ export interface TestDatabaseRead {
   readonly args: Readonly<Record<string, unknown>>
 }
 
-/**
- * The name of every command that writes or reads the index.
- */
 export type IndexCommand = IndexWriteCommand | IndexReadCommand
 
 export interface TestDatabaseService extends DatabaseService {
@@ -142,9 +139,6 @@ export interface TestNote {
    * Graph-relative path.
    */
   readonly path: string
-  /**
-   * The file contents.
-   */
   readonly markdown: string
   /**
    * File modification time (epoch ms); defaults to 0.

@@ -52,9 +52,8 @@ export type TestAppServices = Omit<
 }
 
 /**
- * A host of silent doubles: a main test window, a dialog that cancels, a test
- * lifecycle, an operations list over a test clock, a recording clipboard and
- * an opener that opens nothing. `overrides` replace fields of the result.
+ * A host of silent doubles. `overrides` replace fields of the result.
+
  */
 export function createTestAppHost(overrides: Partial<AppHost> = {}): AppHost {
   return {

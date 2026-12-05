@@ -20,7 +20,7 @@ beforeEach(() => {
 })
 
 /**
- * The section under the workspace's real V1 import, whose native import never finishes.
+ * The section under the workspace's real Reflect Classic import, whose native import never finishes.
  */
 async function renderSection(): Promise<TestCoreServices> {
   const core = createTestCoreServices({ database: createTestDatabaseService() })
@@ -46,7 +46,7 @@ function importButton(): Locator {
 }
 
 describe('ImportSection', () => {
-  it('hands the picked Reflect V1 zip to the import controller', async () => {
+  it('hands the picked Reflect Classic zip to the import controller', async () => {
     const core = await renderSection()
 
     await importButton().click()
@@ -57,7 +57,7 @@ describe('ImportSection', () => {
           kind: 'files',
           options: {
             multiple: false,
-            title: 'Import Reflect V1 export',
+            title: 'Import Reflect Classic export',
             filters: [{ name: 'Zip archives', extensions: ['zip'] }],
           },
         },

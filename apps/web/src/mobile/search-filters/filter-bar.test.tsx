@@ -9,9 +9,8 @@ import { swipeDrawerClosed } from '@/test-utils/drawer.ts'
 import { noop } from '@ocavue/utils'
 
 /**
- * The filter badge row (Plan 19): chips toggle or open pickers, everything
- * ANDs, and Reset clears the lot including the route tag. The pickers open
- * the real drawer; `swipeDrawerClosed` closes one the way a finger does.
+ * The pickers open the real drawer; `swipeDrawerClosed` closes one the way a
+ * finger does.
  */
 
 const FACETS: TagFacet[] = [
@@ -19,7 +18,7 @@ const FACETS: TagFacet[] = [
   { tag: 'work', count: 5 },
 ]
 
-/** The bar under a stateful owner, the way the shell owns filters. */
+// The bar under a stateful owner, the way the shell owns filters.
 function Harness({
   routeTag = null,
   onClearRouteTag = noop,

@@ -4,7 +4,9 @@ interface CalendarIconProps {
   className?: string
 }
 
-/** V1's calendar glyph (the "Jump to Today" button) — 24×24 currentColor. */
+/**
+ * Reflect Classic's calendar glyph (the "Jump to Today" button), a `currentColor` fill.
+ */
 export function CalendarIcon({ className }: CalendarIconProps): ReactElement {
   return (
     <svg

@@ -29,9 +29,7 @@ final class ShareState: ObservableObject {
   var extensionContext: NSExtensionContext?
 
   /// Single-flight: SwiftUI can fire `onAppear` more than once, and a
-  /// second pass would mint a fresh envelope id — a duplicate capture.
-  /// (The drain would dedup an identical re-share anyway, but the spool
-  /// should never carry one in the first place.)
+  /// second pass would mint a fresh envelope id, a duplicate capture.
   private var started = false
 
   /// How long the "Saved" confirmation stays up before the sheet dismisses

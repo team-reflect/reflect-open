@@ -15,13 +15,12 @@ import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
 
 /**
  * The Chat screen (Plan 23): desktop's dedicated chat view as a card pushed
- * over All, where the search field's Ask row and the Chat button open it —
- * the transcript reuses desktop's turn components wholesale (tool chips,
+ * over All. The transcript reuses desktop's turn components (tool chips,
  * settled-markdown citations that navigate), over a mobile composer and
- * bottom-sheet history/model pickers. The conversation and draft live in
+ * bottom-sheet history and model pickers. The conversation and draft live in
  * the graph's `ChatSession` above the screen, so going back and coming in
  * again loses nothing. Back pops the stack (a cold entry lands on today, as
- * the back-swipe does). With no AI provider configured the screen is one
+ * the back-swipe does). With no AI provider configured, the screen is one
  * call-to-action into Settings, where keys are added per device.
  */
 export function MobileChat(): ReactElement {

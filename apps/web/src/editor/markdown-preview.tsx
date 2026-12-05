@@ -19,7 +19,9 @@ import { cn } from '@/lib/utils.ts'
  */
 
 interface MarkdownPreviewProps {
-  /** The markdown body to render (callers strip frontmatter first). */
+  /**
+   * The markdown body to render (callers strip frontmatter first).
+   */
   content: string
   /**
    * Graph-relative path of the note `content` comes from; relative Markdown
@@ -55,7 +57,9 @@ interface MarkdownPreviewProps {
    * Task rows pass this: their content is one paragraph by definition.
    */
   singleParagraph?: boolean
-  /** Extra classes for the rendered root. */
+  /**
+   * Extra classes for the rendered root.
+   */
   className?: string
 }
 

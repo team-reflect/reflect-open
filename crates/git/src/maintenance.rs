@@ -27,13 +27,12 @@ use super::repo::open_existing;
 /// least recently used one. iOS gives an app 256 file descriptors.
 const MWINDOW_FILE_LIMIT: usize = 64;
 
-/// `gc.auto`: repack at about 6700 loose objects, estimated from one of the
-/// 256 fan-out directories.
+/// `gc.auto`, estimated from one of the 256 fan-out directories.
 const LOOSE_OBJECT_LIMIT: usize = 6700;
 const LOOSE_SAMPLE_DIR: &str = "17";
 
 /// `gc.autoPackLimit`: repack above this many packs.
-const PACK_LIMIT: usize = 50;
+pub(crate) const PACK_LIMIT: usize = 50;
 
 /// libgit2 writes a pack to `pack/pack_git2_XXXXXX` and renames it when it is
 /// complete. A process killed in between leaves the temp file behind.

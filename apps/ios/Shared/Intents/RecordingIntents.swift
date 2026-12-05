@@ -4,16 +4,13 @@ import RecordingShared
 #if canImport(AppIntents)
 import AppIntents
 
-/// Siri / Shortcuts entry points for audio memos (audio-memos wave 3,
-/// V1 parity: "Start recording in Reflect").
+/// Siri and Shortcuts entry points for audio memos.
 ///
-/// These compile into the app target, so `perform()` runs in the app's own
-/// process — but in a different module from the host of the recording
-/// engine (the Swift shell's capability). They talk to
-/// it through NotificationCenter (`RecordingNotifications.swift` in
-/// `RecordingShared`). Starting goes through the engine's persisted action
-/// queue (the webview must present recording UI); stopping is finalized
-/// natively at once.
+/// `perform()` runs in the app's process but in a different module from the
+/// recording engine, so these talk to it through NotificationCenter
+/// (`RecordingNotifications.swift` in `RecordingShared`). Starting goes
+/// through the engine's persisted action queue (the webview must present
+/// recording UI); stopping finalizes natively at once.
 struct StartRecordingIntent: AppIntent {
   static let title: LocalizedStringResource = "Start recording"
   static let description = IntentDescription(

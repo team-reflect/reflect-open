@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { subjectAliases } from './subject-aliases.ts'
 
 describe('subjectAliases', () => {
-  it('derives every segment of a v1 subject, first included', () => {
+  it('derives every segment of a Reflect Classic subject, first included', () => {
     expect(subjectAliases('Charlotte MacCaw // Mum')).toEqual(['Charlotte MacCaw', 'Mum'])
   })
 

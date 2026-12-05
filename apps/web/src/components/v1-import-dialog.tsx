@@ -21,7 +21,6 @@ function count(quantity: number, singular: string, plural: string): string {
   return `${quantity} ${quantity === 1 ? singular : plural}`
 }
 
-/** The one-line result the dialog shows once an import completes. */
 export function summaryText(summary: GraphImportSummary): string {
   const parts = [`${count(summary.importedFiles, 'file', 'files')} imported`]
   if (summary.mergedFiles > 0) {
@@ -41,9 +40,9 @@ export function summaryText(summary: GraphImportSummary): string {
     return text
   }
   if (summary.failedAssetDownloads === 1) {
-    return `${text} 1 attachment couldn't be downloaded and still links to Reflect V1.`
+    return `${text} 1 attachment couldn't be downloaded and still links to Reflect Classic.`
   }
-  return `${text} ${summary.failedAssetDownloads} attachments couldn't be downloaded and still link to Reflect V1.`
+  return `${text} ${summary.failedAssetDownloads} attachments couldn't be downloaded and still link to Reflect Classic.`
 }
 
 function stageText(progress: GraphImportProgress | null): string {
@@ -64,9 +63,9 @@ function stagePercent(progress: GraphImportProgress | null): number | undefined 
 }
 
 /**
- * The modal face of a running Reflect V1 import. While the import runs the
+ * The modal face of a running Reflect Classic import. While the import runs the
  * dialog cannot be dismissed (there is nothing else to do in the graph until
- * it settles) — but it can be cancelled up until writing starts, because
+ * it settles), but it can be cancelled up until writing starts, because
  * nothing lands in the graph before then. Once finished it reports the
  * outcome and closes on demand.
  */
@@ -96,7 +95,7 @@ export function V1ImportDialog({ state, onCancel, onDismiss }: V1ImportDialogPro
       <DialogContent showCloseButton={false}>
         {shown.phase === 'running' ? (
           <>
-            <DialogTitle>Importing from Reflect V1</DialogTitle>
+            <DialogTitle>Importing from Reflect Classic</DialogTitle>
             <DialogDescription role="status">{stageText(shown.progress)}</DialogDescription>
             <Progress value={stagePercent(shown.progress) ?? null} />
             {cancellable ? (

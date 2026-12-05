@@ -11,33 +11,26 @@ const SIMILAR_NOTES_LIMIT = 6
 
 /**
  * The note's semantic neighbors ("Similar notes"), one query shared by every
- * surface that shows them (the in-note panel and the context sidebars). The
- * graph root is part of the key because cached rows must never outlive a graph
- * switch.
+ * surface that shows them. The graph root is part of the key because cached
+ * rows must never outlive a graph switch.
  *
  * Neighbors are computed **once per note per session**, not on the index
- * invalidation scope: the lookup is up to seventeen vector KNN queries, and
- * under that scope it re-ran every few seconds through any burst of graph
- * activity — a sync, a backfill, your own typing — for a panel of six titles
- * that barely moves. It also re-ran at the wrong moment. `onApplied` fires
- * *before* the embedding sync has written the save's new vectors, so those
- * refetches read the previous generation anyway; the cost bought no freshness.
- * The trade is deliberate: neighbors reflect the note as it was embedded when
- * you opened it, and a reopen picks up anything later.
+ * invalidation scope: the lookup runs several vector KNN queries and would
+ * re-run through any burst of graph activity for a panel that barely moves.
+ * `onApplied` also fires *before* the embedding sync has written the save's new
+ * vectors, so those refetches read the previous generation anyway. Neighbors
+ * reflect the note as it was embedded when you opened it, and a reopen picks up
+ * anything later.
  *
- * The daily-note emptiness gate below is the exception that stays index-scoped
- * — it must reopen the gate when a blank daily gets its first line — and an
- * empty *result* is left stale so a note whose vectors land later (a fresh
- * note, a backfill still running) fills in on its next mount instead of being
- * frozen at "no neighbors" for the session. The gate closing works the other
- * way too: a daily observed empty has had its content *wiped*, so its cached
- * neighbors describe deleted text — they're dropped, and the refill recomputes
- * instead of being served the old note's panel from cache.
+ * The daily-note emptiness gate below stays index-scoped: it must reopen when
+ * a blank daily gets its first line. An empty *result* is left stale so a note
+ * whose vectors land later fills in on its next mount. A daily observed empty
+ * has had its content *wiped*, so its cached neighbors are dropped and the
+ * refill recomputes.
  *
- * Gated on `semanticSearchEnabled` so disabling semantic search empties every
- * surface immediately: the query stops fetching, and the cached rows are
- * masked too — a disabled query still reports its last data, and stored
- * vectors would otherwise keep answering for the rest of the session.
+ * Gated on `semanticSearchEnabled`: disabling it empties every surface
+ * immediately. The query stops fetching and the cached rows are masked too,
+ * because a disabled query still reports its last data.
  */
 export function useSimilarNotes(path: string): RetrievalHit[] {
   const graph = useGraphInfo()
@@ -54,10 +47,9 @@ export function useSimilarNotes(path: string): RetrievalHit[] {
   })
   const graphRoot = graph?.root
   // A daily observed empty was cleared: its cached neighbors (frozen at
-  // `staleTime: Infinity` below) describe the deleted content, and re-enabling
-  // the query on refill would serve them straight from cache. Dropping the
-  // entry makes the refill compute fresh. Safe to run repeatedly — the query
-  // is disabled while the gate is closed, so there's no in-flight fetch.
+  // `staleTime: Infinity` below) describe the deleted content. Dropping the
+  // entry makes the refill compute fresh. Safe to run repeatedly because the
+  // query is disabled while the gate is closed.
   useEffect(() => {
     if (dailyNoteIsEmpty === true) {
       queryClient.removeQueries({

@@ -8,9 +8,8 @@ import type { NoteSession } from './note-session-types.ts'
 
 /**
  * The move service's carry/compensate contract (Plan 17): the session and
- * registry follow the file, a failure undoes exactly what was done — and
- * never touches a *different* pane's document that happens to sit at the
- * destination (the Bugbot-reported foreign-re-key case).
+ * registry follow the file, and a failure undoes exactly what was done. It
+ * never touches a different pane's document at the destination.
  */
 
 function setup(options?: { sessions?: readonly NoteSession[]; moveError?: Error }) {
@@ -72,7 +71,7 @@ describe('moveNote', () => {
 
     await expect(noteMove.moveNote('notes/a.md', 'notes/b.md', 7)).rejects.toThrow('refused')
 
-    // The foreign document stays exactly where it was — quit-time flush and
+    // The foreign document stays where it was, so quit-time flush and
     // sessionFor lookups keep targeting the right path.
     expect(noteSessions.existingSessionFor('notes/b.md')).toBe(foreign)
     expect(noteSessions.existingSessionFor('notes/a.md')).toBeNull()

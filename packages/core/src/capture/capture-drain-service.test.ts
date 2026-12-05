@@ -311,7 +311,7 @@ describe('CaptureDrainService', () => {
     const outcome = await kit.drain()
 
     expect(outcome).toEqual({ pending: 1, drained: 1, deduped: 1, invalid: 0, stopped: null })
-    // The existing identity is reused — no orphan note under the new stamp.
+    // The existing identity is reused: no orphan note under the new stamp.
     expect(kit.noteFile.files().has(IDENTITY.notePath)).toBe(false)
     expect(kit.noteFile.files().get(originalNotePath)).toContain('captureStatus: pending')
     expect(kit.promoteMock).toHaveBeenLastCalledWith(
@@ -418,7 +418,7 @@ describe('CaptureDrainService', () => {
     expect(outcome.invalid).toBe(1)
     expect(outcome.drained).toBe(1)
     expect(kit.captureInbox.files().has('garbage.json')).toBe(false)
-    // Moved, never deleted — a newer extension's envelope must survive an
+    // Moved, never deleted: a newer extension's envelope must survive an
     // older app that can't parse it yet.
     expect(kit.captureInbox.rejected()).toContain('garbage.json')
     expect(kit.inboxRemoveMock).not.toHaveBeenCalledWith('garbage.json', 3)
@@ -446,7 +446,7 @@ describe('CaptureDrainService', () => {
 
     const outcome = await kit.drain()
 
-    // Retrying identical bytes can't help — the capture lands without its
+    // Retrying identical bytes can't help: the capture lands without its
     // image instead of permanently blocking every capture behind it.
     expect(outcome).toEqual({ pending: 1, drained: 1, deduped: 0, invalid: 0, stopped: null })
     const note = kit.noteFile.files().get(IDENTITY.notePath) ?? ''
@@ -493,7 +493,7 @@ describe('CaptureDrainService', () => {
     const outcome = await kit.drain()
 
     expect(outcome.stopped).toEqual({ reason: 'io', message: 'disk full' })
-    expect(kit.captureInbox.files().size).toBe(2) // nothing removed — the capture is retryable
+    expect(kit.captureInbox.files().size).toBe(2) // nothing removed: the capture is retryable
   })
 })
 

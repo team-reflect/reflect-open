@@ -115,8 +115,8 @@ describe('MobileOnboardingScreen', () => {
 
   it('shows the iCloud section as pending while the container resolves', async () => {
     // Fresh install: the sandbox root is seeded instantly but the container
-    // lookup is still running — the iCloud card must read as loading, not as
-    // signed-out, and the create form must wait for the real listing.
+    // lookup is still running. The iCloud card reads as loading, not as
+    // signed-out, and the create form waits for the real listing.
     await mount({
       storage: { localRoot: '/Documents', icloudDocumentsRoot: null, icloudGraphRoots: [] },
       resolving: true,
@@ -128,7 +128,7 @@ describe('MobileOnboardingScreen', () => {
     await expect.element(page.getByText('Checking iCloud Drive…')).toBeVisible()
     expect(page.getByRole('button', { name: 'Setup graph' }).query()).toBeNull()
     expect(page.getByText(/Sign in to iCloud/).query()).toBeNull()
-    // The on-device path stays live — its root is already known.
+    // The on-device path stays live: its root is already known.
     await expect
       .element(page.getByRole('button', { name: 'Or, use this device only' }))
       .toBeEnabled()

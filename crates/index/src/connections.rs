@@ -50,7 +50,7 @@ pub(crate) fn reset_corrupt(conn: &mut Connection, err: &AppError) -> AppResult<
     reflect_index_schema::reset(conn).map_err(AppError::from)
 }
 
-/// Opens an in-memory connection with sqlite-vec available (used by tests).
+/// Opens an in-memory connection with sqlite-vec available.
 #[cfg(test)]
 pub(crate) fn open_in_memory() -> AppResult<Connection> {
     reflect_index_schema::open_in_memory().map_err(AppError::from)
@@ -68,8 +68,8 @@ pub(crate) fn migrate(conn: &mut Connection) -> AppResult<()> {
     reflect_index_schema::migrate(conn).map_err(AppError::from)
 }
 
-/// Test-only: stop at schema `version`, so schema-evolution tests can stage
-/// data in an older shape and assert what a later migration does with it.
+/// Stops at schema `version`, so schema-evolution tests can stage data in an
+/// older shape and assert what a later migration does with it.
 #[cfg(test)]
 pub(crate) fn migrate_to(conn: &mut Connection, version: usize) -> AppResult<()> {
     reflect_index_schema::migrate_to(conn, version).map_err(AppError::from)

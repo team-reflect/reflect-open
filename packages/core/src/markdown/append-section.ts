@@ -1,7 +1,6 @@
 /**
  * Append `block` as its own paragraph at the end of the note, one blank line
- * after the existing content (none for an empty note). For content that stands
- * on its own rather than landing under a section heading.
+ * after the existing content (none for an empty note).
  */
 export function appendBlock(source: string, block: string): string {
   const base = source.replace(/\s*$/, '')

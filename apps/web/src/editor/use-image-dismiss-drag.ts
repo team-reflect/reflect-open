@@ -60,9 +60,6 @@ type RenderedState = IdleState | SettlingState
 
 const IDLE: IdleState = { phase: 'idle' }
 
-/**
- * The elements a drag moves and fades.
- */
 interface DragTargets {
   image: HTMLElement | null
   backdrop: HTMLElement | null
@@ -73,17 +70,8 @@ interface DragTargets {
  * Styles, refs, and handlers driving the mobile drag-to-dismiss gesture.
  */
 export interface ImageDismissDrag {
-  /**
-   * Settle transition of the dragged image, or undefined outside a settle.
-   */
   imageStyle: CSSProperties | undefined
-  /**
-   * Settle fade of the lightbox backdrop, or undefined outside a settle.
-   */
   backdropStyle: CSSProperties | undefined
-  /**
-   * Settle fade of the corner chrome (close/open buttons), or undefined outside a settle.
-   */
   chromeStyle: CSSProperties | undefined
   /**
    * The dragged image. Pointer moves write its `transform` directly, without a React render.
@@ -206,9 +194,6 @@ function presentDragStart({ image, backdrop, chrome }: DragTargets): void {
   }
 }
 
-/**
- * Move the image with the finger and fade the backdrop and chrome with distance.
- */
 function presentDragOffset(
   { image, backdrop, chrome }: DragTargets,
   deltaX: number,
@@ -228,9 +213,6 @@ function presentDragOffset(
   }
 }
 
-/**
- * Remove every inline style a drag wrote.
- */
 function clearDragPresentation({ image, backdrop, chrome }: DragTargets): void {
   if (image) {
     image.style.transform = ''
@@ -249,13 +231,11 @@ function clearDragPresentation({ image, backdrop, chrome }: DragTargets): void {
 }
 
 /**
- * Touch drag-to-dismiss for the mobile image lightbox. A touch drag detaches
- * the image so it follows the finger in any direction while the backdrop and
- * chrome fade with distance. The drag writes these styles to the DOM directly,
- * so pointer moves never re-render React. Releasing past a distance threshold,
- * or flicking, slides the image out along the drag vector at a velocity-matched
- * speed and then calls `onClose`; shorter drags spring back. A plain tap still
- * closes via `onClick`.
+ * Touch drag-to-dismiss for the mobile image lightbox. The image follows the
+ * finger in any direction while the backdrop and chrome fade with distance.
+ * Releasing past a distance threshold, or flicking, slides the image out along
+ * the drag vector and then calls `onClose`; shorter drags spring back. A plain
+ * tap still closes via `onClick`.
  */
 export function useImageDismissDrag({
   active,
@@ -311,9 +291,7 @@ export function useImageDismissDrag({
       return
     }
     if (current.action === 'close') {
-      // The drag's inline styles must be gone before `onClose` starts the
-      // view transition, or the transition snapshots the dragged image.
-      // eslint-disable-next-line @eslint-react/dom-no-flush-sync
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the drag's inline styles must be gone before `onClose` starts the view transition, which snapshots the image
       flushSync(() => commit(IDLE))
       onClose()
       return

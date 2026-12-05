@@ -28,10 +28,9 @@ export interface EmbedMediaService {
   /**
    * The archived X post `postId` of the open graph, with each media URL that
    * has a local copy mapped to its `reflect-asset:` URL, or `null` when there
-   * is none or no graph is open. A post with no archive is fetched from X, archived
-   * and read again. X is asked once per post for the service's lifetime; a
-   * failed request runs again. Every call reads the archive: the caller
-   * caches the answer.
+   * is none or no graph is open. A post with no archive is fetched from X,
+   * archived, and read again. X is asked once per post for the service's
+   * lifetime; a failed request runs again. Every call reads the archive.
    */
   loadXPost(postId: string): Promise<XPost | null>
   /**
@@ -103,9 +102,6 @@ class EmbedMediaServiceImpl implements EmbedMediaService {
     return await xArchive.resolve(generation, postId)
   }
 
-  /**
-   * The card snapshot for a YouTube video URL, or `null` when the URL is not one.
-   */
   async #fetchYouTubeVideo(url: string): Promise<YouTubeVideo | null> {
     const requestURL = oembedRequestURL(url)
     if (requestURL === null) return null
@@ -141,7 +137,7 @@ class EmbedMediaServiceImpl implements EmbedMediaService {
       pending = (async () => {
         try {
           const video = await this.#fetchYouTubeVideo(url)
-          // A found video stays for the session; a missing one is asked again.
+          // A found video stays until its drop timer fires; a missing one is asked again.
           if (video !== null) {
             this.#videos.set(url, video)
             this.#scheduleVideoDrop(url)

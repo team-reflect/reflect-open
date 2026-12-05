@@ -9,7 +9,6 @@ interface AiPromptRowProps {
   onRemove: (id: string) => void
 }
 
-/** One saved AI prompt in the settings list: label, body preview, edit/delete. */
 export function AiPromptRow({ prompt, onEdit, onRemove }: AiPromptRowProps): ReactElement {
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3">

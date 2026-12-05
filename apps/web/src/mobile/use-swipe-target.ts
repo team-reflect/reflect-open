@@ -6,26 +6,24 @@ interface SwipeTargetState {
 }
 
 export interface SwipeTarget {
-  /** The day an in-flight swipe is heading toward, or `null` when settled. */
+  /**
+   * The day an in-flight swipe is heading toward, or `null` when settled.
+   */
   targetDate: string | null
   /**
-   * Follow a swipe's target. Tagged with the arrival that produced
-   * it: an update from a superseded arrival (a transition applying after a
-   * newer Today/strip/history navigation) is ignored.
+   * An update from a superseded arrival (a transition applying after a newer
+   * navigation) is ignored.
    */
   followSwipeTarget: (date: string, sourceNavigationKey: string) => void
 }
 
 /**
  * The calendar strip's optimistic day: a swipe's destination announced
- * mid-swipe, followed while the carousel still moves instead of waiting for
- * the settle-time route change (extracted from MobileDaily).
+ * mid-swipe, before the settle-time route change.
  *
  * The target is scoped to the router arrival that created it. Any new arrival
- * — the swipe's own settle, a Today tap, a strip tap, history — changes
- * `navigationKey` and clears the target during render, so stale transition
- * state never reaches a frame; a stale `followSwipeTarget` from the old
- * arrival cannot restore it.
+ * changes `navigationKey` and clears the target during render, so stale
+ * transition state never reaches a frame.
  */
 export function useSwipeTarget(navigationKey: string): SwipeTarget {
   const [swipeTarget, setSwipeTarget] = useState<SwipeTargetState>(() => ({

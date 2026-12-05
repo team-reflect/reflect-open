@@ -8,10 +8,9 @@ function selectIsVisible(height: number): boolean {
 }
 
 /**
- * Whether the software keyboard is up, as reactive state. The tab bar hides
- * on it — with the shell root sized to end at the keyboard's top (decision 8),
- * the bar would otherwise ride up above the keyboard, and V1 lets the
- * keyboard cover it instead.
+ * Whether the software keyboard is up. The tab bar hides on it: the shell
+ * root ends at the keyboard's top, and Reflect Classic lets the keyboard cover
+ * the bar instead of lifting it.
  */
 export function useKeyboardVisible(): boolean {
   const { keyboard } = useAppServices()
@@ -25,13 +24,14 @@ export function useKeyboardVisible(): boolean {
  */
 const KEYBOARD_MIN_OVERLAP = 60
 
-/** How long after a blur a lingering overlap is treated as stale (iOS 26.0). */
+/**
+ * How long after a blur a lingering overlap is treated as stale (iOS 26.0).
+ */
 const KEYBOARD_STALE_DELAY_MS = 1750
 
 /**
- * The keyboard overlap per `visualViewport`. `KeyboardTuning.swift` (`apple/Sources/KeyboardKit`)
- * pins the webview (frame and scroll offset), so the layout viewport always matches
- * the screen and the visual-viewport shortfall is exactly the keyboard
+ * `KeyboardTuning.swift` (`apple/Sources/KeyboardKit`) pins the webview frame
+ * and scroll offset, so the visual-viewport shortfall is exactly the keyboard
  * overlap (decision 0003).
  */
 function readKeyboardOverlap(): number {
@@ -45,17 +45,14 @@ function readKeyboardOverlap(): number {
 
 /**
  * Mirrors the software keyboard's overlap height into `--keyboard-height` on
- * the document root (Plan 19, decision 8). With the webview pinned by the
- * iOS app (`apple/Sources/KeyboardKit`), `visualViewport` is the honest
- * keyboard signal and no native event bridge is needed. The mobile shell root
- * sizes itself to `calc(100dvh - var(--keyboard-height))`, and `DrawerContent`
- * pads its bottom past it so drawers end above the keyboard.
- * The height is also published to the `KeyboardService`.
+ * the document root and publishes it to the `KeyboardService`. With the
+ * webview pinned by the iOS app, `visualViewport` is the keyboard signal and
+ * no native event bridge is needed.
  */
 export function useKeyboardHeightVar(): void {
   const { keyboard } = useAppServices()
 
-  // Viewport reader: feeds the service, which drops no-op publishes.
+  // The service drops no-op publishes.
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) {
@@ -67,8 +64,7 @@ export function useKeyboardHeightVar(): void {
     // iOS 26.0 leaves the visual viewport stale after the keyboard closes
     // (https://developer.apple.com/forums/thread/800125, fixed in 26.1). If
     // focus has left every editable element and an overlap still reads,
-    // clear it; on healthy systems the overlap is already 0 by then and the
-    // timer is a no-op.
+    // clear it.
     let watchdog: ReturnType<typeof setTimeout> | undefined
     const onFocusOut = (): void => {
       clearTimeout(watchdog)
@@ -92,8 +88,7 @@ export function useKeyboardHeightVar(): void {
     }
   }, [keyboard])
 
-  // Service subscriber: touches the CSS variable only when the value changed,
-  // in a layout effect so the shell resizes in the same paint.
+  // A layout effect, so the shell resizes in the same paint.
   const height = useStore(keyboard)
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--keyboard-height', `${height}px`)
@@ -133,9 +128,8 @@ function focusedKeyboardField(): HTMLElement | null {
 
 /**
  * Scrolls the focused form field above the keyboard, whenever the keyboard
- * height changes or focus moves. `DrawerContent`'s keyboard padding keeps the
- * scroller above the keyboard; the native scroll pin already blocks WebKit's
- * own reveal, so one plain `scrollIntoView` is enough.
+ * height changes or focus moves. The native scroll pin blocks WebKit's own
+ * reveal, so one plain `scrollIntoView` is enough.
  */
 export function useKeyboardFieldReveal(): void {
   const { keyboard } = useAppServices()
@@ -148,8 +142,7 @@ export function useKeyboardFieldReveal(): void {
     const reveal = (): void => {
       focusedKeyboardField()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
-    // One frame late, so the drawer's keyboard padding is laid out before we
-    // measure.
+    // One frame late, so the drawer's keyboard padding is laid out first.
     const frame = requestAnimationFrame(reveal)
     document.addEventListener('focusin', reveal)
     return () => {
@@ -163,11 +156,10 @@ export function useKeyboardFieldReveal(): void {
  * Re-reveals the caret whenever the keyboard changes the visible area.
  *
  * Focus raises the keyboard before any height arrives, so the focus-time
- * reveal ran against the full-height viewport and did nothing; once the shell
- * shrinks, nothing else scrolls the caret back (WebKit's own reveal is pinned
- * off in `KeyboardTuning.swift`). Mounted once: every screen's editors publish
- * to the same focused-editor slot, and `scrollCaretIntoView` is a no-op while
- * the caret is already visible.
+ * reveal ran against the full-height viewport. Once the shell shrinks,
+ * nothing else scrolls the caret back (WebKit's own reveal is pinned off in
+ * `KeyboardTuning.swift`). Mount it once: every screen's editors publish to
+ * the same focused-editor slot.
  */
 export function useKeyboardCaretReveal(): void {
   const { keyboard } = useAppServices()

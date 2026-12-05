@@ -5,8 +5,7 @@ import { useListSelection, type ListSelection } from '@/lib/selection/use-list-s
  * {@link useListSelection}.
  *
  * A sole selection mounts that task row's inline editor; `activeKey()` is the
- * row Return-to-add targets. Programmatic selection is
- * used by a task-context breadcrumb to select the rows it labels.
+ * row Return-to-add targets.
  */
 export type TaskSelection = ListSelection
 

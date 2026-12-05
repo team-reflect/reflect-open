@@ -15,7 +15,7 @@ import {
 } from './privacy-service.ts'
 
 // Sentinels no other string in the system (prompts included) can collide
-// with — a payload assertion against them can never pass vacuously.
+// with, so a payload assertion against them cannot pass vacuously.
 const PRIVATE_TITLE = 'sentinel-title-01jxq3'
 const PRIVATE_PATH = 'notes/sentinel-path-01jxq3.md'
 const PRIVATE_BODY = 'sentinel-body-01jxq3'

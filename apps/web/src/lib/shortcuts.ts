@@ -2,14 +2,13 @@ import { EDITOR_BINDING_DESCRIPTIONS } from '@/editor/keymap.ts'
 import { isNotNullish } from '@ocavue/utils'
 import { APP_COMMANDS, type CommandDeclaration, type KeymapService } from '@reflect/app'
 
-/** One row of a shortcuts listing: a binding and what it does. */
 export interface Shortcut {
   binding: string
   description: string
 }
 
 /**
- * Both keymap scopes, straight from their registries — never hand-listed, so
+ * Both keymap scopes, straight from their registries, never hand-listed, so
  * the ⌘/ cheat-sheet and the Keyboard settings section can't drift from the
  * bindings that actually fire.
  */

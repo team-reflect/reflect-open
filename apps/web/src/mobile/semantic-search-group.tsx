@@ -14,8 +14,8 @@ import {
 const FOOTER_ID = 'semantic-search-footer'
 
 /**
- * The semantic search group of the mobile settings: the opt-in switch, the
- * status of the model download and the first indexing pass. Hidden where the runtime is `unsupported`.
+ * The semantic search group of the mobile settings. Hidden where the runtime
+ * is `unsupported`.
  */
 export function SemanticSearchGroup(): ReactElement | null {
   const { phase, enable, disable, retry, downloadNow } = useSemanticSearchControls()

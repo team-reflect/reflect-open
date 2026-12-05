@@ -61,9 +61,6 @@ export interface DirtySet {
    * since then keeps its newer hint.
    */
   restore(entries: readonly DirtyEntry[]): void
-  /**
-   * The number of dirty paths.
-   */
   size(): number
 }
 

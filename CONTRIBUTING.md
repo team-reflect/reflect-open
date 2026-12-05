@@ -1,8 +1,7 @@
 # Contributing to Reflect
 
-Thanks for helping build Reflect. This is the short version. The full guide is
-[AGENTS.md](AGENTS.md), and the architecture decisions are in
-[docs/plans/architecture-conventions.md](docs/plans/architecture-conventions.md).
+Thanks for helping build Reflect. This is the short version. The rules that
+lints, types, and tests cannot catch are in [AGENTS.md](AGENTS.md).
 
 ## Setup
 
@@ -39,7 +38,7 @@ message and, for `feat`/`fix`, the user-facing changelog entry.
   on long iOS notes`), not implementation detail.
 - A change users will notice also adds an item to the in-app What's New list
   (`packages/app/src/whats-new/whats-new-content.ts`). See
-  [AGENTS.md](AGENTS.md#development-workflow).
+  [AGENTS.md](AGENTS.md#changes).
 - GitHub's Revert button writes `Revert "…"`; retitle it to `revert: …`.
 
 ## Where code goes
@@ -77,16 +76,6 @@ message and, for `feat`/`fix`, the user-facing changelog entry.
 - Markdown files are the source of truth; SQLite under `.reflect/` is a
   rebuildable cache. Never make the index durable.
 - No Reflect-hosted APIs, no Electron, secrets only in the OS keychain.
-
-## Guides
-
-- [Adding a service](docs/contributing/services.md)
-- [Adding a native command](docs/contributing/adding-a-command.md)
-- [Adding a user setting](docs/contributing/adding-a-setting.md)
-- [Editor architecture](docs/contributing/editor-architecture.md)
-- [Testing](docs/contributing/testing.md)
-- [Upgrading dependencies](docs/contributing/upgrading-dependencies.md)
-- [Logging](docs/contributing/logging.md)
 
 ## "Plan NN" in comments?
 

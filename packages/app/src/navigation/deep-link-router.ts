@@ -11,9 +11,7 @@ import { routeForDeepLinkTarget } from './deep-link-route.ts'
 import type { Route } from './route.ts'
 
 /**
-
  * What acting on a deep link needs from the open graph session.
-
  */
 export interface DeepLinkIo {
   navigate: (route: Route) => void
@@ -30,9 +28,7 @@ export interface DeepLinkIo {
 }
 
 /**
-
  * The open graph session that acts on incoming deep links.
-
  */
 export interface DeepLinkSession {
   navigate: (route: Route) => void
@@ -64,18 +60,17 @@ export interface DeepLinkRouter {
    */
   handle(url: string, io: DeepLinkIo): Promise<void>
   /**
-   * Route incoming URLs into `session` until the returned function is called:
-   * subscribes a listener that runs {@link DeepLinkRouter.handle} for each URL
-   * and logs a rejection. Only a link that addresses a place begins a
-   * navigation intent. The graph open when `serve` is called is the one every
-   * URL acts on; a note resolution that outlives it is dropped.
+   * Route incoming URLs into `session` until the returned function is called.
+   * Only a link that addresses a place begins a navigation intent. The graph
+   * open when `serve` is called is the one every URL acts on; a note
+   * resolution that outlives it is dropped.
    */
   serve(session: DeepLinkSession): Unlisten
   /**
    * Record a note window's first route, derived from its initial deep link
-   * BEFORE the router mounts — so the window's first workspace render is
-   * already the ⌘-clicked note instead of flashing today's daily note while
-   * the link rides the async intake.
+   * before the router mounts, so the first workspace render shows the linked
+   * note instead of today's daily note while the async intake resolves.
+
    */
   setInitialWindowRoute(route: Route): void
   /**

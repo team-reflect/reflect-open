@@ -7,20 +7,13 @@ import { highlightTitle } from './title-highlight.ts'
 import type { WikiResolverService } from './wiki-resolver-service.ts'
 
 /**
- * The one palette search (Plan 08): parsed filter tokens become composable
- * predicates on `notes` (EXISTS subqueries against `tags` and the `backlinks`
- * view), with free text constraining and ranking through FTS plus folded
- * title recall. Title recall matches each query term at a title word start —
- * except terms in unsegmented scripts such as Japanese, which match anywhere:
- * FTS5's default `unicode61` tokenizer treats an uninterrupted title as one
- * token, so a shorter title query can never match it lexically. The query
- * runs in Rust (`crates/index/src/read/search.rs`). Free-text ranking promotes exact, prefix, then
- * all-terms title matches ahead of body hits, followed by title-boosted bm25,
- * pinned, and recency. Filters may be empty — plain text search is the
- * degenerate case, so there is exactly one search path to keep correct.
- * Without text, results order by recency — a (possibly filtered) recall feed.
- * The mobile All tab reuses that recall feed as its filtered list via
- * {@link FilteredSearchOptions}.
+ * The one palette search (Plan 08), run in Rust (`crates/index/src/read/search.rs`).
+ * Filter tokens become predicates on `notes`; free text constrains and ranks
+ * through FTS plus folded title recall. Title recall matches each term at a
+ * title word start, except terms in unsegmented scripts such as Japanese: FTS5's
+ * `unicode61` tokenizer treats such a title as one token, so they match anywhere.
+ * Plain text search is the empty-filter case, so there is one search path.
+ * Without text, results order by recency (a recall feed).
  */
 
 export interface FilteredSearchHit {
@@ -37,11 +30,11 @@ export interface FilteredSearchHit {
    */
   snippet: string | null
   /**
-   * The indexed row preview — the no-text feed's row snippet.
+   * The indexed row preview, shown as the no-text feed's snippet.
    */
   preview: string
   /**
-   * File modification time (epoch ms) — drives the row's recency label.
+   * File modification time in epoch ms.
    */
   mtime: number
   isPinned: boolean
@@ -49,21 +42,18 @@ export interface FilteredSearchHit {
 
 export interface FilteredSearchOptions {
   /**
-   * Result cap (default 12, the palette's row budget). `null` removes the cap
-   * — only sensible for the no-text recall feed behind a virtualized list;
-   * free-text callers should keep one.
+   * Result cap (default 12, the palette's row budget). `null` removes the cap,
+   * for the no-text recall feed behind a virtualized list.
    */
   limit?: number | null
   /**
    * Order the no-text recall feed pinned-first (explicit pin order, then
-   * unordered pins), then by recency — the All list's V1 order. Free-text
-   * results keep relevance ranking regardless.
+   * unordered pins), then by recency. Free-text results keep relevance ranking.
    */
   pinnedFirst?: boolean
   /**
-   * Restrict the population to regular notes (`kind = 'note'`), matching the
-   * All list. An explicit `is:daily` filter wins over this — the two would
-   * otherwise contradict to an always-empty result.
+   * Restrict results to regular notes (`kind = 'note'`). An explicit `is:daily`
+   * filter wins over this.
    */
   notesOnly?: boolean
 }
@@ -77,9 +67,6 @@ export interface SearchServiceDeps {
  * The palette's full-text search with filters.
  */
 export interface SearchService {
-  /**
-   * Search the graph with parsed filters (see {@link FilteredSearchOptions}).
-   */
   searchWithFilters(
     parsed: ParsedSearchQuery,
     options?: FilteredSearchOptions,
@@ -101,11 +88,9 @@ class SearchServiceImpl implements SearchService {
     const { filters } = parsed
     const limit = options.limit === undefined ? 12 : options.limit
 
-    // Link filters name a note by title/alias/date; resolve it once up front.
-    // An unresolvable target matches nothing (the filter is explicit — silently
-    // ignoring it would show results the user just excluded). Picker-set exact
-    // paths skip resolution entirely — the caller already holds the note, and
-    // resolving its title could land on a duplicate.
+    // An unresolvable link target matches nothing, because the filter is
+    // explicit. Picker-set exact paths skip resolution: a title could resolve
+    // to a duplicate.
     let linksToPath: string | null = filters.linksToPath ?? null
     if (linksToPath === null && filters.linksTo !== null) {
       const resolution = await wikiResolver.resolveWikiTarget(filters.linksTo)

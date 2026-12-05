@@ -6,9 +6,9 @@ import { ShortcutKeys } from '@/components/shortcut-keys.tsx'
 const PALETTE_BINDING = APP_COMMANDS['palette.open'].keybinding
 
 /**
- * The sidebar's search affordance, styled as the original app's search field —
+ * The sidebar's search affordance, styled as the original app's search field ,
  * but it's a button: all finding happens in the one ⌘K surface, so this just
- * opens it (and teaches the shortcut with V1's ghost ⌘K hint).
+ * opens it (and teaches the shortcut with Reflect Classic's ghost ⌘K hint).
  */
 export function SidebarSearch({ onOpen }: { onOpen: () => void }): ReactElement {
   return (

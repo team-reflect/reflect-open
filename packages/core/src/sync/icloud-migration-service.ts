@@ -24,9 +24,6 @@ export interface MoveGraphToICloudOptions {
   onCopied?: (failure: string | null) => void
 }
 
-/**
- * The services an {@link ICloudMigrationService} runs on.
- */
 export interface ICloudMigrationServiceDeps {
   readonly icloudNative: ICloudNativeService
   readonly graphSession: GraphSessionSource
@@ -36,9 +33,8 @@ export interface ICloudMigrationServiceDeps {
  * Moves a local graph into the iCloud Drive container (Plan 21 Phase 1, the
  * desktop leg). The move copies (count+byte verified), then disconnects the
  * old folder's Git backup remote before reopening the graph at its iCloud
- * home. Ordered copy-first so a failed copy leaves everything — including the
- * backup — exactly as it was; the original folder stays on disk untouched as
- * the recovery copy either way.
+ * home. Copy-first, so a failed copy leaves everything, backup included, as it
+ * was. The original folder always stays on disk as the recovery copy.
  */
 export interface ICloudMigrationService {
   /**
@@ -68,24 +64,20 @@ class ICloudMigrationServiceImpl implements ICloudMigrationService {
     }
     let failure: string | null = null
     try {
-      // Copy first: if it fails, nothing changed — the backup is still
-      // connected and the graph untouched.
       const newRoot = await icloudNative.adoptGraph(session.generation)
       if (disconnectGitSync !== null) {
         try {
           await disconnectGitSync()
         } catch (caught) {
-          // The iCloud copy has no .git, so exclusivity holds for the new
-          // graph regardless; the original folder keeping its backup is the
-          // recovery copy working as intended. Tell the user, don't block.
+          // The iCloud copy has no .git, so the new graph is safe either way.
+          // Report the failure without blocking the move.
           failure = `The graph moved to iCloud, but GitHub sync could not be disconnected from the original folder: ${errorMessage(caught)}`
         }
       }
       onCopied?.(failure)
       const opened = await openGraph(newRoot)
       if (!opened) {
-        // Append rather than replace: a disconnect failure above must stay
-        // visible alongside this one — both tell the user something distinct.
+        // Append, so a disconnect failure above stays visible too.
         failure = [
           failure,
           'The copy landed in iCloud but could not be opened — open it from Saved graphs.',

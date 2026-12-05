@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 
 /**
- * Palette row icons by command id — a UI-side map, not part of the command
+ * Palette row icons by command id, a UI-side map, not part of the command
  * contract: the registry stays host-agnostic (CLI and deep links don't render
  * icons), and an unmapped command just gets the generic glyph.
  */

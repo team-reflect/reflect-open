@@ -16,7 +16,7 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
  * The conversation history: a dropdown over the persisted conversations,
- * newest first — select one to load it, `×` to delete it. The active
+ * newest first, select one to load it, `×` to delete it. The active
  * conversation is checked. Kept fresh by `invalidateChatQueries` after every
  * save and delete, so the list updates while a new conversation streams.
  */

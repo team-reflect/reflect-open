@@ -11,21 +11,29 @@ import { useMobileServices } from '@/mobile/mobile-services.ts'
 interface MonthPickerDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The strip header's `YYYY-MM` month — the year the sheet opens on. */
+  /**
+   * The strip header's `YYYY-MM` month: the year the sheet opens on.
+   */
   month: string
-  /** The selection's `YYYY-MM` month, shown filled like the strip's day. */
+  /**
+   * The selection's `YYYY-MM` month, shown filled like the strip's day.
+   */
   selected: string
-  /** Today's `YYYY-MM` month, marked like the strip's today cell. */
+  /**
+   * Today's `YYYY-MM` month, marked like the strip's today cell.
+   */
   today: string
-  /** Pick a `YYYY-MM` month — the strip navigates and closes the sheet. */
+  /**
+   * Pick a `YYYY-MM` month. The strip navigates and closes the sheet.
+   */
   onPick: (month: string) => void
 }
 
 /**
  * The month title's picker sheet: a year pager over a tap-to-jump grid of its
- * twelve months (iOS's compact date-picker idiom as a bottom sheet). Browsing
- * years never navigates — only tapping a month does; the sheet dismisses by
- * drag or tapping outside, like every mobile sheet.
+ * twelve months (iOS's compact date-picker idiom as a bottom sheet). Only
+ * tapping a month navigates; browsing years does not. The sheet dismisses by
+ * drag or a tap outside, like every mobile sheet.
  */
 export function MonthPickerDrawer({
   open,

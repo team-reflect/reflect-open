@@ -4,7 +4,9 @@ interface ListIconProps {
   className?: string
 }
 
-/** V1's "All notes" glyph — a 24×24 currentColor fill. */
+/**
+ * Reflect Classic's "All notes" glyph, a 24×24 currentColor fill.
+ */
 export function ListIcon({ className }: ListIconProps): ReactElement {
   return (
     <svg

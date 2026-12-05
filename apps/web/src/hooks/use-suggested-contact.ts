@@ -7,20 +7,17 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 import { useContactsCanLookup } from './use-contacts-state.ts'
 
 /**
- * The Apple Contact this note's title exactly matches, or `null` — the
- * suggested-contact card renders on a non-null answer. Gated hard: the
- * integration must be enabled, the permission readable, and the note a
- * non-daily one. Suppression follows v1's model:
+ * The Apple Contact this note's title exactly matches, or `null`. It answers
+ * only when the integration is enabled, the permission readable, and the
+ * note is not a daily note. Suppression follows Reflect Classic's model:
  *
- * - **content** — a body that already carries contact details (an email, an
- *   `Email:`/`Phone:` bullet) gets no card, whether Add wrote them or the
- *   user typed them. This is also what hides the card after Add.
- * - **dismissals** — a contact named in the note's `ignoredContacts`
- *   frontmatter list never re-suggests; other contacts still may.
+ * - **content**: a body that already has contact details (an email, an
+ *   `Email:`/`Phone:` bullet) gets no card. This also hides the card after Add.
+ * - **dismissals**: a contact in the note's `ignoredContacts` frontmatter
+ *   list never re-suggests; other contacts still may.
  *
- * Keyed under the `index` scope on purpose: resolving the card writes the
- * note, the watcher re-indexes it, and the usual index invalidation refetches
- * this — the card hides through the same file-is-truth loop as everything else.
+ * Keyed under the `index` scope: resolving the card writes the note, the
+ * watcher re-indexes it, and the index invalidation refetches this.
  */
 export function useSuggestedContact(path: string): ContactMatch | null {
   const graph = useGraphInfo()
@@ -34,8 +31,7 @@ export function useSuggestedContact(path: string): ContactMatch | null {
     queryFn: () => contactSuggestions.suggestionFor(path),
     enabled,
   })
-  // A disabled query still serves its last cached answer — but once the gate
-  // is off (integration disabled, permission revoked), the card must drop
-  // immediately, not on the next cache sweep.
+  // A disabled query still serves its last cached answer, so check the gate
+  // here: the card drops as soon as the integration or permission goes off.
   return enabled ? (data ?? null) : null
 }

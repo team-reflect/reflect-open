@@ -7,18 +7,14 @@ import type { IpcBridgeService, PluginSubscription } from './ipc-service.ts'
  * rows of the command table.
  */
 
-/**
- * A declared plugin event, subscribed through the given {@link IpcBridgeService}.
- */
 export type PluginEvent<Payload> = (
   ipc: IpcBridgeService,
   handler: (payload: Payload) => void,
 ) => PluginSubscription
 
 /**
- * Declare one plugin event: name plus payload schema, returning its
- * subscribe function. Registration sharing, retry, and malformed-payload
- * handling are {@link IpcBridgeService.subscribePlugin}'s.
+ * Declares one plugin event. {@link IpcBridgeService.subscribePlugin} owns
+ * registration sharing, retry, and malformed-payload handling.
  */
 export function definePluginEvent<Payload>(
   plugin: string,

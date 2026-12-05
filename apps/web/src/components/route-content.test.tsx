@@ -19,14 +19,11 @@ import '@/test-utils/locator.ts'
 import { RouteContent } from './route-content.tsx'
 
 /**
- * The route → view seam (Plan 06): non-daily notes must be just as editable as
+ * The route → view seam: non-daily notes must be just as editable as
  * daily ones. These tests drive the real router → RouteContent → NotePane →
  * save-pipeline stack, real editor included, over the test services.
  */
 
-/**
- * The note files a test seeds before it renders.
- */
 let files: Record<string, string>
 /**
  * The graph of the last render: the seeded files plus every write.
@@ -132,7 +129,7 @@ describe('RouteContent', () => {
     await expect.element(editor().locate('h1')).toHaveTextContent('')
     await expect.element(editor()).toHaveFocus()
 
-    // Opening never litters the graph — even a forced flush writes nothing.
+    // Opening never litters the graph, even a forced flush writes nothing.
     await act(() => view.core.noteSessions.flushAll())
     expect(noteFile.writes()).toEqual([])
     expect(noteFile.files().get(NEW_NOTE_PATH)).toBeUndefined()

@@ -623,7 +623,7 @@ fn collision_canonical(rel: &str) -> Option<String> {
     Some(format!("daily/{date}.md"))
 }
 
-/// Exactly `YYYY-MM-DD` — the shape the app names daily notes with.
+/// Exactly `YYYY-MM-DD`, the shape the app names daily notes with.
 fn is_daily_date_stem(stem: &str) -> bool {
     let bytes = stem.as_bytes();
     bytes.len() == 10
@@ -684,9 +684,9 @@ mod tests {
             collision_canonical("daily/2026-07-04 9.md"),
             Some("daily/2026-07-04.md".to_string())
         );
-        // Titled notes never fold — `notes/chapter 2.md` is indistinguishable
-        // from a user-authored title, and merging intentional notes is worse
-        // than leaving a real collision pair side by side.
+        // Titled notes never fold: `notes/chapter 2.md` looks like a
+        // user-authored title, and merging intentional notes is worse than
+        // leaving a real collision pair side by side.
         assert_eq!(collision_canonical("notes/meeting 9.md"), None);
         assert_eq!(collision_canonical("notes/chapter 2.md"), None);
         // Inside daily/, only the strict machine date-stem shape qualifies.
@@ -729,9 +729,8 @@ mod tests {
         assert!(kinds.contains(&("daily/2026-07-04 2.md".into(), "remove".into())));
         assert!(kinds.contains(&("daily/2026-07-04.md".into(), "upsert".into())));
         // The base the fold just recorded survives the same pass's orphan
-        // pruning (the keep-set includes this sweep's own upserts) — while
-        // the removed duplicate's base is pruned in the same pass, not left
-        // to linger until the next sweep's listing misses it.
+        // pruning (the keep-set includes this sweep's own upserts), while the
+        // removed duplicate's base is pruned in the same pass.
         let shadow = ShadowStore::new(root.path());
         assert_eq!(
             shadow.base("daily/2026-07-04.md"),
@@ -771,8 +770,8 @@ mod tests {
         let root = graph();
         write(root.path(), "daily/2026-07-04 2.md", "- phone only\n");
         // A base lingering from the canonical path's previous life belongs to
-        // a dead lineage — adopting the duplicate must drop it, or a later
-        // diff3 would merge against the wrong ancestor.
+        // a dead lineage. Adopting the duplicate drops it, so a later diff3
+        // never merges against the wrong ancestor.
         let shadow = ShadowStore::new(root.path());
         shadow
             .record("daily/2026-07-04.md", "- old lineage\n")
@@ -782,8 +781,8 @@ mod tests {
 
         assert!(root.path().join("daily/2026-07-04.md").exists());
         assert!(!root.path().join("daily/2026-07-04 2.md").exists());
-        // The dead lineage's ancestor is gone — the adopted content is the
-        // base now, matching what peers record when the rename syncs over.
+        // The adopted content is the base now, matching what peers record
+        // when the rename syncs over.
         assert_eq!(
             shadow.base("daily/2026-07-04.md"),
             Some("- phone only\n".to_string())
@@ -832,7 +831,7 @@ mod tests {
     #[test]
     fn titled_note_number_suffixes_are_left_alone() {
         // "chapter.md" and "chapter 2.md" are two intentional notes, not an
-        // iCloud collision — the sweep must not merge or rename them.
+        // iCloud collision, so the sweep leaves them alone.
         let root = graph();
         write(root.path(), "notes/chapter.md", "# Chapter\n");
         write(root.path(), "notes/chapter 2.md", "# Chapter 2\n");
@@ -869,7 +868,7 @@ mod tests {
     fn scoped_sweeps_defer_housekeeping_to_the_next_full_sweep() {
         let root = graph();
         write(root.path(), "notes/a.md", "# a\n");
-        // Record a base, then delete the note externally — an orphaned base.
+        // Record a base, then delete the note externally: an orphaned base.
         run_sweep(root.path(), &[], &["notes/a.md".to_string()], false, None).unwrap();
         assert!(ShadowStore::new(root.path()).base("notes/a.md").is_some());
         fs::remove_file(root.path().join("notes/a.md")).unwrap();
@@ -906,9 +905,9 @@ mod tests {
 
     #[test]
     fn scoped_sweeps_still_fold_collision_duplicates() {
-        // The scope narrows only the NSFileVersion checks — collision
-        // folding works from the listing and must not be skipped, or a
-        // bulk-sync's "2026-07-04 2.md" would sit unfolded until resume.
+        // The scope narrows only the NSFileVersion checks. Collision folding
+        // works from the listing, so a bulk-sync's "2026-07-04 2.md" folds
+        // without waiting for a resume.
         let root = graph();
         write(root.path(), "daily/2026-07-04.md", "- a\n");
         write(root.path(), "daily/2026-07-04 2.md", "- b\n");
@@ -996,8 +995,8 @@ mod tests {
 
     #[test]
     fn resolve_file_folds_synthetic_versions_through_the_ladder() {
-        // VersionRefs are just paths — fabricate a conflict version the way
-        // the version store would hold it and run the real fold.
+        // VersionRefs are just paths: fabricate a conflict version the way
+        // the version store holds it and run the real fold.
         let root = graph();
         write(root.path(), "daily/2026-07-04.md", "- seed\n- mac line\n");
         let shadow = ShadowStore::new(root.path());
@@ -1057,36 +1056,22 @@ mod tests {
         // iCloud splits the two saves into a conflict. Between the saves the
         // user kept typing on the last line. Own writes never advance the
         // shadow base, so the base is still the last synced content and the
-        // three-way merge sees two inserts at the same place.
-        //
-        // Append-union compared whole lines, so it read the extended line as
-        // a second append and kept the draft above the finished line. It now
-        // keeps the longer side when one side is a character prefix of the
-        // other.
-
-        // A temporary graph folder with `daily/`, `notes/` and `.reflect/`.
+        // three-way merge sees two inserts at the same place. When one side is
+        // a character prefix of the other, append-union keeps the longer side.
         let root = graph();
-        // The conflicted note: a daily note.
         let rel = "daily/2026-01-01.md";
-        // The note as last synced: the shadow base both saves start from.
         let synced = "# 2026-01-01\n\n- repot the basil\n";
-        // The first save: the user started a new line and is still typing.
         let earlier = "# 2026-01-01\n\n- repot the basil\n- water the ferns\n";
-        // The second save: the same line, typed further.
         let latest = "# 2026-01-01\n\n- repot the basil\n- water the ferns on the balcony\n";
-        // Record the last synced content as the note's base.
         let shadow = ShadowStore::new(root.path());
         shadow.record(rel, synced).unwrap();
-        // The second save is the file on disk.
         write(root.path(), rel, latest);
 
         let resolution = resolve_file(
             root.path(),
             rel,
-            // Modification time of the file on disk (the second save).
             2_000,
-            // The first save is the conflict version iCloud kept. It is older
-            // than the file on disk.
+            // The first save is the older conflict version iCloud kept.
             vec![fake_version(root.path(), "earlier.md", earlier, 1_000)],
             &shadow,
         )
@@ -1158,7 +1143,7 @@ mod tests {
     fn multi_version_folds_are_order_independent_even_on_timestamp_ties() {
         // Two conflict versions sharing one modification time: whichever
         // order the platform lists them in, the fold must emit identical
-        // bytes — the tiebreak is content, exactly like the ladder's rule.
+        // bytes. The tiebreak is content, like the ladder's rule.
         fn run(root: &Path, first: &str, second: &str) -> String {
             fs::write(root.join("daily/2026-07-04.md"), "- seed\n- mac\n").unwrap();
             let shadow = ShadowStore::new(root);

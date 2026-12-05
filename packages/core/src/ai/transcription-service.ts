@@ -16,17 +16,16 @@ import {
  * BYOK audio transcription (audio memos): one segment-sized recording in,
  * plain text out. OpenAI is served by its dedicated transcription endpoint,
  * Gemini by a `generateContent` call with inline audio. Both run on fixed
- * transcription models — the configured entry only picks the provider and
- * key (see `pickTranscriptionConfig`); chat-model choices don't transfer
- * because chat models can't take this endpoint (OpenAI) or would bill
- * pro-tier rates for speech-to-text (Gemini). The shared HTTP substrate
+ * transcription models: the configured entry only picks the provider and
+ * key (see `pickTranscriptionConfig`). Chat models can't take the OpenAI
+ * endpoint and would bill pro-tier rates on Gemini. The shared HTTP layer
  * (stale gate, timeouts, error ladder) is `ai/transcribe-http`.
  */
 
 export const OPENAI_TRANSCRIPTION_MODEL = 'gpt-transcribe'
 
 /**
- * Retried in order while the model is missing on the key — project-scoped
+ * Retried in order while the model is missing on the key. Project-scoped
  * OpenAI keys may expose only the models this app used before
  * `gpt-transcribe`, and some expose `whisper-1` but not the 4o transcription
  * models. Both shut down on 2027-02-26.
@@ -37,8 +36,7 @@ export const GOOGLE_TRANSCRIPTION_MODEL = 'gemini-3.6-flash'
 
 /**
  * Retried once when the primary model 404s. Google retires models on a short
- * clock (the spike caught `gemini-3-pro-preview` dying within months of
- * release), and a retired transcription model must degrade, not hard-fail.
+ * clock, and a retired transcription model must degrade, not hard-fail.
  * An alias rather than a pinned id, so the fallback itself never retires.
  */
 export const GOOGLE_TRANSCRIPTION_FALLBACK_MODEL = 'gemini-flash-latest'
@@ -46,9 +44,6 @@ export const GOOGLE_TRANSCRIPTION_FALLBACK_MODEL = 'gemini-flash-latest'
 export interface TranscriptionRequest {
   provider: TranscriptionProvider
   apiKey: string
-  /**
-   * The recording, as MediaRecorder produced it.
-   */
   audio: Blob
   /**
    * The recording's MIME type, possibly with codec parameters.
@@ -59,9 +54,9 @@ export interface TranscriptionRequest {
    */
   prompt?: string | undefined
   /**
-   * Abort gate consulted before every provider call — a graph switch
-   * mid-pass must not bill another call. Firing reads as a retryable
-   * `network` error.
+   * Abort gate consulted before every provider call, so a graph switch
+   * mid-pass bills no further call. Firing reads as a retryable `network`
+   * error.
    */
   isStale?: (() => boolean) | undefined
 }
@@ -70,9 +65,6 @@ export interface TranscriptionServiceDeps {
   readonly http: HttpService
 }
 
-/**
- * Speech to text for one recording.
- */
 export interface TranscriptionService {
   /**
    * Transcribe one recording, returning the trimmed transcript (empty when the
@@ -120,19 +112,18 @@ export function createTranscriptionService(deps: TranscriptionServiceDeps): Tran
 }
 
 /**
- * `audio/webm;codecs=opus` → `audio/webm` — parameters confuse provider sniffing.
+ * `audio/webm;codecs=opus` → `audio/webm`: parameters confuse provider sniffing.
  */
 export function baseMimeType(mimeType: string): string {
   return (mimeType.split(';')[0] ?? mimeType).trim().toLowerCase()
 }
 
 /**
- * File extension per audio MIME type — shared by the provider upload filename
- * and the on-disk naming of saved memos (`audio/audio-memo`), which must
- * agree so a stored recording round-trips back into transcription.
+ * File extension per audio MIME type, for both the upload filename and saved
+ * memo names, so a stored recording round-trips back into transcription.
  */
 export const AUDIO_EXTENSION_BY_MIME: Record<string, string> = {
-  // An audio-only MP4 *is* an M4A — and whisper-1 sniffs by extension, so a
+  // An audio-only MP4 *is* an M4A, and whisper-1 sniffs by extension, so a
   // WKWebView recording named `.mp4` is rejected while `.m4a` is accepted.
   'audio/mp4': 'm4a',
   'audio/webm': 'webm',
@@ -237,10 +228,9 @@ const GEMINI_INSTRUCTION =
 
 /**
  * Raw-audio budget for a Gemini inline request: the whole JSON body must
- * stay under Gemini's ~20 MB request cap, and inline audio rides it
- * base64-encoded (~1.33×). Rotation-sized segments fit comfortably; this
- * only fires when an encoder ignored the bitrate hint, and skipping beats
- * letting the provider 400 the request into a tombstone.
+ * stay under Gemini's 20 MB request cap, and inline audio rides it
+ * base64-encoded. It fires only when an encoder ignored the bitrate hint;
+ * skipping beats letting the provider 400 the request into a tombstone.
  */
 export const GEMINI_INLINE_MAX_BYTES = 12 * 1024 * 1024
 
@@ -297,9 +287,8 @@ async function transcribeWithGemini(
   const finishReason = candidate?.finishReason
   if (finishReason !== undefined && finishReason !== 'STOP') {
     // A non-STOP finish (MAX_TOKENS, SAFETY) is deterministic for these
-    // bytes — retrying replays the same finish and re-bills the segment on
-    // every pass. Settle it as this segment's failure line; the audio stays
-    // on disk and the rest of the session is unaffected.
+    // bytes, so a retry re-bills the same finish. Settle it as this segment's
+    // failure line; the audio stays on disk.
     throw new TranscriptionRejectedError(
       `gemini stopped early (${finishReason}): the transcript would be incomplete`,
     )

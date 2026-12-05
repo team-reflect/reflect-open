@@ -7,13 +7,7 @@ export type ColorScheme = 'light' | 'dark'
  * The webview's reduced-motion and color-scheme preferences, live.
  */
 export interface SystemPreferencesService {
-  /**
-   * Whether the user prefers reduced motion.
-   */
   readonly reducedMotion: Store<boolean>
-  /**
-   * The system color scheme.
-   */
   readonly colorScheme: Store<ColorScheme>
 }
 

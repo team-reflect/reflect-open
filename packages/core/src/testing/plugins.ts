@@ -41,9 +41,6 @@ export function createTestHapticsService(): TestHapticsService {
 }
 
 export interface TestNetworkService extends NetworkService {
-  /**
-   * Change whether the connection is expensive.
-   */
   setExpensive(expensive: boolean | null): void
 }
 

@@ -22,10 +22,9 @@ import {
 } from '../graph/mobile-onboarding-service.ts'
 
 /**
-
  * The services a test mobile onboarding runs on; each defaults to a fresh test double.
-
  */
+
 export interface TestMobileOnboardingServiceOptions extends Partial<MobileOnboardingServiceDeps> {
   /**
    * Reported over the real state from the start, as {@link TestMobileOnboardingService.setState} does.

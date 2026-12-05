@@ -29,9 +29,6 @@ type DeepReadonly<T> = T extends (infer Item)[]
     ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
     : T
 
-/**
- * The result of command `C`, as Rust serializes it.
- */
 export type CommandResult<C extends CommandName> = Commands[C]['result']
 
 /**
@@ -41,20 +38,13 @@ export type CommandResult<C extends CommandName> = Commands[C]['result']
  * command table's types and error coercion.
  */
 export interface IpcBridge {
-  /**
-   * Invoke a native command, resolving with its raw (untyped) response.
-   */
   invoke(command: string, args: Record<string, unknown>): Promise<unknown>
-  /**
-   * Subscribe to a native event stream, resolving with an unlisten function.
-   */
   listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten>
   /**
-   * Invoke a native command with a **raw binary body** instead of JSON args —
-   * asset bytes cross the IPC without base64 inflation. Since a raw body
-   * carries no args, per-call metadata travels in `headers`. Optional: hosts
-   * without a binary transport simply don't stream assets; `callBinary`
-   * throws loudly rather than degrading.
+   * Invoke a native command with a raw binary body instead of JSON args, so
+   * asset bytes cross the IPC without base64 inflation. A raw body carries no
+   * args, so per-call metadata travels in `headers`. Hosts without it cannot
+   * stream assets, and `callBinary` throws there.
    */
   invokeBinary?: (
     command: string,
@@ -73,13 +63,11 @@ export interface IpcBridge {
 }
 
 /**
- * A live plugin-event subscription. Registration is asynchronous (an IPC
- * round-trip) and shared per event, so the two concerns are split: `ready`
- * reports the (possibly shared) registration outcome; `unlisten` is a
- * purely local, synchronous detach from the fan-out. There is no native
- * unregistration that could fail: the underlying listener is kept for the
- * service's lifetime. Callers should observe `ready`
- * (`void sub.ready.catch(...)`) to log a host without the event stream.
+ * A live plugin-event subscription. Registration is an asynchronous IPC
+ * round-trip shared per event: `ready` reports its (possibly shared) outcome,
+ * and `unlisten` is a local, synchronous detach from the fan-out. The native
+ * listener stays for the service's lifetime. Observe `ready` to log a host
+ * without the event stream.
  */
 export interface PluginSubscription {
   ready: Promise<void>
@@ -123,9 +111,6 @@ export interface IpcBridgeService {
     body: Uint8Array,
     headers: Record<string, string>,
   ): Promise<void>
-  /**
-   * Subscribe to a native event stream, resolving with an unlisten function.
-   */
   listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten>
   /**
    * Attach a raw handler to a plugin event stream. Rejects with an `io`
@@ -145,9 +130,6 @@ export interface IpcBridgeService {
     schema: ZodType<Payload, unknown>,
     handler: (payload: Payload) => void,
   ): PluginSubscription
-  /**
-   * True when the transport can carry raw binary bodies.
-   */
   readonly hasBinaryTransport: boolean
 }
 
@@ -316,9 +298,6 @@ export interface FanOut<T> {
    * the last detach stops it.
    */
   subscribe(handler: (value: T) => void): Unlisten
-  /**
-   * Deliver `value` to every current handler.
-   */
   emit(value: T): void
 }
 

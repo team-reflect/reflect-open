@@ -1,4 +1,4 @@
-//! Match-key folding and script classification — the Rust mirror of
+//! Match-key folding and script classification: the Rust mirror of
 //! `packages/core/src/markdown/keys.ts` and the script table in
 //! `packages/core/src/indexing/search-query.ts`. This must produce the same
 //! keys the TS indexer wrote to `notes.title_key` / `aliases.alias_key` and
@@ -18,7 +18,7 @@ pub fn fold_key(value: &str) -> String {
 /// Scripts written without spaces between words (Han, kana, Hangul, Thai, …).
 /// FTS5's `unicode61` tokenizer only segments at non-alphanumeric characters,
 /// so a title run in these scripts indexes as ONE token and a shorter query
-/// can never match it lexically — such terms need anywhere-in-the-title
+/// can never match it lexically, so such terms need anywhere-in-the-title
 /// substring recall. Space-delimited scripts must NOT get it: `car` may find
 /// `Car log` but never `Oscar party`. Mirrors `UNSEGMENTED_SCRIPT_RANGES`
 /// (`packages/core/src/indexing/search-query.ts`); the two must move together.

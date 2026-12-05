@@ -21,13 +21,11 @@ import type { SessionCoordinator } from './note-session-service.ts'
 import { createTitleRenameService } from './title-rename-service.ts'
 
 /**
- * The rename coordinator owns the riskiest background work in the app: a
- * settled title change fans out into a graph-wide link rewrite plus an alias
+ * A settled title change fans out into a graph-wide link rewrite plus an alias
  * placement, serialized, generation-checked, and reported through the
- * operations store. These tests drive a coordinator directly through its
- * `content`/`settle` surface (the same calls the document hook makes) over an
- * in-memory graph: fake note files, a real index database, and the real
- * index reads, move service and operations store on top of them.
+ * operations store. These tests drive a coordinator through its
+ * `content`/`settle` surface over fake note files, a real index database, and
+ * the real index reads, move service, and operations store.
  */
 
 /**

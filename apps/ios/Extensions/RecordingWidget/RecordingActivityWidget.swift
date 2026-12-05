@@ -3,12 +3,10 @@ import RecordingShared
 import SwiftUI
 import WidgetKit
 
-/// The recording Live Activity (V1's `RecordingActivityWidget`, rebuilt):
-/// lock-screen banner + Dynamic Island showing a live elapsed timer while a
-/// memo records, with a stop button (a `LiveActivityIntent` that
-/// performs in the app's process — see `StopRecordingLiveActivityIntent.swift`,
-/// compiled into both targets). The timer renders from `startedAt` with no
-/// updates needed; the recording plugin starts and ends the activity.
+/// The recording Live Activity: a lock-screen banner and Dynamic Island with a
+/// live elapsed timer and a stop button (a `LiveActivityIntent` that performs
+/// in the app's process, see `StopRecordingLiveActivityIntent.swift`). The
+/// timer renders from `startedAt`, so the activity needs no updates.
 struct RecordingActivityWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: RecordingActivityAttributes.self) { context in
@@ -63,8 +61,8 @@ struct RecordingActivityWidget: Widget {
   }
 }
 
-/// The counting-up elapsed display — self-updating, so the activity never
-/// needs a content refresh while recording.
+/// The counting-up elapsed display. It updates itself, so the activity needs
+/// no content refresh while recording.
 private struct RecordingTimerText: View {
   let startedAt: Date
 
@@ -74,7 +72,6 @@ private struct RecordingTimerText: View {
   }
 }
 
-/// The stop control: runs a `LiveActivityIntent` straight from the lock screen.
 private struct StopRecordingButton: View {
   var body: some View {
     Button(intent: StopRecordingLiveActivityIntent()) {

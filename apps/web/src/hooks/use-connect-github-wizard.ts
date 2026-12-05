@@ -22,8 +22,7 @@ export interface UseConnectGithubWizardOptions extends ConnectGithubWizardOption
 
 /**
  * The "Connect GitHub" wizard for one mounted surface: a thin React shell
- * over app's `ConnectGithubWizardService`, which owns the whole flow.
- * Desktop's dialog and mobile's drawer drive the same flow through it.
+ * over `ConnectGithubWizardService`, which owns the flow.
  */
 export function useConnectGithubWizard({
   connector,

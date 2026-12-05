@@ -46,16 +46,13 @@ import type {
 } from './audio-recorder-service.ts'
 
 export interface CaptureAudioMemoPartInput {
-  /**
-   * One finished segment, as the recorder produced it.
-   */
   audio: RecordedAudio
   /**
    * The segment's MIME type, possibly with codec parameters.
    */
   mimeType: string
   /**
-   * When the *session* started — every part shares the session identity.
+   * When the *session* started. Every part shares the session identity.
    */
   recordedAt: Date
   /**
@@ -82,15 +79,11 @@ export interface PendingAudioCapture {
   audio: RecordedAudio
   mimeType: string
   recordedAt: Date
-  /**
-   * Placement within the recording session this segment belongs to.
-   */
   segment: { part: number; end: boolean }
   /**
-   * Runs after the recording's bytes are durably in the graph — mobile
-   * deletes its native staged file here. A failure is logged, never parked:
-   * the audio is already safe, and the worst case (the staged copy
-   * lingering) re-ingests idempotently by its stop time.
+   * Runs after the recording's bytes are durably in the graph. A failure is
+   * logged, never parked: the audio is already safe, and a lingering staged
+   * copy re-ingests idempotently by its stop time.
    */
   onCaptured?: () => MaybePromise<void>
   /**
@@ -99,9 +92,6 @@ export interface PendingAudioCapture {
   onDiscarded?: () => MaybePromise<void>
 }
 
-/**
- * What an {@link AudioMemoPipeline} shows of itself.
- */
 export interface AudioMemoPipelineState {
   /**
    * Recordings committed but not yet written to the graph.
@@ -115,9 +105,6 @@ export interface AudioMemoPipelineState {
    * False when no OpenAI/Gemini model is configured.
    */
   readonly hasTranscriptionConfig: boolean
-  /**
-   * The failure shown in the error phase.
-   */
   readonly error: string | null
   /**
    * True when a retry can re-run a failed capture.
@@ -136,40 +123,30 @@ export interface AudioMemoPipelineOptions {
 
 /**
  * The platform-neutral half of the audio-memo surface for one graph session:
- * the serial capture queue and the transcription lifecycle. The desktop
- * session ({@link AudioMemoSession}, webview MediaRecorder) and the mobile
- * session (`MobileAudioMemoService`, the native recorder plugin) both drain
- * their recordings through one; what differs — how audio is recorded and how
- * the recording UI looks — stays in each session.
+ * the serial capture queue and the transcription lifecycle. How audio is
+ * recorded and how the recording UI looks stay platform-specific.
  *
  * The pipeline is raw-first: a queued recording is written into the graph's
- * `audio-memos/` — local, instant — and transcription belongs to the
- * lifecycle this mounts, which owns every trigger and retry rule. Captures
- * drain through a serial queue so memos can be recorded back-to-back; a
- * failed *capture* (the one step that can lose audio) parks the queue behind
- * a Retry/Discard error.
+ * `audio-memos/` first, and the transcription lifecycle owns every trigger
+ * and retry rule. Captures drain serially so memos can be recorded
+ * back-to-back. A failed *capture* (the one step that can lose audio) parks
+ * the queue behind a Retry/Discard error.
  */
 export interface AudioMemoPipeline extends Store<AudioMemoPipelineState> {
-  /**
-   * Queue a stopped recording for capture into the graph.
-   */
   enqueue(capture: PendingAudioCapture): void
   /**
    * Surface a recorder failure (mic denied, hardware) in the error state.
    */
   reportError(message: string): void
-  /**
-   * Re-run the failed capture.
-   */
   retry(): void
   /**
    * Drop the failed memo (or clear a recorder error) and continue.
    */
   discard(): void
   /**
-   * Graph paths of every segment of one recording, in listing order. The
-   * cancel sweep's account of what a recording wrote: an in-memory ledger
-   * cannot see segments a previous webview ingested for the same recording.
+   * Graph paths of every segment of one recording, in listing order. It reads
+   * the graph because an in-memory ledger cannot see segments a previous
+   * webview ingested for the same recording.
    */
   listSegments(memo: AudioMemoIdentity): Promise<string[]>
   /**
@@ -185,7 +162,7 @@ export interface AudioMemoPipeline extends Store<AudioMemoPipelineState> {
 
 /**
  * 'transcribing' means committed memos are still being captured or
- * transcribed in the background — the mic stays available, so the next
+ * transcribed in the background. The mic stays available, so the next
  * recording can start immediately.
  */
 export type AudioMemoPhase = 'idle' | 'requesting' | 'recording' | 'transcribing' | 'error'
@@ -213,9 +190,6 @@ export interface AudioMemoSessionOptions {
   surfaceHidden: boolean
 }
 
-/**
- * What a desktop {@link AudioMemoSession} shows of itself.
- */
 export interface AudioMemoSessionState {
   readonly phase: AudioMemoPhase
   /**
@@ -234,17 +208,11 @@ export interface AudioMemoSessionState {
    * Why the mic is disabled (tooltip copy), null when `available`.
    */
   readonly unavailableReason: string | null
-  /**
-   * The failure shown in the error phase.
-   */
   readonly error: string | null
   /**
    * True when a retry can re-run the failed capture.
    */
   readonly canRetry: boolean
-  /**
-   * The recorder behind the phase.
-   */
   readonly recorderState: AudioRecorderState
 }
 
@@ -269,9 +237,6 @@ export interface AudioMemoSession extends Store<AudioMemoSessionState> {
    * Discard the in-flight recording without saving.
    */
   cancel(): void
-  /**
-   * Re-run the failed capture.
-   */
   retry(): void
   /**
    * Drop the failed memo and let the queue continue.
@@ -280,8 +245,8 @@ export interface AudioMemoSession extends Store<AudioMemoSessionState> {
   /**
    * The host rendered with the recording UI hidden or shown. While hidden, a
    * live recording stops and saves, and a pending permission request is
-   * abandoned — a grant arriving after the UI went away would otherwise start
-   * a recording with no UI mounted. The host calls this again whenever
+   * abandoned, so a late grant never starts a recording with no UI mounted.
+   * The host calls this again whenever
    * {@link AudioMemoSessionState.recorderState} changes.
    */
   setSurfaceHidden(hidden: boolean): void
@@ -323,10 +288,9 @@ export interface AudioMemoService {
    * Open the capture queue and, in the main window, the transcription
    * lifecycle of the open graph's session; throws when no graph is open.
    * Everything the pipeline writes is pinned to that session. Two lifecycles
-   * would double-transcribe
-   * (and double-bill) the same memos, so a note window gets the queue only:
-   * its saved memo is transcribed by the main window, which sees it arrive on
-   * the watcher stream.
+   * would double-transcribe (and double-bill) the same memos, so a note window
+   * gets the queue only: the main window transcribes its memo when the
+   * watcher reports it.
    */
   openPipeline(options: AudioMemoPipelineOptions): AudioMemoPipeline
   /**
@@ -359,9 +323,6 @@ interface LiveSession {
   captured: string[]
 }
 
-/**
- * The settings path differs per OS.
- */
 function micDeniedMessage(platform: PlatformFacts): string {
   return platform.isMacosDesktop
     ? 'Microphone access was denied. Allow it in System Settings → Privacy & Security → Microphone.'
@@ -399,10 +360,10 @@ class AudioMemoPipelineImpl implements AudioMemoPipeline {
    */
   #pumping = false
   /**
-   * The failed capture a retry should re-run. While parked, the queue holds,
-   * memo order in the graph must survive the failure. Taken synchronously:
-   * a rapid double Retry must see the first click's take, or two pipelines
-   * write the recording twice.
+   * The failed capture a retry should re-run. While parked, the queue holds
+   * so memo order in the graph survives the failure. Taken synchronously so
+   * a rapid double Retry sees the first click's take and the recording is
+   * written once.
    */
   #parked: PendingAudioCapture | null = null
   readonly #hasTranscriptionConfig: Store<boolean>
@@ -421,8 +382,8 @@ class AudioMemoPipelineImpl implements AudioMemoPipeline {
       (state) => pickTranscriptionConfig(state) !== null,
     )
     this.#hasTranscriptionConfig = hasTranscriptionConfig
-    // One lifecycle per graph session. It owns the launch pass and all retry
-    // triggers; the pump only schedules. Main window only.
+    // The lifecycle owns the launch pass and all retry triggers; the pump
+    // only schedules.
     this.#reconciler = deps.reconciler
     this.#state = new WritableStore(this.#snapshot(), isShallowEqual)
 
@@ -569,8 +530,7 @@ class AudioMemoPipelineImpl implements AudioMemoPipeline {
           this.#error = outcome.message
           this.#publish()
           if (!this.#isErrorSurfaceVisible()) {
-            // The error UI is off screen, the failure must still surface
-            // somewhere.
+            // The error UI is off screen, so surface the failure as an operation.
             progress.fail('Saving audio memo', outcome.message)
           }
         }
@@ -729,7 +689,6 @@ class AudioMemoSessionImpl implements AudioMemoSession {
     for (const stop of this.#unlisten) {
       stop()
     }
-    // Never leave the mic open past the session.
     this.#cancelRecorder()
     this.#pipeline.dispose()
   }
@@ -798,7 +757,7 @@ class AudioMemoSessionImpl implements AudioMemoSession {
   }
 
   /**
-   * Stop the recorder and hand over the final segment; `null` for a misclick.
+   * Stop the recorder and hand over the final segment, if it produced one.
    */
   #stopRecorder(): Promise<void> {
     this.#recorderStop ??= (async (): Promise<void> => {
@@ -822,7 +781,6 @@ class AudioMemoSessionImpl implements AudioMemoSession {
       return
     }
     if (this.#surfaceHidden) {
-      // Never record without visible recording UI.
       this.#surface.reveal()
     }
     try {
@@ -901,7 +859,6 @@ class AudioMemoServiceImpl implements AudioMemoService {
   openPipeline(options: AudioMemoPipelineOptions): AudioMemoPipeline {
     const { aiProviderConfig, progress, logger, noteFile, assetStore, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
-    // One lifecycle per graph session, main window only.
     this.#lifecycle = this.#mainWindow ? this.#transcriptions.openSession({ generation }) : null
     return new AudioMemoPipelineImpl(
       {

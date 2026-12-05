@@ -3,7 +3,7 @@ import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 /**
  * The mounted note editors, keyed by graph-relative note path. Commands that
  * act on "the current note's editor" (Attach file…) resolve the handle for
- * the focused note path here — the same path the context sidebar and
+ * the focused note path here, the same path the context sidebar and
  * note-scoped commands target, so an insertion can never land in a different
  * note than the one those commands describe.
  *
@@ -13,7 +13,9 @@ import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
  */
 const handles = new Map<string, NoteEditorHandle>()
 
-/** Make `handle` the editor for `path` (the pane's ref callback, on mount). */
+/**
+ * Make `handle` the editor for `path` (the pane's ref callback, on mount).
+ */
 export function registerNoteEditorHandle(path: string, handle: NoteEditorHandle): void {
   handles.set(path, handle)
 }
@@ -29,7 +31,9 @@ export function unregisterNoteEditorHandle(path: string, handle: NoteEditorHandl
   }
 }
 
-/** The mounted editor for a note path, or null when none is on screen. */
+/**
+ * The mounted editor for a note path, or null when none is on screen.
+ */
 export function noteEditorHandleFor(path: string): NoteEditorHandle | null {
   return handles.get(path) ?? null
 }

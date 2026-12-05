@@ -6,9 +6,8 @@ import type {
 
 /**
  * The App Review demo key. App Store reviewers have no BYOK key, so this
- * sentinel (shared with Apple in the App Review notes; not a secret) makes
- * the app behave as if a real key was entered while never touching the
- * network.
+ * sentinel (shared with Apple in the App Review notes, not a secret) makes
+ * the app behave as if a real key was entered, without network access.
  */
 export const APP_REVIEW_STUB_KEY = 'sk-demo'
 
@@ -20,7 +19,6 @@ export function stubTranscriptBody(): string {
   )
 }
 
-/** The canned reply every LLM surface streams in demo mode. */
 export const DEMO_REPLY_TEXT =
   "This is Reflect's App Review demo mode. This reply was generated locally and nothing left the device. " +
   'With a real API key, Reflect answers from your own notes, and notes marked private never leave the device.'
@@ -36,8 +34,8 @@ const DEMO_USAGE: LanguageModelV3Usage = {
 }
 
 /**
- * A local `LanguageModelV3` that streams {@link DEMO_REPLY_TEXT}: what every
- * LLM call site gets when the configured key is {@link APP_REVIEW_STUB_KEY}.
+ * A local `LanguageModelV3` that streams {@link DEMO_REPLY_TEXT}. It stands
+ * in for the provider when the configured key is {@link APP_REVIEW_STUB_KEY}.
  */
 export function createDemoModel(): LanguageModelV3 {
   return {

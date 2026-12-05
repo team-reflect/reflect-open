@@ -29,7 +29,7 @@ import {
 import { isDeepEqual } from '@ocavue/utils'
 
 /**
- * What the add-provider dialog collects; the key goes to the keychain only.
+ * A provider entry draft. The key goes to the keychain only.
  */
 export interface NewAiProvider {
   provider: ApiKeyAiProviderId
@@ -39,17 +39,11 @@ export interface NewAiProvider {
   isDefault: boolean
 }
 
-/**
- * The result of checking a draft before it is saved.
- */
 export type AiProviderDraftCheck =
   /**
    * The draft can be saved; `draft` has the trimmed key and the normalized base URL.
    */
   | { status: 'ready'; draft: NewAiProvider }
-  /**
-   * The draft cannot be saved; `message` says why.
-   */
   | { status: 'rejected'; message: string }
   /**
    * The provider could not be reached to verify the key.
@@ -64,7 +58,7 @@ export interface AiProviderConfigServiceDeps {
 }
 
 /**
- * The configured AI provider entries (Plan 10), and which entry each AI
+ * The configured AI provider entries, and which entry each AI
  * feature uses. This service owns the pairing of the settings document
  * (entries and default id) with the OS keychain (the key itself), so the
  * "settings entry and keychain entry" invariant has one owner.
@@ -90,12 +84,9 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
    * Delete the key from the keychain, then drop the settings entry.
    */
   remove(id: string): Promise<void>
-  /**
-   * Make the entry with `id` the app-wide default.
-   */
   makeDefault(id: string): void
   /**
-   * Change the default model used by the configured provider entry.
+   * Set the model of the entry with `id`. A blank model is ignored.
    */
   setDefaultModel(id: string, model: string): void
   /**
@@ -105,17 +96,11 @@ export interface AiProviderConfigService extends Store<AiProvidersState> {
    * (the "save anyway" path after an `unreachable` result).
    */
   checkDraft(draft: NewAiProvider, options: { unverified: boolean }): Promise<AiProviderDraftCheck>
-  /**
-   * Every model the chat picker offers; see {@link chatModelOptions}.
-   */
   chatModelOptions(): ChatModelOption[]
   /**
    * The entry a chat turn should call, by the saved `chatModelSelection`.
    */
   chatModel(): AiProviderConfig | null
-  /**
-   * Save the chat model choice (`chatModelSelection` in the settings).
-   */
   selectChatModel(selection: ChatModelSelection | null): void
   /**
    * The entry audio transcription should run on; see {@link pickTranscriptionConfig}.

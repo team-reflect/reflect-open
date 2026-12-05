@@ -16,10 +16,14 @@ import { useMaybeGraphServices } from '@/services/services-provider.tsx'
 import type { ConnectGithubWizardDeps, ConnectWizardStep } from '@reflect/app'
 
 interface ConnectGithubDialogProps {
-  /** A suggested name for a newly created backup repo (from the graph name). */
+  /**
+   * A suggested name for a newly created backup repo (from the graph name).
+   */
   suggestedRepoName: string
   onClose: () => void
-  /** Delay between repo-existence polls on the create handoff (test hook). */
+  /**
+   * Delay between repo-existence polls on the create handoff (test hook).
+   */
   pollIntervalMs?: number
 }
 
@@ -31,11 +35,10 @@ const STEP_DESCRIPTIONS: Record<ConnectWizardStep, string> = {
 }
 
 /**
- * The desktop "Connect GitHub" dialog — a Dialog shell over
- * {@link useConnectGithubWizard}, which owns the whole flow (repo → sign-in →
- * connect, with the create-handoff/grant-access polls and the public-repo
- * consent gate). The mobile drawer renders the same hook; flow changes belong
- * there, not here.
+ * The desktop "Connect GitHub" dialog: a Dialog shell over
+ * {@link useConnectGithubWizard}, which owns the whole flow (repo, sign-in,
+ * connect, with the create-handoff and grant-access polls and the public-repo
+ * consent gate). Flow changes belong in the hook.
  */
 export function ConnectGithubDialog(props: ConnectGithubDialogProps): ReactElement | null {
   // Connect is offered only while the graph runs git sync, which has a connector.

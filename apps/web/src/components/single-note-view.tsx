@@ -3,29 +3,25 @@ import { NotePane } from '@/components/note-pane.tsx'
 import { ScrollRestored } from '@/routing/scroll-restore.tsx'
 
 interface SingleNoteViewProps {
-  /** Graph-relative path of the note filling this view. */
   path: string
   /**
-   * The day this pane shows, when the note is a daily — forwarded to
-   * {@link NotePane} so daily behavior (day-keyed handles) holds outside the
-   * stream.
+   * The day this pane shows, when the note is a daily. {@link NotePane} uses
+   * it for daily behavior (day-keyed handles) outside the stream.
    */
   dailyDate?: string
   /**
-   * Chrome rendered above the pane inside the scrolling column — the note
-   * window's day label, standing in for the title a daily doesn't carry.
+   * Chrome rendered above the pane inside the scrolling column, such as the
+   * day label that stands in for the title a daily does not carry.
    */
   heading?: ReactNode
 }
 
 /**
- * One note filling the viewport: the note route's layout, shared with the
- * secondary note window (which renders dailies this way too). The vertical
- * padding lives on the inner column — not the scroll container — so
- * `min-h-full` fills the viewport exactly, and the flex chain stretches the
- * editor over any leftover space. The reading gutter is the editor's own
- * padding, so clicking anywhere in the note body (blank side margins
- * included) focuses it.
+ * One note filling the viewport. The vertical padding lives on the inner
+ * column, not the scroll container, so `min-h-full` fills the viewport exactly
+ * and the flex chain stretches the editor over any leftover space. The reading
+ * gutter is the editor's own padding, so clicking anywhere in the note body,
+ * blank side margins included, focuses it.
  */
 export function SingleNoteView({ path, dailyDate, heading }: SingleNoteViewProps): ReactElement {
   return (

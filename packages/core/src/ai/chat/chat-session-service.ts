@@ -28,19 +28,15 @@ import {
 import { isDeepEqual, isShallowEqual, noop } from '@ocavue/utils'
 
 /**
- * One chat session per open graph (Plan 10): the conversation lives here, not
- * in the screen, so navigating away and back keeps it. The state is just
- * {@link ChatTurn}s — what each turn renders and what it contributed to the
- * model history are one record, and the history a new turn resends is derived
- * from them.
+ * One chat session per open graph. The conversation lives here, not in the
+ * screen, so navigating away and back keeps it. Each {@link ChatTurn} is both
+ * what renders and what the model history is derived from.
  *
- * Conversations persist to the graph's index DB (the `ChatHistoryService`):
- * each turn is saved when sent (the user half) and again when it settles, so
- * a relaunch restores the conversation exactly. When the session attaches,
- * the latest conversation is resumed unless it has been idle past
- * {@link CHAT_IDLE_CUTOFF_MS} — then a fresh one starts and the old one stays
- * in the history. Persistence is best-effort: a failed save logs and the
- * in-memory conversation carries on.
+ * Each turn is saved to the graph's index DB when sent and again when it
+ * settles, so a relaunch restores the conversation. On attach, the latest
+ * conversation resumes unless it has been idle past {@link CHAT_IDLE_CUTOFF_MS}.
+ * Persistence is best-effort: a failed save logs and the in-memory
+ * conversation carries on.
  */
 
 /**
@@ -69,17 +65,14 @@ export type ChatStatus = 'idle' | 'streaming'
 export interface ChatSessionState {
   turns: ChatTurn[]
   status: ChatStatus
-  /**
-   * Configured provider entries (empty → the add-a-provider CTA).
-   */
   providers: AiProviderConfig[]
   /**
    * Every model the picker offers: each provider's full curated list.
    */
   modelOptions: ChatModelOption[]
   /**
-   * The provider entry + model the next turn calls (`model` already carries
-   * the picker's choice) — the persisted last pick or the settings default.
+   * The provider entry and model the next turn calls: the persisted last
+   * pick, or the settings default. `model` already carries the picker's choice.
    */
   activeModel: AiProviderConfig | null
   /**
@@ -91,9 +84,6 @@ export interface ChatSessionState {
    * Images queued for the next message (dropped or pasted onto the chat).
    */
   attachments: ChatAttachment[]
-  /**
-   * The persisted conversation the transcript belongs to.
-   */
   activeConversationId: string
 }
 
@@ -108,12 +98,10 @@ export interface ChatSessionState {
  */
 export interface ChatSession extends Store<ChatSessionState> {
   /**
-   * Start the session's background work: resume the latest conversation of
-   * the graph (when its index is open) and follow the
+   * Resume the latest conversation (when the index is open) and follow the
    * embedding runtime status. The returned function stops both and aborts
-   * the in-flight turn — a turn must die with its graph, or its tools would
-   * keep reading whichever graph is open *now* and ship that content to the
-   * provider under the old conversation.
+   * the in-flight turn. A turn dies with its graph, so its tools never read
+   * a newer graph and send that content under the old conversation.
    */
   attach(): Unlisten
   /**
@@ -122,17 +110,8 @@ export interface ChatSession extends Store<ChatSessionState> {
    * default.
    */
   readonly selectModel: (selection: ChatModelSelection | null) => void
-  /**
-   * Replace the composer draft.
-   */
   readonly setDraft: (text: string) => void
-  /**
-   * Queue image files for the next message.
-   */
   readonly attachImages: (files: File[]) => Promise<void>
-  /**
-   * Drop one queued image.
-   */
   readonly removeAttachment: (id: string) => void
   /**
    * Send one user message (text, queued images, or both) and stream the turn.
@@ -147,17 +126,13 @@ export interface ChatSession extends Store<ChatSessionState> {
    */
   readonly newChat: () => void
   /**
-   * Start a fresh conversation with `question` as its first message. For
-   * asking from outside the composer (mobile's search field), so the
+   * Start a fresh conversation with `question` as its first message. The
    * composer's draft text and queued images stay as they were. Changes
    * nothing for a blank question, with no chat model to send it to, or when
    * the open conversation already began with this question and no images
    * (asking again reopens that answer rather than paying for it twice).
    */
   readonly ask: (question: string) => Promise<void>
-  /**
-   * Load a past conversation from the history.
-   */
   readonly openConversation: (id: string) => Promise<void>
   /**
    * Delete a conversation; deleting the active one starts a fresh chat.
@@ -167,7 +142,8 @@ export interface ChatSession extends Store<ChatSessionState> {
 
 export interface ChatSessionOptions {
   /**
-   * The graph session: `name` titles the prompt's overview block; chat writes pin to its index generation.
+   * `name` titles the prompt's overview block. Chat writes pin to its index
+   * generation.
    */
   session: GraphSession
 }
@@ -226,25 +202,20 @@ class ChatSessionImpl implements ChatSession {
   // conversation was deleted would re-create the row via the upsert.
   readonly #deletedConversations = new Set<string>()
   // The tail of each conversation's save chain. Saves are serialized per
-  // conversation so a delete can wait for in-flight saves to land first —
-  // two independent IPC commands carry no ordering guarantee in Rust.
+  // conversation so a delete can wait for in-flight saves: two independent
+  // IPC commands carry no ordering guarantee in Rust.
   readonly #pendingSaves = new Map<string, Promise<void>>()
   readonly #local: WritableStore<LocalState>
-  // The published state: the local state plus the model fields, which are
-  // derived apart so a local change keeps their references.
+  // The model fields are derived apart so a local change keeps their references.
   readonly #state: Store<ChatSessionState>
-  // The in-flight send, tracked synchronously — the no-concurrent-sends
-  // guard can't ride on published state. `session` ties a send to its
-  // conversation: New chat bumps the counter, so a detached send winding
-  // down no longer counts as "this conversation is busy" and never clears a
-  // successor's slot.
+  // Tracked synchronously, because the no-concurrent-sends guard cannot ride
+  // on published state. New chat bumps the counter, so a detached send
+  // winding down no longer blocks the new conversation or clears its slot.
   #sessionCounter = 0
   #activeSend: { controller: AbortController; session: number } | null = null
-  // The session in which the user last chose the on-screen conversation: a
-  // send into it, or an Ask that reopened it. Unlike `activeSend` this is not
-  // cleared when the turn settles, so a pending conversation switch can tell
-  // the user stayed with the on-screen conversation even after the stream
-  // finished.
+  // The session in which the user last chose the on-screen conversation (a
+  // send, or an Ask that reopened it). It stays set after the turn settles,
+  // so a pending conversation switch still sees that the user stayed.
   #anchoredSession = -1
 
   constructor(deps: ChatSessionImplDeps, options: ChatSessionOptions) {
@@ -277,8 +248,7 @@ class ChatSessionImpl implements ChatSession {
       ): ChatModels => ({
         providers: providers.providers,
         modelOptions: options,
-        // The picker's choice lives in the settings document, not session
-        // state, so the model used last is the one the next session starts on.
+        // The pick lives in the settings document, so the next session starts on it.
         activeModel: resolveChatModel(providers, selected),
       }),
     )
@@ -405,8 +375,7 @@ class ChatSessionImpl implements ChatSession {
       createdMs: turnCreatedMs,
       updatedMs: clock.now(),
     })
-    // The turn is folded locally alongside the published state — the settle
-    // save must not depend on the turn still being part of `turns`.
+    // Folded locally too, so the settle save works after the turn leaves `turns`.
     let localTurn: ChatTurn = {
       id: turnId,
       userText: trimmed,
@@ -439,8 +408,8 @@ class ChatSessionImpl implements ChatSession {
     this.#anchoredSession = sending.session
 
     try {
-      // The graph overview degrades to null (prompt without the block)
-      // rather than blocking the turn — a cold index shouldn't kill chat.
+      // A failed graph overview degrades to null (no overview block), so a
+      // cold index never blocks the turn.
       const [apiKey, context] = await Promise.all([
         credentials.read(config),
         chatGraphContext.load(this.#graph.name).catch((cause: unknown) => {
@@ -470,8 +439,8 @@ class ChatSessionImpl implements ChatSession {
         signal: controller.signal,
       })
       for await (const event of events) {
-        // Every terminal event carries the turn's messages — for a stopped or
-        // failed turn that's the completed steps plus partial text, so the
+        // Every terminal event carries the turn's messages. For a stopped or
+        // failed turn these are the completed steps plus partial text, so the
         // derived history matches what stayed on screen.
         if (event.type === 'complete' || event.type === 'aborted' || event.type === 'error') {
           updateTurn((turn) => ({ ...turn, responseMessages: event.messages }))
@@ -487,10 +456,8 @@ class ChatSessionImpl implements ChatSession {
     } finally {
       updateTurn((turn) => ({ ...turn, status: 'done' }))
       this.#persistTurn(conversationMeta(), localTurn, turnCreatedMs)
-      // Only release the slot if it's still ours: a turn detached by New
-      // chat must not, while winding down, unhook the controller a newer
-      // turn has since registered — Stop and the detach abort always have
-      // to target the live stream.
+      // Release the slot only while it is still ours, so Stop and the detach
+      // abort keep targeting a newer turn's live stream.
       if (this.#activeSend === sending) {
         this.#activeSend = null
       }
@@ -516,13 +483,10 @@ class ChatSessionImpl implements ChatSession {
     this.#update({ attachments: [] })
     try {
       const restored = await chatHistory.loadConversation(conversationId)
-      // Superseded by another switch or New chat — or by a send (or an Ask
-      // that reopened the on-screen conversation): a message composed while
-      // the rows loaded belongs to the conversation that was on screen, so
-      // the user's turn must not be swapped out from under it. Checked via
-      // the anchored session (not the in-flight slot, which is cleared on
-      // settle) — a turn that finished streaming before the rows arrived
-      // still anchors the switch to the conversation it's in.
+      // Superseded by another switch, New chat, a send, or an Ask that
+      // reopened the on-screen conversation. A message sent while the rows
+      // loaded belongs to the on-screen conversation. The anchored session
+      // (not the in-flight slot) covers a turn that settled before the rows arrived.
       if (session !== this.#sessionCounter || this.#anchoredSession === session) {
         return
       }
@@ -537,10 +501,8 @@ class ChatSessionImpl implements ChatSession {
     this.#deletedConversations.add(conversationId)
     const deleteGeneration = this.#generation
     if (deleteGeneration !== null) {
-      // Let any in-flight save for this conversation land first — the
-      // delete and a dispatched save are independent commands, so issuing
-      // the delete now could be overtaken in Rust and the save's upsert
-      // would resurrect the row. (The chain never rejects.)
+      // Wait for in-flight saves: a save overtaking the delete in Rust would
+      // resurrect the row via its upsert. The chain never rejects.
       await this.#pendingSaves.get(conversationId)
       try {
         await chatHistory.deleteConversation(conversationId, deleteGeneration)
@@ -573,11 +535,9 @@ class ChatSessionImpl implements ChatSession {
   }
 
   /**
-   * Persist one turn into its conversation, best-effort: the generation it
-   * was issued under gates the write in Rust (a stale save no-ops), deleted
-   * conversations are never resurrected — the guard runs again when the
-   * save's turn in the chain comes up, not just at enqueue time — and a
-   * failure logs without touching the in-memory conversation.
+   * Persist one turn, best-effort. The issuing generation gates the write in
+   * Rust, so a stale save no-ops. The deleted-conversation guard runs at
+   * enqueue time and again when the save runs. A failure only logs.
    */
   #persistTurn(conversation: ChatConversation, turn: ChatTurn, createdMs: number): void {
     const { chatHistory, logger, emitConversationsChanged } = this.#deps
@@ -599,10 +559,8 @@ class ChatSessionImpl implements ChatSession {
     this.#pendingSaves.set(conversation.id, chained)
   }
 
-  // Resume the latest conversation — unless it has been idle past the
-  // cutoff (then the next message starts a fresh one and the old chat stays
-  // in the history). Guarded against races: by the time the rows arrive the
-  // user may have started typing into the fresh conversation.
+  // Resume the latest conversation unless it has been idle past the cutoff.
+  // The user may have started a fresh conversation before the rows arrive.
   async #resume(attempt: { active: boolean }): Promise<void> {
     const { chatHistory, clock, logger } = this.#deps
     const session = this.#sessionCounter

@@ -32,9 +32,6 @@ export function isGraphNameTaken(cleanName: string, roots: readonly string[]): b
   return roots.some((root) => graphNameFromRoot(root).toLowerCase() === cleanName.toLowerCase())
 }
 
-/**
- * Absolute graph root for a cleaned folder name inside a container's Documents directory.
- */
 export function graphRootForName(documentsRoot: string, cleanName: string): string {
   return `${documentsRoot}/${cleanName}`
 }

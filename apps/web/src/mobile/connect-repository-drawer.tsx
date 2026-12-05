@@ -7,7 +7,9 @@ import { useGithubConnected } from '@/hooks/use-github-connected.ts'
 interface ConnectRepositoryDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The host the user chose; the caller opens that host's own sheet. */
+  /**
+   * The host the user chose; the caller opens that host's own sheet.
+   */
   onChoose: (host: RepositoryHost) => void
 }
 

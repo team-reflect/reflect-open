@@ -42,9 +42,6 @@ export function createTestToastController(): TestToastController {
   }
 }
 
-/**
- * Returns a `wrapper` for `renderInApp` that provides `toastController`.
- */
 export function withToastController(
   toastController: ToastController,
 ): (children: ReactNode) => ReactNode {

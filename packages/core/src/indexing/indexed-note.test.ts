@@ -50,7 +50,7 @@ describe('buildIndexedNote', () => {
     expect(indexed.assets).toEqual(['notes/assets/p.png', 'assets/p.png'])
   })
 
-  it('derives v1 subject aliases from a `//` title, after frontmatter aliases', () => {
+  it('derives Reflect Classic subject aliases from a `//` title, after frontmatter aliases', () => {
     const source = '---\naliases: [Mummy]\n---\n# Charlotte MacCaw // Mum\n\nHi.'
     const indexed = buildIndexedNote(parseNote({ path: 'notes/charlotte.md', source }), {
       fileHash: 'h',

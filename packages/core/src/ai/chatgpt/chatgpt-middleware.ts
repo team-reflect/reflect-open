@@ -15,9 +15,6 @@ export type ChatGptPlanErrorKind =
   | 'unsupported'
   | 'unavailable'
 
-/**
- * Where users manage their ChatGPT plan usage.
- */
 export const CHATGPT_MANAGE_USAGE_URL = 'https://chatgpt.com/settings/usage'
 
 /**
@@ -70,7 +67,8 @@ export function chatGptPlanErrorKind(code: string): ChatGptPlanErrorKind | null 
 }
 
 /**
- * The error code inside an API error body or a stream error part.
+ * The error code inside an API error body or a stream error part. A string
+ * value is parsed as JSON first.
  */
 function errorCode(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -113,13 +111,7 @@ export function toChatGptPlanError(error: unknown): ChatGptPlanError | null {
  * retried.
  */
 export function chatGptMiddleware(listener: {
-  /**
-   * Hears every classified error.
-   */
   readonly onError: (error: ChatGptPlanError) => void
-  /**
-   * Hears every stream that finished.
-   */
   readonly onFinish: () => void
 }): LanguageModelMiddleware {
   const classify = (error: unknown): unknown => {

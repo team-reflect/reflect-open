@@ -1,6 +1,6 @@
-//! Filesystem watcher for the open graph (Plan 04b).
+//! Filesystem watcher for the open graph.
 //!
-//! A debounced `notify` watcher over the graph root. It's the **sole** trigger
+//! A debounced `notify` watcher over the graph root. It is the **sole** trigger
 //! for incremental re-indexing: an edit (ours or external) writes the markdown
 //! file, the watcher fires, and the frontend re-indexes that file. The index
 //! lives under `.reflect/`, which is filtered out here, so index writes can't
@@ -11,11 +11,10 @@
 //! envelopes under `.reflect/inbox/`. Non-note consumers filter by path. The
 //! frontend resolves create-vs-delete and re-indexes (content-hash gated).
 //!
-//! Directory-level changes are deliberately **not** diffed here: no platform
-//! enumerates the descendants of a renamed or removed folder, so the watcher
-//! only reports "something structural changed" (`index:reconcile`) and the
-//! frontend answers with its ordinary full reconcile pass — re-list, hash
-//! gate, prune. One coarse signal instead of a shadow manifest. A watch error
+//! Directory-level changes are **not** diffed here: no platform enumerates the
+//! descendants of a renamed or removed folder, so the watcher only reports
+//! "something structural changed" (`index:reconcile`). The frontend answers
+//! with its full reconcile pass (re-list, hash gate, prune). A watch error
 //! reports the same signal.
 
 use std::path::{Path, PathBuf};
@@ -49,26 +48,21 @@ pub struct WatcherState(pub Mutex<Option<(PathBuf, FileId, GraphDebouncer)>>);
 /// files.
 ///
 /// The platform-recommended `FileIdMap` stats **every path under the graph
-/// root** — including `.git/objects/**` (which local history grows on every
-/// edit session) and `.reflect/` — at every `watch_start` and again on every
-/// FSEvents rescan: a multi-second launch burn on mature graphs. But the
-/// cache cannot simply be dropped (`NoCache`): FSEvents carries no rename
-/// cookies, so file IDs are the only thing stitching an external
-/// `old.md → new.md` into one event. Unstitched, the From/To halves sit in
-/// independent debounce queues and can flush in different batches — and the
+/// root**, including `.git/objects/**` and `.reflect/`, at every `watch_start`
+/// and on every FSEvents rescan, which slows launch on mature graphs. The
+/// cache cannot be dropped (`NoCache`): FSEvents carries no rename cookies, so
+/// file IDs alone stitch an external `old.md -> new.md` into one event.
+/// Unstitched, the From/To halves can flush in different batches, and the
 /// frontend's move healing pairs remove+upsert **within one batch** only, so
-/// a split rename degrades to delete+create: open sessions and routes miss
-/// the move and derived state is rebuilt instead of carried.
+/// a split rename degrades to delete+create.
 ///
-/// So: same cache contract, pruned walk. Below the watch root, hidden names
-/// (`.git`, `.reflect`, `.DS_Store` — the same blackout `collect_changes`
-/// applies to events) and the shared prune list (`node_modules` and friends)
-/// never enter the cache, at install time or from later create events.
-/// Rename stitching only matters for paths the watcher tracks, and those are
-/// exactly the paths the pruned walk retains — visible temp names included,
-/// so an external editor's atomic `note.md.tmp → note.md` save still
-/// stitches. Components *above* the root don't count: a graph legitimately
-/// lives under a hidden directory like `~/.config`.
+/// So the cache keeps its contract with a pruned walk. Below the watch root,
+/// hidden names (the blackout `collect_changes` applies to events) and the
+/// shared prune list never enter the cache, at install time or from later
+/// create events. Rename stitching matters only for tracked paths, and the
+/// pruned walk keeps all of them, visible temp names included, so an atomic
+/// `note.md.tmp -> note.md` save still stitches. Components *above* the root
+/// do not count: a graph can live under a hidden directory like `~/.config`.
 #[derive(Debug)]
 pub struct PrunedFileIdMap {
     root: PathBuf,
@@ -85,8 +79,7 @@ impl PrunedFileIdMap {
 }
 
 /// Whether `path` may enter the cache: every component below `root` must be
-/// visible and off the prune list. Paths outside the root pass — the cache
-/// has no opinion on other watch targets.
+/// visible and off the prune list. Paths outside the root pass.
 fn cache_keeps(root: &Path, path: &Path) -> bool {
     let Ok(rel) = path.strip_prefix(root) else {
         return true;
@@ -114,7 +107,7 @@ impl FileIdCache for PrunedFileIdMap {
             .max_depth(depth)
             .into_iter()
             // `filter_entry` prunes whole subtrees: the walk never descends
-            // into an excluded directory, which is the entire point.
+            // into an excluded directory.
             .filter_entry(move |entry| cache_keeps(&root, entry.path()));
         for entry in walk.flatten() {
             self.ids.add_single_path(entry.path());
@@ -144,18 +137,17 @@ struct BatchEffects {
 /// Graph-relative wire path if `path` is tracked: an eligible markdown note
 /// or supported attachment anywhere visible (the shared classification), an
 /// audio-memo recording (anything under `audio-memos/`), or a spooled capture
-/// envelope (`.json` under `.reflect/inbox/` — the one carve-out from the
-/// `.reflect/` blackout; the envelope is the spool's commit point and
-/// triggers the capture drain), else `None`. Pure — the filtering rule,
-/// unit-tested.
+/// envelope (`.json` under `.reflect/inbox/`, the one carve-out from the
+/// `.reflect/` blackout: the envelope is the spool's commit point and
+/// triggers the capture drain), else `None`.
 fn tracked_relpath(path: &Path, root: &Path) -> Option<String> {
     let rel = path.strip_prefix(root).ok()?;
     let rel_str = to_slash_lossy(rel);
     if rel_str.starts_with(".reflect/inbox/") && rel_str.ends_with(".json") {
         return Some(rel_str);
     }
-    // An iCloud eviction placeholder tracks as the file it stands in for —
-    // eviction/re-download events must never read as a stub appearing or the
+    // An iCloud eviction placeholder tracks as the file it stands in for, so
+    // eviction and re-download events never read as a stub appearing or the
     // note being deleted (Plan 21).
     let logical = evicted_logical_path(rel);
     let rel = logical.as_deref().unwrap_or(rel);
@@ -177,22 +169,22 @@ fn tracked_relpath(path: &Path, root: &Path) -> Option<String> {
 /// wins) plus the coarse reconcile signal. Create/modify vs delete is decided
 /// by whether the file currently stats; the same stat supplies the upsert's
 /// `modified_ms`. A file that is gone but has an eviction placeholder in its
-/// place was offloaded by iCloud, not deleted: no event — the index keeps its
-/// last-known content until re-download.
+/// place was offloaded by iCloud, not deleted: no event, and the index keeps
+/// its last-known content until re-download.
 ///
 /// An **untracked but visible** path flips `reconcile` when it is (or was) a
 /// directory: a folder created, renamed, or removed can hold tracked
 /// descendants the platform never enumerates. Hidden paths (`.reflect/`
-/// index churn, `.git/`) can never flip it — that is what keeps the
-/// reconcile pass's own index writes from looping back in here.
+/// index churn, `.git/`) never flip it, so the reconcile pass's own index
+/// writes do not loop back in here.
 fn collect_changes(paths: &[PathBuf], root: &Path) -> BatchEffects {
     let mut seen: std::collections::BTreeMap<String, FileChange> =
         std::collections::BTreeMap::new();
     let mut reconcile = false;
     for path in paths {
         if let Some(rel) = tracked_relpath(path, root) {
-            // Stat the *logical* path — for placeholder events it differs
-            // from the event path, and it is what consumers read.
+            // Stat the *logical* path: for placeholder events it differs from
+            // the event path, and it is the path the frontend reads.
             let logical = root.join(&rel);
             let change = match std::fs::symlink_metadata(&logical) {
                 // Discovery never lists symlinks; a tracked name replaced by
@@ -209,10 +201,9 @@ fn collect_changes(paths: &[PathBuf], root: &Path) -> BatchEffects {
                     continue;
                 }
                 // A dataless file (modern macOS eviction) stats fine but its
-                // bytes are remote: emitting an upsert would send the live
-                // pass into a blocking on-demand download. Same rule as the
-                // stub form below — evicted, not deleted, no event; the
-                // re-download (or a targeted request) emits the real upsert.
+                // bytes are remote, and an upsert would start a blocking
+                // on-demand download. As with the stub form below: evicted,
+                // not deleted, no event. The re-download emits the upsert.
                 Ok(meta) if reflect_graph_paths::is_dataless(&meta) => continue,
                 Ok(meta) => FileChange {
                     path: rel.clone(),
@@ -240,12 +231,12 @@ fn collect_changes(paths: &[PathBuf], root: &Path) -> BatchEffects {
         } else if let Ok(rel) = path.strip_prefix(root) {
             let visible = wire_path(rel).is_some_and(|wire| !has_pruned_component(&wire));
             if !visible {
-                continue; // hidden, pruned, or unrepresentable — the blackout
+                continue; // hidden, pruned, or unrepresentable: the blackout
             }
             match std::fs::symlink_metadata(path) {
                 Ok(meta) if meta.is_dir() => reconcile = true,
                 // Gone, and not a tracked file's removal: this may have been
-                // a directory rename-away — only a re-listing can tell.
+                // a directory rename-away, which only a re-listing can tell.
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => reconcile = true,
                 _ => {}
             }
@@ -308,7 +299,7 @@ fn watch_graph(root: &Path, handler: impl DebounceEventHandler) -> notify::Resul
 /// The graph lock is held from reading the root until the new debouncer is
 /// installed, so a concurrent `graph_open` can't swap the root mid-install and
 /// leave a watcher bound to the previous graph emitting events attributed to
-/// the new one. Lock order is graph → watcher; nothing locks the reverse way,
+/// the new one. Lock order is graph, then watcher; nothing locks the reverse way,
 /// so this can't deadlock.
 impl Core {
     pub fn watch_start(self: &Arc<Self>) -> AppResult<()> {
@@ -477,9 +468,9 @@ mod tests {
                 Some(rel)
             );
         }
-        // The description file lives under assets/ too — tracking it would
-        // loop a write back into the controller, so it must never be tracked
-        // (`assets/` is a reserved tree: its markdown is metadata, not notes).
+        // The description file lives under assets/ too. Tracking it would loop
+        // a write back into the controller (`assets/` is a reserved tree: its
+        // markdown is metadata, not notes).
         assert_eq!(
             tracked_relpath(Path::new("/g/assets/diagram.png.reflect.md"), root),
             None
@@ -492,7 +483,7 @@ mod tests {
     #[test]
     fn collect_changes_dedupes_and_marks_missing_as_remove() {
         let root = Path::new("/g");
-        // These paths don't exist on disk → "remove"; deduped by path. A
+        // These paths do not exist on disk, so they are removals, deduped by path. A
         // missing *tracked* file is a precise removal, never a reconcile.
         let effects = collect_changes(
             &[
@@ -525,7 +516,7 @@ mod tests {
         assert_eq!(effects.changes.len(), 1);
         assert_eq!(effects.changes[0].path, "notes/a.md");
         assert_eq!(effects.changes[0].kind, ChangeKind::Upsert);
-        // A real timestamp, not epoch zero — All Notes sorts and labels by it.
+        // A real timestamp, not epoch zero: All Notes sorts and labels by it.
         assert!(effects.changes[0].modified_ms.is_some_and(|ms| ms > 0));
         assert!(!effects.reconcile);
     }
@@ -536,12 +527,12 @@ mod tests {
         let root = dir.path();
         std::fs::create_dir_all(root.join("Projects/deep")).unwrap();
 
-        // A visible directory that exists (created or renamed in)…
+        // A visible directory that exists (created or renamed in),
         let created = collect_changes(&[root.join("Projects")], root);
         assert!(created.reconcile);
         assert!(created.changes.is_empty());
 
-        // …and a visible path that is gone (renamed away or removed): the
+        // and a visible path that is gone (renamed away or removed): the
         // platform never enumerates the descendants either way.
         let removed = collect_changes(&[root.join("Archive")], root);
         assert!(removed.reconcile);
@@ -549,10 +540,9 @@ mod tests {
 
     #[test]
     fn pruned_dependency_trees_are_invisible_to_live_events() {
-        // `npm install` inside an adopted vault: thousands of markdown files
-        // land under `node_modules/`, none of which the listing will ever
-        // contain. The watcher must neither upsert them nor reconcile for
-        // them — the same lexical rule the walk prunes by.
+        // `npm install` inside an adopted vault: markdown files land under
+        // `node_modules/`, which the listing never contains. The watcher
+        // neither upserts them nor reconciles for them, by the walk's rule.
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         std::fs::create_dir_all(root.join("node_modules/pkg")).unwrap();
@@ -623,9 +613,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         std::fs::create_dir_all(root.join(".reflect")).unwrap();
-        // Index writes and checkpoints under `.reflect/` — exactly what the
-        // reconcile pass itself produces. Feeding them back as reconcile
-        // demands would loop forever.
+        // Index writes and checkpoints under `.reflect/`, which the reconcile
+        // pass itself produces. Feeding them back as reconcile demands would
+        // loop forever.
         let effects = collect_changes(
             &[
                 root.join(".reflect/index.sqlite"),
@@ -674,7 +664,7 @@ mod tests {
     #[test]
     fn eviction_emits_nothing_when_the_placeholder_is_present() {
         // iCloud offloaded the note: the file is gone but its `.icloud` stub
-        // remains. That must not read as a deletion — the index keeps the
+        // remains. That must not read as a deletion: the index keeps the
         // note's last-known content until re-download.
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();

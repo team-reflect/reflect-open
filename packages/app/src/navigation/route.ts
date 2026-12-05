@@ -1,11 +1,6 @@
 /**
- * Typed product routes (Plan 06). These are app states, not page names — the
- * integration point for navigation, back/forward history, and later deep links
- * and CLI `open` (Plan 14).
- *
- * Note identity is the graph-relative path in the first wave (Plan 03), so the
- * note route carries `path` — the reserved frontmatter `id` can join it later
- * without breaking the shape.
+ * Typed product routes: app states, not page names. The note route carries
+ * the graph-relative `path`, which is the note identity.
  */
 import { returnNull } from '@ocavue/utils'
 import { isIsoDate } from '@reflect/utils'
@@ -82,9 +77,6 @@ export interface RouteMeta<R extends Route> {
 
 const today = (): Route => ({ kind: 'today' })
 
-/**
- * The metadata of every route kind, in one place.
- */
 export const ROUTE_META: { readonly [K in Route['kind']]: RouteMeta<RouteOf<K>> } = {
   today: {
     section: 'daily',
@@ -143,8 +135,7 @@ export function rootSectionForRoute(route: Route): Section | null {
 export type NoteRoute = Extract<Route, { kind: 'daily' | 'note' }>
 
 /**
- * Structural route equality (used to avoid pushing no-op history entries).
- * Every route is a flat object of primitives.
+ * Structural route equality. Every route is a flat object of primitives.
  */
 export function routesEqual(a: Route, b: Route): boolean {
   const aFields = Object.entries(a)
@@ -156,9 +147,8 @@ export function routesEqual(a: Route, b: Route): boolean {
 
 /**
  * The route a resolved note path navigates to: a real-calendar daily date opens
- * the daily view; anything else — including a `daily/…` file whose name is a
- * well-formed but impossible date (e.g. `2026-02-31`), which `dailyPath` would
- * reject — opens as a plain note so navigation can never crash the workspace.
+ * the daily view. Anything else opens as a plain note, including a `daily/…`
+ * file with an impossible date (e.g. `2026-02-31`) that `dailyPath` rejects.
  */
 export function routeForPath(path: string): NoteRoute {
   const date = isDaily(path) ? dateFromDailyPath(path) : null
@@ -166,9 +156,8 @@ export function routeForPath(path: string): NoteRoute {
 }
 
 /**
- * The daily date a route is anchored on: today's date for the `today` route
- * (hence the `today` parameter), the route's own date for `daily/:date`, and
- * null for any route that isn't a daily view (notes, search, chat, settings).
+ * The daily date a route is anchored on: `today` for the `today` route, the
+ * route's own date for `daily/:date`, and null for any other route.
  */
 function dailyDateForRoute(route: Route, today: string): string | null {
   switch (route.kind) {
@@ -187,9 +176,8 @@ function dailyDateForRoute(route: Route, today: string): string | null {
  * when the route isn't a daily view, where the focused day is irrelevant.
  *
  * The stream keeps a single `daily/:date` route as focus moves between days, so
- * the focused day — not the routed one — is what both the context sidebar and
- * note-scoped commands must point at. This is the one place that precedence
- * lives, so those two surfaces can never disagree about which day they target.
+ * the focused day, not the routed one, is the target. Keeping this precedence
+ * in one place stops the context sidebar and note-scoped commands from disagreeing.
  */
 export function effectiveDailyDate(
   route: Route,
@@ -201,9 +189,8 @@ export function effectiveDailyDate(
 }
 
 /**
- * The note file a route is editing — what note-scoped commands (pin, …) act
- * on: a note route's path, a daily route's file (today's for the `today`
- * route), and null for screens that edit no note (search, chat, settings).
+ * The note file a route is editing: a note route's path, a daily route's file
+ * (today's for the `today` route), and null for screens that edit no note.
  */
 export function notePathForRoute(route: Route, today: string): string | null {
   if (route.kind === 'note') {
@@ -230,10 +217,10 @@ export function focusedNotePathForRoute(
 
 /**
  * The invariant the router maintains on every entry: a `daily` route never
- * carries an impossible calendar date past the boundary (`dailyPath` would
- * throw on one downstream). A malformed date collapses to the `today` route —
- * the same anchoring the stream would choose — so views consuming
- * the router can trust `route.date` without re-validating it.
+ * carries an impossible calendar date (`dailyPath` throws on one downstream).
+ * A malformed date collapses to the `today` route, so views can trust
+ * `route.date` without re-validating it.
+
  */
 export function normalizeRoute(route: Route): Route {
   return route.kind === 'daily' && !isIsoDate(route.date) ? { kind: 'today' } : route

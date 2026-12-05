@@ -68,8 +68,7 @@ export interface NoteCreationService {
 const ULID_NOTE_PATH_RE = /^notes\/[0-7][0-9a-hjkmnp-tv-z]{25}\.md$/
 
 /**
- * Is `path` a ULID placeholder name: a note born untitled that has not yet
- * shed it for a title slug?
+ * True for a note born untitled that has not yet been renamed to a title slug.
  */
 export function isUntitledNotePath(path: string): boolean {
   return ULID_NOTE_PATH_RE.test(path)
@@ -190,10 +189,6 @@ class NoteCreationServiceImpl implements NoteCreationService {
     )
   }
 
-  /**
-   * The on-disk source for a brand-new note: `id:` frontmatter + H1 title,
-   * plus an optional body block under the title.
-   */
   #newNoteSource(title: string, body?: string): string {
     const content = body ? `# ${title.trim()}\n\n${body.trim()}\n` : `# ${title.trim()}\n`
     return upsertFrontmatter(content, { id: this.#deps.id.noteId() })

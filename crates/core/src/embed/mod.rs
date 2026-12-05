@@ -1,13 +1,13 @@
 //! The local embedding runtime (Plan 09): the `reflect-embed` model, off the
-//! UI thread, with its status on `embed:status` events. Every failure degrades to a reported "unavailable" state (the same
-//! recoverable contract as sqlite-vec): semantic search is strictly additive,
-//! so nothing here may ever take the app down.
+//! UI thread, with its status on `embed:status` events. Every failure degrades
+//! to a reported "unavailable" state, as with sqlite-vec: semantic search is
+//! additive, so no failure here takes the app down.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use reflect_embed::{MODEL_ID, MODEL_SIZE, Model};
+use reflect_embed::{MODEL_ID, MODEL_SIZE_BYTES, Model};
 use reflect_types::{
     AppError, AppResult, ChunkHash, ChunkToEmbed, EmbedProgress, EmbedStatus, EmbeddedChunk,
 };
@@ -32,7 +32,6 @@ enum Runtime {
     Failed(String),
 }
 
-/// Process-wide embedding runtime state.
 #[derive(Default)]
 pub struct EmbedState(Mutex<Runtime>);
 
@@ -65,12 +64,11 @@ fn emit_status(host: &dyn Host, status: &EmbedStatus) {
 }
 
 /// Record download progress on the runtime state, so an `embed_status` poll
-/// (e.g. a UI surface mounted mid-download) reports the same bytes as the
-/// `embed:status` events, then emit it. Only an in-flight load is updated.
+/// reports the same bytes as the `embed:status` events, then emit it. Only an in-flight load is updated.
 fn report_progress(host: &dyn Host, state: &Mutex<Runtime>, downloaded: u64) {
     let progress = EmbedProgress {
         downloaded,
-        total: MODEL_SIZE,
+        total: MODEL_SIZE_BYTES,
     };
     if let Ok(mut runtime) = state.lock()
         && matches!(*runtime, Runtime::Loading { .. })
@@ -99,7 +97,7 @@ async fn ensure_model_file(
         // `abs_diff`: the count drops to zero when the server ignores the
         // resume range and the download starts over.
         let due = emitted.is_none_or(|last| {
-            downloaded.abs_diff(last) >= PROGRESS_EMIT_STEP || downloaded == MODEL_SIZE
+            downloaded.abs_diff(last) >= PROGRESS_EMIT_STEP || downloaded == MODEL_SIZE_BYTES
         });
         if due {
             emitted = Some(downloaded);
@@ -110,8 +108,7 @@ async fn ensure_model_file(
 }
 
 impl Core {
-    /// Current runtime status (poll on startup; live changes arrive on
-    /// `embed:status` events).
+    /// Current runtime status. Live changes arrive on `embed:status` events.
     pub fn embed_status(&self) -> AppResult<EmbedStatus> {
         if !reflect_embed::supported() {
             return Ok(EmbedStatus::Unsupported);

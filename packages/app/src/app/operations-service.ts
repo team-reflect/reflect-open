@@ -13,9 +13,6 @@ import {
  * Listeners run synchronously inside the mutation that caused them.
  */
 export interface OperationsService extends ProgressPort, Store<readonly Operation[]> {
-  /**
-   * Removes an operation by id.
-   */
   dismiss(id: number): void
 }
 

@@ -36,7 +36,7 @@ const CLI_BINARY: &str = if cfg!(windows) {
     "reflect"
 };
 
-/// Everything derived from the open graph that the three commands share.
+/// Everything derived from the open graph.
 struct SkillContext {
     skill_name: String,
     dir: PathBuf,

@@ -20,11 +20,10 @@ export interface AiPromptServiceDeps {
 }
 
 /**
- * The saved AI prompts (the editor AI menu's user library): CRUD over the
- * `aiPrompts` settings key. Prompts are global across graphs (they are
- * workflow, not note content), and every write rebuilds from the settings as
- * they are when the update applies, so concurrent edits do not overwrite
- * each other.
+ * The saved AI prompts: CRUD over the `aiPrompts` settings key. Prompts are
+ * global across graphs (they are workflow, not note content), and every write
+ * rebuilds from the settings as they are when the update applies, so
+ * concurrent edits do not overwrite each other.
  *
  * As a {@link Store}, its value is the saved prompts, in display order. It
  * notifies only when the list changes, not on other settings changes.

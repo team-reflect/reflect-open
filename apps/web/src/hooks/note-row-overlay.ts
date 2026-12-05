@@ -4,12 +4,11 @@ import { useSelector, useStore } from '@/lib/use-store.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /*
- * The optimistic read overlay for note index rows lives in `@reflect/core`
- * (`NoteRowService`); this module is its React view.
+ * React view of the optimistic note-row overlay (`NoteRowService` in `@reflect/core`).
  */
 
 /**
- * Subscribe a component to `path`'s overlay on the open graph; `null` when none.
+ * The overlay of `path` on the open graph, or `null`.
  */
 export function useNoteRowOverlay(path: string): NoteRowOverlay | null {
   const { noteRows } = useCoreServices()
@@ -21,7 +20,7 @@ export function useNoteRowOverlay(path: string): NoteRowOverlay | null {
 }
 
 /**
- * Subscribe a component to every overlay on the open graph, by path.
+ * Every overlay on the open graph, by path.
  */
 export function useNoteRowOverlays(): ReadonlyMap<string, NoteRowOverlay> {
   const { noteRows } = useCoreServices()

@@ -11,10 +11,10 @@ import { BacklinkSnippet } from './backlink-snippet.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
- * A context with one round task, one square box, and a nested round task —
- * the anchors mirror what `extractSnippetTasks` produces for this markdown
- * (exercised for real in `@reflect/core`'s tests; here they are fixtures so
- * the click wiring is what's under test).
+ * A context with one round task, one square box, and a nested round task.
+ * The anchors mirror what `extractSnippetTasks` produces for this markdown
+ * (`@reflect/core`'s tests cover that); here they are fixtures so the click
+ * wiring is under test.
  */
 const SNIPPET = [
   '- [[Roadmap]] kickoff',

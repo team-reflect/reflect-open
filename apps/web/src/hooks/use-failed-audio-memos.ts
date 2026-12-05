@@ -8,7 +8,7 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 interface FailedAudioMemos {
   memos: FailedAudioMemo[]
   /**
-   * The memo that is transcribed again right now.
+   * The memo being transcribed again.
    */
   retryingMemo: FailedAudioMemo | null
   retry: (memo: FailedAudioMemo) => void

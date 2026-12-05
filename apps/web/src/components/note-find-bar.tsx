@@ -14,7 +14,9 @@ function statusText(active: number, total: number): string {
   return `Match ${active} of ${total}`
 }
 
-/** Compact, non-modal browser-style Find chrome for the active note. */
+/**
+ * Compact, non-modal browser-style Find chrome for the active note.
+ */
 export function NoteFindBar(): ReactElement | null {
   const find = useNoteFind()
   const inputRef = useRef<HTMLInputElement>(null)

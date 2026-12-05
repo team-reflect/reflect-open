@@ -6,17 +6,11 @@ export interface TestSystemPreferencesOptions {
   colorScheme?: ColorScheme
 }
 
-/**
- * System preferences that a test sets with `set` on each store.
- */
 export interface TestSystemPreferencesService extends SystemPreferencesService {
   readonly reducedMotion: WritableStore<boolean>
   readonly colorScheme: WritableStore<ColorScheme>
 }
 
-/**
- * Defaults to no reduced motion and a light color scheme.
- */
 export function createTestSystemPreferencesService(
   options?: TestSystemPreferencesOptions,
 ): TestSystemPreferencesService {

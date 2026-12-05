@@ -16,15 +16,22 @@ function detectMonthInput(): boolean {
 const supportsMonthInput = detectMonthInput()
 
 interface MonthPickerProps {
-  /** The strip header's `YYYY-MM` month. */
+  /**
+   * The strip header's `YYYY-MM` month.
+   */
   month: string
-  /** The selection's `YYYY-MM` month. */
+  /**
+   * The selection's `YYYY-MM` month.
+   */
   selected: string
-  /** Today's `YYYY-MM` month. */
+  /**
+   * Today's `YYYY-MM` month.
+   */
   today: string
-  /** Pick a `YYYY-MM` month. */
   onPick: (month: string) => void
-  /** The trigger's content: the month title. */
+  /**
+   * The trigger's content: the month title.
+   */
   children: ReactNode
 }
 

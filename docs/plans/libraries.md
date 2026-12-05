@@ -60,7 +60,7 @@ first-party and MIT, so there is no copyleft constraint.
 
 ## Notes & caveats
 
-- **Plan 13 is closed by product decision:** no ZIP/JSON/HTML export or V1 migration
+- **Plan 13 is closed by product decision:** no ZIP/JSON/HTML export or Reflect Classic migration
   dependencies. The graph folder's markdown and assets are the portability surface.
 - **The CLI (Plan 14) is a Rust binary** (replacing the earlier `cac` + `node:sqlite`
   choice): bundled rusqlite gives the same SQLite + FTS5 as the app via one lockfile, and

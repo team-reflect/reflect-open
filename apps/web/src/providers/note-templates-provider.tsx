@@ -8,14 +8,6 @@ import {
   type ReactNode,
 } from 'react'
 
-/**
- * Open state for the template surfaces (docs/porting/note-templates.md):
- * the "Insert Template…" picker and the "New template" name dialog — provided
- * once per workspace so the template commands and the
- * dialogs themselves share one definition of "open", the same shape as the
- * shortcuts provider.
- */
-
 interface NoteTemplatesContextValue {
   pickerOpen: boolean
   createOpen: boolean
@@ -27,6 +19,10 @@ interface NoteTemplatesContextValue {
 
 const NoteTemplatesContext = createContext<NoteTemplatesContextValue | null>(null)
 
+/**
+ * Open state for the "Insert Template…" picker and the "New template" name
+ * dialog, one per workspace (docs/porting/note-templates.md).
+ */
 export function NoteTemplatesProvider({ children }: { children: ReactNode }): ReactElement {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)

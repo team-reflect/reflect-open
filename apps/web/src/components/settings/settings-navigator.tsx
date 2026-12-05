@@ -6,7 +6,9 @@ import type { SettingsSectionId } from './sections.ts'
 import { useActiveSettingsSection } from './use-active-settings-section.ts'
 import { useVisibleSettingsSections } from './use-visible-settings-sections.ts'
 
-/** Where the sliding marker sits, in the rail's own coordinates. */
+/**
+ * Where the sliding marker sits, in the rail's own coordinates.
+ */
 interface MarkerPosition {
   top: number
   height: number
@@ -22,7 +24,7 @@ interface SettingsNavigatorProps {
  * track to the section currently being read. Clicking an entry
  * smooth-scrolls the page to its card. The settings route only shows the
  * rail when the gutter is wide enough (a container query), so it must cope
- * with mounting at `display: none` — the marker re-measures when the rail
+ * with mounting at `display: none`, the marker re-measures when the rail
  * gains a size.
  */
 export function SettingsNavigator({ className }: SettingsNavigatorProps): ReactElement {

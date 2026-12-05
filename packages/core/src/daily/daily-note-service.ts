@@ -15,7 +15,7 @@ export interface DailyNotesRange {
    */
   end: string
   /**
-   * Row cap — the most recent days in range win.
+   * Row cap. The most recent days in range win.
    */
   limit: number
 }
@@ -39,20 +39,19 @@ export interface DailyNoteService {
   /**
    * Daily notes within `[start, end]` (inclusive), most recent first, capped at
    * `limit`. Daily files are created lazily on first write, so a row means the
-   * day has real content. Private dailies are excluded in SQL so they don't
-   * consume cap slots — the AI privacy gate still re-checks every row live.
+   * day has real content. SQL excludes private dailies so they take no cap
+   * slots. The AI privacy gate still re-checks every row live.
    */
   listDailyNotes(range: DailyNotesRange): Promise<DailyNoteRow[]>
   /**
-   * V1's wake-to-today: calls `listener` with the new date when the app
-   * returns to the foreground on a later calendar date than it was last seen
-   * on. An app left open across midnight rolls over through
-   * `TodayService` instead, so this only reports the backgrounded case. The
-   * caller navigates; this service does not.
+   * Reflect Classic's wake-to-today: calls `listener` with the new date when
+   * the app returns to the foreground on a different calendar date than it was
+   * last seen on. An app left open across midnight rolls over through
+   * `TodayService` instead.
    *
-   * The date is read from the wall clock (`now()`) at each visibility change,
-   * not from `TodayService`: it refreshes its cached date on the same
-   * visibility event, and listener order must not decide the result.
+   * The date comes from the wall clock, not from `TodayService`: that service
+   * refreshes its cached date on the same visibility event, and listener order
+   * must not decide the result.
    */
   subscribeWakeOnNewDay(listener: (today: string) => void): Unlisten
 }

@@ -8,14 +8,19 @@ import { Textarea } from '@/components/ui/textarea.tsx'
 interface TextSettingDrawerProps {
   title: string
   description: string
-  /** Accessible name of the textarea. */
   ariaLabel: string
   placeholder: string
-  /** Characters kept on save; longer drafts show a warning and are truncated. */
+  /**
+   * Characters kept on save. Longer drafts show a warning and are truncated.
+   */
   maxLength: number
-  /** Textarea rows; `1` renders a single-line field where Return saves. */
+  /**
+   * `1` renders a single-line field where Return saves.
+   */
   rows: number
-  /** Canonicalize a draft before it is saved or compared with the default. */
+  /**
+   * Canonicalizes a draft before it is saved or compared with the default.
+   */
   normalize: (value: string) => string
   value: string
   open: boolean
@@ -23,7 +28,6 @@ interface TextSettingDrawerProps {
   onSave: (value: string) => void
 }
 
-/** The mobile editor for one free-text setting: Save persists, Clear empties. */
 export function TextSettingDrawer({
   title,
   open,

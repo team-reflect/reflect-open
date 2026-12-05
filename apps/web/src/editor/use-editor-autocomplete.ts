@@ -8,11 +8,17 @@ import type {
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/** The `[[` and `#` autocomplete search handlers a {@link NoteEditor} wires up. */
+/**
+ * The `[[` and `#` autocomplete search handlers a {@link NoteEditor} wires up.
+ */
 export interface EditorAutocomplete {
-  /** Search notes for the `[[` menu: ranked suggestions plus a trailing "Create" row. */
+  /**
+   * Search notes for the `[[` menu: ranked suggestions plus a trailing "Create" row.
+   */
   onWikilinkSearch: WikilinkSearchHandler
-  /** Search tags for the `#` menu, most-used first. */
+  /**
+   * Search tags for the `#` menu, most-used first.
+   */
   onTagSearch: TagSearchHandler
 }
 

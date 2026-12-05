@@ -20,40 +20,30 @@ const DELETE_ICON = <Trash2 className="size-4" />
 interface MobileTaskRowProps {
   task: OpenTask
   /**
-   * Show the source-note date — date buckets aggregate tasks from many notes.
+   * Date buckets aggregate tasks from many notes, so their rows show the
+   * source-note date.
    */
   showSource: boolean
-  /**
-   * Toggle the task's checkbox through the guarded write-back.
-   */
   onToggle: (task: OpenTask) => void
   /**
-   * Open the quick-edit sheet for this task (V1 mobile: tap edits in place).
+   * Opens the quick-edit sheet (Reflect Classic mobile: tap edits in place).
    */
   onEdit: (task: OpenTask) => void
   /**
    * The list's one revealed row, keyed by `taskId`.
    */
   revealedRow: WritableStore<string | null>
-  /**
-   * Navigate to the task's source note (the revealed Note action).
-   */
   onOpenNote: (notePath: string) => void
   /**
-   * Delete the task outright; no confirmation, matching the sheet's Delete.
+   * Runs without confirmation, matching the sheet's Delete.
    */
   onDelete: (task: OpenTask) => void
 }
 
 /**
- * One task row on the mobile Tasks tab (V1 mobile design over Plan 18 data): a
- * round checkbox that toggles the task through the same guarded write-back as
- * desktop — with a light haptic, V1's check feedback — and the task content
- * rendered as markdown. A completed (struck) row stays visible until archived.
- * Tapping the row body gives the same light confirmation and opens the
- * quick-edit sheet instead of desktop's multi-select; there is no inline editor
- * on touch. Swiping the row left reveals the note list's gesture on tasks: an
- * open-note action and a delete action on a native-scroll {@link SwipeRow}.
+ * One task row on the mobile Tasks tab. A completed (struck) row stays visible
+ * until archived. Tapping the row body opens the quick-edit sheet instead of
+ * desktop's multi-select; there is no inline editor on touch.
  */
 export function MobileTaskRow({
   task,
@@ -151,8 +141,7 @@ export function MobileTaskRow({
               <TaskText task={task} />
             </span>
             {showSource && task.dailyDate !== null ? (
-              // The compact date, not desktop's long day label — a phone row can't
-              // spare "Mon, June 1st, 2026" (V1 mobile's small gray source label).
+              // The compact date, not desktop's long day label, to fit a phone row.
               <span className="mt-0.5 shrink-0 whitespace-nowrap text-xs text-text-muted">
                 {formatShortDate(task.dailyDate, dateFormat)}
               </span>

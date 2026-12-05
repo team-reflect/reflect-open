@@ -3,17 +3,18 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils.ts'
 
 interface FilterChipProps {
-  /** The chip's label (active chips usually show their value). */
   children: ReactNode
   active?: boolean
-  /** Chips that open a picker drawer show a chevron. */
+  /**
+   * Shows a chevron, for chips that open a picker drawer.
+   */
   hasMenu?: boolean
   onClick: () => void
 }
 
 /**
- * One badge in the All tab's filter row: a pill that toggles a filter or opens
- * its picker drawer. Defaults keep it a plain inactive toggle.
+ * One badge in the All tab's filter row. Defaults keep it a plain inactive
+ * toggle.
  */
 export function FilterChip({
   children,

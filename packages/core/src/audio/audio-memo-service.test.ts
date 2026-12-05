@@ -46,7 +46,7 @@ const ANTHROPIC_ONLY: AiProvidersState = {
 }
 
 /**
- * 2026-06-11 15:30:22.845 local — the session start the test clock reports.
+ * 2026-06-11 15:30:22.845 local: the session start the test clock reports.
  */
 const RECORDED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 const MEMO = audioMemoIdentity(RECORDED_AT, 'audio/mp4')
@@ -520,8 +520,8 @@ describe('AudioMemoService.openSession', () => {
 
     const releaseStop = recorder.holdNextStop()
     session.toggle()
-    // The recorder's stop hasn't settled, but the phase already left
-    // 'recording' — cancel is unreachable from the popover.
+    // The recorder's stop has not settled, but the phase already left
+    // 'recording', so cancel is unreachable from the popover.
     expect(phase()).toBe('transcribing')
 
     releaseStop()
@@ -539,8 +539,8 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     expect(phase()).toBe('transcribing')
 
-    // The button already reads as the idle mic — the click must not be
-    // swallowed by the stop's re-entry guard.
+    // The button already reads as the idle mic, so the stop's re-entry guard
+    // must let the click through.
     session.toggle()
     await flush()
     const starts = (): number => recorder.calls().filter((call) => call.method === 'start').length
@@ -566,7 +566,7 @@ describe('AudioMemoService.openSession', () => {
     await flush()
     expect(phase()).toBe('transcribing')
 
-    // The first capture is still in flight — the mic must accept the next memo.
+    // The first capture is still in flight; the mic accepts the next memo.
     session.toggle()
     await flush()
     expect(phase()).toBe('recording')
@@ -576,7 +576,7 @@ describe('AudioMemoService.openSession', () => {
     await flush()
     expect(phase()).toBe('transcribing')
     expect(session.get().pendingCount).toBe(2)
-    // Serial: the second memo waits — captures must land in recording order.
+    // Serial: the second memo waits, so captures land in recording order.
     expect(uploadMock).toHaveBeenCalledTimes(1)
 
     pendingFirst.resolve()
@@ -607,8 +607,8 @@ describe('AudioMemoService.openSession', () => {
     pendingFirst.reject(new AppError('io', 'disk full'))
     await flush()
     expect(phase()).toBe('error')
-    // The second memo holds behind the failure — retrying later must not
-    // write the first recording after the second.
+    // The second memo holds behind the failure, so a later retry still
+    // writes the first recording before the second.
     expect(uploadMock).toHaveBeenCalledTimes(1)
 
     session.retry()
@@ -746,7 +746,7 @@ describe('AudioMemoService.openSession', () => {
     const { session, phase, assetStore, surface } = await openSession()
     vi.spyOn(assetStore, 'uploadToPath').mockRejectedValue(new AppError('io', 'disk full'))
 
-    // Fail a capture, then hide — the error popover unmounts with the mic.
+    // Fail a capture, then hide: the error popover unmounts with the mic.
     session.toggle()
     await flush()
     session.toggle()

@@ -4,7 +4,9 @@ interface ChevronLeftIconProps {
   className?: string
 }
 
-/** V1's left chevron — a 24×24 currentColor fill. */
+/**
+ * Reflect Classic's left chevron, a 24×24 currentColor fill.
+ */
 export function ChevronLeftIcon({ className }: ChevronLeftIconProps): ReactElement {
   return (
     <svg

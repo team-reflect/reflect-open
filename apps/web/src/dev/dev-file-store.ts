@@ -1,17 +1,14 @@
 import { isNotePath, type FileMeta, type NoteCreateOutcome } from '@reflect/core'
 
-/**
- * One in-memory markdown file: contents plus a last-modified stamp.
- */
 interface DevFile {
   contents: string
   modifiedMs: number
 }
 
 /**
- * The dev bridge's filesystem: a plain in-memory map of graph-relative paths
- * to markdown, standing in for the Rust shell's `fs` commands. Mutations stamp
- * `modifiedMs` with the current time so recency sorts and the indexer's
+ * The dev bridge's filesystem: an in-memory map of graph-relative paths to
+ * markdown, standing in for the Rust shell's `fs` commands. Mutations stamp
+ * `modifiedMs` with the current time, so recency sorts and the indexer's
  * hash-reconcile behave like real files.
  */
 export interface DevFileStore {
@@ -23,9 +20,6 @@ export interface DevFileStore {
    * Files under a graph-relative directory prefix (the `dir_list` view).
    */
   listDir(dir: string): FileMeta[]
-  /**
-   * A note's markdown, or `null` when the path doesn't exist.
-   */
   read(path: string): string | null
   exists(path: string): boolean
   /**
@@ -48,7 +42,7 @@ export interface DevFileStore {
 }
 
 /**
- * UTF-8 byte length — `FileMeta.size` parity with the Rust listing.
+ * UTF-8 byte length, like `FileMeta.size` in the Rust listing.
  */
 function byteSize(contents: string): number {
   return new TextEncoder().encode(contents).length
@@ -60,7 +54,7 @@ class DevFileStoreImpl implements DevFileStore {
   constructor(seed: Record<string, string>) {
     const seedEntries = Object.entries(seed)
     for (const [position, [path, contents]] of seedEntries.entries()) {
-      // Older seeds get older stamps, one minute apart, ending "now".
+      // Older seeds get older stamps, ending "now".
       const modifiedMs = Date.now() - (seedEntries.length - position) * 60_000
       this.#files.set(path, { contents, modifiedMs })
     }
@@ -118,9 +112,8 @@ function toMeta([path, file]: [string, DevFile]): FileMeta {
 }
 
 /**
- * Create the in-memory file store, pre-populated with `seed` (path →
- * markdown). Seeded files get staggered past mtimes so recency ordering is
- * visibly non-uniform in list surfaces.
+ * Create the in-memory file store from `seed` (path to markdown). Seeded
+ * files get staggered past mtimes, so recency ordering shows in list surfaces.
  */
 export function createDevFileStore(seed: Record<string, string>): DevFileStore {
   return new DevFileStoreImpl(seed)

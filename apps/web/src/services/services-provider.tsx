@@ -16,9 +16,6 @@ export function CoreServicesProvider({
   return <CoreServicesContext value={services}>{children}</CoreServicesContext>
 }
 
-/**
- * Provides the app-layer services of this webview.
- */
 export function AppServicesProvider({
   services,
   children,
@@ -39,9 +36,6 @@ export function GraphServicesProvider({
   return <GraphServicesContext value={services}>{children}</GraphServicesContext>
 }
 
-/**
- * The {@link CoreServices} of the nearest `CoreServicesProvider`.
- */
 export function useCoreServices(): CoreServices {
   const services = use(CoreServicesContext)
   if (services === null) {
@@ -50,9 +44,6 @@ export function useCoreServices(): CoreServices {
   return services
 }
 
-/**
- * The {@link AppServices} of the nearest `AppServicesProvider`.
- */
 export function useAppServices(): AppServices {
   const services = use(AppServicesContext)
   if (services === null) {
@@ -62,7 +53,8 @@ export function useAppServices(): AppServices {
 }
 
 /**
- * The {@link GraphServices} of the open graph. Throws while no graph session is open; use `useMaybeGraphServices` where that can happen.
+ * Throws while no graph session is open; use `useMaybeGraphServices` where
+ * that can happen.
  */
 export function useGraphServices(): GraphServices {
   const services = useMaybeGraphServices()
@@ -74,10 +66,6 @@ export function useGraphServices(): GraphServices {
   return services
 }
 
-/**
- * The {@link GraphServices} of the nearest `GraphServicesProvider`, or `null`
- * while no graph session is open.
- */
 export function useMaybeGraphServices(): GraphServices | null {
   return use(GraphServicesContext)
 }

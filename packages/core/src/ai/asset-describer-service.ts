@@ -5,11 +5,10 @@ import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
 
 /**
- * BYOK description + OCR for one asset (Plan 20): a single short multimodal
- * call over an image or PDF that returns Markdown — a concise description
- * plus any text the asset contains. The sibling of `page-describer-service` (link
- * capture); same provider wiring and the same error contract. Privacy is the
- * caller's responsibility and is gated long before this module is reached.
+ * BYOK description and OCR for one asset: a single multimodal call that
+ * returns Markdown with a concise description plus any text the asset
+ * contains. Same error contract as `page-describer-service`. Privacy is gated
+ * by the caller.
  */
 
 const DESCRIBE_TIMEOUT_MS = 60_000
@@ -25,9 +24,6 @@ const MAX_SVG_CHARS = 32_000
 export type AssetKind = 'image' | 'pdf' | 'svg'
 
 export interface DescribeAssetRequest {
-  /**
-   * The provider entry to call (the app default).
-   */
   config: AiProviderConfig
   /**
    * The BYOK API key, or an empty string for no-key compatible endpoints.
@@ -55,8 +51,8 @@ export interface DescribeAssetRequest {
 
 /**
  * The provider refused this asset itself (unsupported type, payload too large,
- * a model with no vision/file support…). Retrying the same payload can't help,
- * so the caller logs it and writes no description file — never a failure one.
+ * a model with no vision/file support…). Retrying the same payload cannot
+ * help, so no failure is recorded.
  */
 export class AssetDescriptionRejectedError extends Error {
   constructor(message: string) {
@@ -65,9 +61,6 @@ export class AssetDescriptionRejectedError extends Error {
   }
 }
 
-/**
- * Type guard for the provider-refusal path.
- */
 export function isAssetDescriptionRejected(value: unknown): value is AssetDescriptionRejectedError {
   return value instanceof AssetDescriptionRejectedError
 }

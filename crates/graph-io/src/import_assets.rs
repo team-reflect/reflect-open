@@ -1,7 +1,7 @@
-//! Remote-asset localization for the Reflect V1 import.
+//! Remote-asset localization for the Reflect Classic import.
 //!
-//! V1 notes link attachments straight at Firebase Storage and Reflect's asset
-//! CDN. An import must not leave a graph depending on Reflect V1's
+//! Reflect Classic notes link attachments straight at Firebase Storage and
+//! Reflect's asset CDN. An import must not leave a graph depending on Reflect Classic's
 //! infrastructure, so every such URL is downloaded into the graph's `assets/`
 //! directory and the markdown link is rewritten to the relative `assets/…`
 //! path.
@@ -10,7 +10,7 @@
 //! the token was revoked) and no retry will help, so the note keeps its remote
 //! link and the failure is counted; a network-level failure or 5xx is
 //! transient, so the whole import aborts *before any graph write* and the user
-//! can simply retry.
+//! can retry.
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -21,8 +21,8 @@ use std::time::Duration;
 
 use reflect_types::{AppError, AppResult};
 
-/// Only asset links on Reflect V1's storage hosts are localized; every other
-/// URL in the export is an ordinary link and imports untouched.
+/// Only asset links on Reflect Classic's storage hosts are localized; every
+/// other URL in the export is an ordinary link and imports untouched.
 pub const V1_ASSET_URL_PREFIXES: &[&str] = &[
     "https://firebasestorage.googleapis.com/",
     "https://reflect-assets.app/v1/users/",
@@ -62,7 +62,7 @@ pub struct FetchedAsset {
 /// Find every remote-asset URL in `markdown` that starts with one of
 /// `prefixes`.
 ///
-/// V1 exports escape URL punctuation the CommonMark way (`?alt=media\&token=`),
+/// Reflect Classic exports escape URL punctuation the CommonMark way (`?alt=media\&token=`),
 /// so the span keeps the escaped bytes (for splicing) while `url` holds the
 /// unescaped form (for fetching). A span ends at whitespace or any character
 /// that terminates a markdown link destination.
@@ -134,8 +134,8 @@ pub fn rewrite_markdown<P: AsRef<str>>(
 }
 
 /// Replace graph-relative `assets/…` references in `markdown` per
-/// `replacements` (old relative path → new relative path) — the follow-up
-/// when a zip-borne asset lands under a suffixed name. Only spans opening a
+/// `replacements` (old relative path → new relative path), for a zip-borne
+/// asset that lands under a suffixed name. Only spans opening a
 /// link destination count (preceded by `(`, `<`, a quote, whitespace, or the
 /// start of the text), and only exact whole-path matches are rewritten.
 pub fn rewrite_asset_paths(markdown: &str, replacements: &HashMap<String, String>) -> String {
@@ -161,10 +161,10 @@ pub fn rewrite_asset_paths(markdown: &str, replacements: &HashMap<String, String
 }
 
 /// Download every URL into `staging`, a few at a time. Returns the outcome
-/// per URL, or the first transient error — in which case nothing survives
+/// per URL, or the first transient error, in which case nothing survives
 /// (the staged temp files delete on drop) and the import can be retried.
-/// `cancelled` stops the workers between fetches (also an error: a cancelled
-/// import must not proceed to writes); `on_progress` receives
+/// `cancelled` stops the workers between fetches and also returns an error, so
+/// a cancelled import never proceeds to writes; `on_progress` receives
 /// `(settled, total)` after each URL resolves.
 pub async fn download_remote_assets(
     staging: &Path,
@@ -241,8 +241,7 @@ fn lock<T>(mutex: &Arc<Mutex<T>>) -> AppResult<std::sync::MutexGuard<'_, T>> {
 }
 
 /// Pop the next URL, or `None` once the queue is drained, another worker
-/// already recorded an error, or the import was cancelled — no point
-/// downloading into an aborted import.
+/// already recorded an error, or the import was cancelled.
 fn next_url(
     queue: &Arc<Mutex<Vec<String>>>,
     results: &Arc<Mutex<AppResult<HashMap<String, DownloadOutcome>>>>,
@@ -267,7 +266,7 @@ async fn fetch_asset(
         });
     }
     if !status.is_success() {
-        tracing::warn!(%url, %status, "V1 asset is gone; keeping the remote link");
+        tracing::warn!(%url, %status, "Reflect Classic asset is gone; keeping the remote link");
         return Ok(DownloadOutcome::Gone);
     }
 
@@ -287,8 +286,8 @@ async fn fetch_asset(
 /// The best original filename available: the `Content-Disposition` filename
 /// Firebase Storage serves (the name the attachment was uploaded with), else
 /// the object id from the URL path. Either way, a name without an extension
-/// gets one inferred from the response's `Content-Type` — V1 stored many
-/// attachments under their bare content id.
+/// gets one inferred from the response's `Content-Type`: Reflect Classic stored
+/// many attachments under their bare content id.
 fn original_name(response: &reqwest::Response, url: &str) -> String {
     let name = response
         .headers()
@@ -489,8 +488,8 @@ pub fn sanitize_asset_file_name(original: &str) -> String {
 /// Decide the on-disk name a fetched asset will persist under, *without*
 /// claiming it: probing here (instead of `persist_unique`) lets the import
 /// rewrite markdown and run its collision checks before any graph write.
-/// A candidate already holding identical bytes is reused instead of written —
-/// re-importing the same export must not duplicate every attachment.
+/// A candidate already holding identical bytes is reused instead of written,
+/// so re-importing the same export does not duplicate every attachment.
 pub struct PlannedAssetName {
     pub name: String,
     /// True when `assets/<name>` already holds these exact bytes.
@@ -547,7 +546,7 @@ pub fn same_file_bytes(existing: &Path, staged: &Path) -> AppResult<bool> {
 
 /// Persist a staged download at its planned name. The plan already verified
 /// the name was free; `persist_noclobber` keeps a concurrent claim from
-/// silently clobbering — losing that race is a loud error, not a rename.
+/// silently clobbering; losing that race is an error, not a rename.
 pub fn persist_planned(fetched: FetchedAsset, assets_dir: &Path, name: &str) -> AppResult<()> {
     std::fs::create_dir_all(assets_dir)?;
     fetched

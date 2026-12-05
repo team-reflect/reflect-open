@@ -56,7 +56,7 @@ describe('displayEvents', () => {
     expect(displayEvents(events).map((entry) => entry.id)).toEqual(['keep'])
   })
 
-  it('drops untitled events and busy-block placeholders (v1 rules)', () => {
+  it('drops untitled events and busy-block placeholders (Reflect Classic rules)', () => {
     const events = [
       event({ id: 'keep' }),
       event({ id: 'untitled', title: '  ' }),

@@ -182,8 +182,8 @@ class InstallClockServiceImpl implements InstallClockService {
     const effectiveNow = Math.max(now, record.lastSeenAt)
     const phase = getPaywallPhase(effectiveNow - record.firstLaunchAt)
     // The high-water mark moves in memory on every refresh. The keychain gets
-    // it at most once an hour, and also on a phase change, so a clock set
-    // back never rewinds a phase the app has seen.
+    // it once per `LAST_SEEN_WRITE_INTERVAL_MS` at most, and on a phase change,
+    // so a clock set back never rewinds a phase the app has seen.
     this.#record = { ...record, lastSeenAt: effectiveNow }
     const saved = this.#savedLastSeenAt
     if (

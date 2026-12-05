@@ -1,13 +1,13 @@
 # Porting sync, offline, and the data layer
 
-**v2 status: replaced.** Nothing in V1 mobile's Firestore/Yjs/encrypted-
-SQLite stack survives; v2 mobile runs desktop's markdown + libgit2 +
+**Reflect Open status: replaced.** Nothing in Reflect Classic mobile's Firestore/Yjs/encrypted-
+SQLite stack survives; Reflect Open mobile runs desktop's markdown + libgit2 +
 rebuildable-index architecture unchanged
-([sync strategy](../../reflect-v2-sync-strategy.md), Plan 19 decisions
-5–6). What ports is the set of **behavioral contracts** V1 proved matter on
-a phone, with enough V1 mechanism to explain each.
+([sync strategy](../../reflect-open-sync-strategy.md), Plan 19 decisions
+5–6). What ports is the set of **behavioral contracts** Reflect Classic proved matter on
+a phone, with enough Reflect Classic mechanism to explain each.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### The local stack
 
@@ -56,13 +56,13 @@ Layers in `services/db/sync/` and `services/api/`:
    death, and offline periods.
 5. **First sync is onboarding**: visible, honest progress.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 The architecture is decided and largely built; this is the mapping:
 
 - **Markdown files are the source of truth**; SQLite under `.reflect/` is a
   rebuildable per-device projection (desktop's schema and indexing code).
-  V1's derived columns survive as the projection; the encrypted dual
+  Reflect Classic's derived columns survive as the projection; the encrypted dual
   document form does not.
 - **libgit2 replaces Firestore**: foreground-only cycles (resume, debounced
   edits, network regain) with plain-language status. No real-time
@@ -76,7 +76,7 @@ The architecture is decided and largely built; this is the mapping:
   network; push is opportunistic; **flush-on-background + a local commit on
   pause** protects the save-debounce window even if iOS kills the app
   (Plan 19 decision 6: kill mid-debounce, the edit is on disk).
-- **Conflicts merge on the device.** V1's CRDT merged silently. v2 merges
+- **Conflicts merge on the device.** Reflect Classic's CRDT merged silently. Reflect Open merges
   notes through one ladder (Plan 21); other files keep a conflict copy.
   Conflicts never block other notes. The canonical case, phone + Mac both
   appending to today, merges on the append-union rung.
@@ -89,9 +89,9 @@ The architecture is decided and largely built; this is the mapping:
   per-device durable state and never sync, so desktop chat history does not
   appear on mobile.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                             | v2                                                                 |
+| Reflect Classic                                             | Reflect Open                                                                 |
 | ---------------------------------------------- | ------------------------------------------------------------------- |
 | Encrypted SQLite as canonical local store      | Markdown files canonical; SQLite a rebuildable projection            |
 | Firestore listeners + watermark sync           | Foreground libgit2 cycles (resume / post-edit / network regain)      |

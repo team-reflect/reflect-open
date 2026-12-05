@@ -64,7 +64,7 @@ export type ConnectGithubWizardState =
       readonly user: GithubUser
       readonly view: ConnectFinishView
       /**
-       * The URL to visit by hand when the browser could not open it.
+       * A message with the URL to visit by hand when the browser could not open it.
        */
       readonly openError: string | null
     }
@@ -87,8 +87,7 @@ export interface ConnectGithubWizardOptions {
  * The "Connect GitHub" wizard: repository first (creating one needs no
  * credential), then the sign-in (whose instructions can name that exact
  * repository), then the connection, built from the verified sign-in so the
- * owner is never asked for. Desktop's dialog and mobile's drawer drive the
- * same flow through it.
+ * owner is never asked for.
  *
  * The finish step is one async flow. A token that can create repositories
  * connects in one step. Otherwise the user creates the repo on github.com/new
@@ -133,9 +132,6 @@ export interface ConnectGithubWizardService extends Store<ConnectGithubWizardSta
   readonly openInstallPage: () => void
 }
 
-/**
- * The services a {@link ConnectGithubWizardService} runs on.
- */
 export interface ConnectGithubWizardDeps {
   readonly connector: Pick<GithubConnector, 'connectNewRepo' | 'connectExistingRepo'>
   readonly githubAuth: GithubAuthService

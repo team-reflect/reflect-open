@@ -28,9 +28,13 @@ interface RenderedLightbox {
   backdrop: HTMLElement | null
   closeChrome: HTMLElement
   openChrome: HTMLElement
-  /** React commits inside the lightbox so far. */
+  /**
+   * React commits inside the lightbox so far.
+   */
   getCommitCount: () => number
-  /** Re-render the lightbox with a new `onOpenImage`, like an unrelated parent update. */
+  /**
+   * Re-render the lightbox with a new `onOpenImage`, like an unrelated parent update.
+   */
   rerender: () => Promise<void>
 }
 

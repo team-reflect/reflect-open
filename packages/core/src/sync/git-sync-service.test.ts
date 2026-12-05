@@ -662,8 +662,8 @@ describe('createGitSyncService', () => {
   })
 
   it('adopts a hand-wired generic remote without any stored credential', async () => {
-    // Plan 16 V1: a non-GitHub origin (here SSH) needs no GitHub sign-in —
-    // its credentials live with the user's git tooling, resolved in Rust.
+    // A non-GitHub origin (here SSH) needs no GitHub sign-in: its credentials
+    // live with the user's git tooling, resolved in Rust.
     const { calls, invocations } = fakeServices({
       auth: null,
       remoteUrl: 'git@gitlab.com:alex/notes.git',
@@ -759,7 +759,7 @@ describe('createGitSyncService', () => {
 
   it('needs a credential for an HTTPS host with no stored sign-in', async () => {
     // A *public* generic HTTPS remote would pull anonymously and only fail
-    // on push — edits arriving while the user's own never leave. The guard
+    // on push, so the user's own edits would never leave. The guard
     // surfaces the state before the engine ever starts, and the GitHub
     // sign-in in the keychain is never offered to the host.
     const { calls } = fakeServices({ remoteUrl: 'https://gitlab.com/alex/notes.git' })
@@ -863,7 +863,7 @@ describe('createGitSyncService', () => {
     const gitSync = createGitSync({ indexGeneration: 1 })
     await gitSync.start()
 
-    // The UI never learns about local history — the graph reads as disconnected.
+    // The UI never learns about local history: the graph reads as disconnected.
     expect(gitSync.get()).toEqual({ phase: 'disconnected' })
     const setup = invocations.find(({ command }) => command === 'setup')
     expect(setup?.args).toMatchObject({ remoteUrl: null, branch: null, generation: GENERATION })
@@ -1244,7 +1244,7 @@ describe('createGitSyncService', () => {
       activity.emitResume() // the network came back while hidden
       await advance(10_000)
 
-      // Both the immediate online trigger and the edit's 10s mobile debounce
+      // Both the immediate online trigger and the edit's mobile debounce
       // are dropped while hidden.
       expect(commitCount(calls)).toBe(1)
       expect(calls.filter((command) => command === 'fetch')).toHaveLength(1)
@@ -1300,8 +1300,8 @@ describe('createGitSyncService', () => {
         changedFiles: [
           { path: 'notes/from-b.md', kind: 'upsert', modifiedMs: 123 },
           { path: 'daily/2026-06-11.md', kind: 'remove', modifiedMs: null },
-          // Not a note — but a pulled recording must still reach the
-          // audio-memo reconciler, which subscribes to this same channel.
+          // Not a note, but a pulled recording must still reach the
+          // audio-memo reconciler on this channel.
           {
             path: 'audio-memos/audio-memo-2026-06-11-090000-000.m4a',
             kind: 'upsert',
@@ -1506,7 +1506,7 @@ describe('createGitSyncService', () => {
       })
     })
     expect(calls).toContain('markDirty')
-    // The failure is reported, never thrown into the sync cycle — the
+    // The failure is reported, never thrown into the sync cycle: the
     // projection is rebuildable, the push is not.
     expect(logger.getErrors().map((entry) => entry.message)).toEqual([
       'pulled-note index write failed:',

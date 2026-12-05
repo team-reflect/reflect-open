@@ -68,8 +68,7 @@ export interface TestNoteSessionOptions {
    */
   unpersisted?: boolean
   /**
-   * False makes `commitFrontmatter` and
-   * `commitSourceEdit` refuse. Defaults to true.
+   * False makes `commitFrontmatter` and `commitSourceEdit` refuse. Defaults to true.
    */
   accepts?: boolean
 }

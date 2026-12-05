@@ -7,7 +7,6 @@ interface NoteOpenErrorProps {
   className?: string
 }
 
-/** A note document that failed its initial load. */
 export function NoteOpenError({ path, message, className }: NoteOpenErrorProps): ReactElement {
   return (
     <div role="alert" className={cn('px-1 py-2 text-sm text-red-500', className)}>

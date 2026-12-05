@@ -42,7 +42,7 @@ import { noop, returnFalse, sleep } from '@ocavue/utils'
 const waitFor = vi.waitFor
 
 /**
- * The tabbed mobile shell (Plan 19, V1 parity): the daily spine pages
+ * The tabbed mobile shell (Plan 19, Reflect Classic parity): the daily spine pages
  * between days, the All tab lists and searches, a note screen pops back to
  * where it came from, and a cold note entry lands on today. Drives the real
  * router → MobileShell → screens → NotePane stack over the test app services;
@@ -150,7 +150,7 @@ function mount(
     </AllSearchProvider>
   )
   // The app runs under StrictMode (main.tsx); opt in where a test guards
-  // against impure updaters (dev double-invocation caught a double-pop once).
+  // against impure updaters.
   return renderInApp(options?.strict ? <StrictMode>{tree}</StrictMode> : tree, {
     core,
     appServices,
@@ -178,14 +178,15 @@ function NavProbe({ to }: { to: Route }): ReactElement {
   )
 }
 
-/** Every mounted stack layer, in DOM order (below → current → exiting). */
 type BrowserView = RenderResult
 
+/**
+ * Every mounted stack layer, in DOM order (below, current, exiting).
+ */
 function stackLayers(view: BrowserView): HTMLElement[] {
   return Array.from(view.container.querySelectorAll<HTMLElement>('.mobile-stack-layer'))
 }
 
-/** The screen the user sees — the one stack layer not hidden as a11y-inert. */
 /**
  * The dot icon of All's Chat button, shown while a conversation is in progress.
  */
@@ -193,6 +194,9 @@ function chatButtonDot(view: BrowserView): Element | null {
   return view.container.querySelector('[aria-label="Chat"] .lucide-message-square-dot')
 }
 
+/**
+ * The screen the user sees: the one stack layer not hidden as a11y-inert.
+ */
 function visibleLayer(view: BrowserView): HTMLElement {
   const visible = stackLayers(view).find((layer) => layer.getAttribute('aria-hidden') !== 'true')
   if (!visible) {
@@ -228,14 +232,16 @@ async function fireClick(element: Element): Promise<void> {
   })
 }
 
-/** The calendar strip's per-day aria-label (CalendarStrip uses this form). */
+/**
+ * The calendar strip's per-day aria-label.
+ */
 function dayCellLabel(date: string): string {
   return formatDayLabel(date, 'mdy')
 }
 
 /**
- * The strip header's settled month label — a month change rolls the old
- * label out, so the heading's whole textContent briefly holds both.
+ * The strip header's settled month label. A month change rolls the old label
+ * out, so the heading's whole textContent briefly holds both.
  */
 function shownMonth(view: BrowserView): string | null {
   return (
@@ -263,7 +269,9 @@ async function pickMonthFromTitle(view: BrowserView, month: string): Promise<voi
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 }
 
-/** A day in `date`'s week that isn't `date` itself (always present). */
+/**
+ * A day in `date`'s week that isn't `date` itself (always present).
+ */
 function otherDayInWeek(date: string): string {
   const week = weekOf(date, 'monday')
   return week.find((day) => day !== date) ?? week[0]!
@@ -369,8 +377,8 @@ describe('MobileShell', () => {
     const today = getIsoToday()
     const view = await mount({ kind: 'today' })
 
-    // January next year: always a different month, and (unlike a fixed
-    // offset) always the same distance shape from today — date-agnostic.
+    // January next year: always a different month, and always the same
+    // distance shape from today, on any date.
     const pickedMonth = `${Number(getYearMonth(today).slice(0, 4)) + 1}-01`
     await pickMonthFromTitle(view, pickedMonth)
 
@@ -421,8 +429,8 @@ describe('MobileShell', () => {
 
   it('re-anchors the carousel when a date link lands outside its window', async () => {
     const user = userEvent
-    // Beyond the ±366-day window — only reachable as a date-link navigation,
-    // which forces the carousel to rebuild its window around the day.
+    // Beyond the carousel's day window: only a date-link navigation reaches
+    // it, which forces the carousel to rebuild its window around the day.
     const farDay = addDaysToIsoDate(getIsoToday(), 400)
     core.noteFile.set(`daily/${farDay}.md`, 'far future plans')
     const view = await mount({ kind: 'today' }, { kind: 'daily', date: farDay })
@@ -454,9 +462,9 @@ describe('MobileShell', () => {
     core.noteFile.set('notes/source.md', 'see [[Target Note]]')
     const view = await mount({ kind: 'note', path: 'notes/source.md' })
 
-    // A plain arrival (cold entry, All list, back-nav) must not focus — on
-    // touch that would raise the keyboard while browsing. (The stack keeps
-    // today's spine mounted beneath the note, so scope to the visible layer.)
+    // A plain arrival (cold entry, All list, back-nav) does not focus: on
+    // touch that would raise the keyboard while browsing. The stack keeps
+    // today's spine mounted beneath the note, so scope to the visible layer.
     await waitFor(() => {
       expect(
         page.elementLocator(visibleLayer(view)).getByTestId('fake-editor').element().textContent,
@@ -464,10 +472,9 @@ describe('MobileShell', () => {
     })
     expect(editorProbe.focusCalls).toBe(0)
 
-    // The tap resolves (unresolved title → create-from-unresolved) and
-    // navigates, but the destination must NOT focus: the keyboard raise
-    // would cut through the stack push animation — end to end through the
-    // real router, NotePane, and document pipeline.
+    // The tap resolves (unresolved title creates the note) and navigates, but
+    // the destination does not focus: the keyboard raise would cut through the
+    // stack push animation.
     await user.click(view.getByRole('button', { name: 'fake-wikilink' }))
     await waitFor(() => {
       expect(view.getByRole('heading').element().textContent).not.toContain('source')
@@ -644,7 +651,7 @@ describe('MobileShell', () => {
     })
   })
 
-  it('hides the tab bar while the software keyboard is up (V1: the keyboard covered it)', async () => {
+  it('hides the tab bar while the software keyboard is up (Reflect Classic: the keyboard covered it)', async () => {
     const view = await mount({ kind: 'today' })
     await expect.element(view.getByRole('navigation', { name: 'Sections' })).toBeVisible()
 
@@ -738,7 +745,9 @@ describe('MobileShell', () => {
     return { view, chatEngine }
   }
 
-  /** Wait for the lazy Chat screen to become the visible layer. */
+  /**
+   * Wait for the lazy Chat screen to become the visible layer.
+   */
   async function waitForChatLayer(view: BrowserView): Promise<void> {
     await waitFor(() => {
       expect(visibleLayer(view).querySelector('h1')?.textContent).toBe('Chat')
@@ -1141,12 +1150,12 @@ describe('MobileShell', () => {
 })
 
 /**
- * The navigation stack (V1 parity): a pushed note slides in as a card over
- * its origin (which stays mounted, hidden, and inert beneath it), popping
- * slides it out, and tab switches stay instant. The layers are pages of a
- * horizontal scroller, the current one last, and an edge back-swipe scrolls
- * it. Tests finish the animations by hand, scroll the pager as
- * a finger would, and read which screen the router lands on.
+ * The navigation stack (Reflect Classic parity): a pushed note slides in as a
+ * card over its origin (which stays mounted, hidden, and inert beneath it),
+ * popping slides it out, and tab switches stay instant. The layers are pages
+ * of a horizontal scroller, the current one last, and an edge back-swipe
+ * scrolls it. Tests finish the animations by hand, scroll the pager as a
+ * finger would, and read which screen the router lands on.
  */
 describe('MobileStack transitions & back pager', () => {
   // The file prefers reduced motion, which turns the stack's animations off.
@@ -1157,7 +1166,9 @@ describe('MobileStack transitions & back pager', () => {
     appServices.systemPreferences.reducedMotion.set(false)
   })
 
-  /** Navigate to the probe note and complete the push animation. */
+  /**
+   * Navigate to the probe note and complete the push animation.
+   */
   async function pushProbeNote(view: BrowserView): Promise<void> {
     const user = userEvent
     await user.click(view.getByRole('button', { name: 'probe-navigate' }))
@@ -1223,7 +1234,7 @@ describe('MobileStack transitions & back pager', () => {
     expect(stackLayers(view)).toHaveLength(1)
   })
 
-  it('keeps tab switches instant: one layer, no slide (V1 cross-fade at most)', async () => {
+  it('keeps tab switches instant: one layer, no slide (Reflect Classic cross-fade at most)', async () => {
     const user = userEvent
     const view = await mount({ kind: 'today' })
     expect(stackLayers(view)).toHaveLength(1)

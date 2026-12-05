@@ -11,15 +11,9 @@ import {
 import { cn } from '@/lib/utils.ts'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/**
- * Space (px) above the card.
- */
-const START_INSET = 12
+const START_INSET_PX = 12
 
-/**
- * Height (px) of the card's top border.
- */
-const CARD_BORDER = 1
+const CARD_TOP_BORDER_PX = 1
 
 /**
  * Every bundled third-party component with its license. The parent must give
@@ -46,8 +40,7 @@ function LoadedLicenseList({ className }: { className?: string | undefined }): R
 /**
  * One card with a row per component, in file order. A row expands in place to
  * show the license text. The list is virtualized and only expanded rows render
- * their text, because rendering every text puts over a megabyte of text in the
- * DOM.
+ * their text, because rendering every text puts all license text in the DOM.
  */
 export function LicenseEntries({
   licenses,
@@ -76,14 +69,13 @@ export function LicenseEntries({
     <div ref={scrollRef} className={cn('min-h-0 scroll-fade overflow-y-auto', className)}>
       <div
         className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm"
-        style={{ marginTop: START_INSET }}
+        style={{ marginTop: START_INSET_PX }}
       >
-        {/* The card is the direct parent, so the scroll container is passed explicitly. */}
         <Virtualizer
           data={licenses.entries}
           scrollRef={scrollRef}
           bufferSize={600}
-          startMargin={START_INSET + CARD_BORDER}
+          startMargin={START_INSET_PX + CARD_TOP_BORDER_PX}
         >
           {(entry, index) => {
             const key = getEntryKey(entry)

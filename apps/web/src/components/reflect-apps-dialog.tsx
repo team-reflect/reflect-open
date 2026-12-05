@@ -46,7 +46,9 @@ const REFLECT_APPS: readonly ReflectApp[] = [
   },
 ]
 
-/** Companion apps and their install pages, opened in the system browser. */
+/**
+ * Companion apps and their install pages, opened in the system browser.
+ */
 export function ReflectAppsDialog({
   open,
   onOpenChange,

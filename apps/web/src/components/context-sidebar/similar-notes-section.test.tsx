@@ -103,7 +103,7 @@ describe('SimilarNotesSection', () => {
     const rustRow = view.getByRole('button', { name: 'Rust' }).element()
     expect(rustRow.className).toContain('px-3')
     expect(rustRow.parentElement?.className ?? '').not.toContain('-mx-1')
-    // V1 rows are bare titles — snippets never render here.
+    // Reflect Classic rows are bare titles, snippets never render here.
     expect(view.getByText('borrow checker notes').query()).toBeNull()
     expect(view.getByText('comptime experiments').query()).toBeNull()
   })

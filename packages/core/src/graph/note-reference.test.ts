@@ -41,7 +41,7 @@ describe('wikiNoteReference', () => {
     })
   })
 
-  it('keeps a loose slash inside a name, like a v1 subject alias', () => {
+  it('keeps a loose slash inside a name, like a Reflect Classic subject alias', () => {
     // `[[Tim MacCaw // Dad]]` is a name with a `//` separator, not a path:
     // path segments are never empty or wrapped in spaces.
     expect(wikiNoteReference('Tim MacCaw // Dad')).toEqual({

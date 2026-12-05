@@ -12,7 +12,6 @@ pub const REGISTRATION_CLIENT_ID: &str = "dynamic_agent_client";
 pub const PLAN_SCOPE: &str = "chatgpt.tokens.use.direct";
 const SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
-/// The loopback redirect path.
 pub const CALLBACK_PATH: &str = "/auth/callback";
 /// How long before expiry a token is refreshed.
 const REFRESH_MARGIN_MS: i64 = 5 * 60_000;
@@ -51,7 +50,6 @@ pub struct AuthorizeRequest<'a> {
     pub code_verifier: &'a str,
 }
 
-/// The authorize page URL.
 pub fn authorize_url(request: &AuthorizeRequest<'_>) -> AppResult<String> {
     let challenge = code_challenge(request.code_verifier);
     let mut url = Url::parse(request.authorize_endpoint)
@@ -118,7 +116,6 @@ pub fn requested_scopes() -> Vec<String> {
     SCOPES.split_whitespace().map(str::to_owned).collect()
 }
 
-/// The error of a token endpoint failure with `status` and `body`.
 pub fn token_error(status: u16, body: &[u8]) -> AppError {
     let code = error_code(body).unwrap_or_default();
     if TERMINAL_ERRORS.contains(&code.as_str()) {

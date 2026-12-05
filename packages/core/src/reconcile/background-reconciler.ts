@@ -1,31 +1,23 @@
 import type { ActivityPort } from '../ports/activity-port.ts'
 
 /**
- * A generation-pinned, single-flight background reconcile loop driven by
- * watcher, focus, and online events. The loop guards, wake wiring, and
- * teardown live here once; each feature supplies its own `pass` body and
- * registers its own triggers via {@link BackgroundReconciler.onDispose}.
+ * A single-flight background reconcile loop with a stale gate. Each feature
+ * supplies its own `pass` body and registers its own triggers through
+ * {@link BackgroundReconciler.onDispose}.
  */
 
 /**
- * One iteration of a feature's reconcile work. Receives the loop's `isStale`
- * gate to thread into its own reads/writes (and to bail between awaits). Return
- * `'stop'` to end the loop immediately, even if a follow-up was queued mid-pass
- * (e.g. a transient provider failure that should wait for the next external
- * trigger rather than spin); return `void` to keep draining queued follow-ups.
+ * One iteration of a feature's reconcile work. It threads `isStale` into its
+ * reads and writes and checks it between awaits. `'stop'` ends the loop even
+ * when a follow-up was queued mid-pass, e.g. a transient provider failure that
+ * waits for the next external trigger instead of spinning.
  */
 export type ReconcilePass = (isStale: () => boolean) => Promise<void | 'stop'>
 
 export interface BackgroundReconcilerOptions {
-  /**
-   * The loop body, one pass of work. Invoked repeatedly while a trigger landed
-   * mid-pass, until none is queued (or it returns `'stop'`). Use {@link
-   * BackgroundReconciler.isStale} as the pass's own abort gate.
-   */
   pass: ReconcilePass
   /**
-   * Runs in the loop's `finally`, once it drains, e.g. clearing a "working"
-   * flag. Always runs after a pass sequence, even on `'stop'` or a throw.
+   * Runs each time the loop ends, including after `'stop'` or a throw.
    */
   onSettled?: () => void
 }
@@ -50,20 +42,13 @@ export interface BackgroundReconciler {
    */
   onDispose(teardown: () => void): void
   /**
-   * Stop the loop (its next gate aborts the in-flight pass) and run teardowns.
+   * Terminal. Flips the stale gate, so the in-flight pass aborts at its next
+   * check, and runs every registered teardown once.
    */
   dispose(): void
 }
 
-/**
- * Builds {@link BackgroundReconciler} loops.
- */
 export interface BackgroundReconcilerFactory {
-  /**
-   * Build a single-flight background reconcile loop. `dispose()` is terminal:
-   * it flips the stale gate the running pass observes and runs every
-   * registered teardown exactly once.
-   */
   create(options: BackgroundReconcilerOptions): BackgroundReconciler
 }
 
@@ -130,7 +115,7 @@ class BackgroundReconcilerImpl implements BackgroundReconciler {
       do {
         this.#queued = false
         if ((await this.#options.pass(() => this.#disposed)) === 'stop') {
-          break // keep any queued follow-up for the next external trigger
+          break // a queued follow-up waits for the next external trigger
         }
       } while (this.#queued && !this.#disposed)
     } finally {

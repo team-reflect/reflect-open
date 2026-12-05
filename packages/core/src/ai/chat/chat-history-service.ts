@@ -9,25 +9,19 @@ import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
 import type { AssistantPart, ChatTurn } from './transcript.ts'
 
 /**
- * Chat history persistence (the durable `chat_*` tables in the graph's
- * index database). One {@link ChatTurn} persists as one `chat_messages` row;
- * its three JSON columns are validated here on read, so a corrupt row is
- * dropped with a logged error instead of wedging the whole conversation
- * (per-entry resilience, the same policy as the settings document).
+ * Chat history persistence (the `chat_*` tables in the graph's index
+ * database). One {@link ChatTurn} persists as one `chat_messages` row; its
+ * three JSON columns are validated on read, so a corrupt row is dropped with
+ * a logged error instead of wedging the whole conversation.
  *
- * Writes go through generation-gated Rust commands like every other index
- * mutation: a save issued for one graph can never land in another's
- * history. Reads go through the `chat_conversations` and `chat_messages`
- * commands.
+ * Writes go through generation-gated Rust commands, so a save issued for one
+ * graph can never land in another's history.
  */
 
 export type { ChatConversation }
 
 const hitSummarySchema = z.object({ path: z.string(), title: z.string() })
 
-/**
- * One note's outcome in a persisted read_notes chip.
- */
 const readNoteSummarySchema = z.object({
   path: z.string(),
   title: z.string().nullable(),
@@ -90,11 +84,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Upgrade an assistant part persisted before read_notes (Plan 10 first wave):
- * the read tool was single-note (call `{ path }`, result `{ path, title,
- * error }`) and is now a batch (call `{ paths }`, result `{ notes: [...] }`).
- * Rewrites those legacy shapes so old chat history still loads; a part already
- * in the current shape passes through untouched.
+ * Upgrade a legacy single-note read part (call `{ path }`, result `{ path,
+ * title, error }`) to the batch shape (call `{ paths }`, result
+ * `{ notes: [...] }`), so old chat history still loads. A part already in the
+ * batch shape passes through untouched.
  */
 function upgradeLegacyReadPart(part: unknown): unknown {
   if (!isRecord(part) || part['kind'] !== 'tool') {
@@ -139,10 +132,8 @@ const attachmentsSchema = z.array(
 
 /**
  * Persisted model messages are validated by envelope only: the AI SDK's
- * content unions are wide and provider-shaped, and we stored exactly what the
- * SDK produced, so re-encoding its full shape here would just chase the SDK's
- * types. The cast back to {@link ModelMessage} is sound for rows this app
- * wrote; gross corruption still fails the envelope and drops the row.
+ * content unions are wide and provider-shaped, and the rows hold exactly what
+ * the SDK produced. Gross corruption still fails the envelope and drops the row.
  */
 const responseMessagesSchema = z.array(
   z.looseObject({
@@ -184,7 +175,7 @@ export interface ChatHistoryService {
    */
   deleteConversation(id: string, generation: number): MaybePromise<void>
   /**
-   * The most recently active conversations, newest first. Defaults to 50.
+   * The most recently active conversations, newest first.
    */
   listRecent(limit?: number): MaybePromise<ChatConversation[]>
   /**

@@ -9,13 +9,6 @@ import { fireEvent } from '@/test-utils/fire-event.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AddAiProviderDrawer } from './add-ai-provider-drawer.tsx'
 
-/**
- * The mobile add-provider sheet over the shared submit flow: a verified key
- * hands the draft to `onAdd` and closes, a rejected key shows inline and
- * stores nothing, an unreachable provider downgrades to save-anyway — the
- * same contract the desktop dialog proves through the settings-section tests.
- */
-
 const onAdd = vi.fn<(draft: unknown) => Promise<void>>()
 const onOpenChange = vi.fn<(open: boolean) => void>()
 

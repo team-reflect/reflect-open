@@ -31,12 +31,10 @@ private enum FieldCap {
 }
 
 public enum CaptureInbox {
-  /// The flavor's App Group: `ReflectAppGroup` in the Info.plist of the
-  /// running bundle (the app or the share extension), which
-  /// the flavor's xcconfig sets so dev, beta, and stable never drain
-  /// each other's inbox. It matches the
-  /// `com.apple.security.application-groups` entitlement, and the app's Rust
-  /// relay reads the same key.
+  /// The flavor's App Group, from `ReflectAppGroup` in the running bundle's
+  /// Info.plist. Each flavor's xcconfig sets its own, so dev, beta, and stable
+  /// never drain each other's inbox. It matches the
+  /// `com.apple.security.application-groups` entitlement.
   static let groupId =
     Bundle.main.object(forInfoDictionaryKey: CaptureConstants.appGroupKey) as? String ?? ""
 
@@ -78,11 +76,10 @@ public enum CaptureInbox {
     }
     var selection = nonEmpty(capped(selection ?? "", at: FieldCap.selection))
     var metaDescription = nonEmpty(capped(metaDescription ?? "", at: FieldCap.description))
-    // The URL is the one uncapped field (truncating it would save a
-    // broken link): a pathological one can outgrow the spool cap. Shed
-    // the optional fields biggest-first; past that the share fails
-    // honestly rather than claiming "Saved" for a file the relay can
-    // only quarantine.
+    // The URL is the one uncapped field (truncating it would save a broken
+    // link), so a long one can outgrow the spool cap. Shed the optional
+    // fields biggest-first, then fail instead of spooling a file the relay
+    // would quarantine.
     var data = try encode(selection: selection, metaDescription: metaDescription)
     if data.count > spoolMaxBytes, selection != nil {
       selection = nil

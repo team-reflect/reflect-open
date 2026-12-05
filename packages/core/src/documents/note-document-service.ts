@@ -15,21 +15,18 @@ import type {
 import { noop } from '@ocavue/utils'
 
 /**
- * The single safe way to read and write a note from an in-app action (pin,
- * private, gist publish): the note's session when it has one, otherwise the
- * disk. A session that followed no file changes catches up with the note file
- * first. A note with no session gets none: a bulk edit reads and writes the
- * files directly. It handles two sharp edges:
+ * Reads and writes a note from an in-app action: through the note's session
+ * when it has one, otherwise on disk. A session that followed no file changes
+ * catches up with the note file first. A note with no session gets none.
  *
- * - **Reads** prefer the session's *loaded* buffer, never a still-loading
- *   one. A loading session reports `liveContent() === null` (its empty buffer
- *   isn't the truth yet), so we fall back to disk rather than act on a
- *   placeholder — the trap behind empty publishes and mis-read toggle states.
- * - **Writes** go through the session when it can take the patch (so our own
- *   write never races a dirty buffer), else a read-patch-write
- *   on disk that the session reconciles like any external edit.
- *   Both encode the flag through {@link frontmatterPatchToYaml}, so a value
- *   lands identically whichever channel wins.
+ * - **Reads** use the session's *loaded* buffer only. A loading session
+ *   reports `liveContent() === null`, so the read falls back to disk instead
+ *   of an empty placeholder buffer.
+ * - **Writes** go through the session when it can take the patch, so the
+ *   write never races a dirty buffer. Otherwise they read, patch, and write on
+ *   disk, and the session reconciles that like any external edit. Both
+ *   channels encode through {@link frontmatterPatchToYaml}, so a value lands
+ *   identically either way.
  */
 export interface NoteDocumentService {
   /**
@@ -74,8 +71,8 @@ export interface NoteDocumentService {
    * source of truth: read, transform, and write only while
    * the file still holds the text that was read. A file that changed in
    * between runs `transform` again on its new text, and
-   * `conflict` {@link NoteEditError} is thrown after three attempts. A `transform`
-   * that returns its input writes nothing.
+   * `conflict` {@link NoteEditError} is thrown after `COMMIT_ATTEMPT_LIMIT`
+   * attempts. A `transform` that returns its input writes nothing.
    *
    * The index holds the committed text before the result resolves.
    *
@@ -117,12 +114,9 @@ export interface NoteCommitResult extends NoteSessionCommit {
 }
 
 export interface CommitSourceEditOptions {
-  /**
-   * The graph generation the disk write carries.
-   */
   readonly generation: number
   /**
-   * Treat a missing note as empty: the edit creates it (today's daily).
+   * Treat a missing note as empty: the edit creates it.
    */
   readonly createIfMissing?: boolean | undefined
 }
@@ -149,13 +143,10 @@ export interface NoteDocumentServiceDeps {
 class NoteDocumentServiceImpl implements NoteDocumentService {
   readonly #deps: NoteDocumentServiceDeps
   /**
-   * One pending-write chain per note path. Source edits read-modify-write a
-   * note, so two firing at once on the same note (two checkbox clicks, a bulk
-   * delete racing a checkbox) could each read the pre-write source and clobber.
-   * Routing every edit through the path's chain serializes them — the next only
-   * reads after the previous has written. (The session path is already
-   * serialized by the session's save chain; this closes the disk path and any
-   * gap between the two.)
+   * One pending-write chain per note path. Edits read, modify, and write a
+   * note, so two concurrent edits could both read the pre-write source. The
+   * chain makes the next edit read only after the previous one has written.
+   * It covers the disk path and the gap between disk and session writes.
    */
   readonly #writeChains = new Map<string, Promise<unknown>>()
 
@@ -227,8 +218,6 @@ class NoteDocumentServiceImpl implements NoteDocumentService {
     options: CommitSourceEditOptions,
   ): Promise<NoteCommitResult> {
     const { noteSessions } = this.#deps
-    // Serialize per note: a concurrent change to the same note must not read the
-    // pre-write source and clobber this one.
     return this.#serializeByPath(path, async (): Promise<NoteCommitResult> => {
       const owner = await noteSessions.currentSessionFor(path)
       if (owner !== null) {
@@ -278,10 +267,8 @@ class NoteDocumentServiceImpl implements NoteDocumentService {
   }
 
   /**
-   * Read the note file, apply `transform`, and write only while the file
-   * still holds the text that was read; a file that changed runs `transform`
-   * again on its new text. `transform` takes `null` for a missing note, which
-   * the write creates when `createIfMissing` is set.
+   * `transform` takes `null` for a missing note, which the write creates when
+   * `createIfMissing` is set.
    */
   async #commitToDisk(
     path: string,
@@ -320,13 +307,13 @@ class NoteDocumentServiceImpl implements NoteDocumentService {
 
   #serializeByPath<T>(path: string, op: () => Promise<T>): Promise<T> {
     const previous = this.#writeChains.get(path) ?? Promise.resolve()
-    // Run `op` whether the previous write resolved or rejected — one failure must
-    // not wedge the chain for the note.
+    // Run `op` whether the previous write resolved or rejected, so one failure
+    // leaves the chain usable.
     const result = previous.then(op, op)
     const settled = result.then(noop, noop)
     this.#writeChains.set(path, settled)
     void settled.then(() => {
-      // Drop the entry once the chain goes idle, so the map can't grow unbounded.
+      // Drop the entry once the chain goes idle, so the map stays bounded.
       if (this.#writeChains.get(path) === settled) {
         this.#writeChains.delete(path)
       }

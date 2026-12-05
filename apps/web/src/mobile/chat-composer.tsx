@@ -20,13 +20,12 @@ import {
 } from '@/providers/chat-provider.tsx'
 
 /**
- * The mobile chat composer (Plan 23): a plain textarea bound to the
- * session's draft — provider state, so a half-typed message survives tab
- * switches — with a photo-picker attach button, the model trigger (a bottom
- * sheet, not desktop's dropdown), and send/stop. Enter inserts a newline;
- * sending is the button, the mobile convention. The textarea never registers
- * with the formatting-toolbar store, so the shell's keyboard slot stays
- * empty and the composer lands on the keyboard's top edge (contract 6).
+ * The mobile chat composer: a plain textarea bound to the session's draft
+ * (provider state, so a half-typed message survives tab switches), with an
+ * attach button, the model trigger, and send/stop. Enter inserts a newline;
+ * the button sends, the mobile convention. The textarea never registers with
+ * the formatting-toolbar store, so the shell's keyboard slot stays empty and
+ * the composer sits on the keyboard's top edge.
  */
 export function MobileChatComposer(): ReactElement {
   const status = useChatStatus()

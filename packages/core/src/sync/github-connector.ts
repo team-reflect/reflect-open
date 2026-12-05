@@ -28,9 +28,9 @@ export interface ConnectExistingRepoOptions extends ConnectNewRepoOptions {
 export interface GithubConnector {
   /**
    * Create a new **private** repo for the signed-in user and connect it.
-   * `manualCreateNeeded` means the token *type* can't create repositories
-   * (fine-grained PATs can't call `POST /user/repos`) — the dialog falls
-   * back to the prefilled github.com/new handoff and connects afterwards.
+   * `manualCreateNeeded` means the token *type* cannot create repositories
+   * (fine-grained PATs cannot call `POST /user/repos`), so the user creates
+   * it on github.com/new and connects afterwards.
    */
   connectNewRepo(
     name: string,
@@ -38,7 +38,7 @@ export interface GithubConnector {
   ): Promise<'connected' | 'manualCreateNeeded'>
   /**
    * Connect an existing repo. A public repo returns `needsPublicConfirm`
-   * unless `allowPublic` — everything in the graph (including `private:
+   * unless `allowPublic`: everything in the graph (including `private:
    * true` notes) would be world-readable, so that needs an explicit yes.
    */
   connectExistingRepo(
@@ -97,8 +97,8 @@ class GithubConnectorImpl implements GithubConnector {
       return 'needsPublicConfirm'
     }
     connectOptions.signal?.throwIfAborted()
-    // The repo's default branch is where its existing history lives — the
-    // local branch must match or sync would fork a parallel branch.
+    // The repo's default branch holds its existing history; the local branch
+    // matches it so sync never forks a parallel branch.
     await gitSync.connectRemote(githubRemoteUrl(ref), repo.defaultBranch)
     return 'connected'
   }

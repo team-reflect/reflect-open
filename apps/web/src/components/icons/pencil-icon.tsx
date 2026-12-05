@@ -4,7 +4,9 @@ interface PencilIconProps {
   className?: string
 }
 
-/** V1's "Daily notes" pencil glyph — a 24×24 currentColor fill. */
+/**
+ * Reflect Classic's "Daily notes" pencil glyph, a `currentColor` fill.
+ */
 export function PencilIcon({ className }: PencilIconProps): ReactElement {
   return (
     <svg

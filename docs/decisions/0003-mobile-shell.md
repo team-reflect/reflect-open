@@ -106,7 +106,7 @@ commands, the Kysely-over-IPC dialect) is Tauri-shaped and would need a
 parallel Capacitor bridge. Two shells, two native plugin surfaces, two
 permission models — for the same webview with the same editor problem.
 
-Worth weighing honestly: the defunct V1 mobile app (`team-reflect/reflect-mobile`)
+Worth weighing honestly: the defunct Reflect Classic mobile app (`team-reflect/reflect-mobile`)
 *was* Capacitor (v6 + Next.js + Firestore), and its deepest recurring pain —
 ProseMirror focus/selection/keyboard timing inside WKWebView, webview-crash
 recovery, native class-swizzling for the keyboard accessory bar — was **not**

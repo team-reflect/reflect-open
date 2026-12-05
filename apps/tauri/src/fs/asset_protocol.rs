@@ -34,8 +34,8 @@ use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
 use crate::error::AppResult;
 
-/// The scheme name, shared with the `lib.rs` registration. The frontend and
-/// the CSP `img-src` grant in `tauri.conf.json` spell it out literally.
+/// The frontend and the CSP `img-src` grant in `tauri.conf.json` spell this
+/// scheme out literally.
 pub(crate) const SCHEME: &str = "reflect-asset";
 
 /// Protocol entry point (`register_asynchronous_uri_scheme_protocol`). Runs

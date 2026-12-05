@@ -13,7 +13,9 @@ import type { ConnectGithubWizardDeps, ConnectWizardStep } from '@reflect/app'
 interface ConnectGithubDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Delay between repo-existence polls on the create handoff (test hook). */
+  /**
+   * Delay between repo-existence polls on the create handoff (test hook).
+   */
   pollIntervalMs?: number
 }
 
@@ -27,16 +29,15 @@ const STEP_DESCRIPTIONS: Record<ConnectWizardStep, string> = {
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * The mobile "Connect GitHub" bottom sheet — a Drawer shell over
- * {@link useConnectGithubWizard} (the same state machine as desktop's
- * {@link ConnectGithubDialog}); flow changes belong in the hook, not here.
- * Offered only for the local ("This device") graph: iCloud graphs sync
- * through the container, and a Git remote and iCloud sync are mutually
- * exclusive per graph (Plan 21).
+ * The mobile "Connect GitHub" bottom sheet: a Drawer shell over
+ * {@link useConnectGithubWizard}, the same state machine as desktop's
+ * {@link ConnectGithubDialog}. Flow changes belong in the hook. Offered only
+ * for the local ("This device") graph: a Git remote and iCloud sync are
+ * mutually exclusive per graph (Plan 21).
  *
- * The wizard body mounts per open cycle, so a dismissed half-finished run
- * never leaks its step/state into the next open — and unmounting also stops
- * the wizard's repo polls and the auth step's device-flow poll.
+ * The wizard body mounts per open cycle, so a dismissed run never leaks its
+ * state into the next open. Unmounting also stops the wizard's repo polls and
+ * the auth step's device-flow poll.
  */
 export function ConnectGithubDrawer({
   open,
@@ -60,7 +61,9 @@ export function ConnectGithubDrawer({
   )
 }
 
-/** The sheet body — separate so each open starts a fresh wizard. */
+/**
+ * The sheet body, separate so each open starts a fresh wizard.
+ */
 function ConnectWizardSheet({
   connector,
   onClose,
@@ -71,7 +74,7 @@ function ConnectWizardSheet({
   pollIntervalMs?: number | undefined
 }): ReactElement {
   // Never derived from the graph name: the local graph's display name is the
-  // sandbox folder's basename — literally "Documents".
+  // sandbox folder's basename, literally "Documents".
   const { state, wizard } = useConnectGithubWizard({
     connector,
     suggestedRepoName: 'reflect-backup',

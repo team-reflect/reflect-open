@@ -136,8 +136,7 @@ reflect-open/
 └── docs/                  # Product, architecture, and contributor docs
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/contributing/](docs/contributing/),
-and [AGENTS.md](AGENTS.md) for conventions and development guides.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for conventions.
 
 ## Development
 
@@ -153,9 +152,6 @@ pnpm --filter @reflect/tauri sidecar
 cargo test --workspace
 ```
 
-The iOS simulator setup is in
-[docs/contributing/mobile-simulator.md](docs/contributing/mobile-simulator.md).
-
 Release and TestFlight builds are in [docs/distribution.md](docs/distribution.md).
 
 ## Status
@@ -164,7 +160,7 @@ Reflect is in beta and used daily. The current focus is the Mac app, iOS
 companion, browser capture, local-first data model, and sync reliability.
 
 Android and a plugin API are out of scope for now. See the
-[V2 product vision](docs/reflect-v2-product-vision.md) and the implementation
+[Reflect Open product vision](docs/reflect-open-product-vision.md) and the implementation
 plans in [docs/plans/](docs/plans/) for the longer-term direction.
 
 ## Community

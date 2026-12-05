@@ -1,17 +1,14 @@
 /**
- * Id-based move pairing (Plan 17). A note's frontmatter `id` is its durable
- * identity; the filename is a projection of the title. When a row's file
- * vanishes and a new file appears carrying the same id — an external rename,
- * a sync-pulled rename, anything Reflect didn't perform itself — the pair is
- * a *move*, and treating it as delete+create would silently drop the row's
- * embedding vectors (a re-embed of identical content costs the user BYOK
- * money).
- *
- * Pure: the reconcile pass and the watcher batch handler both feed it their
- * own (path → id) views.
+ * Id-based move pairing. A note's frontmatter `id` is its durable identity;
+ * the filename is a projection of the title. When a row's file vanishes and a
+ * new file appears carrying the same id (an external rename, a sync-pulled
+ * rename), the pair is a *move*. Treating it as delete+create would drop the
+ * row's embedding vectors, and a re-embed costs the user BYOK money.
  */
 
-/** One detected rename: the row at `from` belongs to the file at `to`. */
+/**
+ * One detected rename: the row at `from` belongs to the file at `to`.
+ */
 export interface DetectedMove {
   from: string
   to: string
@@ -20,7 +17,7 @@ export interface DetectedMove {
 /**
  * Pair vanished rows with appeared files by frontmatter id. Only non-null
  * ids participate, and an id claimed by more than one path on either side
- * never pairs — that's a rename/rename fork or a hand-copied id; guessing a
+ * never pairs: that's a rename/rename fork or a hand-copied id, and guessing a
  * move there could wire one note's history to another's file.
  *
  * ```ts
@@ -47,7 +44,9 @@ export function pairMovesById(
   return moves
 }
 
-/** id → path, keeping only ids claimed by exactly one path. */
+/**
+ * id → path, keeping only ids claimed by exactly one path.
+ */
 function groupByIdUnambiguous(entries: ReadonlyMap<string, string | null>): Map<string, string> {
   const byId = new Map<string, string>()
   const ambiguous = new Set<string>()

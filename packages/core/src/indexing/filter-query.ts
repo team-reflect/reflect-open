@@ -1,57 +1,68 @@
 /**
  * The palette's filter grammar (Plan 08b): typed tokens parsed out of the
- * search query, leaving free text for FTS. Pure — the same parser serves the
- * palette now and the CLI's `search` later (Plan 14).
+ * search query, leaving free text for FTS.
  *
  * Tokens (everything else is search text):
- * - `#tag`              — note carries the tag (repeatable, ANDed)
- * - `is:daily`          — daily notes only
- * - `is:pinned`         — pinned notes only
- * - `links:Target`      — notes that link **to** Target (quote multi-word:
- *                         `links:"Project X"`)
- * - `linked-from:Target`— notes Target links to
- * - `updated:>D`        — updated on or after `D` (`YYYY-MM-DD`, local)
- * - `updated:<D`        — updated before `D`
- * - `updated:D`         — updated during `D`
+ * - `#tag`: note carries the tag (repeatable, ANDed)
+ * - `is:daily`: daily notes only
+ * - `is:pinned`: pinned notes only
+ * - `links:Target`: notes that link to Target (quote multi-word: `links:"Project X"`)
+ * - `linked-from:Target`: notes Target links to
+ * - `updated:>D`: updated on or after `D` (`YYYY-MM-DD`, local)
+ * - `updated:<D`: updated before `D`
+ * - `updated:D`: updated during `D`
  *
- * A malformed token (impossible date, empty value) stays search text — typing
- * never makes results vanish behind a filter the user didn't form yet.
+ * A malformed token (impossible date, empty value) stays search text, so a
+ * half-typed filter never hides results.
  */
 import { addDaysToIsoDate, isIsoDate, parseIsoDate } from '@reflect/utils'
 import { foldTag } from '../markdown/index.ts'
 
 export interface SearchFilters {
-  /** Folded tag keys ({@link foldTag} — tags match case-insensitively). */
+  /**
+   * Folded tag keys ({@link foldTag}: tags match case-insensitively).
+   */
   tags: string[]
   dailyOnly: boolean
   pinnedOnly: boolean
-  /** Title/alias/date of the note results must link to. */
+  /**
+   * Title/alias/date of the note results must link to.
+   */
   linksTo: string | null
-  /** Title/alias/date of the note results must be linked from. */
+  /**
+   * Title/alias/date of the note results must be linked from.
+   */
   linkedFrom: string | null
   /**
-   * Exact path of the note results must link to. Never produced by the parser
-   * (there is no token for it) — set by UI pickers that already hold the note,
-   * so the filter targets that exact note even when titles are duplicated.
-   * When set it takes precedence over {@link linksTo}.
+   * Exact path of the note results must link to. The parser never sets it; UI
+   * pickers do, so duplicated titles cannot misdirect the filter. It takes
+   * precedence over {@link linksTo}.
    */
   linksToPath?: string | null
   /**
-   * Exact path of the note results must be linked from — the picker-set
+   * Exact path of the note results must be linked from: the picker-set
    * counterpart of {@link linkedFrom} (see {@link linksToPath}).
    */
   linkedFromPath?: string | null
-  /** Inclusive lower bound on `mtime`, epoch ms (local day start). */
+  /**
+   * Inclusive lower bound on `mtime`, epoch ms (local day start).
+   */
   updatedAfterMs: number | null
-  /** Exclusive upper bound on `mtime`, epoch ms (local day start). */
+  /**
+   * Exclusive upper bound on `mtime`, epoch ms (local day start).
+   */
   updatedBeforeMs: number | null
 }
 
 export interface ParsedSearchQuery {
-  /** The free text left for FTS once tokens are removed. */
+  /**
+   * The free text left for FTS once tokens are removed.
+   */
   text: string
   filters: SearchFilters
-  /** True when at least one filter token parsed. */
+  /**
+   * True when at least one filter token parsed.
+   */
   filtered: boolean
 }
 
@@ -66,24 +77,22 @@ const EMPTY_FILTERS: SearchFilters = {
 }
 
 /**
- * Wrap raw text as a parsed query with no filters — deliberately UNPARSED.
- * For callers whose input is literal text (AI retrieval, programmatic search)
- * where palette tokens like `is:daily` inside a sentence must stay search
- * terms, not become constraints.
+ * Wrap raw text as a parsed query with no filters, without parsing it. Palette
+ * tokens like `is:daily` inside literal text stay search terms.
  */
 export function literalSearchQuery(text: string): ParsedSearchQuery {
   return { text, filters: { ...EMPTY_FILTERS, tags: [] }, filtered: false }
 }
 
 /**
- * Mirrors the indexed tag grammar (extract.ts TAG_RE: a leading letter, then
- * letter/number/slash/underscore/dash). A `#` token that couldn't have been
- * indexed (`#123`, `##work`) must stay search text — turning it into a filter
- * would guarantee zero rows for a tag that cannot exist.
+ * Mirrors the indexed tag grammar (`TAG_RE` in `markdown/extract.ts`). A `#`
+ * token the indexer cannot produce (`#123`, `##work`) stays search text.
  */
 const TAG_TOKEN_RE = /^#\p{L}[\p{L}\p{N}/_-]*$/u
 
-/** Split on whitespace, keeping `key:"quoted value"` (and bare quotes) whole. */
+/**
+ * Split on whitespace, keeping `key:"quoted value"` (and bare quotes) whole.
+ */
 function tokenize(query: string): string[] {
   const tokens: string[] = []
   let current = ''

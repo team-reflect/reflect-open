@@ -4,9 +4,6 @@ import type { MaybePromise } from '@reflect/utils'
  */
 export interface PathService {
   join(...parts: string[]): Promise<string>
-  /**
-   * The current user's home directory.
-   */
   homeDir(): Promise<string>
   /**
    * The macOS iCloud Drive folder under {@link homeDir}.

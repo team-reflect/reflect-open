@@ -125,10 +125,9 @@ pub fn find_cache(root: &Path, hash: &str) -> Result<Option<Receipt>> {
         let Ok((_extension, mime, bytes)) = sniff(&path) else {
             continue;
         };
-        // left on disk forever, and the re-download writes a second file next to it. Either delete
-        // the mismatched candidate here or accept it under the sniffed mime (the name is only a
-        // cache key).
-        // The first valid candidate wins silently.
+        // A candidate that fails `sniff` stays on disk, and the re-download writes a second file
+        // next to it. The first valid candidate wins under its sniffed mime: the name is only a
+        // cache key.
         return Ok(Some(Receipt { name, bytes, mime }));
     }
     Ok(None)

@@ -30,7 +30,7 @@ describe('createKeymapService', () => {
       /duplicate keybinding/,
     )
     expect(keymap.list().has('Mod-F13')).toBe(false)
-    expect(keymap.list().get('Mod-b')).toBe('editor') // untouched
+    expect(keymap.list().get('Mod-b')).toBe('editor')
   })
 
   it('compares bindings after normalizing them', () => {

@@ -1,17 +1,13 @@
 import type { ShareService } from '@reflect/app'
 
 /**
- * Share a note through the OS share sheet (Plan 19, V1 parity) via the Web
- * Share API. The iOS WKWebView exposes a working `navigator.share`
- * (verified on-device), so no native plugin is needed — WebKit presents the
- * same `UIActivityViewController`.
+ * Shares a note through the Web Share API. The iOS WKWebView exposes a
+ * working `navigator.share` that presents `UIActivityViewController`, so no
+ * native plugin is needed.
  *
- * **Activation invariant:** `navigator.share` requires the tap's transient
- * user activation, which any `await` before the call consumes — so the
- * content must be read *synchronously*: `ShareService.noteContent` reads the
- * open editor session's live buffer. Share lives only on the note screen,
- * where the note is open and its debounced buffer holds the user's latest
- * typing.
+ * `navigator.share` requires the tap's transient user activation, which any
+ * `await` before the call consumes. So the content is read synchronously from
+ * the open editor session's live buffer, which exists only on the note screen.
  */
 export async function shareNote(share: ShareService, path: string): Promise<void> {
   await navigator.share(share.noteContent(path))

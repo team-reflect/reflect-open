@@ -1,12 +1,12 @@
-# Reflect V1 Mobile Overview
+# Reflect Classic Mobile Overview
 
-A handoff for building the V2 mobile experience: what the V1 iOS app does, how it shares code with the V1 web app, and which architectural choices shaped it. The [V1 Overview](./reflect-v1-overview.md) covers the shared product model; this document covers what differs on mobile.
+A handoff for building the Reflect Open mobile experience: what the Reflect Classic iOS app does, how it shares code with the Reflect Classic web app, and which architectural choices shaped it. The [Reflect Classic Overview](./reflect-classic-overview.md) covers the shared product model; this document covers what differs on mobile.
 
-Source code: the `reflect-mobile` repository (separate from the main V1 `reflect` repo). Per-feature porting docs live in [docs/porting/reflect-mobile/](./porting/reflect-mobile/README.md).
+Source code: the `reflect-mobile` repository (separate from the main Reflect Classic `reflect` repo). Per-feature porting docs live in [docs/porting/reflect-mobile/](./porting/reflect-mobile/README.md).
 
 ## Product Summary
 
-V1 Mobile is a capture-first companion, not a port of desktop: an iOS app (iPhone-first, iPad-capable) built with Capacitor 6 around a Next.js 14 + Ionic React web app, sharing the V1 domain model and sync stack.
+Reflect Classic Mobile is a capture-first companion, not a port of desktop: an iOS app (iPhone-first, iPad-capable) built with Capacitor 6 around a Next.js 14 + Ionic React web app, sharing the Reflect Classic domain model and sync stack.
 
 The bet: mobile is where life happens, desktop is where organization happens. The app optimizes:
 
@@ -16,11 +16,11 @@ The bet: mobile is where life happens, desktop is where organization happens. Th
 
 Mobile deliberately leaves templates, connections, imports, the graph map, and note history to desktop/web.
 
-## Relationship to the V1 Web Codebase
+## Relationship to the Reflect Classic Web Codebase
 
 Shared code is **rsynced from a sibling checkout** of `reflect`, not consumed as a package: `sync.sh` copies the directories in `sync-include.txt` and skips web/desktop-only files listed in `sync-ignore.txt` (OPFS, web SQLite, embeddings/vector search, web keychain, and similar). Synced code (actions, most models, helpers, lib, and the api/asset/auth/db/firebase/search services) is read-only in the mobile repo. Mobile owns the app shell, screens, UI components, `capacitor/` bridges, `ios/`, and build/CI. Where web has platform variants, mobile provides a same-path file (e.g. `services/db/sqlite/kysely-setup.ts`) or a stub (vector search returns nothing). `currentPlatform()` is hardcoded to `Platform.Mobile`.
 
-This kept domain logic identical across platforms, but it is manual, drift-prone, and makes synced files second-class. A V2 monorepo with shared packages removes the problem.
+This kept domain logic identical across platforms, but it is manual, drift-prone, and makes synced files second-class. A Reflect Open monorepo with shared packages removes the problem.
 
 ## How to Think About the Mobile App
 
@@ -63,13 +63,13 @@ The native flow (`RecordingPlugin.swift`):
 2. Interruptions (calls, Siri, alarms) and route changes stop the recording cleanly instead of corrupting it.
 3. On stop, Swift uploads directly to Firebase Storage with metadata, using native auth tokens. No webview involved.
 4. Failures persist in App Group defaults and retry with backoff, on network return, and with background-task time.
-5. The V1 backend transcribes, and the transcript syncs into the daily note through normal note sync.
+5. The Reflect Classic backend transcribes, and the transcript syncs into the daily note through normal note sync.
 
 The webview side (a modal with a live waveform) is presentation only; transcription preferences are pushed into the native plugin.
 
 ## Capture: Share Extension, Widgets, Intents
 
-- **Share extension** (SwiftUI): accepts URLs, pages, and text, and POSTs to `/api/graphs/{graphId}/links/async` with OAuth tokens shared through the `group.ReflectData` App Group. The V1 operations pipeline enriches the link. Errors queue in App Group defaults and reach Sentry on next foreground.
+- **Share extension** (SwiftUI): accepts URLs, pages, and text, and POSTs to `/api/graphs/{graphId}/links/async` with OAuth tokens shared through the `group.ReflectData` App Group. The Reflect Classic operations pipeline enriches the link. Errors queue in App Group defaults and reach Sentry on next foreground.
 - **Lock-screen widget**, **Siri intents** (start/stop recording), and **quick actions** (Create Note, Record Audio).
 - **Native action handshake**: these entry points can fire before the webview is ready, so a `NativeActions` plugin queues the action natively. The webview calls `finishSetup()` when mounted, then `confirmPerformed()`. The two stages prevent lost or double-fired actions across restarts.
 - **Universal / dynamic links** for email-link auth and web→app handoff. **Push notifications** are wired but minor.
@@ -84,7 +84,7 @@ Boot gates mirror desktop: Auth → SQLite migrating → graph setup → graph l
 
 ## Data, Sync, and Offline
 
-The full V1 local-first stack with a Capacitor bottom layer:
+The full Reflect Classic local-first stack with a Capacitor bottom layer:
 
 - **SQLite** via `@capacitor-community/sqlite` with a Kysely dialect and the web's schema and migrations. All DB access is serialized (`pLimit(1)`) because the Capacitor bridge cannot handle concurrent access.
 - **Tables** match the web projection; a `notesVec` table exists but is unused.
@@ -97,7 +97,7 @@ The full V1 local-first stack with a Capacitor bottom layer:
 
 ## Native Resilience Machinery
 
-Where V1 mobile actually hurt:
+Where Reflect Classic mobile actually hurt:
 
 - **WebView crash detection**: WKWebView terminations go to Sentry with an "activated recently" flag to separate startup crashes from background kills.
 - **Beta workaround plugin**: iOS 17.2 betas broke Firebase persistence; a plugin detected OS beta upgrades, backed up local data, and warned the user. Lesson: iOS webview storage is not stable ground. Keep canonical state in SQLite/native files, not IndexedDB.
@@ -111,11 +111,11 @@ Where V1 mobile actually hurt:
 - **CI**: lint + 4-shard vitest with the Firebase emulator on every push; pushes to `next` or `testflight-*` upload a TestFlight build.
 - **Crash reporting**: Sentry natively and in the webview, with shared user context.
 
-## Code Map for V2 Readers
+## Code Map for Reflect Open Readers
 
 Starting points in `reflect-mobile`: `client/core/` (shell, loading gates, tab routes), `client/models/ui/mobile-view.ts` (central mobile UI state), `client/screens/` (daily swiper, notes list, tasks, profile), `capacitor/` (the full webview↔native contract), `ios/App/App/Capacitor Plugins/` (Swift plugins), `ios/App/ShareExtension/`, `ios/App/App Widget/`, `ios/App/fastlane/Fastfile`, and `sync.sh` (the code-sharing mechanism).
 
-## V2 Design Notes
+## Reflect Open Design Notes
 
 Worth preserving:
 
@@ -127,14 +127,14 @@ Worth preserving:
 - **Full local projection.** The whole graph in SQLite with FTS made the app fast and genuinely offline.
 - **The native-action handshake** removes a whole class of cold-start races.
 
-V2 changes or must decide:
+Reflect Open changes or must decide:
 
-- **Shell**: V2 targets Tauri 2 iOS with one frontend and Rust core in a monorepo. That removes the rsync scheme, the Capacitor plugin layer, and the serial-DB-lock constraint, but every native capability above (share extension, widgets, Live Activities, intents, background audio, App Groups, keychain) must be rebuilt as native iOS targets. Capacitor gave V1 most of these as plugins.
-- **No Reflect-hosted APIs.** V1's most reliable paths POST to Reflect's servers. V2's principles remove that. The share extension and voice capture need a new design: write to shared local storage (App Group container), let the app ingest into markdown, and sync via Git/iCloud. This is the hardest open problem here: "capture when the app isn't running" was previously solved by the server.
-- **Transcription**: V1 transcribed server-side. V2 must choose on-device (Apple Speech / local models) or BYOK, and honor `private: true` as a hard block at the capture layer.
+- **Shell**: Reflect Open targets Tauri 2 iOS with one frontend and Rust core in a monorepo. That removes the rsync scheme, the Capacitor plugin layer, and the serial-DB-lock constraint, but every native capability above (share extension, widgets, Live Activities, intents, background audio, App Groups, keychain) must be rebuilt as native iOS targets. Capacitor gave Reflect Classic most of these as plugins.
+- **No Reflect-hosted APIs.** Reflect Classic's most reliable paths POST to Reflect's servers. Reflect Open's principles remove that. The share extension and voice capture need a new design: write to shared local storage (App Group container), let the app ingest into markdown, and sync via Git/iCloud. This is the hardest open problem here: "capture when the app isn't running" was previously solved by the server.
+- **Transcription**: Reflect Classic transcribed server-side. Reflect Open must choose on-device (Apple Speech / local models) or BYOK, and honor `private: true` as a hard block at the capture layer.
 - **Sync without Firestore.** Git/iCloud sync has different latency and conflicts. The daily note edited on phone and desktop the same day is the canonical conflict.
-- **Semantic search parity.** V1 shipped mobile without vector search and nobody seems to have missed it badly: a data point for on-device embeddings in V2.
-- **iPad**: V1 ships a phone UI on iPad. Decide early whether V2 treats iPad as desktop-class or a big phone.
+- **Semantic search parity.** Reflect Classic shipped mobile without vector search and nobody seems to have missed it badly: a data point for on-device embeddings in Reflect Open.
+- **iPad**: Reflect Classic ships a phone UI on iPad. Decide early whether Reflect Open treats iPad as desktop-class or a big phone.
 - **WebView fragility is real.** Keep canonical state out of webview storage, and watch editor selection behavior.
 
 Questions to answer before building:
@@ -148,4 +148,4 @@ Questions to answer before building:
 
 ## One-Sentence Product Brief
 
-Reflect V1 Mobile is a capture-first iOS companion to the Reflect graph (open-to-today daily notes, native-grade voice memos, share-sheet link capture, tasks, and offline full-text search), built as a Capacitor shell around the shared V1 web codebase with a native Swift reliability layer for everything that must not fail.
+Reflect Classic Mobile is a capture-first iOS companion to the Reflect graph (open-to-today daily notes, native-grade voice memos, share-sheet link capture, tasks, and offline full-text search), built as a Capacitor shell around the shared Reflect Classic web codebase with a native Swift reliability layer for everything that must not fail.

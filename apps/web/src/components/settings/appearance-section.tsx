@@ -20,9 +20,6 @@ const THEME_OPTIONS: ThemeOption[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
 
-/**
- * Theme picker as radio cards.
- */
 export function AppearanceSection(): ReactElement {
   const theme = useThemeSetting()
   const { theme: themeService } = useAppServices()

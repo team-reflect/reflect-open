@@ -2,9 +2,6 @@ import { errorMessage, type CoreServices } from '@reflect/core'
 import type { ClipboardService } from '../app/clipboard-service.ts'
 import type { OperationsService } from '../app/operations-service.ts'
 
-/**
- * The app services that the clipboard actions copy and report with.
- */
 export interface ClipboardActionServices {
   readonly clipboard: ClipboardService
   readonly operations: OperationsService

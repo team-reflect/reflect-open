@@ -93,7 +93,9 @@ function route(view: Awaited<ReturnType<typeof mount>>): unknown {
   return JSON.parse(view.getByTestId('route').element().textContent ?? 'null')
 }
 
-/** Lets a settled fallback promise run its continuation (and any React flush it would cause). */
+/**
+ * Lets a settled fallback promise run its continuation (and any React flush it would cause).
+ */
 async function settle(): Promise<void> {
   await sleep(50)
 }

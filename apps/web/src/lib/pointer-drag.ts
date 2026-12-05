@@ -7,9 +7,6 @@ const VELOCITY_WINDOW_MS = 30
  */
 export const VELOCITY_STALE_MS = 120
 
-/**
- * The fields of a pointer event that a drag reads.
- */
 export interface DragPointerEvent {
   pointerId: number
   pointerType: string
@@ -40,9 +37,6 @@ export class PointerDrag {
     return this.#pointerId !== undefined
   }
 
-  /**
-   * True once an armed touch has started dragging.
-   */
   isDragging(): boolean {
     return this.#dragging
   }
@@ -127,9 +121,6 @@ export class VelocitySampler {
     return this.#current
   }
 
-  /**
-   * True when the last sample is old enough that the finger has stalled.
-   */
   isStale(): boolean {
     return performance.now() - this.#sampleTime > VELOCITY_STALE_MS
   }

@@ -19,15 +19,17 @@ type OpenDrawer = 'tags' | 'linkedTo' | 'linkedBy' | 'updated' | null
 interface FilterBarProps {
   filters: AllNotesFilters
   onFiltersChange: (filters: AllNotesFilters) => void
-  /** Every tag in the graph — the Tags drawer's rows and chip labels. */
   facets: TagFacet[]
-  /** The route's tag (a tag tap landed here); rendered as its own chip. */
+  /**
+   * The route's tag (a tag tap landed here), rendered as its own chip.
+   */
   routeTag: string | null
-  /** Clear the route tag (Reset, or tapping its chip). */
   onClearRouteTag: () => void
 }
 
-/** The Tags chip's label: the first selected tag's display casing, plus count. */
+/**
+ * The first selected tag's display casing, plus the count.
+ */
 function tagsLabel(selected: string[], facets: TagFacet[]): string {
   if (selected.length === 0) {
     return 'Tags'
@@ -37,10 +39,8 @@ function tagsLabel(selected: string[], facets: TagFacet[]): string {
 }
 
 /**
- * The filter badge row under the All tab's search bar (Plan 19, V1 parity):
- * horizontally scrollable chips that AND together — Pinned, Tags, Linked
- * to/by, Updated, Daily — with a Reset chip appearing once anything is
- * active. Chips with a value set open their picker drawer to change it.
+ * The filter badge row under the All tab's search bar. Its chips AND
+ * together, and a Reset chip appears once anything is active.
  */
 export function FilterBar({
   filters,
@@ -53,7 +53,6 @@ export function FilterBar({
   const active = hasActiveFilters(filters) || routeTag !== null
   const noteLabel = useNoteLabel()
 
-  /** A link chip's label: the direction word plus the chosen note. */
   const linkLabel = (word: string, note: NoteFilterRef | null): string => {
     return note === null ? word : `${word}: ${noteLabel(note)}`
   }

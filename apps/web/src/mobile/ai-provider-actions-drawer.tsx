@@ -16,25 +16,28 @@ import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface AiProviderActionsDrawerProps {
-  /** The provider the sheet manages; null before the first open. */
+  /**
+   * Null before the first open.
+   */
   provider: AiProviderConfig | null
-  /** Whether that provider is the current app default. */
   isDefault: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onMakeDefault: (id: string) => void
   onSetDefaultModel: (id: string, model: string) => void
-  /** Delete the entry's credentials, then drop the settings entry. */
+  /**
+   * Delete the entry's credentials, then drop the settings entry.
+   */
   onRemove: (id: string) => Promise<void>
-  /** Sign in to a ChatGPT entry again; `forceConsent` turns plan use back on. */
+  /**
+   * Sign in to a ChatGPT entry again; `forceConsent` turns plan use back on.
+   */
   onReconnect: (id: string, forceConsent: boolean) => void
 }
 
 /**
- * The per-provider management sheet: tapping a configured provider row in
- * Settings offers make-default and remove. Removing deletes the keychain
- * entry first, exactly like desktop — both actions come from
- * `useAiProviders`, this is only the touch shell.
+ * The per-provider management sheet: make-default and remove for a
+ * configured provider row in Settings.
  */
 export function AiProviderActionsDrawer({
   provider,
@@ -74,8 +77,8 @@ export function AiProviderActionsDrawer({
           ? `${providerInfo.label} ·····${provider.keyHint}`
           : `${providerInfo.label} · No API key`
 
-  // A failed removal (keychain write, settings store) keeps the sheet open —
-  // closing would read as success — and logs; the row is still there to retry.
+  // A failed removal keeps the sheet open (closing would read as success)
+  // and logs, so the user can retry.
   const remove = async (id: string): Promise<void> => {
     await run(async () => {
       try {

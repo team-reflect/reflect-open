@@ -20,8 +20,8 @@ interface GraphWorkspaceProps {
 }
 
 /**
- * The main surface once a graph is open (Plan 06): mounts the per-graph
- * providers — the typed router, the ⌘K palette, and the sidebar state —
+ * The main surface once a graph is open: mounts the per-graph
+ * providers, the typed router, the ⌘K palette, and the sidebar state ,
  * around {@link WorkspaceContent}. The app opens to today's daily note, the
  * chronological spine. Keyed by the graph root so switching graphs starts a
  * fresh history.
@@ -29,7 +29,7 @@ interface GraphWorkspaceProps {
 export function GraphWorkspace({ graph }: GraphWorkspaceProps): ReactElement {
   const { deepLinkRouter, window: appWindow } = useAppServices()
   // A note window's first route is its ⌘-clicked target (seeded by the boot
-  // hook) — starting on the default today route would flash the daily note
+  // hook), starting on the default today route would flash the daily note
   // until the deep link navigated.
   const initialRoute = appWindow.isMainWindow() ? null : deepLinkRouter.getInitialWindowRoute()
   return (
@@ -49,9 +49,9 @@ export function GraphWorkspace({ graph }: GraphWorkspaceProps): ReactElement {
                     <NoteFindProvider>
                       {/* A ⌘-clicked note window is chrome-free: the
                           routed view only, no sidebar/palette shell.
-                          The V1 import lives above the routed views so
+                          The Reflect Classic import lives above the routed views so
                           closing settings can't orphan a running
-                          import; main window only — its dialog is the
+                          import; main window only: its dialog is the
                           import's single face. */}
                       {appWindow.isMainWindow() ? (
                         <V1ImportProvider>

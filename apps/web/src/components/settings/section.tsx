@@ -7,7 +7,6 @@ interface SettingsSectionProps {
    * heading text and the DOM anchor the sticky navigator jumps to.
    */
   id: SettingsSectionId
-  /** The card's rows, separated by hairline dividers. */
   children: ReactNode
 }
 

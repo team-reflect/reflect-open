@@ -5,7 +5,9 @@ import { returnNull } from '@ocavue/utils'
 
 const HI = 2 ** 31 - 1
 
-/** A shelf in the order a drop left it, each note carrying the order it still has. */
+/**
+ * A shelf in the order a drop left it, each note carrying the order it still has.
+ */
 function shelf(...orders: (number | null)[]): PinnedNoteRow[] {
   return orders.map((pinnedOrder, index) => ({
     path: `${index}.md`,
@@ -17,7 +19,7 @@ function shelf(...orders: (number | null)[]): PinnedNoteRow[] {
 
 describe('isValidPinOrder', () => {
   it('accepts whole numbers in range and rejects everything else', () => {
-    // `pinned: 0` is a real order, and the shelf writer used to start there.
+    // `pinned: 0` is a real order: files written by older shelf code start there.
     expect([0, 1024, HI].every(isValidPinOrder)).toBe(true)
     expect([null, undefined, -1, HI + 1, 1.5, NaN].some(isValidPinOrder)).toBe(false)
   })

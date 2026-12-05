@@ -13,9 +13,9 @@ function selectRunning(state: V1ImportState): boolean {
 }
 
 /**
- * Settings -> Import: pick a Reflect V1 export zip and hand it to the
+ * Settings -> Import: pick a Reflect Classic export zip and hand it to the
  * workspace's {@link useV1Import} controller, which runs the import and shows
- * its progress in a modal dialog — the import outlives this section, so
+ * its progress in a modal dialog, the import outlives this section, so
  * navigating away from settings doesn't interrupt it.
  */
 export function ImportSection(): ReactElement {
@@ -26,7 +26,7 @@ export function ImportSection(): ReactElement {
   async function chooseAndImport(): Promise<void> {
     const picked = await dialog.pickFiles({
       multiple: false,
-      title: 'Import Reflect V1 export',
+      title: 'Import Reflect Classic export',
       filters: [{ name: 'Zip archives', extensions: ['zip'] }],
     })
     const path = picked?.[0]
@@ -39,8 +39,8 @@ export function ImportSection(): ReactElement {
   return (
     <SettingsSection id="import">
       <SettingsField
-        legend="Reflect V1"
-        description="Choose the .zip export from Reflect V1. Its notes and attachments are added to this graph; nothing already here is replaced."
+        legend="Reflect Classic"
+        description="Choose the .zip export from Reflect Classic. Its notes and attachments are added to this graph; nothing already here is replaced."
       >
         <div className="mt-2">
           <Button

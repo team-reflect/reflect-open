@@ -17,7 +17,9 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 import { SidebarSection } from './sidebar-section.tsx'
 
 interface PublishedUrlSectionProps {
-  /** Graph-relative path of the note whose published URL should be shown. */
+  /**
+   * Graph-relative path of the note whose published URL should be shown.
+   */
   path: string
 }
 

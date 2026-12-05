@@ -84,9 +84,9 @@ function SaveScrollProbe({ position }: { position: ItemScrollPosition }): ReactE
 
 /**
  * Resolves once the stream's layout has held still for longer than virtua's
- * 150ms window, during which it re-applies an arrival's scroll target as rows
+ * re-apply window, during which it re-applies an arrival's scroll target as rows
  * measure (and so would undo a scroll made inside it). Rejects if it never
- * holds still within 5s.
+ * holds still before the timeout.
  */
 async function waitForLayoutToSettle(element: Element): Promise<void> {
   const quietMs = 250

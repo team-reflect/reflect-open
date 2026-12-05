@@ -5,25 +5,25 @@ import type { HoldReason } from './messages.ts'
 /**
  * The native-messaging hop: one `sendNativeMessage` per capture to the
  * `reflect-capture-host` sidecar the desktop app registered. Chrome spawns
- * the host per message — no port, no daemon — and the host's only honest
- * success is `queued` (it spools into the capture inbox and exits; it never
- * observes the desktop app draining).
+ * the host per message (no port, no daemon). The host's only success is
+ * `queued`: it spools into the capture inbox and exits, and it never observes
+ * the desktop app draining.
  */
 
 /** Must match the host manifest name written by `crates/core/src/capture.rs`. */
 export const HOST_NAME = 'app.reflect.capture'
 
 export type SendOutcome =
-  /** The host spooled the capture — remove it from the queue. */
+  /** The host spooled the capture: remove it from the queue. */
   | { kind: 'queued' }
-  /** The host says this payload can never spool — drop it, loudly. */
+  /** The host says this payload can never spool: drop it, loudly. */
   | { kind: 'rejected'; message: string }
-  /** Transient — keep the capture queued and retry later. */
+  /** Transient: keep the capture queued and retry later. */
   | { kind: 'held'; reason: HoldReason; message: string }
 
 /**
  * Chrome rejects with these strings when the host manifest is missing or
- * doesn't allowlist this extension — the "install / launch Reflect" state.
+ * doesn't allowlist this extension: the "install / launch Reflect" state.
  */
 const NO_HOST_PATTERN = /not found|forbidden|not installed/i
 

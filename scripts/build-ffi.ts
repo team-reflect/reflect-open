@@ -43,14 +43,18 @@ const TARGET_BY_SDK: Record<string, string> = {
   iphonesimulator: 'aarch64-apple-ios-sim',
 }
 
-/** `tinyexec` options for a command that prints straight to the terminal. */
+/**
+ * `tinyexec` options for a command that prints straight to the terminal.
+ */
 const INHERIT = { throwOnError: true, nodeOptions: { stdio: 'inherit' } } as const
 
 function log(message: string): void {
   console.log(`[build-ffi] ${message}`)
 }
 
-/** The Rust targets to build: the one of `sdk`, or every target. */
+/**
+ * The Rust targets to build: the one of `sdk`, or every target.
+ */
 function selectTargets(sdk: string | undefined): string[] {
   if (sdk === undefined) {
     return Object.values(TARGET_BY_SDK)
@@ -62,7 +66,9 @@ function selectTargets(sdk: string | undefined): string[] {
   return [target]
 }
 
-/** The paths and modification times of the files that go into the xcframework. */
+/**
+ * The paths and modification times of the files that go into the xcframework.
+ */
 function stampOf(files: string[]): string {
   return files.map((file) => `${file} ${statSync(file).mtimeMs}`).join('\n')
 }

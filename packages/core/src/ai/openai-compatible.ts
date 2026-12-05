@@ -7,10 +7,9 @@ export const DEFAULT_OPENAI_COMPATIBLE_BASE_URL = 'http://localhost:1234/v1'
 export const DEFAULT_OPENAI_COMPATIBLE_MODEL = 'local-model'
 
 /**
- * Whether a plain-http base URL still stays on this machine. Anything else
- * over `http:` crosses the network unencrypted, so the add-provider forms
- * show a warning (without blocking — LAN and homelab endpoints are a
- * legitimate setup).
+ * True for an `http:` base URL that leaves this machine, so it crosses the
+ * network unencrypted. This warns and never blocks, because LAN endpoints are
+ * a legitimate setup.
  */
 export function isPlainHttpRemoteBaseUrl(value: string): boolean {
   try {

@@ -14,25 +14,29 @@ import {
 import { Textarea } from '@/components/ui/textarea.tsx'
 
 interface AiPromptDrawerProps {
-  /** The prompt being edited, `'new'` when adding; null before the first open. */
+  /**
+   * The prompt being edited, `'new'` when adding; null before the first open.
+   */
   prompt: AiPrompt | 'new' | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Persists the draft (add or update). */
+  /**
+   * Persists the draft (add or update).
+   */
   onSave: (draft: AiPromptDraft) => void
-  /** Drops the saved prompt being edited. */
+  /**
+   * Drops the saved prompt being edited.
+   */
   onRemove: (id: string) => void
 }
 
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * The mobile add/edit sheet for a saved AI prompt — desktop's
- * {@link AiPromptDialog} as a Drawer: a label for the picker, the prompt body
- * (referencing the selection via `{{selectedText}}`), and whether the
- * accepted result replaces the selection or is inserted below it. The sheet
- * body unmounts once the sheet has finished closing, so a dismissed
- * half-typed draft does not come back on the next open.
+ * The mobile add/edit sheet for a saved AI prompt: a label for the picker,
+ * the prompt body (`{{selectedText}}` refers to the selection), and whether
+ * the result replaces the selection or goes below it. The body unmounts once
+ * the sheet has closed, so a dismissed half-typed draft does not come back.
  */
 export function AiPromptDrawer({
   prompt,
@@ -58,7 +62,9 @@ export function AiPromptDrawer({
   )
 }
 
-/** The sheet body — separate so each open starts a fresh draft. */
+/**
+ * The sheet body, separate so each open starts a fresh draft.
+ */
 function AiPromptSheet({
   prompt,
   onSave,
@@ -111,7 +117,11 @@ function AiPromptSheet({
           <Select
             value={mode}
             items={{ replace: 'Replaces the selection', append: 'Inserted below the selection' }}
-            onValueChange={(value) => setMode(value as AiPromptMode)}
+            onValueChange={(value) => {
+              if (value !== null) {
+                setMode(value)
+              }
+            }}
           >
             <SelectTrigger aria-label="Result" className="w-full">
               <SelectValue />

@@ -11,7 +11,8 @@ describe('initialRouteForDeepLink', () => {
   })
 
   it('derives path-shaped note targets without the index', () => {
-    // ⌘-click builds these via deepLinkForRoute, so the target IS the path.
+    // `deepLinkForRoute` builds these, so the target is the path.
+
     expect(initialRouteForDeepLink('reflect://note/notes%2Ffoo.md')).toEqual({
       kind: 'note',
       path: 'notes/foo.md',

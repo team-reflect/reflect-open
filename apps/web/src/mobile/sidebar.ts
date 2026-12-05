@@ -48,9 +48,6 @@ export function openChat(
   }
 }
 
-/**
- * A tap in the iPad sidebar.
- */
 export type SidebarCommand =
   | { kind: 'chat' | 'search' | 'settings' }
   | { kind: 'openNote' | 'unpin' | 'share'; path: string }

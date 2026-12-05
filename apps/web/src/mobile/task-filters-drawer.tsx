@@ -22,11 +22,8 @@ const BUCKETS: ReadonlyArray<{ key: keyof TaskFilters; label: string }> = [
 ]
 
 /**
- * The Tasks tab's filter sheet (V1 mobile's filters modal, desktop's "Task
- * filters" menu as a bottom sheet): the five bucket toggles plus "Show
- * archived", which reveals the whole completed history. Rows toggle without
- * closing, so several filters flip in one visit — the drawer dismisses by
- * drag or tapping outside, like every mobile sheet.
+ * The Tasks tab's filter sheet. "Show archived" reveals the whole completed
+ * history. Rows toggle without closing, so several filters flip in one visit.
  */
 export function TaskFiltersDrawer({
   open,

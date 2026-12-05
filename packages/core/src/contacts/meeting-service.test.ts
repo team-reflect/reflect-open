@@ -472,7 +472,7 @@ describe('addMeetingToDaily', () => {
     expect(written).toContain('## Meetings\n\n- [[Standup]]')
   })
 
-  it('an un-backlinked meeting always appends, like v1 (plain text has no link to match)', async () => {
+  it('an un-backlinked meeting always appends, like Reflect Classic (plain text has no link to match)', async () => {
     noteFile.set(DAILY, '## Meetings\n\n- [[Standup]]\n')
     const outcome = await meetings.addMeetingToDaily(input({ backlinkMeeting: false }))
     expect(outcome.appended).toBe(true)

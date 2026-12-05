@@ -81,7 +81,7 @@ embedding execution should leave the WebView for performance.
 
 1. **Chunking.** Split note plain text (Plan 03 extraction) into sentence-aware chunks
    with stable back-references (note path/id, heading, range). Hash each chunk so
-   unchanged chunks are not re-embedded — mirrors V1 behavior.
+   unchanged chunks are not re-embedded — mirrors Reflect Classic behavior.
 
 2. **Rust embedding service** (`src-tauri/src/embed/`): load/download model; `embed(texts)
    → vectors`; commands `embed_index_note(id)` and `embed_rebuild()`. Runs off the UI

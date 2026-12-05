@@ -92,7 +92,8 @@ function setup(options?: {
   const writesAtReport: string[][] = []
   const moves: Array<[string, string]> = []
   /**
-   * The index writes so far, as `apply:<path>` / `remove:<path>` / `touch:<path>` / `move:<from>><to>` / `clear`.
+   * The index writes so far, as `apply:<path>`, `remove:<path>`, `touch:<path>`,
+   * `move:<from>><to>`, or `clear`.
    */
   function writes(): string[] {
     return store.calls().flatMap((call) => {

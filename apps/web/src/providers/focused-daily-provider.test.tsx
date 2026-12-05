@@ -55,7 +55,7 @@ describe('useDailyContextTarget', () => {
 
   it('follows the focused day, then snaps to the new routed day on navigation', async () => {
     const { result } = await renderHookInApp(useHarness, routed)
-    // Nothing focused yet → the routed subject.
+    // Nothing focused yet, so the target is the routed subject.
     expect(result.current.target).toEqual(ROUTED)
 
     await act(() => result.current.setFocused('2026-06-01'))
@@ -80,7 +80,7 @@ describe('useDailyContextTarget', () => {
   it('ignores the focused day off the daily views (a note route keeps its note)', async () => {
     const { result } = await renderHookInApp(useHarness, routed)
     await act(() => result.current.navigate({ kind: 'note', path: 'notes/a.md' }))
-    // Focus set while on a note route is irrelevant — the sidebar stays the note.
+    // On a note route the sidebar stays the note, whatever day has focus.
     await act(() => result.current.setFocused('2026-06-01'))
     expect(result.current.target).toEqual({ kind: 'note', path: 'notes/a.md' })
   })

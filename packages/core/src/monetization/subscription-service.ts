@@ -36,7 +36,8 @@ const RETRY_DELAY_MS = 1000
 
 export interface SubscriptionState {
   /**
-   * The live answer, else a seed from the last two days, else `null`.
+   * The live answer, else a seed younger than `ACTIVE_SUBSCRIPTION_MAX_AGE_MS`,
+   * else `null`.
    */
   readonly value: ActiveSubscription
   /**
@@ -54,9 +55,8 @@ export interface SubscriptionState {
  */
 export interface SubscriptionService extends Store<SubscriptionState> {
   /**
-   * The subscription, looked up in StoreKit unless a live answer is less than
-   * a minute old. A failed lookup resolves the current value and shows in
-   * `get().isError`.
+   * Looks up StoreKit unless the live answer is younger than `FRESH_MS`. A
+   * failed lookup resolves the current value and shows in `get().isError`.
    */
   activeSubscription(): Promise<ActiveSubscription>
   /**
@@ -71,7 +71,9 @@ export interface SubscriptionService extends Store<SubscriptionState> {
 
 const IDLE_STATE: SubscriptionState = { value: null, isLoading: false, isError: false }
 
-/** A lookup that found no plan rejects with this, so `Promise.any` skips it. */
+/**
+ * A lookup that found no plan rejects with this, so `Promise.any` skips it.
+ */
 class NoPlanError extends Error {}
 
 /**

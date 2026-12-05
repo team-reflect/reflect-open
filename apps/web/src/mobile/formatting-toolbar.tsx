@@ -18,23 +18,17 @@ import { hapticImpactLight } from '@/mobile/haptics.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
 
 /**
- * The webview-drawn formatting toolbar (Plan 19, decision 8 — V1's native
- * accessory bar deliberately not ported). It takes the tab bar's slot at the
- * bottom of the shell root while the keyboard is up, which with the root
- * sized to `calc(100dvh - var(--keyboard-height))` puts it exactly on the
- * keyboard's top edge: no fixed positioning, no safe-area math (the keyboard
- * covers the home-indicator region), and hardware keyboards suppress it for
- * free because the plugin reports their overlap as 0.
+ * The webview-drawn formatting toolbar (Plan 19, decision 8: Reflect Classic's
+ * native accessory bar is not ported). It takes the tab bar's slot at the
+ * bottom of the shell root while the keyboard is up. The root ends at the
+ * keyboard's top edge, so the toolbar needs no fixed positioning or safe-area
+ * math, and hardware keyboards hide it because the plugin reports no overlap.
  *
- * Item set and order are V1's toolbar spec (the porting doc's requirements
- * list) minus AI prediction, which has no v2 substrate yet — plus a dismiss
- * button, which V1 never needed because iOS gives a `contenteditable` no
- * Done key. Renders nothing while no editor is focused: the All-tab search
- * field raises the keyboard too, and formatting buttons would be dead weight
- * there.
- *
- * The dismiss button is pinned outside the scrollable region so it stays
- * visible even when the formatting buttons overflow on narrow screens.
+ * The items follow Reflect Classic's toolbar spec minus AI prediction, plus a
+ * dismiss button, because iOS gives a `contenteditable` no Done key. Renders
+ * nothing while no editor is focused: the All-tab search field raises the
+ * keyboard too. The dismiss button sits outside the scrollable region, so it
+ * stays visible when the formatting buttons overflow.
  */
 export function MobileFormattingToolbar(): ReactElement | null {
   const toolbar = useFormattingToolbar()
@@ -139,10 +133,10 @@ function ToolbarButton({
       type="button"
       aria-label={label}
       disabled={disabled}
-      // Focus must never leave the editor: cancelling pointerdown (and the
+      // Focus stays in the editor: cancelling pointerdown (and the
       // compatibility mousedown) stops the tap from moving focus, so the
-      // keyboard — and with it this toolbar — can't dismiss mid-tap. The
-      // dismiss button drops the keyboard explicitly via `editor.blur()`.
+      // keyboard and this toolbar stay up mid-tap. The dismiss button drops
+      // the keyboard explicitly via `editor.blur()`.
       onPointerDown={(event) => event.preventDefault()}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {

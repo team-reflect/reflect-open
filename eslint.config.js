@@ -1,7 +1,8 @@
 import reactGoogleTranslate from 'eslint-plugin-react-google-translate'
 import { defineESLintConfig } from '@ocavue/eslint-config'
+import ts from 'typescript'
 
-// Lint rules that keep the service architecture (`docs/contributing/services.md`).
+// Lint rules that keep the service architecture.
 // Each block names the rule of the architecture that it protects. An exception
 // is a file in a list here, with its reason: never an inline disable comment.
 
@@ -109,8 +110,119 @@ const maybePromiseRule = {
   },
 }
 
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+const TODO_MARKER = /^[\s*]*(TODO|FIXME|HACK|XXX)\b/m
+const ISSUE_LINK = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/
+
+const todoIssueLinkRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      noLink: 'Link `{{marker}}` to a GitHub issue, or delete it.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const marker = TODO_MARKER.exec(comment.value)
+          if (marker && !ISSUE_LINK.test(comment.value)) {
+            context.report({ loc: comment.loc, messageId: 'noLink', data: { marker: marker[1] } })
+          }
+        }
+      },
+    }
+  },
+}
+
+// Commented-out code compiles once its markers are gone. Prose almost never
+// does, and needs one of these characters or keywords to parse as a statement.
+const CODE_HINT = /[;{}]|=>|\w\(.*\)|^\s*(?:const|let|import|export|return|if|await)\b/m
+
+function parses(text) {
+  const { diagnostics } = ts.transpileModule(text, {
+    reportDiagnostics: true,
+    fileName: 'comment.tsx',
+    compilerOptions: { jsx: ts.JsxEmit.Preserve },
+  })
+  return diagnostics.length === 0
+}
+
+function isCode(text) {
+  if (!CODE_HINT.test(text)) return false
+  // A function body admits `return` and `await` lines.
+  if (!parses(text) && !parses(`async function body() {\n${text}\n}`)) return false
+  const source = ts.createSourceFile(
+    'comment.tsx',
+    text,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.TSX,
+  )
+  // A lone word or name (`foo`, `a.b`) is prose; a call, declaration, or block is code.
+  return source.statements.some((statement) => {
+    return (
+      !ts.isExpressionStatement(statement) ||
+      !(
+        ts.isIdentifier(statement.expression) || ts.isPropertyAccessExpression(statement.expression)
+      )
+    )
+  })
+}
+
+const noCommentedOutCodeRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      code: 'Delete commented-out code: git keeps the history.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        const comments = context.sourceCode.getAllComments()
+        const groups = []
+        for (const comment of comments) {
+          if (comment.type === 'Block' && comment.value.startsWith('*')) continue
+          const last = groups.at(-1)?.at(-1)
+          if (
+            comment.type === 'Line' &&
+            last?.type === 'Line' &&
+            last.loc.end.line === comment.loc.start.line - 1 &&
+            last.loc.start.column === comment.loc.start.column
+          ) {
+            groups.at(-1).push(comment)
+          } else {
+            groups.push([comment])
+          }
+        }
+        for (const group of groups) {
+          const text = group.map((comment) => comment.value).join('\n')
+          if (/^\s*(?:eslint|oxlint|@ts-|global\b|#__PURE__|@__PURE__)/.test(text)) continue
+          if (isCode(text)) {
+            context.report({
+              loc: { start: group[0].loc.start, end: group.at(-1).loc.end },
+              messageId: 'code',
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
 const architecturePlugin = {
-  rules: { 'maybe-promise': maybePromiseRule, 'vi-mock-allowlist': viMockAllowlistRule },
+  rules: {
+    'maybe-promise': maybePromiseRule,
+    'no-commented-out-code': noCommentedOutCodeRule,
+    'todo-issue-link': todoIssueLinkRule,
+    'vi-mock-allowlist': viMockAllowlistRule,
+  },
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +288,17 @@ const CHROME_RENDERER_IMPORT_MESSAGE =
 const TAURI_IMPORT_MESSAGE =
   'Only the platform adapters in `apps/web/src/services/` (and `boot.ts`, `main.tsx`) import `@tauri-apps/*`. Read the service from `useCoreServices()` or take it in `ctx`.'
 
+const TAURI_IMPORT_PATTERN = { group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }
+
+const BOOT_IMPORT_REGEX = String.raw`(?:^@\/|\/)boot(?:\.ts)?$`
+const BOOT_IMPORT_MESSAGE =
+  'Only `main.tsx` and `platform-root.*.tsx` import `boot.ts`. Read services from `useCoreServices()` / `useAppServices()`, or take them in `deps`.'
+const CHROME_RENDERER_IMPORT_PATTERN = {
+  group: ['@/mobile/chrome/native/*', '@/mobile/chrome/web/*'],
+  message: CHROME_RENDERER_IMPORT_MESSAGE,
+}
+const BOOT_IMPORT_PATTERN = { regex: BOOT_IMPORT_REGEX, message: BOOT_IMPORT_MESSAGE }
+
 // A selector, not `no-restricted-imports`: that rule also reports
 // `import * as React from 'react'`.
 const REACT_ACT_SELECTOR = {
@@ -221,7 +344,15 @@ const SAFE_AREA_SELECTORS = [
   },
 ]
 
+const DIRECTIVE_SELECTOR = {
+  selector: 'ExpressionStatement[directive=/^use (client|server)$/]',
+  message: 'Remove the directive: the app is a Vite SPA with no server components.',
+}
+
+// Every later `no-restricted-syntax` list spreads this one, so the directive
+// selector applies to all source files.
 const CODE_SHAPE_SELECTORS = [
+  DIRECTIVE_SELECTOR,
   {
     selector: 'TSDeclareFunction',
     message: 'No function overloads. Write one function per signature.',
@@ -251,6 +382,7 @@ const NO_CONSOLE = [
 const WEB_SELECTORS = [
   REACT_ACT_SELECTOR,
   dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
+  dynamicImportSelector(BOOT_IMPORT_REGEX, BOOT_IMPORT_MESSAGE),
   ...SAFE_AREA_SELECTORS,
   ...CODE_SHAPE_SELECTORS,
 ]
@@ -269,7 +401,13 @@ export default defineESLintConfig(
     jsdoc: false,
   },
   {
-    ignores: ['./design-system/', '**/.wxt/', '**/.output/', 'apps/ios/Extensions/'],
+    ignores: [
+      './design-system/',
+      '**/.wxt/',
+      '**/.output/',
+      'apps/ios/Extensions/',
+      'packages/index-wasm/pkg/',
+    ],
   },
   {
     linterOptions: {
@@ -292,6 +430,12 @@ export default defineESLintConfig(
       // `import('x').T` in a type position: write a top-level `import type`.
       '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
       'architecture/maybe-promise': 'error',
+      'architecture/no-commented-out-code': 'error',
+      'architecture/todo-issue-link': 'error',
+      'no-restricted-syntax': ['error', DIRECTIVE_SELECTOR],
+      '@eslint-community/eslint-comments/require-description': 'error',
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      'unicorn/filename-case': ['error', { case: 'kebabCase' }],
       'no-restricted-properties': [
         'error',
         {
@@ -310,10 +454,58 @@ export default defineESLintConfig(
     },
   },
 
+  // Rule: a type assertion never narrows a value: untrusted JSON goes through
+  // Zod, DOM values through `instanceof`. Tests and scripts are exempt.
+  {
+    files: [
+      `apps/web/src/**/*.${SOURCE_EXTENSIONS}`,
+      `apps/extension/**/*.${SOURCE_EXTENSIONS}`,
+      `packages/{app,core,modules,utils}/src/**/*.${SOURCE_EXTENSIONS}`,
+    ],
+    ignores: [`**/*.test.${SOURCE_EXTENSIONS}`, '**/testing/**', '**/test-utils/**'],
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'error' },
+  },
+  {
+    files: [
+      // Command arguments come from the typed `ipc.call` sites of the app.
+      'apps/web/src/dev/dev-bridge.ts',
+      // `ROUTE_META` maps each route kind to the metadata of that kind.
+      'packages/app/src/navigation/route.ts',
+      // The schema checks the envelope; the AI SDK owns the message shape.
+      'packages/core/src/ai/chat/chat-history-service.ts',
+      // The oEmbed request URL wraps a page URL that the caller has gated.
+      'packages/core/src/capture/page-meta-service.ts',
+      'packages/core/src/embeds/embed-media-service.ts',
+      // `Object.entries` widens the keys of the overlay patch to `string`.
+      'packages/core/src/documents/note-row-service.ts',
+      // One map holds the shared listeners of every payload type.
+      'packages/core/src/ipc/ipc-service.ts',
+      // `mint` creates the `CloudSafe` brand after the privacy checks.
+      'packages/core/src/privacy/privacy-service.ts',
+      // A mapped tuple type: `map` returns an array, not `T`.
+      'packages/core/src/store.ts',
+      // `getDay` returns a `number` from 0 to 6.
+      'packages/utils/src/dates.ts',
+      // `Object.fromEntries` returns a record, not `T`.
+      'packages/utils/src/without-undefined.ts',
+    ],
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'off' },
+  },
+
+  // `NoteTools` is a `type`: the AI SDK's `ToolSet` needs an index signature,
+  // which an interface does not have.
+  {
+    files: ['packages/core/src/ai/chat/note-tools-service.ts'],
+    rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
+  },
+
   // Generated from Rust: `Option<serde_json::Value>` prints as `unknown | null`.
   {
     files: ['packages/types/src/*-gen.ts'],
-    rules: { '@typescript-eslint/no-redundant-type-constituents': 'off' },
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': 'off',
+      '@typescript-eslint/no-redundant-type-constituents': 'off',
+    },
   },
 
   // Rule: no module-level state in core. Every service is built by
@@ -333,10 +525,7 @@ export default defineESLintConfig(
     files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
     ignores: ['apps/web/src/test-utils/act.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [{ group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }] },
-      ],
+      'no-restricted-imports': ['error', { patterns: [TAURI_IMPORT_PATTERN, BOOT_IMPORT_PATTERN] }],
       'no-restricted-syntax': ['error', ...WEB_SELECTORS],
     },
   },
@@ -401,14 +590,20 @@ export default defineESLintConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            { group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE },
-            {
-              group: ['@/mobile/chrome/native/*', '@/mobile/chrome/web/*'],
-              message: CHROME_RENDERER_IMPORT_MESSAGE,
-            },
-          ],
+          patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN, BOOT_IMPORT_PATTERN],
         },
+      ],
+    },
+  },
+
+  // Rule: only the composition roots import `boot.ts`. The blocks above
+  // restrict it for the rest of `apps/web/src`; `main.tsx` has the rule off.
+  {
+    files: ['apps/web/src/platform-root.*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN] },
       ],
     },
   },

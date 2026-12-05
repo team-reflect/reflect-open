@@ -31,7 +31,7 @@ describe('ShortcutKeys', () => {
     await view.unmount()
   })
 
-  it('groups all keys inside a single pill, V1-style', async () => {
+  it('groups all keys inside a single pill, Reflect Classic-style', async () => {
     const view = await renderInApp(<ShortcutKeys binding="Mod-Shift-Enter" />, {
       platform: { isApplePlatform: true },
     })

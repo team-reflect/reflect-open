@@ -35,15 +35,14 @@ function pendingNotesLine(count: number): string {
 }
 
 /**
- * Settings → Sync → iCloud Drive (Plan 21 Phase 1, the desktop leg): see
- * whether the graph syncs through iCloud Drive, and move a local graph into the
- * container. The move copies (count+byte verified), then disconnects the old
- * folder's Git backup remote before reopening the graph at its iCloud home.
- * Ordered copy-first so a failed copy leaves everything — including the backup
- * — exactly as it was; the original folder stays on disk untouched as the
- * recovery copy either way.
+ * Settings → Sync → iCloud Drive: shows whether the graph syncs through iCloud
+ * Drive, and moves a local graph into the container. The move copies (count and
+ * byte verified), then disconnects the old folder's Git backup remote before
+ * reopening the graph at its iCloud home. Copy-first order means a failed copy
+ * leaves everything, the backup included, as it was; the original folder stays
+ * on disk untouched as the recovery copy either way.
  *
- * macOS only — Windows/Linux have no iCloud Drive, and mobile chooses its
+ * macOS only: Windows and Linux have no iCloud Drive, and mobile chooses its
  * storage in onboarding.
  */
 export function IcloudSettingsField(): ReactElement | null {
@@ -77,7 +76,7 @@ export function IcloudSettingsField(): ReactElement | null {
     },
   })
 
-  // The navigator hides the entry off macOS through the same gate — the two
+  // The navigator hides the entry off macOS through the same gate; the two
   // must agree (see use-visible-settings-sections).
   if (!platform.isMacosDesktop || graph === null) {
     return null

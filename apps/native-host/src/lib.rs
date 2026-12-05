@@ -69,7 +69,6 @@ fn ack_json(outcome: &Result<(), HostError>) -> Vec<u8> {
     serde_json::to_vec(&ack).expect("an ack serializes")
 }
 
-/// Handle one wire message: validate, locate the inbox, spool.
 fn handle_message(payload: &[u8], pointer_path: &Path) -> Result<(), HostError> {
     let value: serde_json::Value = serde_json::from_slice(payload)
         .map_err(|_| HostError::InvalidPayload("Invalid capture JSON".into()))?;

@@ -1,6 +1,5 @@
 import { dateFromDailyPath, displayNoteTitle, type DateFormat, formatDayLabel } from '@reflect/core'
 
-/** The two fields that decide how a note is named. */
 export interface LabeledNote {
   path: string
   title: string

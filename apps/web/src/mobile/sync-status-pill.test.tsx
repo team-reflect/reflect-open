@@ -9,11 +9,6 @@ import {
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { SyncStatusPill } from './sync-status-pill.tsx'
 
-/**
- * The floating status pill (Plan 19, step 10): visible only when sync has
- * something to say, plain language only.
- */
-
 function connected(status: Extract<GitSyncState, { phase: 'connected' }>['status']): GitSyncState {
   return {
     phase: 'connected',

@@ -1,48 +1,47 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject, type UIEvent } from 'react'
 
-/** How long a remount keeps chasing its saved scroll offset. Local note reads
- *  resolve in milliseconds; past this the offset is treated as unreachable
- *  (the content shrank since it was saved) and the user's scrolling takes over. */
+/**
+ * How long a remount keeps chasing its saved scroll offset. Past this the
+ * offset is treated as unreachable (the content shrank since it was saved).
+ */
 export const RESTORE_DEADLINE_MS = 2000
 
 export interface ScrollRestoreOptions {
-  /** The saved offset's key in `memory` (e.g. the slide's ISO day). */
   key: string
   /**
-   * Shared offset store, owned by the caller so it outlives this container
-   * (carousel slides beyond the mount radius unmount; V1 preserves each day's
-   * scroll position across swipes).
+   * Owned by the caller so it outlives this container: carousel slides beyond
+   * the mount radius unmount.
    */
   memory: Map<string, number>
-  /** The scroll container whose offset is recorded and restored. */
   containerRef: RefObject<HTMLElement | null>
-  /** The container's content, observed so the restore re-applies as it grows. */
+  /**
+   * Observed so the restore re-applies as the content grows.
+   */
   contentRef: RefObject<HTMLElement | null>
 }
 
 export interface ScrollRestore {
   /**
-   * Attach as the container's `onScroll`: records the offset into `memory` —
-   * except while a restore is converging, whose clamped intermediate scrolls
-   * must not overwrite the saved offset.
+   * Attach as the container's `onScroll`. Records nothing while a restore is
+   * converging, so clamped intermediate scrolls keep the saved offset.
    */
   handleScroll: (event: UIEvent<HTMLElement>) => void
-  /** Cancel any in-flight restore, forget the saved offset, and jump to the top. */
+  /**
+   * Cancel any in-flight restore, forget the saved offset, and jump to the top.
+   */
   resetToTop: () => void
   /**
    * End an in-flight restore without touching the scroll position or the
-   * saved offset. An end-of-note focus arrival (the Daily-tab double-tap)
-   * must call this before pinning the container to its end — the chase would
-   * otherwise re-apply the stale offset on the next content growth and yank
-   * the caret back out of view.
+   * saved offset. Call it before pinning the container to its end, or the
+   * next content growth re-applies the stale offset.
    */
   cancelRestore: () => void
 }
 
 /**
- * Remount scroll restoration for an asynchronously-filling container: on mount
- * the saved offset is re-applied on every content growth until it is reachable
- * — a single scroll would be clamped away while the content is still short.
+ * Remount scroll restoration for an asynchronously-filling container. The
+ * saved offset is re-applied on every content growth until it is reachable,
+ * because one scroll is clamped while the content is still short.
  * The chase ends when the offset is reached, the user touches the container
  * (pointerdown), {@link ScrollRestore.resetToTop} intervenes, or
  * {@link RESTORE_DEADLINE_MS} passes.
@@ -53,11 +52,7 @@ export function useScrollRestore({
   containerRef,
   contentRef,
 }: ScrollRestoreOptions): ScrollRestore {
-  // True while a remount restore is converging on the saved offset — scroll
-  // events it causes must not overwrite the memory with clamped values.
   const restoringRef = useRef(false)
-  // Cancels the in-flight restore, if any — a jump-to-top reset must not race
-  // an observer still re-applying the old offset as content grows.
   const stopRestoringRef = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {

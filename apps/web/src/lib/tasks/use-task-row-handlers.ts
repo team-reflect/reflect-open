@@ -11,21 +11,17 @@ export interface TaskRowHandlerDeps {
    */
   orderedTasks: readonly OpenTask[]
   /**
-   * Bring a row into view after a keyboard move (V1 scrolls the selection).
+   * Brings a row into view after a keyboard move.
    */
   scrollToKey: (key: string | null) => void
-  /**
-   * Set the search text.
-   */
   setQuery: (value: string) => void
 }
 
 /**
- * The inline editor's per-row handlers (Plan 18, V1 parity), built once with
- * the selection and the row order in scope so every row shares the same
- * wiring. Each handler sends one task command and moves the selection: Enter
- * opens the next task, ↑/↓ move between rows mid-edit, and Backspace on an
- * empty row deletes it and lands on the previous one.
+ * The inline editor's per-row handlers. Each handler sends one task command and
+ * moves the selection: Enter opens the next task, ↑/↓ move between rows
+ * mid-edit, and Backspace on an empty row deletes it and lands on the previous
+ * one.
  */
 export function useTaskRowHandlers({
   selection,
@@ -45,7 +41,7 @@ export function useTaskRowHandlers({
   return useCallback(
     (task: OpenTask): TaskEditorHandlers => ({
       onContinue: () => {
-        // The search filter is dropped so the empty row shows.
+        // Dropping the search filter shows the empty row.
         setQuery('')
         selectExclusively(commands.continueAfter(task).taskId)
       },

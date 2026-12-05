@@ -24,8 +24,8 @@ pub fn default_pointer_path() -> Option<PathBuf> {
     )
 }
 
-/// Resolve the capture inbox from the pointer file, creating the inbox
-/// directory if missing. A missing pointer is the `no-graph` state.
+/// Read and check the pointer file. A missing pointer or a missing graph
+/// directory is the `no-graph` state.
 pub(crate) fn read_pointer(pointer_path: &Path) -> Result<CapturePointer, HostError> {
     let raw = match std::fs::read(pointer_path) {
         Ok(bytes) => bytes,

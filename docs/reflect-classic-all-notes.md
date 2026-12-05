@@ -1,8 +1,8 @@
-# Reflect V1: "All Notes" Behavior
+# Reflect Classic: "All Notes" Behavior
 
-The **All Notes** view in Reflect V1, as a reference for the V2 rewrite. All file paths refer to
-the **V1 codebase** (`~/repos/reflect`, a Next.js + MobX-Keystone app), not this repository.
-For broader context, see [Reflect V1 Overview](./reflect-v1-overview.md).
+The **All Notes** view in Reflect Classic, as a reference for the Reflect Open rewrite. All file paths refer to
+the **Reflect Classic codebase** (`~/repos/reflect`, a Next.js + MobX-Keystone app), not this repository.
+For broader context, see [Reflect Classic Overview](./reflect-classic-overview.md).
 
 ## What It Is
 
@@ -46,7 +46,7 @@ The `notesQuery` getter (`:70-81`) maps the query to one of three `NoteStore` qu
 The default and tag queries order by `coalesce(editedAt, updatedAt)` descending. The tag query
 uses a JSON-contains match on the `tags` column. Trash orders by `deletedAt`.
 
-### Two consequences worth carrying into V2
+### Two consequences worth carrying into Reflect Open
 
 1. **Daily notes are excluded from the default list** (`isDaily = 0`). The tag and trash
    queries do not apply that filter, so a tagged or deleted daily note *can* appear there.
@@ -145,10 +145,10 @@ custom tags" empty state. Each entry shows a live note count. Clicking sets the 
 - **Inside Trash**: after `confirm('Destroy selected notes forever?')`, `destroyNotes` deletes
   them permanently via `syncUp.deleteMany`.
 
-V1 gap: Trash has no **restore** in this UI. Recovering a note needs clearing `deletedAt`
+Reflect Classic gap: Trash has no **restore** in this UI. Recovering a note needs clearing `deletedAt`
 another way.
 
-> **V2 decision (supersedes the original "V2 should add restore" note):** V2 deletes to the
+> **Reflect Open decision (supersedes the original "Reflect Open should add restore" note):** Reflect Open deletes to the
 > **OS-native trash** instead of a `deletedAt` soft delete. It ships *no* in-app Trash view and
 > *no* Restore action: the OS handles both, and a restored `.md` re-indexes itself. See
 > [TDR 0004](./decisions/0004-all-notes-trash-and-tag-scope.md).
@@ -174,15 +174,15 @@ shows counts.
 | Route serialization             | `client/core/router-view.ts`                                        |
 | List navigation methods         | `client/models/main/main-view.ts`                                   |
 
-## Notes for V2
+## Notes for Reflect Open
 
-- The list filters by **tag and trash only**. If V2 wants a searchable library, its query model
+- The list filters by **tag and trash only**. If Reflect Open wants a searchable library, its query model
   must apply text queries instead of silently dropping them.
 - The **daily-note exclusion** is deliberate: All Notes indexes *regular* notes. Decide
-  explicitly whether V2's library includes dailies.
-- The placeholder/model-pool indirection virtualizes large graphs against a local index. V2's
+  explicitly whether Reflect Open's library includes dailies.
+- The placeholder/model-pool indirection virtualizes large graphs against a local index. Reflect Open's
   projection should keep the same "IDs cheap, hydrate on demand" shape.
-- **Restore from trash: declined.** V2 deletes to the OS-native trash, which owns browse and
+- **Restore from trash: declined.** Reflect Open deletes to the OS-native trash, which owns browse and
   restore ([TDR 0004](./decisions/0004-all-notes-trash-and-tag-scope.md)).
 - The Custom dropdown's inline **delete-a-tag** is **not** ported: tags come from note bodies,
   so removing a tag means editing it out of the notes (same TDR).

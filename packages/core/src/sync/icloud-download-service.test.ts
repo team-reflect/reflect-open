@@ -50,7 +50,7 @@ function downloadCalls(): number {
 }
 
 /**
- * Full-scope (assets included) download requests — the deferred bulk.
+ * Full-scope download requests (assets included): the deferred bulk.
  */
 function allScopeDownloadCalls(): number {
   return icloud
@@ -87,7 +87,7 @@ describe('createICloudDownloadService', () => {
     // The graph open just synced the index against local disk; an immediate
     // second full pass would repeat that work on a large first sync.
     expect(refreshIndex).not.toHaveBeenCalled()
-    // No notes pending — the deferred bulk (assets) may start right away.
+    // No notes pending, so the deferred bulk may start right away.
     expect(allScopeDownloadCalls()).toBe(1)
   })
 
@@ -97,26 +97,25 @@ describe('createICloudDownloadService', () => {
     await flush()
     expect(downloadCalls()).toBe(1)
     expect(refreshIndex).not.toHaveBeenCalled()
-    // Notes still pending — the bulk (assets) must wait its turn.
+    // Notes still pending, so the bulk waits.
     expect(allScopeDownloadCalls()).toBe(0)
 
-    // Still pending after one poll: no reconcile yet, keep waiting — and the
-    // poll only counts, it never re-requests the downloads.
+    // Still pending after one poll: no reconcile yet. The poll only counts
+    // and never re-requests the downloads.
     await clock.advance(1000)
     expect(countCalls()).toBe(1)
     expect(icloud.calls().at(-1)).toEqual({ method: 'pendingCount', args: [ROOT, 'notes'] })
     expect(downloadCalls()).toBe(1)
     expect(refreshIndex).not.toHaveBeenCalled()
 
-    // Notes finished: the next poll reconciles immediately — and only now
-    // does the full-scope (assets) request fire.
+    // Notes finished: the next poll reconciles, and only now does the
+    // full-scope request fire.
     icloud.setPendingCount(0)
     await clock.advance(2000)
     expect(countCalls()).toBe(2)
     expect(refreshIndex).toHaveBeenCalledTimes(1)
     expect(allScopeDownloadCalls()).toBe(1)
 
-    // Settled — no further polling.
     await clock.advance(60_000)
     expect(countCalls()).toBe(2)
     expect(clock.pendingTimers()).toBe(0)
@@ -127,19 +126,16 @@ describe('createICloudDownloadService', () => {
     start()
     await flush()
 
-    // First wait: the 1s floor.
     await clock.advance(999)
     expect(countCalls()).toBe(0)
     await clock.advance(1)
     expect(countCalls()).toBe(1)
 
-    // Second wait doubles to 2s...
     await clock.advance(1999)
     expect(countCalls()).toBe(1)
     await clock.advance(1)
     expect(countCalls()).toBe(2)
 
-    // ...then 4s, the ceiling.
     await clock.advance(3999)
     expect(countCalls()).toBe(2)
     await clock.advance(1)
@@ -177,13 +173,13 @@ describe('createICloudDownloadService', () => {
     await flush()
     expect(downloadCalls()).toBe(1)
 
-    // Hide and let the armed tick bail — the poll is now abandoned…
+    // Hide and let the armed tick bail, which abandons the poll.
     activity.setHidden(true)
     await clock.advance(1000)
     expect(countCalls()).toBe(0)
 
-    // …and a return to visible only 200ms later (inside the 1.5s resume
-    // dedupe) must not be swallowed, or nothing would be scheduled at all.
+    // A return to visible inside the resume dedupe window still restarts the
+    // drain, so a poll is scheduled again.
     await clock.advance(200)
     activity.emitVisible()
     await flush()
@@ -198,16 +194,15 @@ describe('createICloudDownloadService', () => {
     await flush()
     expect(refreshIndex).not.toHaveBeenCalled()
 
-    // Never finishes downloading (a big asset on a slow link): the poll caps
-    // out with a last reconcile instead of spinning forever.
+    // Never finishes downloading: the poll caps out with a last reconcile.
     await clock.advance(120_000)
     expect(refreshIndex).toHaveBeenCalledTimes(1)
     // Well-bounded: one nudge, then at most limit/interval count polls.
     expect(downloadCalls()).toBe(1)
     expect(countCalls()).toBeLessThanOrEqual(21)
     expect(clock.pendingTimers()).toBe(0)
-    // Notes never drained, so the bulk request stays deferred — it would
-    // compete with the notes still downloading on the slow link.
+    // Notes never drained, so the bulk request stays deferred and does not
+    // compete with the notes still downloading.
     expect(allScopeDownloadCalls()).toBe(0)
   })
 
@@ -248,7 +243,7 @@ describe('createICloudDownloadService', () => {
 
     resumeBurst()
     await flush()
-    expect(downloadCalls()).toBe(1) // deduped — still within the window
+    expect(downloadCalls()).toBe(1) // deduped, still within the window
     expect(refreshIndex).not.toHaveBeenCalled()
 
     await clock.advance(2000)

@@ -131,7 +131,7 @@ describe('NavigationService', () => {
 
     navigation.back()
     expect(revision()).toBe(settled + 1)
-    // Nothing behind either — same rule for ⌘[ at the history start.
+    // Nothing behind either: same rule for ⌘[ at the history start.
     navigation.back()
     expect(revision()).toBe(settled + 1)
   })
@@ -251,8 +251,7 @@ describe('NavigationService', () => {
     navigation.navigate({ kind: 'note', path: 'notes/a.md' }, { focusEditor: true })
     expect(navigation.get().arrivalFocusEditor).toBe(true)
 
-    // The next arrival overwrites the intent — it can never leak onto a
-    // later, unrelated visit (the staleness class a keyed request store had).
+    // The next arrival overwrites the intent, so it never leaks onto a later visit.
     navigation.navigate({ kind: 'note', path: 'notes/b.md' })
     expect(navigation.get().arrivalFocusEditor).toBe(false)
   })
@@ -295,7 +294,8 @@ describe('NavigationService', () => {
 
   it('normalizes a malformed daily date to the today route on navigate', () => {
     const navigation = createNavigationService()
-    // 2026-02-31 is well-formed but impossible — dailyPath would throw on it.
+    // 2026-02-31 is well-formed but impossible; `dailyPath` throws on it.
+
     navigation.navigate({ kind: 'daily', date: '2026-02-31' })
     expect(navigation.get().route).toEqual({ kind: 'today' })
     // Normalization happens before the no-op check: re-navigating doesn't push.
@@ -483,7 +483,8 @@ describe('NavigationService', () => {
 
       navigation.noteMoved('notes/01abc.md', 'notes/meeting-notes.md')
 
-      // The current entry followed the file — a rewrite, not an arrival, on
+      // The current entry followed the file: a rewrite, not an arrival, on
+
       // the same entry (views keep their scroll; nothing re-anchors).
       expect(navigation.get().route).toEqual({ kind: 'note', path: 'notes/meeting-notes.md' })
       expect(navigation.get().arrivalSeq).toBe(arrivalsBefore)

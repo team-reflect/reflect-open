@@ -4,7 +4,6 @@ interface SearchIconProps {
   className?: string
 }
 
-/** V1's search magnifier — a 24×24 currentColor stroke. */
 export function SearchIcon({ className }: SearchIconProps): ReactElement {
   return (
     <svg

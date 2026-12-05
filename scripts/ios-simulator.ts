@@ -45,7 +45,9 @@ export async function slimSimulator(udid: string): Promise<string> {
   return udid
 }
 
-/** Moves the simulator that `prepare` saved in `dir` back into the device set. */
+/**
+ * Moves the simulator that `prepare` saved in `dir` back into the device set.
+ */
 export async function restoreSimulator(dir: string): Promise<string> {
   const [udid] = readdirSync(dir)
   if (!udid) {
@@ -56,7 +58,9 @@ export async function restoreSimulator(dir: string): Promise<string> {
   return await availableSimulator(udid)
 }
 
-/** Makes CoreSimulator read the device folders again. */
+/**
+ * Makes CoreSimulator read the device folders again.
+ */
 async function restartCoreSimulator(): Promise<void> {
   await exec('killall', ['-9', 'com.apple.CoreSimulator.CoreSimulatorService'])
 }
@@ -67,7 +71,9 @@ interface SimctlDevice {
   availabilityError?: string
 }
 
-/** Returns the entry of the simulator in `simctl list`, with its runtime. */
+/**
+ * Returns the entry of the simulator in `simctl list`, with its runtime.
+ */
 async function findSimulator(
   udid: string,
 ): Promise<{ runtime: string; device: SimctlDevice } | undefined> {
@@ -84,8 +90,8 @@ async function findSimulator(
 }
 
 /**
- * Returns whether CoreSimulator lists the simulator as available within a
- * minute. When it does not, prints what CoreSimulator lists.
+ * Returns whether CoreSimulator lists the simulator as available before the
+ * deadline. When it does not, prints what CoreSimulator lists.
  */
 async function waitForSimulator(udid: string): Promise<boolean> {
   const started = Date.now()
@@ -119,11 +125,12 @@ async function availableSimulator(udid: string): Promise<string> {
   return await createSimulator(`reflect-test-${Date.now()}`)
 }
 
-// The log daemon and the push daemon use about 0.4 of a core in every booted
-// simulator.
+// The log daemon and the push daemon stay busy in every booted simulator.
 const ALWAYS_BUSY = new Set(['diagnosticd', 'apsd'])
 
-/** Returns the CPU seconds that each simulator process has used, by PID. */
+/**
+ * Returns the CPU seconds that each simulator process has used, by PID.
+ */
 async function simulatorCpu(): Promise<Map<string, number>> {
   const cpu = new Map<string, number>()
   for (const line of (await run('ps', ['-A', '-o', 'pid=,time=,comm='])).split('\n')) {
@@ -144,8 +151,8 @@ async function simulatorCpu(): Promise<Map<string, number>> {
 }
 
 /**
- * Returns when the simulator used under half a core over the last 3 minutes, or
- * after 10 minutes. Adapted from
+ * Returns when the simulator's CPU use over the sample window drops below the
+ * idle threshold, or at the deadline. Adapted from
  * https://github.com/apoorvdarshan/scowld/blob/3137e6ebbf61f35dfe34ba2330f653814d339619/scripts/ci/ios_simulator.py#L123-L162
  */
 async function waitForIdle(): Promise<void> {

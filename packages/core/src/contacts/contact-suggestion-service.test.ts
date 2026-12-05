@@ -47,9 +47,7 @@ let noteSessions: TestNoteSessionService
 let service: ContactSuggestionService
 
 /**
-
  * The real service; each dependency left out is a fresh test double.
-
  */
 function contactSuggestionsOver(deps?: {
   contacts?: ContactsService
@@ -74,9 +72,7 @@ function contactSuggestionsOver(deps?: {
 }
 
 /**
-
  * Open the note in a pane: the session's buffer is then the note's live source.
-
  */
 function openNote(content: string): TestNoteSession {
   const session = createTestNoteSession({ path: PATH, content })

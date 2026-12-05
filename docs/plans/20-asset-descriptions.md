@@ -77,7 +77,7 @@ and audio memos
 
 ## Why this shape
 
-V1 of Reflect called a Reflect-hosted image-description API. V2 must not (no
+Reflect Classic of Reflect called a Reflect-hosted image-description API. Reflect Open must not (no
 Reflect-hosted APIs). The capture flow already inverted this correctly: the
 desktop app makes BYOK calls directly, gates `private`, and writes results
 locally. This plan reuses that exact spine. The one genuinely new surface is the

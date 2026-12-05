@@ -1,6 +1,6 @@
 //! Apple Contacts capability: live `CNContactStore` reads, nothing persisted.
 //!
-//! Rust owns the primitive only — authorization and on-demand lookups by
+//! Rust owns only the primitive: authorization and on-demand lookups by
 //! email or name. Which note titles count as person-like, and what contact
 //! details get written into a note, is `@reflect/core` policy. The address
 //! book is never mirrored into `.reflect/index.sqlite` (the index stays a
@@ -71,8 +71,8 @@ mod platform {
             CNAuthorizationStatus::Denied => ContactsAuthorization::Denied,
             CNAuthorizationStatus::Authorized => ContactsAuthorization::Authorized,
             CNAuthorizationStatus::Limited => ContactsAuthorization::Limited,
-            // Future framework values surface as Restricted — "not usable,
-            // fix in System Settings" — rather than silently authorized.
+            // Future framework values map to Restricted ("fix in System
+            // Settings"), never to authorized.
             _ => ContactsAuthorization::Restricted,
         }
     }

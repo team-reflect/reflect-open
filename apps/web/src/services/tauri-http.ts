@@ -13,20 +13,14 @@ class TauriHttpServiceImpl implements HttpService {
 
 /**
  * HTTP through the Tauri HTTP plugin. Requests go out from the Rust side, so
- * webview CORS does not apply (OpenAI's API sends no CORS headers and would be
- * unreachable from the webview otherwise). The allowed hosts are scoped in
- * `apps/tauri/capabilities/default.json`.
+ * webview CORS does not apply (OpenAI's API sends no CORS headers). The
+ * allowed hosts are scoped in `apps/tauri/capabilities/default.json`.
  *
- * The plugin stamps the webview's `Origin` (`tauri://localhost`) on every
- * request, which makes providers treat the app as a web page: Anthropic
- * answers any Origin-bearing request with a blanket 401 for organizations
- * with custom data-retention settings. The
- * `anthropic-dangerous-direct-browser-access` opt-in cannot override that
- * org policy, so keys from such orgs looked "rejected" on entry. These are
- * app to API calls, not page scripts, so send no Origin at all: an explicit
- * empty `Origin` tells the plugin to drop the header entirely (its
- * `unsafe-headers` feature, enabled in `apps/tauri/Cargo.toml`, makes the
- * empty value an explicit removal).
+ * The plugin stamps the webview's `Origin` on every request. Anthropic answers
+ * any Origin-bearing request with a 401 for organizations with custom
+ * data-retention settings, and `anthropic-dangerous-direct-browser-access`
+ * cannot override that. An explicit empty `Origin` drops the header; the
+ * plugin's `unsafe-headers` feature (`apps/tauri/Cargo.toml`) enables that.
  */
 export function createTauriHttpService(): HttpService {
   return new TauriHttpServiceImpl()

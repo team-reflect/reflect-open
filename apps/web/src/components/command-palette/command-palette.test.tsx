@@ -36,9 +36,8 @@ const retrieve = vi.fn<RetrievalService['retrieve']>()
  * Receives the `reflect://` link of every note window a test opens.
  */
 const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
-// The model is absent by default: the palette is exactly the lexical surface
-// it was before Plan 09 (hybrid mode is additive). The gating tests flip both
-// halves of the hybrid opt-in.
+// The model is absent by default: the palette is the lexical surface only.
+// The gating tests flip both halves of the hybrid opt-in.
 let embedReady = false
 let semanticEnabled = false
 /**
@@ -173,7 +172,7 @@ describe('CommandPalette', () => {
     const { view } = await renderPalette('')
     await expect.element(view.getByText('Recent One')).toBeInTheDocument()
     await expect.element(view.getByText('Recent', { exact: true })).toBeInTheDocument()
-    expect(view.getByText('Commands').query()).toBeNull() // recall feed only (decided)
+    expect(view.getByText('Commands').query()).toBeNull() // recall feed only
   })
 
   it('leaves the note on screen out of the recent notes', async () => {

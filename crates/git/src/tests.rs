@@ -724,7 +724,6 @@ fn copy_in(paths: &[String], prefix: &str) -> String {
     found[0].clone()
 }
 
-/// Commit `rel` on `root` with `contents`, and push when `push_it`.
 fn commit_file(root: &Path, rel: &str, contents: &str, push_it: bool) {
     write(root, rel, contents);
     commit_all(root, "edit", MAX_FILE_BYTES).unwrap();
@@ -2405,7 +2404,6 @@ fn a_crash_before_the_ref_move_does_not_duplicate_the_copy() {
     assert_eq!(fs::read(root_a.join(&copy)).unwrap(), b"\x00from-b\x01");
 }
 
-/// Every object id in the repository at `root`.
 fn object_ids(root: &Path) -> Vec<git2::Oid> {
     let repo = Repository::open(root).unwrap();
     let mut ids = Vec::new();
@@ -2512,8 +2510,8 @@ fn maintain_waits_for_the_pack_limit() {
     assert_eq!(maintain(root).unwrap(), None);
     assert!(loose_object_count(root) > 0);
 
-    // One fetch per pack: past `gc.autoPackLimit` (50) it repacks.
-    while pack_count(root) <= 50 {
+    // One fetch per pack: past `gc.autoPackLimit` it repacks.
+    while pack_count(root) <= crate::maintenance::PACK_LIMIT {
         commit_file(
             &root_b,
             "notes/b.md",

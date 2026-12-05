@@ -1,12 +1,8 @@
 import type { WikiAliasCandidate, WikiTitleCandidate } from '@reflect/types'
 /**
  * Pure ranking for `[[` autocomplete (Plan 07): merges title and alias matches
- * from the index into one ordered candidate list. The SQL layer
- * (`suggestion-service.ts`) admits rows containing the query, plus titles the
- * search index matches once accents are dropped; the ordering policy — exact
- * before word start before mid-word, much-linked before rarely linked, titles
- * before aliases, recent before stale — lives here where it can be unit-tested
- * without a database.
+ * into one ordered list. The SQL layer (`suggestion-service.ts`) admits the
+ * rows; the ordering policy lives here so it is testable without a database.
  */
 
 import { foldKey } from '../markdown/keys.ts'
@@ -14,30 +10,41 @@ import { displayNoteTitle, wikiLinkTargetForTitle } from '../markdown/note-title
 import type { DateSuggestion } from './date-suggestion-types.ts'
 
 /**
- * Marks a suggestion the date generator synthesised from a fuzzy query and
- * carries its menu label. The presence of this object — not a bare optional
- * field — is the explicit discriminator hosts branch on (suppress the "Create"
- * row, trail real notes in the palette); the `phrase` can never drift onto a
- * non-generated row.
+ * Marks a suggestion the date generator synthesised from a fuzzy query. The
+ * object, not a bare optional field, is the discriminator, so `phrase` never
+ * lands on a non-generated row.
  */
 export interface GeneratedDate {
-  /** Human label for the menu ("3 days ago", "Next Friday"). */
+  /**
+   * The menu label, such as "3 days ago" or "Next Friday".
+   */
   phrase: string
 }
 
-/** A ranked note/date suggestion used by navigation and autocomplete surfaces. */
+/**
+ * A ranked note or date suggestion.
+ */
 export interface WikiSuggestion {
-  /** Canonical resolution target (a linkable title form, or an ISO date). */
+  /**
+   * The canonical resolution target: a linkable title form, or an ISO date.
+   */
   target: string
-  /** The note it resolves to — `null` for a daily whose file doesn't exist yet. */
+  /**
+   * The note it resolves to, `null` for a daily whose file does not exist yet.
+   */
   path: string | null
-  /** Display title (for dailies this is the ISO date; hosts format it). */
+  /**
+   * The display title. For dailies this is the ISO date.
+   */
   title: string
-  /** Set for an alias hit; shown in the menu and preserved as the link's display text. */
+  /**
+   * The matched alias, kept as the link's display text.
+   */
   alias: string | null
-  /** Set on daily-note suggestions. */
+  /**
+   * The ISO date of a daily-note suggestion.
+   */
   date: string | null
-  /** Set only on rows the date generator synthesised; see {@link GeneratedDate}. */
   generated?: GeneratedDate | undefined
 }
 
@@ -52,15 +59,15 @@ export function aliasHint(suggestion: Pick<WikiSuggestion, 'alias' | 'title'>): 
 }
 
 /**
- * A selectable `[[` autocomplete suggestion. `insertText` is present only after
- * the query layer has verified that clicking its parsed target opens `path`:
- * the target has exactly one claimant in its winning resolution tier, so the
- * read resolver and the ambiguity-refusing writable resolver agree on it.
- * Consequently, a note with no safe, unambiguous textual address is not
- * selectable.
+ * A selectable `[[` autocomplete suggestion. The query layer verified that its
+ * target has exactly one claimant in its winning resolution tier, so the read
+ * resolver and the writable resolver agree that it opens `path`. A note with
+ * no unambiguous textual address is not selectable.
  */
 export interface WikiLinkSuggestion extends WikiSuggestion {
-  /** Validated text to place inside `[[…]]`. */
+  /**
+   * The validated text to place inside `[[…]]`.
+   */
   insertText: string
 }
 
@@ -79,10 +86,9 @@ export function isWikiLinkSafeText(text: string): boolean {
 /**
  * Serialize one textual wiki-link address and optional display label.
  *
- * Wiki-link syntax has no way to preserve its delimiters, and Markdown consumes
- * backslash escapes before extraction, so either makes the original address
- * unrepresentable and returns `null`. In particular, callers must never clean a
- * target and pretend it still identifies the same note: changing the target
+ * Wiki-link syntax cannot escape its delimiters, and Markdown consumes
+ * backslash escapes before extraction, so either makes the address
+ * unrepresentable and returns `null`. Never clean a target instead: that
  * changes its folded resolution key.
  */
 export function serializeWikiSuggestionAddress(
@@ -101,7 +107,6 @@ export function serializeWikiSuggestionAddress(
 
 const WORD_CHARACTER_AT_END = /[\p{L}\p{N}]$/u
 
-/** Whether `key` occurs in `candidateKey` at the start of a word. */
 function matchesWordStart(key: string, candidateKey: string): boolean {
   let index = candidateKey.indexOf(key)
   while (index !== -1) {
@@ -149,14 +154,11 @@ interface Scored {
 
 /**
  * One candidate scored for ranking. The target is the note's linkable form
- * ({@link wikiLinkTargetForTitle}), not the raw title: for a rich title the
- * two differ, and only the linkable form can live inside `[[…]]`. A matched
- * alias byte-identical to the target is the derived linkable-form row
- * matching itself (projection writes it with exactly this function's output),
- * so it collapses to `null`; without that, address serialization would emit
- * a self-referential `Meeting with Ada|Meeting with Ada`. The comparison is
- * deliberately exact, not fold-based: an authored alias differing only by
- * case is a real display preference and keeps its promised text.
+ * ({@link wikiLinkTargetForTitle}), since only that form can live inside
+ * `[[…]]`. An alias byte-identical to the target is the projection's derived
+ * linkable-form row, so it collapses to `null` to avoid `Title|Title`. The
+ * comparison is exact, not folded: an alias that differs only by case is a
+ * real display preference.
  */
 function toScored(row: WikiTitleCandidate, matchedAlias: string | null, rank: number): Scored {
   const target = row.dailyDate ?? wikiLinkTargetForTitle(row.title)
@@ -219,14 +221,10 @@ export function rankWikiSuggestions(
 
 /**
  * Fold generated date suggestions into the ranked index results for the `[[`
- * menu. Dates lead the list — except an exact title/alias match keeps the very
- * top slot, the way V1 lets a note literally titled "Today" outrank the
- * generated *Today*. When a generated day already exists as an indexed daily,
- * that real row is reused (so the link resolves to the existing file) but
- * carries the phrase, and a day never appears twice.
- *
- * Pure so the ordering policy is unit-testable without a database; the only
- * caller is {@link suggestWikiTargets}.
+ * menu. Dates lead the list, but an exact title or alias match keeps the top
+ * slot, as in Reflect Classic (a note titled "Today" outranks the generated
+ * Today). A generated day that exists as an indexed daily reuses that row with
+ * the phrase added, so a day never appears twice.
  */
 export function mergeDateSuggestions(
   ranked: WikiSuggestion[],
