@@ -13,8 +13,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { exec } from 'tinyexec'
-import ms from 'pretty-ms'
+import { exec } from './exec.ts'
 import { createSimulator, restoreSimulator, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
@@ -27,13 +26,6 @@ const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
 const SNAPSHOT_DIR = process.env.IOS_SIMULATOR_SNAPSHOT
 
-async function run(command: string, args: string[]): Promise<void> {
-  await exec(command, args, {
-    throwOnError: true,
-    nodeOptions: { cwd: ROOT_DIR, stdio: 'inherit' },
-  })
-}
-
 async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
   console.log(IN_GITHUB_ACTIONS ? `::group::${name}` : `\n[test-ios] ${name}`)
   const start = Date.now()
@@ -44,7 +36,7 @@ async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
       console.log('::endgroup::')
     }
     const duration = Date.now() - start
-    console.log(`[test-ios] ${name}: ${ms(duration)}`)
+    console.log(`[test-ios] ${name}: ${(duration / 1000).toFixed(1)}s`)
   }
 }
 
@@ -54,11 +46,11 @@ async function main(): Promise<void> {
   mkdirSync(OUTPUT_DIR, { recursive: true })
 
   await step('Build the web app', async () => {
-    await run('pnpm', ['build:web:ios'])
+    await exec('pnpm', ['build:web:ios'])
   })
 
   await step('Build the Rust core', async () => {
-    await run('pnpm', ['build:ffi:iphonesimulator'])
+    await exec('pnpm', ['build:ffi:iphonesimulator'])
   })
 
   const projectArgs = [
@@ -71,7 +63,7 @@ async function main(): Promise<void> {
   ]
 
   await step('Resolve the Swift packages', async () => {
-    await run('xcodebuild', [
+    await exec('xcodebuild', [
       '-resolvePackageDependencies',
       '-onlyUsePackageVersionsFromResolvedFile',
       ...projectArgs,
@@ -98,7 +90,7 @@ async function main(): Promise<void> {
     // The build comes before the boot: a booted simulator takes CPU time
     // from the compiler.
     await step('Build the app and the tests', async () => {
-      await run('xcodebuild', [
+      await exec('xcodebuild', [
         'build-for-testing',
         '-showBuildTimingSummary',
         ...xcodebuildArgs(simulator),
@@ -112,16 +104,16 @@ async function main(): Promise<void> {
     })
 
     await step('Launch Safari', async () => {
-      await run('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])
+      await exec('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])
     })
 
     await step('Quit Safari', async () => {
-      await run('xcrun', ['simctl', 'terminate', simulator, 'com.apple.mobilesafari'])
+      await exec('xcrun', ['simctl', 'terminate', simulator, 'com.apple.mobilesafari'])
     })
 
     try {
       await step('Run the tests', async () => {
-        await run('xcodebuild', [
+        await exec('xcodebuild', [
           'test-without-building',
           ...xcodebuildArgs(simulator),
           '-resultBundlePath',
@@ -144,7 +136,7 @@ async function main(): Promise<void> {
             '--output',
             LOG_ARCHIVE,
           ],
-          { nodeOptions: { stdio: 'inherit' } },
+          { throwOnError: false },
         )
       })
       throw error
@@ -154,13 +146,11 @@ async function main(): Promise<void> {
     if (!IN_GITHUB_ACTIONS) {
       // `shutdown` fails when the simulator never booted, which is fine.
       await step('Shut down the simulator', async () => {
-        await exec('xcrun', ['simctl', 'shutdown', simulator], {
-          nodeOptions: { stdio: 'inherit' },
-        })
+        await exec('xcrun', ['simctl', 'shutdown', simulator], { throwOnError: false })
       })
 
       await step('Delete the simulator', async () => {
-        await run('xcrun', ['simctl', 'delete', simulator])
+        await exec('xcrun', ['simctl', 'delete', simulator])
       })
     }
 

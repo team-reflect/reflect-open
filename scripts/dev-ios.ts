@@ -13,14 +13,15 @@
 // The build goes to a directory in the system's temporary directory, which
 // macOS removes after some days without access.
 
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { exec } from 'tinyexec'
-import { z } from 'zod'
+import { exec } from './exec.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const DERIVED_DATA_DIR = join(tmpdir(), 'reflect-dev-ios', 'DerivedData')
@@ -33,13 +34,6 @@ const APP_PATH = join(
 )
 const BUNDLE_ID = 'app.reflect.ios.dev'
 const DEV_URL = 'http://localhost:1420'
-
-async function run(command: string, args: string[], env?: Record<string, string>): Promise<void> {
-  await exec(command, args, {
-    throwOnError: true,
-    nodeOptions: { cwd: ROOT_DIR, stdio: 'inherit', env: { ...process.env, ...env } },
-  })
-}
 
 async function isServing(): Promise<boolean> {
   try {
@@ -61,32 +55,58 @@ async function waitForServer(): Promise<void> {
  * exits, for example when another server holds port 1420.
  */
 function startDevServer(): Promise<never> {
-  const server = exec('pnpm', ['--filter', '@reflect/ios', 'dev:web'], {
-    nodeOptions: { cwd: ROOT_DIR, stdio: 'inherit' },
+  const server = spawn('pnpm', ['--filter', '@reflect/ios', 'dev:web'], {
+    cwd: ROOT_DIR,
+    stdio: 'inherit',
   })
   process.on('exit', () => server.kill())
   return (async () => {
-    await server
+    await once(server, 'close')
     throw new Error(`the dev server exited; check that no other server uses ${DEV_URL}`)
   })()
 }
 
-const SimctlDevices = z.object({
-  devices: z.record(
-    z.string(),
-    z.array(z.object({ udid: z.string(), name: z.string(), state: z.string() })),
-  ),
-})
+interface SimctlDevice {
+  udid: string
+  name: string
+  state: string
+}
+
+function isSimctlDevice(value: unknown): value is SimctlDevice {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'udid' in value &&
+    typeof value.udid === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'state' in value &&
+    typeof value.state === 'string'
+  )
+}
+
+function isSimctlDeviceRecord(value: unknown): value is Record<string, SimctlDevice[]> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every((devices) => Array.isArray(devices) && devices.every(isSimctlDevice))
+  )
+}
 
 /**
  * Returns the UDID of the simulator named `deviceName`: the booted one, else
  * the one on the newest runtime.
  */
 async function findSimulator(deviceName: string): Promise<string> {
-  const list = await exec('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
-    throwOnError: true,
+  const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
+    stdout: 'pipe',
   })
-  const { devices } = SimctlDevices.parse(JSON.parse(list.stdout))
+  const list: unknown = JSON.parse(stdout)
+  const devices =
+    typeof list === 'object' && list !== null && 'devices' in list ? list.devices : null
+  if (!isSimctlDeviceRecord(devices)) {
+    throw new TypeError('`simctl list devices --json` printed an unknown device list')
+  }
   const available = Object.entries(devices)
     .sort(([runtimeA], [runtimeB]) => runtimeB.localeCompare(runtimeA, 'en', { numeric: true }))
     .flatMap(([, runtimeDevices]) => runtimeDevices)
@@ -111,25 +131,25 @@ async function findSimulator(deviceName: string): Promise<string> {
 async function openSimulatorWindow(simulator: string): Promise<void> {
   // Device Hub replaces Simulator.app in Xcode 27. It opens the window of a
   // device for this URL; `open` fails where no app handles the scheme.
-  const deviceHub = await exec('open', [`devices://device/open?id=${simulator}`])
-  if (deviceHub.exitCode === 0) {
+  const { ok: openedInDeviceHub } = await exec('open', [`devices://device/open?id=${simulator}`], {
+    throwOnError: false,
+  })
+  if (openedInDeviceHub) {
     return
   }
-  const simulatorApp = await exec('open', [
-    '-b',
-    'com.apple.iphonesimulator',
-    '--args',
-    '-CurrentDeviceUDID',
-    simulator,
-  ])
-  if (simulatorApp.exitCode !== 0) {
+  const { ok: openedInSimulatorApp } = await exec(
+    'open',
+    ['-b', 'com.apple.iphonesimulator', '--args', '-CurrentDeviceUDID', simulator],
+    { throwOnError: false },
+  )
+  if (!openedInSimulatorApp) {
     console.log('[dev-ios] found no app that shows the simulator; it runs without a window')
   }
 }
 
 async function buildAndLaunch(simulator: string, deviceName: string): Promise<void> {
   console.log(`[dev-ios] booting ${deviceName} (${simulator})`)
-  await run('xcrun', ['simctl', 'bootstatus', simulator, '-b'])
+  await exec('xcrun', ['simctl', 'bootstatus', simulator, '-b'])
   await openSimulatorWindow(simulator)
 
   // The app bundles apps/ios/Web (a link to apps/web/dist/ios). The build
@@ -137,7 +157,7 @@ async function buildAndLaunch(simulator: string, deviceName: string): Promise<vo
   mkdirSync(join(ROOT_DIR, 'apps', 'web', 'dist', 'ios'), { recursive: true })
 
   console.log('[dev-ios] building the app')
-  await run('xcodebuild', [
+  await exec('xcodebuild', [
     '-project',
     'apps/ios/Reflect.xcodeproj',
     '-scheme',
@@ -151,11 +171,11 @@ async function buildAndLaunch(simulator: string, deviceName: string): Promise<vo
     'build',
   ])
 
-  await run('xcrun', ['simctl', 'install', simulator, APP_PATH])
+  await exec('xcrun', ['simctl', 'install', simulator, APP_PATH])
   await waitForServer()
   // simctl passes each `SIMCTL_CHILD_*` variable to the app without the prefix.
-  await run('xcrun', ['simctl', 'launch', '--terminate-running-process', simulator, BUNDLE_ID], {
-    SIMCTL_CHILD_REFLECT_DEV_URL: DEV_URL,
+  await exec('xcrun', ['simctl', 'launch', '--terminate-running-process', simulator, BUNDLE_ID], {
+    env: { SIMCTL_CHILD_REFLECT_DEV_URL: DEV_URL },
   })
   console.log(`[dev-ios] the app loads ${DEV_URL}; press Ctrl-C to stop`)
 }

@@ -10,20 +10,15 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { exec } from 'tinyexec'
+import { exec } from './exec.ts'
 
 const DEVICES_DIR = join(homedir(), 'Library', 'Developer', 'CoreSimulator', 'Devices')
 
-async function run(command: string, args: string[]): Promise<string> {
-  const result = await exec(command, args, {
-    throwOnError: true,
-    nodeOptions: { stdio: ['ignore', 'pipe', 'inherit'] },
-  })
-  return result.stdout.trim()
-}
-
 export async function createSimulator(name: string): Promise<string> {
-  return await run('xcrun', ['simctl', 'create', name, 'iPhone 17'])
+  const { stdout: udid } = await exec('xcrun', ['simctl', 'create', name, 'iPhone 17'], {
+    stdout: 'pipe',
+  })
+  return udid
 }
 
 /**
@@ -35,13 +30,9 @@ export async function slimSimulator(udid: string): Promise<string> {
   udid = await availableSimulator(udid)
   // The app listens to StoreKit transactions.
   await exec('simslim', ['on', udid, '--keep', 'com.apple.storekitd'], {
-    throwOnError: true,
-    nodeOptions: {
-      stdio: 'inherit',
-      env: { ...process.env, SIMSLIM_BOOT_TIMEOUT: '15m', SIMSLIM_SPAWN_TIMEOUT: '5m' },
-    },
+    env: { SIMSLIM_BOOT_TIMEOUT: '15m', SIMSLIM_SPAWN_TIMEOUT: '5m' },
   })
-  await run('xcrun', ['simctl', 'bootstatus', udid, '-b'])
+  await exec('xcrun', ['simctl', 'bootstatus', udid, '-b'], { stdout: 'pipe' })
   return udid
 }
 
@@ -62,7 +53,9 @@ export async function restoreSimulator(dir: string): Promise<string> {
  * Makes CoreSimulator read the device folders again.
  */
 async function restartCoreSimulator(): Promise<void> {
-  await exec('killall', ['-9', 'com.apple.CoreSimulator.CoreSimulatorService'])
+  await exec('killall', ['-9', 'com.apple.CoreSimulator.CoreSimulatorService'], {
+    throwOnError: false,
+  })
 }
 
 interface SimctlDevice {
@@ -77,7 +70,10 @@ interface SimctlDevice {
 async function findSimulator(
   udid: string,
 ): Promise<{ runtime: string; device: SimctlDevice } | undefined> {
-  const { devices } = JSON.parse(await run('xcrun', ['simctl', 'list', 'devices', '--json'])) as {
+  const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', '--json'], {
+    stdout: 'pipe',
+  })
+  const { devices } = JSON.parse(stdout) as {
     devices: Record<string, SimctlDevice[]>
   }
   for (const [runtime, list] of Object.entries(devices)) {
@@ -103,7 +99,7 @@ async function waitForSimulator(udid: string): Promise<boolean> {
   }
   console.log(`[ios-simulator] simulator ${udid} is not available:`)
   console.log(JSON.stringify((await findSimulator(udid)) ?? 'not listed', null, 2))
-  console.log(await run('xcrun', ['simctl', 'list', 'runtimes']))
+  await exec('xcrun', ['simctl', 'list', 'runtimes'])
   return false
 }
 
@@ -133,7 +129,8 @@ const ALWAYS_BUSY = new Set(['diagnosticd', 'apsd'])
  */
 async function simulatorCpu(): Promise<Map<string, number>> {
   const cpu = new Map<string, number>()
-  for (const line of (await run('ps', ['-A', '-o', 'pid=,time=,comm='])).split('\n')) {
+  const { stdout } = await exec('ps', ['-A', '-o', 'pid=,time=,comm='], { stdout: 'pipe' })
+  for (const line of stdout.split('\n')) {
     const [pid = '', time = '', ...rest] = line.trim().split(/\s+/)
     const command = rest.join(' ')
     if (
@@ -189,7 +186,7 @@ async function waitForIdle(): Promise<void> {
 async function prepare(dir: string): Promise<void> {
   const udid = await slimSimulator(await createSimulator('reflect-test'))
   await waitForIdle()
-  await run('xcrun', ['simctl', 'shutdown', udid])
+  await exec('xcrun', ['simctl', 'shutdown', udid], { stdout: 'pipe' })
   mkdirSync(dir, { recursive: true })
   renameSync(join(DEVICES_DIR, udid), join(dir, udid))
 }

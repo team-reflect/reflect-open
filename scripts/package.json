@@ -9,9 +9,6 @@
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
     "@types/node": "^24.0.0",
-    "appium-remote-debugger": "^19.0.0",
-    "pretty-ms": "^10.0.0",
-    "tinyexec": "^1.4.0",
-    "zod": "^4.6.7"
+    "appium-remote-debugger": "^19.0.0"
   }
 }

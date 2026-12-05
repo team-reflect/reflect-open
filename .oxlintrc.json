@@ -37,6 +37,28 @@
       "rules": {
         "eslint/max-lines": "off"
       }
+    },
+    {
+      "files": ["scripts/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!node:*", "!node:*/*", "!./*"],
+                "message": "A script in scripts/ might run in CI without `pnpm install`, so it imports only `node:*` builtins and `./` files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["scripts/web-inspector.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
     }
   ]
 }

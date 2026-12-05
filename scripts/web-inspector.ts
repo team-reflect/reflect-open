@@ -17,7 +17,7 @@ import { createServer } from 'node:http'
 import { text } from 'node:stream/consumers'
 import { parseArgs } from 'node:util'
 import { createRemoteDebugger, type RemoteDebugger } from 'appium-remote-debugger'
-import { exec } from 'tinyexec'
+import { exec } from './exec.ts'
 
 const { values } = parseArgs({
   options: {
@@ -37,7 +37,7 @@ interface SimulatorDevice {
  */
 async function findBootedSimulator(): Promise<string> {
   const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], {
-    throwOnError: true,
+    stdout: 'pipe',
   })
   const parsed = JSON.parse(stdout) as { devices: Record<string, SimulatorDevice[]> }
   const devices = Object.values(parsed.devices).flat()
@@ -57,9 +57,9 @@ async function findBootedSimulator(): Promise<string> {
  */
 async function findSocketPath(udid: string): Promise<string> {
   const { stdout } = await exec('xcrun', ['simctl', 'getenv', udid, 'RWI_LISTEN_SOCKET'], {
-    throwOnError: true,
+    stdout: 'pipe',
   })
-  return stdout.trim()
+  return stdout
 }
 
 interface Target {
