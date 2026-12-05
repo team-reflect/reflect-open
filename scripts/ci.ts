@@ -231,11 +231,15 @@ async function run(jobName: string, variantName: string | undefined): Promise<vo
   process.exitCode = ok ? 0 : 1
 }
 
-const [command, jobName, variantName] = process.argv.slice(2)
-if (command === 'plan') {
-  await plan()
-} else if (command === 'run' && jobName) {
-  await run(jobName, variantName || undefined)
-} else {
-  throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
+async function main() {
+  const [command, jobName, variantName] = process.argv.slice(2)
+  if (command === 'plan') {
+    await plan()
+  } else if (command === 'run' && jobName) {
+    await run(jobName, variantName || undefined)
+  } else {
+    throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
+  }
 }
+
+void main()
