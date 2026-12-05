@@ -39,7 +39,6 @@ jobs:
       # On master, this also fills the pnpm store cache.
       - uses: ./.github/actions/setup-node
 
-      # turbo reads the Cargo workspace.
       - uses: ./.github/actions/setup-rust
         if: github.event_name == 'pull_request'
         with:
