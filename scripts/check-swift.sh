@@ -26,3 +26,5 @@ else
   # Lint mode also reports every line that `swift format format` would change.
   git ls-files -z '*.swift' | xargs -0 swift format lint --strict --parallel
 fi
+
+# Let's split this script into "link-swift.sh" and "format-swift.sh". Let's make the script super super simple. FIXME
