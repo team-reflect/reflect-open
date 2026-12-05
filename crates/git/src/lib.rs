@@ -36,12 +36,21 @@ use reflect_types::{
     RemoteTip,
 };
 
-/// How long libgit2 waits to open a connection to a remote.
+/// How long a Git transport waits to open a connection to a remote.
 const CONNECT_TIMEOUT_MS: i32 = 10_000;
 
 /// How long one read or write on a remote connection may make no progress.
 /// It bounds a stall, not a whole transfer.
 const IO_TIMEOUT_MS: i32 = 30_000;
+
+/// `CONNECT_TIMEOUT_MS` for the HTTPS transport on a phone. It also covers
+/// the TLS handshake.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+const MOBILE_CONNECT_TIMEOUT_MS: i32 = 30_000;
+
+/// `IO_TIMEOUT_MS` for the HTTPS transport on a phone.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+const MOBILE_IO_TIMEOUT_MS: i32 = 120_000;
 
 /// Set libgit2's network timeouts for the process. They bound the transports
 /// of libgit2 itself; on Unix the agent of `register_transports` bounds
@@ -86,15 +95,13 @@ pub unsafe fn register_transports() -> Result<(), String> {
 
     use ureq::tls::{RootCerts, TlsConfig};
 
-    // A phone network stalls longer than a desktop one, and the connect
-    // timeout of the agent also covers the TLS handshake.
+    // A phone network stalls longer than a desktop one.
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    let (connect, io) = (Duration::from_secs(30), Duration::from_secs(120));
+    let (connect_ms, io_ms) = (MOBILE_CONNECT_TIMEOUT_MS, MOBILE_IO_TIMEOUT_MS);
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let (connect, io) = (
-        Duration::from_millis(CONNECT_TIMEOUT_MS.unsigned_abs().into()),
-        Duration::from_millis(IO_TIMEOUT_MS.unsigned_abs().into()),
-    );
+    let (connect_ms, io_ms) = (CONNECT_TIMEOUT_MS, IO_TIMEOUT_MS);
+    let connect = Duration::from_millis(connect_ms.unsigned_abs().into());
+    let io = Duration::from_millis(io_ms.unsigned_abs().into());
 
     static REGISTERED: OnceLock<Result<(), String>> = OnceLock::new();
     let registered = REGISTERED.get_or_init(|| {

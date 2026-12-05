@@ -25,7 +25,7 @@ git2 = { workspace = true, features = ["https", "ssh"] }
 [target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
 git2 = { workspace = true, features = ["ssh", "vendored-openssl"] }
 
-# `git2-rustls` is the HTTP transport on Unix.
+# `git2-rustls` is the HTTP and HTTPS transport on Unix.
 [target.'cfg(unix)'.dependencies]
 git2-rustls = { workspace = true }
 rustls = { workspace = true }

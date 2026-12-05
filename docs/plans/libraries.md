@@ -45,6 +45,7 @@ first-party and MIT, so there is no copyleft constraint.
 | Note IDs (ULID) | `ulid` | 02 |
 | Keychain / secrets | `keyring` | 10 / 12 |
 | Git | `git2` (libgit2) | 12 |
+| HTTPS transport for Git (Unix) | first-party `git2-rustls` (`ureq` + rustls + `rustls-platform-verifier`) | 12 |
 | SSH transport for generic remotes | `git2` `ssh` feature (vendored libssh2 + openssl) | 16 |
 | Local embeddings | `llama-cpp-2` (llama.cpp) | 09 |
 | Image processing (screenshot downscale) | `image` | 11 |

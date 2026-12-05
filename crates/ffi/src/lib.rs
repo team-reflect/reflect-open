@@ -289,6 +289,7 @@ pub unsafe extern "C" fn reflect_core_free(core: *mut ReflectCore) {
 impl ReflectCore {
     fn start(config: CoreConfig, host: Arc<dyn Host>, gate: Arc<Gate>) -> AppResult<Self> {
         let log_dir = config.app_data_dir.as_deref().map(|dir| dir.join("logs"));
+        // Logging starts first: `Core::new` logs while it starts.
         reflect_core::logging::init(log_dir.as_deref());
         let core = Core::new(config, host)?;
         Ok(Self {
