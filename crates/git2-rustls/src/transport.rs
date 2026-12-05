@@ -3,17 +3,26 @@
 use std::error::Error;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fmt;
-use std::io::Read;
+use std::io::{self, PipeWriter, Write};
 use std::mem::MaybeUninit;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
 use std::{ptr, slice};
 
 use libgit2_sys as raw;
 
-use crate::session::{Failure, Options, Service, Session};
+use crate::session::{Failure, Options, Reader, Service, Session};
 
 const SCHEMES: [&CStr; 2] = [c"http", c"https"];
+
+/// The largest request body that a stream holds in memory. A larger body
+/// goes out in chunks while libgit2 writes it, as `http.postBuffer` in Git.
+const POST_BUFFER: usize = 1024 * 1024;
+
+/// The body of a request with credentials, which tells the remote nothing.
+/// It is the probe of `http.postBuffer` in Git.
+const PROBE: &[u8] = b"0000";
 
 // In `git2/sys/transport.h` and `git2/sys/remote.h`. `libgit2-sys` does not
 // declare them.
@@ -49,8 +58,60 @@ struct Stream {
     raw: raw::git_smart_subtransport_stream,
     url: String,
     service: Service,
-    request: Vec<u8>,
-    response: Option<Box<dyn Read>>,
+    request: Body,
+    response: Option<Reader>,
+}
+
+/// The request body that libgit2 writes.
+enum Body {
+    /// Sent whole on the first read.
+    Buffered(Vec<u8>),
+    /// Sent by `sender` while libgit2 writes into `writer`.
+    Streamed(Sender),
+}
+
+struct Sender {
+    /// Closed when the body is complete.
+    writer: Option<PipeWriter>,
+    thread: Option<JoinHandle<Result<Reader, Failure>>>,
+}
+
+impl Sender {
+    /// Closes the body and waits for the response.
+    fn finish(&mut self) -> Result<Reader, Failure> {
+        drop(self.writer.take());
+        let thread = self
+            .thread
+            .take()
+            .ok_or_else(|| Failure::Http("the request is already sent".to_owned()))?;
+        thread
+            .join()
+            .unwrap_or_else(|_| Err(Failure::Http("the HTTP sender panicked".to_owned())))
+    }
+
+    fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
+        let written = match &mut self.writer {
+            Some(writer) => writer.write_all(data),
+            None => Err(io::ErrorKind::BrokenPipe.into()),
+        };
+        match written {
+            Ok(()) => Ok(()),
+            // The sender stopped reading: its result tells why.
+            Err(error) => Err(match self.finish() {
+                Ok(_) => Failure::Network(error.to_string()),
+                Err(failure) => failure,
+            }),
+        }
+    }
+}
+
+impl Drop for Sender {
+    fn drop(&mut self) {
+        drop(self.writer.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 
 /// libgit2 did not take the transport.
@@ -177,7 +238,7 @@ extern "C" fn open_stream(
             },
             url: url.to_owned(),
             service: read_service(service)?,
-            request: Vec::new(),
+            request: Body::Buffered(Vec::new()),
             response: None,
         });
         // SAFETY: libgit2 gives a valid `out`. `free_stream` takes the box back.
@@ -186,7 +247,8 @@ extern "C" fn open_stream(
     })
 }
 
-/// The first read sends the request with everything written so far.
+/// The first read sends the request with everything written so far, or
+/// finishes the streamed request.
 extern "C" fn read_stream(
     stream: *mut raw::git_smart_subtransport_stream,
     buffer: *mut c_char,
@@ -205,15 +267,13 @@ extern "C" fn read_stream(
         let response = match &mut stream.response {
             Some(response) => response,
             None => {
-                let connection = ConnectOptions::copy(subtransport.owner)?;
-                let response = subtransport.session.send(
-                    &stream.url,
-                    stream.service,
-                    &stream.request,
-                    &connection.options(),
-                    &mut |url, username| connection.ask_credentials(url, username),
-                )?;
-                stream.request = Vec::new();
+                let response = match &mut stream.request {
+                    Body::Buffered(request) => {
+                        subtransport.send(&stream.url, stream.service, &std::mem::take(request))?
+                    }
+                    Body::Streamed(sender) => sender.finish()?,
+                };
+                stream.request = Body::Buffered(Vec::new());
                 stream.response.insert(response)
             }
         };
@@ -239,18 +299,69 @@ extern "C" fn write_stream(
     size: usize,
 ) -> c_int {
     guard(|| {
-        // SAFETY: `stream` is the box of `open_stream`.
-        let stream = unsafe { &mut *stream.cast::<Stream>() };
+        // SAFETY: as in `read_stream`.
+        let (stream, subtransport) = unsafe {
+            let stream = &mut *stream.cast::<Stream>();
+            let subtransport = &mut *stream.raw.subtransport.cast::<Subtransport>();
+            (stream, subtransport)
+        };
         if stream.response.is_some() {
             return Err(Failure::Http("the request is already sent".to_owned()));
         }
-        if size > 0 {
-            // SAFETY: libgit2 gives a buffer of `size` bytes.
-            let buffer = unsafe { slice::from_raw_parts(buffer.cast::<u8>(), size) };
-            stream.request.extend_from_slice(buffer);
+        if size == 0 {
+            return Ok(());
         }
-        Ok(())
+        // SAFETY: libgit2 gives a buffer of `size` bytes.
+        let data = unsafe { slice::from_raw_parts(buffer.cast::<u8>(), size) };
+        match &mut stream.request {
+            Body::Buffered(request) if request.len() + data.len() <= POST_BUFFER => {
+                request.extend_from_slice(data);
+                Ok(())
+            }
+            Body::Buffered(request) => {
+                let mut sender = subtransport.stream(&stream.url, stream.service)?;
+                sender.write(&std::mem::take(request))?;
+                sender.write(data)?;
+                stream.request = Body::Streamed(sender);
+                Ok(())
+            }
+            Body::Streamed(sender) => sender.write(data),
+        }
     })
+}
+
+impl Subtransport {
+    /// Sends `body` to `service` and returns the response body.
+    fn send(&mut self, url: &str, service: Service, body: &[u8]) -> Result<Reader, Failure> {
+        let connection = ConnectOptions::copy(self.owner)?;
+        self.session.send(
+            url,
+            service,
+            body,
+            &connection.options(),
+            &mut |url, username| connection.ask_credentials(url, username),
+        )
+    }
+
+    /// Starts a request to `service` whose body libgit2 writes later. A probe
+    /// request first follows the credential replays, which a streamed body
+    /// cannot repeat.
+    fn stream(&mut self, url: &str, service: Service) -> Result<Sender, Failure> {
+        let mut probe = self.send(url, service, PROBE)?;
+        io::copy(&mut probe, &mut io::sink())
+            .map_err(|error| Failure::Network(error.to_string()))?;
+        let connection = ConnectOptions::copy(self.owner)?;
+        let request = self.session.stream(service, &connection.options())?;
+        let (reader, writer) = io::pipe().map_err(|error| Failure::Network(error.to_string()))?;
+        let thread = thread::Builder::new()
+            .name("git2-rustls sender".to_owned())
+            .spawn(move || request.send(reader))
+            .map_err(|error| Failure::Network(error.to_string()))?;
+        Ok(Sender {
+            writer: Some(writer),
+            thread: Some(thread),
+        })
+    }
 }
 
 extern "C" fn free_stream(stream: *mut raw::git_smart_subtransport_stream) {

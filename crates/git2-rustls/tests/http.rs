@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, Once};
 use std::thread;
 
 use git2::{
-    Cred, ErrorClass, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks, RemoteRedirect,
-    Repository,
+    Cred, ErrorClass, ErrorCode, FetchOptions, ObjectType, Oid, PushOptions, RemoteCallbacks,
+    RemoteRedirect, Repository,
 };
 use tempfile::TempDir;
 
@@ -140,8 +140,13 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .find(|(key, _)| key == name)
             .map_or("", |(_, value)| value)
     };
-    let mut body = vec![0; header("content-length").parse().unwrap_or(0)];
-    reader.read_exact(&mut body).unwrap();
+    let body = if header("transfer-encoding") == "chunked" {
+        read_chunks(&mut reader)
+    } else {
+        let mut body = vec![0; header("content-length").parse().unwrap_or(0)];
+        reader.read_exact(&mut body).unwrap();
+        body
+    };
     requests.lock().unwrap().push((
         request_line.clone(),
         headers
@@ -210,6 +215,25 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
     stream
         .write_all(&[response, b"Connection: close\r\n\r\n".to_vec()].concat())
         .unwrap();
+}
+
+/// Reads a chunked request body.
+fn read_chunks(reader: &mut impl BufRead) -> Vec<u8> {
+    let mut body = Vec::new();
+    let mut line = String::new();
+    loop {
+        line.clear();
+        reader.read_line(&mut line).unwrap();
+        let size = usize::from_str_radix(line.trim_end(), 16).unwrap();
+        let start = body.len();
+        // The data and its line end.
+        body.resize(start + size + 2, 0);
+        reader.read_exact(&mut body[start..]).unwrap();
+        body.truncate(start + size);
+        if size == 0 {
+            return body;
+        }
+    }
 }
 
 fn credentials<'a>() -> RemoteCallbacks<'a> {
@@ -358,6 +382,108 @@ fn pushes_a_commit_to_a_private_remote() {
         server.remote().refname_to_id("refs/heads/pushed").unwrap(),
         pushed
     );
+    assert_eq!(
+        server.request_lines(),
+        [
+            "GET /remote.git/info/refs?service=git-receive-pack",
+            "GET /remote.git/info/refs?service=git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+        ]
+    );
+    let requests = server.requests.lock().unwrap();
+    assert!(
+        !requests[2]
+            .1
+            .iter()
+            .any(|header| header.starts_with("transfer-encoding"))
+    );
+}
+
+/// Commits a blob of `size` bytes that do not compress, on top of `main`.
+fn commit_large_blob(repository: &Repository, size: usize) -> Oid {
+    let mut data = Vec::with_capacity(size);
+    let mut hash = Oid::ZERO_SHA1;
+    while data.len() < size {
+        hash = Oid::hash_object(ObjectType::Blob, hash.as_bytes()).unwrap();
+        data.extend_from_slice(hash.as_bytes());
+    }
+    let blob = repository.blob(&data).unwrap();
+    let mut tree = repository.treebuilder(None).unwrap();
+    tree.insert("large.bin", blob, 0o100_644).unwrap();
+    let tree = repository.find_tree(tree.write().unwrap()).unwrap();
+    let author = git2::Signature::now("Ada", "ada@example.com").unwrap();
+    repository
+        .commit(
+            Some("refs/heads/main"),
+            &author,
+            &author,
+            "large",
+            &tree,
+            &[],
+        )
+        .unwrap()
+}
+
+/// Pushes a 4 MiB commit to `pushed` of the server.
+fn push_large_commit(server: &Server) -> Oid {
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    let pushed = commit_large_blob(&repository, 4 * 1024 * 1024);
+    let mut options = PushOptions::new();
+    options.remote_callbacks(credentials());
+    repository
+        .remote_anonymous(&format!("{}/remote.git", server.url))
+        .unwrap()
+        .push(&["refs/heads/main:refs/heads/pushed"], Some(&mut options))
+        .unwrap();
+    pushed
+}
+
+#[test]
+fn streams_a_large_push_after_a_probe() {
+    let server = Server::start(Options::default());
+
+    let pushed = push_large_commit(&server);
+
+    assert_eq!(
+        server.remote().refname_to_id("refs/heads/pushed").unwrap(),
+        pushed
+    );
+    let requests = server.requests.lock().unwrap();
+    let lines: Vec<_> = requests.iter().map(|(line, _)| line.as_str()).collect();
+    assert_eq!(
+        lines,
+        [
+            "GET /remote.git/info/refs?service=git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+            "POST /remote.git/git-receive-pack",
+        ]
+    );
+    assert!(requests[1].1.contains(&"content-length: 4".to_owned()));
+    assert!(
+        requests[2]
+            .1
+            .contains(&"transfer-encoding: chunked".to_owned())
+    );
+}
+
+#[test]
+fn streams_a_large_push_with_the_credentials_of_the_callback() {
+    let server = Server::start(Options {
+        private: true,
+        ..Options::default()
+    });
+
+    let pushed = push_large_commit(&server);
+
+    assert_eq!(
+        server.remote().refname_to_id("refs/heads/pushed").unwrap(),
+        pushed
+    );
+    let requests = server.requests.lock().unwrap();
+    let streamed = &requests.last().unwrap().1;
+    assert!(streamed.contains(&"transfer-encoding: chunked".to_owned()));
+    assert!(streamed.contains(&format!("authorization: {AUTHORIZATION}")));
 }
 
 #[test]
