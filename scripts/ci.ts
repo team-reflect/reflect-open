@@ -130,6 +130,20 @@ interface DryRunTask {
   cache: { status: 'HIT' | 'MISS' }
 }
 
+function isDryRunTask(value: unknown): value is DryRunTask {
+  // FIXME: implement this without zod, make it super simple
+}
+
+function assertDryRunJson(value: unknown): asserts value is { tasks: DryRunTask[] } {
+  if (!!value && typeof value === 'object' && 'tasks' in value) {
+    const tasks: unknown = value['tasks']
+    if (Array.isArray(tasks) && tasks.every(isDryRunTask)) {
+      return
+    }
+  }
+  throw new Error('Invalid dry run JSON')
+}
+
 /**
  * Whether a task of the variant misses the turbo cache, so the variant has
  * work to do.
@@ -140,7 +154,8 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
     env: { ...variant.env, RUNNER_OS: variant.os },
     stdout: 'pipe',
   })
-  const result = JSON.parse(stdout) as { tasks: DryRunTask[] }
+  const result: unknown = JSON.parse(stdout)
+  assertDryRunJson(result)
   let misses = false
   for (const task of result.tasks) {
     if (tasks.includes(task.taskId)) {
