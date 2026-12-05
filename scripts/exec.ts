@@ -1,7 +1,6 @@
 // Runs commands for the scripts in this directory.
 
 import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { join } from 'node:path'
 import process from 'node:process'
 import { text } from 'node:stream/consumers'
@@ -56,10 +55,16 @@ export async function exec(
     env: { ...process.env, ...options.env },
     stdio: ['inherit', options.stdout ?? 'inherit', options.stderr ?? 'inherit'],
   })
-  const [stdout, stderr, [code, signal]] = await Promise.all([
+  const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', (code, signal) => resolve({ code, signal }))
+    },
+  )
+  const [stdout, stderr, { code, signal }] = await Promise.all([
     child.stdout ? text(child.stdout) : '',
     child.stderr ? text(child.stderr) : '',
-    once(child, 'close') as Promise<[number | null, NodeJS.Signals | null]>,
+    exit,
   ])
   const ok = code === 0
   if (!ok && (options.throwOnError ?? true)) {

@@ -131,7 +131,19 @@ interface DryRunTask {
 }
 
 function isDryRunTask(value: unknown): value is DryRunTask {
-  // FIXME: implement this without zod, make it super simple
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'taskId' in value &&
+    typeof value.taskId === 'string' &&
+    'hash' in value &&
+    typeof value.hash === 'string' &&
+    'cache' in value &&
+    !!value.cache &&
+    typeof value.cache === 'object' &&
+    'status' in value.cache &&
+    (value.cache.status === 'HIT' || value.cache.status === 'MISS')
+  )
 }
 
 function assertDryRunJson(value: unknown): asserts value is { tasks: DryRunTask[] } {

@@ -455,12 +455,14 @@ export default defineESLintConfig(
   },
 
   // Rule: a type assertion never narrows a value: untrusted JSON goes through
-  // Zod, DOM values through `instanceof`. Tests and scripts are exempt.
+  // Zod (a type guard in `scripts/`, which has no dependencies), DOM values
+  // through `instanceof`. Tests are exempt.
   {
     files: [
       `apps/web/src/**/*.${SOURCE_EXTENSIONS}`,
       `apps/extension/**/*.${SOURCE_EXTENSIONS}`,
       `packages/{app,core,modules,utils}/src/**/*.${SOURCE_EXTENSIONS}`,
+      `scripts/**/*.${SOURCE_EXTENSIONS}`,
     ],
     ignores: [`**/*.test.${SOURCE_EXTENSIONS}`, '**/testing/**', '**/test-utils/**'],
     rules: { '@typescript-eslint/no-unsafe-type-assertion': 'error' },

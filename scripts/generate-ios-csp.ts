@@ -20,9 +20,28 @@ const TAURI_IPC_SOURCES = ['ipc:', 'http://ipc.localhost']
 const SHELL_IPC_SOURCE = 'reflect-app:'
 const LINE_LENGTH = 100
 
-const config = JSON.parse(readFileSync(TAURI_CONFIG_PATH, 'utf8')) as {
-  app: { security: { csp: string } }
+function assertTauriConfig(
+  value: unknown,
+): asserts value is { app: { security: { csp: string } } } {
+  if (
+    !!value &&
+    typeof value === 'object' &&
+    'app' in value &&
+    !!value.app &&
+    typeof value.app === 'object' &&
+    'security' in value.app &&
+    !!value.app.security &&
+    typeof value.app.security === 'object' &&
+    'csp' in value.app.security &&
+    typeof value.app.security.csp === 'string'
+  ) {
+    return
+  }
+  throw new Error(`No app.security.csp string in ${TAURI_CONFIG_PATH}`)
 }
+
+const config: unknown = JSON.parse(readFileSync(TAURI_CONFIG_PATH, 'utf8'))
+assertTauriConfig(config)
 
 const directives = config.app.security.csp.split(';').map((directive) => {
   const tokens = directive.trim().split(/\s+/)
