@@ -1,0 +1,18 @@
+name: Upload the turbo report
+description: Uploads `.turbo/ci`, the turbo JSON that `scripts/ci.ts` keeps, with the inputs and the cache result of each task.
+
+inputs:
+  name:
+    description: The artifact name, unique in the run.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: .turbo/ci
+        include-hidden-files: true
+        if-no-files-found: ignore
+        retention-days: 7

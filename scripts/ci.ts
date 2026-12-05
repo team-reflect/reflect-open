@@ -9,8 +9,20 @@
 // that run, and `matrix`, the variants of each job as a JSON object. On a pull
 // request, a variant runs when one of its tasks misses the turbo cache. Every
 // other event runs every job.
+//
+// Both commands write a table to the job summary and keep the turbo JSON in
+// `.turbo/ci/`, which the workflow uploads: `plan` the dry run of each variant,
+// `run` the run summary, with the inputs and the cache result of each task.
 
-import { appendFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import process from 'node:process'
 import { exec } from './exec.ts'
 
@@ -25,6 +37,9 @@ interface Variant {
 }
 
 const RUNNERS: Record<Variant['os'], string> = { Linux: 'ubuntu-24.04', macOS: 'xcode-27' }
+
+const REPORT_DIR = '.turbo/ci'
+const CACHE_DIR = '.turbo/cache'
 
 interface Job {
   variants: Variant[]
@@ -180,16 +195,34 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
     env: { ...variant.env, RUNNER_OS: variant.os },
     stdout: 'pipe',
   })
+  writeFileSync(`${REPORT_DIR}/plan-${fileName(jobName, variant)}.json`, stdout)
   const result: unknown = JSON.parse(stdout)
   assertDryRunJson(result)
   let misses = false
   for (const task of result.tasks) {
     if (tasks.includes(task.taskId)) {
-      console.log(`${jobName} ${variant.name} ${task.taskId} ${task.hash} ${task.cache.status}`)
+      report(
+        `| ${jobName} | ${variant.name} | \`${task.taskId}\` | \`${task.hash}\` | ${task.cache.status} |`,
+      )
       misses ||= task.cache.status === 'MISS'
     }
   }
   return misses
+}
+
+function fileName(jobName: string, variant: Variant): string {
+  return `${jobName}-${variant.name.replaceAll('/', '-')}`
+}
+
+/**
+ * Prints a line, and appends it to the job summary in CI.
+ */
+function report(line: string): void {
+  console.log(line)
+  const summary = process.env.GITHUB_STEP_SUMMARY
+  if (summary) {
+    appendFileSync(summary, `${line}\n`)
+  }
 }
 
 async function plan(): Promise<void> {
@@ -207,13 +240,24 @@ async function plan(): Promise<void> {
 
   const jobs: string[] = []
   const matrix: Record<string, { name: string; runner: string }[]> = {}
+  mkdirSync(REPORT_DIR, { recursive: true })
+  report('| Job | Variant | Task | Hash | Cache |')
+  report('| --- | --- | --- | --- | --- |')
   for (const [jobName, job] of Object.entries<Job>(JOBS)) {
     let variants: Variant[] = []
     if (onlyJobs.length > 0) {
       variants = onlyJobs.includes(jobName) ? job.variants : []
+      report(
+        `| ${jobName} | | | | ${variants.length > 0 ? 'named in `jobs`' : 'not named in `jobs`'} |`,
+      )
     } else if (!isPullRequest) {
       variants = job.variants
-    } else if (!isStackMiddle && !(isDraft && job.slow)) {
+      report(`| ${jobName} | | | | runs every job on \`${process.env.GITHUB_EVENT_NAME}\` |`)
+    } else if (isStackMiddle) {
+      report(`| ${jobName} | | | | skipped in the middle of a stack |`)
+    } else if (isDraft && job.slow) {
+      report(`| ${jobName} | | | | slow, skipped on a draft |`)
+    } else {
       for (const variant of job.variants) {
         if (await hasMisses(jobName, variant)) {
           variants.push(variant)
@@ -239,9 +283,103 @@ async function run(jobName: JobName, variantName: string): Promise<void> {
   // pnpm puts node_modules/.bin on PATH for the tasks that run a binary.
   // `--continue` runs every task whose dependencies succeeded, so one failure
   // does not hide the others.
-  const args = ['turbo', 'run', ...variant.tasks, '--continue=dependencies-successful']
+  const args = [
+    'turbo',
+    'run',
+    ...variant.tasks,
+    '--continue=dependencies-successful',
+    '--summarize',
+  ]
   const { ok } = await exec('pnpm', args, { env: { ...variant.env }, throwOnError: false })
   process.exitCode = ok ? 0 : 1
+  mkdirSync(REPORT_DIR, { recursive: true })
+  reportRun(`${REPORT_DIR}/run-${fileName(jobName, variant)}.json`)
+}
+
+interface RunTask {
+  taskId: string
+  hash: string
+  cache: { status: 'HIT' | 'MISS'; source?: string; timeSaved: number }
+  execution?: { startTime: number; endTime: number }
+}
+
+function isRunTask(value: unknown): value is RunTask {
+  return (
+    isDryRunTask(value) &&
+    'cache' in value &&
+    !!value.cache &&
+    typeof value.cache === 'object' &&
+    'timeSaved' in value.cache &&
+    typeof value.cache.timeSaved === 'number' &&
+    (!('source' in value.cache) || typeof value.cache.source === 'string') &&
+    (!('execution' in value) ||
+      (!!value.execution &&
+        typeof value.execution === 'object' &&
+        'startTime' in value.execution &&
+        typeof value.execution.startTime === 'number' &&
+        'endTime' in value.execution &&
+        typeof value.execution.endTime === 'number'))
+  )
+}
+
+function assertRunSummary(value: unknown): asserts value is { tasks: RunTask[] } {
+  if (!!value && typeof value === 'object' && 'tasks' in value) {
+    const tasks: unknown = value['tasks']
+    if (Array.isArray(tasks) && tasks.every(isRunTask)) {
+      return
+    }
+  }
+  throw new Error('Invalid run summary JSON')
+}
+
+/**
+ * Copies the newest turbo run summary to `path`, and reports the cache result
+ * of each task. A runner starts with an empty local cache, so each archive in
+ * it came from the remote cache (a hit) or goes to it (a miss).
+ */
+function reportRun(path: string): void {
+  const runs = readdirSync('.turbo/runs').map((name) => `.turbo/runs/${name}`)
+  const newest = runs.toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
+  if (!newest) {
+    return
+  }
+  const text = readFileSync(newest, 'utf8')
+  writeFileSync(path, text)
+  const summary: unknown = JSON.parse(text)
+  assertRunSummary(summary)
+  report('| Task | Hash | Cache | Archive | Time |')
+  report('| --- | --- | --- | --- | --- |')
+  let downloaded = 0
+  let uploaded = 0
+  for (const task of summary.tasks) {
+    const archive = `${CACHE_DIR}/${task.hash}.tar.zst`
+    const bytes = existsSync(archive) ? statSync(archive).size : 0
+    if (task.cache.source === 'REMOTE') {
+      downloaded += bytes
+    } else if (task.cache.status === 'MISS') {
+      uploaded += bytes
+    }
+    const { execution } = task
+    const time = execution ? formatSeconds(execution.endTime - execution.startTime) : ''
+    const cache = task.cache.source
+      ? `${task.cache.status} ${task.cache.source}`
+      : task.cache.status
+    report(
+      `| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatMegabytes(bytes)} | ${time} |`,
+    )
+  }
+  report('')
+  report(
+    `Remote cache: ${formatMegabytes(downloaded)} downloaded, ${formatMegabytes(uploaded)} written by misses.`,
+  )
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / 1e6).toFixed(1)} MB`
+}
+
+function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(0)} s`
 }
 
 async function main() {

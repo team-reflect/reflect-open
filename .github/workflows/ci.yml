@@ -56,6 +56,11 @@ jobs:
             && github.event.pull_request.stack.position != github.event.pull_request.stack.size }}
         run: node scripts/ci.ts plan
 
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-plan
+
   test-node:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
@@ -77,6 +82,11 @@ jobs:
           cache-scope: node
 
       - run: node scripts/ci.ts run test-node "${{ matrix.name }}"
+
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-node-${{ strategy.job-index }}
 
   test-chromium:
     needs: plan
@@ -104,6 +114,11 @@ jobs:
 
       - run: node scripts/ci.ts run test-chromium "${{ matrix.name }}"
 
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-chromium-${{ strategy.job-index }}
+
   # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
     needs: [plan, test-chromium]
@@ -130,6 +145,11 @@ jobs:
 
       - run: node scripts/ci.ts run test-webkit "${{ matrix.name }}"
 
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-webkit-${{ strategy.job-index }}
+
   test-swift:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
@@ -151,6 +171,11 @@ jobs:
       - uses: ./.github/actions/setup-rust
 
       - run: node scripts/ci.ts run test-swift "${{ matrix.name }}"
+
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-swift-${{ strategy.job-index }}
 
   test-ios:
     needs: plan
@@ -219,6 +244,11 @@ jobs:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
         run: node scripts/ci.ts run test-ios "${{ matrix.name }}"
 
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-ios-${{ strategy.job-index }}
+
       - name: Save the compilation cache
         if: github.event_name != 'pull_request' && hashFiles('apps/ios/build/DerivedData/CompilationCache.noindex/**') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -268,6 +298,11 @@ jobs:
 
       - run: node scripts/ci.ts run test-rust "${{ matrix.name }}"
 
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-rust-${{ strategy.job-index }}
+
   test-android:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
@@ -296,6 +331,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - run: node scripts/ci.ts run test-android "${{ matrix.name }}"
+
+      - if: always()
+        uses: ./.github/actions/upload-turbo-report
+        with:
+          name: turbo-test-android-${{ strategy.job-index }}
 
       - name: Name the APK after the commit
         env:
