@@ -1,6 +1,6 @@
-# Reflect V1 Overview
+# Reflect Classic Overview
 
-A handoff for an agent or engineer building a second version of Reflect: what the V1 app does, the product concepts it is built around, and the architectural choices that shaped it.
+A handoff for an agent or engineer building a second version of Reflect: what the Reflect Classic app does, the product concepts it is built around, and the architectural choices that shaped it.
 
 Deeper notes:
 
@@ -9,7 +9,7 @@ Deeper notes:
 
 ## Product Summary
 
-Reflect V1 is a local-first, graph-based note-taking app. Users capture most of life into daily notes, then use backlinks, tags, search, tasks, calendar context, and AI to turn that stream into a connected personal knowledge graph.
+Reflect Classic is a local-first, graph-based note-taking app. Users capture most of life into daily notes, then use backlinks, tags, search, tasks, calendar context, and AI to turn that stream into a connected personal knowledge graph.
 
 Three centers of gravity:
 
@@ -17,9 +17,9 @@ Three centers of gravity:
 2. **Associative organization**: backlinks replace folders. Notes form a graph of concepts, people, companies, meetings, and ideas.
 3. **Fast recall**: keyboard shortcuts, local and semantic search, AI chat over search results, note history, and local persistence.
 
-V1 runs as a Next.js web app, a desktop app integration, and a Capacitor mobile/tablet app. Firebase/Firestore is the remote backend. Local SQLite is the client-side source for fast reads, offline use, indexing, and sync.
+Reflect Classic runs as a Next.js web app, a desktop app integration, and a Capacitor mobile/tablet app. Firebase/Firestore is the remote backend. Local SQLite is the client-side source for fast reads, offline use, indexing, and sync.
 
-## How to Think About V1
+## How to Think About Reflect Classic
 
 Four loops run on the same note graph:
 
@@ -30,7 +30,7 @@ Four loops run on the same note graph:
 
 Features are not isolated. A captured link can become a note, create backlinks, enter FTS/vector search, appear in the map, feed AI answers, and be exported. A task is text in a note that becomes a task item through derived parsing. A daily note is a normal note with date semantics that drives navigation, scheduling, calendar context, audio insertion, and onboarding.
 
-For V2: the product's power comes from treating notes as the substrate and deriving many views from them.
+For Reflect Open: the product's power comes from treating notes as the substrate and deriving many views from them.
 
 ## Core User Model
 
@@ -51,7 +51,7 @@ Domain objects:
 
 The graph is the main product, security, sync, and UI boundary. Graph ID scopes local SQLite tables (notes, backlinks, assets, books, vectors). ACLs decide owner/read/write/public access. The encryption key gates content. The version controls migration and client compatibility. Flags enable debug or experimental behavior. Stores are per graph, even over shared SQLite tables.
 
-A V2 should decide early whether "graph" stays the top-level workspace. Removing it later touches routing, sync, storage, sharing, backups, and UX.
+Reflect Open should decide early whether "graph" stays the top-level workspace. Removing it later touches routing, sync, storage, sharing, backups, and UX.
 
 ## Main App Surfaces
 
@@ -80,26 +80,26 @@ Most navigation has shortcuts, focus restoration, and scroll/cursor persistence,
 
 Many systems meet here. `NoteEditMain` wires note state, Yjs updates, focus, keyboard toolbar, templates, prediction, file handlers, backlinks, tags, transcription, previews, and printing. `useNoteDocumentView` mediates the editable document, offline state, and incoming updates. The note model owns transforms for adding contacts, meetings, tasks, backlinks, and imported content. Selection and focus live outside the editor so routing, split panes, and the palette can restore the cursor.
 
-V2 should treat the editor boundary as a first-class decision, with clear ownership of document state, derived metadata, and side effects.
+Reflect Open should treat the editor boundary as a first-class decision, with clear ownership of document state, derived metadata, and side effects.
 
 ### Note Context Sidebar
 
 The right sidebar holds actions and context for the selected note: pin, trash/delete/restore, publish a shareable link, copy the note link, history, public URL details, suggested contacts, book metadata, meeting context, suggested backlinks, similar notes, and daily calendar context.
 
-The key V1 pattern: the editor stays clean while secondary intelligence lives in the sidebar. That intelligence is mostly local and opportunistic:
+The key Reflect Classic pattern: the editor stays clean while secondary intelligence lives in the sidebar. That intelligence is mostly local and opportunistic:
 
 - Suggested backlinks search for aliases of the note's subject and propose links from notes that mention them.
 - Similar notes run semantic search on the subject and first line.
 - Suggested contacts appear when the subject resembles a contact name and the note has no contact data yet.
 - Daily notes show events when credentials are connected. Adding a meeting edits the note.
 
-This gives V1 a "quiet assistant" feel without an LLM.
+This gives Reflect Classic a "quiet assistant" feel without an LLM.
 
 ### Search and AI Chat
 
 `Cmd/Ctrl+K` opens search, which is both a command palette and note retrieval. It supports keyword/FTS search over subjects, text, and extracted asset text; semantic search over local chunks (where sqlite-vec is available); exact/fuzzy/semantic strategies; filters (tags, dates, booleans, backlink conditions) shown as badges; navigation commands (daily note, relative dates, random note); previews; and AI chat over the current result set.
 
-Search has three jobs: **find** notes, **navigate** to dates and filtered lists, and **reason** over the result set with citations. `Cmd+J` toggles results and chat. So V1's AI chat is not a global chatbot: it is grounded in a retrieval set the user chose. Answers are server-side completions, subject to provider/quota logic. Asset text is indexed separately and mapped back to parent notes.
+Search has three jobs: **find** notes, **navigate** to dates and filtered lists, and **reason** over the result set with citations. `Cmd+J` toggles results and chat. So Reflect Classic's AI chat is not a global chatbot: it is grounded in a retrieval set the user chose. Answers are server-side completions, subject to provider/quota logic. Asset text is indexed separately and mapped back to parent notes.
 
 ### Tasks
 
@@ -109,13 +109,13 @@ Each `Task` wraps a task node in a note document; its ID is the ProseMirror node
 
 Groups: **Current** (scheduled today or attached to today), **Overdue**, **Upcoming**, **Other** (unscheduled, not pinned), **Pinned** (in a pinned note), and **Archived** (checked and hidden).
 
-A V1 code comment notes the Tasks view loads every note with tasks into the pool. If tasks stay central, V2 should design a task index explicitly.
+A Reflect Classic code comment notes the Tasks view loads every note with tasks into the pool. If tasks stay central, Reflect Open should design a task index explicitly.
 
 ### Map
 
 The Map tab renders the note graph (notes as nodes, backlinks as edges) with `@team-reflect/pixi-graph` and `graphology`. Hover previews a note, click opens it, and filters narrow the graph. It expresses "association over hierarchy."
 
-It depends on the same backlink and note indexes as search and the sidebar. If V2 changes backlink semantics, review the map, suggested and incoming backlinks, similar notes, and previews together.
+It depends on the same backlink and note indexes as search and the sidebar. If Reflect Open changes backlink semantics, review the map, suggested and incoming backlinks, similar notes, and previews together.
 
 ## Navigation and App State
 
@@ -130,7 +130,7 @@ History is integrated with app state, and `Cmd+[` / `Cmd+]` act as back/forward.
 
 The loading gate is state-driven: auth required → SQLite migrating (or failed) → graph setup → graph/user loading → encryption setup → graph version unsupported → ready.
 
-For V2, design routes with the data model. V1's routes work because they are product routes, not page names.
+For Reflect Open, design routes with the data model. Reflect Classic's routes work because they are product routes, not page names.
 
 ## Capture and Import Workflows
 
@@ -143,19 +143,19 @@ Voice notes record on desktop, web, or mobile:
 3. The uploader creates Firestore metadata and uploads the blob.
 4. The backend transcribes, and the transcript syncs into the daily note.
 
-Preferences cover language, formatting, and prompt hints for names or terms. There are two modes: the **recorded memo** above, and **live transcription** (the editor-level `Transcriber`, when enabled for the graph). They touch different parts of the stack. V2 should decide whether transcription is an editor primitive, an import primitive, or both.
+Preferences cover language, formatting, and prompt hints for names or terms. There are two modes: the **recorded memo** above, and **live transcription** (the editor-level `Transcriber`, when enabled for the graph). They touch different parts of the stack. Reflect Open should decide whether transcription is an editor primitive, an import primitive, or both.
 
 ### Browser Extensions and Links
 
 Web capture runs through extension OAuth routes and link APIs. Link notes can carry metadata and optional AI summaries. Seed docs encourage installing the Chrome and Safari extensions for bookmarks and highlights.
 
-Link capture uses **operations**: Firestore-backed work items the client listens for and applies locally, with locking, retries, failure counts, and bad-operation cleanup. Handlers include link creation, list append, Readwise sync, and book sync. This is V1's pattern for server/client cooperation: the server enqueues work, and the client applies it to the encrypted local graph.
+Link capture uses **operations**: Firestore-backed work items the client listens for and applies locally, with locking, retries, failure counts, and bad-operation cleanup. Handlers include link creation, list append, Readwise sync, and book sync. This is Reflect Classic's pattern for server/client cooperation: the server enqueues work, and the client applies it to the encrypted local graph.
 
 ### Imports and Exports
 
 Graph settings hold import, export, backups, editing, and deletion. Exports: Reflect JSON, CSV, Markdown ZIP, HTML ZIP. Imports: Reflect JSON and third-party formats via `@team-reflect/reflect-import`. Automated daily backups are visible in graph preferences. Import is a prepare/import modal flow (pending, preparing, prepared, importing, imported, plus error states).
 
-Export is user-facing and portable on purpose, because content is stored encrypted locally and remotely. For V2, export is part of the trust model, not an afterthought.
+Export is user-facing and portable on purpose, because content is stored encrypted locally and remotely. For Reflect Open, export is part of the trust model, not an afterthought.
 
 ## AI Feature Surface
 
@@ -169,7 +169,7 @@ AI appears in several places:
 - **Provider abstraction**: server-side selection of Anthropic, OpenAI, and Google.
 - **Quota enforcement**: free/paid/custom-key checks for predictions.
 
-V2 should decide whether these are separate tools or one assistant layer with many entry points.
+Reflect Open should decide whether these are separate tools or one assistant layer with many entry points.
 
 ## Integrations
 
@@ -191,15 +191,15 @@ Preferences persist a lot of behavior: theme, editor sizing, date/time format, s
 
 ## Authentication, Billing, and Access
 
-V1 has email auth and OAuth callbacks, OTP/password helpers, graph ACLs, trial and subscription state, paid-only features (note publishing), Stripe checkout and portal, and admin tools (users, graph and user flags, trials, reset, copy/rename graph, change email, disable users).
+Reflect Classic has email auth and OAuth callbacks, OTP/password helpers, graph ACLs, trial and subscription state, paid-only features (note publishing), Stripe checkout and portal, and admin tools (users, graph and user flags, trials, reset, copy/rename graph, change email, disable users).
 
 Users are trialing, paying, or out of standing. Out of standing makes the editor read-only. Auth and graph loading are intertwined: an authenticated user can still be blocked by graph setup, encryption, an unsupported version, or standing.
 
-V2 should model these gates as explicit product states. They are user-facing moments where trust is won or lost.
+Reflect Open should model these gates as explicit product states. They are user-facing moments where trust is won or lost.
 
 ## Data, Sync, and Offline Model
 
-V1 is local-first on the client:
+Reflect Classic is local-first on the client:
 
 - MobX Keystone models hold app state. Kysely gives typed SQL.
 - SQLite stores notes, backlinks, contacts, books, assets, FTS and vector indexes, commit backups, sync cursors, and job queue state.
@@ -220,7 +220,7 @@ Graphs are encrypted. Users must provide the graph password/key before content l
 - **Local MobX persistence**: preferences, user/graph shell, credentials, UI state, filters, and change-store snapshots persist to platform storage.
 - **Background uploads/reloads**: going online triggers uploads, reloads, and update notification.
 
-The lesson: "sync" is not one mechanism. V2 should name each layer and its consistency guarantees.
+The lesson: "sync" is not one mechanism. Reflect Open should name each layer and its consistency guarantees.
 
 ### Local SQLite Tables
 
@@ -228,7 +228,7 @@ The schema is a projection of the workspace: `notes` (rows and derived metadata)
 
 ### Derived Note Fields
 
-V1 derives and stores per note: plain text, tags, emails and phone numbers, link hrefs and domains, backlink target IDs, daily date, task presence, blank/oversize status, normalized subject, `//`-split subject aliases, and content metadata such as book ASIN. These power search, filters, suggested contacts, link/book metadata, tasks, map, the note list, and the sidebar. If V2 documents are the source of truth, plan the projection pipeline from day one.
+Reflect Classic derives and stores per note: plain text, tags, emails and phone numbers, link hrefs and domains, backlink target IDs, daily date, task presence, blank/oversize status, normalized subject, `//`-split subject aliases, and content metadata such as book ASIN. These power search, filters, suggested contacts, link/book metadata, tasks, map, the note list, and the sidebar. If Reflect Open documents are the source of truth, plan the projection pipeline from day one.
 
 ### Backlinks and Aliases
 
@@ -238,11 +238,11 @@ Subject aliases use `//` in titles: `Charlotte MacCaw // Mum` lets either name m
 
 ### History and Recovery
 
-V1 stores every content change as commits, shows note history in the sidebar, tracks commit backups, runs automated graph backups, and has debug/recovery screens for broken Yjs or note states. Personal notes are high-trust data, and users expect recovery paths.
+Reflect Classic stores every content change as commits, shows note history in the sidebar, tracks commit backups, runs automated graph backups, and has debug/recovery screens for broken Yjs or note states. Personal notes are high-trust data, and users expect recovery paths.
 
 ## Backend and API Surface
 
-Next.js `pages/api` routes proxy into `server/` modules: auth tokens and OTP; graph create/list/suggest/delete/setup; note CRUD and daily updates; backlink listing; links and async enrichment; book and Readwise sync; credential auth and revocation; meetings and calendar; prediction/AI completion; search answers; transcription; Stripe; newsletter; developer OAuth; admin. Shared request/response schemas live in `shared/`. V2 APIs should keep transport contracts light and explicit.
+Next.js `pages/api` routes proxy into `server/` modules: auth tokens and OTP; graph create/list/suggest/delete/setup; note CRUD and daily updates; backlink listing; links and async enrichment; book and Readwise sync; credential auth and revocation; meetings and calendar; prediction/AI completion; search answers; transcription; Stripe; newsletter; developer OAuth; admin. Shared request/response schemas live in `shared/`. Reflect Open APIs should keep transport contracts light and explicit.
 
 The backend is narrow route handlers, not a monolith, and the client does substantial work:
 
@@ -250,13 +250,13 @@ The backend is narrow route handlers, not a monolith, and the client does substa
 - Client: editing, local sync, indexes, backlinks, tasks, encrypted content projections.
 - Firestore: many real-time and background flows.
 
-If V2 changes encryption or local-first assumptions, this split changes dramatically.
+If Reflect Open changes encryption or local-first assumptions, this split changes dramatically.
 
 ## Platform Support
 
-V1 targets the Next.js/Vercel web app, desktop via Electron-style helpers and renderer RPC, mobile/tablet via Capacitor, and browser extensions via OAuth routes. The platform layer is not cosmetic: it affects recording streams, the SQLite implementation, shortcuts (including OS-reserved ones), native app commands, file handling, the mobile keyboard toolbar and safe areas, and offline caching.
+Reflect Classic targets the Next.js/Vercel web app, desktop via Electron-style helpers and renderer RPC, mobile/tablet via Capacitor, and browser extensions via OAuth routes. The platform layer is not cosmetic: it affects recording streams, the SQLite implementation, shortcuts (including OS-reserved ones), native app commands, file handling, the mobile keyboard toolbar and safe areas, and offline caching.
 
-V2 should decide: one app across platforms, or platform shells around a shared model.
+Reflect Open should decide: one app across platforms, or platform shells around a shared model.
 
 ## Notable Product Principles
 
@@ -277,7 +277,7 @@ V2 should decide: one app across platforms, or platform shells around a shared m
 - **Meeting**: connect calendar → open today → see events → add a meeting, optionally backlinking attendees → format or extract action items with prompt templates → tasks appear in the Tasks tab with note context.
 - **Maintenance**: adjust profile, theme, editor, templates, AI, and billing → manage import/export/backups → review history to recover content → export for portability.
 
-## V2 Design Notes
+## Reflect Open Design Notes
 
 Worth preserving:
 
@@ -293,14 +293,14 @@ Worth preserving:
 
 Worth reconsidering:
 
-- One repo spans web, desktop, mobile, extensions, Firebase, SQLite, Yjs, search, AI, billing, and admin. V2 could set cleaner boundaries early.
+- One repo spans web, desktop, mobile, extensions, Firebase, SQLite, Yjs, search, AI, billing, and admin. Reflect Open could set cleaner boundaries early.
 - ProseMirror JSON, Yjs, commits, metadata sync, derived fields, FTS, and vectors are powerful but complex. Treat sync as a first-order design problem.
-- AI grew as prompt templates, search chat, summaries, and transcription. V2 can make one coherent assistant layer.
+- AI grew as prompt templates, search chat, summaries, and transcription. Reflect Open can make one coherent assistant layer.
 - The distinctions between graph, note, daily note, tag, backlink, task, and meeting could be simpler for users.
 - Many features hide behind shortcuts or sidebars. Decide what stays power-user only.
 - Billing, auth, encryption recovery, and graph setup are tangled into loading. Make onboarding and recovery explicit and testable.
 - Embedded tasks are powerful but make the task list an expensive projection. Choose embedded, independent records, or a hybrid with clear sync rules.
-- Search does palette, retrieval, filtering, and AI grounding. V2 may want separate mental models over one index.
+- Search does palette, retrieval, filtering, and AI grounding. Reflect Open may want separate mental models over one index.
 - Sidebar intelligence is valuable but scattered. A single "note context engine" could own suggestions, similar notes, contacts, meetings, and backlinks.
 - Publishing is paid-gated and per note. Revisit whether sharing is per note, graph, collection, or temporary.
 - Encryption, sharing, AI, and indexing pull in different directions. Define privacy boundaries before building surfaces.
@@ -315,11 +315,11 @@ Questions to answer before building:
 - What does a graph mean to a non-power user?
 - Which workflows must work offline on day one?
 - What is the recovery story if sync, encryption, or editor state breaks?
-- Which features must exist in V2 at once, and which can migrate later?
+- Which features must exist in Reflect Open at once, and which can migrate later?
 
-## Code Map for V2 Readers
+## Code Map for Reflect Open Readers
 
-Paths in the V1 repository:
+Paths in the Reflect Classic repository:
 
 - `client/screens/main/notes-sidebar/notes-sidebar.tsx`: primary navigation.
 - `client/screens/main/main-tabgroup.tsx`: main screen selection.
@@ -341,7 +341,7 @@ Paths in the V1 repository:
 - `helpers/prompt-templates/`: system/custom AI prompts.
 - `server/`: API implementations. `shared/`: shared contracts and types.
 
-## Suggested V2 Starting Architecture
+## Suggested Reflect Open Starting Architecture
 
 Do not begin with screens. Define these contracts first:
 
@@ -352,8 +352,8 @@ Do not begin with screens. Define these contracts first:
 5. **Assistant model**: selected-text and note-level actions, search-grounded chat, transcription, background summaries.
 6. **Route model**: stable URLs for daily notes, notes, filtered lists, tasks, map, and preferences.
 
-With those explicit, V1 screens map naturally onto V2 surfaces.
+With those explicit, Reflect Classic screens map naturally onto Reflect Open surfaces.
 
 ## One-Sentence Product Brief
 
-Reflect V1 is a fast, encrypted, local-first daily-notes app where users capture everything into a chronological stream, connect ideas with backlinks, retrieve knowledge through search and AI, and keep tasks, meetings, imports, exports, and backups tied to the same personal graph.
+Reflect Classic is a fast, encrypted, local-first daily-notes app where users capture everything into a chronological stream, connect ideas with backlinks, retrieve knowledge through search and AI, and keep tasks, meetings, imports, exports, and backups tied to the same personal graph.

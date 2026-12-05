@@ -22,7 +22,7 @@ the original release scope and are **in** scope for the privacy/signing review.
 1. **Onboarding / first run.** A calm flow: pick/create a graph (Plan 02), optional
    GitHub backup setup (Plan 12), optional BYOK key (Plan 10) — all skippable so the app
    is useful immediately. Seed a short "How to use Reflect" note. Model app-ready as the
-   explicit states from Plan 06 (no auth/encryption/billing gates exist in V2).
+   explicit states from Plan 06 (no auth/encryption/billing gates exist in Reflect Open).
 
 2. **Keyboard completeness + discoverability.** Audit the central keymap (Plan 05) so
    every core workflow has a binding: today, new note, search, `[[`, invoke copilot,
@@ -34,7 +34,7 @@ the original release scope and are **in** scope for the privacy/signing review.
 
 4. **Performance budgets.** Set + measure: cold open to today's note, `⌘K` query latency,
    typing latency on large notes, index rebuild on a 10k-note graph, memory footprint
-   (must beat Electron — a stated V2 goal). Add perf smoke tests; fix regressions.
+   (must beat Electron — a stated Reflect Open goal). Add perf smoke tests; fix regressions.
 
 5. **Error, repair & recovery UX.** Surface index repair (Plan 04), backup failures (Plan
    12), and provider/key errors (Plan 10) in plain language

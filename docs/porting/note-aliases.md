@@ -2,18 +2,18 @@
 
 **Status: ported.** Frontmatter aliases shipped with readable filenames
 ([docs/readable-filenames.md](../readable-filenames.md)); direct support for
-v1 `//` titles followed in `v0.4.0-beta.31` and stable `v0.4.0`.
+Reflect Classic `//` titles followed in `v0.4.0-beta.31` and stable `v0.4.0`.
 
-## What v1 did
+## What Reflect Classic did
 
 Aliases were part of the title: an H1 of `Superman // Clark Kent // Kal‑El`
 made each segment after `//` an alias. `[[` autocomplete matched aliases,
 links through any spelling resolved to the canonical note, and backlinks
-aggregated under the canonical title. A saved v1 link carried the target's
+aggregated under the canonical title. A saved Reflect Classic link carried the target's
 stable ID as well as its label, so it survived a rename even when the old
 spelling left the title (the label could go stale).
 
-## How v2 does it
+## How Reflect Open does it
 
 Frontmatter is the native files-first form:
 
@@ -31,10 +31,10 @@ aliases:
 - `aliases` is a plain YAML string array
   (`packages/core/src/markdown/model.ts`); malformed values degrade to an
   empty list.
-- V1 titles work without conversion. For `# Tim MacCaw // Dad`, the full H1
+- Reflect Classic titles work without conversion. For `# Tim MacCaw // Dad`, the full H1
   stays the canonical title, and `Tim MacCaw` and `Dad` become derived
   aliases in the rebuildable index. The file is not rewritten.
-- Reader-facing surfaces show a `//` title by its first segment, as v1 did:
+- Reader-facing surfaces show a `//` title by its first segment, as Reflect Classic did:
   All Notes, the ⌘K palette, backlink and similar-note lists, task groups,
   the window title, wiki-link chips, and `reflect search` all read
   `Tim MacCaw`. The full H1 stays the canonical title, resolution key, link
@@ -43,7 +43,7 @@ aliases:
   `[[Tim MacCaw // Dad|Dad]]` keeps `Dad`. When ⌘K matched a segment, the
   row shows `Dad → Tim MacCaw`.
 - `[[Dad]]` resolves to that note and counts as its backlink. Choosing the
-  `Dad` autocomplete match writes `[[Tim MacCaw // Dad|Dad]]`. Unlike v1's
+  `Dad` autocomplete match writes `[[Tim MacCaw // Dad|Dad]]`. Unlike Reflect Classic's
   ID-backed links, this is a textual address: if another note wins the
   full-title key, the alias is used when it uniquely resolves to the
   selected note. A note with no winning textual key is omitted from `[[`
@@ -56,7 +56,7 @@ aliases:
   ambiguous address unless a unique alias can address the note. Clicking a
   valid ISO date with an unclaimed key still opens or lazily creates that
   daily.
-- Renames are **stronger than v1**: the rename coordinator
+- Renames are **stronger than Reflect Classic**: the rename coordinator
   (`packages/core/src/documents/title-rename-service.ts`) rewrites known
   `[[old title]]` links, then records the old title as an alias so
   unindexed or external references keep resolving.
@@ -69,12 +69,12 @@ aliases:
   title keeps are not recorded.
 - Daily notes may carry frontmatter or `//` aliases; their date stays the
   strongest address for the ISO-date key.
-- `[[target|shown text]]` display text is a per-link cosmetic v1 lacked,
+- `[[target|shown text]]` display text is a per-link cosmetic Reflect Classic lacked,
   distinct from aliases (which affect resolution).
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                               | v2                                                              |
+| Reflect Classic                                               | Reflect Open                                                              |
 | ------------------------------------------------ | --------------------------------------------------------------- |
 | `Title // Alias1 // Alias2` in the H1            | Supported directly; segments become derived index aliases and `Title` is the displayed title |
 | Existing links keep working by stable target ID  | Textual links are rewritten; old title is preserved as alias    |

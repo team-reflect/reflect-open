@@ -85,7 +85,7 @@ rebuildable cache, but it is a migration.
 
 1. **Command palette shell** (`src/components/command-palette/`): a `⌘K` modal
    (shadcn `command` / cmdk) that is keyboard-native — open, type, arrow, Enter, Esc.
-   Single surface for **find + navigate + do**, matching V1's three jobs for search.
+   Single surface for **find + navigate + do**, matching Reflect Classic's three jobs for search.
 
 2. **Lexical search.** Query FTS5 (Plan 04) over title + body; rank by relevance with a
    title boost. Add fuzzy title matching for jump-to-note. Return snippets with match

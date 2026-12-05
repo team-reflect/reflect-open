@@ -1,7 +1,7 @@
 # Porting contacts integration
 
-**Status: shipped.** In v1, contacts turned meeting attendees and
-name-like notes into person notes without manual entry. v2 keeps that role
+**Status: shipped.** In Reflect Classic, contacts turned meeting attendees and
+name-like notes into person notes without manual entry. Reflect Open keeps that role
 but reads **Apple Contacts** instead of syncing provider address books
 through a server.
 
@@ -21,31 +21,31 @@ Decisions taken at implementation time:
   whitespace-collapsed, mirroring the framework predicate's folding). No
   `#person` tag is required, and the framework's word-prefix hits are
   discarded (`matchContactForTitle`).
-- **No photos.** Add writes a `- Type: #person` line (v1's Type field, same
+- **No photos.** Add writes a `- Type: #person` line (Reflect Classic's Type field, same
   as the meeting flow) plus every email and phone as plain bullets. Photos
   (binary → `assets/`) can follow without rework.
-- **Suppression is content-based, dismissals per contact (v1's model).** A
+- **Suppression is content-based, dismissals per contact (Reflect Classic's model).** A
   note whose body already has contact details (an email, an
   `Email:`/`Phone:` bullet) gets no card, which also hides the card after
   Add, with no frontmatter mark. Ignore records the contact's name in the
-  note's `ignoredContacts` frontmatter list (v1's `ignoredContactNames`),
+  note's `ignoredContacts` frontmatter list (Reflect Classic's `ignoredContactNames`),
   so a retitled note stays eligible for its own suggestion and the state
   travels with the note.
-- **Contacts join the `[[` link menu, like v1's backlink menu.** Word-prefix
+- **Contacts join the `[[` link menu, like Reflect Classic's backlink menu.** Word-prefix
   matches appear after note suggestions. All of a contact's emails resolve
   as one identity: a unique `#person` owner supplies the wikilink address, a
   miss creates a prefilled person note, and several owners block the
   contact row instead of choosing one. An exact blocked contact also
   suppresses its duplicate-creating Create fallback; note suggestions stay.
 - **Email ownership is explicit and conservative.** Only `Email` fields on
-  `#person` notes count, including legacy V1 nested `Email` / `Emails`
+  `#person` notes count, including legacy Reflect Classic nested `Email` / `Emails`
   lists. Values are canonicalized for matching; primary email order does
   not break conflicts.
-- **No `mailto:`/`tel:` links.** v1's rich editor hid URLs; in markdown the
+- **No `mailto:`/`tel:` links.** Reflect Classic's rich editor hid URLs; in markdown the
   syntax would double every value, and the editor's link opener is scoped
   to `https`. Autolinking can make plain values clickable later.
 
-## What v1 did
+## What Reflect Classic did
 
 - Synced contacts (names, emails, phones, photos) from connected Google,
   Microsoft, or iCloud accounts, with the same credentials as calendar.
@@ -54,13 +54,13 @@ Decisions taken at implementation time:
 - Resolved meeting attendees against the contact store so "add meeting to
   daily note" pre-populated person notes.
 
-## Why the v1 approach can't port
+## Why the Reflect Classic approach can't port
 
 Same as calendar: provider contact APIs need OAuth with server-held
 secrets. The OS-native replacement, `CNContactStore`, already aggregates
 the Google, Exchange, and iCloud contacts added to macOS.
 
-## How it will work in v2
+## How it will work in Reflect Open
 
 ### User experience
 
@@ -82,8 +82,8 @@ the Google, Exchange, and iCloud contacts added to macOS.
 - **Rust owns the capability.** A `contacts` module in
   `apps/desktop/src-tauri/src/` binds the Contacts framework via `objc2`.
   Commands: request access, look up by email, look up by name.
-- **Lookups are live queries, not a mirror.** v1 copied the address book
-  locally and showed "N contacts" sync status. v2 queries `CNContactStore`
+- **Lookups are live queries, not a mirror.** Reflect Classic copied the address book
+  locally and showed "N contacts" sync status. Reflect Open queries `CNContactStore`
   on demand and persists nothing, so the address book never enters
   `.reflect/index.sqlite` and deleting the index still loses nothing. No
   sync state means no `Syncing contacts...`, stale counts, or error badges.
@@ -93,11 +93,11 @@ the Google, Exchange, and iCloud contacts added to macOS.
   note); the card and the meeting flow consume them.
 - **Packaging.** The `com.apple.security.personal-information.addressbook`
   entitlement and an `NSContactsUsageDescription` string. iOS uses the same
-  framework, so mobile inherits it (v1 disabled contact sync on mobile).
+  framework, so mobile inherits it (Reflect Classic disabled contact sync on mobile).
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                             | v2                                               |
+| Reflect Classic                                             | Reflect Open                                               |
 | ---------------------------------------------- | ------------------------------------------------ |
 | OAuth-synced copy of provider address books    | Live, on-demand reads of Apple Contacts          |
 | "N contacts" sync status and error badges      | No sync, no status — permission on/off only      |
@@ -110,7 +110,7 @@ the Google, Exchange, and iCloud contacts added to macOS.
 - The provider credential lifecycle and the contacts side of "Connected
   third-party accounts".
 - The local contact mirror and its sync machinery.
-- v1's non-features: no CSV/vCard import, no AI enrichment, no write-back.
+- Reflect Classic's non-features: no CSV/vCard import, no AI enrichment, no write-back.
 
 ## Resolved questions
 

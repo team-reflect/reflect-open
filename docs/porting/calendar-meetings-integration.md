@@ -1,6 +1,6 @@
 # Porting calendar / meetings integration
 
-**Status: shipped (macOS desktop).** The v1 loop (the day's meetings beside
+**Status: shipped (macOS desktop).** The Reflect Classic loop (the day's meetings beside
 the daily note, one action to turn a meeting into a backlinked note) ports
 with the same shape. Only how calendars are reached changes.
 
@@ -12,7 +12,7 @@ with its add-meeting dialog. iOS inherits the EventKit approach later (its
 Info.plist/entitlements live in the generated Xcode project, not this
 bundle config).
 
-## What v1 did
+## What Reflect Classic did
 
 - Connected Google, Microsoft, or iCloud calendars via OAuth / app-specific
   passwords, with credentials held server-side.
@@ -22,17 +22,17 @@ bundle config).
   found a meeting note, created attendee person notes, and backlinked them
   all from the daily note.
 
-## Why the v1 approach can't port
+## Why the Reflect Classic approach can't port
 
 Provider OAuth needs a confidential client secret and redirect endpoints on
-a server. v2 is open-source and client-only, so a shipped client secret
+a server. Reflect Open is open-source and client-only, so a shipped client secret
 would be public. Google Calendar API, Microsoft Graph, and CalDAV are out.
 
-## How it will work in v2
+## How it will work in Reflect Open
 
 ### Apple Calendar via EventKit
 
-v2 reads the calendars macOS already has. **macOS Calendar already
+Reflect Open reads the calendars macOS already has. **macOS Calendar already
 aggregates Google, Microsoft/Exchange, and iCloud accounts**, so a user who
 adds Google in System Settings → Internet Accounts sees those events with
 zero OAuth. Access is read-only and local; no network call is added to
@@ -45,12 +45,12 @@ zero OAuth. Access is read-only and local; no network call is added to
    explanation with a button to System Settings. No error badges or
    reconnect loops: there are no credentials to go stale.
 2. **Choosing calendars.** The section lists every calendar on the Mac with
-   checkboxes (like v1's "2/5 calendars"). Enabled identifiers are stored in
+   checkboxes (like Reflect Classic's "2/5 calendars"). Enabled identifiers are stored in
    the user settings file.
 3. **Events on the daily note.** Today's events from enabled calendars, with
    title and start time (per the time-format setting); declined and
-   all-day/busy-placeholder events are filtered out, as in v1.
-4. **Add to daily note.** One primary action per event, carrying over v1's
+   all-day/busy-placeholder events are filtered out, as in Reflect Classic.
+4. **Add to daily note.** One primary action per event, carrying over Reflect Classic's
    modal: editable meeting name, editable attendees, and a "create
    backlinked note?" choice. Submitting writes plain markdown (a
    `[[Meeting name]]` link and `[[Person]]` per attendee) and creates
@@ -77,11 +77,11 @@ zero OAuth. Access is read-only and local; no network call is added to
   notarization is already in place ([docs/distribution.md](../distribution.md)).
 - **iOS.** EventKit is the same API, so the mobile companion
   ([plans/19-mobile.md](../plans/19-mobile.md)) inherits this instead of
-  needing a separate sync story like v1's Capacitor builds.
+  needing a separate sync story like Reflect Classic's Capacitor builds.
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                            | v2                                                  |
+| Reflect Classic                                            | Reflect Open                                                  |
 | --------------------------------------------- | --------------------------------------------------- |
 | OAuth per provider, tokens on Reflect servers | One OS permission prompt; Apple holds the accounts  |
 | Connected-accounts page, error badges, revoke | A Settings switch + calendar checkboxes             |
@@ -92,22 +92,22 @@ zero OAuth. Access is read-only and local; no network call is added to
 ## Explicitly not ported
 
 - Direct Google/Microsoft/CalDAV connections and the credential lifecycle.
-- Write access to calendars (v1 was read-only too).
-- Location / organizer / conference links (v1 didn't show them either;
+- Write access to calendars (Reflect Classic was read-only too).
+- Location / organizer / conference links (Reflect Classic didn't show them either;
   EventKit exposes them if wanted later).
 
 ## Decisions (were open questions)
 
 - The events panel is a **context-sidebar section** tracking the focused
   day; it can move into the daily-note header once that layout settles.
-- "Create backlinked note?" **defaults on for recurring events** (v1
+- "Create backlinked note?" **defaults on for recurring events** (Reflect Classic
   behavior; EventKit's `hasRecurrenceRules` is plumbed as `recurring`), off
   otherwise. Meeting notes are reused per title: a recurring "Standup"
   links one `[[Standup]]` note every day.
 - Markdown lands under a `## Meetings` heading
-  (`appendListItemUnderHeading`), one bullet per meeting in v1's line
+  (`appendListItemUnderHeading`), one bullet per meeting in Reflect Classic's line
   shape: `- 9:00am met with [[Person A]], [[Person B]] for [[Meeting]]`. As
-  in v1, unchecking "create backlinked note" writes the name as plain text,
+  in Reflect Classic, unchecking "create backlinked note" writes the name as plain text,
   and untitled / "block" / "busy" events never reach the panel. Two
   deliberate deviations: no nested empty bullet (the serializer drops empty
   list items), and re-adding a backlinked meeting is idempotent.

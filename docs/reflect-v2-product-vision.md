@@ -1,19 +1,19 @@
-# Reflect V2 Product Vision
+# Reflect Open Product Vision
 
-The intended direction for Reflect V2: an open-source, local-first, markdown-native rewrite that keeps V1's strongest ideas while changing its architecture and parts of the product. Read it alongside:
+The intended direction for Reflect Open: an open-source, local-first, markdown-native rewrite that keeps Reflect Classic's strongest ideas while changing its architecture and parts of the product. Read it alongside:
 
-- [Reflect V1 Overview](./reflect-v1-overview.md)
-- [Reflect V2 Grounding Brief](./reflect-v2-grounding-brief.md)
-- [Reflect V2 Indexing Strategy](./reflect-v2-indexing-strategy.md)
-- [Reflect V2 Sync Strategy](./reflect-v2-sync-strategy.md)
+- [Reflect Classic Overview](./reflect-v1-overview.md)
+- [Reflect Open Grounding Brief](./reflect-v2-grounding-brief.md)
+- [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md)
+- [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md)
 
 ## Product Thesis
 
-Reflect V2 is a beautiful, local-first, AI-native markdown app for personal memory.
+Reflect Open is a beautiful, local-first, AI-native markdown app for personal memory.
 
-It keeps Reflect's core insight: people capture life chronologically, then understand it associatively. Daily notes stay the default capture surface, backlinks the organizing primitive, and search the recall layer. The change: V2 is built on open, inspectable, portable markdown files instead of an encrypted cloud-first database. It should feel like Reflect, but be easier to trust, extend, back up, and work with through AI.
+It keeps Reflect's core insight: people capture life chronologically, then understand it associatively. Daily notes stay the default capture surface, backlinks the organizing primitive, and search the recall layer. The change: Reflect Open is built on open, inspectable, portable markdown files instead of an encrypted cloud-first database. It should feel like Reflect, but be easier to trust, extend, back up, and work with through AI.
 
-## Principles To Preserve From V1
+## Principles To Preserve From Reflect Classic
 
 - **Daily notes first.** The app opens on today's note; quick text defaults there; past and future dailies are valid places to write; search and backlinks jump to dates naturally. The storage may be files, but the product stays daily-first.
 - **Association over hierarchy.** Folders may exist because files live on a file system, but they are not the main abstraction. Notes link to notes, dailies link to people, projects, and events, incoming backlinks create context, and search and AI use links as memory structure.
@@ -21,12 +21,12 @@ It keeps Reflect's core insight: people capture life chronologically, then under
 - **Keyboard-native UX** is part of Reflect's identity: search, today's note, new note, backlinks, the AI sidebar, editor/sidebar focus, and AI edit review all need direct keyboard paths.
 - **User-owned data.** Notes are real markdown files users can inspect, copy, back up, version, and edit with other tools. The local database is for performance; knowledge is never locked inside it.
 
-## Major Departures From V1
+## Major Departures From Reflect Classic
 
-- **Markdown is the source of truth.** V1 stores ProseMirror/Yjs documents and sync metadata. V2 stores markdown; indexes, backlinks, embeddings, and UI projections are rebuildable from files wherever possible.
-- **No E2EE-first architecture.** An intentional shift: built-in E2EE would make search, semantic indexing, AI, open protocols, and simple backup harder. Privacy comes instead from local-first storage, user-controlled files, transparent BYOK AI calls, clear controls over what context reaches providers, and possibly optional encrypted backup later. V2 does not pretend cloud AI and universal E2EE are compatible: sending note context to a provider must be made clear.
-- **No web app.** Desktop and mobile only: Mac first, iOS planned, Windows and Android possible later. This lets V2 lean into local files, native file access, local indexes, OS key storage, native menus, offline behavior, and backup integration.
-- **No Reflect-hosted APIs.** LLM and transcription calls go directly to providers with user credentials. Backup and sync go directly to GitHub, Git, iCloud Drive, or local folders. Link enrichment does not use a hosted replacement for V1's link description API. Capture, indexing, AI context selection, writes, and conflict handling run locally. This is a hard trust and architecture principle, not a launch simplification: future business models must not assume Reflect operates note, AI, sync, capture, or link-description APIs for the core product.
+- **Markdown is the source of truth.** Reflect Classic stores ProseMirror/Yjs documents and sync metadata. Reflect Open stores markdown; indexes, backlinks, embeddings, and UI projections are rebuildable from files wherever possible.
+- **No E2EE-first architecture.** An intentional shift: built-in E2EE would make search, semantic indexing, AI, open protocols, and simple backup harder. Privacy comes instead from local-first storage, user-controlled files, transparent BYOK AI calls, clear controls over what context reaches providers, and possibly optional encrypted backup later. Reflect Open does not pretend cloud AI and universal E2EE are compatible: sending note context to a provider must be made clear.
+- **No web app.** Desktop and mobile only: Mac first, iOS planned, Windows and Android possible later. This lets Reflect Open lean into local files, native file access, local indexes, OS key storage, native menus, offline behavior, and backup integration.
+- **No Reflect-hosted APIs.** LLM and transcription calls go directly to providers with user credentials. Backup and sync go directly to GitHub, Git, iCloud Drive, or local folders. Link enrichment does not use a hosted replacement for Reflect Classic's link description API. Capture, indexing, AI context selection, writes, and conflict handling run locally. This is a hard trust and architecture principle, not a launch simplification: future business models must not assume Reflect operates note, AI, sync, capture, or link-description APIs for the core product.
 - **No Electron.** Lower memory, strong file system integration, native-feeling UX, and a shared app/editor core.
 - **Open-source core**, MIT-licensed: the app, storage format, editor behaviors, and protocol assumptions are inspectable and extensible. The business model is TBD.
 
@@ -59,7 +59,7 @@ Large binaries need GitHub backup guardrails: warn or limit, instead of making G
 
 ### Local Database And Indexes
 
-SQLite is the committed default for derived state (metadata, backlink graph, tags, dates, FTS, embeddings, AI context cache, file state, UI state), under an ignored `.reflect/` directory. It is a cache/projection; any non-rebuildable state must be deliberately justified. `.reflect/` keeps the workspace self-contained while keeping binary indexes, credentials, and transient state out of Git and file sync. See [Reflect V2 Indexing Strategy](./reflect-v2-indexing-strategy.md).
+SQLite is the committed default for derived state (metadata, backlink graph, tags, dates, FTS, embeddings, AI context cache, file state, UI state), under an ignored `.reflect/` directory. It is a cache/projection; any non-rebuildable state must be deliberately justified. `.reflect/` keeps the workspace self-contained while keeping binary indexes, credentials, and transient state out of Git and file sync. See [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md).
 
 ### File Semantics
 
@@ -90,7 +90,7 @@ Context: the current note and selection, incoming and outgoing backlinks, lexica
 
 ### BYOK First
 
-V2 starts with bring-your-own-key AI (as shipped: OpenAI, Anthropic, Google, and OpenRouter keys in the OS keychain), leaving room for other providers, local generative models, and agentic workflows. It never requires Reflect-operated AI infrastructure; calls go straight from the app to the provider. BYOK generative AI is separate from semantic search, which uses local embeddings.
+Reflect Open starts with bring-your-own-key AI (as shipped: OpenAI, Anthropic, Google, and OpenRouter keys in the OS keychain), leaving room for other providers, local generative models, and agentic workflows. It never requires Reflect-operated AI infrastructure; calls go straight from the app to the provider. BYOK generative AI is separate from semantic search, which uses local embeddings.
 
 Later agentic workflows may create and edit multiple notes, summarize periods, extract entities, generate reviews, suggest cleanup, and create tasks. The first wave only establishes the copilot and the context/search foundation.
 
@@ -106,7 +106,7 @@ Search is core: local lexical, title, backlink-aware, and semantic search, all u
 > read-later state remain later work; [Plan 11](./plans/11-link-capture.md) is the
 > current implementation contract.
 
-Basic link capture is part of the daily-first capture spine, narrower than a full clipper. V1's shape is worth keeping (browser capture creates a link record, a client operation turns it into a link note, and the daily note gets a `[[Links]]` entry), but V1 also called a Reflect-hosted `link-description-api.vercel.app/describe` for summaries. V2 keeps the behavior and inverts the architecture:
+Basic link capture is part of the daily-first capture spine, narrower than a full clipper. Reflect Classic's shape is worth keeping (browser capture creates a link record, a client operation turns it into a link note, and the daily note gets a `[[Links]]` entry), but Reflect Classic also called a Reflect-hosted `link-description-api.vercel.app/describe` for summaries. Reflect Open keeps the behavior and inverts the architecture:
 
 - The Chrome extension captures URL, title, selection/highlights, and a screenshot, and sends them to the desktop app through a local bridge. It never stores provider keys.
 - The desktop app owns all durable writes, paths, AI calls (BYOK description from URL, screenshot, title, and selection), keychain access, and privacy checks.
@@ -128,7 +128,7 @@ Saved shape: an entry under a `[[Links]]` section in today's daily note; a dedic
 > TypeScript frontend in a Rust native shell, with the `reflect` CLI bundled as a
 > sidecar). The paragraph below is preserved as the original decision framing.
 
-V2 should not commit to Tauri or a native Mac shell before a focused spike comparing them with the real editor, file access, SQLite/indexing, GitHub backup, keyboard behavior, and window/menu requirements.
+Reflect Open should not commit to Tauri or a native Mac shell before a focused spike comparing them with the real editor, file access, SQLite/indexing, GitHub backup, keyboard behavior, and window/menu requirements.
 
 ## Backup And Sync Strategy
 
@@ -154,15 +154,15 @@ Keep three concepts apart: **backup** (the user can recover data), **sync** (dev
 
 Git conflicts, iCloud duplicates, local-folder conflicts, and future provider conflicts all become one Reflect conflict model before reaching the UI or AI. Git becomes more plausible as a sync layer when Reflect owns the conflict experience.
 
-The explored AI flow: detect a conflict, parse the versions into a structured diff, have the copilot propose a merge preserving both sides' intent, show it as a reviewable patch the user can accept, edit, or reject, and keep the raw versions recoverable. It sits above the adapter so every adapter can reuse it. Note-body conflicts require review; automatic resolution stays limited to trivial non-content conflicts unless a later decision expands that boundary. See [Reflect V2 Sync Strategy](./reflect-v2-sync-strategy.md).
+The explored AI flow: detect a conflict, parse the versions into a structured diff, have the copilot propose a merge preserving both sides' intent, show it as a reviewable patch the user can accept, edit, or reject, and keep the raw versions recoverable. It sits above the adapter so every adapter can reuse it. Note-body conflicts require review; automatic resolution stays limited to trivial non-content conflicts unless a later decision expands that boundary. See [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md).
 
 The first wave commits to backup, local ownership, and a sync adapter boundary; full sync can wait until the file format, conflict model, and mobile story are clearer.
 
 ## Feature Migration Matrix
 
-### First-Wave V2 Features
+### First-Wave Reflect Open Features
 
-| Feature            | V2 direction                                                                                        |
+| Feature            | Reflect Open direction                                                                                        |
 | ------------------ | --------------------------------------------------------------------------------------------------- |
 | Daily notes        | Preserve as default capture surface.                                                                |
 | Markdown editor    | Beautiful WYSIWYG markdown editor.                                                                  |
@@ -181,9 +181,9 @@ The first wave commits to backup, local ownership, and a sync adapter boundary; 
 | Attachments        | Local `assets/` files with relative markdown links and GitHub guardrails.                           |
 | CLI                | Read/discovery commands such as `reflect search`, `reflect show`, `reflect today`, and path lookup. Markdown edits are the write path. |
 
-### Deferred V1 Features
+### Deferred Reflect Classic Features
 
-| Feature                  | V2 stance                                                                                                          |
+| Feature                  | Reflect Open stance                                                                                                          |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Tasks                    | Defer from the first release; now planned as a post-release add-on (Plan 18): round-checkbox (`+ [ ]`) tasks as a lightweight markdown-backed projection. |
 | Audio transcription      | **Shipped early** (despite this table): raw-first audio memos with async BYOK cloud transcription and `private: true` lockouts. |
@@ -193,17 +193,17 @@ The first wave commits to backup, local ownership, and a sync adapter boundary; 
 | Contacts/calendar        | Defer. Valuable later for meetings and personal CRM workflows.                                                     |
 | Publishing               | Defer. Public artifacts conflict with local-first file assumptions and need separate design.                       |
 | Additional sync adapters | Defer beyond GitHub-first target. Define the adapter boundary early.                                               |
-| Reflect-hosted sync      | Not part of the V2 baseline. The core product should not depend on Reflect-hosted APIs.                            |
+| Reflect-hosted sync      | Not part of the Reflect Open baseline. The core product should not depend on Reflect-hosted APIs.                            |
 | Business model           | TBD. Do not assume a monetization model yet.                                                                       |
-| V1 migration             | Desirable later, but not a first-wave constraint.                                                                  |
+| Reflect Classic migration             | Desirable later, but not a first-wave constraint.                                                                  |
 | Plugin API               | Defer. Use `~/.agents` prompt/command discovery, not a public plugin API.                                          |
 
 ### Intentionally Dropped Or Reframed
 
-| V1 concept                                 | V2 direction                                                                                 |
+| Reflect Classic concept                                 | Reflect Open direction                                                                                 |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | End-to-end encryption as core architecture | Drop as a default premise; replace with local ownership and transparent AI/privacy controls. |
-| Firebase-first backend                     | Drop. V2 should not need a cloud backend for core use.                                       |
+| Firebase-first backend                     | Drop. Reflect Open should not need a cloud backend for core use.                                       |
 | Reflect-hosted application APIs            | Drop. Provider calls should go directly from the app to the chosen provider.                 |
 | Web app parity                             | Drop for initial product.                                                                    |
 | Electron desktop app                       | Drop.                                                                                        |
@@ -228,7 +228,7 @@ Start from the decisions above unless the direction changes. Defaults not stated
 - Which safe multi-note AI patches can auto-apply without review? (The first release ships the copilot read-only; patchsets are a later wave.)
 - What command/skill subset should `~/.agents` discovery expose inside Reflect?
 - What business model, if any, belongs in the long-term product?
-- What is the eventual V1 migration path?
+- What is the eventual Reflect Classic migration path?
 
 ## Definition Of Success
 

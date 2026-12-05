@@ -1,8 +1,8 @@
-# Reflect V1: Backlink Menu & Date Generator
+# Reflect Classic: Backlink Menu & Date Generator
 
-The observable **behavior** of the V1 backlink autocomplete menu (the popup on `[[`), with
-a focus on its **date suggestions** ("3 days ago", "next Friday"). A reference for the V2
-rewrite. For product context see [Reflect V1 Overview](./reflect-v1-overview.md).
+The observable **behavior** of the Reflect Classic backlink autocomplete menu (the popup on `[[`), with
+a focus on its **date suggestions** ("3 days ago", "next Friday"). A reference for the Reflect Open
+rewrite. For product context see [Reflect Classic Overview](./reflect-v1-overview.md).
 
 ## What It Is
 
@@ -83,10 +83,10 @@ Today is **Wednesday, 1 January 2020**; date format is **day/month**:
 | `12/10`          | `12/10 (12th October, 2020)` **and** `12/10 (10th December, 2019)` |
 | `17 years`       | *(nothing)*                                                      |
 
-## Notes for V2
+## Notes for Reflect Open
 
 - Preserve **lazy daily-note creation on link**.
-- Keep the **friendly-label-in-menu, compact-date-in-note** split. Choose V2's canonical
+- Keep the **friendly-label-in-menu, compact-date-in-note** split. Choose Reflect Open's canonical
   on-disk date form deliberately: ISO `YYYY-MM-DD` matches the daily-note files.
 - Reproduce the **three-way reading with same-day de-duplication** and the **~15-year
   limit**: the limit keeps nonsense queries quiet.

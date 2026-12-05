@@ -11,7 +11,7 @@ surface.
 (mobile shell: tabs, stack, keyboard bridge, settings primitives), Plan 21/22
 (the sync + settings substrate the chat history rides beside).
 **Unlocks:** mobile audio-memo transcription (BYOK keys on device), the
-search-results-grounded chat entry from the All tab (the V1-mobile
+search-results-grounded chat entry from the All tab (the Reflect Classic mobile
 interaction, a later wave; asking the typed text from All shipped 2026-11-02,
 see decision 2), mobile AI actions (summarize/rewrite) when the desktop write wave
 lands.
@@ -130,7 +130,7 @@ search: the `embed_unsupported.rs` stand-in reports the `unsupported` status.
    dedicated `chat` route is a root tab (`MobileTab = 'daily' | 'all' |
    'tasks' | 'chat'`), not a stacked card: the conversation survives tab
    switches (provider state already guarantees this) and is one tap away.
-   The V1-mobile "chat over the current search results" entry from the All
+   The Reflect Classic mobile "chat over the current search results" entry from the All
    tab is real and worth keeping *later* — as an additional entry point that
    seeds the same session, not a different chat.
 

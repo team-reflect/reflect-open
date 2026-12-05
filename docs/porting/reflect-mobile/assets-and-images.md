@@ -1,12 +1,12 @@
 # Porting assets and images
 
-**v2 status: replaced.** V1 mobile's encrypted asset pipeline exists to
-serve encrypted cloud blobs offline; v2 assets are plain files under
+**Reflect Open status: replaced.** Reflect Classic mobile's encrypted asset pipeline exists to
+serve encrypted cloud blobs offline; Reflect Open assets are plain files under
 `assets/`, so most of it dissolves. What ports is the **experience
 contract** (images load instantly and work offline) and the photo-insertion
 flow, which returns with the editor-toolbar work.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 - **Upload**: files are encrypted client-side (`@team-reflect/file-crypto`
   in a worker) and uploaded. Insertion is optimistic: a temporary URL
@@ -26,7 +26,7 @@ flow, which returns with the editor-toolbar work.
 - **Preview**: tapping an image opens a native full-screen viewer (Agrume)
   via the ImagePreview plugin.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 - **Assets are normal files** under `assets/` with relative links, synced
   by git. No encryption, asset host, cache, or scheme decryption: the file
@@ -36,15 +36,15 @@ flow, which returns with the editor-toolbar work.
 - **Photo insertion returns with editor/toolbar work**: picker → file in
   `assets/` → relative link at the caret, through the shared asset-write
   path (which emits its file-change batch like every local write). Keep
-  V1's down-scaling (1000 px/80 %) as the mobile default: camera originals
+  Reflect Classic's down-scaling (1000 px/80 %) as the mobile default: camera originals
   are huge, and graph size is sync cost.
 - **Full-screen preview** becomes a webview lightbox when needed.
-- V1's 50 MB cap maps to the product-vision guardrail: warnings/limits for
+- Reflect Classic's 50 MB cap maps to the product-vision guardrail: warnings/limits for
   large binaries in GitHub-backed graphs.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                              | v2                                                          |
+| Reflect Classic                                              | Reflect Open                                                          |
 | ----------------------------------------------- | ------------------------------------------------------------ |
 | Encrypted upload to asset host                  | Plain file write into `assets/`                              |
 | Native encrypted cache + `reflect-assets://`    | The file on disk, served via the asset protocol              |

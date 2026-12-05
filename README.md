@@ -160,7 +160,7 @@ Reflect is in beta and used daily. The current focus is the Mac app, iOS
 companion, browser capture, local-first data model, and sync reliability.
 
 Android and a plugin API are out of scope for now. See the
-[V2 product vision](docs/reflect-v2-product-vision.md) and the implementation
+[Reflect Open product vision](docs/reflect-v2-product-vision.md) and the implementation
 plans in [docs/plans/](docs/plans/) for the longer-term direction.
 
 ## Community
