@@ -16,3 +16,6 @@ runs:
         include-hidden-files: true
         if-no-files-found: ignore
         retention-days: 7
+
+    # FIXME 1: print the link here
+    # FIXME 2: is there anyway that we get some usefull information so that we do not  need to write "name: turbo-test-android-${{ strategy.job-index }}" multiple times in ci.yml?
