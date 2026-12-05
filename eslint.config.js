@@ -143,35 +143,6 @@ const jsonParseAssertionRule = {
   },
 }
 
-/**
- * Only the composition roots import `boot.ts`: everything else reads services
- * from `useCoreServices()` / `useAppServices()` or takes them in `deps`.
- */
-const bootImportRule = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      noBootImport:
-        'Only `main.tsx` and `platform-root.*.tsx` import `boot.ts`. Read services from `useCoreServices()` / `useAppServices()`, or take them in `deps`.',
-    },
-  },
-  create(context) {
-    const check = (node) => {
-      const source = node.source
-      if (source?.type === 'Literal' && /(?:^@\/|\/)boot(?:\.ts)?$/.test(String(source.value))) {
-        context.report({ node, messageId: 'noBootImport' })
-      }
-    }
-    return {
-      ImportDeclaration: check,
-      ImportExpression: check,
-      ExportAllDeclaration: check,
-      ExportNamedDeclaration: check,
-    }
-  },
-}
-
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
@@ -280,7 +251,6 @@ const noCommentedOutCodeRule = {
 
 const architecturePlugin = {
   rules: {
-    'boot-import': bootImportRule,
     'json-parse-assertion': jsonParseAssertionRule,
     'maybe-promise': maybePromiseRule,
     'no-commented-out-code': noCommentedOutCodeRule,
@@ -351,6 +321,17 @@ const CHROME_RENDERER_IMPORT_MESSAGE =
 
 const TAURI_IMPORT_MESSAGE =
   'Only the platform adapters in `apps/web/src/services/` (and `boot.ts`, `main.tsx`) import `@tauri-apps/*`. Read the service from `useCoreServices()` or take it in `ctx`.'
+
+const TAURI_IMPORT_PATTERN = { group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }
+
+const BOOT_IMPORT_REGEX = String.raw`(?:^@\/|\/)boot(?:\.ts)?$`
+const BOOT_IMPORT_MESSAGE =
+  'Only `main.tsx` and `platform-root.*.tsx` import `boot.ts`. Read services from `useCoreServices()` / `useAppServices()`, or take them in `deps`.'
+const CHROME_RENDERER_IMPORT_PATTERN = {
+  group: ['@/mobile/chrome/native/*', '@/mobile/chrome/web/*'],
+  message: CHROME_RENDERER_IMPORT_MESSAGE,
+}
+const BOOT_IMPORT_PATTERN = { regex: BOOT_IMPORT_REGEX, message: BOOT_IMPORT_MESSAGE }
 
 // A selector, not `no-restricted-imports`: that rule also reports
 // `import * as React from 'react'`.
@@ -435,6 +416,7 @@ const NO_CONSOLE = [
 const WEB_SELECTORS = [
   REACT_ACT_SELECTOR,
   dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
+  dynamicImportSelector(BOOT_IMPORT_REGEX, BOOT_IMPORT_MESSAGE),
   ...SAFE_AREA_SELECTORS,
   ...CODE_SHAPE_SELECTORS,
 ]
@@ -526,14 +508,6 @@ export default defineESLintConfig(
     rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
   },
 
-  // Rule: only the composition roots import `boot.ts`.
-  {
-    files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
-    ignores: ['apps/web/src/main.tsx', 'apps/web/src/platform-root.*.tsx'],
-    plugins: { architecture: architecturePlugin },
-    rules: { 'architecture/boot-import': 'error' },
-  },
-
   // Generated from Rust: `Option<serde_json::Value>` prints as `unknown | null`.
   {
     files: ['packages/types/src/*-gen.ts'],
@@ -560,10 +534,7 @@ export default defineESLintConfig(
     files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
     ignores: ['apps/web/src/test-utils/act.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [{ group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }] },
-      ],
+      'no-restricted-imports': ['error', { patterns: [TAURI_IMPORT_PATTERN, BOOT_IMPORT_PATTERN] }],
       'no-restricted-syntax': ['error', ...WEB_SELECTORS],
     },
   },
@@ -628,14 +599,20 @@ export default defineESLintConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            { group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE },
-            {
-              group: ['@/mobile/chrome/native/*', '@/mobile/chrome/web/*'],
-              message: CHROME_RENDERER_IMPORT_MESSAGE,
-            },
-          ],
+          patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN, BOOT_IMPORT_PATTERN],
         },
+      ],
+    },
+  },
+
+  // Rule: only the composition roots import `boot.ts`. The blocks above
+  // restrict it for the rest of `apps/web/src`; `main.tsx` has the rule off.
+  {
+    files: ['apps/web/src/platform-root.*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN] },
       ],
     },
   },
