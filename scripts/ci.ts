@@ -42,7 +42,16 @@ const RUST_TASKS = [
   'reflect-workspace#format:check',
 ]
 
-const JOBS: Record<string, Job> = {
+type JOB_NAME =
+  | 'test-node'
+  | 'test-chromium'
+  | 'test-webkit'
+  | 'test-swift'
+  | 'test-ios'
+  | 'test-rust'
+  | 'test-android'
+
+const JOBS: Record<JOB_NAME, Job> = {
   'test-node': {
     variants: [
       {
