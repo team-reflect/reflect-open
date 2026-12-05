@@ -1,12 +1,15 @@
 // The simulator of `pnpm test:ios`.
 //
 //   node scripts/ios-simulator.ts prepare <dir>
+//   node scripts/ios-simulator.ts boot <dir>
 //
-// CI only: creates a slim simulator, waits until the work of its first boot
-// ends, shuts it down and moves it to <dir> for the cache.
+// CI only. `prepare` creates a slim simulator, waits until the work of its
+// first boot ends, shuts it down and moves it to <dir> for the cache. `boot`
+// moves that simulator back, boots it, and puts its UDID in
+// IOS_SIMULATOR_UDID for the later steps of the job.
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, readdirSync, renameSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import process from 'node:process'
@@ -65,7 +68,7 @@ export async function slimSimulator(udid: string): Promise<string> {
 /**
  * Moves the simulator that `prepare` saved in `dir` back into the device set.
  */
-export async function restoreSimulator(dir: string): Promise<string> {
+async function restoreSimulator(dir: string): Promise<string> {
   const [udid] = readdirSync(dir)
   if (!udid) {
     throw new Error(`No simulator in ${dir}`)
@@ -215,10 +218,24 @@ async function prepare(dir: string): Promise<void> {
   renameSync(join(DEVICES_DIR, udid), join(dir, udid))
 }
 
+async function boot(dir: string): Promise<void> {
+  // simslim keeps its settings on the host, not in the device folder, so a
+  // restored simulator needs it too.
+  const udid = await slimSimulator(await restoreSimulator(dir))
+  const envFile = process.env.GITHUB_ENV
+  if (!envFile) {
+    throw new Error('GITHUB_ENV is not set')
+  }
+  appendFileSync(envFile, `IOS_SIMULATOR_UDID=${udid}\n`)
+}
+
 if (import.meta.main) {
   const [command, dir] = process.argv.slice(2)
-  if (command !== 'prepare' || !dir) {
-    throw new Error('Usage: node scripts/ios-simulator.ts prepare <dir>')
+  if (command === 'prepare' && dir) {
+    await prepare(dir)
+  } else if (command === 'boot' && dir) {
+    await boot(dir)
+  } else {
+    throw new Error('Usage: node scripts/ios-simulator.ts prepare|boot <dir>')
   }
-  await prepare(dir)
 }
