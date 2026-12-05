@@ -14,3 +14,5 @@ node -p "require(process.argv[1]).app.security.csp" "$ROOT/apps/tauri/tauri.conf
 
 cd "$ROOT"
 ./gradlew "$@"
+
+# I do not like this script. Could we just use turborepo to describe the relationship between the web task and the android task? FIXME
