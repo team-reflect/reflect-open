@@ -52,7 +52,8 @@ final class GoldenPathUITests: XCTestCase {
     XCTAssertTrue(empty.waitForNonExistence(timeout: XCUIApplication.patience))
 
     // A URL reaches the running app: today's note has the text from before.
-    app.open(try XCTUnwrap(URL(string: "reflect://today")))
+    // `XCUIApplication.open` would start the app again.
+    XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "reflect://today")))
     waitForText(token, in: app.waitForDailyNote())
   }
 }

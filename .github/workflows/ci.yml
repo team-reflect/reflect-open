@@ -454,11 +454,27 @@ jobs:
           path: apps/ios/build/DerivedData/SourcePackages
           key: ios-swift-packages-${{ hashFiles('apps/ios/Reflect.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
+      # The paths of every runner are the same, so the compiler can reuse the
+      # outputs of an earlier run. Each run saves a new entry.
+      - name: Restore the compilation cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
+          restore-keys: ios-compilation-cache-
+
       - name: Build and run the tests
         env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
           REFLECT_FFI_PREBUILT: '1'
         run: node scripts/test-ios.ts
+
+      - name: Save the compilation cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
 
       - name: Save the Swift packages
         if: steps.swift-packages.outputs.cache-hit != 'true'

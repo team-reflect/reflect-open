@@ -71,6 +71,9 @@ async function main(): Promise<void> {
     ...projectArgs,
     '-configuration',
     'Debug-Dev',
+    // The compiler keeps its outputs in DerivedData/CompilationCache.noindex,
+    // which CI restores from its cache.
+    'COMPILATION_CACHE_ENABLE_CACHING=YES',
     '-destination',
     `platform=iOS Simulator,id=${udid}`,
   ]
@@ -93,6 +96,11 @@ async function main(): Promise<void> {
         ...xcodebuildArgs(simulator),
       ])
     })
+
+    await run('du', [
+      '-sh',
+      join(DERIVED_DATA_DIR, 'Build', 'Products', 'Debug-Dev-iphonesimulator', 'Reflect.app'),
+    ])
 
     // simslim keeps its settings on the host, not in the device folder, so a
     // restored simulator needs it too.
