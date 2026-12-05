@@ -43,11 +43,12 @@ const CONNECT_TIMEOUT_MS: i32 = 10_000;
 /// It bounds a stall, not a whole transfer.
 const IO_TIMEOUT_MS: i32 = 30_000;
 
-/// Set libgit2's network timeouts for the process. Without them a stalled
-/// connection, or a socket that died while iOS suspended the app, blocks a
-/// fetch or push (and the sync engine's single flight behind it) for
-/// minutes. libgit2 has no per-call timeout: these process-wide options are
-/// its only one. Calls after the first do nothing.
+/// Set libgit2's network timeouts for the process. They bound the transports
+/// of libgit2 itself; on Unix the agent of `register_transports` bounds
+/// HTTPS. Without them a stalled connection, or a socket that died while iOS
+/// suspended the app, blocks a fetch or push (and the sync engine's single
+/// flight behind it) for minutes. libgit2 has no per-call timeout: these
+/// process-wide options are its only one. Calls after the first do nothing.
 ///
 /// # Safety
 ///
@@ -85,10 +86,11 @@ pub unsafe fn register_transports() -> Result<(), String> {
 
     use ureq::tls::{RootCerts, TlsConfig};
 
-    // A phone network stalls longer than a desktop one.
-    #[cfg(target_os = "android")]
+    // A phone network stalls longer than a desktop one, and the connect
+    // timeout of the agent also covers the TLS handshake.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     let (connect, io) = (Duration::from_secs(30), Duration::from_secs(120));
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let (connect, io) = (
         Duration::from_millis(CONNECT_TIMEOUT_MS.unsigned_abs().into()),
         Duration::from_millis(IO_TIMEOUT_MS.unsigned_abs().into()),
