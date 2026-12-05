@@ -9,7 +9,7 @@
     "build:ios": "TAURI_ENV_PLATFORM=ios vite build",
     "build:android": "TAURI_ENV_PLATFORM=android vite build",
     "test:node": "vitest run --config vitest.node.config.ts",
-    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts --maxWorkers=1",
     "preview": "vite preview",
     "gen:licenses": "node scripts/generate-licenses.ts",
     "test:install": "pnpm run test:install:chromium && pnpm run test:install:webkit",
