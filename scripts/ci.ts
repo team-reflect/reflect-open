@@ -139,6 +139,10 @@ interface DryRunTask {
   cache: { status: 'HIT' | 'MISS' }
 }
 
+function isJobName(jobName: unknown): jobName is JOB_NAME {
+  return typeof jobName === 'string' && Object.hasOwn(JOBS, jobName)
+}
+
 function isDryRunTask(value: unknown): value is DryRunTask {
   return (
     !!value &&
@@ -223,7 +227,7 @@ async function plan(): Promise<void> {
   }
 }
 
-async function run(jobName: string, variantName: string | undefined): Promise<void> {
+async function run(jobName: JOB_NAME, variantName: string | undefined): Promise<void> {
   const job = JOBS[jobName]
   if (!job) {
     throw new Error(`Unknown job: ${jobName}`)
@@ -244,7 +248,7 @@ async function main() {
   const [command, jobName, variantName] = process.argv.slice(2)
   if (command === 'plan') {
     await plan()
-  } else if (command === 'run' && jobName) {
+  } else if (command === 'run' && jobName && isJobName(jobName)) {
     await run(jobName, variantName || undefined)
   } else {
     throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
