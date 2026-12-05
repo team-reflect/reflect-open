@@ -179,6 +179,7 @@ fn origin(repo: &Repository) -> AppResult<git2::Remote<'_>> {
         .find_remote("origin")
         .map_err(|_| AppError::not_found("no backup remote is configured for this graph"))?;
     check_transport(remote.url().unwrap_or_default())?;
+    check_transport(remote.pushurl().ok().flatten().unwrap_or_default())?;
     Ok(remote)
 }
 

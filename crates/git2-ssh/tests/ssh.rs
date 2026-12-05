@@ -1,4 +1,5 @@
 //! Fetches and pushes through the system `ssh` against a local `sshd`.
+#![cfg(unix)]
 
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -103,6 +104,8 @@ struct Server {
 
 impl Server {
     fn start(options: Options) -> Self {
+        // The transport is registered before this test uses libgit2.
+        ssh_config();
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
         keygen(&path.join("host_key"));

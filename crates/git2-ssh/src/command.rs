@@ -199,7 +199,11 @@ fn split_port(host_port: &str) -> Option<(&str, Option<u16>)> {
     let (host, port) = match host_port.strip_prefix('[') {
         Some(bracketed) => {
             let (host, after) = bracketed.split_once(']')?;
-            (host, after.strip_prefix(':'))
+            let port = match after {
+                "" => None,
+                _ => Some(after.strip_prefix(':')?),
+            };
+            (host, port)
         }
         None => match host_port.split_once(':') {
             Some((host, port)) => (host, Some(port)),
@@ -340,6 +344,7 @@ mod tests {
             "a b@host:repo",
             "host:\\'; id #",
             "ssh://host/%FF",
+            "ssh://[::1]x/repo",
         ] {
             assert!(Remote::parse(url).is_err(), "{url}");
         }
