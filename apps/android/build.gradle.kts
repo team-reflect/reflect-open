@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
 
@@ -67,6 +68,39 @@ detekt {
 }
 
 tasks.named("check") { dependsOn("detektMain") }
+
+// `assets/web/` holds the web app from `pnpm build:web:android`, without the source maps.
+// `assets/content-security-policy.txt` holds the policy of the Tauri app.
+val webAssets =
+    tasks.register<Sync>("webAssets") {
+        val csp =
+            providers
+                .fileContents(layout.settingsDirectory.file("apps/tauri/tauri.conf.json"))
+                .asText
+                .map {
+                    val config = JsonSlurper().parseText(it) as? Map<*, *>
+                    val security = (config?.get("app") as? Map<*, *>)?.get("security") as? Map<*, *>
+                    security?.get("csp") as? String
+                        ?: error("tauri.conf.json has no `app.security.csp`")
+                }
+        inputs.property("csp", csp)
+        from(layout.settingsDirectory.dir("apps/web/dist/android")) {
+            into("web")
+            exclude("**/*.map")
+        }
+        into(layout.buildDirectory.dir("web-assets"))
+        doLast { destinationDir.resolve("content-security-policy.txt").writeText(csp.get()) }
+    }
+
+// `reflect-ffi#build:android` builds every `cdylib` in the dependency graph, and the app loads only
+// `libreflect_ffi.so`.
+val rustLibs =
+    tasks.register<Sync>("rustLibs") {
+        from(layout.buildDirectory.dir("rust/stage")) { include("*/libreflect_ffi.so") }
+        into(layout.buildDirectory.dir("rust/jniLibs"))
+    }
+
+tasks.named("preBuild") { dependsOn(webAssets, rustLibs) }
 
 // The Kotlin half of the `rustls-platform-verifier` crate. Rust calls it over JNI, so it has the
 // version of the `rustls-platform-verifier-android` crate.

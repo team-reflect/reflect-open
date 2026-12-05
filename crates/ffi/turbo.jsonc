@@ -24,21 +24,38 @@
       "passThroughEnv": ["DEVELOPER_DIR"],
       "outputs": ["$TURBO_ROOT$/target/apple/**"],
     },
-    // The arm64 library of the Android debug APK.
+    // The arm64 library of the Android debug APK. `-P` is the `minSdk` in
+    // settings.gradle.kts.
     "build:android": {
       "outputLogs": "new-only",
-      "command": ["../../scripts/build-android-core.sh", "arm64-v8a"],
+      "command": [
+        "cargo",
+        "ndk",
+        "-t",
+        "arm64-v8a",
+        "-P",
+        "36",
+        "-o",
+        "../../apps/android/build/rust/stage",
+        "rustc",
+        "--package",
+        "reflect-ffi",
+        "--lib",
+        "--crate-type",
+        "cdylib",
+        "--release",
+        "--locked",
+      ],
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/Cargo.lock",
         "$TURBO_ROOT$/.cargo/config.toml",
         "$TURBO_ROOT$/rust-toolchain.toml",
-        "$TURBO_ROOT$/scripts/build-android-core.sh",
       ],
       "env": ["ANDROID_NDK_VERSION"],
       "passThroughEnv": ["ANDROID_*"],
-      "outputs": ["$TURBO_ROOT$/apps/android/build/rust/jniLibs/**"],
+      "outputs": ["$TURBO_ROOT$/apps/android/build/rust/stage/**"],
     },
     "lint:android": {
       "outputLogs": "new-only",

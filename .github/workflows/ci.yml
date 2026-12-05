@@ -58,8 +58,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-plan
 
   test-node:
     needs: plan
@@ -85,8 +83,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-node-${{ strategy.job-index }}
 
   test-chromium:
     needs: plan
@@ -116,8 +112,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-chromium-${{ strategy.job-index }}
 
   # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
@@ -147,8 +141,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-webkit-${{ strategy.job-index }}
 
   test-swift:
     needs: plan
@@ -174,8 +166,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-swift-${{ strategy.job-index }}
 
   test-ios:
     needs: plan
@@ -246,8 +236,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-ios-${{ strategy.job-index }}
 
       - name: Save the compilation cache
         if: github.event_name != 'pull_request' && hashFiles('apps/ios/build/DerivedData/CompilationCache.noindex/**') != ''
@@ -300,8 +288,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-rust-${{ strategy.job-index }}
 
   test-android:
     needs: plan
@@ -334,8 +320,6 @@ jobs:
 
       - if: always()
         uses: ./.github/actions/upload-turbo-report
-        with:
-          name: turbo-test-android-${{ strategy.job-index }}
 
       - name: Name the APK after the commit
         env:
