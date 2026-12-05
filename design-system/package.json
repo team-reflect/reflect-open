@@ -8,8 +8,5 @@
     "./styles.css": "./styles.css",
     "./tokens/*": "./tokens/*",
     "./assets/*": "./assets/*"
-  },
-  "devDependencies": {
-    "vitest": "^5.1.2"
   }
 }

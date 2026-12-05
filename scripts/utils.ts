@@ -2,16 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/**
- * Turns `s` into a lowercase name of letters, digits and dashes.
- */
-export function slug(s: string): string {
-  return s
-    .replaceAll(/[^a-z0-9]+/gi, '-')
-    .replaceAll(/^-+|-+$/g, '')
-    .toLowerCase()
-}
-
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }

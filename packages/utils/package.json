@@ -7,6 +7,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test:node": "vitest run"
+  },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",
     "@noble/hashes": "^2.4.0",
@@ -15,6 +18,7 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

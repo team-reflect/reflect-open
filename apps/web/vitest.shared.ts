@@ -1,12 +1,13 @@
 import { fileURLToPath } from 'node:url'
-import { defineProject, type ViteUserConfig } from 'vitest/config'
+import { defineVitestConfig } from '@reflect/vitest-config'
 import react from '@vitejs/plugin-react'
+import type { ViteUserConfig } from 'vitest/config'
 
 export function defineDesktopProject(project: {
   plugins?: ViteUserConfig['plugins']
   test: NonNullable<ViteUserConfig['test']>
 }): ViteUserConfig {
-  return defineProject({
+  return defineVitestConfig({
     plugins: [react({ compiler: true }), ...(project.plugins ?? [])],
     resolve: {
       alias: {
@@ -22,9 +23,7 @@ export function defineDesktopProject(project: {
     test: {
       globals: false,
       restoreMocks: true,
-      retry: process.env.CI ? 3 : 0,
       setupFiles: ['./src/test-utils/setup-console.ts'],
-      slowTestThreshold: 10_000,
       ...project.test,
     },
   })

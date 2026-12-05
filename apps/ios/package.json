@@ -6,7 +6,7 @@
   "scripts": {
     "build:ipa": "node scripts/build-ipa.ts",
     "build:web": "pnpm -w build:web:ios",
-    "test": "node ../../scripts/test-ios.ts",
+    "test:ios": "node ../../scripts/test-ios.ts",
     "dev:web": "pnpm -w dev:web:ios",
     "upload:testflight": "node scripts/upload-testflight.ts"
   },

@@ -27,6 +27,9 @@
     },
     {
       "path": "../../packages/utils/tsconfig.json"
+    },
+    {
+      "path": "../../packages/vitest-config/tsconfig.json"
     }
   ]
 }
