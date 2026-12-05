@@ -3,7 +3,7 @@
 //
 //   node scripts/check-no-openssl.ts
 
-import { execFileSync } from 'node:child_process'
+import { exec } from 'tinyexec'
 
 const TARGETS = [
   'aarch64-apple-darwin',
@@ -12,10 +12,9 @@ const TARGETS = [
   'aarch64-linux-android',
 ]
 const FORBIDDEN_CRATES = new Set(['openssl-sys', 'openssl-src', 'libssh2-sys'])
-const TREE_MAX_BYTES = 64 * 1024 * 1024
 
 for (const target of TARGETS) {
-  const tree = execFileSync(
+  const { stdout } = await exec(
     'cargo',
     [
       'tree',
@@ -30,10 +29,10 @@ for (const target of TARGETS) {
       '--format',
       '{p}',
     ],
-    { encoding: 'utf8', maxBuffer: TREE_MAX_BYTES, stdio: ['ignore', 'pipe', 'inherit'] },
+    { throwOnError: true, nodeOptions: { stdio: ['ignore', 'pipe', 'inherit'] } },
   )
   const found = new Set(
-    tree
+    stdout
       .split('\n')
       .map((line) => line.split(' ')[0] ?? '')
       .filter((name) => FORBIDDEN_CRATES.has(name)),
