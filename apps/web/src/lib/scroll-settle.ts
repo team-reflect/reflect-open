@@ -305,6 +305,7 @@ export function watchScrollSettle({
       element.style.scrollSnapType = ''
       const end = position()
       element.style.scrollSnapType = 'none'
+      console.log(`[release] from=${from} end=${end} snapType=${getComputedStyle(element).scrollSnapType}`)
       element.scrollTo({ [x ? 'left' : 'top']: from, behavior: 'instant' })
       // The press lasts until the release scroll stops: on `scrollend` at
       // `end`, or after the quiet time. A late `scrollend` from the drag

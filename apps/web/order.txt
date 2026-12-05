@@ -1,0 +1,14 @@
+src/mobile/mobile-screen.test.tsx
+src/mobile/paywall-drawer.test.tsx
+src/editor/use-wiki-link-navigation.test.tsx
+src/components/settings/connect-github-dialog.test.tsx
+src/editor/use-note-session.test.tsx
+src/lib/tasks/use-task-keyboard.test.tsx
+src/components/backlinks-panel.test.tsx
+src/components/settings/git-sync-section.test.tsx
+src/components/daily-stream.test.tsx
+src/mobile/daily-capture-menu.test.tsx
+src/components/context-sidebar/daily-context-sidebar.test.tsx
+src/components/settings/github-auth-step.test.tsx
+src/mobile/incoming-backlinks.test.tsx
+src/mobile/swipe-row.test.tsx
