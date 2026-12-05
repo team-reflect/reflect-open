@@ -49,7 +49,7 @@ export function GraphWorkspace({ graph }: GraphWorkspaceProps): ReactElement {
                     <NoteFindProvider>
                       {/* A ⌘-clicked note window is chrome-free: the
                           routed view only, no sidebar/palette shell.
-                          The V1 import lives above the routed views so
+                          The Reflect Classic import lives above the routed views so
                           closing settings can't orphan a running
                           import; main window only — its dialog is the
                           import's single face. */}

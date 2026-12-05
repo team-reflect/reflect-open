@@ -29,7 +29,7 @@ export function noteShareContent(markdown: string, path: string): NoteShareConte
 }
 
 /**
- * What the app shares of a note through the OS share sheet (Plan 19, V1 parity).
+ * What the app shares of a note through the OS share sheet (Plan 19, Reflect Classic parity).
  */
 export interface ShareService {
   /**

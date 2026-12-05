@@ -83,7 +83,7 @@ describe('extractEmailFields', () => {
     expect(extractEmailFields('- **Email** Ada at a@x.com')).toEqual([])
   })
 
-  it('reads V1 addresses nested under an empty Email field', () => {
+  it('reads Reflect Classic addresses nested under an empty Email field', () => {
     const body = [
       '- Type: #person',
       '- Email:',
@@ -96,7 +96,7 @@ describe('extractEmailFields', () => {
     expect(extractEmailFields(body)).toEqual(['Ada@Example.com', 'ada@work.example'])
   })
 
-  it('reads pre-2023 V1 Emails fields and nested mailto links', () => {
+  it('reads pre-2023 Reflect Classic Emails fields and nested mailto links', () => {
     const body = [
       '- Emails',
       '  - [Ada@Example.com](mailto:ada@example.com)',

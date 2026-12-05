@@ -19,7 +19,7 @@ interface SnippetToggleInput {
  * per-note-serialized, staleness-guarded path the Tasks view uses, so an open
  * source note keeps its live buffer and a drifted note refuses instead of
  * toggling the wrong task. Only round `+ [ ]` Reflect tasks carry a locator
- * (V1's contextHtml checkboxes were Reflect tasks); a square GFM box is plain
+ * (Reflect Classic's contextHtml checkboxes were Reflect tasks); a square GFM box is plain
  * markdown, outside the tasks projection, and stays read-only. There is no
  * optimistic flip: the write reindexes the source, which refreshes the
  * backlinks query and re-renders the snippet with the new marker.

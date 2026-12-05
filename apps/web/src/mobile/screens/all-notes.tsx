@@ -73,13 +73,13 @@ interface MobileAllNotesProps {
 }
 
 /**
- * The All tab (Plan 19, V1 parity): a virtualized fixed-row note list with an
+ * The All tab (Plan 19, Reflect Classic parity): a virtualized fixed-row note list with an
  * embedded search bar and AND-composed filter badges. Everything is one
  * search path ({@link buildAllNotesSearch} → `searchAllNotes`): the plain
  * list is the empty query's recall feed (notes only, pinned first, uncapped),
  * badges and typed tokens narrow it, and free text switches to ranked FTS,
  * blended with semantic hits like the ⌘K palette when the model is ready. A
- * trailing `#…` token switches the bar into tag matching (V1): suggestions
+ * trailing `#…` token switches the bar into tag matching (Reflect Classic): suggestions
  * replace the badge row until the tag is picked or the token completed. The route's tag (a tag tap landed here)
  * rides along as a badge with a back affordance.
  *

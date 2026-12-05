@@ -40,7 +40,7 @@ export interface IndexQueryService {
   getPinnedNotes(): Promise<PinnedNoteRow[]>
   /**
    * Every template in the graph (`templates/*.md`), A→Z by folded title
-   * (matching v1's menu order). Templates are indexed like notes but carry
+   * (matching Reflect Classic's menu order). Templates are indexed like notes but carry
    * `kind = 'template'`, which every note surface excludes — this listing is
    * the one query that *selects* them.
    */
@@ -75,7 +75,7 @@ export interface IndexQueryService {
    *    exists yet (dailies are created lazily, same as in-app navigation);
    * 3. an explicit graph-relative path;
    * 4. a title match (case-folded like wiki-link resolution);
-   * 5. an alias match (`aliases:` frontmatter or a derived v1 subject alias —
+   * 5. an alias match (`aliases:` frontmatter or a derived Reflect Classic subject alias —
    *    a `//` segment of the title — same folding).
    *
    * Ambiguity (two paths claiming one id after a sync fork, duplicate titles)

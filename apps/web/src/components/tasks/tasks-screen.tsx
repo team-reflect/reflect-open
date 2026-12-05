@@ -53,7 +53,7 @@ function focusedSelectedKey(
 }
 
 /**
- * The Tasks view (Plan 18), in V1's design: every open checkbox across the graph
+ * The Tasks view (Plan 18), in Reflect Classic's design: every open checkbox across the graph
  * grouped under sticky, colour-coded headers — Current / Overdue / Upcoming (by
  * the task's due date, else its note's daily date) and then by note — read from
  * the SQLite projection and kept fresh by `TaskService`. A search
@@ -61,12 +61,12 @@ function focusedSelectedKey(
  * reveals completed ("archived") tasks. The list scrolls inside `TaskList`,
  * so the toolbar stays put.
  *
- * Rows are multi-selectable (V1 parity): click to select, ⌘/Shift to extend, and
+ * Rows are multi-selectable (Reflect Classic parity): click to select, ⌘/Shift to extend, and
  * keyboard shortcuts act on the selection — ⌘A select all, ↑/↓ (Shift to extend),
  * ⌘↵ complete, ⌘⌫ delete (plain ⌫ deletes only empty rows), Esc clear. A sole
  * selection opens the inline editor.
  *
- * Completing a task keeps it showing (struck) in place — V1's middle state — via
+ * Completing a task keeps it showing (struck) in place — Reflect Classic's middle state — via
  * the struck set of `TaskService`, until "Archive" (⌘⇧↵)
  * hides this run's completed tasks. They stay `[x]` on disk and remain under the
  * "show archived" filter, which reveals the whole completed history.
@@ -124,7 +124,7 @@ export function TasksScreen(): ReactElement {
   }, [focusedKey, orderedKeys, scrollToKey])
   // The sole selection: its row shows the inline editor.
   const editingTaskId = selectedCount === 1 ? focusedKey : null
-  // The group headers' "+ Add" (V1): drop any search filter so the new row is
+  // The group headers' "+ Add" (Reflect Classic): drop any search filter so the new row is
   // visible, then select it so its editor opens focused.
   const onAdd = useCallback(
     (target: InsertTaskTarget) => {
@@ -164,7 +164,7 @@ export function TasksScreen(): ReactElement {
     },
     [commands, selectedTasks, getSelected, clear],
   )
-  // Schedule the current selection (the calendar / ⌘⇧S), then deselect (V1).
+  // Schedule the current selection (the calendar / ⌘⇧S), then deselect (Reflect Classic).
   const onSchedule = useCallback(
     (isoDate: string | null) => {
       void commands.schedule(selectedTasks(), isoDate)

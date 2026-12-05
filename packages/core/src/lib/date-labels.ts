@@ -49,7 +49,7 @@ export function formatDayLabel(date: string, dateFormat: DateFormat): string {
 
 /**
  * Compact date for inline chips (the Tasks view's `[[YYYY-MM-DD]]` due link,
- * V1's blue date): `12/31/2025` for `mdy`, `31/12/2025` for `dmy`, and
+ * Reflect Classic's blue date): `12/31/2025` for `mdy`, `31/12/2025` for `dmy`, and
  * `2025-12-31` for `iso`.
  */
 export function formatShortDate(date: string, dateFormat: DateFormat): string {

@@ -3,14 +3,14 @@ import type { OpenTask } from './open-task.ts'
 import type { InsertTaskTarget } from './task-insert-target.ts'
 
 /**
- * Shared Tasks-view navigation helpers (Plan 18, V1 parity). The keyboard
+ * Shared Tasks-view navigation helpers (Plan 18, Reflect Classic parity). The keyboard
  * handler and the inline editor both move the selection between rows and add
  * tasks, so the small bits of logic they have in common live here — one
  * definition, no drift between the editing and not-editing paths.
  */
 
 /**
- * Today's daily note as an insert target — V1's "add to Today" / Current bucket.
+ * Today's daily note as an insert target — Reflect Classic's "add to Today" / Current bucket.
  */
 export function todaysDailyTarget(today: string): InsertTaskTarget {
   return {
@@ -23,7 +23,7 @@ export function todaysDailyTarget(today: string): InsertTaskTarget {
 }
 
 /**
- * The key to select after deleting `task` (V1's `selectPreviousTask`): the row
+ * The key to select after deleting `task` (Reflect Classic's `selectPreviousTask`): the row
  * just above it, or — when it was the first — the row just below (which becomes
  * the new first). `null` when it was the only row, so the caller clears.
  */

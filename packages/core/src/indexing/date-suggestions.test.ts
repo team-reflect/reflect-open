@@ -4,7 +4,7 @@ import { generateDateSuggestions } from './date-suggestions.ts'
 import type { DateFormat, WeekStartDay } from '../settings/schema.ts'
 
 /**
- * The V1 backlink-menu doc's worked examples are the spec here: today is
+ * The Reflect Classic backlink-menu doc's worked examples are the spec here: today is
  * Wednesday, 1 January 2020, date format day/month (`dmy`) and a Monday week
  * start unless a case says otherwise. See `docs/reflect-classic-backlink-menu.md`.
  */
@@ -167,7 +167,7 @@ describe('generateDateSuggestions', () => {
     })
 
     it('offers both readings for ambiguous shorthand (current year for each)', () => {
-      // V1 happened to mix years here; V2 defaults shorthand to the current year
+      // Reflect Classic happened to mix years here; Reflect Open defaults shorthand to the current year
       // for both readings, deliberately.
       expect(gen('12/10', 'dmy')).toEqual([
         { date: '2020-10-12', phrase: '12/10' },

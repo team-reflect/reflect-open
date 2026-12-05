@@ -40,7 +40,7 @@ interface PurchaseVariables {
   productId: string
 }
 
-/** V1 web page that hands a paying Reflect member their free-year offer code. */
+/** Reflect Classic web page that hands a paying Reflect member their free-year offer code. */
 const CLAIM_FREE_YEAR_URL = 'https://reflect.app/claim-reflect-open'
 
 const FREE_DAYS = PAYWALL_HIDDEN_DAYS + PAYWALL_SKIPPABLE_DAYS

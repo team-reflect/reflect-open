@@ -14,7 +14,7 @@ import { isWikiNodeName, wikiBracketStart } from '../markdown/wiki-nodes.ts'
  * - **Heading** — the heading plus every following sibling block up to the
  *   next heading (of any level) or the end of the section's parent.
  * - **Title heading** — just the heading line. A deliberate divergence from
- *   old Reflect, where titles lived outside the document: in V2 the note's
+ *   old Reflect, where titles lived outside the document: in Reflect Open the note's
  *   title *is* its first H1, so the section rule would inline the entire note
  *   into the panel for a mention that just says "this note is about you".
  *   Follows {@link parseNote}'s derivation exactly: a frontmatter `title:`

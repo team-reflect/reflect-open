@@ -42,7 +42,7 @@ import { noop, returnFalse, sleep } from '@ocavue/utils'
 const waitFor = vi.waitFor
 
 /**
- * The tabbed mobile shell (Plan 19, V1 parity): the daily spine pages
+ * The tabbed mobile shell (Plan 19, Reflect Classic parity): the daily spine pages
  * between days, the All tab lists and searches, a note screen pops back to
  * where it came from, and a cold note entry lands on today. Drives the real
  * router → MobileShell → screens → NotePane stack over the test app services;
@@ -644,7 +644,7 @@ describe('MobileShell', () => {
     })
   })
 
-  it('hides the tab bar while the software keyboard is up (V1: the keyboard covered it)', async () => {
+  it('hides the tab bar while the software keyboard is up (Reflect Classic: the keyboard covered it)', async () => {
     const view = await mount({ kind: 'today' })
     await expect.element(view.getByRole('navigation', { name: 'Sections' })).toBeVisible()
 
@@ -1141,7 +1141,7 @@ describe('MobileShell', () => {
 })
 
 /**
- * The navigation stack (V1 parity): a pushed note slides in as a card over
+ * The navigation stack (Reflect Classic parity): a pushed note slides in as a card over
  * its origin (which stays mounted, hidden, and inert beneath it), popping
  * slides it out, and tab switches stay instant. The layers are pages of a
  * horizontal scroller, the current one last, and an edge back-swipe scrolls
@@ -1223,7 +1223,7 @@ describe('MobileStack transitions & back pager', () => {
     expect(stackLayers(view)).toHaveLength(1)
   })
 
-  it('keeps tab switches instant: one layer, no slide (V1 cross-fade at most)', async () => {
+  it('keeps tab switches instant: one layer, no slide (Reflect Classic cross-fade at most)', async () => {
     const user = userEvent
     const view = await mount({ kind: 'today' })
     expect(stackLayers(view)).toHaveLength(1)

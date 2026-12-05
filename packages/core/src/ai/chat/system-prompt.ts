@@ -5,7 +5,7 @@ import { normalizeChatSystemPrompt } from '../../settings/schema.ts'
 /**
  * The grounded chat system prompt (Plan 10). Reflect's chat is deliberately
  * note-grounded — search first, cite what you used, never invent notes —
- * mirroring V1's grounded copilot rather than a free-floating chatbot.
+ * mirroring Reflect Classic's grounded copilot rather than a free-floating chatbot.
  */
 
 export interface SystemPromptInput {

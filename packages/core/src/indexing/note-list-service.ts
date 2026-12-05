@@ -42,7 +42,7 @@ export interface NoteListService {
    * Notes for the All Notes screen: unfiltered lists include non-daily notes only;
    * tag-filtered lists include both regular and daily notes carrying the tag.
    * Pinned notes appear first (explicit pin order, then unordered pins), then most
-   * recently edited — V1's list order.
+   * recently edited — Reflect Classic's list order.
    */
   listNotes(options?: NoteListOptions): Promise<NoteListEntry[]>
   /**

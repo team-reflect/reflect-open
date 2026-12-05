@@ -10,7 +10,7 @@ function selectIsVisible(height: number): boolean {
 /**
  * Whether the software keyboard is up, as reactive state. The tab bar hides
  * on it — with the shell root sized to end at the keyboard's top (decision 8),
- * the bar would otherwise ride up above the keyboard, and V1 lets the
+ * the bar would otherwise ride up above the keyboard, and Reflect Classic lets the
  * keyboard cover it instead.
  */
 export function useKeyboardVisible(): boolean {

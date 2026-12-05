@@ -25,14 +25,14 @@ interface AllNotesRowProps {
   selected: boolean
   /** Body click: select, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers. */
   onSelect: (path: string, event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) => void
-  /** Indicator click: toggle this row (Shift extends a range) — V1's check gutter. */
+  /** Indicator click: toggle this row (Shift extends a range) — Reflect Classic's check gutter. */
   onToggle: (path: string, event: Pick<MouseEvent, 'shiftKey'>) => void
   /** Open the note (subject click / double-click). */
   onOpen: (path: string, event?: ModClickEvent) => void
 }
 
 /**
- * One note in the All Notes table. Clicking the row body **selects** it (V1's
+ * One note in the All Notes table. Clicking the row body **selects** it (Reflect Classic's
  * multi-select: plain = exclusive, ⌘/Ctrl = toggle, Shift = range); the
  * indicator gutter toggles it; the subject or a double-click opens the note.
  */

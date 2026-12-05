@@ -1,6 +1,6 @@
-//! Reflect V1 export import.
+//! Reflect Classic export import.
 //!
-//! Reflect V1 now exports the same markdown graph layout Reflect Open reads:
+//! Reflect Classic now exports the same markdown graph layout Reflect Open reads:
 //! `daily/`, `notes/`, optional `assets/`, plus ignorable local metadata. The
 //! import path is therefore a bounded archive extraction into the active graph,
 //! not a content migration — with one addition: attachments the notes link
@@ -18,9 +18,9 @@
 //! move), a conflicting daily note has the imported entry's body appended
 //! (one day, one note — the merge is idempotent across re-imports), and a
 //! conflicting asset lands suffixed with the imported notes' literal
-//! `assets/…` links rewritten to follow it. Every real V1 import hits at
+//! `assets/…` links rewritten to follow it. Every real Reflect Classic import hits at
 //! least one conflict (a fresh graph seeds `notes/how-to-use-reflect.md`,
-//! which V1 exports also carry), so a fatal conflict policy would fail
+//! which Reflect Classic exports also carry), so a fatal conflict policy would fail
 //! practically every import.
 
 use std::collections::{HashMap, HashSet};
@@ -139,7 +139,7 @@ impl PreparedImport {
     }
 }
 
-/// Read and validate a user-selected Reflect V1 export zip against `root`,
+/// Read and validate a user-selected Reflect Classic export zip against `root`,
 /// without writing anything.
 pub fn prepare_zip_import(root: &Path, zip_path: &Path) -> AppResult<PreparedImport> {
     prepare_zip_import_from(root, zip_path, import_assets::V1_ASSET_URL_PREFIXES)
@@ -180,7 +180,7 @@ fn prepare_zip_import_from(
     })
 }
 
-/// Two distinct URLs can serve the same attachment (V1 stored one upload per
+/// Two distinct URLs can serve the same attachment (Reflect Classic stored one upload per
 /// link). When a download matches an already-planned asset's name and bytes,
 /// both links share that one file instead of persisting a `-2` duplicate.
 fn planned_duplicate(
@@ -203,7 +203,7 @@ fn ensure_has_notes(entries: &[ImportEntry]) -> AppResult<()> {
         .any(|entry| is_note_markdown(&entry.relative))
     {
         return Err(AppError::not_found(
-            "that doesn't look like a Reflect V1 export — no notes found under daily/ or notes/",
+            "that doesn't look like a Reflect Classic export — no notes found under daily/ or notes/",
         ));
     }
     Ok(())
@@ -634,7 +634,7 @@ fn suffixed_relative(relative: &str, suffix: usize) -> String {
 fn read_zip_entries(path: &Path) -> AppResult<Vec<ImportEntry>> {
     let file = fs::File::open(path).map_err(|err| {
         AppError::io(format!(
-            "could not open Reflect V1 export {}: {err}",
+            "could not open Reflect Classic export {}: {err}",
             path.display()
         ))
     })?;
@@ -996,7 +996,7 @@ mod tests {
     }
 
     /// The reported migration blocker: a fresh graph seeds
-    /// `notes/how-to-use-reflect.md` and every V1 export carries its own
+    /// `notes/how-to-use-reflect.md` and every Reflect Classic export carries its own
     /// differing copy, so a fatal conflict policy failed practically every
     /// import. A conflicting note now lands under a suffixed name, with the
     /// existing note untouched.
@@ -1006,8 +1006,11 @@ mod tests {
         fs::create_dir_all(root.path().join("notes")).unwrap();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("notes/a.md", "# V1\n")])).unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("notes/a.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.imported_files, 1);
         assert_eq!(summary.renamed_files, 1);
@@ -1018,7 +1021,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(root.path().join("notes/a-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 
@@ -1031,7 +1034,7 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(
             root.path().join("daily/2026-07-04.md"),
-            "# July 4th, 2026\n\n- written in V2\n",
+            "# July 4th, 2026\n\n- written in Reflect Open\n",
         )
         .unwrap();
 
@@ -1039,7 +1042,7 @@ mod tests {
             root.path(),
             entries(&[(
                 "daily/2026-07-04.md",
-                "---\nid: abc\n---\n\n# July 4th, 2026\n\n- written in V1\n",
+                "---\nid: abc\n---\n\n# July 4th, 2026\n\n- written in Reflect Classic\n",
             )]),
         )
         .unwrap();
@@ -1052,7 +1055,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(root.path().join("daily/2026-07-04.md")).unwrap(),
-            "# July 4th, 2026\n\n- written in V2\n\n- written in V1\n"
+            "# July 4th, 2026\n\n- written in Reflect Open\n\n- written in Reflect Classic\n"
         );
     }
 
@@ -1064,12 +1067,12 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(
             root.path().join("daily/2026-07-04.md"),
-            "# July 4th, 2026\n\n- written in V2\n",
+            "# July 4th, 2026\n\n- written in Reflect Open\n",
         )
         .unwrap();
         let pairs = [(
             "daily/2026-07-04.md",
-            "# July 4th, 2026\n\n- written in V1\n",
+            "# July 4th, 2026\n\n- written in Reflect Classic\n",
         )];
         import_entries_into_graph(root.path(), entries(&pairs)).unwrap();
 
@@ -1080,7 +1083,7 @@ mod tests {
         assert!(second.changed_paths.is_empty());
         assert_eq!(
             fs::read_to_string(root.path().join("daily/2026-07-04.md")).unwrap(),
-            "# July 4th, 2026\n\n- written in V2\n\n- written in V1\n"
+            "# July 4th, 2026\n\n- written in Reflect Open\n\n- written in Reflect Classic\n"
         );
     }
 
@@ -1118,15 +1121,17 @@ mod tests {
         fs::create_dir_all(root.path().join("daily")).unwrap();
         fs::write(root.path().join("daily/scratch.md"), "# Mine\n").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("daily/scratch.md", "# V1\n")]))
-                .unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("daily/scratch.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.renamed_files, 1);
         assert_eq!(summary.merged_files, 0);
         assert_eq!(
             fs::read_to_string(root.path().join("daily/scratch-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 
@@ -1151,7 +1156,7 @@ mod tests {
         names
     }
 
-    /// The reported German/Swiss bug: a V1 export holding both `füsse.md`
+    /// The reported German/Swiss bug: a Reflect Classic export holding both `füsse.md`
     /// and `füße.md` — distinct notes that macOS folds to one path — must
     /// import both, the aliased one under a `-2` suffix, instead of failing
     /// with "import would overwrite existing files".
@@ -1441,8 +1446,11 @@ mod tests {
         fs::create_dir_all(root.path().join("notes")).unwrap();
         fs::write(root.path().join("notes/.a.md.icloud"), "placeholder").unwrap();
 
-        let summary =
-            import_entries_into_graph(root.path(), entries(&[("notes/a.md", "# V1\n")])).unwrap();
+        let summary = import_entries_into_graph(
+            root.path(),
+            entries(&[("notes/a.md", "# Reflect Classic\n")]),
+        )
+        .unwrap();
 
         assert_eq!(summary.imported_files, 1);
         assert_eq!(summary.renamed_files, 1);
@@ -1450,7 +1458,7 @@ mod tests {
         assert!(root.path().join("notes/.a.md.icloud").exists());
         assert_eq!(
             fs::read_to_string(root.path().join("notes/a-2.md")).unwrap(),
-            "# V1\n"
+            "# Reflect Classic\n"
         );
     }
 

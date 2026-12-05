@@ -17,7 +17,7 @@ import { usePrefersReducedMotion } from '@/mobile/use-reduced-motion.ts'
  * slide, so the rest are cheap empty cells. Swiping within
  * {@link RECENTER_MARGIN} of an edge (or a date-link beyond the window)
  * re-anchors it around the current day, so both directions stay effectively
- * infinite (V1 parity). The desktop daily stream shares the window math
+ * infinite (Reflect Classic parity). The desktop daily stream shares the window math
  * ({@link createDayWindow}) with a wider, asymmetric reach — but it truly
  * virtualizes its rows, where the carousel renders every day cell and
  * only mounts the slides near the selection.

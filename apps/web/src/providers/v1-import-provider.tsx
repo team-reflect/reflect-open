@@ -27,7 +27,7 @@ interface V1ImportProviderProps {
 }
 
 /**
- * Owns the Reflect V1 import for the workspace: the settings section only
+ * Owns the Reflect Classic import for the workspace: the settings section only
  * picks the zip; the import itself lives in a `V1ImportService` of this
  * workspace so navigating away from settings can't orphan it. Renders the
  * modal progress dialog ({@link V1ImportDialog}) above the routed views — the
@@ -64,7 +64,7 @@ export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElem
 }
 
 /**
- * The workspace's Reflect V1 import: the service, whose state is a `Store`, and its controls.
+ * The workspace's Reflect Classic import: the service, whose state is a `Store`, and its controls.
  */
 export function useV1Import(): V1ImportContextValue {
   const context = use(V1ImportContext)

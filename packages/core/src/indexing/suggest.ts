@@ -220,7 +220,7 @@ export function rankWikiSuggestions(
 /**
  * Fold generated date suggestions into the ranked index results for the `[[`
  * menu. Dates lead the list — except an exact title/alias match keeps the very
- * top slot, the way V1 lets a note literally titled "Today" outrank the
+ * top slot, the way Reflect Classic lets a note literally titled "Today" outrank the
  * generated *Today*. When a generated day already exists as an indexed daily,
  * that real row is reused (so the link resolves to the existing file) but
  * carries the phrase, and a day never appears twice.

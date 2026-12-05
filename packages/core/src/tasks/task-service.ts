@@ -38,7 +38,7 @@ interface SnippetTaskClick {
  * Reads, edits and adds round-checkbox tasks across notes (Plan 18), plus the
  * struck set.
  *
- * The struck set is V1's middle state where a checked task keeps showing
+ * The struck set is Reflect Classic's middle state where a checked task keeps showing
  * (struck) in the list until you archive it. It is view state, not durable
  * state: a checked task is already `[x]` on disk, and "archived" only means
  * "stop showing it in the active list", which the markdown does not encode.

@@ -44,7 +44,7 @@ export interface DailyNoteService {
    */
   listDailyNotes(range: DailyNotesRange): Promise<DailyNoteRow[]>
   /**
-   * V1's wake-to-today: calls `listener` with the new date when the app
+   * Reflect Classic's wake-to-today: calls `listener` with the new date when the app
    * returns to the foreground on a later calendar date than it was last seen
    * on. An app left open across midnight rolls over through
    * `TodayService` instead, so this only reports the backgrounded case. The

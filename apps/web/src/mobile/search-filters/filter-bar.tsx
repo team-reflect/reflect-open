@@ -37,7 +37,7 @@ function tagsLabel(selected: string[], facets: TagFacet[]): string {
 }
 
 /**
- * The filter badge row under the All tab's search bar (Plan 19, V1 parity):
+ * The filter badge row under the All tab's search bar (Plan 19, Reflect Classic parity):
  * horizontally scrollable chips that AND together — Pinned, Tags, Linked
  * to/by, Updated, Daily — with a Reset chip appearing once anything is
  * active. Chips with a value set open their picker drawer to change it.

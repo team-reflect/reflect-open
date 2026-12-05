@@ -128,7 +128,7 @@ describe('slashItems', () => {
     const { templates } = setup({ files })
     const items = await templates.slashItems(returnNull)
     expect(items.map(({ id, label, keywords }) => ({ id, label, keywords }))).toEqual([
-      // The shared "template" keyword is the v1 `/template` affordance.
+      // The shared "template" keyword is the Reflect Classic `/template` affordance.
       { id: 'templates/journal.md', label: 'Journal', keywords: ['template'] },
       { id: 'templates/person.md', label: 'Person', keywords: ['template'] },
     ])

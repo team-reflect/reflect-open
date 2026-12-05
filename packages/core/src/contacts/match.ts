@@ -64,11 +64,11 @@ export function matchContactForTitle(
 
 /**
  * The filter for contacts in the `[[` link menu, over name-lookup
- * `candidates`. v1 mixed contacts into the backlink autocomplete so a person
+ * `candidates`. Reflect Classic mixed contacts into the backlink autocomplete so a person
  * note could be born from the address book. Unlike the card's exact rule,
  * this keeps the framework's word-prefix matches (typing "Ada" should offer
  * "Ada Lovelace"). One row per name; contacts without a name or any details
- * are dropped, mirroring v1's valid-contact filter; at most `limit` rows.
+ * are dropped, mirroring Reflect Classic's valid-contact filter; at most `limit` rows.
  */
 export function pickContactLinkSuggestions(
   candidates: readonly ContactMatch[],

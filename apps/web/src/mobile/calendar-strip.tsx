@@ -36,7 +36,7 @@ interface CalendarStripProps {
 }
 
 /**
- * V1's calendar strip: a month header over a **pageable** week row — seven
+ * Reflect Classic's calendar strip: a month header over a **pageable** week row — seven
  * day-of-week / day-number cells per week, swipe left/right to browse whole
  * weeks, tap a cell to select that day. Browsing moves the header month with
  * the visible week; the strip snaps back to the selection's week whenever the

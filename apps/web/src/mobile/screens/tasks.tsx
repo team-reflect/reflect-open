@@ -39,7 +39,7 @@ interface MobileTasksProps {
 }
 
 /**
- * The Tasks tab (V1 mobile's third tab over Plan 18's shipped data layer): every
+ * The Tasks tab (Reflect Classic mobile's third tab over Plan 18's shipped data layer): every
  * open task across the graph in desktop's exact groups — Current / Overdue /
  * Upcoming, then per-note — via the same task rows, grouping
  * ({@link useVisibleTaskGroups}) and task commands the desktop view uses;
@@ -49,7 +49,7 @@ interface MobileTasksProps {
  * sheet carries desktop's bucket toggles and "Show archived". Swiping a row
  * left reveals the note list's two actions, open the source note and delete the
  * task; one row's actions show at a time and scrolling closes them. Completing
- * keeps the row struck (V1's middle state) until Archive hides this session's
+ * keeps the row struck (Reflect Classic's middle state) until Archive hides this session's
  * completed tasks.
  */
 export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactElement {
@@ -110,7 +110,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
     [haptics],
   )
 
-  // The group headers' "+" (V1): drop any search filter so the new row is
+  // The group headers' "+" (Reflect Classic): drop any search filter so the new row is
   // visible, then open its quick-edit sheet with the editor focused.
   const onAdd = useCallback(
     (target: InsertTaskTarget): void => {

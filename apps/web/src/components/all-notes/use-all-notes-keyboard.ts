@@ -14,7 +14,7 @@ export interface AllNotesKeyboardOptions {
   onRequestTrash: () => void
   /** The All Notes surface; shortcuts back off when focus is outside it. */
   rootRef: RefObject<HTMLElement | null>
-  /** Bring a row into view after a keyboard move (V1 scrolls the selection). */
+  /** Bring a row into view after a keyboard move (Reflect Classic scrolls the selection). */
   scrollToIndex: (index: number) => void
 }
 
@@ -22,7 +22,7 @@ export interface AllNotesKeyboardOptions {
 const OWNS_KEYS = '[role="menu"], [role="dialog"], [role="listbox"], input, textarea'
 
 /**
- * The All Notes view's keyboard shortcuts (V1 parity), bound to a single
+ * The All Notes view's keyboard shortcuts (Reflect Classic parity), bound to a single
  * `document` keydown listener for the screen's life — so they work the moment
  * you're on the screen (which focuses its surface on mount), without first
  * clicking into the list. Mirrors {@link import('@/lib/tasks/use-task-keyboard.ts').useTaskKeyboard},

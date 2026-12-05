@@ -142,7 +142,7 @@ export function DayCalendar({ selectedDate, today }: DayCalendarProps): ReactEle
                     className={cn(
                       'relative cursor-default py-1.5 text-xs',
                       // Today stays fully visible even as an adjacent-month
-                      // padding cell (a fix over V1, which dims it there too).
+                      // padding cell (a fix over Reflect Classic, which dims it there too).
                       !cell.inMonth && !isSelected && !isToday && 'opacity-20',
                     )}
                   >

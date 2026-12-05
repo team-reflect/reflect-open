@@ -10,9 +10,9 @@ import {
 } from '@reflect/core'
 
 /**
- * The All tab's badge-filter model (Plan 19, V1 parity): AND-composed filters
- * that ride alongside the free-text search. V2 vocabulary drops V1's
- * *Published* (publishing has no v2 meaning) and *Created at* (the index has
+ * The All tab's badge-filter model (Plan 19, Reflect Classic parity): AND-composed filters
+ * that ride alongside the free-text search. Reflect Open vocabulary drops Reflect Classic's
+ * *Published* (publishing has no Reflect Open meaning) and *Created at* (the index has
  * no creation time — markdown carries none, and file birthtimes don't survive
  * Git/iCloud sync); everything else maps onto {@link ParsedSearchQuery}'s
  * existing filter dimensions, so the badges and typed `#tag`/`is:` tokens are
@@ -95,7 +95,7 @@ export interface PendingTag {
 }
 
 /**
- * A trailing `#…` token switches search into tag matching (V1): the token is
+ * A trailing `#…` token switches search into tag matching (Reflect Classic): the token is
  * held out of the search text and drives tag suggestions instead, so a
  * half-typed tag never becomes a zero-result hard filter.
  */
@@ -173,7 +173,7 @@ export function buildAllNotesSearch(
 }
 
 /**
- * Free-text searches cap at the same row budget V1's list search used.
+ * Free-text searches cap at the same row budget Reflect Classic's list search used.
  */
 export const ALL_NOTES_SEARCH_LIMIT = 50
 
@@ -181,7 +181,7 @@ export const ALL_NOTES_SEARCH_LIMIT = 50
  * How the All tab runs a composed query: free text is a ranked, capped
  * search; without text the query is the list itself — uncapped (the screen
  * virtualizes), notes-only (dailies live in the stream unless the Daily
- * filter asks for them), pinned first (V1's list order).
+ * filter asks for them), pinned first (Reflect Classic's list order).
  */
 export function searchPlanFor(parsed: ParsedSearchQuery): FilteredSearchOptions {
   return parsed.text !== ''

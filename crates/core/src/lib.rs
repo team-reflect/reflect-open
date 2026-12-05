@@ -89,7 +89,7 @@ pub struct Core {
     pub watcher: watcher::WatcherState,
     /// The embedding runtime.
     pub embed: embed::EmbedState,
-    /// The running Reflect V1 import's cancellation flag.
+    /// The running Reflect Classic import's cancellation flag.
     pub import_cancel: ImportCancel,
     /// The in-flight streamed asset uploads.
     pub asset_uploads: AssetUploads,

@@ -5,7 +5,7 @@ import RecordingShared
 import AppIntents
 
 /// Siri / Shortcuts entry points for audio memos (audio-memos wave 3,
-/// V1 parity: "Start recording in Reflect").
+/// Reflect Classic parity: "Start recording in Reflect").
 ///
 /// These compile into the app target, so `perform()` runs in the app's own
 /// process — but in a different module from the host of the recording

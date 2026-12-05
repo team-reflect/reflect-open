@@ -1,7 +1,7 @@
-//! Remote-asset localization for the Reflect V1 import.
+//! Remote-asset localization for the Reflect Classic import.
 //!
-//! V1 notes link attachments straight at Firebase Storage and Reflect's asset
-//! CDN. An import must not leave a graph depending on Reflect V1's
+//! Reflect Classic notes link attachments straight at Firebase Storage and Reflect's asset
+//! CDN. An import must not leave a graph depending on Reflect Classic's
 //! infrastructure, so every such URL is downloaded into the graph's `assets/`
 //! directory and the markdown link is rewritten to the relative `assets/…`
 //! path.
@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use reflect_types::{AppError, AppResult};
 
-/// Only asset links on Reflect V1's storage hosts are localized; every other
+/// Only asset links on Reflect Classic's storage hosts are localized; every other
 /// URL in the export is an ordinary link and imports untouched.
 pub const V1_ASSET_URL_PREFIXES: &[&str] = &[
     "https://firebasestorage.googleapis.com/",
@@ -62,7 +62,7 @@ pub struct FetchedAsset {
 /// Find every remote-asset URL in `markdown` that starts with one of
 /// `prefixes`.
 ///
-/// V1 exports escape URL punctuation the CommonMark way (`?alt=media\&token=`),
+/// Reflect Classic exports escape URL punctuation the CommonMark way (`?alt=media\&token=`),
 /// so the span keeps the escaped bytes (for splicing) while `url` holds the
 /// unescaped form (for fetching). A span ends at whitespace or any character
 /// that terminates a markdown link destination.
@@ -267,7 +267,7 @@ async fn fetch_asset(
         });
     }
     if !status.is_success() {
-        tracing::warn!(%url, %status, "V1 asset is gone; keeping the remote link");
+        tracing::warn!(%url, %status, "Reflect Classic asset is gone; keeping the remote link");
         return Ok(DownloadOutcome::Gone);
     }
 
@@ -287,7 +287,7 @@ async fn fetch_asset(
 /// The best original filename available: the `Content-Disposition` filename
 /// Firebase Storage serves (the name the attachment was uploaded with), else
 /// the object id from the URL path. Either way, a name without an extension
-/// gets one inferred from the response's `Content-Type` — V1 stored many
+/// gets one inferred from the response's `Content-Type` — Reflect Classic stored many
 /// attachments under their bare content id.
 fn original_name(response: &reqwest::Response, url: &str) -> String {
     let name = response

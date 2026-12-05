@@ -9,7 +9,7 @@ export type TaskDraftResolution =
 /**
  * Decide the outcome of finishing an inline task edit (Plan 18). Whitespace-only
  * differences don't count, so re-selecting and tabbing away never rewrites the
- * file; clearing the content deletes the task (V1's empty-task behavior); any
+ * file; clearing the content deletes the task (Reflect Classic's empty-task behavior); any
  * other change commits the trimmed content.
  */
 export function resolveTaskEdit(initial: string, current: string): TaskDraftResolution {

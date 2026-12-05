@@ -12,7 +12,7 @@ import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
  * One note, opened from a wiki link, the new-note action, or (later) search
  * (Plan 19). Lazy like the desktop note route, so a link to a not-yet-created
  * note opens an empty editor and the file is born on the first keystroke; a
- * fresh untitled note (`+`, V1 parity) autofocuses so the keyboard is up and
+ * fresh untitled note (`+`, Reflect Classic parity) autofocuses so the keyboard is up and
  * typing names it via the ghost-title flow. That is the only arrival that
  * focuses: navigating here (wiki link, backlink, All list, back) never raises
  * the keyboard — a focus during the stack animation would pull the keyboard

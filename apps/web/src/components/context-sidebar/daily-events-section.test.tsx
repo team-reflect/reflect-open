@@ -138,7 +138,7 @@ describe('DailyEventsSection', () => {
     // Suggested attendees: people who haven't declined, excluding the user.
     await expect.element(page.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(page.getByText('Room 4').query()).toBeNull()
-    // Recurring events default the create-backlinked-note choice on (v1).
+    // Recurring events default the create-backlinked-note choice on (Reflect Classic).
     const checkbox = page.getByRole('checkbox')
     await expect.element(checkbox).toHaveAttribute('aria-checked', 'true')
   })

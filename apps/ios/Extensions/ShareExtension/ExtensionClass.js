@@ -5,7 +5,7 @@
 // capture still saves with one; the app's enrichment pass replaces it later.
 //
 // Keys with null/undefined values must be omitted entirely: they break the
-// NSSecureCoding → NSDictionary bridge on the Swift side (V1 hit this on
+// NSSecureCoding → NSDictionary bridge on the Swift side (Reflect Classic hit this on
 // pages with no description).
 
 class ExtensionClass {

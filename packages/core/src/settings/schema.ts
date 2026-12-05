@@ -559,7 +559,7 @@ export type AiPromptMode = z.infer<typeof aiPromptModeSchema>
 /**
  * One saved AI selection prompt: a label for the picker and a body sent to
  * the provider. The body may reference the selection with the
- * `{{selectedText}}` placeholder (old Reflect's syntax, so saved v1 prompts
+ * `{{selectedText}}` placeholder (old Reflect's syntax, so saved Reflect Classic prompts
  * port over verbatim); a body without the placeholder gets the selection
  * appended after it.
  */

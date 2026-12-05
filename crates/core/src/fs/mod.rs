@@ -42,14 +42,14 @@ impl Core {
         open_graph(&self.graph, &root)
     }
 
-    /// Command: import a user-selected Reflect V1 export `.zip` into the open
-    /// graph. V1's export is already the graph folder shape, so this extracts
+    /// Command: import a user-selected Reflect Classic export `.zip` into the open
+    /// graph. Reflect Classic's export is already the graph folder shape, so this extracts
     /// safe entries directly under the current root; existing files are never
     /// replaced (and never fail the import — identical files skip,
     /// conflicting notes rename, conflicting daily notes merge). Attachments
     /// the notes link to on Firebase Storage or Reflect's asset CDN are
     /// downloaded into `assets/` first and the links rewritten, so the
-    /// imported graph doesn't depend on Reflect V1's infrastructure staying
+    /// imported graph doesn't depend on Reflect Classic's infrastructure staying
     /// up. Progress is emitted as `import:progress` events, and
     /// [`Core::graph_import_cancel`] aborts the run before anything lands in
     /// the graph.
@@ -112,7 +112,7 @@ impl Core {
         Ok(summary)
     }
 
-    /// Command: cancel the running Reflect V1 import (a no-op when none is
+    /// Command: cancel the running Reflect Classic import (a no-op when none is
     /// running). The import aborts before any graph write, so cancellation is
     /// always safe.
     pub fn graph_import_cancel(&self) {

@@ -7,7 +7,7 @@ import { noop } from '@ocavue/utils'
 
 /**
  * How long the recording UI must survive before a delivered native action is
- * confirmed (V1 parity): a webview crash during presentation must leave the
+ * confirmed (Reflect Classic parity): a webview crash during presentation must leave the
  * action queued so it re-fires on the next launch.
  */
 const ACTION_CONFIRM_DELAY_MS = 2000

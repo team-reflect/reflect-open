@@ -4,15 +4,15 @@ import { compareTaskPaths } from '../markdown/task-path.ts'
 import type { OpenTask } from './open-task.ts'
 
 /**
- * Grouping for the Tasks view (Plan 18), faithful to V1's `task-view.ts`: open
+ * Grouping for the Tasks view (Plan 18), faithful to Reflect Classic's `task-view.ts`: open
  * tasks split into date buckets — **Current / Overdue / Upcoming** in that
  * display order — followed by one section per note that holds undated tasks.
  *
  * A task's date is its explicit **due date** when it has one — the first calendar
- * `[[YYYY-MM-DD]]` link inside the item (V1's "scheduling is association") — else
- * its source note's daily date. The buckets follow V1 exactly, and Overdue is
+ * `[[YYYY-MM-DD]]` link inside the item (Reflect Classic's "scheduling is association") — else
+ * its source note's daily date. The buckets follow Reflect Classic exactly, and Overdue is
  * **asymmetric**: only an explicit due date in the past makes a task overdue. A
- * bare checkbox in a past daily note is *Current*, not Overdue — V1 treats an
+ * bare checkbox in a past daily note is *Current*, not Overdue — Reflect Classic treats an
  * un-rescheduled daily task as still current, not late. A task with no date at
  * all (no due date, in a regular note) groups under its note's title.
  *
@@ -118,11 +118,11 @@ function effectiveDate(task: OpenTask): string | null {
 export function taskDateBucket(task: OpenTask, today: string): TaskGroupKind {
   const date = effectiveDate(task)
   if (date === null) {
-    // No due date and no daily date: V1's "unscheduled", grouped by note.
+    // No due date and no daily date: Reflect Classic's "unscheduled", grouped by note.
     return 'note'
   }
   if (task.dueDate !== null && task.dueDate < today) {
-    // Overdue keys off the explicit due date ALONE (V1's asymmetry): a bare
+    // Overdue keys off the explicit due date ALONE (Reflect Classic's asymmetry): a bare
     // task in a past daily note is not overdue, it is Current.
     return 'overdue'
   }

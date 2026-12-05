@@ -22,7 +22,7 @@ export interface BacklinkSource {
 
 /**
  * Group flat backlink rows by their source note, preserving the query's
- * most-recent-source-first order (V1 parity). Empty snippets (a source that
+ * most-recent-source-first order (Reflect Classic parity). Empty snippets (a source that
  * vanished between the index query and the file read) are dropped, but the
  * source group itself still renders so the reference stays discoverable.
  */

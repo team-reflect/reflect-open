@@ -213,7 +213,7 @@ describe('useTaskKeyboard', () => {
     expect(onConvertToBullet).not.toHaveBeenCalled()
   })
 
-  it('plain ⌫ removes a single empty row and selects the previous (V1)', async () => {
+  it('plain ⌫ removes a single empty row and selects the previous (Reflect Classic)', async () => {
     const a = task({ notePath: 'notes/a.md', astPath: [2], text: 'first' })
     const empty = task({ notePath: 'notes/b.md', astPath: [2], text: '' })
     const selection = makeSelection({
@@ -241,7 +241,7 @@ describe('useTaskKeyboard', () => {
     })
   })
 
-  it('plain ⌫ leaves a multi-selection untouched (ambiguous, V1)', async () => {
+  it('plain ⌫ leaves a multi-selection untouched (ambiguous, Reflect Classic)', async () => {
     const empty = task({ notePath: 'notes/a.md', astPath: [2], text: '' })
     const full = task({
       notePath: 'notes/b.md',
@@ -264,7 +264,7 @@ describe('useTaskKeyboard', () => {
     expect(commands.remove).not.toHaveBeenCalled()
   })
 
-  it('Escape clears the selection and the search query together (V1)', async () => {
+  it('Escape clears the selection and the search query together (Reflect Classic)', async () => {
     const { selection, setQuery } = await mount({
       selection: makeSelection({ selectedCount: 1 }),
       query: 'milk',

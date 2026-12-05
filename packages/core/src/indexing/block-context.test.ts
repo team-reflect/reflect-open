@@ -149,7 +149,7 @@ describe('blockContextAt', () => {
     )
   })
 
-  it('co-groups sibling branches through any of the target keys, like V1 id matching', () => {
+  it('co-groups sibling branches through any of the target keys, like Reflect Classic id matching', () => {
     const content = [
       '- parent line',
       '  - one [[Project X]]',

@@ -21,7 +21,7 @@ interface WeekRowProps {
 
 /**
  * One week slide of the calendar strip: seven day-of-week / day-number cells,
- * the selected day circled, today dotted (V1's presentation). The selection
+ * the selected day circled, today dotted (Reflect Classic's presentation). The selection
  * circle is a single shared element that slides between the row's days.
  * Memoized on the narrowed `selectedDay`/`todayDay` props so the dozens of
  * off-screen week slides skip re-rendering when the selection moves within
@@ -91,7 +91,7 @@ function WeekRowComponent({
               {formatDate(day, 'd')}
             </span>
             {/* A daily note takes the strip's marker slot. Otherwise it keeps
-                V1's Today dot when today is not selected. */}
+                Reflect Classic's Today dot when today is not selected. */}
             <span
               aria-hidden
               data-testid={hasDailyNote ? `note-dot-${day}` : undefined}

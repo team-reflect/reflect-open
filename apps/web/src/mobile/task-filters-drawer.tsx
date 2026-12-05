@@ -22,7 +22,7 @@ const BUCKETS: ReadonlyArray<{ key: keyof TaskFilters; label: string }> = [
 ]
 
 /**
- * The Tasks tab's filter sheet (V1 mobile's filters modal, desktop's "Task
+ * The Tasks tab's filter sheet (Reflect Classic mobile's filters modal, desktop's "Task
  * filters" menu as a bottom sheet): the five bucket toggles plus "Show
  * archived", which reveals the whole completed history. Rows toggle without
  * closing, so several filters flip in one visit — the drawer dismisses by

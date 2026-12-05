@@ -4,7 +4,7 @@ import type { AiPrompt } from '../settings/schema.ts'
  * The editor AI menu's prompt library: the user's saved prompts followed by a
  * curated built-in set (the most-used transformations from old Reflect, with
  * their battle-tested prompt bodies). A prompt body references the selection
- * with the `{{selectedText}}` placeholder — old Reflect's syntax, so saved v1
+ * with the `{{selectedText}}` placeholder — old Reflect's syntax, so saved Reflect Classic
  * prompts port over verbatim.
  */
 

@@ -99,7 +99,7 @@ export function useDayEvents(date: string): CalendarEvent[] {
 /**
  * Re-run every calendar query when EventKit reports a change (an edit in
  * Calendar.app, an account sync, a permission flip) — live reads instead of
- * v1's ten-minute poll. Mount once per surface that shows calendar data.
+ * Reflect Classic's ten-minute poll. Mount once per surface that shows calendar data.
  */
 export function useCalendarChangeInvalidation(enabled: boolean): void {
   const queryClient = useQueryClient()

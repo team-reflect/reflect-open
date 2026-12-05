@@ -16,7 +16,7 @@ interface DaySlideProps {
   selected: boolean
   /**
    * Shared per-day scroll offsets, owned by the carousel so they outlive this
-   * slide (slides beyond the mount radius unmount; V1 preserves each day's
+   * slide (slides beyond the mount radius unmount; Reflect Classic preserves each day's
    * scroll position across swipes).
    */
   scrollMemory: Map<string, number>
@@ -116,7 +116,7 @@ export function DaySlide({
           short day keeps them on screen instead of pushing them past the
           fold, while the reserved space stays click-to-focus. */}
       <div ref={contentRef} className="flex min-h-full flex-col">
-        {/* The date is the daily note's subject (V1 / desktop parity) —
+        {/* The date is the daily note's subject (Reflect Classic / desktop parity) —
             chrome above the editor, formatted per the user's setting,
             tinted on today. Shares the note body's gutter. */}
         <h2
@@ -168,7 +168,7 @@ function DaySlideContent({
       <NotePane
         path={dailyPath(day)}
         autoFocus={focusRequested}
-        // V1's double-tap-to-today is a capture gesture: the caret (and the
+        // Reflect Classic's double-tap-to-today is a capture gesture: the caret (and the
         // scroll) land at the end of the day's content, ready to append.
         autoFocusSelection="end"
         onAutoFocused={onAutoFocused}

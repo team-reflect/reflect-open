@@ -98,7 +98,7 @@ class AutocompleteSuggestionServiceImpl implements AutocompleteSuggestionService
     const { generation } = session
     const current = settings.get()
     const { dateFormat, weekStartDay } = current
-    // Contacts join the menu (v1's backlink-menu behavior) only while the
+    // Contacts join the menu (Reflect Classic's backlink-menu behavior) only while the
     // integration is on and the permission readable.
     const contactsInMenu = contacts.canLookup(current)
     const dateContext = {

@@ -40,10 +40,10 @@ interface TaskRowProps {
 }
 
 /**
- * One task row in the Tasks view (V1 design): a circle checkbox that toggles
+ * One task row in the Tasks view (Reflect Classic design): a circle checkbox that toggles
  * the task (the guarded write-back, Plan 18), the task content with inline date
  * and link chips ({@link TaskText}), and a source-note link on the right.
- * Clicking the row body **selects** it (V1's
+ * Clicking the row body **selects** it (Reflect Classic's
  * multi-select); a plain click selects exclusively, ⌘/Ctrl toggles, Shift
  * extends a range. Completing optimistically drops the row; an archived
  * (completed) row shows struck through. The sole selection shows the inline

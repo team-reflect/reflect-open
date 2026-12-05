@@ -51,7 +51,7 @@ export interface CalendarEventsService extends Store<CalendarEventsState> {
   listDayEvents(date: string, calendarIds: readonly string[]): Promise<CalendarEvent[]>
   /**
    * Call `listener` when EventKit reports a change (an edit in Calendar.app,
-   * an account sync, a permission flip): live reads instead of v1's
+   * an account sync, a permission flip): live reads instead of Reflect Classic's
    * ten-minute poll.
    */
   subscribeChanged(listener: () => void): Unlisten

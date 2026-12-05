@@ -288,7 +288,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
         {(_, index) => {
           const date = dateAtIndex(dayWindow, index)
           const isToday = date === today
-          // V1's daily-note sizing: past days hug their content (an empty day
+          // Reflect Classic's daily-note sizing: past days hug their content (an empty day
           // collapses to a short row), while today and future days reserve
           // most of a viewport of writing room. ISO dates compare lexically.
           const isPast = date < today
@@ -309,7 +309,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
                 setFocusIndex(index)
               }}
             >
-              {/* V1 renders the date as the note's H1-sized subject, with
+              {/* Reflect Classic renders the date as the note's H1-sized subject, with
                   today's tinted brand (its `highlightSubject`). */}
               <h2
                 className={cn(

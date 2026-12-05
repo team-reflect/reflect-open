@@ -662,7 +662,7 @@ describe('createGitSyncService', () => {
   })
 
   it('adopts a hand-wired generic remote without any stored credential', async () => {
-    // Plan 16 V1: a non-GitHub origin (here SSH) needs no GitHub sign-in —
+    // Plan 16 Reflect Classic: a non-GitHub origin (here SSH) needs no GitHub sign-in —
     // its credentials live with the user's git tooling, resolved in Rust.
     const { calls, invocations } = fakeServices({
       auth: null,

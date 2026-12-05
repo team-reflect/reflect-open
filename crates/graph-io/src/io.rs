@@ -540,7 +540,7 @@ fn file_meta_from(entry: reflect_graph_paths::FileEntry) -> FileMeta {
     }
 }
 
-/// The staging directory for in-flight uploads (and the V1 import's asset
+/// The staging directory for in-flight uploads (and the Reflect Classic import's asset
 /// downloads): inside the graph (so the commit rename stays on one
 /// filesystem) but under `.reflect/` (so the watcher, indexer, and sync never
 /// see a partial file).

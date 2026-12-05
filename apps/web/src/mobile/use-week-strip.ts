@@ -46,7 +46,7 @@ export interface WeekStrip {
 }
 
 /**
- * Drives the calendar strip's week paging (V1 parity): a native horizontal
+ * Drives the calendar strip's week paging (Reflect Classic parity): a native horizontal
  * scroller that snaps to one week slide at a time, over a re-centering
  * {@link WeekWindow}. Paging **browses** — it moves the visible week (and the
  * month header) without changing the selection; tapping a day navigates, and

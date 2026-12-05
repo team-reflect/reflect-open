@@ -26,14 +26,14 @@ import { pickContactForEmail } from './resolve.ts'
 /**
  * "Add to daily note" for a calendar event — the write half of the calendar
  * integration (docs/porting/calendar-meetings-integration.md). Submitting the
- * add-meeting dialog appends v1's exact line shape under the daily note's
+ * add-meeting dialog appends Reflect Classic's exact line shape under the daily note's
  * `## Meetings` heading:
  *
  *     - 9:00am met with [[Ada Lovelace]], [[Bob]] for [[Standup]]
  *
  * and creates the notes those links resolve to when they don't exist yet.
  * With "Create backlinked note" off, the meeting name is plain text (as in
- * v1), not a link — only attendees get `[[Person]]` links and notes.
+ * Reflect Classic), not a link — only attendees get `[[Person]]` links and notes.
  *
  * Attendees resolve by all known emails first
  * ({@link MeetingService.resolveAttendeeTargets}). A unique `#person` owner supplies
@@ -45,8 +45,8 @@ import { pickContactForEmail } from './resolve.ts'
  * construction: a recurring "Standup" links the same `[[Standup]]` note from
  * every day it's added.
  *
- * One deliberate v1 deviation: v1 nested an empty bullet under the line as a
- * note-taking caret target. The v2 serializer drops empty list items (the
+ * One deliberate Reflect Classic deviation: Reflect Classic nested an empty bullet under the line as a
+ * note-taking caret target. The Reflect Open serializer drops empty list items (the
  * lazy-daily contract), so writing one would just be normalized away.
  */
 
@@ -58,7 +58,7 @@ import { pickContactForEmail } from './resolve.ts'
 export const MEETINGS_HEADING = 'Meetings'
 const MEETINGS_SECTION: SectionTarget = { titles: [MEETINGS_HEADING], linked: false }
 
-/** Created notes are typed like v1 tagged them (`- Type: #link` in capture is
+/** Created notes are typed like Reflect Classic tagged them (`- Type: #link` in capture is
  * the same convention); `#person` feeds the All Notes person filter. */
 const MEETING_NOTE_BODY = '- Type: #meeting'
 const PERSON_NOTE_BODY = '- Type: #person'
@@ -77,7 +77,7 @@ export interface AddMeetingInput {
    */
   attendees: MeetingAttendee[]
   /**
-   * The dialog's "Create backlinked note?" choice (v1's `backlinkMeeting`):
+   * The dialog's "Create backlinked note?" choice (Reflect Classic's `backlinkMeeting`):
    * on links the meeting name and creates its note when missing; off writes
    * the name as plain text and creates nothing for it.
    */
@@ -91,7 +91,7 @@ export interface AddMeetingInput {
   lookupContacts?: boolean
   /**
    * The event's start time, already formatted for display (the caller owns
-   * the time-format preference, as v1 did). Omitted, the line starts at
+   * the time-format preference, as Reflect Classic did). Omitted, the line starts at
    * "Met with …".
    */
   startTime?: string
@@ -261,7 +261,7 @@ export type MeetingLineAttendee =
   | { readonly kind: 'plain'; readonly text: string }
 
 /**
- * The daily-note bullet's text, in v1's `generateMeetingListItem` shape:
+ * The daily-note bullet's text, in Reflect Classic's `generateMeetingListItem` shape:
  * `9:00am met with [[Ada]], [[Bob]] for [[Standup]]`. Attendee-less events
  * shorten to `9:00am [[Standup]]`; without a start time the phrasing
  * capitalizes to `Met with`; an un-backlinked meeting name is plain text.
@@ -469,7 +469,7 @@ class MeetingServiceImpl implements MeetingService {
     // nothing but still creating notes would be surprising. A run that failed
     // between the append and note creation still heals: the line's unresolved
     // links create their notes on click. (A plain-text line — backlink off —
-    // carries no link to match against, so, like v1, it always appends.)
+    // carries no link to match against, so, like Reflect Classic, it always appends.)
     if (input.backlinkMeeting && meetingAlreadyLinked(source, title)) {
       return { appended: false, createdNotes: [] }
     }

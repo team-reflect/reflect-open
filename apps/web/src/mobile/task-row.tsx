@@ -28,7 +28,7 @@ interface MobileTaskRowProps {
    */
   onToggle: (task: OpenTask) => void
   /**
-   * Open the quick-edit sheet for this task (V1 mobile: tap edits in place).
+   * Open the quick-edit sheet for this task (Reflect Classic mobile: tap edits in place).
    */
   onEdit: (task: OpenTask) => void
   /**
@@ -46,9 +46,9 @@ interface MobileTaskRowProps {
 }
 
 /**
- * One task row on the mobile Tasks tab (V1 mobile design over Plan 18 data): a
+ * One task row on the mobile Tasks tab (Reflect Classic mobile design over Plan 18 data): a
  * round checkbox that toggles the task through the same guarded write-back as
- * desktop — with a light haptic, V1's check feedback — and the task content
+ * desktop — with a light haptic, Reflect Classic's check feedback — and the task content
  * rendered as markdown. A completed (struck) row stays visible until archived.
  * Tapping the row body gives the same light confirmation and opens the
  * quick-edit sheet instead of desktop's multi-select; there is no inline editor
@@ -152,7 +152,7 @@ export function MobileTaskRow({
             </span>
             {showSource && task.dailyDate !== null ? (
               // The compact date, not desktop's long day label — a phone row can't
-              // spare "Mon, June 1st, 2026" (V1 mobile's small gray source label).
+              // spare "Mon, June 1st, 2026" (Reflect Classic mobile's small gray source label).
               <span className="mt-0.5 shrink-0 whitespace-nowrap text-xs text-text-muted">
                 {formatShortDate(task.dailyDate, dateFormat)}
               </span>

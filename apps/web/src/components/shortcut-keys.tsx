@@ -7,13 +7,13 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 interface ShortcutKeysProps {
   /** A keymap-registry binding, e.g. `Mod-d` or `Mod-\`. */
   binding: string
-  /** Render as borderless inline text (V1's search-bar ⌘K) instead of a keycap pill. */
+  /** Render as borderless inline text (Reflect Classic's search-bar ⌘K) instead of a keycap pill. */
   ghost?: boolean
   className?: string
 }
 
 /**
- * Renders a registry binding in the V1 idiom: all keys grouped inside a
+ * Renders a registry binding in the Reflect Classic idiom: all keys grouped inside a
  * single bordered pill (⌘D on Apple, Ctrl D elsewhere), not one keycap per
  * key. The display half of the central keymap registry — every surface that
  * hints a shortcut (sidebar, palette, settings cheat sheet) goes through

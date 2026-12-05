@@ -50,7 +50,7 @@ export interface TemplateSlashItem {
 export interface TemplateService {
   /**
    * The insertable body of a template: its markdown with any frontmatter
-   * stripped (v1 parity — template frontmatter is metadata, never content).
+   * stripped (Reflect Classic parity — template frontmatter is metadata, never content).
    */
   templateBody(path: string): Promise<string>
   /**
@@ -71,7 +71,7 @@ export interface TemplateService {
   /**
    * Create a template named `name` at a collision-free `templates/<slug>.md`
    * (the `-2` suffix policy notes use), named via frontmatter `title:` — the
-   * v1 split between name (metadata) and body (content): insertion strips
+   * Reflect Classic split between name (metadata) and body (content): insertion strips
    * frontmatter, so the name never lands in a note as a stray heading. An
    * authored H1 still works (and inserts) when the user wants one. Returns the
    * new graph-relative path. The first template write also creates the
@@ -135,7 +135,7 @@ class TemplateServiceImpl implements TemplateService {
     return templates.map((template) => ({
       id: template.path,
       label: displayNoteTitle(template.title),
-      // v1 parity: typing `/template` lists every template, whatever its name.
+      // Reflect Classic parity: typing `/template` lists every template, whatever its name.
       keywords: ['template'],
       onSelect: () => {
         void this.insertTemplate(template.path, getEditor())

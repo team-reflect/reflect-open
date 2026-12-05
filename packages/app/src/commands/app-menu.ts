@@ -7,7 +7,7 @@ import type {
 } from './app-menu-service.ts'
 
 /**
- * The native macOS application menu (the V1 Electron menu, ported). Command
+ * The native macOS application menu (the Reflect Classic Electron menu, ported). Command
  * items derive from the command registry — id, label, and accelerator come
  * from the one command definition, the same source the ⌘K palette and the ⌘/
  * cheat-sheet read — so the menu cannot drift from the bindings that fire.

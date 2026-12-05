@@ -10,7 +10,7 @@ import { useContactsCanLookup } from './use-contacts-state.ts'
  * The Apple Contact this note's title exactly matches, or `null` — the
  * suggested-contact card renders on a non-null answer. Gated hard: the
  * integration must be enabled, the permission readable, and the note a
- * non-daily one. Suppression follows v1's model:
+ * non-daily one. Suppression follows Reflect Classic's model:
  *
  * - **content** — a body that already carries contact details (an email, an
  *   `Email:`/`Phone:` bullet) gets no card, whether Add wrote them or the

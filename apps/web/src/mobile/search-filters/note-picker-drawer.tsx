@@ -24,7 +24,7 @@ interface NotePickerDrawerProps {
 }
 
 /**
- * The link-filter note picker (V1's note-picker modal as a bottom sheet): type
+ * The link-filter note picker (Reflect Classic's note-picker modal as a bottom sheet): type
  * to search titles and bodies through the same ranked search as the list, tap
  * to choose. Blank input shows the recency feed, so recent notes are one tap.
  */

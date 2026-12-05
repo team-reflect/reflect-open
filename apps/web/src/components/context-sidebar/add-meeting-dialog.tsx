@@ -36,9 +36,9 @@ interface AddMeetingDialogProps {
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * v1's "Add event" modal: an editable meeting name, an editable attendee
+ * Reflect Classic's "Add event" modal: an editable meeting name, an editable attendee
  * list (with note/contact autocomplete — {@link AttendeeCombobox}), and the
- * create-backlinked-note choice (defaulted on for recurring events, as v1
+ * create-backlinked-note choice (defaulted on for recurring events, as Reflect Classic
  * did — a recurring meeting's shared note is where its notes accumulate).
  * Submitting writes `- [[Meeting]] with [[Person]]…` under the daily note's
  * `## Meetings` heading and creates missing notes; after that nothing stays

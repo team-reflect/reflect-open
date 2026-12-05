@@ -10,7 +10,7 @@ import {
 
 import { nextAliases, rewriteLinksForTitleChange } from './rename.ts'
 
-describe('v1 subject alias flow', () => {
+describe('Reflect Classic subject alias flow', () => {
   it('keeps `[[segment]]` links resolving after a `//` title is renamed away', async () => {
     const database = createTestDatabaseService()
     const aliases = nextAliases([], {

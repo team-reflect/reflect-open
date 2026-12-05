@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { cn } from '@/lib/utils.ts'
 
 /**
- * The V1 shortcut chrome: a single rounded pill with a hairline border,
+ * The Reflect Classic shortcut chrome: a single rounded pill with a hairline border,
  * surface background, and a subtle shadow. Shared between {@link Kbd}
  * (one literal key) and `ShortcutKeys` (a whole binding in one pill).
  */

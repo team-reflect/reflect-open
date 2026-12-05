@@ -8,7 +8,7 @@ import { useSwipeTarget } from '@/mobile/use-swipe-target.ts'
 import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 
 /**
- * The mobile spine (Plan 19, V1 parity): a month header + week calendar strip
+ * The mobile spine (Plan 19, Reflect Classic parity): a month header + week calendar strip
  * over a swipeable day carousel of daily notes. The strip and the carousel
  * stay in lockstep through `date` — tapping a strip day or swiping the
  * carousel both navigate a daily route, which flows back as `date` (though
@@ -47,7 +47,7 @@ export function MobileDaily({ date }: { date: string }): ReactElement {
   )
 
   // An explicit re-arrival at the day already shown — the Daily tab tapped
-  // while on today (V1's double-tap-to-today lands here) — re-anchors the
+  // while on today (Reflect Classic's double-tap-to-today lands here) — re-anchors the
   // surface, and a capture arrival focuses the day's editor.
   const capture = useDailyCapture()
   const { resetSeq, focusDate, consumeFocus } = useDailyArrivals(date)

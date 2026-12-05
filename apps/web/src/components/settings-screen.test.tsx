@@ -77,7 +77,7 @@ async function renderScreen(): Promise<void> {
       }),
       // The Note templates section shares the "New template" dialog state
       // (templates provider). The Import section hands the picked zip to the
-      // workspace's V1 import.
+      // workspace's Reflect Classic import.
       wrapper: (children) => (
         <ShortcutsProvider>
           <NoteTemplatesProvider>

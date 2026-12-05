@@ -3,7 +3,7 @@ import { hapticImpactLight } from '@/mobile/haptics.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
 
 /**
- * A light haptic tick when a task checkbox is toggled in the editor (V1 mobile
+ * A light haptic tick when a task checkbox is toggled in the editor (Reflect Classic mobile
  * parity — Plan 19). meowdown's task lists (prosemirror-flat-list) toggle on
  * `mousedown` over the list marker, so one delegated document listener covers
  * every mounted editor: the note screen, the day carousel, and anything later.

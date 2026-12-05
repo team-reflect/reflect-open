@@ -75,7 +75,7 @@ export interface MobileAudioMemoServiceDeps {
  *   (calls, Siri) and input-route loss end the session natively. Both are
  *   ingested exactly like a user stop. A session has no duration limit, and
  *   backgrounding is deliberately not a stop: `UIBackgroundModes: audio`
- *   keeps a memo capturing through screen lock (V1 parity).
+ *   keeps a memo capturing through screen lock (Reflect Classic parity).
  * - **The orphan scan**: staged segments no live flow owns — from a crash, a
  *   webview reload, or a kill while backgrounded — are handed to the capture
  *   pipeline when the session opens and on every foreground, oldest session

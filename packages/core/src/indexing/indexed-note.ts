@@ -57,7 +57,7 @@ import { serializeWikiSuggestionAddress } from './suggest.ts'
  * 6 — rendered Markdown escapes in titles, wiki-link targets, and previews ·
  * 7 — `tasks` projection (GFM checkboxes, Plan 18): existing notes carry no task
  * rows until reprojected, so the bump backfills them ·
- * 8 — `tasks.due_date` (explicit `[[YYYY-MM-DD]]` per task, V1 Overdue semantics):
+ * 8 — `tasks.due_date` (explicit `[[YYYY-MM-DD]]` per task, Reflect Classic Overdue semantics):
  * existing task rows have a null due date until reprojected.
  * 9 — asset descriptions folded into `search_fts.body` (Plan 20 search
  * integration): existing notes carry no asset-description text in search until
@@ -73,8 +73,8 @@ import { serializeWikiSuggestionAddress } from './suggest.ts'
  * 13 — `note_emails` projection (`- Email:` contact-field bullets): existing
  * person notes carry no email rows until reprojected, and attendee → note
  * resolution in the calendar flow needs them, so the bump backfills them.
- * 14 — v1 subject aliases (`//` segments of the title) folded into the
- * `aliases` projection: existing v1-style titles carry no derived alias rows
+ * 14 — Reflect Classic subject aliases (`//` segments of the title) folded into the
+ * `aliases` projection: existing Reflect Classic-style titles carry no derived alias rows
  * until reprojected, so the bump backfills them.
  * 15 — task parent outline/list breadcrumbs: existing task rows carry empty
  * breadcrumbs until reprojected.
@@ -83,7 +83,7 @@ import { serializeWikiSuggestionAddress } from './suggest.ts'
  * existing notes must reproject for both the recovery-semantics convergence
  * and the backfilled alias rows.
  * 17 - legacy nested `Email` / `Emails` contact fields and canonical email
- * identities: unchanged V1 person notes need their `note_emails` rows rebuilt.
+ * identities: unchanged Reflect Classic person notes need their `note_emails` rows rebuilt.
  * 18 - path addressing (`notes.path_key`, `links.target_path_key`) and the
  * `note_claims` projection that replaces the tiered `note_keys` derivation:
  * existing rows carry no claims and no path keys, so vault-path links and
@@ -141,7 +141,7 @@ export function encodeTaskBreadcrumbs(breadcrumbs: readonly string[]): string {
 /**
  * The `aliases` projection: `aliases:` frontmatter verbatim, then the linkable
  * form of any rich title or rich frontmatter alias ({@link wikiLinkTargetForTitle}),
- * then the v1 subject aliases derived from the title (`Charlotte MacCaw // Mum`);
+ * then the Reflect Classic subject aliases derived from the title (`Charlotte MacCaw // Mum`);
  * later stages skip keys an earlier row already claims. The derived rows are
  * index-only — the file's frontmatter is never rewritten to hold them. A
  * linkable-form row is only projected when it is an address `note_keys` can

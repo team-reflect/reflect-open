@@ -36,12 +36,12 @@ interface DayCarouselProps {
 }
 
 /**
- * V1's swipeable day carousel: horizontal paging between daily notes. The slide
+ * Reflect Classic's swipeable day carousel: horizontal paging between daily notes. The slide
  * window, scroller position, and route↔slide sync all live in
  * {@link useDayCarousel}; this component renders a native horizontal scroller
  * with one empty snap cell per day, and a {@link DaySlide} over each cell in
  * the mounted range. Each day's scroll offset
- * lives in a carousel-owned map so it survives its slide unmounting (V1's
+ * lives in a carousel-owned map so it survives its slide unmounting (Reflect Classic's
  * per-slide scroll preservation).
  */
 export function DayCarousel({
@@ -91,7 +91,7 @@ export function DayCarousel({
       data-scroll-x
       className={cn(
         'pager-x min-h-0 flex-1',
-        // No swiping between days while the software keyboard is up (V1
+        // No swiping between days while the software keyboard is up (Reflect Classic
         // parity: horizontal drags would fight text selection and the caret).
         keyboardVisible ? 'overflow-x-hidden' : 'overflow-x-auto',
       )}

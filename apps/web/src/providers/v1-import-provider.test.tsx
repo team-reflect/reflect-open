@@ -91,7 +91,7 @@ describe('V1ImportProvider', () => {
 
     await startButton().click()
 
-    await expect.element(page.getByText('Importing from Reflect V1')).toBeInTheDocument()
+    await expect.element(page.getByText('Importing from Reflect Classic')).toBeInTheDocument()
     await expect.element(page.getByText('Reading the export…')).toBeInTheDocument()
     expect(context.ipc.calls()).toEqual([
       {
@@ -130,7 +130,7 @@ describe('V1ImportProvider', () => {
 
     expect(page.getByRole('button', { name: 'Close' }).query()).toBeNull()
     await userEvent.keyboard('{Escape}')
-    await expect.element(page.getByText('Importing from Reflect V1')).toBeInTheDocument()
+    await expect.element(page.getByText('Importing from Reflect Classic')).toBeInTheDocument()
   })
 
   it('cancels the running import and settles back to idle', async () => {
@@ -218,7 +218,7 @@ describe('V1ImportProvider', () => {
     await expect
       .element(
         page.getByText(
-          "12 files imported, 140 attachments downloaded. 1 attachment couldn't be downloaded and still links to Reflect V1.",
+          "12 files imported, 140 attachments downloaded. 1 attachment couldn't be downloaded and still links to Reflect Classic.",
         ),
       )
       .toBeInTheDocument()

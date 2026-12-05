@@ -37,7 +37,7 @@ describe('filterAiPrompts', () => {
     { id: 'saved-1', label: 'Translate to French', body: '{{selectedText}}', mode: 'replace' },
   ]
 
-  it('lists saved prompts first, then built-ins, for an empty query (v1 order)', () => {
+  it('lists saved prompts first, then built-ins, for an empty query (Reflect Classic order)', () => {
     const prompts = filterAiPrompts(saved, '')
     expect(prompts[0]?.id).toBe('saved-1')
     expect(prompts.slice(1)).toEqual(BUILT_IN_AI_PROMPTS)

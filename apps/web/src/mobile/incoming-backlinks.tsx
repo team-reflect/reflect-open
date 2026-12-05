@@ -20,7 +20,7 @@ interface IncomingBacklinksProps {
  * chrome: a full-width 44px header toggle and always-visible per-group
  * chevrons instead of hover-revealed ones. The header collapses the linking
  * lines while the source titles stay visible, shared live across every
- * mounted surface and persisted for the session (V1 kept it in session
+ * mounted surface and persisted for the session (Reflect Classic kept it in session
  * storage too). Tapping a source that is a daily note swipes the day carousel
  * to that date — the daily surface stays mounted and follows the route —
  * while other sources open the note screen (without focusing the editor, so

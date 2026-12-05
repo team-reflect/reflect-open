@@ -1,10 +1,10 @@
 /**
- * Reflect V1 subject aliases — the `//` convention inside note titles
+ * Reflect Classic subject aliases — the `//` convention inside note titles
  * (`Charlotte MacCaw // Mum`), where every segment matches or is suggested
  * like an alias (see docs/reflect-classic-overview.md, "Backlinks and Aliases").
  *
- * V2's canonical alias mechanism is `aliases:` frontmatter; this module is a
- * derived compatibility layer for imported or v1-style-authored titles. The
+ * Reflect Open's canonical alias mechanism is `aliases:` frontmatter; this module is a
+ * derived compatibility layer for imported or Reflect Classic-style-authored titles. The
  * segments are computed at index time and land in the same `aliases`
  * projection — nothing is migrated into frontmatter, and the title itself
  * stays the literal `//` string. Reader-facing surfaces show only its first
@@ -38,7 +38,7 @@ function splitSubject(title: string): string[] {
 }
 
 /**
- * The v1 subject aliases derived from `title`, in title order: each `//`
+ * The Reflect Classic subject aliases derived from `title`, in title order: each `//`
  * segment, trimmed, empty segments dropped, deduplicated by {@link foldKey}.
  * A title with no separator has none. The first segment is included —
  * `[[Charlotte MacCaw]]` must resolve to `Charlotte MacCaw // Mum` too.

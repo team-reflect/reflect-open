@@ -2,10 +2,10 @@ import { groupTasks, type TaskGroup } from './group-tasks.ts'
 import type { OpenTask } from './open-task.ts'
 
 /**
- * Which task groups the Tasks view shows (V1's task filter store). The five date
+ * Which task groups the Tasks view shows (Reflect Classic's task filter store). The five date
  * / pin buckets default on; `archived` (completed tasks) defaults off. Pinned vs
  * other distinguishes tasks in pinned notes from those in ordinary notes — the
- * two per-note group families V1 lets you toggle independently.
+ * two per-note group families Reflect Classic lets you toggle independently.
  */
 export interface TaskFilters {
   pinned: boolean
@@ -17,7 +17,7 @@ export interface TaskFilters {
 }
 
 /**
- * Keep only the groups the active filters allow (V1's per-bucket toggles).
+ * Keep only the groups the active filters allow (Reflect Classic's per-bucket toggles).
  */
 export function visibleGroups(groups: TaskGroup[], filters: TaskFilters): TaskGroup[] {
   return groups.filter((group) => {

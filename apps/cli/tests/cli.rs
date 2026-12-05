@@ -490,7 +490,7 @@ fn search_ignores_terms_that_tokenize_to_nothing() {
     );
 }
 
-/// The V1-style exact-title boost (`filtered-search.ts`): a note whose title
+/// The Reflect Classic-style exact-title boost (`filtered-search.ts`): a note whose title
 /// *is* the query ranks ahead of a louder lexical (bm25) match whose title only
 /// contains the query among other words — exact title is promoted before bm25.
 #[test]

@@ -1,6 +1,6 @@
 /**
- * Contact-field emails — the canonical `- Email: ada@example.com` V2 shape,
- * plus V1's `- Email:` / nested-value shape. The indexer projects these into
+ * Contact-field emails — the canonical `- Email: ada@example.com` Reflect Open shape,
+ * plus Reflect Classic's `- Email:` / nested-value shape. The indexer projects these into
  * `note_emails` so an invite email can find the person note that owns it
  * (attendee resolution in the calendar flow).
  *
@@ -11,7 +11,7 @@
  */
 
 /**
- * An `Email:` field bullet (or pre-2023 V1 `Emails`), capturing indentation
+ * An `Email:` field bullet (or pre-2023 Reflect Classic `Emails`), capturing indentation
  * and an optional inline value (group 3, or group 4 when the colon sits inside
  * the emphasis). The label may be wrapped in one emphasis marker (`**`, `__`,
  * `*`, `_`), with the colon inside or outside it. A missing colon is accepted
@@ -90,8 +90,8 @@ function appendEmails(value: string, seen: Set<string>, emails: string[]): void 
 
 /**
  * Every email a note body owns via a contact field, in document order and
- * case-insensitively deduplicated (first casing kept). V2 writes the value on
- * the `- Email:` line. V1 wrote an empty parent followed by nested address
+ * case-insensitively deduplicated (first casing kept). Reflect Open writes the value on
+ * the `- Email:` line. Reflect Classic wrote an empty parent followed by nested address
  * bullets. Run this on the body, frontmatter split off.
  */
 export function extractEmailFields(body: string): string[] {

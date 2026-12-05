@@ -15,7 +15,7 @@ import { contactNamesEqual, matchContactForTitle } from './match.ts'
 /**
  * The suggested-contact card (the contacts-integration port): a note whose
  * title exactly matches an Apple Contact is offered that contact's details.
- * Suppression follows v1's model:
+ * Suppression follows Reflect Classic's model:
  *
  * - **content**: a body that already carries contact details (an email, an
  *   `Email:`/`Phone:` bullet) gets no card, whether Add wrote them or the

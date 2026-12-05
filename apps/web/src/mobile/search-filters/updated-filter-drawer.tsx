@@ -17,7 +17,7 @@ interface UpdatedFilterDrawerProps {
 }
 
 /**
- * The Updated badge's picker (V1's date filter as a bottom sheet): relative
+ * The Updated badge's picker (Reflect Classic's date filter as a bottom sheet): relative
  * presets plus a custom from/to range (native date inputs — the OS date wheel
  * on mobile). The end date is inclusive.
  */

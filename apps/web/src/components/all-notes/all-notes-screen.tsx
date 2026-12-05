@@ -42,7 +42,7 @@ interface AllNotesScreenProps {
  * deliberately absent from the unfiltered view, but appear when they match the
  * active tag.
  *
- * Rows are multi-selectable (V1 parity): click to select (⌘ toggle, Shift
+ * Rows are multi-selectable (Reflect Classic parity): click to select (⌘ toggle, Shift
  * range), the indicator gutter toggles, the subject or a double-click opens.
  * Keyboard shortcuts act on the selection — ↑/↓ (Shift to extend), ⌘A select
  * all, Return open, ⌘⌫ trash (to the OS trash, after a confirm), Esc clear.

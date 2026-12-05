@@ -3,7 +3,7 @@ import { ShortcutKeys } from '@/components/shortcut-keys.tsx'
 import { cn } from '@/lib/utils.ts'
 
 interface SidebarItemProps {
-  /** A 24px icon node — the V1 custom glyphs, or a Lucide icon in a 24px box. */
+  /** A 24px icon node — the Reflect Classic custom glyphs, or a Lucide icon in a 24px box. */
   icon: ReactNode
   label: string
   /** Keymap binding hinted on hover/focus (e.g. `Mod-d`). */

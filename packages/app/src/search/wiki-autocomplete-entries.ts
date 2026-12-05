@@ -9,7 +9,7 @@ import {
 /**
  * Pure assembly of the `[[` popover's rows (Plan 07): the ranked index
  * suggestions, then Apple Contacts rows (the contacts-integration port —
- * v1 mixed contacts into the backlink menu so a person note could be born
+ * Reflect Classic mixed contacts into the backlink menu so a person note could be born
  * from the address book), plus a trailing `Create "<query>"` row when nothing
  * matches the typed text exactly. Factored from the component so the rules
  * are unit-testable (the popover itself needs real custom elements + layout).
@@ -47,7 +47,7 @@ export interface EntryOptions {
   /**
    * Apple Contacts matching the query (empty when the integration is off).
    * A contact whose name would resolve to an existing suggestion is dropped —
-   * the note row already covers it, exactly v1's dedup.
+   * the note row already covers it, exactly Reflect Classic's dedup.
    */
   contacts?: readonly ContactEntryCandidate[]
   /**

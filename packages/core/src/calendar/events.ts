@@ -4,7 +4,7 @@ import type { CalendarAttendee, CalendarEvent } from './calendar-service.ts'
 
 /**
  * Display policy for the daily-note events panel — the TypeScript half of the
- * calendar integration (the Rust side reports events verbatim). Mirrors v1:
+ * calendar integration (the Rust side reports events verbatim). Mirrors Reflect Classic:
  * meetings the user declined and all-day placeholders (OOO banners, holidays)
  * don't belong beside the daily note.
  */
@@ -16,10 +16,10 @@ export function isDeclinedByUser(event: CalendarEvent): boolean {
   )
 }
 
-/** Calendar-blocking placeholders v1 filtered by name, case-insensitively. */
+/** Calendar-blocking placeholders Reflect Classic filtered by name, case-insensitively. */
 const PLACEHOLDER_NAMES = new Set(['block', 'busy'])
 
-/** Is this a real meeting, not a placeholder? (v1's `isValidMeeting`.) */
+/** Is this a real meeting, not a placeholder? (Reflect Classic's `isValidMeeting`.) */
 function isDisplayableEvent(event: CalendarEvent): boolean {
   const name = event.title.trim().toLowerCase()
   if (name === '' || PLACEHOLDER_NAMES.has(name)) {
@@ -29,7 +29,7 @@ function isDisplayableEvent(event: CalendarEvent): boolean {
 }
 
 /**
- * The events worth showing for a day, in start order — v1's display rules:
+ * The events worth showing for a day, in start order — Reflect Classic's display rules:
  * drops all-day events, canceled events, events the user declined, untitled
  * events, and busy-block placeholders; an event on two enabled calendars
  * shows once.

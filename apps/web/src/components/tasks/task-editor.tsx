@@ -117,7 +117,7 @@ function createTaskKeymap(
 }
 
 /**
- * The inline task editor (Plan 18, V1 parity): the sole-selected task swaps its
+ * The inline task editor (Plan 18, Reflect Classic parity): the sole-selected task swaps its
  * read-only text for a one-line editor seeded with the content after its marker.
  * It reuses Reflect's note editor, so it gets meowdown's `[[` backlink and `#`
  * tag menus. The editor is uncontrolled: it reads the task's Markdown once, and

@@ -22,13 +22,13 @@ const BUCKET_FILTERS: ReadonlyArray<{ key: keyof TaskFilters; label: string }> =
 ]
 
 interface TaskFiltersMenuProps extends TaskFiltersControl {
-  /** Controlled open state, so ⌘⇧E can toggle the menu (V1). */
+  /** Controlled open state, so ⌘⇧E can toggle the menu (Reflect Classic). */
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 /**
- * The Tasks view's "Task filters" dropdown (V1): per-bucket toggles plus
+ * The Tasks view's "Task filters" dropdown (Reflect Classic): per-bucket toggles plus
  * "Show Archived Tasks". Toggling keeps the menu open (`preventDefault` on
  * select) so several filters can be flipped at once. Open state is controlled so
  * the ⌘⇧E shortcut can open and close it.

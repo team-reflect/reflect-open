@@ -31,7 +31,7 @@ interface MobileTaskEditSheetProps {
   task: OpenTask
   open: boolean
   /**
-   * Close the sheet. A user dismissal saves the typed text first (V1 mobile).
+   * Close the sheet. A user dismissal saves the typed text first (Reflect Classic mobile).
    */
   onOpenChange: (open: boolean) => void
   /** Today's live ISO date, for the schedule shortcuts. */
@@ -49,7 +49,7 @@ interface MobileTaskEditSheetProps {
 }
 
 /**
- * The quick-edit bottom sheet (V1 mobile's edit modal over Plan 18 data): edit
+ * The quick-edit bottom sheet (Reflect Classic mobile's edit modal over Plan 18 data): edit
  * a task's text, schedule it, complete it, or jump to its source note — without
  * opening the note. The text is desktop's inline task editor surface — the real
  * {@link NoteEditor}, with meowdown's `[[`/`#` menus and clickable links — over

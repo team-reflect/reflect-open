@@ -27,7 +27,7 @@ const DISCARD_CONFIRM: ConfirmOptions = {
 }
 
 /**
- * The recording sheet (V1's recording modal as a bottom drawer): waveform +
+ * The recording sheet (Reflect Classic's recording modal as a bottom drawer): waveform +
  * elapsed time with a stop control while recording, and the capture-failure
  * state with Retry/Discard. Dragging the sheet down mid-recording
  * stops-and-saves — dismissal must never silently drop audio; discarding is

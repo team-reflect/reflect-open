@@ -10,7 +10,7 @@ export interface ScrollRestoreOptions {
   key: string
   /**
    * Shared offset store, owned by the caller so it outlives this container
-   * (carousel slides beyond the mount radius unmount; V1 preserves each day's
+   * (carousel slides beyond the mount radius unmount; Reflect Classic preserves each day's
    * scroll position across swipes).
    */
   memory: Map<string, number>

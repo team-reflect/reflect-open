@@ -4,7 +4,7 @@ import { type HighlightSegment, formatRecencyLabel, type WritableStore } from '@
 import { SwipeRow, type SwipeAction } from '@/mobile/swipe-row.tsx'
 import { useDateFormat, useTimeFormat } from '@/providers/settings-provider.tsx'
 
-/** V1's fixed row height (px) — placeholder resolution never causes jumps. */
+/** Reflect Classic's fixed row height (px) — placeholder resolution never causes jumps. */
 export const NOTE_ROW_HEIGHT = 64
 
 const PIN_ICON = <Pin className="size-4" />

@@ -3,7 +3,7 @@ import RecordingShared
 import SwiftUI
 import WidgetKit
 
-/// The recording Live Activity (V1's `RecordingActivityWidget`, rebuilt):
+/// The recording Live Activity (Reflect Classic's `RecordingActivityWidget`, rebuilt):
 /// lock-screen banner + Dynamic Island showing a live elapsed timer while a
 /// memo records, with a stop button (a `LiveActivityIntent` that
 /// performs in the app's process — see `StopRecordingLiveActivityIntent.swift`,

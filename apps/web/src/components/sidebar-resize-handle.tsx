@@ -20,7 +20,7 @@ interface SidebarResizeHandleProps {
  * whose 2px edge line fades in on a lingered hover, while dragging, and on
  * keyboard focus — at rest the aside's hairline border stays the only chrome.
  * The states follow the design system's restraint rules: hover is a quiet
- * grey wash (border-strong at 60% — dark mode lands on V1's exact .03 hover
+ * grey wash (border-strong at 60% — dark mode lands on Reflect Classic's exact .03 hover
  * opacity) revealed only after the slow-motion delay, so mouse traffic past
  * the edge never flickers; the cursor alone signals the affordance
  * immediately. Indigo is reserved for the active states — dragging and

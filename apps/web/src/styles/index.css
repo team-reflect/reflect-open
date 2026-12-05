@@ -125,7 +125,7 @@ Cascade layer order, low to high priority.
   --shadow-app-input: var(--ds-shadow-app-input);
   --shadow-edge: var(--ds-shadow-edge);
 
-  /* 12px chrome text (V1's `text-xs`; the DS `--text-xs` is 13px). */
+  /* 12px chrome text (Reflect Classic's `text-xs`; the DS `--text-xs` is 13px). */
   --text-2xs: var(--ds-text-2xs);
   --text-2xs--line-height: 1.25;
   /* Shared subject size for regular-note titles and daily-note dates. */
@@ -499,7 +499,7 @@ html:root {
   color: var(--text-muted);
 }
 
-/* The daily note's date heading (V1 renders the date as the note's subject)
+/* The daily note's date heading (Reflect Classic renders the date as the note's subject)
    without living inside the editor DOM. */
 .reflect-daily-subject {
   @apply text-note-subject;
@@ -627,7 +627,7 @@ html:root {
   line-height: inherit;
   letter-spacing: 0;
 }
-/* Only round `+ [ ]` Reflect tasks write back from a snippet (V1's backlink
+/* Only round `+ [ ]` Reflect tasks write back from a snippet (Reflect Classic's backlink
    checkboxes were Reflect tasks); a square GFM box is plain markdown, so its
    checkbox stays inert — no click, no hover grow. */
 .reflect-backlink-snippet
@@ -648,7 +648,7 @@ html:root {
   padding-left: 1em;
 }
 
-/* A thematic break is content, not chrome. Keep it at V1's stronger rule
+/* A thematic break is content, not chrome. Keep it at Reflect Classic's stronger rule
    colors instead of inheriting Reflect's deliberately quiet app hairline. */
 .reflect-editor hr {
   border-top-color: var(--coolgray-200);

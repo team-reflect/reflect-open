@@ -56,7 +56,7 @@ export interface FilteredSearchOptions {
   limit?: number | null
   /**
    * Order the no-text recall feed pinned-first (explicit pin order, then
-   * unordered pins), then by recency — the All list's V1 order. Free-text
+   * unordered pins), then by recency — the All list's Reflect Classic order. Free-text
    * results keep relevance ranking regardless.
    */
   pinnedFirst?: boolean

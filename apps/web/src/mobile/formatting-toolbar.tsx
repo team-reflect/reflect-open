@@ -18,7 +18,7 @@ import { hapticImpactLight } from '@/mobile/haptics.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
 
 /**
- * The webview-drawn formatting toolbar (Plan 19, decision 8 — V1's native
+ * The webview-drawn formatting toolbar (Plan 19, decision 8 — Reflect Classic's native
  * accessory bar deliberately not ported). It takes the tab bar's slot at the
  * bottom of the shell root while the keyboard is up, which with the root
  * sized to `calc(100dvh - var(--keyboard-height))` puts it exactly on the
@@ -26,9 +26,9 @@ import { useMobileServices } from '@/mobile/mobile-services.ts'
  * covers the home-indicator region), and hardware keyboards suppress it for
  * free because the plugin reports their overlap as 0.
  *
- * Item set and order are V1's toolbar spec (the porting doc's requirements
- * list) minus AI prediction, which has no v2 substrate yet — plus a dismiss
- * button, which V1 never needed because iOS gives a `contenteditable` no
+ * Item set and order are Reflect Classic's toolbar spec (the porting doc's requirements
+ * list) minus AI prediction, which has no Reflect Open substrate yet — plus a dismiss
+ * button, which Reflect Classic never needed because iOS gives a `contenteditable` no
  * Done key. Renders nothing while no editor is focused: the All-tab search
  * field raises the keyboard too, and formatting buttons would be dead weight
  * there.

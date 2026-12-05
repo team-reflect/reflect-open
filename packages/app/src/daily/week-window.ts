@@ -7,7 +7,7 @@ import {
 import { getUserWeekStart, type WeekStartDay } from '@reflect/core'
 
 /**
- * Date math for the V1-parity Daily surface's **calendar strip** — the month
+ * Date math for the Reflect Classic-parity Daily surface's **calendar strip** — the month
  * header and pageable week row above the day carousel. Pure; the strip
  * component and its `useWeekStrip` hook stay thin over it. The carousel's own
  * slide-window math is the shared `day-window.ts` (the desktop daily stream

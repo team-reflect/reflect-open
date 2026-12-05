@@ -14,7 +14,7 @@ import {
 
 /**
  * Publishes this editor's formatting-toolbar surface while it holds focus
- * (Plan 19, decision 8: the toolbar is webview-drawn, and V1's item set with
+ * (Plan 19, decision 8: the toolbar is webview-drawn, and Reflect Classic's item set with
  * selection-aware enablement is the spec). Mounted inside the editor's
  * ProseKit context; a no-op off the touch surface.
  *

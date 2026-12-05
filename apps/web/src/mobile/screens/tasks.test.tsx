@@ -26,7 +26,7 @@ import { noop, returnFalse, sleep } from '@ocavue/utils'
 let haptics: TestHapticsService
 
 /**
- * The mobile Tasks tab (V1 mobile's third tab over Plan 18 data): desktop's
+ * The mobile Tasks tab (Reflect Classic mobile's third tab over Plan 18 data): desktop's
  * groups and guarded write-backs with a touch surface — checkbox toggles,
  * the quick-edit sheet (edit / schedule / complete / convert / open note /
  * delete), the filter sheet, and "+" add. The task service's reads and writes
@@ -378,7 +378,7 @@ describe('MobileTasks', () => {
 
     expect(haptics.impacts()).toBe(1)
     expect(writesOf('toggle')).toHaveLength(1)
-    // V1's middle state: the completed row stays visible, struck, reopenable.
+    // Reflect Classic's middle state: the completed row stays visible, struck, reopenable.
     await view.findByRole('button', { name: 'Reopen: buy milk' })
 
     // Archive hides this session's completed rows.

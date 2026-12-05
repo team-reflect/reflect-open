@@ -20,13 +20,13 @@ export interface TaskKeyboardOptions {
   showCurrent: () => void
   /** The Tasks surface; shortcuts back off when focus is outside it (another panel). */
   rootRef: RefObject<HTMLElement | null>
-  /** Bring a row into view after a keyboard move (V1 scrolls the selection). */
+  /** Bring a row into view after a keyboard move (Reflect Classic scrolls the selection). */
   scrollToKey: (key: string | null) => void
-  /** ⌘⇧E: open/close the "Task filters" menu (V1). */
+  /** ⌘⇧E: open/close the "Task filters" menu (Reflect Classic). */
   onToggleFilters: () => void
-  /** ⌘⇧S: open/close the schedule calendar for the selection (V1). */
+  /** ⌘⇧S: open/close the schedule calendar for the selection (Reflect Classic). */
   onToggleSchedule: () => void
-  /** ⌘⇧K: convert the selection to plain bullets (V1's "Convert to checklist"). */
+  /** ⌘⇧K: convert the selection to plain bullets (Reflect Classic's "Convert to checklist"). */
   onConvertToBullet: () => void
 }
 
@@ -34,7 +34,7 @@ export interface TaskKeyboardOptions {
 const OWNS_KEYS = '[data-task-editor], [role="menu"], [role="dialog"], [role="listbox"]'
 
 /**
- * The Tasks view's keyboard shortcuts (Plan 18, V1 parity), bound to a single
+ * The Tasks view's keyboard shortcuts (Plan 18, Reflect Classic parity), bound to a single
  * `document` keydown listener for the life of the screen — so they work as soon
  * as you're on the Tasks view, without first clicking into the list. Kept out of
  * the component so the screen reads as markup + wiring and the shortcut map is
@@ -85,7 +85,7 @@ export function useTaskKeyboard({
       if (getIsComposing()) {
         return
       }
-      // ⌘⇧E toggles the filters menu (V1) — a screen-level chord that fires
+      // ⌘⇧E toggles the filters menu (Reflect Classic) — a screen-level chord that fires
       // regardless of focus, before the surface-scoping bails, so the same keys
       // open and close it (the open menu portals outside the surface).
       if (isModEvent(event) && event.shiftKey && (event.key === 'e' || event.key === 'E')) {
@@ -93,7 +93,7 @@ export function useTaskKeyboard({
         onToggleFilters()
         return
       }
-      // ⌘⇧S opens/closes the schedule calendar for the selection (V1) — also a
+      // ⌘⇧S opens/closes the schedule calendar for the selection (Reflect Classic) — also a
       // screen-level chord, but only when there's something to schedule.
       if (isModEvent(event) && event.shiftKey && (event.key === 's' || event.key === 'S')) {
         if (selection.selectedCount > 0) {
@@ -157,7 +157,7 @@ export function useTaskKeyboard({
           void commands.toggle(selectedTasks()) // ⌘↵ — complete, or reopen if all checked
         }
       } else if (event.key === 'Enter') {
-        // Return adds a task (V1). A sole selection's editor owns Enter (it bailed
+        // Return adds a task (Reflect Classic). A sole selection's editor owns Enter (it bailed
         // above via OWNS_KEYS and continues the entry there), so this fires from the
         // list itself: continue the active row's list, or add to today's daily when
         // nothing is selected, then select the new row to open its editor focused.
@@ -179,7 +179,7 @@ export function useTaskKeyboard({
         void commands.remove(selectedTasks())
         selection.clear()
       } else if (event.key === 'Backspace') {
-        // Plain ⌫ deletes only a single empty row (V1) — never content, and never a
+        // Plain ⌫ deletes only a single empty row (Reflect Classic) — never content, and never a
         // multi-selection (which is ambiguous). The sole-selection case usually runs
         // in the focused editor; here it covers an unfocused single selection, and
         // lands on the previous row so the keyboard flow continues.
@@ -199,7 +199,7 @@ export function useTaskKeyboard({
         event.preventDefault()
         selection.selectAll()
       } else if (mod && event.shiftKey && (event.key === 'k' || event.key === 'K')) {
-        // ⌘⇧K converts the selection to plain bullets (V1's "Convert to checklist").
+        // ⌘⇧K converts the selection to plain bullets (Reflect Classic's "Convert to checklist").
         // Below the OWNS_KEYS bail: while the inline editor is focused it handles ⌘⇧K itself.
         if (selection.selectedCount > 0) {
           event.preventDefault()
@@ -222,7 +222,7 @@ export function useTaskKeyboard({
         }
         scrollToKey(selection.activeKey())
       } else if (event.key === 'Escape') {
-        // V1 clears the selection and the search query together.
+        // Reflect Classic clears the selection and the search query together.
         if (selection.selectedCount > 0 || query !== '') {
           event.preventDefault()
           selection.clear()

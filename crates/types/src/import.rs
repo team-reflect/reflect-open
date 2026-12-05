@@ -1,4 +1,4 @@
-//! The Reflect V1 import's result and progress.
+//! The Reflect Classic import's result and progress.
 
 use serde::Serialize;
 
@@ -21,7 +21,7 @@ pub struct GraphImportSummary {
     /// name is held by a differing existing file — a genuine same-name file,
     /// or one the filesystem merely aliases to the same path
     /// (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
-    /// the V1 export keeps them distinct notes). Renamed assets have the
+    /// the Reflect Classic export keeps them distinct notes). Renamed assets have the
     /// imported notes' `assets/…` links rewritten to the suffixed name.
     pub renamed_files: usize,
     /// Existing daily notes that gained the imported entry's body: the day

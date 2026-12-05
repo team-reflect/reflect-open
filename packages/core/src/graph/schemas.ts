@@ -11,7 +11,7 @@ export type {
   WindowBootstrap,
 } from '@reflect/types'
 
-/** One `import:progress` tick from the running Reflect V1 import. */
+/** One `import:progress` tick from the running Reflect Classic import. */
 export const graphImportProgressSchema: z.ZodType<GraphImportProgress> = z.object({
   /** Long remote downloads first, then fast local writes. */
   stage: z.enum(['downloading', 'writing']),

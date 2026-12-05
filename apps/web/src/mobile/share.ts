@@ -1,7 +1,7 @@
 import type { ShareService } from '@reflect/app'
 
 /**
- * Share a note through the OS share sheet (Plan 19, V1 parity) via the Web
+ * Share a note through the OS share sheet (Plan 19, Reflect Classic parity) via the Web
  * Share API. The iOS WKWebView exposes a working `navigator.share`
  * (verified on-device), so no native plugin is needed — WebKit presents the
  * same `UIActivityViewController`.

@@ -9,10 +9,10 @@ import type { ContactMatch } from './commands.ts'
  * links back to the address book — later corrections happen in the note,
  * exactly like any other markdown.
  *
- * The block follows v1's person template (and the meeting flow's convention):
+ * The block follows Reflect Classic's person template (and the meeting flow's convention):
  * a `- Type: #person` line typing the note for the All Notes person filter,
  * then every email and phone. Suppression after Add is content-based, like
- * v1: {@link noteHasContactDetails} hides the card once details exist, so no
+ * Reflect Classic: {@link noteHasContactDetails} hides the card once details exist, so no
  * frontmatter mark is needed and Add is a single write.
  */
 
@@ -81,7 +81,7 @@ const FIELD_LINE_PATTERN = /^[ \t]*[-+*][ \t]+(?:email|phone):/im
 
 /**
  * Does the note body already carry contact details — an email address, or an
- * `Email:`/`Phone:` field bullet? v1's suppression rule: such a note gets no
+ * `Email:`/`Phone:` field bullet? Reflect Classic's suppression rule: such a note gets no
  * suggested-contact card, whether the details came from Add or were typed by
  * hand. Self-healing by construction — delete the details and the card may
  * return. Run this on the **body** (frontmatter split off), not the full

@@ -102,7 +102,7 @@ function parentSegments(sourcePath: string): readonly string[] {
  *
  * Path-shaped means every slash segment is non-empty and trim-stable (plus an
  * optional explicit leading `/`). A slash inside loose text stays a name:
- * Reflect's own v1 subject aliases (`[[Tim MacCaw // Dad]]`) are names with a
+ * Reflect's own Reflect Classic subject aliases (`[[Tim MacCaw // Dad]]`) are names with a
  * `//` separator, and no filesystem path has components wrapped in spaces.
  *
  * A non-rooted path-shaped target is genuinely ambiguous (`[[john/sally

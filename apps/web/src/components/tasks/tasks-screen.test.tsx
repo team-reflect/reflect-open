@@ -257,7 +257,7 @@ describe('TasksScreen', () => {
         text: 'today task',
         noteTitle: '2026-06-14',
       }),
-      // Overdue needs an explicit past due date (V1 asymmetry) — a bare past
+      // Overdue needs an explicit past due date (Reflect Classic asymmetry) — a bare past
       // daily-note task would be Current.
       task({ notePath: 'notes/d.md', markdown: 'overdue task [[2026-06-10]]', noteTitle: 'D' }),
       task({ notePath: 'notes/p.md', text: 'project task', noteTitle: 'Project' }),
@@ -1049,7 +1049,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('Overdue tasks show no "+ Add" button (V1 can’t add to an aggregate bucket)', async () => {
+  it('Overdue tasks show no "+ Add" button (Reflect Classic can’t add to an aggregate bucket)', async () => {
     getOpenTasks.mockResolvedValue([
       task({
         notePath: 'notes/p.md',
@@ -1148,7 +1148,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('Backspace deletes a row and lands the editor on the previous one (V1)', async () => {
+  it('Backspace deletes a row and lands the editor on the previous one (Reflect Classic)', async () => {
     getOpenTasks.mockResolvedValue([
       task({
         notePath: 'notes/a.md',
@@ -1182,7 +1182,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('plain ⌫ leaves a multi-selection untouched (ambiguous, V1)', async () => {
+  it('plain ⌫ leaves a multi-selection untouched (ambiguous, Reflect Classic)', async () => {
     getOpenTasks.mockResolvedValue([
       task({ notePath: 'notes/a.md', astPath: [2], markdown: '', text: '', noteTitle: 'A' }),
       task({
@@ -1200,7 +1200,7 @@ describe('TasksScreen', () => {
     await act(() => {
       fireEvent.keyDown(view.getByLabelText('Tasks', { exact: true }), { key: 'Backspace' })
     })
-    // V1 refuses a multi-row ⌫ (which row would survive is unclear).
+    // Reflect Classic refuses a multi-row ⌫ (which row would survive is unclear).
     expect(writesOf('remove')).toHaveLength(0)
     await view.unmount()
   })
@@ -1362,7 +1362,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('↑/↓ in the editor move the selection between rows (V1)', async () => {
+  it('↑/↓ in the editor move the selection between rows (Reflect Classic)', async () => {
     getOpenTasks.mockResolvedValue([
       task({
         notePath: 'notes/a.md',
@@ -1423,7 +1423,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('scheduling the selection writes a due-date link to each task (V1)', async () => {
+  it('scheduling the selection writes a due-date link to each task (Reflect Classic)', async () => {
     getOpenTasks.mockResolvedValue([
       task({
         notePath: 'notes/a.md',
@@ -1571,7 +1571,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('⌘↵ reopens a selection that is already all checked (toggle both ways, V1)', async () => {
+  it('⌘↵ reopens a selection that is already all checked (toggle both ways, Reflect Classic)', async () => {
     getOpenTasks.mockResolvedValue([
       task({
         notePath: 'notes/a.md',
@@ -1649,7 +1649,7 @@ describe('TasksScreen', () => {
         [{ kind: 'toggle' }],
       )
     })
-    // V1's middle state: the row stays visible, struck, until archived.
+    // Reflect Classic's middle state: the row stays visible, struck, until archived.
     await view.findByRole('button', { name: 'Reopen: project task' })
     await expect.element(view.getByText('project task')).toBeInTheDocument()
     await view.unmount()
@@ -2137,7 +2137,7 @@ describe('TasksScreen', () => {
     await view.unmount()
   })
 
-  it('a failed delete restores a struck task instead of dropping it (V1 middle state)', async () => {
+  it('a failed delete restores a struck task instead of dropping it (Reflect Classic middle state)', async () => {
     failWrites(['remove'], new Error('disk full'))
     getOpenTasks.mockResolvedValue([
       task({

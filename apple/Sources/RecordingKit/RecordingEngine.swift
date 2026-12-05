@@ -30,13 +30,13 @@ public struct RecordingError: Error, Sendable {
 /// Reflect's native audio-memo recorder (the mobile leg of the raw-first
 /// pipeline in `packages/core/src/audio/audio-memo.ts`).
 ///
-/// The V1 lesson this preserves: **capture must not depend on the webview.**
+/// The Reflect Classic lesson this preserves: **capture must not depend on the webview.**
 /// The recorder writes AAC mono 44.1 kHz `.m4a` straight into a staging
 /// directory the plugin owns; audio-session interruptions (calls, Siri,
 /// alarms), input-route loss (headphones unplugged), and the duration cap
 /// all finalize the file natively, without JS involvement. Backgrounding
 /// does NOT stop a recording: the app declares `UIBackgroundModes: audio`,
-/// so a memo keeps capturing through screen lock (V1 parity) — level events
+/// so a memo keeps capturing through screen lock (Reflect Classic parity) — level events
 /// pause while backgrounded rather than piling into a suspended webview.
 /// The webview ingests staged files into the graph when it can — including
 /// a launch-time orphan scan for recordings whose stop it never saw — and
@@ -57,7 +57,7 @@ public final class RecordingEngine: NSObject {
     case remote
   }
 
-  /// The persisted native-action queue (the V1 handshake): an action fired
+  /// The persisted native-action queue (the Reflect Classic handshake): an action fired
   /// from an OS entry point survives webview crashes and cold starts here
   /// until the webview confirms it ran.
   private static let pendingActionKey = "reflect.recording.pendingAction"
@@ -305,7 +305,7 @@ public final class RecordingEngine: NSObject {
       resetSession()
       throw error
     }
-    // The screen must not sleep mid-memo (V1 parity).
+    // The screen must not sleep mid-memo (Reflect Classic parity).
     keepScreenAwake(true)
     self.meterTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) {
       [weak self] _ in
@@ -322,7 +322,7 @@ public final class RecordingEngine: NSObject {
     let part = partIndex + 1
     let url = try stagingDirectory().appendingPathComponent(
       RecordingFiles.stagedName(sessionStartedMs: sessionStartedMs, part: part, end: false))
-    // AAC mono 44.1 kHz — the V1 recorder's format, and the `.m4a` container
+    // AAC mono 44.1 kHz — the Reflect Classic recorder's format, and the `.m4a` container
     // the transcription providers accept (`AUDIO_EXTENSION_BY_MIME`).
     let settings: [String: Any] = [
       AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
@@ -527,7 +527,7 @@ public final class RecordingEngine: NSObject {
       AVAudioSession.InterruptionType(rawValue: rawType) == .began
     else { return }
     // A call, Siri, or an alarm took the session: keep what was recorded
-    // rather than gambling on a resume that may never come (V1 parity).
+    // rather than gambling on a resume that may never come (Reflect Classic parity).
     finalize(recorder, native: .interruption)
   }
 
@@ -550,7 +550,7 @@ public final class RecordingEngine: NSObject {
     isBackgrounded = false
   }
 
-  // MARK: - Native actions (the V1 handshake)
+  // MARK: - Native actions (the Reflect Classic handshake)
 
   /// The webview's action surface is mounted and listening: deliver the
   /// queued action, if any. The action stays queued until `actionPerformed`

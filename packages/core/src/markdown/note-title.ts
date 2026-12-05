@@ -11,7 +11,7 @@ import { subjectAliases } from './subject-aliases.ts'
  */
 
 /**
- * The title as a reader sees it: a v1 `//` subject reduced to its first
+ * The title as a reader sees it: a Reflect Classic `//` subject reduced to its first
  * non-empty segment (its first derived alias, so a plain-text first segment
  * is also a linkable address), then wiki links flattened to their display
  * text (alias, else target) and markdown links to their text, through the

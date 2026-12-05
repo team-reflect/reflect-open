@@ -144,7 +144,7 @@ interface ScreenProps {
 }
 
 /**
- * The mobile navigation stack: V1's native-feeling push/pop restored over the
+ * The mobile navigation stack: Reflect Classic's native-feeling push/pop restored over the
  * typed-route history. A note screen is a card over its tab root: pushing
  * slides it in from the right and popping slides it out, both as CSS
  * keyframes. The screen underneath stays mounted (hidden and inert) while a

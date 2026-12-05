@@ -11,7 +11,7 @@ export interface TaskRowHandlerDeps {
    */
   orderedTasks: readonly OpenTask[]
   /**
-   * Bring a row into view after a keyboard move (V1 scrolls the selection).
+   * Bring a row into view after a keyboard move (Reflect Classic scrolls the selection).
    */
   scrollToKey: (key: string | null) => void
   /**
@@ -21,7 +21,7 @@ export interface TaskRowHandlerDeps {
 }
 
 /**
- * The inline editor's per-row handlers (Plan 18, V1 parity), built once with
+ * The inline editor's per-row handlers (Plan 18, Reflect Classic parity), built once with
  * the selection and the row order in scope so every row shares the same
  * wiring. Each handler sends one task command and moves the selection: Enter
  * opens the next task, ↑/↓ move between rows mid-edit, and Backspace on an

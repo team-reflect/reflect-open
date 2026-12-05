@@ -50,7 +50,7 @@ describe('MobileFormattingToolbar', () => {
     expect(view.container.firstChild).toBeNull()
   })
 
-  it('renders V1 item order plus the dismiss button, with canExec-driven enablement', async () => {
+  it('renders Reflect Classic item order plus the dismiss button, with canExec-driven enablement', async () => {
     const toolbar = makeToolbar({ canDedent: false, canMoveUp: false })
     await renderInApp(<MobileFormattingToolbar />)
     await act(() => publishFormattingToolbar(owner, toolbar))

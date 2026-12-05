@@ -18,7 +18,7 @@ import {
 export const IMPORT_PROGRESS_EVENT = 'import:progress'
 
 /**
- * Where the Reflect V1 import stands. `running.progress` is null until the
+ * Where the Reflect Classic import stands. `running.progress` is null until the
  * first native progress tick (the zip is being read); `cancelling` means the
  * user asked to stop and the native side is winding down.
  */
@@ -29,7 +29,7 @@ export type V1ImportState =
   | { phase: 'failed'; message: string }
 
 /**
- * The Reflect V1 import of one graph workspace. V1 exports already use
+ * The Reflect Classic import of one graph workspace. Reflect Classic exports already use
  * Reflect Open's graph-folder layout; Rust extracts safe entries under the
  * active graph root without ever replacing an existing file (identical files
  * skip, conflicting notes rename, conflicting daily notes merge). Attachments
