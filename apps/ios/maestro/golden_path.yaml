@@ -1,0 +1,36 @@
+appId: app.reflect.ios.dev
+name: Typed text survives a relaunch and URLs open their pages
+---
+- evalScript: ${output.token = 'uitest' + Math.random().toString(36).slice(2, 10)}
+- launchApp
+- extendedWaitUntil:
+    visible: 'Editing daily/.*'
+    timeout: 180000
+- tapOn: 'Editing daily/.*'
+- inputText: ${output.token}
+- extendedWaitUntil:
+    visible: '.*${output.token}.*'
+    timeout: 180000
+
+# The page saves 0.8 s after the last key, and again when the app goes to the
+# background.
+- pressKey: home
+- stopApp
+
+# A URL starts the app. iOS asks once per simulator before it opens a custom
+# scheme.
+- openLink: reflect://tasks
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible: Search tasks
+    timeout: 180000
+
+# A URL reaches the running app: today's note has the text from before.
+- openLink: reflect://today
+- extendedWaitUntil:
+    visible: '.*${output.token}.*'
+    timeout: 180000

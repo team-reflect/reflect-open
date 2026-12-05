@@ -141,12 +141,13 @@ jobs:
             fi
           fi
 
-          webkit=$js
-          ios=$swift
-          if [[ $skip_slow == true ]]; then
-            webkit=false
-            ios=false
-          fi
+          # Temporary Maestro evaluation: only test-ios runs.
+          js=false
+          rust=false
+          swift=false
+          android=false
+          webkit=false
+          ios=true
 
           {
             echo "test-node=$js"
@@ -322,10 +323,18 @@ jobs:
         run: pnpm turbo run build:ios-device --filter=@reflect/apple
 
   test-ios:
-    needs: [classify, test-swift]
+    needs: classify
     if: needs.classify.outputs.test-ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3]
+    name: test-ios (${{ matrix.attempt }})
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -336,6 +345,14 @@ jobs:
       - uses: ./.github/actions/setup-node
 
       - uses: ./.github/actions/setup-rust
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip
+          echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_arm64" >> "$GITHUB_ENV"
 
       - name: Pick the simulator cache key
         id: simulator
@@ -374,10 +391,10 @@ jobs:
 
       # The result bundle has the screenshots and the steps of each failed test.
       - name: Upload the result bundle and the logs
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-ios-results
+          name: test-ios-results-${{ matrix.attempt }}
           path: apps/ios/build/test-ios
           retention-days: 7
 

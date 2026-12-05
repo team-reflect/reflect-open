@@ -1,0 +1,17 @@
+appId: app.reflect.ios.dev
+name: Searching tasks from the navigation bar
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Editing daily/.*'
+    timeout: 180000
+- tapOn: Tasks
+- tapOn: Search tasks
+- inputText: zzzz-no-such-task
+- extendedWaitUntil:
+    visible: No matching tasks
+    timeout: 180000
+- tapOn: Clear text
+- extendedWaitUntil:
+    notVisible: No matching tasks
+    timeout: 180000

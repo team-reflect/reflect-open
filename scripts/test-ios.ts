@@ -10,6 +10,7 @@
 // The result bundle and, after a failed test run, the log archive of the
 // simulator go to apps/ios/build/test-ios.
 
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -126,6 +127,33 @@ async function main(): Promise<void> {
           ...xcodebuildArgs(simulator),
           '-resultBundlePath',
           RESULT_BUNDLE,
+        ])
+      })
+
+      await step('Run the Maestro flows', async () => {
+        // A URL starts the app from SpringBoard, without a launch environment,
+        // so the session goes to the simulator's launchd, which passes it to
+        // every app it starts.
+        await run('xcrun', [
+          'simctl',
+          'spawn',
+          simulator,
+          'launchctl',
+          'setenv',
+          'REFLECT_UITEST_SESSION',
+          randomUUID(),
+        ])
+        await run('maestro', [
+          '--device',
+          simulator,
+          'test',
+          '--format',
+          'junit',
+          '--output',
+          join(OUTPUT_DIR, 'maestro.xml'),
+          '--test-output-dir',
+          join(OUTPUT_DIR, 'maestro'),
+          'apps/ios/maestro',
         ])
       })
     } catch (error) {
