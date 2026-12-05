@@ -18,7 +18,7 @@ const SCHEMES: [&CStr; 2] = [c"http", c"https"];
 
 /// The largest request body that a stream holds in memory. A larger body
 /// goes out in chunks while libgit2 writes it, as `http.postBuffer` in Git.
-const POST_BUFFER: usize = 1024 * 1024;
+const POST_BUFFER_BYTES: usize = 1024 * 1024;
 
 /// The body of a request with credentials, which tells the remote nothing.
 /// It is the probe of `http.postBuffer` in Git.
@@ -314,7 +314,7 @@ extern "C" fn write_stream(
         // SAFETY: libgit2 gives a buffer of `size` bytes.
         let data = unsafe { slice::from_raw_parts(buffer.cast::<u8>(), size) };
         match &mut stream.request {
-            Body::Buffered(request) if request.len() + data.len() <= POST_BUFFER => {
+            Body::Buffered(request) if request.len() + data.len() <= POST_BUFFER_BYTES => {
                 request.extend_from_slice(data);
                 Ok(())
             }
