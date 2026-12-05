@@ -231,7 +231,11 @@ impl Session {
             .remote
             .as_ref()
             .ok_or_else(|| Failure::Http("the remote is not connected".to_owned()))?;
-        let request = self.builder(&remote.target(service), service, options);
+        // The remote can refuse the request before the body goes out, as
+        // with `post_rpc` in Git.
+        let request = self
+            .builder(&remote.target(service), service, options)
+            .header(header::EXPECT, "100-continue");
         Ok(Streamed {
             agent: self.agent.clone(),
             request,

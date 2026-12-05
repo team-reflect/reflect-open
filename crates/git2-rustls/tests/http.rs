@@ -152,6 +152,9 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
         );
         return;
     }
+    if header("expect") == "100-continue" {
+        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n").unwrap();
+    }
     let body = if header("transfer-encoding") == "chunked" {
         read_chunks(&mut reader)
     } else {
@@ -510,10 +513,7 @@ fn fails_when_the_remote_refuses_a_streamed_request() {
 
     let error = try_push_large_commit(&server).unwrap_err();
 
-    assert!(
-        matches!(error.class(), ErrorClass::Http | ErrorClass::Net),
-        "{error}"
-    );
+    assert_eq!(error.message(), "unexpected http status code: 413");
     assert!(server.remote().refname_to_id("refs/heads/pushed").is_err());
 }
 
