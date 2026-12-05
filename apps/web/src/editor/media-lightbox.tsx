@@ -7,10 +7,10 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 
 // The mobile lightbox owns its background: drag-to-dismiss fades it to reveal
 // the note behind.
-const IMMERSIVE_STYLE = {
+const IMMERSIVE_STYLE: CSSProperties = {
   '--meowdown-lightbox-backdrop': 'transparent',
   '--meowdown-lightbox-padding': '0',
-} as CSSProperties
+}
 
 interface MediaLightboxProps {
   lightbox: LightboxController

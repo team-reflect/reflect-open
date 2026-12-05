@@ -66,7 +66,7 @@ class WebChromeRenderer implements ChromeRenderer {
 
   // The bars float, so the page clears them through the safe area.
   shellStyle(): CSSProperties {
-    return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' } as CSSProperties
+    return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' }
   }
 
   registerScreen(entryId: number, chrome: { readonly current: ScreenChrome }): Unlisten {
