@@ -397,10 +397,12 @@ function reportRun(path: string): void {
   )
 }
 
+// FIXME: this should be in utils.ts。 Move other util functions in scripts/  to utils.ts as well.
 function formatMegabytes(bytes: number): string {
   return `${(bytes / 1e6).toFixed(1)} MB`
 }
 
+// FIXME: 1. this should not call "formatSeconds" because it does not accept milliseconds, 2. this should be in utils.ts
 function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(0)} s`
 }
