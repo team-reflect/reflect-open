@@ -1,4 +1,5 @@
 import type { AppPlatform, BuildPlatform, PlatformFacts } from '@reflect/core'
+import type { AndroidMessagePort } from '@/services/android-ipc.ts'
 import type { SwiftMessageHandler } from '@/services/swift-events.ts'
 import { version } from '../../package.json' with { type: 'json' }
 
@@ -53,17 +54,19 @@ function devPlatformOverride(env: string): AppPlatform | null {
 }
 
 /**
- * The shell that hosts the webview: Tauri, the Swift iOS shell, or a plain
- * browser in dev.
+ * The shell that hosts the webview: Tauri, the Swift iOS shell, the Android
+ * shell, or a plain browser in dev.
  */
-export type HostKind = 'tauri' | 'swift' | 'browser'
+export type HostKind = 'tauri' | 'swift' | 'android' | 'browser'
 
 /**
  * The globals that tell the shells apart: Tauri sets `isTauri`, the Swift
- * shell adds the `reflectHost` script message handler.
+ * shell adds the `reflectHost` script message handler, the Android shell
+ * injects the `reflectHost` message port.
  */
 export interface HostGlobals {
   readonly isTauri?: boolean | undefined
+  readonly reflectHost?: AndroidMessagePort | undefined
   readonly webkit?:
     | { messageHandlers?: { reflectHost?: SwiftMessageHandler | undefined } | undefined }
     | undefined
@@ -81,6 +84,9 @@ export function detectHostKind(globals: HostGlobals): HostKind {
   // itself with a global that exists before any page script runs.
   if (globals.webkit?.messageHandlers?.reflectHost !== undefined) {
     return 'swift'
+  }
+  if (globals.reflectHost !== undefined) {
+    return 'android'
   }
   return 'browser'
 }

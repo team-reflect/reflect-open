@@ -1,15 +1,15 @@
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+
 // The single version source; apps/tauri/tauri.conf.json's `version` and the
 // iOS build also read it.
 import pkg from './package.json' with { type: 'json' }
 
-// `TAURI_ENV_PLATFORM` picks the platform root and the output directory. The
-// Tauri CLI sets it for desktop builds; `pnpm build:web:ios` sets it to `ios`.
-const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
+// `TAURI_ENV_PLATFORM` picks the platform root and the output directory.
+const platform: 'ios' | 'android' | 'desktop' | 'unknown' = (() => {
   const env = process.env.TAURI_ENV_PLATFORM
   if (!env) {
     return 'unknown'
@@ -17,8 +17,9 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
 
   switch (env) {
     case 'ios':
+      return 'ios'
     case 'android':
-      return 'mobile'
+      return 'android'
     case 'windows':
     case 'darwin':
     case 'linux':
@@ -28,6 +29,10 @@ const platform: 'mobile' | 'desktop' | 'unknown' = (() => {
   // The Tauri CLI sets only the values above, so any other value is a typo.
   throw new Error(`Unknown environment variable TAURI_ENV_PLATFORM: ${env}`)
 })()
+
+const platformRoot: 'mobile' | 'desktop' | 'unknown' =
+  platform === 'ios' || platform === 'android' ? 'mobile' : platform
+const outDir = `dist/${platform}`
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
@@ -50,7 +55,7 @@ export default defineConfig(({ command }) => ({
         name: `reflect@${pkg.version}`,
       },
       sourcemaps: {
-        filesToDeleteAfterUpload: [`./dist/${platform}/**/*.map`],
+        filesToDeleteAfterUpload: [`./${outDir}/**/*.map`],
       },
     }),
   ],
@@ -58,7 +63,7 @@ export default defineConfig(({ command }) => ({
   // The JS target lowers syntax that Safari 16.4 introduced (class static blocks).
   // If the CSS target is below Safari 17.5, Lightning CSS downlevels `light-dark()` to a broken polyfill.
   build: {
-    outDir: `dist/${platform}`,
+    outDir,
     target: 'safari16',
     cssTarget: 'safari17.5',
     sourcemap: 'hidden',
@@ -67,7 +72,7 @@ export default defineConfig(({ command }) => ({
   resolve: {
     alias: {
       '@platform-root': fileURLToPath(
-        new URL(`./src/platform-root.${platform}.tsx`, import.meta.url),
+        new URL(`./src/platform-root.${platformRoot}.tsx`, import.meta.url),
       ),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },

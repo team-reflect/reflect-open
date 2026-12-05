@@ -1,6 +1,7 @@
-//! The log sinks of a shell without `tauri-plugin-log`: stderr and a
-//! size-rotated `reflect.log`. With no `tracing` subscriber installed, the
-//! `tracing` crate's `log` feature turns every event into a `log` record.
+//! The log sinks of a shell without `tauri-plugin-log`: stderr, a
+//! size-rotated `reflect.log`, and logcat on Android. With no `tracing`
+//! subscriber installed, the `tracing` crate's `log` feature turns every
+//! event into a `log` record.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -22,9 +23,10 @@ pub const MAX_ROTATED_FILES: usize = 4;
 /// of the process.
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
-/// Installs the logger: stderr plus `<log_dir>/reflect.log`, or stderr alone
-/// with no directory or when the file cannot be opened. The first call
-/// installs it. A later call gives a logger without a file its file.
+/// Installs the logger: stderr (and logcat on Android) plus
+/// `<log_dir>/reflect.log`, or without the file when there is no directory or
+/// the file cannot be opened. The first call installs it. A later call gives a
+/// logger without a file its file.
 pub fn init(log_dir: Option<&Path>) {
     let mut installed = false;
     let logger = LOGGER.get_or_init(|| {
@@ -91,6 +93,11 @@ impl Log for Logger {
             record.args()
         );
         eprint!("{line}");
+        #[cfg(target_os = "android")]
+        write_logcat(
+            record.level(),
+            &format!("[{}] {}", record.target(), record.args()),
+        );
         let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(file) = file.as_mut() {
             // A failed write must not fail the caller; stderr has the line.
@@ -103,6 +110,28 @@ impl Log for Logger {
         if let Some(file) = file.as_mut() {
             let _ = file.file.flush();
         }
+    }
+}
+
+/// Writes `line` to logcat under the tag `Reflect`.
+#[cfg(target_os = "android")]
+fn write_logcat(level: Level, line: &str) {
+    use std::ffi::{CString, c_char};
+
+    #[link(name = "log")]
+    unsafe extern "C" {
+        fn __android_log_write(priority: i32, tag: *const c_char, text: *const c_char) -> i32;
+    }
+    // The `android_LogPriority` values.
+    let priority = match level {
+        Level::Error => 6,
+        Level::Warn => 5,
+        Level::Info => 4,
+        Level::Debug | Level::Trace => 3,
+    };
+    if let Ok(text) = CString::new(line) {
+        // SAFETY: both pointers are NUL-terminated strings that outlive the call.
+        unsafe { __android_log_write(priority, c"Reflect".as_ptr(), text.as_ptr()) };
     }
 }
 

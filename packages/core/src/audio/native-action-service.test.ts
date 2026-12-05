@@ -21,7 +21,7 @@ const ORPHANED: AudioRecorderFinalSegment = {
   durationMs: 30_000,
 }
 
-function setup(options?: { isNativeShell?: boolean }) {
+function setup(options?: { isSwiftMobile?: boolean }) {
   const recorder = createTestAudioRecorderService()
   const clock = createTestClockService()
   const logger = createTestLoggerService()
@@ -29,7 +29,7 @@ function setup(options?: { isNativeShell?: boolean }) {
     audioRecorder: recorder,
     clock,
     logger,
-    platform: createTestPlatformService({ isNativeShell: options?.isNativeShell ?? true }),
+    platform: createTestPlatformService({ isSwiftMobile: options?.isSwiftMobile ?? true }),
   })
   const handler = {
     start: vi.fn<NativeRecordActionHandler['start']>().mockResolvedValue(undefined),
@@ -200,8 +200,8 @@ describe('NativeActionService.open', () => {
     expect(methods()).toEqual(['status'])
   })
 
-  it('does nothing outside the native shell', async () => {
-    const { recorder, clock, service, handler, methods } = setup({ isNativeShell: false })
+  it('does nothing outside the Swift shell', async () => {
+    const { recorder, clock, service, handler, methods } = setup({ isSwiftMobile: false })
 
     service.open(handler)
     await clock.advance(0)

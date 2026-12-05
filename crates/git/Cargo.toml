@@ -15,6 +15,13 @@ reflect-graph-io = { workspace = true }
 reflect-graph-paths = { workspace = true }
 reflect-types = { workspace = true, features = ["git2"] }
 
+# Everything is vendored/static: libssh2 and openssl must never link against
+# homebrew dylibs the distributed app won't have (libssh2-sys only consults
+# pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins
+# the rest).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+git2 = { workspace = true, features = ["https", "ssh", "vendored-openssl"] }
+
 [dev-dependencies]
 tempfile = { workspace = true }
 reflect-graph-io = { workspace = true, features = ["test-support"] }

@@ -67,6 +67,7 @@
         "!.github/**",
         "!docs/**",
         "!apple/**",
+        "!apps/android/**",
         "!apps/ios/**",
         "!crates/**",
         "!scripts/**",

@@ -12,7 +12,7 @@ Reflect V2: a local-first, Markdown-backed, open-source note-taking app. Lints, 
 
 ## Architecture
 
-- `@reflect/core` holds product rules every client needs, `@reflect/app` windows, routes, commands, and menus, `apps/web` React and the platform adapters (`apps/web/src/services/`). `apps/tauri` is the desktop shell, `apps/ios` the Swift shell.
+- `@reflect/core` holds product rules every client needs, `@reflect/app` windows, routes, commands, and menus, `apps/web` React and the platform adapters (`apps/web/src/services/`). `apps/tauri` is the desktop shell, `apps/ios` the Swift shell, `apps/android` the Kotlin shell.
 - A service is an interface, a `#`-field class, and `createXxxService(deps)`; it gets other services only through `deps`, and is wired in `createCoreServices` / `createAppServices`.
 - A native command is a row in `crates/types/src/commands.rs` plus its Rust or Swift handler, bound as a method of the core service that owns the domain (`ipc.call`). Run `pnpm gen:types` after you change a row.
 - Change note text only through `NoteDocumentService`. Read [tasks-data-flow.md](docs/tasks-data-flow.md) before you change note writes, tasks, or the index writer, and [git-backup-safety.md](docs/git-backup-safety.md) before you change sync, conflicts, iCloud, or the graph lock.

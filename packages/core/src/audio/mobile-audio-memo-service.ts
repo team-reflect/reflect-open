@@ -30,7 +30,7 @@ export interface MobileAudioMemoSessionState {
    */
   readonly pendingCount: number
   /**
-   * False without the native shell (the recorder is a native plugin).
+   * False outside the Swift shell (the recorder is a native plugin).
    */
   readonly available: boolean
   /**
@@ -238,7 +238,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     this.#pipeline = audioMemo.openPipeline({
       isErrorSurfaceVisible: () => this.#drawerOpen,
     })
-    this.#available = platform.isNativeShell
+    this.#available = platform.isSwiftMobile
     this.#state = new WritableStore(this.#snapshot(), isShallowEqual)
 
     this.#unlisten = [
@@ -277,7 +277,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
         },
       }),
     ]
-    if (platform.isNativeShell) {
+    if (platform.isSwiftMobile) {
       void this.#scan()
       this.#unlisten.push(activity.subscribeVisible(() => void this.#scan()))
     }

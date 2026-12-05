@@ -1786,7 +1786,7 @@ public enum ContactsAuthorization: String, Codable, Sendable, Equatable, CaseIte
     case unavailable = "unavailable"
 }
 
-/// The directories and user agent the iOS shell starts the core with.
+/// The directories and user agent a native shell starts the core with.
 public struct CoreStartConfig: Codable, Sendable, Equatable {
     public let appDataDir: String?
     public let documentDir: String?

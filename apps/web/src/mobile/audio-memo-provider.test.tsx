@@ -72,7 +72,7 @@ async function setup(provider: AiProviderConfig = OPENAI) {
     database: createTestDatabaseService(),
     audioRecorder,
     assetStore,
-    platform: createTestPlatformService({ appPlatform: 'ios' }),
+    platform: createTestPlatformService({ appPlatform: 'ios', isSwiftMobile: true }),
   })
 
   const hook = await renderHookInApp(() => useMobileAudioMemoView(), {
