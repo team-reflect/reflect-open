@@ -25,7 +25,7 @@
 // The `level` of an info line for `reflect_core_log`.
 #define REFLECT_LOG_INFO 3
 
-// A core created by `reflect_core_new`.
+// A core created by `reflect_core_new` or the Android `NativeCore.create`.
 typedef struct ReflectCore ReflectCore;
 
 // Receives one event: a NUL-terminated name and a JSON payload. The

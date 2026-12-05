@@ -1,4 +1,5 @@
-//! Network operations: fetch and push over HTTPS or SSH.
+//! Network operations: fetch and push over HTTPS or SSH. Android has HTTPS
+//! only.
 //!
 //! Credentials go through libgit2's credential callback, never into the
 //! remote URL, so they never touch `.git/config` or disk. A per-call

@@ -11,6 +11,7 @@
     "build": "turbo run build --filter='@reflect/*'",
     "build:web": "turbo run build --filter='@reflect/web'",
     "build:web:ios": "TAURI_ENV_PLATFORM=ios pnpm build:web",
+    "build:web:android": "TAURI_ENV_PLATFORM=android pnpm build:web",
     "build:ipa": "pnpm --filter @reflect/ios build:ipa",
     "build:ffi": "node scripts/build-ffi.ts",
     "build:ffi:iphonesimulator": "pnpm build:ffi --debug --sdk iphonesimulator",

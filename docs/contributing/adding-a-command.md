@@ -5,8 +5,8 @@ things: the Rust command, and a method on the core service that owns the
 domain.** This guide walks the path with a hypothetical `note_stat` command.
 
 The Rust command is a method on `Core` in `crates/core` (crate `reflect-core`,
-no Tauri). Two shells call it by name through `Core::dispatch`: the Tauri desktop
-app and the Swift iOS shell.
+no Tauri). Three shells call it by name through `Core::dispatch`: the Tauri
+desktop app, the Swift iOS shell and the Kotlin Android shell.
 
 ```text
 React component / hook        useCoreServices()
@@ -14,7 +14,8 @@ React component / hook        useCoreServices()
        └─ ipc.call            packages/core/src/ipc/ipc-service.ts  (typed by the command table)
             └─ transport.invoke   the `IpcBridge` given to `createCoreServices`
                  ├─ Tauri IPC apps/web/src/services/tauri-ipc.ts
-                 └─ Swift IPC apps/web/src/services/swift-ipc.ts
+                 ├─ Swift IPC apps/web/src/services/swift-ipc.ts
+                 └─ Android IPC apps/web/src/services/android-ipc.ts
                       └─ Core::dispatch     crates/core/src/lib.rs
                            └─ Core method   crates/core/src/<module>.rs
 ```

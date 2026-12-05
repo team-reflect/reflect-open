@@ -115,6 +115,59 @@ checksum_source = "mise-versions"
 url = "https://github.com/MobAI-App/simslim/releases/download/v0.15.0/simslim-v0.15.0-macos-arm64.tar.gz"
 url_api = "https://api.github.com/repos/MobAI-App/simslim/releases/assets/758048374"
 
+[[tools."github:bbqsrc/cargo-ndk"]]
+version = "4.1.2"
+backend = "github:bbqsrc/cargo-ndk"
+specifiers = ["4.1.2"]
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.linux-arm64"]
+checksum = "sha256:87ff3bf1fa9dfe630b4037f3ce90b3ab9af90477b8dfc772208e466cbcaa4e57"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-aarch64-unknown-linux-gnu-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972295"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.linux-arm64-musl"]
+checksum = "sha256:2d9f4f28f797ee98a97a5b760197e4e64f2ce2967d716cf57c69ad01f4ed72ba"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-aarch64-unknown-linux-musl-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972293"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.linux-x64"]
+checksum = "sha256:9451622c4567e8abb2c8005001855e32901c0b716ccdd3a173a4375fd03426e1"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972291"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.linux-x64-musl"]
+checksum = "sha256:dc148bebbfcd7d5355e9858530d5a69c20ce69cf3268c54b9f63c60cb4c9a966"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-musl-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972292"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.macos-arm64"]
+checksum = "sha256:76d87f5f1bbbbe3980b979f7d1bdef00849dde11c669be243223942b296f5006"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-aarch64-apple-darwin-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972298"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.macos-x64"]
+checksum = "sha256:ea30f5e7898ce0b1c7af89e0a2dd2db61c494d81ad1b36284f74f1ab5fd85956"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-apple-darwin-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972294"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.windows-arm64"]
+checksum = "sha256:85547886eb4d988c9e3b84db382dc9aeba271bd7fabc721b265abfb7038dc64a"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-aarch64-pc-windows-msvc-v4.1.2.zip"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972297"
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.windows-x64"]
+checksum = "sha256:e2687c647748a8fb1c06981a4fc39376a5b5f640474db3f73de7ae247b7c55e0"
+checksum_source = "mise-versions"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-pc-windows-msvc-v4.1.2.zip"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972296"
+
 [[tools.gradle]]
 version = "9.9.3"
 backend = "aqua:gradle/gradle-distributions"
@@ -224,4 +277,4 @@ specifiers = ["1.100.0"]
 [tools.rust.options]
 components = "clippy,llvm-tools,rustfmt"
 profile = "minimal"
-targets = "aarch64-apple-ios,aarch64-apple-ios-sim,wasm32-unknown-unknown"
+targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,wasm32-unknown-unknown,x86_64-linux-android"

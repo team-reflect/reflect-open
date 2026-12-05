@@ -471,12 +471,12 @@ export function MobileSettings(): ReactElement {
                 onPress={() => setManagedProvider(provider)}
               />
             ))}
-            {providers.some((provider) => provider.provider === 'chatgpt') ? null : (
+            {isIos && !providers.some((provider) => provider.provider === 'chatgpt') ? (
               <SettingsActionRow
                 label="Use your ChatGPT plan"
                 onPress={() => setChatGptTarget({ configId: null, forceConsent: false })}
               />
-            )}
+            ) : null}
             <SettingsActionRow label="Add AI provider" onPress={() => setAddProviderOpen(true)} />
             <SettingsNavRow
               label="System prompt"

@@ -22,6 +22,8 @@ fn init_store() -> keyring_core::Result<()> {
     let store = apple_native_keyring_store::protected::Store::new()?;
     #[cfg(target_os = "windows")]
     let store = windows_native_keyring_store::Store::new()?;
+    #[cfg(target_os = "android")]
+    let store = android_native_keyring_store::Store::new()?;
     #[cfg(target_os = "linux")]
     let store = dbus_secret_service_keyring_store::Store::new()?;
     keyring_core::set_default_store(store);

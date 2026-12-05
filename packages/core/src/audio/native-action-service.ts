@@ -52,7 +52,7 @@ export interface NativeActionServiceDeps {
 export interface NativeActionService {
   /**
    * Mount the reconcile-then-handshake lifecycle for `handler`; the returned
-   * function ends it. Does nothing outside the native shell.
+   * function ends it. Does nothing outside the Swift shell.
    */
   open(handler: NativeRecordActionHandler): Unlisten
 }
@@ -66,7 +66,7 @@ class NativeActionServiceImpl implements NativeActionService {
 
   open(handler: NativeRecordActionHandler): Unlisten {
     const { audioRecorder, clock, platform, logger } = this.#deps
-    if (!platform.isNativeShell) {
+    if (!platform.isSwiftMobile) {
       return noop
     }
     let disposed = false

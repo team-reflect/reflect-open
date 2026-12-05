@@ -86,6 +86,7 @@ export function useNoteActions(path: string, onDeleted: () => void): NoteActions
       isPrivate,
       privacyReady,
       privacyActionLabel,
+      canShare: 'share' in navigator,
       canDelete: canTrashNote(path),
     }),
     runAction,
@@ -101,12 +102,14 @@ export function noteActionItems({
   isPrivate,
   privacyReady,
   privacyActionLabel,
+  canShare,
   canDelete,
 }: {
   isPinned: boolean
   isPrivate: boolean
   privacyReady: boolean
   privacyActionLabel: string
+  canShare: boolean
   canDelete: boolean
 }): ChromeMenuItem[] {
   const items: ChromeMenuItem[] = [
@@ -125,8 +128,11 @@ export function noteActionItems({
       destructive: false,
       disabled: !privacyReady,
     },
-    { type: 'action', id: 'share', title: 'Share', icon: 'share', destructive: false },
   ]
+  // The Android WebView has no Web Share API.
+  if (canShare) {
+    items.push({ type: 'action', id: 'share', title: 'Share', icon: 'share', destructive: false })
+  }
   if (!canDelete) {
     return items
   }

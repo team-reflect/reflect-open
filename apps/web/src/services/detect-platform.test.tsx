@@ -41,6 +41,15 @@ describe('detectPlatformFacts', () => {
     expect(facts.surface).toEqual(MOBILE_SURFACE)
   })
 
+  it('is the Android surface in the Android shell', () => {
+    vi.stubEnv('TAURI_ENV_PLATFORM', 'android')
+    const facts = detectPlatformFacts('android')
+    expect(facts.appPlatform).toBe('android')
+    expect(facts.isNativeShell).toBe(true)
+    expect(facts.isSwiftMobile).toBe(false)
+    expect(facts.surface).toEqual(MOBILE_SURFACE)
+  })
+
   it('is the desktop surface in plain-browser dev', () => {
     vi.stubEnv('TAURI_ENV_PLATFORM', '')
     const facts = detectPlatformFacts('browser')
@@ -96,7 +105,12 @@ describe('detectHostKind', () => {
     expect(detectHostKind({ webkit: { messageHandlers: { reflectHost } } })).toBe('swift')
   })
 
-  it('is the browser without either global', () => {
+  it('is Android when the Android shell injects its message port', () => {
+    const reflectHost = { postMessage: noop, onmessage: null }
+    expect(detectHostKind({ reflectHost })).toBe('android')
+  })
+
+  it('is the browser without any of the globals', () => {
     expect(detectHostKind({})).toBe('browser')
   })
 })

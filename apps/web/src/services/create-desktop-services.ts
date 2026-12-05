@@ -13,6 +13,7 @@ import {
   type ClockService,
   type CoreAdapters,
   type GraphRole,
+  type IpcBridge,
   type IpcBridgeService,
   type LoggerService,
   type PlatformFacts,
@@ -23,6 +24,7 @@ import {
   createExceptionTelemetry,
   sentryExceptionTelemetrySdk,
 } from '@/lib/exception-telemetry.ts'
+import { createAndroidHttpService } from '@/services/android-http.ts'
 import { createNavigatorClipboardService } from '@/services/browser-clipboard.ts'
 import { createBrowserDialogService } from '@/services/browser-dialog.ts'
 import { createBrowserOpenerTransport } from '@/services/browser-opener.ts'
@@ -43,26 +45,29 @@ import { createTauriWindowHost } from '@/services/tauri-window.ts'
 import { createSwiftDeepLinkSource } from '@/services/swift-deep-link.ts'
 import { createSwiftHttpService } from '@/services/swift-http.ts'
 import { createSwiftNativeChromeHost } from '@/services/swift-native-chrome.ts'
-import { createSwiftOpenerTransport } from '@/services/swift-opener.ts'
+import { createHostOpenerTransport } from '@/services/host-opener.ts'
 
 /**
  * The host primitives that `boot.ts` builds once and shares between the layers.
  */
 export interface DesktopPrimitives {
   readonly ipc: IpcBridgeService
+  /**
+   * The transport under `ipc`, for shell commands outside the command table.
+   */
+  readonly transport: IpcBridge
   readonly clock: ClockService
   readonly logger: LoggerService
 }
 
 /**
- * The desktop app's core adapters for `hostKind`: the Tauri ones in the
- * Tauri shell, the Swift ones in the Swift shell, the browser ones in
- * plain-browser dev. `role` is this webview's window role.
+ * The desktop app's core adapters for `hostKind`. `role` is this webview's
+ * window role.
  */
 export function createDesktopAdapters(
   facts: PlatformFacts,
   hostKind: HostKind,
-  { ipc, logger, clock }: DesktopPrimitives,
+  { ipc, transport, logger, clock }: DesktopPrimitives,
   role: GraphRole,
 ): Omit<CoreAdapters, 'ipc' | 'activity' | 'progress' | 'role' | 'createGraphServices'> {
   const common = {
@@ -91,6 +96,16 @@ export function createDesktopAdapters(
         http: createSwiftHttpService(fetch),
         path: createPosixPathTransport('/'),
         deepLink: createSwiftDeepLinkSource(ipc, logger),
+      }
+    case 'android':
+      return {
+        ...common,
+        http: createAndroidHttpService(transport),
+        path: createPosixPathTransport('/'),
+        convertFileSrc: (filePath, protocol) => {
+          return `https://${protocol}.localhost/${encodeURIComponent(filePath)}`
+        },
+        deepLink: createNoDeepLinkSource(),
       }
     case 'browser':
       return {
@@ -140,9 +155,17 @@ export function createDesktopHost(
       return {
         ...common,
         dialog: createSwiftDialogService(ipc),
-        opener: createSwiftOpenerTransport(ipc),
+        opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
         nativeChrome: createSwiftNativeChromeHost(window),
+      }
+    case 'android':
+      return {
+        ...common,
+        dialog: createBrowserDialogService(),
+        opener: createHostOpenerTransport(ipc),
+        exceptionTelemetry,
+        contextMenu: createBrowserContextMenuService(),
       }
     case 'browser':
       return {

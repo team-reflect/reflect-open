@@ -1,11 +1,11 @@
 # Running the iOS simulator
 
 The iOS app is the Swift shell in `apps/ios`. It loads the web app from
-`apps/ios/Web`, a link to `apps/web/dist/mobile`.
+`apps/ios/Web`, a link to `apps/web/dist/ios`.
 
 ```bash
 pnpm install                                   # also writes apps/ios/.xcode.env.local
-pnpm build:web:ios                             # apps/web/dist/mobile
+pnpm build:web:ios                             # apps/web/dist/ios
 pnpm build:ffi:iphonesimulator                 # the Rust core
 open apps/ios/Reflect.xcodeproj                # run the Reflect scheme
 ```

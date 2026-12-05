@@ -1,5 +1,6 @@
 import { installQueryInvalidation } from '@/lib/query-invalidation.ts'
 import { installUncaughtErrorLogging } from '@/lib/uncaught-errors.ts'
+import { createAndroidIpcTransport } from '@/services/android-ipc.ts'
 import { createDesktopAdapters, createDesktopHost } from '@/services/create-desktop-services.ts'
 import { createDeferredIpcTransport } from '@/services/deferred-ipc.ts'
 import { detectHostKind, detectPlatformFacts } from '@/services/detect-platform.ts'
@@ -28,18 +29,25 @@ const facts = detectPlatformFacts(hostKind)
  */
 export const pendingDevIpc = hostKind === 'browser' ? createDeferredIpcTransport() : null
 
+const consoleLogger = createConsoleLogger()
+
 const transport =
   pendingDevIpc?.transport ??
-  (hostKind === 'swift' ? createSwiftIpcTransport(fetch) : createTauriIpcTransport())
+  (hostKind === 'swift'
+    ? createSwiftIpcTransport(fetch)
+    : hostKind === 'android' && window.reflectHost !== undefined
+      ? createAndroidIpcTransport(window.reflectHost, consoleLogger)
+      : createTauriIpcTransport())
 
 function createLogger(): LoggerService {
   switch (hostKind) {
     case 'tauri':
-      return createTauriLogger(createConsoleLogger())
+      return createTauriLogger(consoleLogger)
     case 'swift':
-      return createSwiftLogger(createConsoleLogger(), transport)
+      return createSwiftLogger(consoleLogger, transport)
+    case 'android':
     case 'browser':
-      return createConsoleLogger()
+      return consoleLogger
   }
 }
 
@@ -50,10 +58,11 @@ if (hostKind === 'swift') {
 const clock = createSystemClock()
 const ipc = createIpcBridgeService({ transport, logger })
 
-const host = createDesktopHost(facts, hostKind, { ipc, clock, logger })
+const primitives = { ipc, transport, clock, logger }
+const host = createDesktopHost(facts, hostKind, primitives)
 const role = host.window.isMainWindow() ? 'main' : 'note-window'
 
-const adapters = createDesktopAdapters(facts, hostKind, { ipc, logger, clock }, role)
+const adapters = createDesktopAdapters(facts, hostKind, primitives, role)
 
 /**
  * The app-scoped services of this webview.

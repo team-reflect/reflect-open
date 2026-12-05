@@ -1,6 +1,7 @@
 //! A C ABI over [`reflect_core::Core`]. The host creates one core with
 //! [`reflect_core_new`], sends commands with [`reflect_core_dispatch`], and
 //! frees the core with [`reflect_core_free`].
+//! On Android, `android.rs` exposes the same core over JNI.
 //!
 //! Contract:
 //!
@@ -17,6 +18,9 @@
 //!   inside a callback.
 //! - A Rust panic does not cross the ABI: a panicking command replies with
 //!   the error `{"kind":"unknown"}`.
+
+#[cfg(target_os = "android")]
+mod android;
 
 use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
@@ -72,7 +76,7 @@ pub type ReflectMainFn = Option<unsafe extern "C" fn(ctx: *mut c_void, task: *mu
 pub type ReflectOpenUrlFn =
     Option<unsafe extern "C" fn(ctx: *mut c_void, url: *const c_char) -> bool>;
 
-/// A core created by `reflect_core_new`.
+/// A core created by `reflect_core_new` or the Android `NativeCore.create`.
 pub struct ReflectCore {
     core: CoreRef,
     gate: Arc<Gate>,
@@ -102,7 +106,6 @@ pub unsafe extern "C" fn reflect_core_new(
 ) -> *mut ReflectCore {
     let result = catch_unwind(AssertUnwindSafe(|| {
         let config = unsafe { read_config(config_json) }?;
-        let log_dir = config.app_data_dir.as_deref().map(|dir| dir.join("logs"));
         let gate = Arc::new(Gate::new());
         let host = Arc::new(FfiHost {
             on_event,
@@ -111,12 +114,7 @@ pub unsafe extern "C" fn reflect_core_new(
             ctx: Ctx(ctx),
             gate: Arc::clone(&gate),
         });
-        let core = Core::new(config, host)?;
-        reflect_core::logging::init(log_dir.as_deref());
-        Ok(ReflectCore {
-            core: CoreRef(Some(Arc::new(core))),
-            gate,
-        })
+        ReflectCore::start(config, host, gate)
     }))
     .unwrap_or_else(|payload| Err(panic_error(payload)));
     match result {
@@ -165,25 +163,12 @@ pub unsafe extern "C" fn reflect_core_dispatch(
     let started = catch_unwind(AssertUnwindSafe(|| -> AppResult<()> {
         let ffi = unsafe { core.as_ref() }.ok_or_else(|| AppError::io("core is NULL"))?;
         let command = unsafe { read_str(command) }?;
-        let mut args = unsafe { bytes(args_json, args_len) }.to_vec();
-        if args.is_empty() {
-            args = b"{}".to_vec();
-        }
-        let mut headers = unsafe { bytes(headers_json, headers_len) }.to_vec();
-        if headers.is_empty() {
-            headers = b"{}".to_vec();
-        }
+        let args = unsafe { bytes(args_json, args_len) }.to_vec();
+        let headers = unsafe { bytes(headers_json, headers_len) }.to_vec();
         let body = (!body.is_null()).then(|| unsafe { bytes(body, body_len) }.to_vec());
-        let core = ffi.core.clone();
-        spawn_reply(
-            ffi,
-            async move {
-                core.arc()
-                    .dispatch(&command, &args, &headers, body.as_deref())
-                    .await
-            },
-            target,
-        );
+        ffi.dispatch(command, args, headers, body, move |result| {
+            target.send(result)
+        });
         Ok(())
     }))
     .unwrap_or_else(|payload| Err(panic_error(payload)));
@@ -221,32 +206,7 @@ pub unsafe extern "C" fn reflect_core_asset_resolve(
         let path = unsafe { read_str(path) }?;
         let query = unsafe { read_optional_str(query) }?;
         let range = unsafe { read_optional_str(range) }?;
-        let core = ffi.core.clone();
-        spawn_reply(
-            ffi,
-            async move {
-                let answer = core
-                    .arc()
-                    .asset_resolve(&path, query.as_deref(), range.as_deref())
-                    .await;
-                let reply = match answer {
-                    Ok(file) => AssetResolveReply::File {
-                        path: file.path.to_string_lossy().into_owned(),
-                        mime: file.mime,
-                        total: file.total,
-                        range: file.range.map(|(start, end)| ByteRange { start, end }),
-                    },
-                    Err(refusal) => AssetResolveReply::Refused {
-                        status: refusal.status,
-                        total: refusal.total,
-                    },
-                };
-                let json = serde_json::to_string(&reply);
-                json.map(Reply::Json)
-                    .map_err(|err| AppError::io(err.to_string()))
-            },
-            target,
-        );
+        ffi.asset_resolve(path, query, range, move |result| target.send(result));
         Ok(())
     }))
     .unwrap_or_else(|payload| Err(panic_error(payload)));
@@ -326,10 +286,86 @@ pub unsafe extern "C" fn reflect_core_free(core: *mut ReflectCore) {
     }));
 }
 
-/// Runs `work` on a blocking-pool thread of the core runtime and sends its
-/// result, or an `unknown` error when it panics, to `target` while the gate
+impl ReflectCore {
+    fn start(config: CoreConfig, host: Arc<dyn Host>, gate: Arc<Gate>) -> AppResult<Self> {
+        let log_dir = config.app_data_dir.as_deref().map(|dir| dir.join("logs"));
+        let core = Core::new(config, host)?;
+        reflect_core::logging::init(log_dir.as_deref());
+        Ok(Self {
+            core: CoreRef(Some(Arc::new(core))),
+            gate,
+        })
+    }
+
+    /// Runs `command` and passes the result to `send`. Empty `args` and
+    /// `headers` are `{}`.
+    fn dispatch(
+        &self,
+        command: String,
+        mut args: Vec<u8>,
+        mut headers: Vec<u8>,
+        body: Option<Vec<u8>>,
+        send: impl FnOnce(AppResult<Reply>) + Send + 'static,
+    ) {
+        for json in [&mut args, &mut headers] {
+            if json.is_empty() {
+                *json = b"{}".to_vec();
+            }
+        }
+        let core = self.core.clone();
+        spawn_reply(
+            self,
+            async move {
+                core.arc()
+                    .dispatch(&command, &args, &headers, body.as_deref())
+                    .await
+            },
+            send,
+        );
+    }
+
+    /// Resolves a `reflect-asset` request and passes an
+    /// [`AssetResolveReply`] JSON to `send`.
+    fn asset_resolve(
+        &self,
+        path: String,
+        query: Option<String>,
+        range: Option<String>,
+        send: impl FnOnce(AppResult<Reply>) + Send + 'static,
+    ) {
+        let core = self.core.clone();
+        spawn_reply(
+            self,
+            async move {
+                let answer = core
+                    .arc()
+                    .asset_resolve(&path, query.as_deref(), range.as_deref())
+                    .await;
+                let reply = match answer {
+                    Ok(file) => AssetResolveReply::File {
+                        path: file.path.to_string_lossy().into_owned(),
+                        mime: file.mime,
+                        total: file.total,
+                        range: file.range.map(|(start, end)| ByteRange { start, end }),
+                    },
+                    Err(refusal) => AssetResolveReply::Refused {
+                        status: refusal.status,
+                        total: refusal.total,
+                    },
+                };
+                let json = serde_json::to_string(&reply);
+                json.map(Reply::Json)
+                    .map_err(|err| AppError::io(err.to_string()))
+            },
+            send,
+        );
+    }
+}
+
+/// Runs `work` on a blocking-pool thread of the core runtime and passes its
+/// result, or an `unknown` error when it panics, to `send` while the gate
 /// is open.
-fn spawn_reply<F>(ffi: &ReflectCore, work: F, target: ReplyTarget)
+fn spawn_reply<F>(ffi: &ReflectCore, work: F, send: impl FnOnce(AppResult<Reply>) + Send + 'static)
 where
     F: Future<Output = AppResult<Reply>> + Send + 'static,
 {
@@ -340,7 +376,7 @@ where
             .await
             .unwrap_or_else(|payload| Err(panic_error(payload)));
         gate.run(|| {
-            let _ = catch_unwind(AssertUnwindSafe(|| target.send(result)));
+            let _ = catch_unwind(AssertUnwindSafe(|| send(result)));
         });
     }));
 }
@@ -532,7 +568,10 @@ unsafe fn read_config(config_json: *const c_char) -> AppResult<CoreConfig> {
     if config_json.is_null() {
         return Ok(CoreConfig::default());
     }
-    let raw = unsafe { CStr::from_ptr(config_json) }.to_bytes();
+    parse_config(unsafe { CStr::from_ptr(config_json) }.to_bytes())
+}
+
+fn parse_config(raw: &[u8]) -> AppResult<CoreConfig> {
     let config: CoreStartConfig = serde_json::from_slice(raw)
         .map_err(|err| AppError::parse(format!("invalid core config: {err}")))?;
     Ok(CoreConfig {
@@ -837,7 +876,9 @@ mod tests {
             reply: Some(record_reply),
             ctx: Ctx(replies.ctx()),
         };
-        spawn_reply(unsafe { &*core }, async { panic!("boom") }, target);
+        spawn_reply(unsafe { &*core }, async { panic!("boom") }, move |result| {
+            target.send(result)
+        });
         let error = error_reply(&replies);
         assert_eq!(error["kind"], "unknown");
         assert_eq!(error["message"], "panic: boom");
@@ -912,7 +953,7 @@ mod tests {
                     }
                     Ok(Reply::Json("null".to_owned()))
                 },
-                target,
+                move |result| target.send(result),
             );
         }
         dispatch(core, "settings_load", &replies);
@@ -944,7 +985,7 @@ mod tests {
                 work_done.store(true, Ordering::SeqCst);
                 Ok(Reply::Json("null".to_owned()))
             },
-            target,
+            move |result| target.send(result),
         );
 
         unsafe { reflect_core_free(core) };

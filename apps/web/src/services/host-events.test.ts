@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestLoggerService } from '@reflect/core/testing'
-import { createHostEvents } from './swift-events.ts'
+import { createHostEvents } from './host-events.ts'
 
 describe('createHostEvents', () => {
   it('delivers an event to every handler of its name', () => {
@@ -24,7 +24,7 @@ describe('createHostEvents', () => {
     ])
   })
 
-  it('gives the first listener of a name the events that waited, in order', async () => {
+  it('gives the listeners of a name the events that waited, before a later event', async () => {
     const events = createHostEvents(createTestLoggerService())
     events.dispatch('a', 1)
     events.dispatch('a', 2)
@@ -33,13 +33,11 @@ describe('createHostEvents', () => {
     events.on('a', (payload) => {
       seen.push(payload)
     })
-    events.on('a', (payload) => {
-      seen.push(['late', payload])
-    })
-    await Promise.resolve()
     events.dispatch('a', 3)
+    await Promise.resolve()
+    events.dispatch('a', 4)
 
-    expect(seen).toEqual([1, 2, 3, ['late', 3]])
+    expect(seen).toEqual([1, 2, 3, 4])
   })
 
   it('keeps the newest 64 events that wait for a listener', async () => {

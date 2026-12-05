@@ -1607,7 +1607,7 @@ export type ContactsAuthorization =
   /**  No Contacts framework on this platform. */
   | 'unavailable'
 
-/**  The directories and user agent the iOS shell starts the core with. */
+/**  The directories and user agent a native shell starts the core with. */
 export type CoreStartConfig = {
   appDataDir: string | null
   documentDir: string | null

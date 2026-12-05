@@ -131,9 +131,9 @@ async function buildAndLaunch(simulator: string, deviceName: string): Promise<vo
   await run('xcrun', ['simctl', 'bootstatus', simulator, '-b'])
   await openSimulatorWindow(simulator)
 
-  // The app bundles apps/ios/Web (a link to apps/web/dist/mobile). The build
+  // The app bundles apps/ios/Web (a link to apps/web/dist/ios). The build
   // needs the folder, but this run loads the dev server.
-  mkdirSync(join(ROOT_DIR, 'apps', 'web', 'dist', 'mobile'), { recursive: true })
+  mkdirSync(join(ROOT_DIR, 'apps', 'web', 'dist', 'ios'), { recursive: true })
 
   console.log('[dev-ios] building the app')
   await run('xcodebuild', [
