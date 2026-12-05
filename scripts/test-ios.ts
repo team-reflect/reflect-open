@@ -14,7 +14,6 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { createSimulator, restoreSimulator, runCommand, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
@@ -24,9 +23,6 @@ const OUTPUT_DIR = join(BUILD_DIR, 'test-ios')
 const RESULT_BUNDLE = join(OUTPUT_DIR, 'Reflect.xcresult')
 const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
 
-// How long the build runs alone before the simulator boots.
-const BOOT_DELAY_MS = 15_000
-
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
 const SNAPSHOT_DIR = process.env.IOS_SIMULATOR_SNAPSHOT
 
@@ -34,22 +30,13 @@ async function run(command: string, args: string[]): Promise<void> {
   await runCommand(command, args, { inherit: true })
 }
 
-/**
- * Runs `body` and prints its time. A grouped step folds its output in the
- * GitHub Actions log; steps that run at the same time must not be grouped.
- */
-async function step<T>(
-  name: string,
-  body: () => Promise<T>,
-  { group = true }: { group?: boolean } = {},
-): Promise<T> {
-  const fold = group && IN_GITHUB_ACTIONS
-  console.log(fold ? `::group::${name}` : `\n[test-ios] ${name}`)
+async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
+  console.log(IN_GITHUB_ACTIONS ? `::group::${name}` : `\n[test-ios] ${name}`)
   const start = Date.now()
   try {
     return await body()
   } finally {
-    if (fold) {
+    if (IN_GITHUB_ACTIONS) {
       console.log('::endgroup::')
     }
     const seconds = (Date.now() - start) / 1000
@@ -97,28 +84,21 @@ async function main(): Promise<void> {
       ])
     })
 
-    // xcodebuild waits for a booting simulator before it starts, so the boot
-    // starts once the build runs. The Rust core is already built, so the build
-    // is small enough to share the CPU with the boot. simslim keeps its
-    // settings on the host, not in the device folder, so a restored simulator
-    // needs it too.
-    const buildDestination = xcodebuildArgs(simulator)
-    const [booted] = await Promise.all([
-      (async () => {
-        await sleep(BOOT_DELAY_MS)
-        return await step('Slim and boot the simulator', () => slimSimulator(simulator), {
-          group: false,
-        })
-      })(),
-      step('Build the app and the tests', async () => {
-        await run('xcodebuild', [
-          'build-for-testing',
-          '-showBuildTimingSummary',
-          ...buildDestination,
-        ])
-      }),
-    ])
-    simulator = booted
+    // The build comes before the boot: on the runner's three CPUs, a booting
+    // simulator and the compiler slow each other down more than they overlap.
+    await step('Build the app and the tests', async () => {
+      await run('xcodebuild', [
+        'build-for-testing',
+        '-showBuildTimingSummary',
+        ...xcodebuildArgs(simulator),
+      ])
+    })
+
+    // simslim keeps its settings on the host, not in the device folder, so a
+    // restored simulator needs it too.
+    simulator = await step('Slim and boot the simulator', async () => {
+      return await slimSimulator(simulator)
+    })
 
     await step('Launch Safari', async () => {
       await run('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])
