@@ -20,12 +20,11 @@ permissions:
   id-token: write
 
 env:
-  # A push to master runs every task and fills the remote cache for the other
-  # events, which skip a task on a cache hit.
+  # A push to "master" don't read from the turbo remote cache.
   TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
-  # Picks the jobs to run, and the variants of each job: see scripts/ci-turbo.ts.
+  # Picks the jobs to run, and the variants of each job.
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
