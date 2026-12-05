@@ -1,28 +1,30 @@
 // The jobs of .github/workflows/ci.yml and the turbo tasks of each job. A job
-// only sets up its machine and calls `run`.
+// sets up its machine, calls `run`, and keeps only the caches and artifacts
+// that live outside turbo.
 //
 //   node scripts/ci.ts plan
 //   node scripts/ci.ts run <job> <variant>
 //
-// `plan` writes one output per job to GITHUB_OUTPUT: the JSON list of the
-// variants that run, `[]` for none. On a pull request, a variant runs when one
-// of its tasks misses the turbo cache. Every other event runs every job.
+// `plan` writes two outputs to GITHUB_OUTPUT: `jobs`, the JSON list of the jobs
+// that run, and `matrix`, the variants of each job as a JSON object. On a pull
+// request, a variant runs when one of its tasks misses the turbo cache. Every
+// other event runs every job.
 
 import { appendFileSync } from 'node:fs'
 import process from 'node:process'
 import { exec } from './exec.ts'
 
 interface Variant {
-  // Unique in the job. Shown in the name of a matrix job.
+  // Unique in the job.
   name: string
-  // The runner label, for a job whose variants run on different runners.
-  runner?: string
-  // The `RUNNER_OS` of the runner. `plan` runs on Linux, and some tasks hash
-  // this variable.
+  // Picks the runner. `plan` runs on Linux and passes it to the dry run as
+  // `RUNNER_OS`, which some tasks hash.
   os: 'Linux' | 'macOS'
   env?: Record<string, string>
   tasks: string[]
 }
+
+const RUNNERS: Record<Variant['os'], string> = { Linux: 'ubuntu-24.04', macOS: 'xcode-27' }
 
 interface Job {
   variants: Variant[]
@@ -42,16 +44,7 @@ const RUST_TASKS = [
   'reflect-workspace#format:check',
 ]
 
-type JOB_NAME =
-  | 'test-node'
-  | 'test-chromium'
-  | 'test-webkit'
-  | 'test-swift'
-  | 'test-ios'
-  | 'test-rust'
-  | 'test-android'
-
-const JOBS: Record<JOB_NAME, Job> = {
+const JOBS = {
   'test-node': {
     variants: [
       {
@@ -111,7 +104,6 @@ const JOBS: Record<JOB_NAME, Job> = {
     variants: [
       {
         name: 'Linux',
-        runner: 'ubuntu-24.04',
         os: 'Linux',
         env: RUST_ENV,
         tasks: [
@@ -123,7 +115,6 @@ const JOBS: Record<JOB_NAME, Job> = {
       },
       {
         name: 'macOS',
-        runner: 'xcode-27',
         os: 'macOS',
         env: RUST_ENV,
         tasks: [...RUST_TASKS, 'reflect-workspace#lint:ios'],
@@ -139,7 +130,9 @@ const JOBS: Record<JOB_NAME, Job> = {
       },
     ],
   },
-}
+} satisfies Record<string, Job>
+
+type JobName = keyof typeof JOBS
 
 interface DryRunTask {
   taskId: string
@@ -147,7 +140,7 @@ interface DryRunTask {
   cache: { status: 'HIT' | 'MISS' }
 }
 
-function isJobName(jobName: unknown): jobName is JOB_NAME {
+function isJobName(jobName: unknown): jobName is JobName {
   return typeof jobName === 'string' && Object.hasOwn(JOBS, jobName)
 }
 
@@ -212,7 +205,9 @@ async function plan(): Promise<void> {
   // In a stack, but neither the lowest unmerged PR nor the top PR
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
-  for (const [jobName, job] of Object.entries(JOBS)) {
+  const jobs: string[] = []
+  const matrix: Record<string, { name: string; runner: string }[]> = {}
+  for (const [jobName, job] of Object.entries<Job>(JOBS)) {
     let variants: Variant[] = []
     if (onlyJobs.length > 0) {
       variants = onlyJobs.includes(jobName) ? job.variants : []
@@ -225,19 +220,19 @@ async function plan(): Promise<void> {
         }
       }
     }
-    const matrix = variants.map(({ name, runner }) => ({ name, runner }))
-    const line = `${jobName}=${JSON.stringify(matrix)}`
-    console.log(line)
-    appendFileSync(output, `${line}\n`)
+    if (variants.length > 0) {
+      jobs.push(jobName)
+    }
+    matrix[jobName] = variants.map(({ name, os }) => ({ name, runner: RUNNERS[os] }))
   }
+  const lines = [`jobs=${JSON.stringify(jobs)}`, `matrix=${JSON.stringify(matrix)}`]
+  console.log(lines.join('\n'))
+  appendFileSync(output, lines.map((line) => `${line}\n`).join(''))
 }
 
-async function run(jobName: JOB_NAME, variantName: string): Promise<void> {
-  const job = JOBS[jobName]
-  if (!job) {
-    throw new Error(`Unknown job: ${jobName}`)
-  }
-  const variant = job.variants.find((v) => v.name === variantName)
+async function run(jobName: JobName, variantName: string): Promise<void> {
+  const variants: Variant[] = JOBS[jobName].variants
+  const variant = variants.find((v) => v.name === variantName)
   if (!variant) {
     throw new Error(`Unknown variant of ${jobName}: ${variantName}`)
   }

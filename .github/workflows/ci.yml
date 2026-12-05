@@ -30,13 +30,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
-      test-node: ${{ steps.plan.outputs.test-node }}
-      test-chromium: ${{ steps.plan.outputs.test-chromium }}
-      test-webkit: ${{ steps.plan.outputs.test-webkit }}
-      test-swift: ${{ steps.plan.outputs.test-swift }}
-      test-ios: ${{ steps.plan.outputs.test-ios }}
-      test-rust: ${{ steps.plan.outputs.test-rust }}
-      test-android: ${{ steps.plan.outputs.test-android }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,8 +58,13 @@ jobs:
 
   test-node:
     needs: plan
-    if: needs.plan.outputs.test-node != '[]'
-    runs-on: ubuntu-24.04
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
+    name: test-node
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-node'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,18 +76,18 @@ jobs:
         with:
           cache-scope: node
 
-      - run: node scripts/ci.ts run test-node default
+      - run: node scripts/ci.ts run test-node "${{ matrix.name }}"
 
   test-chromium:
     needs: plan
-    if: needs.plan.outputs.test-chromium != '[]'
-    runs-on: ubuntu-24.04
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-chromium')
     cache-mode: read
+    name: test-chromium (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.test-chromium) }}
-    name: test-chromium (${{ matrix.name }})
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-chromium'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,8 +107,13 @@ jobs:
   # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
     needs: [plan, test-chromium]
-    if: ${{ !failure() && !cancelled() && needs.plan.outputs.test-webkit != '[]' }}
-    runs-on: xcode-27
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
+    name: test-webkit
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-webkit'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,12 +128,17 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:webkit
 
-      - run: node scripts/ci.ts run test-webkit default
+      - run: node scripts/ci.ts run test-webkit "${{ matrix.name }}"
 
   test-swift:
     needs: plan
-    if: needs.plan.outputs.test-swift != '[]'
-    runs-on: xcode-27
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
+    name: test-swift
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-swift'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,13 +150,18 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - run: node scripts/ci.ts run test-swift default
+      - run: node scripts/ci.ts run test-swift "${{ matrix.name }}"
 
   test-ios:
     needs: plan
-    if: needs.plan.outputs.test-ios != '[]'
-    runs-on: xcode-27
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-ios')
     timeout-minutes: 60
+    name: test-ios
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-ios'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -202,7 +217,7 @@ jobs:
 
       - env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
-        run: node scripts/ci.ts run test-ios default
+        run: node scripts/ci.ts run test-ios "${{ matrix.name }}"
 
       - name: Save the compilation cache
         if: github.event_name != 'pull_request' && hashFiles('apps/ios/build/DerivedData/CompilationCache.noindex/**') != ''
@@ -229,13 +244,13 @@ jobs:
 
   test-rust:
     needs: plan
-    if: needs.plan.outputs.test-rust != '[]'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust')
+    name: test-rust (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.test-rust) }}
-    name: test-rust (${{ matrix.name }})
-    runs-on: ${{ matrix.runner }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-rust'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -255,9 +270,14 @@ jobs:
 
   test-android:
     needs: plan
-    if: needs.plan.outputs.test-android != '[]'
-    runs-on: ubuntu-24.04
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
     timeout-minutes: 30
+    name: test-android
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-android'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,7 +295,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - run: node scripts/ci.ts run test-android default
+      - run: node scripts/ci.ts run test-android "${{ matrix.name }}"
 
       - name: Name the APK after the commit
         env:
