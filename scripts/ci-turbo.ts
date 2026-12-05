@@ -13,15 +13,17 @@
 //
 // and a table to the job summary, with one row per job:
 //
-//   | Job       | Result                                |
+//   | Job       | Result                                 |
+//   | --------- | -------------------------------------- |
 //   | test-node | runs: `//#lint:eslint`, `//#typecheck` |
-//   | test-ios  | skipped: no affected task             |
+//   | test-ios  | skipped: no affected task              |
 //
 // `run` runs the turbo tasks of one job, for example
 // `node scripts/ci-turbo.ts run test-chromium`, and writes a table to the job
 // summary:
 //
 //   | Task                   | Hash               | Cache      | Archive | Time |
+//   | ---------------------- | ------------------ | ---------- | ------- | ---- |
 //   | `@reflect/web#build`   | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
 //   | `@reflect/core#test`   | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
 //
@@ -43,7 +45,7 @@ import {
 import { join } from 'node:path'
 import process from 'node:process'
 import { exec } from './exec.ts'
-import { formatBytes, formatDuration, isRecord } from './utils.ts'
+import { formatBytes, formatDuration, formatTable, isRecord } from './utils.ts'
 
 const REPORT_DIR = '.turbo/ci'
 const CACHE_DIR = '.turbo/cache'
@@ -208,7 +210,7 @@ async function plan(): Promise<void> {
   const affected: Set<string> =
     isPullRequest && onlyJobs.length === 0 ? await queryAffectedTasks() : new Set()
   const jobs: string[] = []
-  const rows = ['| Job | Result |', '| --- | --- |']
+  const rows: string[][] = []
   for (const [jobName, job] of Object.entries<Job>(JOBS)) {
     let runs = false
     let reason: string
@@ -227,12 +229,12 @@ async function plan(): Promise<void> {
       runs = tasks.length > 0
       reason = runs ? tasks.map((task) => `\`${task}\``).join(', ') : 'no affected task'
     }
-    rows.push(`| ${jobName} | ${runs ? 'runs' : 'skipped'}: ${reason} |`)
+    rows.push([jobName, `${runs ? 'runs' : 'skipped'}: ${reason}`])
     if (runs) {
       jobs.push(jobName)
     }
   }
-  report('turbo plan', rows)
+  report('turbo plan', formatTable(['Job', 'Result'], rows))
   const line = `jobs=${JSON.stringify(jobs)}`
   console.log(line)
   appendFileSync(output, `${line}\n`)
@@ -310,7 +312,7 @@ function reportRun(path: string, startMs: number): void {
   writeFileSync(path, text)
   const summary: unknown = JSON.parse(text)
   assertRunSummary(summary)
-  const lines = ['| Task | Hash | Cache | Archive | Time |', '| --- | --- | --- | --- | --- |']
+  const rows: string[][] = []
   let downloaded = 0
   let uploaded = 0
   for (const task of summary.tasks) {
@@ -326,17 +328,15 @@ function reportRun(path: string, startMs: number): void {
     const cache = task.cache.source
       ? `${task.cache.status} ${task.cache.source}`
       : task.cache.status
-    lines.push(
-      `| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatBytes(bytes)} | ${time} |`,
-    )
+    rows.push([`\`${task.taskId}\``, `\`${task.hash}\``, cache, formatBytes(bytes), time])
   }
-  lines.push(
+  report('turbo run', [
+    ...formatTable(['Task', 'Hash', 'Cache', 'Archive', 'Time'], rows),
     '',
     process.env.TURBO_TOKEN
       ? `Remote cache: ${formatBytes(downloaded)} downloaded, ${formatBytes(uploaded)} written by misses.`
       : 'Remote cache: not set up, so turbo used only the local cache.',
-  )
-  report('turbo run', lines)
+  ])
 }
 
 async function main() {

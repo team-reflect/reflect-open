@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.22.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.3...v0.22.0-beta.4) (2026-12-05)
+
+
+### Features
+
+* **desktop:** install updates in the background ([#2467](https://github.com/team-reflect/reflect-open/issues/2467)) ([f97f154](https://github.com/team-reflect/reflect-open/commit/f97f154b83aac0816faefbe9aefafab564fc4f4a))
+* **desktop:** restore the caret when Back returns to a note ([#2464](https://github.com/team-reflect/reflect-open/issues/2464)) ([79d05bb](https://github.com/team-reflect/reflect-open/commit/79d05bb7bd9dc9dd8bd21a4399cf638e869a3e9b))
+* **desktop:** run the system `ssh` for SSH Git remotes ([#2479](https://github.com/team-reflect/reflect-open/issues/2479)) ([a82be1b](https://github.com/team-reflect/reflect-open/commit/a82be1be5b48fefac4a75e05c535b4e1716f5152))
+
+
+### Bug Fixes
+
+* remove the bottom fade from the wiki link hover preview ([#2468](https://github.com/team-reflect/reflect-open/issues/2468)) ([265800a](https://github.com/team-reflect/reflect-open/commit/265800a2b6b1d23091e641a2d42146b46b56e196))
+* send HTTPS Git through rustls on macOS, iOS and Linux ([#2478](https://github.com/team-reflect/reflect-open/issues/2478)) ([2661cd2](https://github.com/team-reflect/reflect-open/commit/2661cd2c4e7a89317ef255d30a86be278dcc78a5))
+
 ## [0.22.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.2...v0.22.0-beta.3) (2026-12-03)
 
 

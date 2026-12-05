@@ -7,6 +7,19 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Formats a Markdown table with aligned columns, as lines.
+ */
+export function formatTable(header: string[], rows: string[][]): string[] {
+  const widths = header.map((cell, i) => {
+    return Math.max(3, cell.length, ...rows.map((row) => row[i]?.length ?? 0))
+  })
+  const line = (cells: string[]) => {
+    return `| ${widths.map((width, i) => (cells[i] ?? '').padEnd(width)).join(' | ')} |`
+  }
+  return [line(header), line(widths.map((width) => '-'.repeat(width))), ...rows.map(line)]
+}
+
+/**
  * Formats a size in bytes as megabytes, for example `12.3 MB`.
  */
 export function formatBytes(bytes: number): string {
