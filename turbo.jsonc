@@ -9,7 +9,7 @@
   // mise's `cargo` wrapper reads MISE_* (for example the trusted config paths
   // that mise-action sets) and the Rust toolchain from RUSTUP_* and CARGO_HOME.
   // mbx reads its settings from MBX_*. Cargo reads CARGO_*, also in a turbo run
-  // inside a task (the Xcode build of `@reflect/ios#test`); a task that depends
+  // inside a task (the Xcode build of `@reflect/ios#test:ios`); a task that depends
   // on one of them lists it in its `env`.
   "globalPassThroughEnv": [
     "CI",
@@ -56,7 +56,7 @@
       "cache": false,
       "persistent": true,
     },
-    "test": {
+    "test:node": {
       "outputLogs": "new-only",
       "dependsOn": ["^build", "transit"],
       "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],

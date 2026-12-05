@@ -5,7 +5,7 @@
     // The Xcode that setup-xcode selects builds the app and runs the tests.
     // IOS_SIMULATOR_SNAPSHOT is a prepared simulator that CI restores from its
     // cache.
-    "test": {
+    "test:ios": {
       "outputLogs": "new-only",
       "dependsOn": ["@reflect/web#build:ios", "reflect-ffi#build:ios-simulator"],
       "inputs": [
@@ -20,7 +20,6 @@
         "$TURBO_ROOT$/scripts/ios-simulator.ts",
         "$TURBO_ROOT$/scripts/exec.ts",
       ],
-      "env": [],
       "passThroughEnv": ["IOS_SIMULATOR_SNAPSHOT", "DEVELOPER_DIR"],
       "outputs": [],
     },

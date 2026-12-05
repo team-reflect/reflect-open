@@ -22,10 +22,10 @@
 // `node scripts/ci-turbo.ts run test-chromium`, and writes a table to the job
 // summary:
 //
-//   | Task                   | Hash               | Cache      | Archive | Time |
-//   | ---------------------- | ------------------ | ---------- | ------- | ---- |
-//   | `@reflect/web#build`   | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
-//   | `@reflect/core#test`   | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
+//   | Task                      | Hash               | Cache      | Archive | Time |
+//   | ------------------------- | ------------------ | ---------- | ------- | ---- |
+//   | `@reflect/web#build`      | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
+//   | `@reflect/core#test:node` | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
 //
 //   Remote cache: 5.0 MB downloaded, 0.4 MB written by misses.
 //
@@ -73,12 +73,12 @@ const JOBS = {
       '//#lint:oxlint',
       '//#lint:eslint',
       '//#lint:knip',
-      '@reflect/app#test',
-      '@reflect/core#test',
-      '@reflect/extension#test',
-      '@reflect/index-wasm#test',
-      '@reflect/utils#test',
-      '@reflect/web#test',
+      '@reflect/app#test:node',
+      '@reflect/core#test:node',
+      '@reflect/extension#test:node',
+      '@reflect/index-wasm#test:node',
+      '@reflect/utils#test:node',
+      '@reflect/web#test:node',
       '@reflect/web#build',
       '@reflect/extension#build',
     ],
@@ -110,7 +110,7 @@ const JOBS = {
     ],
   },
   'test-ios': {
-    tasks: ['@reflect/ios#test'],
+    tasks: ['@reflect/ios#test:ios'],
     slow: true,
   },
   'test-rust-linux': {

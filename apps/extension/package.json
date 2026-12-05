@@ -7,7 +7,7 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:safari": "wxt build -b safari --mv3",
-    "test": "vitest run",
+    "test:node": "vitest run",
     "zip": "WXT_STORE_BUILD=true wxt zip",
     "zip:unpacked": "wxt zip",
     "gen:wxt": "wxt prepare"

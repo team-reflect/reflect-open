@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test:node": "vitest run"
   },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",

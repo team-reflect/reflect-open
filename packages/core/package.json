@@ -11,7 +11,7 @@
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test:node": "vitest run"
   },
   "dependencies": {
     "@meowdown/markdown": "^0.78.0",

@@ -8,7 +8,7 @@
       "env": [],
       "outputs": [],
     },
-    "test": {
+    "test:node": {
       "dependsOn": ["build"],
     },
   },
