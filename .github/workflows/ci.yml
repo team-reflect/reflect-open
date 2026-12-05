@@ -20,165 +20,50 @@ permissions:
   id-token: write
 
 env:
-  # On master, run every task instead of skipping it on a turbo cache hit.
-  TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw' || 'local:rw,remote:rw' }}
+  # A pull request skips a task on a turbo cache hit. Every other event runs
+  # every task and fills the remote cache for the pull requests.
+  TURBO_CACHE: ${{ github.event_name == 'pull_request' && 'local:rw,remote:rw' || 'local:rw,remote:w' }}
 
 jobs:
-  classify:
+  # Picks the jobs to run, and the variants of each job: see scripts/ci.ts.
+  plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
-      test-node: ${{ steps.classify.outputs.test-node }}
-      test-chromium: ${{ steps.classify.outputs.test-chromium }}
-      test-webkit: ${{ steps.classify.outputs.test-webkit }}
-      test-swift: ${{ steps.classify.outputs.test-swift }}
-      test-ios: ${{ steps.classify.outputs.test-ios }}
-      test-rust: ${{ steps.classify.outputs.test-rust }}
-      test-android: ${{ steps.classify.outputs.test-android }}
+      test-node: ${{ steps.plan.outputs.test-node }}
+      test-chromium: ${{ steps.plan.outputs.test-chromium }}
+      test-webkit: ${{ steps.plan.outputs.test-webkit }}
+      test-swift: ${{ steps.plan.outputs.test-swift }}
+      test-ios: ${{ steps.plan.outputs.test-ios }}
+      test-rust: ${{ steps.plan.outputs.test-rust }}
+      test-android: ${{ steps.plan.outputs.test-android }}
     steps:
-      # The merge commit's first parent is the base branch, so the diff
-      # against it is the change that the PR brings in.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-          filter: blob:none
 
-      - name: Warm up the pnpm store cache
-        uses: ./.github/actions/setup-node
-        if: github.ref == 'refs/heads/master'
+      # On master, this also fills the pnpm store cache.
+      - uses: ./.github/actions/setup-node
 
-      - id: classify
+      # turbo reads the Cargo workspace.
+      - uses: ./.github/actions/setup-rust
+        if: github.event_name == 'pull_request'
+        with:
+          cache-scope: node
+
+      - id: plan
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-          PR_IS_DRAFT: ${{ github.event.pull_request.draft == true }}
           ONLY_JOBS: ${{ inputs.jobs }}
-          # In a stack, but neither the lowest unmerged PR nor the top PR.
+          PR_IS_DRAFT: ${{ github.event.pull_request.draft == true }}
           PR_IS_STACK_MIDDLE: >-
             ${{ github.event.pull_request.stack != null
             && github.event.pull_request.stack.base.ref != github.event.pull_request.base.ref
             && github.event.pull_request.stack.position != github.event.pull_request.stack.size }}
-        run: |
-          set -euo pipefail
-
-          js_files=(
-            '.github/*'
-            'patches/*'
-            'packages/*'
-            'apps/web/*'
-            'crates/index/*'
-            'crates/index-schema/*'
-            'crates/index-wasm/*'
-            '*.ts'
-            '*.tsx'
-            '*.js'
-            '*.mjs'
-            '*.cjs'
-            '*.css'
-            '*.html'
-            'package.json'
-            'pnpm-lock.yaml'
-            'pnpm-workspace.yaml'
-          )
-          rust_files=(
-            '.github/*'
-            '*.rs'
-            '*.toml'
-            'Cargo.lock'
-            '*.sql'
-            'apps/tauri/*.json'
-          )
-          # We don't need to cover every case for Swift and Android, just the most common cases
-          # that would require a Swift build. The CI on master will run all the tests anyway.
-          swift_files=(
-            '.github/*'
-            '*.swift'
-            '.swift-format'
-            'apple/*'
-            'apps/ios/*'
-            'apps/safari-extension/*'
-            'package.json'
-            'scripts/build-ffi.ts'
-            'scripts/ci-wait-for-job.ts'
-            'scripts/ios-simulator.ts'
-            'scripts/test-ios.ts'
-          )
-          android_files=(
-            '.github/*'
-            '*.kts'
-            'apps/android/*'
-            'gradle/*'
-            'gradle.properties'
-            'gradlew'
-            'scripts/build-android-*.sh'
-          )
-
-          changed() {
-            ! git diff --quiet --no-renames HEAD^1 HEAD -- "$@"
-          }
-
-          js=false
-          rust=false
-          swift=false
-          android=false
-          skip_slow=$PR_IS_DRAFT
-
-          if [[ $PR_IS_STACK_MIDDLE == true ]]; then
-            echo "In the middle of a stack: the top PR runs the jobs."
-          elif [[ $EVENT_NAME != pull_request || $HEAD_REF == release-please--* ]]; then
-            js=true
-            rust=true
-            swift=true
-            android=true
-            skip_slow=false
-          else
-            git diff --name-only --no-renames HEAD^1 HEAD
-            if changed "${js_files[@]}"; then
-              js=true
-            fi
-            if changed "${rust_files[@]}"; then
-              rust=true
-            fi
-            if changed "${swift_files[@]}"; then
-              swift=true
-            fi
-            if changed "${android_files[@]}"; then
-              android=true
-            fi
-          fi
-
-          webkit=$js
-          ios=$swift
-          if [[ $skip_slow == true ]]; then
-            webkit=false
-            ios=false
-          fi
-
-          outputs=(
-            "test-node=$js"
-            "test-chromium=$js"
-            "test-webkit=$webkit"
-            "test-swift=$swift"
-            "test-ios=$ios"
-            "test-rust=$rust"
-            "test-android=$android"
-          )
-          for output in "${outputs[@]}"; do
-            name=${output%%=*}
-            if [[ -n $ONLY_JOBS ]]; then
-              if [[ " $ONLY_JOBS " == *" $name "* ]]; then
-                output="$name=true"
-              else
-                output="$name=false"
-              fi
-            fi
-            echo "$output"
-          done | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/ci.ts plan
 
   test-node:
-    needs: [classify]
-    if: needs.classify.outputs.test-node == 'true'
+    needs: plan
+    if: needs.plan.outputs.test-node != '[]'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,69 +76,18 @@ jobs:
         with:
           cache-scope: node
 
-      - name: Typecheck
-        run: pnpm turbo run typecheck --filter=//
-
-      - name: Lint (oxfmt)
-        run: pnpm lint:oxfmt
-
-      - name: Lint (oxlint)
-        run: pnpm lint:oxlint
-
-      - name: Pick the ESLint cache key
-        id: eslint-cache
-        env:
-          HASH: ${{ hashFiles('pnpm-lock.yaml', 'eslint.config.*') }}
-        run: echo "prefix=eslint-$HASH-" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the ESLint cache
-        if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .eslintcache
-          key: ${{ steps.eslint-cache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ steps.eslint-cache.outputs.prefix }}
-
-      - name: Lint (ESLint)
-        run: pnpm lint:eslint
-
-      - name: Save the ESLint cache
-        if: ${{ !cancelled() && hashFiles('.eslintcache') != '' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .eslintcache
-          key: ${{ steps.eslint-cache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Lint (knip)
-        run: pnpm lint:knip
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Test
-        run: pnpm test:node
+      - run: node scripts/ci.ts run test-node
 
   test-chromium:
-    needs: [classify]
-    if: needs.classify.outputs.test-chromium == 'true'
+    needs: plan
+    if: needs.plan.outputs.test-chromium != '[]'
     runs-on: ubuntu-24.04
     cache-mode: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: test-chromium (${{ matrix.shard }}/3)
-    env:
-      REFLECT_TEST_BROWSER: chromium
-      # Chromium on Linux does not promptly free the iframe of a finished
-      # test file (https://issues.chromium.org/issues/530892387), so one
-      # browser process grows by 10 to 30 MB per file and dies near 2.5 GB,
-      # which Vitest reports as "Browser connection was closed". Vitest can
-      # collect garbage after each file, but only when the temp disk has
-      # less free space than this threshold; an unreachable threshold makes
-      # it collect every time (about 60 ms per file).
-      # Vitest reads this variable: https://github.com/vitest-dev/vitest/blob/v5.0.4/packages/vitest/src/node/pools/browser.ts#L773
-      VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB: '100000'
+        include: ${{ fromJSON(needs.plan.outputs.test-chromium) }}
+    name: test-chromium (${{ matrix.name }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -268,24 +102,13 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:chromium
 
-      - name: Build the index wasm
-        run: pnpm build:index-wasm
+      - run: node scripts/ci.ts run test-chromium "${{ matrix.name }}"
 
-      - name: Test
-        run: pnpm test:browser --shard=${{ matrix.shard }}/3
-
+  # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
-    needs: [classify, test-chromium]
-    if: needs.classify.outputs.test-webkit == 'true'
+    needs: [plan, test-chromium]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.test-webkit != '[]' }}
     runs-on: xcode-27
-    env:
-      REFLECT_TEST_BROWSER: webkit
-      # Suspected workaround, root cause unknown: WebContent sometimes
-      # segfaults in JavaScriptCore JIT code ("The webkit page crashed") in
-      # Playwright WebKit builds 2359, 2370 and 2378. Full browser test runs
-      # crashed about 1 in 8 times with the JIT and 0 in 15 without it. The
-      # `__XPC_` prefix passes the variable to the WebContent XPC service.
-      __XPC_JSC_useJIT: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,23 +123,11 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:webkit
 
-      - name: Build the index wasm
-        run: pnpm build:index-wasm
-
-      # WebKit keeps the memory of every finished test file, so each shard
-      # runs in its own Vitest process to restart the browser.
-      - name: Test browser (shard 1/3)
-        run: pnpm test:browser --shard=1/3
-
-      - name: Test browser (shard 2/3)
-        run: pnpm test:browser --shard=2/3
-
-      - name: Test browser (shard 3/3)
-        run: pnpm test:browser --shard=3/3
+      - run: node scripts/ci.ts run test-webkit
 
   test-swift:
-    needs: classify
-    if: needs.classify.outputs.test-swift == 'true'
+    needs: plan
+    if: needs.plan.outputs.test-swift != '[]'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -325,58 +136,17 @@ jobs:
 
       - uses: ./.github/actions/setup-xcode
 
-      - name: Check Swift
-        run: scripts/check-swift.sh
-
       - uses: ./.github/actions/setup-node
 
-      - name: Test apple/
-        run: pnpm test:swift
-
-      - name: Build apple/ for the iOS Simulator
-        run: pnpm turbo run build:ios-simulator --filter=@reflect/apple
-
-      - name: Build apple/ for iOS devices
-        run: pnpm turbo run build:ios-device --filter=@reflect/apple
-
-  # The web app of test-ios. Linux builds it faster than the macOS runner.
-  build-web-ios:
-    needs: classify
-    if: needs.classify.outputs.test-ios == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-node
-
-      # The web app depends on the Wasm build of the index.
       - uses: ./.github/actions/setup-rust
 
-      - name: Build web
-        run: pnpm build:web:ios
+      - run: node scripts/ci.ts run test-swift
 
-      - name: Upload the web app
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-web
-          path: apps/web/dist/ios
-          retention-days: 1
-          if-no-files-found: error
-
-  # Starts with build-web-ios and boots the simulator while Linux builds the web
-  # app.
   test-ios:
-    needs: classify
-    if: needs.classify.outputs.test-ios == 'true'
+    needs: plan
+    if: needs.plan.outputs.test-ios != '[]'
     runs-on: xcode-27
     timeout-minutes: 60
-    permissions:
-      actions: read
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -384,70 +154,38 @@ jobs:
 
       - uses: ./.github/actions/setup-xcode
 
-      # The Rust core key holds every input of the debug simulator build of
-      # `reflect-ffi`, the Rust toolchain, and the Xcode version.
-      - name: Pick the cache keys
-        id: keys
-        env:
-          SIMULATOR_HASH: ${{ hashFiles('.github/actions/setup-xcode/action.yml', 'mise.toml', 'scripts/ios-simulator.ts') }}
-          FFI_HASH: ${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'mise.toml', 'mise.lock', 'crates/**', 'xtask/**', 'scripts/build-ffi.ts', '.github/actions/setup-rust/action.yml', '.github/actions/setup-xcode/action.yml') }}
-        run: |
-          echo "simulator=ios-simulator-$ImageOS-$ImageVersion-$SIMULATOR_HASH" >> "$GITHUB_OUTPUT"
-          echo "ffi=ios-ffi-debug-iphonesimulator-$FFI_HASH" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Rust core
-        id: ffi
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/apple
-          key: ${{ steps.keys.outputs.ffi }}
-
       - uses: ./.github/actions/setup-node
-        if: steps.ffi.outputs.cache-hit != 'true'
 
       - uses: ./.github/actions/setup-rust
-        if: steps.ffi.outputs.cache-hit != 'true'
 
-      - name: Build the Rust core
-        if: steps.ffi.outputs.cache-hit != 'true'
-        run: pnpm build:ffi:iphonesimulator
-
-      - name: Save the Rust core
-        if: steps.ffi.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/apple
-          key: ${{ steps.keys.outputs.ffi }}
-
-      # setup-rust installs every tool in mise.toml, simslim included.
-      - name: Install simslim
-        if: steps.ffi.outputs.cache-hit == 'true'
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
-        with:
-          version: 2026.11.14
-          install_args: github:MobAI-App/simslim
+      # The simulator is not a task output: it lives outside the repo and
+      # depends on the runner image.
+      - name: Pick the simulator key
+        id: simulator-key
+        env:
+          HASH: ${{ hashFiles('.github/actions/setup-xcode/action.yml', 'mise.toml', 'scripts/ios-simulator.ts') }}
+        run: echo "key=ios-simulator-$ImageOS-$ImageVersion-$HASH" >> "$GITHUB_OUTPUT"
 
       - name: Restore the prepared simulator
-        id: restore
+        id: simulator
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.keys.outputs.simulator }}
+          key: ${{ steps.simulator-key.outputs.key }}
 
       - name: Prepare the simulator
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.simulator.outputs.cache-hit != 'true'
         run: node scripts/ios-simulator.ts prepare "$RUNNER_TEMP/ios-simulator"
 
       - name: Save the prepared simulator
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.keys.outputs.simulator }}
+          key: ${{ steps.simulator.outputs.cache-primary-key }}
 
-      - name: Boot the simulator
-        run: node scripts/ios-simulator.ts boot "$RUNNER_TEMP/ios-simulator"
-
+      # Xcode's own caches. The paths of every runner are the same, so the
+      # compiler reuses the outputs of an earlier run.
       - name: Restore the Swift packages
         id: swift-packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -455,8 +193,6 @@ jobs:
           path: apps/ios/build/DerivedData/SourcePackages
           key: ios-swift-packages-${{ hashFiles('apps/ios/Reflect.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
-      # The paths of every runner are the same, so the compiler can reuse the
-      # outputs of an earlier run. Each run saves a new entry.
       - name: Restore the compilation cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -464,31 +200,19 @@ jobs:
           key: ios-compilation-cache-${{ github.run_id }}
           restore-keys: ios-compilation-cache-
 
-      - name: Wait for the web app
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci-wait-for-job.ts build-web-ios
-
-      - name: Download the web app
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios-web
-          path: apps/web/dist/ios
-
-      - name: Build and run the tests
-        env:
-          REFLECT_FFI_PREBUILT: '1'
-        run: node scripts/test-ios.ts
+      - env:
+          IOS_SIMULATOR_IMAGE: ${{ runner.temp }}/ios-simulator
+        run: node scripts/ci.ts run test-ios
 
       - name: Save the compilation cache
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && hashFiles('apps/ios/build/DerivedData/CompilationCache.noindex/**') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/ios/build/DerivedData/CompilationCache.noindex
           key: ios-compilation-cache-${{ github.run_id }}
 
       - name: Save the Swift packages
-        if: steps.swift-packages.outputs.cache-hit != 'true'
+        if: steps.swift-packages.outputs.cache-hit != 'true' && hashFiles('apps/ios/build/DerivedData/SourcePackages/**') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/ios/build/DerivedData/SourcePackages
@@ -504,24 +228,14 @@ jobs:
           retention-days: 7
 
   test-rust:
-    needs: classify
-    if: needs.classify.outputs.test-rust == 'true'
-    name: test-rust (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    # Clippy and the tests never run the desktop sidecars, so drop them from the
-    # Tauri config instead of building them (tauri-build and tauri-codegen merge
-    # this JSON into the config). `pnpm sidecar` still stages them for dev and
-    # release builds.
-    env:
-      TAURI_CONFIG: '{"bundle":{"externalBin":null}}'
+    needs: plan
+    if: needs.plan.outputs.test-rust != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux
-            os: ubuntu-24.04
-          - name: macOS
-            os: xcode-27
+        include: ${{ fromJSON(needs.plan.outputs.test-rust) }}
+    name: test-rust (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -537,41 +251,11 @@ jobs:
 
       - uses: ./.github/actions/setup-node
 
-      # Fails if Cargo.lock is out of date.
-      - name: Check Cargo.lock
-        run: cargo metadata --locked --format-version 1 > /dev/null
-
-      - name: Test
-        run: pnpm turbo run test --filter=reflect-workspace
-
-      - name: Clippy
-        run: pnpm turbo run lint --filter=reflect-workspace
-
-      # The iOS app links the core crates through `reflect-ffi`.
-      - name: Clippy (iOS simulator)
-        if: matrix.name == 'macOS'
-        run: pnpm turbo run lint:ios --filter=reflect-workspace
-
-      - name: Clippy (wasm)
-        if: matrix.name == 'Linux'
-        run: pnpm turbo run lint:wasm --filter=reflect-workspace
-
-      - name: Format check
-        run: pnpm turbo run format:check --filter=reflect-workspace
-
-      # Fails on a dependency that no code uses, in a member or in the root
-      # `[workspace.dependencies]`.
-      - name: Unused dependencies
-        if: matrix.name == 'Linux'
-        run: cargo shear
-
-      - name: No OpenSSL
-        if: matrix.name == 'Linux'
-        run: node scripts/check-no-openssl.ts
+      - run: node scripts/ci.ts run test-rust "${{ matrix.name }}"
 
   test-android:
-    needs: classify
-    if: needs.classify.outputs.test-android == 'true'
+    needs: plan
+    if: needs.plan.outputs.test-android != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -586,28 +270,12 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - name: Print the NDK version
-        run: echo "ANDROID_NDK_VERSION=$ANDROID_NDK_VERSION"
-
       - name: Install the NDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Print the Gradle version
-        run: ./gradlew --version
-
-      - name: Build the debug APK
-        run: mise run android:build
-
-      - name: Run clippy on the Android Rust code
-        run: mise x -- cargo ndk -t arm64-v8a clippy --release --locked -p reflect-ffi --lib
-
-      - name: Check the root Gradle scripts with ktfmt
-        run: ./gradlew :ktfmtCheck
-
-      - name: Run ktfmt, detekt, and Android Lint
-        run: ./gradlew :android-app:check
+      - run: node scripts/ci.ts run test-android
 
       - name: Name the APK after the commit
         env:
@@ -635,7 +303,7 @@ jobs:
 
     if: always()
     needs:
-      - classify
+      - plan
       - test-node
       - test-chromium
       - test-swift
@@ -646,7 +314,7 @@ jobs:
       # - test-android
 
     steps:
-      # A skipped job counts as passed: classify skips jobs on purpose.
+      # A skipped job counts as passed: plan skips jobs on purpose.
       - name: Verify that all jobs succeeded
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |

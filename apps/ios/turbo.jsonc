@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The Xcode that setup-xcode selects builds the app and runs the tests.
+    // IOS_SIMULATOR_IMAGE is a prepared simulator that CI restores from its
+    // cache.
+    "test": {
+      "outputLogs": "new-only",
+      "dependsOn": ["@reflect/web#build:ios", "reflect-ffi#build:ios-simulator"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apple/**",
+        "$TURBO_ROOT$/scripts/test-ios.ts",
+        "$TURBO_ROOT$/scripts/ios-simulator.ts",
+        "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml",
+      ],
+      "passThroughEnv": ["IOS_SIMULATOR_IMAGE", "DEVELOPER_DIR"],
+      "outputs": [],
+    },
+  },
+}

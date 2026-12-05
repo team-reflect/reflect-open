@@ -1,0 +1,228 @@
+// The jobs of .github/workflows/ci.yml and the turbo tasks of each job. A job
+// only sets up its machine and calls `run`.
+//
+//   node scripts/ci.ts plan
+//   node scripts/ci.ts run <job> [<variant>]
+//
+// `plan` writes one output per job to GITHUB_OUTPUT: the JSON list of the
+// variants that run, `[]` for none. On a pull request, a variant runs when one
+// of its tasks misses the turbo cache. Every other event runs every job.
+
+import { spawnSync } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
+
+const ROOT_DIR = join(import.meta.dirname, '..')
+const TURBO = join(ROOT_DIR, 'node_modules', '.bin', 'turbo')
+const DRY_RUN_BUFFER_BYTES = 256 * 1024 * 1024
+
+interface Variant {
+  // Shown in the job name.
+  name?: string
+  // The runner label, for a job whose variants run on different runners.
+  runner?: string
+  // The `RUNNER_OS` of the runner. `plan` runs on Linux, and some tasks hash
+  // this variable.
+  os: 'Linux' | 'macOS'
+  env?: Record<string, string>
+  tasks: string[]
+}
+
+interface Job {
+  variants: Variant[]
+  // A draft pull request skips the job.
+  slow?: boolean
+}
+
+// Clippy and the tests never run the desktop sidecars, so drop them from the
+// Tauri config instead of building them (tauri-build and tauri-codegen merge
+// this JSON into the config). `pnpm sidecar` still stages them for dev and
+// release builds.
+const RUST_ENV = { TAURI_CONFIG: '{"bundle":{"externalBin":null}}' }
+const RUST_TASKS = [
+  'reflect-workspace#check:lockfile',
+  'reflect-workspace#test',
+  'reflect-workspace#lint',
+  'reflect-workspace#format:check',
+]
+
+const JOBS: Record<string, Job> = {
+  'test-node': {
+    variants: [
+      {
+        os: 'Linux',
+        tasks: [
+          '//#typecheck',
+          '//#lint:oxfmt',
+          '//#lint:oxlint',
+          '//#lint:eslint',
+          '//#lint:knip',
+          '//#vitest:node',
+          '@reflect/web#build',
+          '@reflect/extension#build',
+        ],
+      },
+    ],
+  },
+  'test-chromium': {
+    variants: ['1/3', '2/3', '3/3'].map((shard) => ({
+      name: shard,
+      os: 'Linux',
+      env: { REFLECT_TEST_BROWSER: 'chromium', VITEST_SHARD: shard },
+      tasks: ['//#vitest:browser'],
+    })),
+  },
+  'test-webkit': {
+    variants: [
+      { os: 'macOS', env: { REFLECT_TEST_BROWSER: 'webkit' }, tasks: ['//#vitest:browser'] },
+    ],
+    slow: true,
+  },
+  'test-swift': {
+    variants: [
+      {
+        os: 'macOS',
+        tasks: [
+          '//#lint:swift',
+          '@reflect/apple#test:swift',
+          '@reflect/apple#build:ios-simulator',
+          '@reflect/apple#build:ios-device',
+        ],
+      },
+    ],
+  },
+  'test-ios': {
+    variants: [{ os: 'macOS', tasks: ['@reflect/ios#test'] }],
+    slow: true,
+  },
+  'test-rust': {
+    variants: [
+      {
+        name: 'Linux',
+        runner: 'ubuntu-24.04',
+        os: 'Linux',
+        env: RUST_ENV,
+        tasks: [
+          ...RUST_TASKS,
+          'reflect-workspace#lint:wasm',
+          'reflect-workspace#check:unused-deps',
+          'reflect-workspace#check:openssl',
+        ],
+      },
+      {
+        name: 'macOS',
+        runner: 'xcode-27',
+        os: 'macOS',
+        env: RUST_ENV,
+        tasks: [...RUST_TASKS, 'reflect-workspace#lint:ios'],
+      },
+    ],
+  },
+  'test-android': {
+    variants: [
+      {
+        os: 'Linux',
+        tasks: ['@reflect/android#build', '@reflect/android#check', 'reflect-ffi#lint:android'],
+      },
+    ],
+  },
+}
+
+function envOf(variant: Variant): NodeJS.ProcessEnv {
+  return { ...process.env, ...variant.env }
+}
+
+interface DryRunTask {
+  taskId: string
+  hash: string
+  cache: { status: 'HIT' | 'MISS' }
+}
+
+/**
+ * Whether a task of the variant misses the turbo cache, so the variant has
+ * work to do.
+ */
+function hasMisses(jobName: string, variant: Variant): boolean {
+  const { tasks } = variant
+  const { status, stdout } = spawnSync(TURBO, ['run', ...tasks, '--dry=json'], {
+    cwd: ROOT_DIR,
+    env: { ...envOf(variant), RUNNER_OS: variant.os },
+    encoding: 'utf8',
+    maxBuffer: DRY_RUN_BUFFER_BYTES,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  if (status !== 0) {
+    throw new Error(`turbo exited with ${status} for ${jobName}`)
+  }
+  const result = JSON.parse(stdout) as { tasks: DryRunTask[] }
+  let misses = false
+  for (const task of result.tasks) {
+    if (tasks.includes(task.taskId)) {
+      console.log(
+        `${jobName} ${variant.name ?? ''} ${task.taskId} ${task.hash} ${task.cache.status}`,
+      )
+      misses ||= task.cache.status === 'MISS'
+    }
+  }
+  return misses
+}
+
+function plan(): void {
+  const output = process.env.GITHUB_OUTPUT
+  if (!output) {
+    throw new Error('GITHUB_OUTPUT is not set')
+  }
+  const onlyJobs = (process.env.ONLY_JOBS ?? '').split(/\s+/).filter(Boolean)
+  const isPullRequest =
+    process.env.GITHUB_EVENT_NAME === 'pull_request' &&
+    !(process.env.GITHUB_HEAD_REF ?? '').startsWith('release-please--')
+  const isDraft = process.env.PR_IS_DRAFT === 'true'
+  // In a stack, but neither the lowest unmerged PR nor the top PR: the top PR
+  // runs the jobs.
+  const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
+
+  for (const [jobName, job] of Object.entries(JOBS)) {
+    let variants: Variant[] = []
+    if (onlyJobs.length > 0) {
+      variants = onlyJobs.includes(jobName) ? job.variants : []
+    } else if (!isPullRequest) {
+      variants = job.variants
+    } else if (!isStackMiddle && !(isDraft && job.slow)) {
+      variants = job.variants.filter((variant) => hasMisses(jobName, variant))
+    }
+    const matrix = variants.map(({ name, runner }) => ({ name, runner }))
+    const line = `${jobName}=${JSON.stringify(matrix)}`
+    console.log(line)
+    appendFileSync(output, `${line}\n`)
+  }
+}
+
+function run(jobName: string, variantName: string | undefined): void {
+  const job = JOBS[jobName]
+  if (!job) {
+    throw new Error(`Unknown job: ${jobName}`)
+  }
+  const variant = job.variants.find((v) => v.name === variantName)
+  if (!variant) {
+    throw new Error(`Unknown variant of ${jobName}: ${variantName}`)
+  }
+  // Runs every task whose dependencies succeeded, so one failure does not hide
+  // the others.
+  const args = ['run', ...variant.tasks, '--continue=dependencies-successful']
+  const { status } = spawnSync(TURBO, args, {
+    cwd: ROOT_DIR,
+    env: envOf(variant),
+    stdio: 'inherit',
+  })
+  process.exit(status ?? 1)
+}
+
+const [command, jobName, variantName] = process.argv.slice(2)
+if (command === 'plan') {
+  plan()
+} else if (command === 'run' && jobName) {
+  run(jobName, variantName || undefined)
+} else {
+  throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
+}

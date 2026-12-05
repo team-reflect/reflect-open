@@ -1,12 +1,12 @@
 // Runs the tests of the iOS app in apps/ios in a new, slim simulator, so each
 // run starts from an empty device. It prints the time of each step when the
-// step ends. It reads the web app and the Rust core that `pnpm test:ios`
-// builds first, and needs no node_modules.
+// step ends. The `@reflect/ios#test` turbo task runs it after the web app and
+// the Rust core.
 //
 //   pnpm test:ios
 //
-// In CI, IOS_SIMULATOR_UDID is a simulator that `scripts/ios-simulator.ts boot`
-// already booted, used instead of a new one.
+// IOS_SIMULATOR_IMAGE is a simulator that `scripts/ios-simulator.ts prepare`
+// saved, used instead of a new one.
 //
 // The result bundle and, after a failed test run, the log archive of the
 // simulator go to apps/ios/build/test-ios.
@@ -14,7 +14,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { createSimulator, runCommand, slimSimulator } from './ios-simulator.ts'
+import { createSimulator, restoreSimulator, runCommand, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const BUILD_DIR = join(ROOT_DIR, 'apps', 'ios', 'build')
@@ -24,7 +24,7 @@ const RESULT_BUNDLE = join(OUTPUT_DIR, 'Reflect.xcresult')
 const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
 
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
-const BOOTED_SIMULATOR = process.env.IOS_SIMULATOR_UDID
+const SIMULATOR_IMAGE = process.env.IOS_SIMULATOR_IMAGE
 
 async function run(command: string, args: string[]): Promise<void> {
   await runCommand(command, args, { inherit: true })
@@ -59,11 +59,13 @@ async function main(): Promise<void> {
     DERIVED_DATA_DIR,
   ]
 
-  let simulator =
-    BOOTED_SIMULATOR ??
-    (await step('Create the simulator', async () => {
-      return await createSimulator(`reflect-test-${Date.now()}`)
-    }))
+  let simulator = SIMULATOR_IMAGE
+    ? await step('Restore the simulator', async () => {
+        return await restoreSimulator(SIMULATOR_IMAGE)
+      })
+    : await step('Create the simulator', async () => {
+        return await createSimulator(`reflect-test-${Date.now()}`)
+      })
   console.log(`[test-ios] simulator ${simulator}`)
 
   const xcodebuildArgs = (udid: string) => [
@@ -96,11 +98,11 @@ async function main(): Promise<void> {
       ])
     })
 
-    if (!BOOTED_SIMULATOR) {
-      simulator = await step('Slim and boot the simulator', async () => {
-        return await slimSimulator(simulator)
-      })
-    }
+    // simslim keeps its settings on the host, not in the device folder, so a
+    // restored simulator needs it too.
+    simulator = await step('Slim and boot the simulator', async () => {
+      return await slimSimulator(simulator)
+    })
 
     await step('Launch Safari', async () => {
       await run('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])

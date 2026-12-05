@@ -1,0 +1,9 @@
+{
+  "name": "@reflect/android",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "../../scripts/android-gradle.sh :android-app:assembleDebug",
+    "check": "../../scripts/android-gradle.sh :ktfmtCheck :android-app:check"
+  }
+}

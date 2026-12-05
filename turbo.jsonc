@@ -32,6 +32,18 @@
       "env": ["TAURI_ENV_PLATFORM"],
       "outputs": ["dist/**", ".output/**"],
     },
+    // The web app of one mobile platform. The package script sets
+    // TAURI_ENV_PLATFORM, so the task name alone picks the platform.
+    "build:ios": {
+      "outputLogs": "new-only",
+      "dependsOn": ["^build", "transit"],
+      "outputs": ["dist/ios/**"],
+    },
+    "build:android": {
+      "outputLogs": "new-only",
+      "dependsOn": ["^build", "transit"],
+      "outputs": ["dist/android/**"],
+    },
     "dev": {
       "outputLogs": "new-only",
       "dependsOn": ["^build"],
@@ -40,15 +52,48 @@
       "persistent": true,
     },
 
-    // TypeScript checks and tests (root scripts, whole repo).
+    // TypeScript checks and tests (root scripts, whole repo). The inputs skip
+    // only the files that no JavaScript tool reads.
     "//#typecheck": {
       "outputLogs": "new-only",
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
       "outputs": ["**/*.tsbuildinfo"],
+    },
+    "//#lint:oxfmt": {
+      "outputLogs": "new-only",
+      "outputs": [],
+    },
+    "//#lint:oxlint": {
+      "outputLogs": "new-only",
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
+      "outputs": [],
+    },
+    "//#lint:eslint": {
+      "outputLogs": "new-only",
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
+      "outputs": [],
+    },
+    "//#lint:knip": {
+      "outputLogs": "new-only",
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
+      "outputs": [],
+    },
+    // swift-format comes with the Xcode that setup-xcode selects.
+    "//#lint:swift": {
+      "outputLogs": "new-only",
+      "inputs": [
+        "**/*.swift",
+        ".swift-format",
+        "scripts/check-swift.sh",
+        ".github/actions/setup-xcode/action.yml",
+      ],
+      "outputs": [],
     },
     "//#vitest": {
       "outputLogs": "new-only",
       "command": ["vitest", "run"],
       "dependsOn": ["@reflect/index-wasm#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
       "env": ["DEBUG", "REFLECT_TEST_BROWSER", "UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
       "passThroughEnv": ["VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB", "__XPC_JSC_useJIT"],
     },
@@ -56,31 +101,55 @@
       "outputLogs": "new-only",
       "command": ["vitest", "run", "--project", "!*browser*"],
       "dependsOn": ["@reflect/index-wasm#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
       "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
     },
+    // `scripts/test-browser.ts` reads the browser and the shard from the
+    // environment: arguments after `--` would also reach the wasm build and
+    // change its hash.
     "//#vitest:browser": {
       "outputLogs": "new-only",
-      "command": ["vitest", "run", "--project", "*browser*"],
+      "command": ["node", "scripts/test-browser.ts"],
       "dependsOn": ["@reflect/index-wasm#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!.github/**",
+        "!.claude/**",
+        "!.codex/**",
         "!docs/**",
         "!apple/**",
         "!apps/android/**",
         "!apps/ios/**",
         "!crates/**",
         "!scripts/**",
+        "scripts/test-browser.ts",
       ],
-      "env": ["DEBUG", "REFLECT_TEST_BROWSER"],
-      "passThroughEnv": ["VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB", "__XPC_JSC_useJIT"],
+      "env": ["DEBUG", "REFLECT_TEST_BROWSER", "VITEST_SHARD"],
     },
 
-    // Rust checks and tests (the whole Cargo workspace).
+    // Rust checks and tests (the whole Cargo workspace). The workspace is the
+    // repo root, so a task with a `command` lists the Rust files as its
+    // inputs. The tests and clippy also depend on the runner's OS.
+    "reflect-workspace#test": {
+      "outputLogs": "new-only",
+      "env": ["TAURI_CONFIG", "RUNNER_OS"],
+    },
     "reflect-workspace#lint": {
       "outputLogs": "new-only",
       "command": ["cargo", "clippy", "--workspace", "--all-targets", "--locked"],
-      "env": ["TAURI_CONFIG"],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/**",
+        "rust-toolchain.toml",
+        "clippy.toml",
+        "crates/**",
+        "xtask/**",
+        "apps/cli/**",
+        "apps/native-host/**",
+        "apps/tauri/**",
+      ],
+      "env": ["TAURI_CONFIG", "RUNNER_OS"],
     },
     "reflect-workspace#lint:ios": {
       "outputLogs": "new-only",
@@ -95,6 +164,18 @@
         "--target",
         "aarch64-apple-ios-sim",
       ],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/**",
+        "rust-toolchain.toml",
+        "clippy.toml",
+        "crates/**",
+        "xtask/**",
+        "apps/cli/**",
+        "apps/native-host/**",
+        ".github/actions/setup-xcode/action.yml",
+      ],
       "env": ["TAURI_CONFIG"],
     },
     "reflect-workspace#lint:wasm": {
@@ -108,14 +189,37 @@
         "wasm32-unknown-unknown",
         "--locked",
       ],
+      "inputs": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/**",
+        "rust-toolchain.toml",
+        "clippy.toml",
+        "crates/**",
+      ],
     },
     "reflect-workspace#format:check": {
       "outputLogs": "new-only",
       "command": ["cargo", "fmt", "--all", "--", "--check"],
+      "inputs": ["Cargo.toml", "rust-toolchain.toml", "**/*.rs"],
     },
-    "reflect-workspace#test": {
+    // Fails if Cargo.lock is out of date.
+    "reflect-workspace#check:lockfile": {
       "outputLogs": "new-only",
-      "env": ["TAURI_CONFIG"],
+      "command": ["cargo", "metadata", "--locked", "--format-version", "1"],
+      "inputs": ["Cargo.lock", "**/Cargo.toml"],
+    },
+    // Fails on a dependency that no code uses, in a member or in the root
+    // `[workspace.dependencies]`.
+    "reflect-workspace#check:unused-deps": {
+      "outputLogs": "new-only",
+      "command": ["cargo", "shear"],
+      "inputs": ["Cargo.toml", "Cargo.lock", "**/*.rs", "**/Cargo.toml"],
+    },
+    "reflect-workspace#check:openssl": {
+      "outputLogs": "new-only",
+      "command": ["node", "scripts/check-no-openssl.ts"],
+      "inputs": ["Cargo.lock", "**/Cargo.toml", "scripts/check-no-openssl.ts"],
     },
   },
 }

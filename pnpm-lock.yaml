@@ -54,6 +54,8 @@ importers:
 
   apple: {}
 
+  apps/android: {}
+
   apps/extension:
     dependencies:
       '@post-embed/exporter':
