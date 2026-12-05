@@ -78,8 +78,7 @@ No mobile long-press: a touch preview needs its own interaction design.
 
 ## Implemented Reflect Open shape
 
-The split follows [Editor architecture](../contributing/editor-architecture.md),
-[Plan 05](../plans/05-markdown-editor.md), and the convention that
+The split follows [Plan 05](../plans/05-markdown-editor.md), and the convention that
 editor-level overlays belong upstream in Meowdown.
 
 ### 1. Add a Meowdown wiki-link hover component

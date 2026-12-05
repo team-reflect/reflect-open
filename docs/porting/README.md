@@ -55,8 +55,7 @@ Those docs defer to [Plan 19](../plans/19-mobile.md) and the
 - **TypeScript owns policy, Rust owns capabilities.** New OS integrations
   are Tauri commands in `apps/desktop/src-tauri/src/`, bound as methods of a
   `@reflect/core` service over `IpcBridgeService`
-  (`packages/core/src/ipc/ipc-service.ts`; see
-  [adding-a-command](../contributing/adding-a-command.md)). `@reflect/core`
+  (`packages/core/src/ipc/ipc-service.ts`). `@reflect/core`
   stays free of Tauri imports.
 - Editor-level UI (menus, selection affordances) belongs upstream in
   [meowdown](https://github.com/prosekit/meowdown); Reflect supplies items

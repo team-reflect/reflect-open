@@ -55,8 +55,7 @@ switch).
   (one ProseMirror transaction) / discard (no-op). That preview is also the
   natural home for future copilot edits.
 - **`@reflect/core`** owns policy: the prompt schema (zod, in
-  `settings/schema.ts` per
-  [adding-a-setting](../contributing/adding-a-setting.md)), placeholder
+  `settings/schema.ts`), placeholder
   substitution, and the provider call, reusing the copilot's AI layer
   (`packages/core/src/ai/`), provider catalog, keychain keys, and Vercel AI
   SDK streaming.
