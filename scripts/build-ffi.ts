@@ -83,6 +83,11 @@ async function main(): Promise<void> {
   if (!values.debug) {
     cargoArgs.push('--release')
   }
+  // The cc crate reruns every C build script when DEVELOPER_DIR changes. Xcode
+  // sets it and a terminal does not, so both get the same value here.
+  const developerDir =
+    process.env.DEVELOPER_DIR ??
+    (await exec('xcode-select', ['--print-path'], { throwOnError: true })).stdout.trim()
   await exec('cargo', cargoArgs, {
     ...INHERIT,
     nodeOptions: {
@@ -95,6 +100,7 @@ async function main(): Promise<void> {
         // The app's minimum iOS. rustc, the cc crate, and the vendored
         // OpenSSL build otherwise target the SDK version.
         IPHONEOS_DEPLOYMENT_TARGET: '18.0',
+        DEVELOPER_DIR: developerDir,
       },
     },
   })
