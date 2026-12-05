@@ -1,5 +1,5 @@
 name: Upload the turbo report
-description: Uploads `.turbo/ci`, the turbo JSON that `scripts/ci.ts` keeps, with the inputs and the cache result of each task, and links it in the job summary.
+description: Uploads `.turbo/ci`, the turbo JSON that `scripts/ci-turbo.ts` keeps, with the inputs and the cache result of each task, and links it in the job summary.
 
 runs:
   using: composite

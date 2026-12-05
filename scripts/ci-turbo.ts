@@ -2,20 +2,38 @@
 // sets up its machine, calls `run`, and keeps only the caches and artifacts
 // that live outside turbo.
 //
-//   node scripts/ci.ts plan
-//   node scripts/ci.ts run <job> <variant>
-// FIXME: this script should probally rename as "ci-turbo.ts";
+//   node scripts/ci-turbo.ts plan
+//   node scripts/ci-turbo.ts run <job> <variant>
 //
-// `plan` writes two outputs to GITHUB_OUTPUT: `jobs`, the JSON list of the jobs
-// that run, and `matrix`, the variants of each job as a JSON object. On a pull
-// request, a variant runs when one of its tasks misses the turbo cache. Every
-// other event runs every job.
+// `plan` picks the jobs and the variants that run. On a pull request, a
+// variant runs when one of its tasks misses the turbo cache. Every other event
+// runs every job. It writes two outputs to GITHUB_OUTPUT, for example:
 //
-// FIXME: use examples to explain the output, make it easier to understand this script
+//   jobs=["test-node","test-rust"]
+//   matrix={"test-node":[{"name":"default","title":"test-node","runner":"ubuntu-24.04"}],
+//           "test-rust":[{"name":"macOS","title":"test-rust (macOS)","runner":"xcode-27"}],
+//           "test-ios":[], ...}
 //
-// Both commands write a table to the job summary and keep the turbo JSON in
-// `.turbo/ci/`, which the workflow uploads: `plan` the dry run of each variant,
-// `run` the run summary, with the inputs and the cache result of each task.
+// and a table to the job summary, with one row per task or skipped job:
+//
+//   | Job       | Variant | Task                     | Hash               | Cache                    |
+//   | test-node | default | `//#lint:eslint`         | `7b9fa2208f8304f7` | HIT                      |
+//   | test-rust | macOS   | `reflect-workspace#lint` |                    | hashes the macOS host    |
+//   | test-ios  |         |                          |                    | slow, skipped on a draft |
+//
+// `run` runs the turbo tasks of one variant, for example
+// `node scripts/ci-turbo.ts run test-chromium 2/3`, and writes a table to the
+// job summary:
+//
+//   | Task                 | Hash               | Cache      | Archive | Time |
+//   | `@reflect/web#build` | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
+//   | `//#vitest:node`     | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
+//
+//   Remote cache: 5.0 MB downloaded, 0.4 MB written by misses.
+//
+// Both commands keep the turbo JSON in `.turbo/ci/`, which the workflow
+// uploads: `plan` the dry run of each variant, `run` the run summary. They
+// hold the inputs and the cache result of each task.
 
 import {
   appendFileSync,
@@ -28,6 +46,7 @@ import {
 } from 'node:fs'
 import process from 'node:process'
 import { exec } from './exec.ts'
+import { formatBytes, formatDuration, slug } from './utils.ts'
 
 interface Variant {
   // Unique in the job.
@@ -228,7 +247,7 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
 }
 
 function fileName(jobName: string, variant: Variant): string {
-  return `${jobName}-${variant.name.replaceAll('/', '-')}` // FIXME: use slug from utils.ts
+  return slug(`${jobName}-${variant.name}`)
 }
 
 /**
@@ -383,28 +402,16 @@ function reportRun(path: string): void {
       uploaded += bytes
     }
     const { execution } = task
-    const time = execution ? formatSeconds(execution.endTime - execution.startTime) : ''
+    const time = execution ? formatDuration(execution.endTime - execution.startTime) : ''
     const cache = task.cache.source
       ? `${task.cache.status} ${task.cache.source}`
       : task.cache.status
-    report(
-      `| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatMegabytes(bytes)} | ${time} |`,
-    )
+    report(`| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatBytes(bytes)} | ${time} |`)
   }
   report('')
   report(
-    `Remote cache: ${formatMegabytes(downloaded)} downloaded, ${formatMegabytes(uploaded)} written by misses.`,
+    `Remote cache: ${formatBytes(downloaded)} downloaded, ${formatBytes(uploaded)} written by misses.`,
   )
-}
-
-// FIXME: this should be in utils.ts。 Move other util functions in scripts/  to utils.ts as well.
-function formatMegabytes(bytes: number): string {
-  return `${(bytes / 1e6).toFixed(1)} MB`
-}
-
-// FIXME: 1. this should not call "formatSeconds" because it does not accept milliseconds, 2. this should be in utils.ts
-function formatSeconds(ms: number): string {
-  return `${(ms / 1000).toFixed(0)} s`
 }
 
 async function main() {
@@ -414,7 +421,7 @@ async function main() {
   } else if (command === 'run' && jobName && isJobName(jobName) && variantName) {
     await run(jobName, variantName)
   } else {
-    throw new Error('Usage: node scripts/ci.ts plan | run <job> <variant>')
+    throw new Error('Usage: node scripts/ci-turbo.ts plan | run <job> <variant>')
   }
 }
 void main()

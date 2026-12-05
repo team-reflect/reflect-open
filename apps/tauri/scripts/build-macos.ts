@@ -33,8 +33,8 @@ import {
   INHERIT,
   log,
   resolveApiKey,
-  runWithTempDir,
 } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import {
   APP_DIR,
   getFlavorConfigArgs,

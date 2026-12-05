@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { exec } from 'tinyexec'
-import { runWithTempDir } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 
 export const IOS_DIR = join(import.meta.dirname, '..')
 export const BUILD_DIR = join(IOS_DIR, 'build')

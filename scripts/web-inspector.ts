@@ -19,6 +19,7 @@ import { parseArgs } from 'node:util'
 import { createRemoteDebugger, type RemoteDebugger } from 'appium-remote-debugger'
 import { exec } from './exec.ts'
 import { assertSimctlList } from './ios-simulator.ts'
+import { withTimeout } from './utils.ts'
 
 const { values } = parseArgs({
   options: {
@@ -93,18 +94,6 @@ async function connect(socketPath: string): Promise<Target> {
   const pageIdKey = Number(pageId)
   await remoteDebugger.selectPage(appIdKey, pageIdKey, true)
   return { debugger: remoteDebugger, appIdKey, pageIdKey, url: page.url }
-}
-
-async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms)
-  })
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 /**

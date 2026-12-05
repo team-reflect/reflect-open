@@ -18,8 +18,8 @@ import {
   INHERIT,
   log,
   resolveApiKey,
-  runWithTempDir,
 } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import { ARCHIVE_PATH, assertIpa, BUILD_DIR, IOS_DIR, IPA_PATH } from './helpers.ts'
 
 // The identifiers repeat the values of `apps/ios/Config/*.xcconfig` on
