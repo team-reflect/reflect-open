@@ -26,11 +26,9 @@ use objc2_app_kit::{NSWorkspace, NSWorkspaceDidWakeNotification};
 use objc2_foundation::NSNotification;
 use tauri::Emitter;
 
-/// Install the app-lifetime wake observer. Called once from
-/// `RunEvent::Ready` (the main thread — where AppKit expects observer
-/// registration, and the same spot the reveal fallback arms; `.setup()` is
-/// avoided because Tauri stores a single setup callback and a second
-/// registration would silently replace the first).
+/// Install the app-lifetime wake observer. Call it once, on the main thread,
+/// where AppKit expects observer registration. Tauri stores a single
+/// `.setup()` callback, so a second registration there replaces the first.
 pub fn install(app: &tauri::AppHandle) {
     let app = app.clone();
     let block = RcBlock::new(move |_notification: NonNull<NSNotification>| {

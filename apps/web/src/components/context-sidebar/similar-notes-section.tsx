@@ -8,21 +8,19 @@ import { isModEvent } from '@meowdown/core'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 interface SimilarNotesSectionProps {
-  /** Graph-relative path of the note whose semantic neighbors to show. */
   path: string
 }
 
 /**
- * "Similar notes" as a context-sidebar section, in the old app's exact shape:
- * one truncated title per neighbor with a flipped return-arrow on the right —
- * no snippets. Rows use the same horizontal inset as the Published URL
+ * "Similar notes" as a context-sidebar section: one
+ * truncated title per neighbor with a flipped return-arrow on the right, no
+ * snippets. Rows use the same horizontal inset as the Published URL
  * section so the sidebar's note metadata reads on one line. Neighbors of
  * `path` are seeded by the note's stored chunk vectors. Renders nothing at all
- * when there are no results — semantic search may be disabled or the note not
+ * when there are no results, semantic search may be disabled or the note not
  * yet embedded, and an empty box would just advertise a missing feature. Query
  * errors are deliberately just as quiet: a failing semantic leg means an
- * optional feature is unavailable, not that the index is broken. Shared by the
- * daily and note context sidebars.
+ * optional feature is unavailable, not that the index is broken.
  */
 export function SimilarNotesSection({ path }: SimilarNotesSectionProps): ReactElement | null {
   const navigateNoteLink = useNoteLinkNavigation(path)

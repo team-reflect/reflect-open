@@ -120,7 +120,7 @@ export async function checkForUpdates(
 }
 
 /**
- * Mirrors the auto-update lifecycle into the global toast surface (Plan 15).
+ * Mirrors the auto-update lifecycle into the global toast surface.
  */
 export function UpdateToasts(): null {
   const { update } = useAppServices()

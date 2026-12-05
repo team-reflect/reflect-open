@@ -25,35 +25,21 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 
 export type RouterNavigate = (route: Route, options?: NavigateOptions) => void
 
-/**
- * The app router (Plan 06): the React face of core's `NavigationService`, a
- * history stack over typed {@link Route}s — no URL, no dependency. Mount it
- * per graph (keyed by the graph root) so switching graphs starts a fresh
- * history.
- */
-
-/**
- * The history entry on screen and the state around it.
- */
 type RouterState = NavigationState
 
 /**
  * The scroll callbacks of a screen, bound to the history entry it shows.
  */
 interface ScreenScroll {
-  /**
-   * Record the view's scroll position on the history entry it renders.
-   */
   saveScroll: (position: ScrollPosition) => void
   /**
-   * Discard the current view's saved scroll positions — the active history
-   * entry's and, when the route belongs to a long-lived surface, the surface's
-   * too — so the view re-anchors when revisited through **any** door (⌘[ back
-   * or a Daily section return alike).
+   * Discard the saved scroll positions of the active history entry and, for a
+   * long-lived surface, of the surface too. The view then re-anchors on any
+   * revisit (⌘[ back or a Daily section return).
    */
   clearScroll: () => void
   /**
-   * The rendered entry's recorded position (present when revisited), or `null`.
+   * The rendered entry's recorded position, present only on a revisit.
    */
   loadScroll: () => ScrollPosition | null
 }
@@ -85,17 +71,19 @@ const ScreenFocusedContext = createContext(true)
 const RouterActionsContext = createContext<RouterActions | null>(null)
 
 interface RouterProviderProps {
-  /** The launch route; defaults to today (the daily note is the spine). */
   initialRoute?: Route | undefined
-  /** The launch route's section; defaults to the one its route implies. */
+  /**
+   * Defaults to the section that `initialRoute` implies.
+   */
   initialSection?: Section | undefined
   children: ReactNode
 }
 
 /**
  * Thin React shell over the app's `NavigationService`, which owns the history.
- * Each mount starts a fresh history on `initialRoute`. Navigation runs inside
- * a transition, so the screen on show stays up while the next one loads.
+ * Each mount starts a fresh history on `initialRoute`, so mount it per graph
+ * (keyed by the graph root). Navigation runs inside a transition, so the
+ * screen on show stays up while the next one loads.
  */
 export function RouterProvider({
   initialRoute = { kind: 'today' },
@@ -189,7 +177,7 @@ function RouterStateProvider({ navigation, children }: NavigationProviderProps):
     return unsubscribe
   }, [navigation])
 
-  // A note file move (Plan 17) rewrites every history entry that points at
+  // A note file move rewrites every history entry that points at
   // the old path, so the current route (and back/forward) follow the file.
   useEffect(() => {
     return noteMove.onMoved((from, to) => navigation.noteMoved(from, to))
@@ -265,7 +253,6 @@ export function ScreenProvider({ entry, focused, children }: ScreenProviderProps
   )
 }
 
-/** Access the current route state. Use within a RouterProvider. */
 export function useRouterState(): RouterState {
   const context = use(RouterStateContext)
   if (!context) {
@@ -274,9 +261,6 @@ export function useRouterState(): RouterState {
   return context
 }
 
-/**
- * The history entry this screen shows. Use within a RouterProvider.
- */
 export function useScreenEntry(): NavigationEntry {
   const context = use(ScreenEntryContext)
   if (!context) {
@@ -285,10 +269,6 @@ export function useScreenEntry(): NavigationEntry {
   return context
 }
 
-/**
- * The scroll callbacks for the history entry this screen shows. Use within a
- * RouterProvider.
- */
 export function useScreenScroll(): ScreenScroll {
   const context = use(ScreenScrollContext)
   if (!context) {
@@ -297,10 +277,6 @@ export function useScreenScroll(): ScreenScroll {
   return context
 }
 
-/**
- * The editor selection callbacks for the history entry this screen shows. Use
- * within a RouterProvider.
- */
 export function useScreenSelection(): ScreenSelection {
   const context = use(ScreenSelectionContext)
   if (!context) {
@@ -347,8 +323,7 @@ export function useArrival(onArrive: (arrival: Arrival) => void): void {
 }
 
 /**
- * Access the navigation callbacks without subscribing to route changes. Use
- * within a RouterProvider.
+ * Reads the navigation callbacks without subscribing to route changes.
  */
 export function useRouterActions(): RouterActions {
   const context = use(RouterActionsContext)

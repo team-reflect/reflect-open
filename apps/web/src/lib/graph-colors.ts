@@ -9,7 +9,9 @@ import { GRAPH_COLOR_IDS, type GraphColor } from '@reflect/core'
  * deliberately has no ramps beyond indigo) chosen to read on both themes.
  */
 
-/** The color a graph shows before the user picks one. */
+/**
+ * The color a graph shows before the user picks one.
+ */
 export const DEFAULT_GRAPH_COLOR: GraphColor = 'indigo'
 
 const GRAPH_COLOR_CSS: Record<GraphColor, string> = {
@@ -36,21 +38,27 @@ const GRAPH_COLOR_LABELS: Record<GraphColor, string> = {
   purple: 'Purple',
 }
 
-/** A picker entry: the color id, its display label, and its CSS value. */
+/**
+ * A picker entry: the color id, its display label, and its CSS value.
+ */
 export interface GraphColorOption {
   id: GraphColor
   label: string
   css: string
 }
 
-/** Every graph color as a picker option, in display order. */
+/**
+ * Every graph color as a picker option, in display order.
+ */
 export const GRAPH_COLOR_OPTIONS: GraphColorOption[] = GRAPH_COLOR_IDS.map((id) => ({
   id,
   label: GRAPH_COLOR_LABELS[id],
   css: GRAPH_COLOR_CSS[id],
 }))
 
-/** The CSS color for a graph color id; `undefined` means the default. */
+/**
+ * The CSS color for a graph color id; `undefined` means the default.
+ */
 export function graphColorCss(color: GraphColor | undefined): string {
   return GRAPH_COLOR_CSS[color ?? DEFAULT_GRAPH_COLOR]
 }

@@ -35,7 +35,9 @@ const CONFIG: AiProviderConfig = {
   keyHint: 'wxyz1',
 }
 
-/** Install a mock model answering `text`; returns the captured call options. */
+/**
+ * Install a mock model answering `text`; returns the captured call options.
+ */
 function modelAnswering(text: string): LanguageModelV3CallOptions[] {
   const calls: LanguageModelV3CallOptions[] = []
   languageModelService.setModel(
@@ -49,7 +51,6 @@ function modelAnswering(text: string): LanguageModelV3CallOptions[] {
   return calls
 }
 
-/** {@link modelAnswering}, for the well-formed `{title, description}` shape. */
 function modelAnsweringObject(title: string, description: string): LanguageModelV3CallOptions[] {
   return modelAnswering(JSON.stringify({ title, description }))
 }

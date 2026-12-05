@@ -36,9 +36,6 @@ export interface CommandService {
    * Make `handler` the handler of `id` until `signal` aborts.
    */
   handle(id: AppCommandId, handler: CommandHandler, signal: AbortSignal): void
-  /**
-   * Whether `id` has a handler.
-   */
   isHandled(id: AppCommandId): boolean
   /**
    * Run the handler of `id`, if any. Blocks do not apply: a caller that runs

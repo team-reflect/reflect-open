@@ -162,7 +162,7 @@ describe('write serialization', () => {
     const second = writeTask(tasks, openGraph.generation, task, [{ kind: 'toggle' }])
     await flushMicrotasks()
 
-    // The first write is in flight; the second hasn't even read yet — it's queued.
+    // The first write is in flight; the second is queued and has not read yet.
     expect(noteFile.getReads()).toHaveLength(1)
     expect(writeNote).toHaveBeenCalledTimes(1)
 
@@ -194,8 +194,8 @@ describe('task writes', () => {
   })
 
   it('routes through the live session whenever the note is open — never disk', async () => {
-    // No isDirty gate: an open note always goes through the session, which reads
-    // its buffer synchronously, so there is no read/write race with the editor.
+    // An open note always goes through the session, which reads its buffer
+    // synchronously, so there is no read/write race with the editor.
     const session = sessionOver('+ [ ] do it\n')
     openSession(session)
 

@@ -115,10 +115,8 @@ class NoteSessionImpl implements ManagedNoteSession {
    */
   #loadPromise: Promise<void> | null = null
   /**
-   * Content of the write currently in flight (set when dispatched, before the
-   * write resolves). The watcher event for our own save can arrive before the
-   * write settles and `disk` updates — matching against this prevents a false
-   * conflict when the user kept typing during the save.
+   * The content of the write in flight. The watcher event for our own save can
+   * arrive before `#disk` updates; matching it avoids a false conflict.
    */
   #inFlightWrite: string | null = null
   /**
@@ -257,10 +255,8 @@ class NoteSessionImpl implements ManagedNoteSession {
     this.#pendingSaves += 1
     this.#saveChain = this.#saveChain
       .then(async () => {
-        // Re-check at execution time and take the freshest buffer — a queued
-        // step can run behind a slow prior write, during which the user may
-        // have reverted or kept typing, or the session may have been discarded
-        // for a delete.
+        // Re-check and take the freshest buffer: a queued step can run behind a
+        // slow write, after a revert, more typing, or a discard.
         if (this.#discarded || this.#deleting || !this.isDirty() || this.#isProtected) {
           return
         }
@@ -274,7 +270,7 @@ class NoteSessionImpl implements ManagedNoteSession {
             this.#missing ? null : this.#writeBase,
           )
           this.#missing = false // the landed write created the file if it was missing
-          this.#error = null // a previous save failure is resolved by this success
+          this.#error = null
           if (result.merged === null) {
             this.#disk = content
             this.#diskHash = result.hash
@@ -371,12 +367,9 @@ class NoteSessionImpl implements ManagedNoteSession {
 
   editorChanged(editor: NoteSessionEditor): void {
     if (this.#applyingContent) {
-      // This change is our own `#applyToEditor` pushing disk content, not a user
-      // edit. The editor's serialization may normalize (trailing newline, loose
-      // lists) and differ from the disk bytes — that must not dirty the buffer
-      // or schedule a save, or a reload would rewrite a file the user never
-      // touched. Track the serialized form; dirtiness resumes with the next
-      // real edit.
+      // Our own `#applyToEditor` push, not a user edit. The editor may normalize
+      // the disk bytes, so track the serialized form without dirtying the buffer;
+      // a reload then rewrites only files the user touched.
       this.#buffer = editor.getMarkdown()
       return
     }
@@ -431,10 +424,8 @@ class NoteSessionImpl implements ManagedNoteSession {
       this.#writeBase = this.#disk
     }
     if (this.#missing && markdown.trim() === '') {
-      // A still-unwritten note cleared back to nothing (e.g. the seeded
-      // empty-title template deleted wholesale) stays unwritten: creating an
-      // empty file would break the lazy no-litter contract. Dirtiness — and
-      // the file's birth — resume with the next real content.
+      // An unwritten note cleared back to nothing stays unwritten (the lazy
+      // no-litter contract). The next real content makes it dirty again.
       this.#dirty = false
     }
     this.#emit()
@@ -504,10 +495,8 @@ class NoteSessionImpl implements ManagedNoteSession {
       return // preserve the buffer if the file disappeared or cannot be read
     }
     if (content === this.#disk || content === this.#inFlightWrite) {
-      // Nothing to reconcile (stale, or an echo of our own possibly
-      // still-settling save) — but a successful read of a previously-missing
-      // note means the file exists now (e.g. another device wrote the seed
-      // verbatim), so record that transition before skipping.
+      // Nothing to reconcile (stale, or an echo of our own save). A missing
+      // note that reads now exists (e.g. another device wrote the seed).
       if (this.#missing) {
         this.#missing = false
         this.#emit()

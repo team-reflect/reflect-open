@@ -4,15 +4,16 @@ import { PublishedUrlSection } from './published-url-section.tsx'
 import { SimilarNotesSection } from './similar-notes-section.tsx'
 
 interface NoteContextSidebarProps {
-  /** Graph-relative path of the open note the sidebar describes. */
+  /**
+   * Graph-relative path of the open note the sidebar describes.
+   */
   path: string
 }
 
 /**
  * An ordinary note's contextual sidebar: note actions, then the note's
- * semantic neighbors — the only place similar notes appear. Inbound links
- * live under the note itself (the incoming-backlinks panel), not here.
- * Rendered in the AppShell's right region on `note` routes.
+ * semantic neighbors, the only place similar notes appear. Inbound links live
+ * under the note itself (the incoming-backlinks panel), not here.
  */
 export function NoteContextSidebar({ path }: NoteContextSidebarProps): ReactElement {
   return (

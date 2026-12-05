@@ -18,13 +18,10 @@ export function useReorderPinnedNotes(
         return
       }
 
-      // Move the note in the array.
       const moved: PinnedNoteRow[] = arrayMove([...pinned], activeIndex, overIndex)
 
-      // Update `note.pinnedOrder` in the moved note to maintain the correct order.
       const renumbered: PinnedNoteRow[] = updatePinOrder(moved, activePath)
 
-      // All notes that changed `note.pinnedOrder`
       const updated = renumbered.filter((a, index) => {
         const b = moved[index]
         return a && b && a.pinnedOrder !== b.pinnedOrder

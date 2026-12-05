@@ -44,7 +44,7 @@ describe('templateSlugPathForTitle', () => {
     await expect(
       paths.templateSlugPathForTitle('templates/journal.md', 'Journal', probe),
     ).resolves.toBe('templates/journal.md')
-    // Its own path is never probed — a no-op rename must not move onto `-2`.
+    // Its own path is never probed, so a no-op rename stays off `-2`.
     expect(probe).not.toHaveBeenCalled()
   })
 
@@ -72,7 +72,6 @@ describe('slugPathForTitle', () => {
     await expect(
       paths.slugPathForTitle('notes/meeting-notes.md', 'Meeting Notes', probe),
     ).resolves.toBe('notes/meeting-notes.md')
-    // Its own path is never probed — a note can't collide with itself.
     expect(probe).not.toHaveBeenCalled()
   })
 

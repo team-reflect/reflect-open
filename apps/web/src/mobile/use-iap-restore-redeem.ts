@@ -7,21 +7,20 @@ import { useMobileServices } from '@/mobile/mobile-services.ts'
 export interface IapRestoreRedeem {
   readonly restoreMutation: UseMutationResult<ActiveSubscription, Error, void>
   readonly redeemMutation: UseMutationResult<void, Error, void>
-  /** The restore's outcome when it failed or found nothing, else `null`. */
+  /**
+   * The restore's outcome when it failed or found nothing, else `null`.
+   */
   readonly restoreFeedback: string | null
-  /** The redemption sheet's failure, else `null`. */
   readonly redeemFeedback: string | null
-  /** Clear the redeem outcome, then restore. */
   restore: () => void
-  /** Clear the restore outcome, then present the redemption sheet. */
   redeem: () => void
 }
 
 /**
- * The App Store's restore and redeem actions, shared by the paywall and the
- * settings screen. Both run in the IAP scope, so they queue behind any other
- * IAP action. Starting one resets the other, which also detaches it, so a
- * late result never replaces the newer action's message.
+ * The App Store's restore and redeem actions. Both run in the IAP scope, so
+ * they queue behind any other IAP action. Starting one resets the other,
+ * which also detaches it, so a late result never replaces the newer action's
+ * message.
  */
 export function useIapRestoreRedeem(): IapRestoreRedeem {
   const { paywall } = useMobileServices()

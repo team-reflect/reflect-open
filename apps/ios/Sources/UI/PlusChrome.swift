@@ -157,7 +157,7 @@ final class PlusChrome {
     scrim.isHidden = !menuOpen
     if button.bounds.width != size {
       button.bounds.size = CGSize(width: size, height: size)
-      // The symbol keeps its 20pt-in-52pt proportion.
+      // The symbol scales with the button, at its design proportion.
       button.configuration?.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
         pointSize: (size * 20 / 52).rounded(), weight: .semibold)
     }

@@ -23,8 +23,7 @@ import { MobileChat } from './chat.tsx'
  * The Chat screen over a faked engine (the desktop chat-screen harness, mobile
  * shell): the no-provider call-to-action into Settings, a full send through
  * the mobile composer, Back, and the Plan 23 contract that the draft and
- * turns survive the screen unmounting — the session holds them, leaving the
- * screen only unmounts it.
+ * turns survive the screen unmounting, because the session holds them.
  */
 
 // The settings document each test starts from.

@@ -16,9 +16,13 @@ import { useFrozen } from '@/lib/use-frozen.ts'
 interface NewGraphDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The iCloud container's `Documents/` root the new graph goes into. */
+  /**
+   * The iCloud container's `Documents/` root the new graph goes into.
+   */
   documentsRoot: string
-  /** Existing container graph roots, for the name-collision check. */
+  /**
+   * Existing container graph roots, for the name-collision check.
+   */
   existingRoots: readonly string[]
   /**
    * Create (and switch to) the graph at this root. A confirmed switch
@@ -29,9 +33,8 @@ interface NewGraphDrawerProps {
 }
 
 /**
- * The create-a-graph sheet, opened from the Graphs screen's "New graph" row —
- * a single name field plus Create, in a bottom sheet so the switcher list
- * itself stays a plain selection list (no inline forms).
+ * The create-a-graph sheet: a single name field plus Create, in a bottom sheet
+ * so the Graphs switcher list stays a plain selection list.
  */
 export function NewGraphDrawer({
   open,
@@ -41,7 +44,7 @@ export function NewGraphDrawer({
   onCreate,
 }: NewGraphDrawerProps): ReactElement {
   const nameId = useId()
-  // The usual first graph name pre-fills only a fresh container — next to an
+  // The usual first graph name pre-fills only a fresh container: next to an
   // existing list it would likely collide and paint the sheet invalid.
   const [typedName, setTypedName] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -68,7 +71,7 @@ export function NewGraphDrawer({
 
   function handleOpenChange(next: boolean): void {
     if (!next && busy) {
-      return // the switch is committing — don't dismiss under it
+      return // the switch is committing, so the sheet stays open
     }
     if (!next) {
       setTypedName(null)

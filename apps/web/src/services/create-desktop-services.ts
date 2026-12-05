@@ -60,10 +60,6 @@ export interface DesktopPrimitives {
   readonly logger: LoggerService
 }
 
-/**
- * The desktop app's core adapters for `hostKind`. `role` is this webview's
- * window role.
- */
 export function createDesktopAdapters(
   facts: PlatformFacts,
   hostKind: HostKind,
@@ -116,9 +112,6 @@ export function createDesktopAdapters(
   }
 }
 
-/**
- * The desktop app's host for the app layer.
- */
 export function createDesktopHost(
   facts: PlatformFacts,
   hostKind: HostKind,

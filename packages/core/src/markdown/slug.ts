@@ -1,18 +1,11 @@
 /**
- * Title → filename slug derivation: regular notes live at `notes/<slug>.md`,
- * and this module is the **only author** of that slug — the filename is a
- * projection of the title, never edited directly. Output must be safe on
- * every filesystem a graph can sync to: lowercase-only is load-bearing (it
- * makes APFS/NTFS case-insensitivity and git case-sensitivity agree by
- * construction), and non-Latin scripts pass through untransliterated — a CJK
- * title keeps its characters.
+ * Title to filename slug: regular notes live at `notes/<slug>.md`, and this
+ * module is the only author of that slug. Slugs are lowercase so that
+ * case-insensitive filesystems (APFS, NTFS) and case-sensitive git agree.
+ * Non-Latin scripts pass through untransliterated.
  *
- * The rules are **frozen** by the golden corpus in `slug.test.ts`: a silent
- * change here would re-slug every title differently — a rename storm across
- * graphs. Treat a corpus failure as a breaking-change gate, not a test to
- * update.
- *
- * The full system — births, renames, healing — is documented in
+ * The golden corpus in `slug.test.ts` freezes the rules: a change re-slugs
+ * every title, so treat a corpus failure as a breaking change. See
  * `docs/readable-filenames.md`.
  */
 
@@ -47,11 +40,9 @@ const WINDOWS_RESERVED = new Set([
 ])
 
 /**
- * Maximum slug length in code points. One cap serves both budgets: titles can
- * be sentences but a filename shouldn't be, and filesystems cap basenames at
- * 255 *bytes* — `\p{L}` admits astral-plane letters at 4 UTF-8 bytes each, so
- * 60 points is at most 240 bytes, leaving room for `notes/`, `.md`, and a
- * collision suffix.
+ * Maximum slug length in code points. Filesystems cap basenames at 255 bytes,
+ * and an astral-plane letter is 4 UTF-8 bytes, so 60 code points leave room
+ * for `.md` and a collision suffix.
  */
 const MAX_SLUG_CHARS = 60
 
@@ -62,12 +53,9 @@ const SEPARATOR_RE = /[\s_-]+/gu
 const EDGE_DASHES_RE = /^-+|-+$/g
 
 /**
- * Derive the filename slug for a note title: NFC-normalize, lowercase
- * (Unicode-aware), drop everything but letters/numbers/separators, collapse
- * separator runs to single `-`, trim edge dashes, cap at
- * {@link MAX_SLUG_CHARS} code points (never splitting a surrogate pair).
- * Never empty (`untitled`), never a Windows reserved device name.
- * Idempotent: a slug slugs to itself.
+ * Derive the filename slug for a note title. The result is never empty
+ * (`untitled`), never a Windows reserved device name, and idempotent: a slug
+ * slugs to itself.
  *
  * ```ts
  * slugForTitle('Meeting Notes')   // 'meeting-notes'

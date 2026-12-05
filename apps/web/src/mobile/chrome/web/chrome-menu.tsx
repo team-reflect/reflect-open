@@ -19,9 +19,6 @@ interface ChromeMenuProps {
   title: string
   items: ChromeMenuItem[]
   chrome: ScreenChrome
-  /**
-   * The button that opens the menu.
-   */
   trigger: ReactElement
   /**
    * The edge of the button that the menu lines up with.

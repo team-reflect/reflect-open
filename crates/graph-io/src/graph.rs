@@ -22,10 +22,9 @@ use crate::own_writes;
 use crate::resolve::resolve;
 
 /// The open graph root plus a monotonic generation, kept **under one lock** so
-/// they swap atomically (the same pattern as the index's `IndexState`, Plan 04b).
-/// Mutating commands carry the generation they were issued for and are rejected
-/// when it's stale — so a write enqueued for one graph can never land in another
-/// graph's same-named file after a switch swaps the root.
+/// they swap atomically. Mutating commands carry the generation they were
+/// issued for and are rejected when it is stale, so a write enqueued for one
+/// graph never lands in another graph's same-named file after a switch.
 #[derive(Default)]
 pub struct GraphInner {
     pub generation: u64,
@@ -34,16 +33,14 @@ pub struct GraphInner {
     /// and watcher/iCloud change so listings never pin deleted files.
     catalog: Option<io::FileCatalog>,
     /// Monotonic invalidation epoch. A scan runs without the graph lock; it
-    /// may publish into the cache only if no invalidation happened since it
-    /// began — otherwise its result is returned to its caller but not pinned.
+    /// publishes into the cache only if no invalidation happened since it
+    /// began; otherwise its result goes to its caller but is not pinned.
     catalog_revision: u64,
 }
 
-/// Tauri-managed state holding the currently open graph (root + generation).
+/// State holding the currently open graph (root + generation).
 #[derive(Default)]
 pub struct GraphState(pub Mutex<GraphInner>);
-
-// ---- state accessors --------------------------------------------------------
 
 pub fn graph_info(root: &Path, generation: u64) -> GraphInfo {
     let name = root
@@ -73,8 +70,8 @@ pub fn activate(state: &GraphState, root: &Path) -> AppResult<GraphInfo> {
 
 pub fn lock_graph(state: &GraphState) -> AppResult<std::sync::MutexGuard<'_, GraphInner>> {
     state.0.lock().map_err(|err| {
-        // A poisoned lock means a command panicked while holding it — the panic
-        // itself is the bug; this context points at the blast radius.
+        // A poisoned lock means a command panicked while holding it. The panic
+        // is the bug; this log points at the blast radius.
         tracing::error!(?err, "graph state lock poisoned by an earlier panic");
         AppError::io("graph state lock poisoned")
     })
@@ -87,10 +84,8 @@ pub fn current_root(state: &GraphState) -> AppResult<PathBuf> {
         .ok_or_else(AppError::no_graph)
 }
 
-/// The open graph's identity as a pure read — the note-window bootstrap
-/// (`windows::window_bootstrap`) must *adopt* the session, never re-open it:
-/// a generation bump here would strand every command the main window has
-/// pinned to the current one.
+/// The open graph's identity as a pure read. It never bumps the generation:
+/// a bump would strand every command pinned to the current one.
 pub fn current_graph_info(state: &GraphState) -> AppResult<GraphInfo> {
     let inner = lock_graph(state)?;
     let root = inner.root.clone().ok_or_else(AppError::no_graph)?;
@@ -99,8 +94,8 @@ pub fn current_graph_info(state: &GraphState) -> AppResult<GraphInfo> {
 
 /// The current root, verified against the generation a mutating command was
 /// issued for. A stale generation means the graph was switched after the
-/// command was enqueued — the mutation must be rejected (loudly), or it would
-/// land in the *new* graph's same-named file.
+/// command was enqueued; the mutation is rejected, or it would land in the
+/// *new* graph's same-named file.
 pub fn root_for_generation(state: &GraphState, generation: u64) -> AppResult<PathBuf> {
     let inner = lock_graph(state)?;
     if inner.generation != generation {
@@ -112,9 +107,8 @@ pub fn root_for_generation(state: &GraphState, generation: u64) -> AppResult<Pat
 }
 
 /// `current_root`, or `root_for_generation` when the caller pinned the
-/// command. Read commands take an optional pin: UI reads for the open graph
-/// omit it, background passes (audio-memo reconcile) that can span a graph
-/// switch must supply it so every step of a pass sees one graph.
+/// command. A background pass that can span a graph switch supplies the pin,
+/// so every step of the pass sees one graph.
 pub fn root_for(state: &GraphState, generation: Option<u64>) -> AppResult<PathBuf> {
     match generation {
         Some(generation) => root_for_generation(state, generation),
@@ -125,9 +119,8 @@ pub fn root_for(state: &GraphState, generation: Option<u64>) -> AppResult<PathBu
 /// Reads and OS opens accept any supported attachment anywhere in the vault:
 /// an adopted vault keeps its images beside its notes. Classification is the
 /// shared `graph-paths` policy, so neither surface can serve a note, a hidden
-/// file, or a traversal path. Writes are deliberately untouched — Reflect
-/// only ever creates files under `assets/` and `audio-memos/`, and widening
-/// reads must not widen what Reflect will write.
+/// file, or a traversal path. Writes stay limited to `assets/` and
+/// `audio-memos/`: widening reads does not widen what Reflect writes.
 pub fn ensure_readable_attachment_path(path: &str) -> AppResult<()> {
     if reflect_graph_paths::is_attachment(path) {
         return Ok(());
@@ -140,8 +133,8 @@ pub fn ensure_readable_attachment_path(path: &str) -> AppResult<()> {
 /// A checked write whose file moved past `expected` merges through the
 /// conflict ladder, or with `reject_mismatch` writes nothing and reports the
 /// file's text as `merged`. With `reject_mismatch` a file that exists where
-/// none is expected is reported the same way. `still_current` runs under the graph lock before
-/// any write.
+/// none is expected is reported the same way. `still_current` runs under the
+/// graph lock before any write.
 pub fn write_note_revision(
     root: &Path,
     path: &str,
@@ -289,8 +282,8 @@ pub fn transcript_cache_file(root: &Path, name: &str) -> AppResult<std::path::Pa
     }
     // Through the shared guard: a cache directory (or entry) symlinked
     // outside the graph must not redirect IO past the generation-pinned
-    // root. The plain-filename check above stays — `resolve` would accept a
-    // nested relative path, and a cache name must be a single segment.
+    // root. The plain-filename check above stays: `resolve` accepts a nested
+    // relative path, and a cache name is a single segment.
     let path = resolve(root, &format!(".reflect/transcripts/{name}"))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -307,13 +300,11 @@ pub fn ensure_revealable_path(path: &str) -> AppResult<()> {
     )))
 }
 
-/// Rename `from` → `to` on disk (both graph-relative, traversal-guarded).
+/// Rename `from` to `to` on disk (both graph-relative, traversal-guarded).
 ///
-/// An occupied destination refuses (loudly), matching the projection half
-/// (`db::write::move_note`): the collision probe raced something — nothing is
-/// deleted or overwritten, the caller compensates, and the rename simply
-/// reports failed. One rule, no adoption heuristics; the filename drifts
-/// until the next settled rename retries.
+/// An occupied destination fails the rename, matching `db::write::move_note`:
+/// nothing is deleted or overwritten, and the caller compensates. The filename
+/// drifts until the next settled rename retries.
 pub fn move_note_file(root: &Path, from: &str, to: &str) -> AppResult<()> {
     let from_abs = resolve(root, from)?;
     let to_abs = resolve(root, to)?;
@@ -328,8 +319,8 @@ pub fn move_note_file(root: &Path, from: &str, to: &str) -> AppResult<()> {
         fs::create_dir_all(parent)?;
     }
     fs::rename(from_abs, to_abs)?;
-    // Carry the note's sync ancestor across the rename (Plan 21) — a missed
-    // move only degrades one future merge, never blocks the rename.
+    // Carry the note's sync ancestor across the rename (Plan 21). A missed
+    // move only degrades one future merge.
     crate::conflict::shadow::ShadowStore::new(root).record_move(from, to);
     Ok(())
 }
@@ -340,9 +331,9 @@ pub fn delete_note_locked(
     trash: impl FnOnce(&Path) -> AppResult<()>,
 ) -> AppResult<()> {
     let abs = resolve(root, path)?;
-    // An iCloud-evicted note exists only as its `.name.md.icloud` stub —
-    // trashing the logical path would fail and the note would be
-    // undeletable. Removing the stub deletes the iCloud item (Plan 21).
+    // An iCloud-evicted note exists only as its `.name.md.icloud` stub, so
+    // the logical path cannot be trashed. Removing the stub deletes the
+    // iCloud item (Plan 21).
     let target = if abs.exists() {
         abs
     } else {
@@ -351,13 +342,13 @@ pub fn delete_note_locked(
             .unwrap_or(abs)
     };
     trash(&target)?;
-    // A deleted note's sync ancestor is meaningless — drop it (Plan 21).
+    // A deleted note's sync ancestor is meaningless (Plan 21).
     crate::conflict::shadow::ShadowStore::new(root).forget(path);
     Ok(())
 }
 
 /// Move a deleted file under `<graph>/.reflect/trash/`, stamping the name
-/// with epoch millis — and a counter beyond that — until the name is free
+/// with epoch millis, plus a counter when needed, until the name is free
 /// (repeat deletes of `a.md`, even within one millisecond).
 pub fn move_to_graph_trash(root: &Path, abs: &Path) -> AppResult<()> {
     let trash_dir = root.join(".reflect").join("trash");
@@ -394,9 +385,8 @@ pub fn move_to_graph_trash(root: &Path, abs: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// The same note listing as the desktop `list_files` command, callable with a plain root — the
-/// iCloud conflict sweep and the index reconcile walk the disk fresh, outside
-/// the cache: reconcile's whole job is to re-verify what is actually there.
+/// The note listing of the `list_files` command from one fresh walk of the
+/// disk, outside the cache, so it re-verifies what is actually there.
 pub fn note_files(root: &Path) -> Vec<FileMeta> {
     io::collect_note_files(root)
 }
@@ -410,9 +400,9 @@ pub fn note_and_attachment_files(root: &Path) -> (Vec<FileMeta>, Vec<FileMeta>) 
 /// Cached catalog for the current graph. The scan runs without the graph
 /// lock; the result is always returned to the caller (fresh as of its own
 /// start), and is published into the cache only when generation, root, and
-/// invalidation epoch are unchanged — a snapshot that predates a concurrent
-/// write may serve its own caller but must never be pinned. No retry loop:
-/// under sustained writes every caller simply keeps paying for its own scan.
+/// invalidation epoch are unchanged. A snapshot that predates a concurrent
+/// write serves its own caller but is never pinned. No retry loop: under
+/// sustained writes every caller pays for its own scan.
 pub fn file_catalog(state: &GraphState, generation: Option<u64>) -> AppResult<io::FileCatalog> {
     file_catalog_with(state, generation, io::collect_file_catalog)
 }
@@ -635,7 +625,7 @@ mod move_tests {
     #[test]
     fn an_occupied_destination_refuses_with_both_files_intact() {
         // Whatever appeared at the destination after the collision probe,
-        // nothing is deleted or overwritten — the rename just fails.
+        // nothing is deleted or overwritten; the rename fails.
         let root = graph();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
         fs::write(root.path().join("notes/b.md"), "# Theirs\n").unwrap();
@@ -652,9 +642,9 @@ mod move_tests {
 
     #[test]
     fn an_evicted_destination_also_refuses() {
-        // The destination exists only as an iCloud eviction placeholder — it
+        // The destination exists only as an iCloud eviction placeholder. It
         // looks vacant to is_file(), but the real note comes back on
-        // re-download, so the rename must refuse exactly like a present file.
+        // re-download, so the rename refuses exactly like a present file.
         let root = graph();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
         fs::write(root.path().join("notes/.b.md.icloud"), "stub").unwrap();

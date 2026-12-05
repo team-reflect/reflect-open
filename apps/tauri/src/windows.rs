@@ -82,11 +82,11 @@ pub(crate) fn restorable_window_state_flags() -> tauri_plugin_window_state::Stat
 }
 
 /// `--surface-app` in the `:root` scope of
-/// `design-system/tokens/colors.css` (`#f8fafa`).
+/// `design-system/tokens/colors.css`.
 const SURFACE_APP_LIGHT: tauri::webview::Color = tauri::webview::Color(248, 250, 250, 255);
 
 /// `--surface-app` in the `.dark` scope of
-/// `design-system/tokens/colors.css` (`#0a0f1e`).
+/// `design-system/tokens/colors.css`.
 const SURFACE_APP_DARK: tauri::webview::Color = tauri::webview::Color(10, 15, 30, 255);
 
 /// Resolve the OS-preferred theme background for `window`. Values mirror
@@ -548,8 +548,8 @@ pub async fn open_note_window(
 
 /// Close every note window and wait (bounded) for them to be gone.
 ///
-/// The graph provider calls this **before** any generation bump (graph
-/// switch or delete): note windows adopted the session being replaced, and
+/// Call this **before** any generation bump (graph switch or delete): note
+/// windows adopted the session being replaced, and
 /// each `close()` runs the child's close-requested flush against the
 /// still-valid generation — bumping first would reject their last saves as
 /// stale. A destroyed webview implies its flush completed (close-requested

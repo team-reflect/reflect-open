@@ -16,20 +16,28 @@ import {
 type ModelItem = Pick<AiModelOption, 'id' | 'label'>
 
 interface ModelComboboxProps {
-  /** Currently selected model id (may be a custom string not in the catalog). */
+  /**
+   * Currently selected model id (may be a custom string not in the catalog).
+   */
   value: string
-  /** Curated options for quick-select (most capable first). */
+  /**
+   * Curated options for quick-select (most capable first).
+   */
   models: readonly ModelItem[]
-  /** Called with the new model id — either a catalog id or a custom string. */
+  /**
+   * Called with the new model id, either a catalog id or a custom string.
+   */
   onChange: (modelId: string) => void
-  /** Accessible name for the trigger when multiple model pickers are visible. */
+  /**
+   * Accessible name for the trigger when multiple model pickers are visible.
+   */
   ariaLabel?: string
 }
 
 /**
  * A combobox for selecting an AI model. Shows the provider's curated models
  * as quick-select options (searchable by label or id) and also accepts any
- * arbitrary model string — type a custom id and press Enter to confirm it.
+ * arbitrary model string, type a custom id and press Enter to confirm it.
  */
 export function ModelCombobox({
   value,
@@ -88,7 +96,9 @@ export function ModelCombobox({
 
 interface ModelSearchInputProps {
   inputValue: string
-  /** Called with the typed text when no catalog model matches it. */
+  /**
+   * Called with the typed text when no catalog model matches it.
+   */
   onCustom: (modelId: string) => void
 }
 

@@ -25,9 +25,6 @@ import { INDEX_PASS_YIELD_EVERY } from './pacing.ts'
  */
 export const PROJECTION_VERSION_KEY = 'projection_version'
 
-/**
- * Options for the long-running index passes.
- */
 export interface IndexPassOptions {
   /**
    * The writer of the index session the pass runs for. The pass scans at its
@@ -48,25 +45,16 @@ export interface IndexPassOptions {
    */
   onSkippedNote?: (note: SkippedIndexedNote) => void
   /**
-   * Called as the writer settles the files of the pass — every
-   * {@link INDEX_PASS_YIELD_EVERY} files and once at the end — so a first
-   * index over thousands of notes can show real progress instead of a frozen
-   * shell. `done` counts every file the pass has moved past (skipped or
-   * settled); `total` is the number of files of the pass; `worked` counts the
-   * files handed to the writer so far (not skipped as placeholders). `worked`
-   * is what distinguishes a genuine first index from a routine repeat pass
-   * that finds nothing to do — the progress UI must gate on it, or a healthy
-   * sub-second pass flashes a "preparing" surface on every open.
+   * Called every {@link INDEX_PASS_YIELD_EVERY} settled files and once at the
+   * end. `done` counts every file the pass moved past (skipped or settled),
+   * `total` the files of the pass, and `worked` the files handed to the writer.
+   * `worked` is zero for a repeat pass that finds nothing to do.
    */
   onFileProgress?: (done: number, total: number, worked: number) => void
   /**
-   * Called (at most once per pass, non-empty) with iCloud-evicted notes whose
-   * content the index lacks: files the pass had to skip unread — a reconcile's
-   * stale/rowless placeholders, or every placeholder a rebuild couldn't
-   * re-index after the wipe. The desktop layer requests targeted downloads
-   * for exactly these; the materialized files then arrive as ordinary watcher
-   * upserts and are indexed live. Without a caller wired, evicted content
-   * simply stays unindexed until it materializes some other way.
+   * Called at most once per pass, with a non-empty list of iCloud-evicted
+   * notes whose content the index lacks: the files the pass skipped unread.
+   * Once downloaded, they arrive as ordinary watcher upserts.
    */
   onStalePlaceholders?: ((paths: readonly string[]) => void) | undefined
 }
@@ -76,30 +64,22 @@ export interface IndexPassOptions {
  */
 export interface NoteIndexer {
   /**
-   * Re-index every note referencing any of `assetPaths` (Plan 20 search
-   * integration) through `writer`. Asset descriptions are generated *after*
-   * their notes are indexed, so when one is written the referencing notes'
-   * search rows are stale; this folds the new description text into their
-   * FTS documents. The note files are unchanged, so each path is marked dirty
-   * with `force`. A failure is thrown after the writer settled every note.
-   *
-   * The writer reports the re-applied notes like any other change, so
-   * subscribers that follow the index (the embedding sync above all, which
-   * must re-embed the notes so the new description text reaches the semantic
-   * leg too) hear about description-driven changes.
+   * Re-index every note referencing any of `assetPaths` (Plan 20). Asset
+   * descriptions are generated after their notes are indexed, so this folds
+   * the new description text into the notes' FTS documents. The note files
+   * are unchanged, so each path is marked dirty with `force`. The writer
+   * reports the re-applied notes like any other change. A failure is thrown
+   * after the writer settled every note.
    */
   reindexNotesReferencing(assetPaths: readonly string[], writer: IndexWriter): Promise<void>
   /**
    * Full rebuild: wipe derived tables and mark every markdown file dirty.
-   * Used for explicit repair and schema-bump triggers, not the hot
-   * graph-switch path (that's {@link NoteIndexer.reconcile}).
    *
    * Like every pass, resolves `true` when it ran to completion and `false`
-   * when it returned early (aborted, or the writer paused). A rebuild that
-   * returns early may leave a partial index after the wipe and no version
-   * stamp; that is intentional for mobile suspension. `index_clear` preserves
-   * metadata, so the next foreground sync either rebuilds again for an old
-   * stamp or reconciles the missing rows for a current stamp.
+   * when it returned early (aborted, or the writer paused). An early return
+   * leaves a partial index with no version stamp, which suits mobile
+   * suspension: `index_clear` preserves metadata, so the next sync rebuilds
+   * again for an old stamp or reconciles the missing rows for a current one.
    */
   rebuild(options: IndexPassOptions): Promise<boolean>
   /**
@@ -112,18 +92,15 @@ export interface NoteIndexer {
    */
   sync(options: IndexPassOptions): Promise<boolean>
   /**
-   * Reconcile the index with disk (the open path): mark the files whose
-   * mtime moved or that have no row as dirty upserts, and the rows whose
-   * files vanished as dirty removes. Cheaper than a full rebuild on an
-   * already-populated index.
+   * Reconcile the index with disk: mark the files whose mtime moved or that
+   * have no row as dirty upserts, and the rows whose files vanished as dirty
+   * removes.
    *
-   * The full-listing comparison lives in Rust (`index_reconcile_scan`): one
-   * IPC round-trip returns only the files needing a read (mtime moved, mtime
-   * too fresh to trust, or no row yet), plus the rows whose files vanished.
-   * On a healthy graph the delta is empty and the whole pass is that single
-   * call. The writer keeps hashes as the authority for "did content change",
-   * and heals a vanished row plus an arrived file with the same frontmatter
-   * id as a move (Plan 17).
+   * The comparison runs in Rust (`index_reconcile_scan`) in one IPC call,
+   * which returns only the files that need a read (mtime moved, mtime too
+   * fresh to trust, or no row) and the orphan rows. The writer keeps hashes
+   * as the authority for content changes, and heals a vanished row plus an
+   * arrived file with the same frontmatter id as a move (Plan 17).
    */
   reconcile(options: IndexPassOptions): Promise<boolean>
 }
@@ -168,10 +145,8 @@ class NoteIndexerImpl implements NoteIndexer {
     if (signal?.aborted) {
       return false
     }
-    // Evicted to iCloud — unreadable until re-download. The wipe above dropped
-    // their rows, so after this pass these notes are missing from search
-    // entirely: surface them for a targeted download, and index each on its
-    // materialization upsert.
+    // Notes evicted to iCloud are unreadable until downloaded. The wipe dropped
+    // their rows, so surface them for a download and index them on arrival.
     const evicted = files.filter((file) => file.placeholder === true).map((file) => file.path)
     const readable = files.filter((file) => file.placeholder !== true)
     const outcomes = await this.#writePaths(
@@ -190,10 +165,8 @@ class NoteIndexerImpl implements NoteIndexer {
     if (evicted.length > 0) {
       onStalePlaceholders?.(evicted)
     }
-    // The rows now match the current projection — stamp it so `sync` can
-    // reconcile cheaply from here on. A superseded pass stamps into a stale
-    // generation, which Rust drops: the next open then rebuilds again, which
-    // is the safe direction to fail in.
+    // Stamp the projection so `sync` reconciles from here on. A superseded pass
+    // stamps into a stale generation, which Rust drops, so the next open rebuilds.
     await store.setMeta(PROJECTION_VERSION_KEY, String(PROJECTION_VERSION), writer.generation)
     return true
   }
@@ -206,9 +179,8 @@ class NoteIndexerImpl implements NoteIndexer {
       return false
     }
     if (scan.stalePlaceholders.length > 0) {
-      // Evicted notes whose content the index lacks: request their downloads
-      // now so they materialize (and index, via watcher upserts) while the
-      // writer works through the readable candidates.
+      // Request the downloads now so the files arrive while the writer works
+      // through the readable candidates.
       onStalePlaceholders?.(scan.stalePlaceholders)
     }
     const total = scan.candidates.length
@@ -242,10 +214,8 @@ class NoteIndexerImpl implements NoteIndexer {
     if (stamped === String(PROJECTION_VERSION)) {
       return await this.reconcile(options)
     }
-    // Loud on purpose: a rebuild is expected once per projection bump or fresh
-    // graph. Seeing this on *every* open means the stamp (or the whole index
-    // file) isn't persisting between launches — a pathology that would
-    // otherwise be indistinguishable from a slow reconcile.
+    // Warn on purpose: a rebuild is expected once per projection bump or new
+    // graph. A warning on every open means the stamp does not persist.
     logger.warn(
       `index: stored projection version ${stamped === null ? 'none' : `"${stamped}"`} ≠ ${PROJECTION_VERSION} — full rebuild`,
     )

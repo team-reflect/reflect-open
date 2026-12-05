@@ -32,25 +32,18 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface MobileTasksProps {
   /**
-   * The live search text — lifted to the shell so it survives navigation.
+   * Lifted to the shell so it survives navigation.
    */
   query: string
   onQueryChange: (query: string) => void
 }
 
 /**
- * The Tasks tab (Reflect Classic mobile's third tab over Plan 18's shipped data layer): every
- * open task across the graph in desktop's exact groups — Current / Overdue /
- * Upcoming, then per-note — via the same task rows, grouping
- * ({@link useVisibleTaskGroups}) and task commands the desktop view uses;
- * this screen adds only the touch surface. Task taps, toggles, adds, filters, scheduling, and archival
- * get light haptics; tapping a row opens the quick-edit sheet (edit / schedule /
- * complete / convert / open note) instead of desktop's multi-select; the filter
- * sheet carries desktop's bucket toggles and "Show archived". Swiping a row
- * left reveals the note list's two actions, open the source note and delete the
- * task; one row's actions show at a time and scrolling closes them. Completing
- * keeps the row struck (Reflect Classic's middle state) until Archive hides this session's
- * completed tasks.
+ * The Tasks tab: every open task in desktop's groups, through the same
+ * grouping ({@link useVisibleTaskGroups}) and task commands. Tapping a row
+ * opens the quick-edit sheet instead of desktop's multi-select. Completing
+ * keeps the row struck (Reflect Classic's middle state) until Archive hides
+ * this session's completed tasks.
  */
 export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactElement {
   const { haptics } = useMobileServices()
@@ -66,8 +59,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   // The one row whose swipe actions are showing (its `taskId`), across all groups.
   const [revealedRow] = useState(() => new WritableStore<string | null>(null))
   const [editingTask, setEditingTask] = useState<OpenTask | null>(null)
-  // Whether the current sheet visit should open with the editor focused
-  // (keyboard up) — set per visit: true for "+"-added tasks, false for row taps.
+  // Set per visit: true for "+"-added tasks, false for row taps.
   const [autoFocusEditor, setAutoFocusEditor] = useState(false)
   const enabled = graph !== null
 
@@ -75,20 +67,16 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
   // search filter, selected so a replacement query can start immediately.
   useArrivalFocus(searchInputRef, { selectText: true })
 
-  // Defer the needle like the All tab defers its query: fast typing coalesces
-  // while the input stays live. A cleared query applies immediately — the "+"
-  // add clears it so the new row is visible, and a stale deferred needle must
-  // not keep hiding that row while it catches up.
+  // Fast typing coalesces while the input stays live. A cleared query applies
+  // immediately: the "+" add clears it, and a stale deferred needle must not
+  // hide the new row.
   const deferredQuery = useDeferredValue(query)
   const needle = (query === '' ? '' : deferredQuery).trim().toLowerCase()
   const { groups, ready, struck } = useVisibleTaskGroups({ needle, filters, today })
 
-  // The sheet edits the task's *live* row, not the snapshot taken when it
-  // opened: a mutation or reindex can rewrite the row (raw, checked) while
-  // `editingTask` is set, and acting on the stale copy could flip a marker the
-  // wrong way or trip the write-back guard needlessly. Fall back to the
-  // snapshot when the row left the lists — the raw-match guard then refuses
-  // any write that no longer applies.
+  // The sheet edits the task's live row, not the snapshot taken when it
+  // opened: a reindex can rewrite the row while `editingTask` is set. When the
+  // row left the lists, the raw-match guard refuses a stale snapshot write.
   const liveEditingTask = useMemo(() => {
     if (editingTask === null) {
       return null
@@ -110,8 +98,7 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
     [haptics],
   )
 
-  // The group headers' "+" (Reflect Classic): drop any search filter so the new row is
-  // visible, then open its quick-edit sheet with the editor focused.
+  // Drops any search filter so the new row is visible.
   const onAdd = useCallback(
     (target: InsertTaskTarget): void => {
       hapticImpactLight(haptics)
@@ -206,9 +193,8 @@ export function MobileTasks({ query, onQueryChange }: MobileTasksProps): ReactEl
         }}
       />
       {enabled && !ready && groups.length === 0 ? (
-        // Loading only gates what would otherwise be a false empty state: with
-        // archived flipping on, the open groups keep showing while the
-        // completed history loads (desktop likewise gates only the message).
+        // Loading gates only a false empty state: the open groups keep showing
+        // while the completed history loads.
         <div
           role="status"
           className="reflect-loading flex flex-1 items-center justify-center px-safe"

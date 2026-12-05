@@ -9,9 +9,10 @@ import {
 } from '@/components/ui/dialog.tsx'
 
 interface AiPromptDialogProps {
-  /** The prompt being edited, or null when adding a new one. */
+  /**
+   * The prompt being edited, or null when adding a new one.
+   */
   prompt: AiPrompt | null
-  /** Persists the draft (add or update). */
   onSave: (draft: AiPromptDraft) => void
   onClose: () => void
 }
@@ -23,7 +24,7 @@ const AiPromptForm = lazy(async () => {
 
 /**
  * The add/edit dialog for a saved AI prompt: a label for the picker, the
- * prompt body (referencing the selection via `{{selectedText}}` — old
+ * prompt body (referencing the selection via `{{selectedText}}`, old
  * Reflect's syntax), and whether the accepted result replaces the selection
  * or is inserted below it.
  */

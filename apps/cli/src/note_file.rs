@@ -333,7 +333,7 @@ pub fn read_note(root: &Path, rel_path: &str) -> Result<Note, CliError> {
     Ok(Note { content, meta })
 }
 
-/// Enforce the privacy contract without returning content (used by `path`).
+/// Enforce the privacy contract without returning content.
 /// A missing file has nothing to protect.
 pub fn ensure_not_private(root: &Path, rel_path: &str) -> Result<(), CliError> {
     let absolute = checked_note_path(root, rel_path)?;

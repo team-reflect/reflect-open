@@ -7,11 +7,9 @@ import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { useDailyArrivals, type DailyArrivals } from './use-daily-arrivals.ts'
 
 /**
- * The daily surface's arrival bookkeeping (extracted from MobileDaily). The
- * contract: date-preserving re-arrivals re-anchor, capture arrivals focus,
- * swipe echoes do neither — and a focus arrival that raced the surface's
- * remount (the Daily-tab double-tap completing before the remounting screen
- * first commits, the from-another-tab bug) must still be honored.
+ * Date-preserving re-arrivals re-anchor, capture arrivals focus, and swipe
+ * echoes do neither. A focus arrival that raced the surface's remount must
+ * still be honored.
  */
 
 interface ArrivalProps {

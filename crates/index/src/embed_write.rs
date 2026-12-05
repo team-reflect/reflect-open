@@ -1,5 +1,5 @@
 //! Embedding-table writes (Plan 09): chunk rows + their vec0 vectors, applied
-//! per note as one diff. Plain functions over a [`Connection`] — the command
+//! per note as one diff. Plain functions over a [`Connection`]: the command
 //! layer ([`super`]) owns transactions and generation gating, mirroring
 //! `write.rs`.
 
@@ -36,8 +36,9 @@ struct StoredChunk {
 
 /// Apply `chunks` as the note's complete new chunk set: rows whose hash isn't
 /// in the set are dropped (vectors included), kept rows get fresh metadata,
-/// and chunks carrying a vector are inserted. A "new" chunk without a vector
-/// is a pipeline bug — fail loudly rather than store an unsearchable row.
+/// and chunks carrying a vector are inserted. A chunk without a vector and
+/// without a stored row is a pipeline bug, so it is an error, not an
+/// unsearchable row.
 pub(super) fn apply_chunks(
     conn: &Connection,
     note_path: &str,
@@ -45,8 +46,8 @@ pub(super) fn apply_chunks(
 ) -> AppResult<()> {
     // Chunks only exist for indexed notes. The embedding pipeline runs on its
     // own queue, so a slow in-flight embed can land after index_remove
-    // deleted the note — without this guard it would reinsert vectors for a
-    // dead path (which surface as stale text if the path is later reused).
+    // deleted the note. This guard keeps it from reinserting vectors for a
+    // dead path, which would surface as stale text if the path is reused.
     let note = Query::select()
         .expr(lit(1))
         .from(Notes::Table)
@@ -61,7 +62,7 @@ pub(super) fn apply_chunks(
     }
 
     // Existing rows by content hash (a note rarely has duplicate-hash chunks;
-    // if it does, rows pair up by position order — both forms are identical).
+    // if it does, rows pair up by position order, since both forms are identical).
     let mut existing: Vec<StoredChunk> = sql::query(
         conn,
         Query::select()

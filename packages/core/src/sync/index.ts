@@ -1,7 +1,5 @@
 /**
- * `@reflect/core` sync domain (Plan 12) — GitHub backup & sync over the Rust
- * git primitives: the git types, the GitHub module (device flow, token
- * refresh, repo API), and the debounced sync engine's types.
+ * The sync domain: GitHub backup and sync over the Rust git primitives.
  */
 export type {
   GitCredential,

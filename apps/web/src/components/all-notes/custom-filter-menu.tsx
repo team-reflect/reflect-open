@@ -13,9 +13,13 @@ import {
 import { cn } from '@/lib/utils.ts'
 
 interface CustomFilterMenuProps {
-  /** Tags not pinned as their own tab, with non-daily note counts. */
+  /**
+   * Tags not pinned as their own tab, with non-daily note counts.
+   */
   facets: TagFacet[]
-  /** The active tag when it isn't pinned (the menu owns it), else null. */
+  /**
+   * The active tag when it isn't pinned (the menu owns it), else null.
+   */
   activeTag: string | null
   onSelect: (tag: string) => void
 }
@@ -23,7 +27,7 @@ interface CustomFilterMenuProps {
 /**
  * The filter group's last segment: a combobox, its search input inside the
  * popup, listing every tag that isn't pinned in settings, the original app's
- * "Custom" dropdown. The search input doubles as free entry — typing any
+ * "Custom" dropdown. The search input doubles as free entry, typing any
  * valid tag name offers a "Filter by #tag" item, so the filter isn't limited
  * to tags the facet query happened to return.
  */
@@ -34,7 +38,7 @@ export function CustomFilterMenu({
 }: CustomFilterMenuProps): ReactElement {
   const [query, setQuery] = useState('')
 
-  // Accept "#book" as readily as "book" — the UI renders tags hash-prefixed,
+  // Accept "#book" as readily as "book", the UI renders tags hash-prefixed,
   // so people type them that way too.
   const typed = query.trim().replace(/^#/, '')
   const counts = new Map(facets.map((facet) => [foldTag(facet.tag), facet.count]))

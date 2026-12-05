@@ -42,9 +42,6 @@ export interface ChromeRenderer {
    * the shell draws that row.
    */
   readonly TopBarRow: ComponentType<TopBarRowProps>
-  /**
-   * Whether `TopBarRow` draws anything.
-   */
   readonly drawsTopBarRow: boolean
   /**
    * The bars of the routed shell in `form`. While the keyboard is up the
@@ -87,9 +84,6 @@ export interface ChromeRenderer {
 
 export const ChromeRendererContext = createContext<ChromeRenderer | null>(null)
 
-/**
- * The chrome renderer of the app.
- */
 export function useChromeRenderer(): ChromeRenderer {
   const renderer = use(ChromeRendererContext)
   if (renderer === null) {

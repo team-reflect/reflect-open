@@ -28,7 +28,7 @@ final class GoldenPathUITests: XCTestCase {
     editor.typeText("\(token) ")
     waitForText(token, in: editor)
 
-    // The page saves 0.8 s after the last key, and again when the app goes to
+    // The page saves after a pause in typing, and again when the app goes to
     // the background. The app shows no sign of a finished save, so the test
     // has none to wait for.
     XCUIDevice.shared.press(.home)

@@ -4,19 +4,16 @@ import { descriptionPathFor } from '../graph/paths.ts'
 import { splitFrontmatter } from '../markdown/frontmatter.ts'
 
 /**
- * Folding asset descriptions into a note's search text (Plan 20, search
- * integration). A note's referenced assets each may have a description file
- * (`<asset>.reflect.md`); their bodies are appended to the note's FTS document
- * so a query matching a description surfaces the note — transparently, as an
- * ordinary hit. The same bodies feed the note's embedding chunks (the semantic
- * leg), so lexical and semantic retrieval see the same asset text. It never
- * enters the All-Notes preview or the note *content* AI reads — chat reaches
- * description text solely through the read_assets tool
- * (`ai/chat/read-assets.ts`), behind its own live privacy gate.
+ * Folding asset descriptions into a note's search text. A note's referenced
+ * assets each may have a description file (`<asset>.reflect.md`); their bodies
+ * are appended to the note's FTS document and embedding chunks, so a query
+ * matching a description surfaces the note as an ordinary hit. The text never
+ * enters the All-Notes preview or the note *content* AI reads: chat reaches it
+ * only through the read_assets tool, behind its own live privacy gate.
  */
 
 /**
- * Cap on folded description text per note (chars) — bounds the FTS document.
+ * Cap on folded description text per note, in chars. Bounds the FTS document.
  */
 export const MAX_ASSET_TEXT_CHARS = 8_000
 
@@ -43,11 +40,10 @@ export interface AssetDescriptionGather {
    */
   bodies: readonly AssetDescriptionBody[]
   /**
-   * Asset paths whose description file exists but is iCloud-evicted —
-   * unreadable without forcing an on-demand download. Consumers that
-   * *replace* stored derivations (the embedding pipeline's full chunk-set
-   * apply) must skip the write entirely when this is non-empty, or the
-   * evicted sidecar's previously indexed chunks are silently dropped.
+   * Asset paths whose description file exists but is iCloud-evicted, so
+   * unreadable without forcing an on-demand download. A consumer that
+   * *replaces* stored derivations must skip the write while this is
+   * non-empty, or the evicted sidecar's previously stored rows are dropped.
    */
   evicted: readonly string[]
 }
@@ -69,8 +65,7 @@ export interface AssetDescriptionText {
    * on-demand download mid-pass); a repeated asset contributes once.
    * Accumulation stops once the combined length reaches
    * {@link MAX_ASSET_TEXT_CHARS} (the body that crosses the cap is kept
-   * whole; consumers apply their own final cap). Reads carry the file
-   * generation `fileGeneration`, as the indexer's own note reads do.
+   * whole; consumers apply their own final cap). Reads carry `fileGeneration`.
    */
   gatherBodies(
     assetPaths: readonly string[],
@@ -79,10 +74,9 @@ export interface AssetDescriptionText {
   /**
    * The combined body text of a note's assets' description files, for
    * folding into its search index: {@link gatherBodies} joined and capped at
-   * {@link MAX_ASSET_TEXT_CHARS}. An evicted sidecar's body is simply absent
-   * here: the FTS document is rebuilt from the note file whenever the note
-   * changes, so the fold catches up once the sidecar is local again. Unlike
-   * the embedding pipeline, nothing previously stored is destroyed.
+   * {@link MAX_ASSET_TEXT_CHARS}. An evicted sidecar's body is absent here:
+   * the FTS document is rebuilt whenever the note changes, so the fold
+   * catches up once the sidecar is local again.
    */
   gatherText(assetPaths: readonly string[], fileGeneration: number): Promise<string>
 }
@@ -108,7 +102,7 @@ class AssetDescriptionTextImpl implements AssetDescriptionText {
     let total = 0
     for (const assetPath of assetPaths) {
       if (seen.has(assetPath)) {
-        continue // an asset referenced twice in one note contributes once
+        continue
       }
       seen.add(assetPath)
       let read: LocalNoteRead
@@ -116,7 +110,7 @@ class AssetDescriptionTextImpl implements AssetDescriptionText {
         read = await noteFile.readLocal(descriptionPathFor(assetPath), fileGeneration)
       } catch (cause) {
         if (isAppError(cause) && cause.kind === 'notFound') {
-          continue // no description for this asset (not generated yet, or none)
+          continue
         }
         throw cause
       }

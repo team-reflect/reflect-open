@@ -5,10 +5,9 @@ import { useStore } from '@/lib/use-store.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 /**
- * The desktop face of the operations store (foundations hardening): a small,
- * unobtrusive toast stack for background operations that outlive their pane —
- * the rename rewrite is the first tenant; indexing/sync states can migrate
- * here as they're touched. Mobile renders the same store as pills instead
+ * The desktop face of the operations store: a small, unobtrusive toast stack
+ * for background operations that outlive their pane, such as the rename
+ * rewrite. Mobile renders the same store as pills
  * ({@link MobileOperationsPills}).
  */
 

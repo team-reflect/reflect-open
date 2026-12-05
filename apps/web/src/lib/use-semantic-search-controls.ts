@@ -17,7 +17,7 @@ const DOWNLOAD_CONSENT: ConfirmOptions = {
 }
 
 /**
- * Where semantic search is, as both settings screens show it.
+ * Where semantic search is.
  */
 export type SemanticSearchPhase =
   | { kind: 'unsupported' }
@@ -78,9 +78,6 @@ function phaseOf(
   }
 }
 
-/**
- * The status text of a phase that semantic search is on in.
- */
 export function semanticSearchStatusLabel(phase: SemanticSearchPhase): string {
   switch (phase.kind) {
     case 'waiting':
@@ -99,9 +96,8 @@ export function semanticSearchStatusLabel(phase: SemanticSearchPhase): string {
 }
 
 /**
- * The semantic search setting (Plan 09), the embedding runtime status, and
- * the first indexing pass, as one phase with the actions of both settings
- * screens.
+ * The semantic search setting, the embedding runtime status, and the first
+ * indexing pass, as one phase with its actions.
  */
 export function useSemanticSearchControls(): SemanticSearchControls {
   const enabled = useSemanticSearchEnabled()

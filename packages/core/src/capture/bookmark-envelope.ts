@@ -4,7 +4,9 @@ import { z } from 'zod'
 
 export const postIdSchema = z.string().regex(X_POST_ID_PATTERN)
 
-/** Capture metadata shared by snapshots and URL-only fallbacks. */
+/**
+ * Capture metadata shared by snapshots and URL-only fallbacks.
+ */
 const xPostMetadataSchema = z.object({
   version: z.literal(2),
   kind: z.enum(['x-bookmark', 'x-like']),
@@ -13,7 +15,9 @@ const xPostMetadataSchema = z.object({
   capturedAt: z.iso.datetime({ offset: true }),
 })
 
-/** A failed page lookup still preserves the post, without inventing post data. */
+/**
+ * A failed page lookup still preserves the post, without inventing post data.
+ */
 export const xPostEnvelopeSchema = z.union([
   xPostMetadataSchema.extend({ data: xPostSchema }),
   xPostMetadataSchema.extend({ postId: postIdSchema, data: z.never().optional() }),

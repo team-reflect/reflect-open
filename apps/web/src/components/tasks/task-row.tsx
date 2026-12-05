@@ -16,20 +16,14 @@ export const TASK_ROW_HEIGHT = 41
 interface TaskRowProps {
   task: OpenTask
   /**
-   * Show the source-note date — date buckets aggregate tasks from many notes.
+   * Show the source-note date, date buckets aggregate tasks from many notes.
    */
   showSource: boolean
-  /**
-   * Whether this row is part of the current multi-selection (Plan 18).
-   */
   selected: boolean
   /**
    * Select a task, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers.
    */
   onSelect: (taskId: string, event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) => void
-  /**
-   * A click on the checkbox of a task.
-   */
   onCheckboxToggle: (task: OpenTask) => void
   /**
    * What the keys of the inline editor do for this row. Set while the row is
@@ -41,13 +35,12 @@ interface TaskRowProps {
 
 /**
  * One task row in the Tasks view (Reflect Classic design): a circle checkbox that toggles
- * the task (the guarded write-back, Plan 18), the task content with inline date
+ * the task (the guarded write-back), the task content with inline date
  * and link chips ({@link TaskText}), and a source-note link on the right.
- * Clicking the row body **selects** it (Reflect Classic's
- * multi-select); a plain click selects exclusively, ⌘/Ctrl toggles, Shift
- * extends a range. Completing optimistically drops the row; an archived
- * (completed) row shows struck through. The sole selection shows the inline
- * editor in place of the content.
+ * Clicking the row body selects it (Reflect Classic's multi-select).
+ * Completing optimistically drops the row; an archived (completed) row shows
+ * struck through. The sole selection shows the inline editor in place of the
+ * content.
  */
 export function TaskRow({
   task,
@@ -108,7 +101,7 @@ export function TaskRow({
           event.stopPropagation()
           onCheckboxToggle(task)
         }}
-        // h-6 matches the text/editor's 24px line so the circle centers on
+        // h-6 matches the text/editor line height so the circle centers on
         // the first line (items-start keeps it there when a task wraps).
         className="flex h-6 shrink-0 items-center text-text-muted transition-colors hover:text-text focus-visible:text-text focus-visible:outline-none"
       >

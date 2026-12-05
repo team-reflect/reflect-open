@@ -31,9 +31,7 @@ export interface BlockedPersonResolution {
 }
 
 /**
-
  * The graph's answer for a set of email identities.
-
  */
 export type PersonResolution =
   | MissingPersonResolution
@@ -57,9 +55,7 @@ export interface BlockedPersonContactResolution {
 }
 
 /**
-
  * A Contact row ready for a wikilink surface, or a reason to hide it.
-
  */
 export type PersonContactResolution =
   | NewPersonContactResolution
@@ -83,9 +79,7 @@ interface PersonOwnerRow {
 }
 
 /**
-
  * The mapping from email identities to `#person` notes.
-
  */
 export interface PersonNoteService {
   /**

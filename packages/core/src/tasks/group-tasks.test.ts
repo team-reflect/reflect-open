@@ -12,7 +12,6 @@ const TODAY = '2026-06-14'
 const PAST = '2026-06-10'
 const FUTURE = '2026-06-20'
 
-/** An open-task row with sensible defaults; override only what a case needs. */
 function task(overrides: Partial<OpenTask> = {}): OpenTask {
   return {
     taskId: 't',

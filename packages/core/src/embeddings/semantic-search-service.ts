@@ -15,19 +15,12 @@ import type { EmbeddingRuntimeService, EmbedStatus } from './embedding-runtime-s
 import type { RetrievalHit, RetrievalService } from './retrieval-service.ts'
 
 /**
-
  * Where the opt-in lived before it moved into the settings document.
-
  */
 const LEGACY_ENABLED_KEY = 'reflect.semantic.enabled'
 
 const SIMILAR_NOTES_LIMIT = 6
 
-/**
-
- * The open graph as {@link SemanticSearchService} reads it; a `GraphSessionService` is one.
-
- */
 /**
  * How far the first backfill of a follow got: notes visited of all notes.
  */
@@ -36,21 +29,19 @@ export interface EmbeddingProgress {
   readonly total: number
 }
 
+/**
+ * The open graph as {@link SemanticSearchService} reads it.
+ */
 export type SemanticSearchGraphSource = Store<Pick<GraphSessionState, 'graph' | 'indexGeneration'>>
 
 /**
- * The user-facing side of the optional local semantic search (Plan 09). The
- * model downloads from the network, so it is **opt-in**: the
- * `semanticSearchEnabled` setting is the persisted opt-in, and a started
- * service kicks the first download; later launches auto-load from the local
- * cache because the flag is set. Acceptance: "first semantic use downloads
- * the model with progress; later uses are instant."
+ * The user-facing side of the optional local semantic search. The model
+ * downloads from the network, so it is **opt-in**: the `semanticSearchEnabled`
+ * setting is the persisted opt-in. Later launches load from the local cache.
  *
  * From its creation the service also re-embeds after each requested index
- * rebuild (`IndexLifecycleService.onReconciled` with `source: 'rebuild'`):
- * `index_clear` wiped the embedding tables with everything else, and semantic
- * search would otherwise stay silently empty until some other trigger
- * re-embedded. The rebuild request stays in flight, with the screen kept on,
+ * rebuild (`source: 'rebuild'`), because `index_clear` wipes the embedding
+ * tables too. The rebuild request stays in flight, with the screen kept on,
  * until that backfill ends.
  */
 export interface SemanticSearchService {
@@ -59,23 +50,19 @@ export interface SemanticSearchService {
    * is called. Three jobs:
    *
    * - load the model whenever `semanticSearchEnabled` is on and the runtime is
-   *   untouched. A model that needs a download on an expensive connection
-   *   waits (see {@link SemanticSearchService.waitingForNetwork}) — at launch for users who opted in earlier (the cache makes
-   *   that instant) and the moment the setting flips on (the one place the
-   *   first download starts). Deliberately not retried on `failed`: an
-   *   automatic loop would hammer a broken download — recovery rides the
-   *   explicit enable/retry actions instead (see
-   *   {@link SemanticSearchService.retryFailedModel});
+   *   `uninitialized`. A model that needs a download on an expensive connection
+   *   waits (see {@link SemanticSearchService.waitingForNetwork}). A `failed`
+   *   load is not retried here, so a broken download does not loop: recovery
+   *   is {@link SemanticSearchService.retryFailedModel};
    * - run one backfill per follow once `ready`; it reads only the notes
    *   that changed since an earlier backfill of the same graph and model;
    * - follow the index: changed notes re-embed, deleted notes drop vectors.
    *
    * Backfill and follow work need the runtime `ready` *and* the setting on:
-   * disabling semantic search pauses embedding work immediately (the loaded
-   * model just idles for the rest of the session), and re-enabling catches up
-   * via the follow's backfill. Main window only: a secondary note
-   * window loading the model and re-embedding on the same watcher stream
-   * would duplicate every write.
+   * disabling pauses embedding work at once (the loaded model idles), and
+   * re-enabling catches up through the follow's backfill. Main window only:
+   * every window sees the same watcher stream, so a second one would
+   * duplicate every write.
    *
    * With `unloadWhenHidden`, a hidden app counts as disabled, and it unloads
    * a `ready` model: iOS does not let a background app use the GPU, and a
@@ -94,17 +81,15 @@ export interface SemanticSearchService {
    */
   ensureModel(): Promise<EmbedStatus>
   /**
-   * Re-kick a `failed` model load; a no-op for every other status. The explicit
-   * enable actions (settings button, `semantic.enable` command) run this so
-   * opting back in after a failure retries the download — a started service
-   * itself only loads an `uninitialized` runtime, because reacting to `failed`
-   * would loop a broken download forever.
+   * Re-kick a `failed` model load; a no-op for every other status. A started
+   * service loads only an `uninitialized` runtime, so a retry after a failure
+   * needs this explicit call.
    */
   retryFailedModel(): Promise<void>
   /**
    * The semantic neighbors of the note at `path` ("Similar notes"), at most
-   * six. A costly read (see `RetrievalService.relatedNotes`): callers own
-   * their refresh cadence.
+   * `SIMILAR_NOTES_LIMIT`. A costly read (see `RetrievalService.relatedNotes`):
+   * callers own their refresh cadence.
    */
   similarNotes(path: string): Promise<RetrievalHit[]>
   /**
@@ -251,8 +236,8 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
         }
       }
 
-      // embed_note_chunks is gated on the INDEX session generation, not
-      // the file-write generation in GraphInfo — the counters are independent.
+      // embed_note_chunks is gated on the INDEX session generation, not the
+      // file-write generation in GraphInfo: the counters are independent.
       const { graph, indexGeneration: generation } = graphSession.get()
       const target =
         enabled && status.status === 'ready' && generation !== null && graph !== null
@@ -399,9 +384,8 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
   }
 
   /**
-   * Read-and-clear the pre-settings localStorage opt-in. Returns true exactly
-   * once for a user who enabled semantic search before the flag moved into
-   * settings — the caller persists it there and the key never matters again.
+   * Read and clear the pre-settings localStorage opt-in. Returns true once
+   * for a user who enabled semantic search before the flag moved into settings.
    */
   #consumeLegacyOptIn(): boolean {
     const local = this.#deps.storage.local

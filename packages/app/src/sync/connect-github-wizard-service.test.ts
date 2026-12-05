@@ -165,7 +165,7 @@ describe('createConnectGithubWizardService', () => {
     wizard.setRepoName('  my-notes  ')
     await signIn(wizard)
 
-    // The owner is the verified sign-in — never typed.
+    // The owner comes from the verified sign-in, never from input.
     expect(connector.calls()).toEqual([
       {
         method: 'connectExistingRepo',

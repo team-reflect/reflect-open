@@ -113,15 +113,13 @@ impl From<git2::Error> for AppError {
     fn from(err: git2::Error) -> Self {
         use git2::{ErrorClass, ErrorCode};
         let message = err.message().to_string();
-        // libgit2 reports HTTP auth failures inconsistently (code vs class vs
-        // message), so classify with all three; Net class is reliably "couldn't
-        // reach the remote" and maps to the retryable Network kind. The HTTP
-        // matches anchor on libgit2's "… status code: NNN" phrasing so a 401/403
-        // appearing in arbitrary content (an oid, a filename) can't false-match.
-        // Known ambiguity, accepted: GitHub can also answer 403 for secondary
-        // rate limits; at the transport layer that's indistinguishable from a
-        // rejected credential without the response body. Misclassification is
-        // not sticky — the auth state never blocks the next cycle's retry.
+        // libgit2 reports HTTP auth failures inconsistently (code, class, or
+        // message), so classify with all three. The Net class means the remote
+        // was unreachable and maps to the retryable Network kind. The HTTP
+        // matches anchor on libgit2's "status code: NNN" phrasing, so a 401 or
+        // 403 inside an oid or a filename never matches. GitHub also answers
+        // 403 for secondary rate limits; that misclassification is not sticky,
+        // because the auth state never blocks the next cycle's retry.
         //
         // SSH (Plan 16): Certificate code = host-key verification failure, and
         // Ssh-class errors (no agent, rejected keys, handshake) are all fixed
@@ -207,7 +205,6 @@ impl From<reqwest::Error> for AppError {
     }
 }
 
-/// Result alias for command and helper functions.
 pub type AppResult<T> = Result<T, AppError>;
 
 #[cfg(all(test, feature = "git2"))]

@@ -8,7 +8,7 @@ interface ArrowUturnLeftIconProps {
 
 /**
  * The return-arrow on similar-note rows (heroicons 24/outline
- * `ArrowUturnLeft`, inlined — Reflect Open carries no heroicons dependency). Reflect Classic renders
+ * `ArrowUturnLeft`, inlined, Reflect Open carries no heroicons dependency). Reflect Classic renders
  * it horizontally flipped; wrap in a `-scale-x-100` span at the call site.
  */
 export function ArrowUturnLeftIcon({

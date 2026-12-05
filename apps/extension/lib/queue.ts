@@ -7,16 +7,13 @@ export const queuedCaptureSchema = z.object({
   wire: extensionCaptureWireSchema,
   /** Epoch ms when the capture entered the queue. */
   queuedAt: z.number(),
-  /** Send attempts so far — surfaced in the popup's pending count tooltip. */
   attempts: z.number(),
 })
 
 export type QueuedCapture = z.infer<typeof queuedCaptureSchema>
 
-/** Storage-key prefix for queued captures. */
 export const QUEUE_KEY_PREFIX = 'capture:'
 
-/** The storage key holding one capture. */
 export function queueKey(id: string): string {
   return `${QUEUE_KEY_PREFIX}${id}`
 }

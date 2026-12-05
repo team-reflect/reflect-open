@@ -14,9 +14,6 @@ class BrowserHttpServiceImpl implements HttpService {
   }
 }
 
-/**
- * HTTP backed by the platform's global `fetch`.
- */
 export function createBrowserHttpService(): HttpService {
   return new BrowserHttpServiceImpl()
 }

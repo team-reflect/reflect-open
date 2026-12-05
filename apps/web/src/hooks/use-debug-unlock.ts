@@ -4,9 +4,9 @@ const UNLOCK_TAP_COUNT = 10
 const UNLOCK_TAP_GAP_MS = 500
 
 /**
- * Ten quick taps on the app version field reveal the settings debug actions
- * (the build-number-tap trick), in any build, production included. The unlock
- * is plain component state, so leaving the screen re-hides it.
+ * Quick taps on the app version field reveal the settings debug actions (the
+ * build-number-tap trick), in every build. The unlock is component state, so
+ * leaving the screen hides it again.
  */
 export function useDebugUnlockTap(): { unlocked: boolean; tap: () => void } {
   const [unlocked, setUnlocked] = useState(false)
@@ -26,9 +26,8 @@ export function useDebugUnlockTap(): { unlocked: boolean; tap: () => void } {
 }
 
 /**
- * Crashes the UI on purpose so the error boundary can be exercised by hand.
- * The throw happens in the next render, not in the returned trigger: only
- * render-phase errors reach an error boundary.
+ * Crashes the UI on purpose to test the error boundary by hand. The throw
+ * happens in the next render: only render-phase errors reach an error boundary.
  */
 export function useCrashTest(): () => void {
   const [armed, setArmed] = useState(false)

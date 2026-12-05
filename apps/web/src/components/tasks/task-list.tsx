@@ -61,9 +61,6 @@ interface TaskListProps {
    * starts at the top of the container.
    */
   className?: string | undefined
-  /**
-   * Called when the list scrolls.
-   */
   onScroll?: (() => void) | undefined
   onContextMenu?: MouseEventHandler<HTMLDivElement> | undefined
   groups: readonly TaskGroup[]
@@ -121,9 +118,6 @@ interface GroupTracks {
    * header item.
    */
   heights: ReadonlyMap<number, number>
-  /**
-   * Reads the groups near the viewport again.
-   */
   update: () => void
 }
 

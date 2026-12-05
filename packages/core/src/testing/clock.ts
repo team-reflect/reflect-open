@@ -12,9 +12,6 @@ export interface TestClockService extends ClockService {
    * Sets the wall clock without running timers or moving the monotonic clock.
    */
   setNow(epochMs: number): void
-  /**
-   * The number of scheduled timeouts and intervals.
-   */
   pendingTimers(): number
 }
 

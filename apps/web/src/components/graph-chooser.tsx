@@ -22,8 +22,8 @@ import { useGraphActions, useGraphError, useGraphRecents } from '@/providers/gra
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
- * First-run / no-graph screen (Plan 21 UX pass). One decision, stated
- * plainly: where do your notes live? iCloud is the recommended default —
+ * First-run / no-graph screen. One decision, stated
+ * plainly: where do your notes live? iCloud is the recommended default:
  * every graph already in the container is listed to open, and a name field
  * creates a new one right there. Choosing a folder yourself is the
  * self-managed path.
@@ -59,7 +59,6 @@ export function GraphChooser(): ReactElement {
       >
         {icloudCapable ? <IcloudCard openRecent={openRecent} createAt={createAt} /> : null}
 
-        {/* The self-managed path: any folder, synced however the user likes. */}
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm">
           <CardHeader
             icon={<Folder aria-hidden className="size-4" strokeWidth={1.75} />}
@@ -137,18 +136,16 @@ export function GraphChooser(): ReactElement {
 function ChooserShell({ children }: { children: ReactNode }): ReactElement {
   return (
     <div className="flex h-screen w-screen overflow-auto bg-surface-app p-8">
-      {/* Auto margins (not items-center) so the content centers when it fits but
-          scrolls from the top when the recents list outgrows the viewport —
-          flex centering would clip the overflowing top edge. */}
+      {/* Auto margins, not items-center: the content centers when it fits and
+          scrolls from the top when the recents list outgrows the viewport. */}
       <div className="m-auto w-full max-w-2xl space-y-8">{children}</div>
     </div>
   )
 }
 
 /**
- * The icon-chip card header shared by both storage cards — the same visual
- * language as the mobile onboarding screen. A primary-tinted chip marks the
- * recommended path; the neutral chip is the default.
+ * The icon-chip card header shared by both storage cards. A primary-tinted
+ * chip marks the recommended path; the neutral chip is the default.
  */
 function CardHeader({
   icon,
@@ -184,9 +181,11 @@ function CardHeader({
   )
 }
 
-/** What the iCloud card is busy doing: opening one listed graph (its root) or
- * creating a new one — so only the pressed control shows the spinner. Roots
- * are absolute paths, so `'create'` can never collide with one. */
+/**
+ * What the iCloud card is busy doing: opening one listed graph (its root) or
+ * creating a new one, so only the pressed control shows the spinner. Roots
+ * are absolute paths, so `'create'` can never collide with one.
+ */
 type IcloudBusy = string | null
 
 /**
@@ -217,12 +216,12 @@ function IcloudCard({
   const available = status?.available === true
   const existing = status?.existingGraphRoots ?? []
   // "Notes" pre-fills only the fresh-container form. Next to an existing
-  // list the row starts empty — a prefilled default would collide with the
+  // list the row starts empty, a prefilled default would collide with the
   // usual first graph ("Notes") and paint the screen invalid before the
   // user touched it.
   const name = typedName ?? (existing.length > 0 ? '' : DEFAULT_GRAPH_NAME)
   const cleanName = cleanGraphName(name)
-  // macOS folder names are case-insensitive — a same-named create would
+  // macOS folder names are case-insensitive, a same-named create would
   // land inside the existing graph instead of next to it.
   const nameTaken = cleanName !== null && isGraphNameTaken(cleanName, existing)
 

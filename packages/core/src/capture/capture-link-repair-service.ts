@@ -19,9 +19,6 @@ export interface CaptureLinkRepair {
    * The link text the drain wrote before any title was known (the URL host).
    */
   placeholder: string
-  /**
-   * The capture note's current title.
-   */
   title: string
 }
 
@@ -96,8 +93,8 @@ export interface CaptureLinkRepairServiceDeps {
  */
 export interface CaptureLinkRepairService {
   /**
-   * Repair the placeholder links of captures from the last
-   * {@link CAPTURE_LINK_REPAIR_WINDOW_DAYS} days in their Daily notes. Never throws.
+   * Covers captures from the last {@link CAPTURE_LINK_REPAIR_WINDOW_DAYS}
+   * days. Never throws.
    */
   sweep(generation: number): Promise<void>
 }

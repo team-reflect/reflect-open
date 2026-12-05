@@ -9,9 +9,6 @@ export type TaskListRow =
       kind: 'breadcrumbs'
       key: string
       breadcrumbs: readonly string[]
-      /**
-       * The tasks this breadcrumb labels.
-       */
       tasks: readonly OpenTask[]
     }
   | {
@@ -30,23 +27,14 @@ interface TaskListHeader {
   group: TaskGroup
 }
 
-/**
- * One item of a flat Tasks list: a group header or a row.
- */
 export type TaskListItem = TaskListHeader | TaskListRow
 
-/**
- * Task groups as one flat list.
- */
 export interface FlatTaskList {
   items: readonly TaskListItem[]
   /**
    * Indexes of the header items, ascending.
    */
   headerIndexes: readonly number[]
-  /**
-   * The index of each task's item, by `taskId`.
-   */
   indexByTaskId: ReadonlyMap<string, number>
 }
 

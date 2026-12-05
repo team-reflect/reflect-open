@@ -11,9 +11,6 @@ import type { IpcBridgeService } from '../ipc/ipc-service.ts'
 
 export type { LocalNoteRead, NoteRead, VaultScanStats } from '@reflect/types'
 
-/**
- * The outcome of {@link NoteFileService.write}.
- */
 export interface NoteWriteResult {
   /**
    * The full text now on disk when the disk text had moved past the expected

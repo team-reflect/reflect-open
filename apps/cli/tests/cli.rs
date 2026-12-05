@@ -1072,7 +1072,7 @@ fn show_resolves_a_nested_vault_path_argument() {
 #[test]
 fn scan_resolution_agrees_with_the_index_on_stems() {
     // The same vault answers the same way whether or not `.reflect` has an
-    // index — the parity commit 4 exists to keep.
+    // index.
     let fixture = graph();
     fixture.write_note("a/Plan.md", "# One Thing\nfirst body\n");
     fixture.write_note("b/Plan.md", "# Another Thing\nsecond body\n");

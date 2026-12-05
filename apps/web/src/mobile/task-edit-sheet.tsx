@@ -27,38 +27,38 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 import { noop } from '@ocavue/utils'
 
 interface MobileTaskEditSheetProps {
-  /** The task being edited. Remount (key by task) to reseed the draft. */
+  /**
+   * Remount (key by task) to reseed the draft.
+   */
   task: OpenTask
   open: boolean
   /**
-   * Close the sheet. A user dismissal saves the typed text first (Reflect Classic mobile).
+   * A user dismissal saves the typed text first (Reflect Classic mobile).
    */
   onOpenChange: (open: boolean) => void
-  /** Today's live ISO date, for the schedule shortcuts. */
+  /**
+   * Today's live ISO date.
+   */
   today: string
   /**
-   * Navigate to the task's source note (the sheet saves the typed text first).
+   * The sheet saves the typed text before this runs.
    */
   onOpenNote: (notePath: string) => void
   /**
-   * Focus the editor (raising the keyboard) as soon as the sheet opens — the
-   * "+"-add flow, where the task is brand new and typing is the next step.
-   * Row taps leave focus alone so the action list stays visible.
+   * Focus the editor (raising the keyboard) as soon as the sheet opens, for
+   * the "+"-add flow. Row taps leave focus alone so the action list stays
+   * visible.
    */
   autoFocusEditor?: boolean
 }
 
 /**
- * The quick-edit bottom sheet (Reflect Classic mobile's edit modal over Plan 18 data): edit
- * a task's text, schedule it, complete it, or jump to its source note — without
- * opening the note. The text is desktop's inline task editor surface — the real
- * {@link NoteEditor}, with meowdown's `[[`/`#` menus and clickable links — over
- * the same markdown draft, and due-date changes edit the draft's
- * `[[YYYY-MM-DD]]` link in place. The draft goes to the task commands, so
- * everything lands as **one** write: closing the sheet saves changed text,
- * removes a task whose text was cleared, drops a new task left empty, and
- * writes nothing for untouched text. The action buttons send the same
- * commands as the desktop view, and each saves the typed text in its write.
+ * The quick-edit bottom sheet: edit a task's text, schedule it, complete it,
+ * or jump to its source note. Due-date changes edit the draft's
+ * `[[YYYY-MM-DD]]` link in place. Everything lands as one write: closing the
+ * sheet saves changed text, removes a task whose text was cleared, drops a
+ * new task left empty, and writes nothing for untouched text. Each action
+ * button saves the typed text in its own write.
  */
 export function MobileTaskEditSheet({
   task,
@@ -111,9 +111,8 @@ export function MobileTaskEditSheet({
     }
     onOpenChange(nextOpen)
   }
-  // Stable while the editor is mounted: the flag only changes between visits
-  // (the screen sets it before opening), never mid-edit, so the ref callback
-  // can depend on it without re-attach churn.
+  // The flag changes only between visits, never mid-edit, so the ref callback
+  // can depend on it without re-attaching.
   const handleEditorRef = useCallback(
     (handle: NoteEditorHandle | null) => {
       editorRef.current = handle
@@ -289,10 +288,9 @@ export function MobileTaskEditSheet({
 }
 
 /**
- * Enter (and Shift-Enter) finishes the edit — a task is one line, so a new
- * block is never the right outcome. Bound at high priority inside the editor's
- * ProseKit context, but the `[[`/`#` menus still claim Enter first while open,
- * so accepting a suggestion never closes the sheet.
+ * Enter (and Shift-Enter) finishes the edit, because a task is one line. The
+ * `[[`/`#` menus still claim Enter first while open, so accepting a
+ * suggestion never closes the sheet.
  */
 function TaskSheetKeymap({ onDone }: { onDone: () => void }): null {
   const keymap = useMemo(
@@ -346,7 +344,6 @@ function PickDateChip({
   onPick,
 }: {
   label: string
-  /** The input's ISO date: the due date, else today. */
   value: string
   onPick: (isoDate: string) => void
 }): ReactElement {

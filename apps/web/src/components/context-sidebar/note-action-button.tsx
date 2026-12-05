@@ -13,7 +13,10 @@ interface NoteActionButtonProps {
   tooltip?: string | undefined
 }
 
-/** Shared presentation for note flag actions. State and persistence belong to the caller. */
+/**
+ * Shared presentation for note flag actions. State and persistence belong to
+ * the caller.
+ */
 export function NoteActionButton({
   isActive,
   disabled = false,

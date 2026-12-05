@@ -1,6 +1,3 @@
-/**
- * The id of an app command.
- */
 export type AppCommandId =
   | 'graph.switch1'
   | 'graph.switch2'
@@ -63,9 +60,6 @@ export interface CommandDeclaration {
   readonly keybinding?: string | undefined
 }
 
-/**
- * A command declaration with its id.
- */
 export interface Command extends CommandDeclaration {
   /**
    * Stable id, e.g. `nav.today`.

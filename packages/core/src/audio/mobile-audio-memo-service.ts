@@ -20,9 +20,6 @@ import type { NativeActionService } from './native-action-service.ts'
 
 const MIC_DENIED_REASON = 'Microphone access was denied. Allow it for Reflect in the Settings app.'
 
-/**
- * What a {@link MobileAudioMemoSession} shows of itself.
- */
 export interface MobileAudioMemoSessionState {
   readonly phase: AudioMemoPhase
   /**
@@ -34,20 +31,14 @@ export interface MobileAudioMemoSessionState {
    */
   readonly available: boolean
   /**
-   * False when no OpenAI/Gemini model is configured; the drawer then guides key setup.
+   * False when no transcription model is configured.
    */
   readonly hasTranscriptionConfig: boolean
-  /**
-   * The failure shown in the error phase.
-   */
   readonly error: string | null
   /**
    * True when a retry can re-run the failed capture.
    */
   readonly canRetry: boolean
-  /**
-   * The recording drawer's visibility.
-   */
   readonly drawerOpen: boolean
 }
 
@@ -63,62 +54,47 @@ export interface MobileAudioMemoServiceDeps {
 
 /**
  * The mobile audio-memo surface for one graph session: the native recorder
- * plugin over the shared capture pipeline (`AudioMemoService.openPipeline` —
- * the same serial queue and transcription lifecycle desktop uses). Desktop
- * presents recording in a sidebar popover; here it is a bottom drawer plus
- * the mic action in the Daily capture menu.
+ * plugin over the shared capture pipeline (`AudioMemoService.openPipeline`).
  *
  * Mobile-only responsibilities:
  *
  * - **Segments and native stops.** The recorder rotates itself every
- *   `AUDIO_MEMO_SEGMENT_MS`, announcing each finished segment; interruptions
- *   (calls, Siri) and input-route loss end the session natively. Both are
- *   ingested exactly like a user stop. A session has no duration limit, and
- *   backgrounding is deliberately not a stop: `UIBackgroundModes: audio`
- *   keeps a memo capturing through screen lock (Reflect Classic parity).
- * - **The orphan scan**: staged segments no live flow owns — from a crash, a
- *   webview reload, or a kill while backgrounded — are handed to the capture
- *   pipeline when the session opens and on every foreground, oldest session
- *   first. Finished segments of the session recording *right now* are picked
- *   up too: they are complete files (the listing excludes the one still
- *   being written), and landing them early is the point. Ingest is
- *   idempotent by session and position, so a file whose delete failed
- *   re-resolves to the same segment on the next scan instead of duplicating.
- * - **The live-recording reconcile + native-action handshake**
- *   (`NativeActionService`): a recording that outlived its JS is stopped and
- *   saved rather than left a hidden hot microphone, and OS entry points'
- *   queued `recordAudio` requests are claimed and confirmed.
+ *   `AUDIO_MEMO_SEGMENT_MS`. Interruptions (calls, Siri) and input-route loss
+ *   end the session natively. Both are ingested like a user stop.
+ *   Backgrounding is not a stop: `UIBackgroundModes: audio` keeps a memo
+ *   capturing through screen lock.
+ * - **The orphan scan.** Staged segments that no live flow owns (after a
+ *   crash, a webview reload, or a kill) go to the pipeline when the session
+ *   opens and on every foreground, oldest session first. Finished segments
+ *   of the current recording are picked up too, because the listing
+ *   excludes the file still being written. Ingest is idempotent by session
+ *   and position, so a file whose delete failed never duplicates.
+ * - **The live-recording reconcile and native-action handshake**
+ *   (`NativeActionService`). A recording that outlived its JS is stopped and
+ *   saved, so no hidden microphone stays hot. Queued `recordAudio` requests
+ *   from OS entry points are claimed and confirmed.
  */
 export interface MobileAudioMemoSession extends Store<MobileAudioMemoSessionState> {
   /**
-   * The recording's elapsed time, live while recording. Apart from the
-   * state, as it changes on every tick.
+   * Live while recording. Kept apart from the state because it changes on
+   * every tick.
    */
   readonly elapsedMs: Store<number>
   /**
-   * Latest input level 0…1, for the waveform. Apart from the state, as it
-   * changes on every tick.
+   * Latest input level, 0 to 1. Kept apart from the state because it changes
+   * on every tick.
    */
   readonly level: Store<number>
   /**
-   * Audio action tap: idle → record (or key setup); recording → stop & save; error → show it.
+   * Idle: record (or show key setup). Recording: stop and save. Error: show it.
    */
   toggle(): void
-  /**
-   * The drawer's stop control — commit the memo.
-   */
   stopAndSave(): void
-  /**
-   * The drawer's discard control — drop the live recording.
-   */
   cancelRecording(): MaybePromise<void>
   /**
-   * Drawer dismissal: a live recording stops-and-saves, never silently drops.
+   * Closing the drawer stops and saves a live recording.
    */
   setDrawerOpen(open: boolean): void
-  /**
-   * Re-run the failed capture.
-   */
   retry(): void
   /**
    * Drop the failed memo and let the queue continue.
@@ -149,10 +125,9 @@ interface StagedPart {
    */
   stagedPath: string
   /**
-   * The session's start time, used as the memo's identity timestamp. Every
-   * segment of one session shares it, and it is encoded in the staged
-   * filename — so the live flow and the orphan scan file the same segment
-   * under the same memo basename.
+   * The session's start time, used as the memo's identity timestamp. It is
+   * encoded in the staged filename, so the live flow and the orphan scan
+   * file a segment under the same memo basename.
    */
   recordedAt: Date
   /**
@@ -166,15 +141,11 @@ interface StagedPart {
 }
 
 /**
- * The live recording session. The graph is its ledger, so this only carries
- * identity: unlike desktop, a session here can outlive the webview that
- * started it, and an in-memory list of captured paths would miss whatever a
- * previous webview ingested for the same recording.
+ * The live recording session. It carries only identity, and the graph is
+ * its ledger: a session can outlive the webview that started it, so an
+ * in-memory list of captured paths would miss an earlier webview's ingest.
  */
 interface LiveSession {
-  /**
-   * Identity derives from the session's start: every segment shares it.
-   */
   recordedAt: Date
   cancelled: boolean
 }
@@ -191,9 +162,6 @@ function toStagedPart(segment: AudioRecorderSegment): StagedPart {
   }
 }
 
-/**
- * True when the native recorder rejected `start` because access was denied.
- */
 function isMicDeniedError(cause: unknown): boolean {
   return errorMessage(cause).includes('denied')
 }
@@ -214,19 +182,15 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
   readonly level: Store<number> = this.#level
   #live: LiveSession | null = null
   /**
-   * Sessions the user discarded, by identity timestamp. A native discard that
-   * fails to delete a staged segment leaves it for the orphan scan, which
-   * would otherwise resurrect a memo the user threw away on the next
-   * foreground.
+   * Sessions the user discarded, by identity timestamp. A segment that a
+   * native discard failed to delete stays discarded when the orphan scan
+   * finds it.
    */
   readonly #cancelledSessions = new Set<number>()
   /**
    * Re-entry guard for the stop tap's await gap.
    */
   #stopGuard = false
-  /**
-   * One orphan scan at a time.
-   */
   #scanning = false
   #disposed = false
   readonly #state: WritableStore<MobileAudioMemoSessionState>
@@ -486,7 +450,6 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     }
   }
 
-  /** Cancels a recording that is still requesting permission; a failure is logged. */
   async #cancelRecorder(): Promise<void> {
     try {
       await this.#deps.audioRecorder.cancel()
@@ -514,8 +477,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
       return
     }
     this.#stopGuard = true
-    // The stop tap commits the memo: the drawer closes now, and the capture
-    // menu's mic action reflects the 'transcribing' state when reopened.
+    // The stop tap commits the memo, so the drawer closes now.
     this.#setStopping(true)
     this.#setDrawerOpen(false)
     try {

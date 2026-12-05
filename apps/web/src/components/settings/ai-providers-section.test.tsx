@@ -46,7 +46,6 @@ function saved(): Settings[] {
   return settings.saves()
 }
 
-/** The most recently persisted document, parsed. */
 function lastSavedDoc(): Settings {
   return settingsSchema.parse(saved().at(-1))
 }
@@ -61,7 +60,6 @@ function entry(overrides: Partial<HostedAiProviderConfig>): HostedAiProviderConf
   }
 }
 
-/** Two configured entries with 'a' as the default. */
 function twoStoredModels(): Partial<Settings> {
   return {
     aiProviders: [
@@ -131,9 +129,7 @@ describe('AiProvidersSection', () => {
       model: 'claude-sonnet-5-5',
       keyHint: 'wxyz1',
     })
-    // The first entry becomes the default automatically.
     expect(doc.defaultAiProviderId).toBe(added!.id)
-    // The key was verified against the provider before being stored.
     expect(keyValidation.calls()).toEqual([
       { provider: 'anthropic', apiKey: 'sk-ant-test-wxyz1', baseUrl: undefined },
     ])
@@ -242,7 +238,7 @@ describe('AiProvidersSection', () => {
     await dialog.getByRole('button', { name: 'Add provider' }).click()
 
     // A session-only entry would vanish on restart, stranding the key in the
-    // keychain with no UI to delete it — so the key must never be stored.
+    // keychain with no UI to delete it, so the key must never be stored.
     await expect.element(dialog.getByRole('alert')).toMatchTextContent(/could not be loaded/i)
     expect(secrets.snapshot()).toEqual({})
     expect(saved()).toEqual([])
@@ -379,7 +375,7 @@ describe('AiProvidersSection', () => {
     // From the last control, Tab wraps to the first instead of escaping
     // into the settings page behind the modal. Base UI traps by letting Tab
     // land on a sentinel guard span for a beat, then teleporting focus to
-    // the wrap target — poll for the settled state, not the interim one
+    // the wrap target, poll for the settled state, not the interim one
     // (WebKit reliably exposes the interim beat).
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(

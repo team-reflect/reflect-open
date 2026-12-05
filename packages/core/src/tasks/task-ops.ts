@@ -8,9 +8,6 @@ import type { InsertTaskTarget } from './task-insert-target.ts'
  * A change to one existing task, named by its id.
  */
 export type TaskItemOp =
-  /**
-   * Leave the task checked (`checked: true`) or open.
-   */
   | { kind: 'toggle'; taskId: string; checked: boolean }
   /**
    * Replace the Markdown of the task. `typed` marks text the user typed.
@@ -34,9 +31,6 @@ export interface TaskInsertOp {
    */
   after: string | null
   markdown: string
-  /**
-   * The new task is written checked.
-   */
   checked?: boolean | undefined
   /**
    * The text is written as a plain bullet, which no row shows.
@@ -53,9 +47,6 @@ export interface TaskInsertOp {
  */
 export type TaskOp = TaskItemOp | TaskInsertOp
 
-/**
- * The row fields that derive from a task's Markdown.
- */
 function renderMarkdown(markdown: string): Pick<OpenTask, 'markdown' | 'text' | 'dueDate'> {
   return { markdown, text: renderInlineText(markdown), dueDate: getTaskDueDate(markdown) }
 }

@@ -1,6 +1,5 @@
 import type { Route } from '@reflect/app'
 
-/** What the AppShell's right context region should describe for a route. */
 export type ContextSidebarTarget = { kind: 'daily'; date: string } | { kind: 'note'; path: string }
 
 /**

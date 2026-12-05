@@ -186,7 +186,6 @@ export function SwipeRow({
     watchRef.current = watchScrollSettle({
       element: scroller,
       onSettle: () => {
-        // Ends the swipe styles once the row rests closed.
         if (Math.round(scroller.scrollLeft) === 0) {
           delete scroller.dataset.active
         }
@@ -360,7 +359,7 @@ function activate(scroller: HTMLElement, actionsBox: HTMLElement): void {
 }
 
 /**
- * Whether the row is closed or open.
+ * Whether the row rests closed or open (within a pixel of a snap position).
  */
 function isAtSnapPosition(scroller: HTMLElement, actionsBox: HTMLElement): boolean {
   return [0, actionsBox.offsetWidth].some(

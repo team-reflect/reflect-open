@@ -70,10 +70,10 @@ interface TaskEditorProps extends TaskEditorHandlers {
 
 /**
  * Binds the editor's keys inside its ProseKit context (meowdown renders children
- * there). High priority so it runs before the editor's default Enter/arrows — but
- * the `[[`/`#` menus claim Enter/Escape/arrows first while open, so those drive
- * the menu rather than navigation. The inline editor never traps ↑/↓ or Enter:
- * they move between rows and add the next task, even mid-edit.
+ * there). High priority so it runs before the editor's default Enter/arrows, but
+ * the `[[`/`#` menus claim Enter/Escape/arrows first while open. The inline
+ * editor never traps ↑/↓ or Enter: they move between rows and add the next
+ * task, even mid-edit.
  */
 function TaskEditorKeymap({
   handlersRef,
@@ -117,12 +117,12 @@ function createTaskKeymap(
 }
 
 /**
- * The inline task editor (Plan 18, Reflect Classic parity): the sole-selected task swaps its
- * read-only text for a one-line editor seeded with the content after its marker.
- * It reuses Reflect's note editor, so it gets meowdown's `[[` backlink and `#`
- * tag menus. The editor is uncontrolled: it reads the task's Markdown once, and
- * each change goes to the task commands, which save the text when a command
- * names the task or the editor goes away.
+ * The inline task editor: the sole-selected task swaps its read-only text for
+ * a one-line editor seeded with the content after its marker. It reuses
+ * Reflect's note editor, so it gets meowdown's `[[` backlink and `#` tag menus.
+ * The editor is uncontrolled: it reads the task's Markdown once, and each
+ * change goes to the task commands, which save the text when a command names
+ * the task or the editor goes away.
  */
 export function TaskEditor({ task, ...handlers }: TaskEditorProps): ReactElement {
   const timeFormat = useTimeFormat()

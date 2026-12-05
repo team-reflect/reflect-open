@@ -7,8 +7,8 @@ import { noop } from '@ocavue/utils'
 
 /**
  * How long the recording UI must survive before a delivered native action is
- * confirmed (Reflect Classic parity): a webview crash during presentation must leave the
- * action queued so it re-fires on the next launch.
+ * confirmed. A webview crash during presentation leaves the action queued,
+ * so it re-fires on the next launch.
  */
 const ACTION_CONFIRM_DELAY_MS = 2000
 
@@ -16,9 +16,6 @@ const ACTION_CONFIRM_DELAY_MS = 2000
  * The recording surface that answers the OS entry points.
  */
 export interface NativeRecordActionHandler {
-  /**
-   * Start a memo, the surface's usual start (opens the drawer, records).
-   */
   start(): Promise<void>
   /**
    * Receives the final segment of a recording that outlived its UI.
@@ -34,20 +31,18 @@ export interface NativeActionServiceDeps {
 }
 
 /**
- * The webview side of the native-action handshake (audio-memos wave 3), plus
- * the live-recording reconcile it must be sequenced behind.
+ * The webview side of the native-action handshake, sequenced behind the
+ * live-recording reconcile.
  *
- * Reconcile first: a fresh surface did not start any recording, so a native
- * one still running (the webview reloaded or crashed mid-memo, or the surface
- * reopened across a graph switch) has no UI — stop and save it rather than
- * leave a hidden hot microphone.
+ * Reconcile first: a fresh surface started no recording, so a native one
+ * still running (after a webview reload or crash, or a graph switch) has no
+ * UI. It is stopped and saved, so no hidden microphone stays hot.
  *
- * Then the handshake: OS entry points (Siri, the home-screen quick action,
- * the lock-screen widget) queue a `recordAudio` request in the plugin,
- * persisted until this surface confirms it ran — neither lost nor double-run
- * across webview churn (`docs/porting/reflect-mobile/native-entry-points.md`).
- * The ordering is the point: a queued "record" delivered at `actionsReady`
- * can never race the reconcile's stop.
+ * Then the handshake: OS entry points (Siri, the quick action, the widget)
+ * queue a `recordAudio` request in the plugin until this surface confirms it
+ * ran (`docs/porting/reflect-mobile/native-entry-points.md`). The order
+ * keeps a queued record delivered at `actionsReady` from racing the
+ * reconcile's stop.
  */
 export interface NativeActionService {
   /**
@@ -83,8 +78,8 @@ class NativeActionServiceImpl implements NativeActionService {
           }
         }
       } catch (cause) {
-        // A user stop or native finalize winning the race lands here — the
-        // memo arrives through that path (or the orphan scan) instead.
+        // A user stop or native finalize won the race. The memo arrives
+        // through that path or the orphan scan.
         logger.warn('reconciling a live native recording failed:', cause)
       }
       if (disposed) {
@@ -96,15 +91,13 @@ class NativeActionServiceImpl implements NativeActionService {
         }
         void handler.start()
         // A repeat delivery (double widget open, or a redelivery while the
-        // action is still queued) restarts the confirm window against the
-        // latest start — otherwise an earlier timer could confirm before
-        // this start's UI has survived its full window.
+        // action is still queued) restarts the confirm window, so the latest
+        // start's UI must survive its full window.
         if (confirmTimer !== null) {
           clock.clearTimeout(confirmTimer)
         }
-        // Confirmation is about delivery, not success — a mic-denied start
-        // still confirms, or the queue would re-surface the same failure
-        // every launch.
+        // Confirmation is about delivery, not success: a mic-denied start
+        // still confirms, so the queue does not repeat the failure each launch.
         confirmTimer = clock.setTimeout(this.#confirmNativeAction, ACTION_CONFIRM_DELAY_MS)
       })
       try {

@@ -54,7 +54,7 @@ function readPad(): boolean {
 
 /**
  * The form of the shell's bottom chrome: the pinned one, else `pad` in a
- * window at least 744 px wide and `bar` in a narrower one.
+ * window that matches `PAD_QUERY` and `bar` in a narrower one.
  */
 export function useMobileForm(): MobileForm {
   const pinned = useStore(override)

@@ -18,9 +18,8 @@ export type { IndexCommit, IndexCommitted, IndexTouch, ReconcileScan, ScanCandid
 
 /**
  * Notes per `index_apply_batch` transaction, and re-stamps per `index_touch`
- * transaction, of the index writer. Bounds the IPC payload and transaction
- * size on large graphs while keeping the transaction/round-trip count far
- * below one-per-note.
+ * transaction. Bounds the IPC payload and transaction size without one
+ * round trip per note.
  */
 export const INDEX_APPLY_BATCH_SIZE = 256
 
@@ -83,9 +82,6 @@ export interface WritableIndexStoreService extends IndexStoreService {
    * empty batch never reaches the backend and resolves with a `null` seq.
    */
   applyBatch(notes: IndexedNote[], generation: number): Promise<IndexCommit>
-  /**
-   * Remove a note (deleted on disk) from the index.
-   */
   remove(path: string, generation: number): Promise<IndexCommit>
   /**
    * Move a note's index rows only: the file already lives at `to` (an external

@@ -33,7 +33,9 @@ function contact(fullName: string, email: string): ContactMatch {
 
 const onAdd = vi.fn<(attendee: MeetingAttendee) => void>()
 
-/** The combobox inside a real dialog, the way the add-meeting dialog hosts it. */
+/**
+ * The combobox inside a real dialog, the way the add-meeting dialog hosts it.
+ */
 function InDialog({ attendees }: { attendees: MeetingAttendee[] }): ReactElement {
   return (
     <Dialog defaultOpen>
@@ -64,7 +66,10 @@ async function renderCombobox(attendees: MeetingAttendee[] = []): Promise<Locato
   return page.getByPlaceholder('Add attendee')
 }
 
-/** Base UI highlights the first row in an effect — the highlight isn't synchronous. */
+/**
+ * Base UI highlights the first row in an effect, so the highlight is not
+ * synchronous.
+ */
 async function findHighlighted(text: string): Promise<Locator> {
   const row = page.getByRole('option', { name: text })
   await expect.element(row).toHaveAttribute('data-highlighted')

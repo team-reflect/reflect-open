@@ -5,9 +5,6 @@ import type {
   ContextMenuService,
 } from '../commands/context-menu-service.ts'
 
-/**
- * A {@link ContextMenuService} that records the menus it opens and picks their actions.
- */
 export interface TestContextMenuService extends ContextMenuService {
   /**
    * The items of every context menu opened, in order.

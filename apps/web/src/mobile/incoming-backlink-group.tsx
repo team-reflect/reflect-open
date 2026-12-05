@@ -8,29 +8,29 @@ import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 interface IncomingBacklinkGroupProps {
   source: BacklinkSource
-  /** The first group renders without the leading hairline divider. */
+  /**
+   * The first group renders without the leading hairline divider.
+   */
   first: boolean
   /**
    * Section-level toggle. Each change resets the group's own state, which the
    * group chevron can then override until the next section toggle.
    */
   expanded: boolean
-  /** Open the source note (the section wires this to the router). */
   onOpen: (path: string) => void
-  /** Navigate a clicked `[[wiki link]]` inside a snippet to its target. */
+  /**
+   * Navigate a clicked `[[wiki link]]` inside a snippet to its target.
+   */
   onWikilinkClick: WikilinkClickHandler
 }
 
 /**
  * One referencing note in the mobile incoming-backlinks section: an
  * accent-colored title that opens the note, the linking lines beneath as
- * selectable text, and an always-visible chevron on the row's trailing edge
- * that toggles just this group — desktop reveals it on hover, which doesn't
- * exist on touch, and both the title and the chevron are full-height (44px)
- * touch targets. The group chevron deliberately overrides the section-level
- * toggle (old Reflect's behavior): collapsing the section collapses every
- * group, after which one source can be peeked at without re-expanding the
- * rest. Groups are separated by hairline rules rather than boxed rows.
+ * selectable text, and an always-visible chevron that toggles just this group
+ * (touch has no hover). The group chevron overrides the section-level toggle,
+ * as in old Reflect: collapsing the section collapses every group, then one
+ * source can be peeked at without re-expanding the rest.
  */
 export function IncomingBacklinkGroup({
   source,
@@ -43,9 +43,8 @@ export function IncomingBacklinkGroup({
   const [expanded, setExpanded] = useState(expandedOverride)
 
   // Reset to the section-level toggle whenever it changes; the group chevron
-  // can then locally override again until the next section toggle. Adjusting
-  // state during render (React applies it before paint, no wasted re-render)
-  // is the recommended alternative to a prop-syncing effect.
+  // can then override it locally. Adjusting state during render replaces a
+  // prop-syncing effect.
   const [appliedOverride, setAppliedOverride] = useState(expandedOverride)
   if (appliedOverride !== expandedOverride) {
     setAppliedOverride(expandedOverride)

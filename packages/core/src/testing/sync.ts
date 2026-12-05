@@ -61,7 +61,7 @@ export type GitRepositoryCall = {
 }[GitMethod]
 
 /**
- * Answers one {@link GitRepositoryService} method; may return the result directly or as a promise.
+ * Answers one {@link GitRepositoryService} method.
  */
 export type GitRepositoryHandler<M extends GitMethod> = (
   ...args: Parameters<GitRepositoryService[M]>

@@ -8,15 +8,14 @@ import { ChatInput } from './chat-input.tsx'
 import { ChatTurnList } from './chat-turn-list.tsx'
 
 /**
- * The dedicated chat view (Plan 10, revised: a full route, not a side panel).
- * Read-only first wave: the assistant answers questions grounded in the
- * graph via search/read tools and cites notes as wiki links — it never
- * writes. With no AI provider configured the view is one call-to-action into
+ * The dedicated chat view, a full route. The assistant answers questions
+ * grounded in the graph via search/read tools and cites notes as wiki links;
+ * it never writes. With no AI provider configured the view is one call-to-action into
  * Settings; the conversation itself lives in the graph's `ChatSession`, so
  * navigating away and back keeps it.
  *
- * The whole view accepts dropped images — aiming for the composer exactly
- * shouldn't be required — and queues them as the next message's attachments.
+ * The whole view accepts dropped images, aiming for the composer exactly
+ * shouldn't be required, and queues them as the next message's attachments.
  */
 export function ChatScreen(): ReactElement {
   const providers = useChatProviders()

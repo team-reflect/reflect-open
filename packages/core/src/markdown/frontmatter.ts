@@ -2,19 +2,27 @@ import { isMap, parse as parseYaml, parseDocument, type Document } from 'yaml'
 import { frontmatterSchema, type Frontmatter } from './model.ts'
 
 /**
- * YAML frontmatter handling (Plan 03). Markdown is the source of truth and files
+ * YAML frontmatter handling. Markdown is the source of truth and files
  * may be edited outside Reflect, so parsing is **tolerant**: broken or non-object
  * YAML degrades to "no frontmatter" + a warning, never an unreadable note. The
  * known subset is typed via {@link frontmatterSchema}; unknown keys pass through.
  */
 
-/** Result of carving a leading `---` block off the source. */
+/**
+ * Result of carving a leading `---` block off the source.
+ */
 export interface FrontmatterSplit {
-  /** YAML text between the fences, or `null` when there's no frontmatter block. */
+  /**
+   * YAML text between the fences, or `null` when there's no frontmatter block.
+   */
   raw: string | null
-  /** Everything after the block: its closing fence and the one blank line that may follow it. */
+  /**
+   * Everything after the block: its closing fence and the one blank line that may follow it.
+   */
   body: string
-  /** Character offset of `body` within the original source. */
+  /**
+   * Character offset of `body` within the original source.
+   */
   bodyOffset: number
 }
 
@@ -26,7 +34,9 @@ const OPEN_FENCE = /^---[ \t]*\n/
  */
 const CLOSE_FENCE = /(?:^|\n)---[ \t]*(?:\n(?:[ \t]*\n)?|$)/
 
-/** Carve a leading YAML frontmatter block off `source`, preserving offsets. */
+/**
+ * Carve a leading YAML frontmatter block off `source`, preserving offsets.
+ */
 export function splitFrontmatter(source: string): FrontmatterSplit {
   const open = OPEN_FENCE.exec(source)
   if (!open || open.index !== 0) {
@@ -36,7 +46,7 @@ export function splitFrontmatter(source: string): FrontmatterSplit {
   const rest = source.slice(afterOpen)
   const close = CLOSE_FENCE.exec(rest)
   if (!close) {
-    // Unterminated fence — treat the whole file as body (tolerant).
+    // An unterminated fence leaves the whole file as body.
     return { raw: null, body: source, bodyOffset: 0 }
   }
   const raw = rest.slice(0, close.index)
@@ -44,7 +54,9 @@ export function splitFrontmatter(source: string): FrontmatterSplit {
   return { raw, body: source.slice(bodyOffset), bodyOffset }
 }
 
-/** Parsed frontmatter plus an optional non-fatal warning. */
+/**
+ * Parsed frontmatter plus an optional non-fatal warning.
+ */
 export interface ParsedFrontmatter {
   data: Frontmatter
   warning?: string
@@ -75,8 +87,8 @@ export function parseFrontmatter(raw: string | null): ParsedFrontmatter {
   if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
     return { data: emptyFrontmatter(), warning: 'frontmatter is not a mapping; ignored' }
   }
-  // The schema is built to tolerate bad known fields (`.catch`) and preserve
-  // unknown keys (`.passthrough`), so this won't throw for an object input.
+  // The schema tolerates bad known fields (`.catch`) and preserves unknown
+  // keys (`z.looseObject`), so this won't throw for an object input.
   return { data: frontmatterSchema.parse(loaded) }
 }
 
@@ -86,14 +98,14 @@ export function parseFrontmatter(raw: string | null): ParsedFrontmatter {
  * rewritten via the YAML `Document` API, which keeps key order, comments, and
  * unknown keys. A `undefined` value deletes the key. Creates a block if none
  * exists (and the patch sets something), and removes the block entirely when
- * deleting its last key — a note whose only metadata was a toggled flag returns
- * to having no frontmatter at all, not an empty `---` husk. A written block
+ * deleting its last key, so a note whose only metadata was a toggled flag returns
+ * to having no frontmatter at all. A written block
  * always ends with its blank separator line, so a body that opens with a blank
  * line keeps it.
  */
 export function upsertFrontmatter(source: string, patch: Record<string, unknown>): string {
-  // An empty patch is a no-op — never re-serialize (which could disturb comments,
-  // spacing, or key order in an existing block).
+  // An empty patch never re-serializes, which could disturb comments,
+  // spacing, or key order in an existing block.
   if (Object.keys(patch).length === 0) {
     return source
   }
@@ -121,15 +133,17 @@ export function upsertFrontmatter(source: string, patch: Record<string, unknown>
 
 /**
  * True when the patched document holds nothing worth a block: no keys and no
- * document-level comments (a commented block is kept — dropping it would lose
- * bytes the user wrote).
+ * document-level comments (a commented block is kept, because dropping it
+ * would lose bytes the user wrote).
  */
 function isEmptyDocument(doc: Document): boolean {
   const noKeys = doc.contents === null || (isMap(doc.contents) && doc.contents.items.length === 0)
   return noKeys && doc.commentBefore == null && doc.comment == null
 }
 
-/** Guard against a YAML serializer that omits the trailing newline before `---`. */
+/**
+ * Guard against a YAML serializer that omits the trailing newline before `---`.
+ */
 function ensureTrailingNewline(text: string): string {
   return text.endsWith('\n') ? text : `${text}\n`
 }

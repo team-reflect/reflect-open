@@ -10,10 +10,9 @@ interface ChatModelDrawerProps {
 }
 
 /**
- * The mobile model picker: desktop's grouped `Select` as a bottom sheet —
- * one inset group per configured provider, checkmark rows per model
- * (the iOS single-choice idiom). Picking persists through the session's
- * `selectModel` (the same `chatModelSelection` settings key) and closes.
+ * The mobile model picker as a bottom sheet: one inset group per configured
+ * provider, with checkmark rows per model (the iOS single-choice idiom).
+ * Picking persists through the session's `selectModel` and closes the sheet.
  */
 export function ChatModelDrawer({ open, onOpenChange }: ChatModelDrawerProps): ReactElement {
   const { providers, modelOptions, activeModel } = useChatModels()

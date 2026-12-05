@@ -5,13 +5,6 @@ import { createTestDatabaseService, createTestCoreServices } from '@reflect/core
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
 import { useKeyboardHeightVar, useKeyboardVisible } from './use-keyboard.ts'
 
-/**
- * The `KeyboardService` behind `--keyboard-height`, as the app reads it:
- * imperative consumers (the day carousel's drag guard fires at drag start,
- * outside React) read the last published overlap through
- * `KeyboardService.get`; reactive ones (the shell hiding the tab bar)
- * subscribe through {@link useKeyboardVisible}.
- */
 describe('keyboard height', () => {
   it('starts closed and reflects the last published height', () => {
     const { keyboard } = createTestAppServices(
@@ -51,10 +44,8 @@ describe('keyboard height', () => {
 })
 
 /**
- * The visual-viewport reader that feeds the service: with the webview pinned by
- * `KeyboardTuning.swift`, `window.innerHeight - visualViewport.height` is the
- * keyboard overlap. A fake viewport stands in for the real one, which never
- * shrinks inside the test browser.
+ * A fake viewport stands in for the real one, which never shrinks inside the
+ * test browser.
  */
 describe('useKeyboardHeightVar', () => {
   class FakeVisualViewport extends EventTarget {

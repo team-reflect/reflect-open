@@ -29,7 +29,7 @@ import { noop } from '@ocavue/utils'
 export type IndexLifecycleStage = 'open' | 'sync'
 
 /**
- * Live progress of the background sync, for UI surfacing (Plan 06b).
+ * Live progress of the background sync.
  */
 export type IndexLifecycleProgress = 'reconciling' | 'live' | 'idle'
 
@@ -46,9 +46,8 @@ export interface IndexFileProgress {
    */
   readonly total: number
   /**
-   * Files the pass has actually read so far (not skipped read-free). The
-   * pill gates on this: a routine pass skips everything (`worked` stays 0)
-   * and must never surface, no matter how large the graph.
+   * Files the pass has actually read so far (not skipped read-free). Stays 0
+   * for a routine pass that skips every file, whatever the graph size.
    */
   readonly worked: number
 }
@@ -57,9 +56,6 @@ export interface IndexFileProgress {
  * The index applied changes at `generation`.
  */
 export interface IndexAppliedEvent {
-  /**
-   * The index generation the changes were applied at.
-   */
   readonly generation: number
   /**
    * The applied changes (note changes and asset-file changes, each with its
@@ -108,8 +104,8 @@ export interface IndexReconciledEvent {
  * Every write carries the index `generation` returned by
  * {@link IndexLifecycleService.open}, and every file read carries the session's
  * file generation; Rust no-ops a write whose generation is stale, so even a
- * pass that races a connection swap can't corrupt the newly-opened index. The lifecycle itself never throws: a failed stage is
- * logged.
+ * pass that races a connection swap can't corrupt the newly-opened index.
+ * The lifecycle itself never throws: a failed stage is logged.
  */
 export interface IndexLifecycleService {
   /**
@@ -134,7 +130,7 @@ export interface IndexLifecycleService {
    * Re-run the sync pass, coalescing concurrent triggers (resume, poll-end,
    * watch-failed can fire together): while one refresh is settling, further
    * calls fold into a single queued rerun instead of stacking abort/restart
-   * cycles — on a large graph each stacked cycle was a full pass.
+   * cycles, each of which is a full pass.
    */
   refresh(session: GraphSession): void
   /**
@@ -144,7 +140,6 @@ export interface IndexLifecycleService {
   stop(): Promise<void>
   /**
    * Wait for the current sync pass (if any) to finish, without aborting it.
-   * The refresh coalescer serializes reruns off this.
    */
   settled(): Promise<void>
   /**
@@ -224,23 +219,19 @@ export interface IndexLifecycleService {
    */
   drained(): Promise<void>
   /**
-   * Listen for id-based heals that relocate a note's rows (Plan 17): an
-   * external rename observed by the reconcile or the index writer. The app
-   * carries live sessions and rewrites routes off this, exactly as for an
-   * in-app rename.
+   * Listen for id-based heals that relocate a note's rows: an external
+   * rename observed by the reconcile or the index writer.
    */
   onMoved(listener: (from: string, to: string) => void): Unlisten
   /**
    * Listen for iCloud-evicted notes whose content the index lacks (see
-   * `IndexPassOptions.onStalePlaceholders`). The app requests targeted
-   * downloads for exactly these paths.
+   * `IndexPassOptions.onStalePlaceholders`).
    */
   onStalePlaceholders(listener: (paths: readonly string[]) => void): Unlisten
   /**
    * The running sync pass's file progress, or `null` when no pass is
    * reconciling. Published apart from {@link IndexLifecycleService.progress}
-   * on purpose: ticks arrive several times a second during a first index, and
-   * only the status pill should re-render per tick.
+   * so that frequent ticks re-render only subscribers of this store.
    */
   readonly fileProgress: Store<IndexFileProgress | null>
   /**
@@ -254,17 +245,16 @@ export interface IndexLifecycleService {
    *
    * The rebuild is pinned to the index generation of the open graph, and does
    * nothing when no graph is open or its index failed to open. Requests
-   * coalesce while a rebuild runs: a second call at the same generation (a
-   * double-click, or the palette and the settings button racing) returns the
-   * in-flight pass instead of starting an overlapping wipe. A call at a
+   * coalesce while a rebuild runs: a second call at the same generation
+   * returns the in-flight pass instead of starting an overlapping wipe. A call at a
    * *different* generation starts fresh: the graph changed, and Rust's
    * generation gate drops the superseded pass's writes anyway.
    */
   rebuildVisibly(): Promise<void>
   /**
    * Mark one note dirty and wait until the index writer wrote it, ahead of
-   * the other dirty files and without waiting for the watcher. For an in-app write whose row must be readable
-   * at once. `note` saves the read, which otherwise carries
+   * the other dirty files and without waiting for the watcher, for an in-app
+   * write whose row must be readable at once. `note` saves the read, which otherwise carries
    * `fileGeneration`; the write carries the index `generation`. Resolves
    * with the seq of an index commit that holds the note, `null` when none is
    * known. Rejects when the read or the write failed. Resolves `null` without
@@ -292,9 +282,6 @@ export interface IndexLifecycleService {
   ): Promise<void>
 }
 
-/**
- * The services an {@link IndexLifecycleService} runs on.
- */
 export interface IndexLifecycleDeps extends IndexingDeps {
   readonly fileChanges: FileChangeService
   readonly progress: ProgressPort
@@ -402,9 +389,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
     this.#emitProgress('reconciling')
     const controller = new AbortController()
     this.#abort = controller
-    // Pass telemetry: `worked` (files actually read) is the one number that
-    // says whether this launch took the expensive branch — a routine open
-    // logs 0.
+    // Pass telemetry: `worked` (files actually read) says whether this launch
+    // took the expensive branch. A routine open logs 0.
     const passStarted = clock.monotonicNow()
     let passTotal = 0
     let passWorked = 0
@@ -438,8 +424,7 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
           },
         })
         // Superseded passes (aborted, stale under a newer open, or suspended
-        // mid-flight) resolve early with partial counters — logging them as
-        // "finished" would misread as a fast healthy pass.
+        // mid-flight) resolve early with partial counters, so they log nothing.
         if (!completed) {
           return
         }
@@ -450,11 +435,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
         }
         // Aborted counts as superseded at every step below: `stop()` aborts
         // without making `isStale()` true, and every caller that stops a pass
-        // (`refresh`, `close`, a graph switch) either starts a replacement pass
-        // or tears the lifecycle down. Letting a stopped pass start the
-        // watcher and reload every open note is churn the replacement pass
-        // immediately undoes and redoes. The watcher itself is left running:
-        // only `close` wants it stopped, and it stops the watcher itself.
+        // either starts a replacement pass or tears the lifecycle down. The
+        // watcher is left running: `close` stops it itself.
         if (controller.signal.aborted || isStale() || this.#isSuspended()) {
           return
         }
@@ -548,8 +530,6 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
     this.#suspended = false
     this.#writer?.resume()
     if (session !== null && session.indexGeneration !== null && !session.signal.aborted) {
-      // `refresh` folds a rapid resume/poll burst into a single queued rerun
-      // when a prior pass is still settling.
       this.refresh(session)
     }
   }
@@ -589,8 +569,7 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
     const stopVisible = activity.subscribeVisible(() => {
       // A null session still clears suspension: mobile can foreground
       // before onboarding/open has produced an index session. With a session,
-      // the full pass recovers every event missed while hidden; stacked
-      // resume/iCloud triggers fold into the lifecycle's queued rerun.
+      // the full pass recovers every event missed while hidden.
       this.resume(graphSession.get().session)
     })
     return () => {
@@ -713,7 +692,7 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
 
   #emitProgress(progress: IndexLifecycleProgress): void {
     if (progress !== 'reconciling') {
-      this.#fileProgress.set(null) // the pass finished (or went idle): clear the pill
+      this.#fileProgress.set(null)
     }
     this.#progress.set(progress)
   }
@@ -768,9 +747,6 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
     return writer
   }
 
-  /**
-   * Dispose the writer and stop following the file-change stream.
-   */
   #dropWriter(): void {
     this.#writer?.dispose()
     this.#writer = null
@@ -790,9 +766,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
       const completed = await this.#indexer.rebuild({
         writer,
         onSkippedNote: (note) => {
-          // The status toast lingers only briefly and samples the first few, so
-          // log every skip in full — this is the durable record of which notes
-          // fell out of the index and why.
+          // The status toast shows only a sample, so the log is the durable
+          // record of which notes fell out of the index and why.
           logger.warn(`Index rebuild skipped ${note.path}: ${note.message}`)
           skippedNotes.push(`${note.path}: ${note.message}`)
         },

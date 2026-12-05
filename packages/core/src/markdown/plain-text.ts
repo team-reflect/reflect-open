@@ -1,19 +1,17 @@
 import type { Span } from './model.ts'
 
 /**
- * Plain-text rendering (Plan 03): turn a slice of markdown body into the text a
- * reader sees — emphasis/marker syntax dropped, wiki brackets/pipes flattened,
- * backslash escapes resolved, code spans kept literal. A display projection
- * and only that: it feeds the UI slots that render a plain string rather than
- * Markdown (the All Notes row preview, task rows and their breadcrumbs).
+ * Plain-text rendering: turn a slice of markdown body into the text a reader
+ * sees. Emphasis and marker syntax is dropped, wiki brackets and pipes are
+ * flattened, backslash escapes are resolved, and code spans stay literal.
+ * This is a display projection only.
  *
  * The walk in `extract.ts` supplies two span sets in body coordinates: `cuts`
- * (syntax ranges to drop — `*emphasis*` marks, the `[ ]` TaskMarker, URLs) and
- * `literalRanges` (code regions whose backslashes stay verbatim). This module is
- * pure string surgery over those spans; it does no parsing of its own.
+ * (syntax ranges to drop: emphasis marks, the `[ ]` TaskMarker, URLs) and
+ * `literalRanges` (code regions whose backslashes stay verbatim). This module
+ * does no parsing of its own.
  */
 
-// Inner of a wiki link, for plain-text rendering.
 const WIKI_INNER_RE = /\[\[([^\]\n]*)\]\]/g
 // CommonMark backslash escapes are visible in source, but not rendered text.
 const MARKDOWN_ESCAPE_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g
@@ -87,9 +85,7 @@ function appendPlainTextChunk(
 
 /**
  * Plain text of `[start, end)` minus the cut (syntax) ranges, with wiki
- * brackets/pipes flattened. Shared by the whole-body plain text and per-task
- * text so a task renders exactly as the note's body does (emphasis marks and
- * the `[ ]` TaskMarker dropped, code kept literal).
+ * brackets and pipes flattened and code kept literal.
  */
 export function plainTextOfRange(
   body: string,

@@ -6,8 +6,9 @@
 //
 // The simulator is "iPhone 17" unless `--device` names another one.
 //
-// It starts the dev server on port 1420, boots the simulator, builds the
-// Debug-Dev app, installs it and launches it with `REFLECT_DEV_URL`. A change to Swift or Rust code needs a new run.
+// It starts the dev server, boots the simulator, builds the Debug-Dev app,
+// installs it and launches it with `REFLECT_DEV_URL`. A change to Swift or
+// Rust code needs a new run.
 //
 // The build goes to a directory in the system's temporary directory, which
 // macOS removes after some days without access.

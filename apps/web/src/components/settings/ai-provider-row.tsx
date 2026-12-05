@@ -13,13 +13,15 @@ import { ModelCombobox } from './model-combobox.tsx'
 
 interface AiProviderRowProps {
   config: AiProviderConfig
-  /** Whether this entry is the (resolved) app-wide default. */
+  /**
+   * Whether this entry is the (resolved) app-wide default.
+   */
   isDefault: boolean
-  /** Make this entry the app-wide default. */
   onMakeDefault: (id: string) => void
-  /** Change the default model used by this provider entry. */
   onSetDefaultModel: (id: string, model: string) => void
-  /** Remove the entry and its keychain secret; rejects on failure. */
+  /**
+   * Remove the entry and its keychain secret; rejects on failure.
+   */
   onRemove: (id: string) => Promise<void>
 }
 

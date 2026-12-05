@@ -40,7 +40,7 @@ describe('ShortcutsDialog', () => {
   it('lists both keymap scopes from the registries', async () => {
     await renderDialog()
     await openDialog()
-    // One row from each scope — derived data, so any registered binding works.
+    // One row from each scope, derived data, so any registered binding works.
     await expect.element(page.getByText('Go to Today')).toBeInTheDocument()
     await expect.element(page.getByText('Bold')).toBeInTheDocument()
     // The cheat-sheet lists itself; a user who forgot ⌘/ can re-learn it here.

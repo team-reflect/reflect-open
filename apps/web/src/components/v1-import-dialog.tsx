@@ -21,7 +21,6 @@ function count(quantity: number, singular: string, plural: string): string {
   return `${quantity} ${quantity === 1 ? singular : plural}`
 }
 
-/** The one-line result the dialog shows once an import completes. */
 export function summaryText(summary: GraphImportSummary): string {
   const parts = [`${count(summary.importedFiles, 'file', 'files')} imported`]
   if (summary.mergedFiles > 0) {
@@ -66,7 +65,7 @@ function stagePercent(progress: GraphImportProgress | null): number | undefined 
 /**
  * The modal face of a running Reflect Classic import. While the import runs the
  * dialog cannot be dismissed (there is nothing else to do in the graph until
- * it settles) — but it can be cancelled up until writing starts, because
+ * it settles), but it can be cancelled up until writing starts, because
  * nothing lands in the graph before then. Once finished it reports the
  * outcome and closes on demand.
  */

@@ -2,9 +2,10 @@ import { useCallback, useRef } from 'react'
 import { noop } from '@ocavue/utils'
 
 export interface ScrollToIndexBridge {
-  /** Scroll a row index into view (a no-op until the owner registers). */
+  /**
+   * Scroll a row index into view (a no-op until the owner registers).
+   */
   scrollToIndex: (index: number) => void
-  /** The virtualizer's owner registers its `scrollToIndex` here. */
   registerScrollToIndex: (scrollToIndex: (index: number) => void) => void
 }
 
@@ -14,7 +15,7 @@ export interface ScrollToIndexBridge {
  * registers its `virtualizer.scrollToIndex`; the parent calls `scrollToIndex`.
  *
  * A virtualized off-screen row isn't in the DOM, so the parent can't reach it
- * with `element.scrollIntoView()` — only the virtualizer's own `scrollToIndex`
+ * with `element.scrollIntoView()`, only the virtualizer's own `scrollToIndex`
  * can window an unmounted row in. Both functions are stable, so passing them
  * across the boundary never re-triggers effects.
  */

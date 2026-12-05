@@ -32,9 +32,6 @@ const post: XPost = {
 
 let services: TestCoreServices | null = null
 
-/**
- * Install over `core` in the window `window`; the test ends with `core`.
- */
 function installApp(core: TestCoreServices, window: TestWindowService = createTestWindowService()) {
   services = core
   const stop = installQueryInvalidation(core, createTestAppServices(core, { window }))

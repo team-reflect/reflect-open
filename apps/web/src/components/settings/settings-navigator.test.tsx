@@ -13,7 +13,7 @@ import { SettingsNavigator } from './settings-navigator.tsx'
 
 // The app here is not macOS desktop and has no Contacts framework, so the
 // platform-gated entries are hidden (Integrations needs the contacts answer;
-// Agents needs `isMacosDesktop`) — the navigator lists the sections every
+// Agents needs `isMacosDesktop`), the navigator lists the sections every
 // platform shows.
 const VISIBLE_SECTIONS = SETTINGS_SECTIONS.filter(
   (section) => section.id !== 'integrations' && section.id !== 'agents',
@@ -94,7 +94,7 @@ describe('SettingsNavigator', () => {
     const scroller = await renderNavigatorPage()
     scrollPageTo(scroller, CONTENT_PX - VIEWPORT_PX)
     // Danger zone's top never crosses the reading line, but the page can scroll no
-    // further — the bottom override keeps the last entry reachable.
+    // further, the bottom override keeps the last entry reachable.
     await expect.element(activeEntry()).toMatchTextContent('Danger zone')
   })
 

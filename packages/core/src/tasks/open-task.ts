@@ -19,9 +19,6 @@ export interface OpenTask extends TaskRow {
    * ISO date for daily-note tasks; null for tasks in regular notes.
    */
   dailyDate: string | null
-  /**
-   * Pin flag mapped to a real boolean at the read boundary.
-   */
   isPinned: boolean
   pinnedOrder: number | null
   /**

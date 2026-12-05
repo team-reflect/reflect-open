@@ -27,9 +27,6 @@ export interface TestHttpRoute {
 }
 
 export interface TestHttpService extends HttpService {
-  /**
-   * The fake as a `typeof fetch`.
-   */
   readonly fetchFn: typeof fetch
   /**
    * Answers matching requests with `reply`. `method` is case-insensitive;

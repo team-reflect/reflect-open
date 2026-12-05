@@ -14,9 +14,8 @@ const BUTTON_CLASS =
   'disabled:hover:bg-transparent disabled:hover:text-text-muted'
 
 /**
- * The sidebar's back/forward history arrows (the original app's
- * `NavigateArrows`): ghost chevron buttons over the router's history stack,
- * disabled at either end of it.
+ * The sidebar's back/forward history arrows: ghost chevron buttons over the
+ * router's history stack, disabled at either end of it.
  */
 export function NavigateArrows(): ReactElement {
   const { canBack, canForward } = useRouterState()
@@ -24,9 +23,9 @@ export function NavigateArrows(): ReactElement {
 
   return (
     // The arrows sit inside the overlaid macOS title-bar band, where the
-    // WindowDragRegion strip would otherwise swallow their clicks into a
-    // window drag; window-drag-control keeps them above it without outranking
-    // same-z overlays mounted later, such as the command palette.
+    // WindowDragRegion strip would swallow their clicks into a window drag.
+    // window-drag-control keeps them above it without outranking same-z
+    // overlays mounted later, such as the command palette.
     <div className="window-drag-control flex items-center">
       <Tooltip>
         {/* Span wrapper keeps pointer events alive when the button is disabled,

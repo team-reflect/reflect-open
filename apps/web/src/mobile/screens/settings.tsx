@@ -208,16 +208,12 @@ function SyncDetail({ detail }: { detail: MobileSyncDetail }): ReactNode {
 }
 
 /**
- * The mobile Settings screen — a pushed card (route kind `settings`) in the
- * iOS inset-grouped idiom, replacing the old bottom-sheet hodgepodge. The
- * graph row discloses into the Graphs switcher screen; appearance and editor
- * preferences edit the shared settings document (the same keys desktop
- * exposes); the Git repository group mirrors the status pill's engine state,
- * connects a repository for the local graph through one door (the
- * {@link ConnectRepositoryDrawer} choice, then the {@link ConnectGithubDrawer}
- * or {@link ConnectGitHostDrawer} sheet — iCloud graphs sync through the
- * container instead, Plan 21), and can stop. The Accounts group is the
- * device's GitHub sign-in, independent of the graph.
+ * The mobile Settings screen. Appearance and editor preferences edit the
+ * shared settings document (the same keys desktop exposes). A local graph
+ * connects a repository through one door: the {@link ConnectRepositoryDrawer}
+ * choice, then the {@link ConnectGithubDrawer} or {@link ConnectGitHostDrawer}
+ * sheet. The Accounts group is the device's GitHub sign-in, independent of
+ * the graph.
  */
 export function MobileSettings(): ReactElement {
   const { canBack } = useScreenEntry()
@@ -247,7 +243,6 @@ export function MobileSettings(): ReactElement {
   const crashTest = useCrashTest()
   const perfHudEnabled = usePerfHudEnabled()
   const environment = useAppStoreEnvironment()
-  // Development and TestFlight installs show the prerelease tag; anything else hides it.
   const showPrerelease =
     platformService.isDev || environment.value === 'Sandbox' || environment.value === 'Xcode'
   const versionLabel = showPrerelease
@@ -317,10 +312,8 @@ export function MobileSettings(): ReactElement {
     remote.remote.kind === 'https' &&
     remote.status.state === 'error' &&
     remote.status.errorKind === 'auth'
-  // The connect entry points are local-graph-only (iCloud sync and a Git remote
-  // are mutually exclusive per graph, Plan 21) and wait out the controller's
-  // `loading` phase so the rows never flash on a graph that turns out to be
-  // connected.
+  // iCloud sync and a Git remote are mutually exclusive per graph. Waiting out
+  // the `loading` phase keeps the rows from flashing on a connected graph.
   const canConnect = mobileStorageKind === 'local' && gitSync.phase === 'disconnected'
 
   // Stop syncing this graph: drop its remote. The local clone and every

@@ -55,7 +55,7 @@ export type UpdateDownloadEvent =
 export interface AvailableUpdate {
   readonly version: string
   /**
-   * Download and verify the update, reporting progress through `onEvent`.
+   * Download and verify the update.
    */
   download(onEvent: (event: UpdateDownloadEvent) => void): Promise<void>
   /**
@@ -99,7 +99,7 @@ export interface UpdateService extends Store<UpdateState> {
    */
   canInstallSilently(): MaybePromise<boolean>
   /**
-   * Begin auto-checking in the main window: once now, then every six hours.
+   * Begin auto-checking in the main window: once now, then on an interval.
    */
   start(): void
   /**
@@ -140,7 +140,7 @@ export interface UpdateServiceDeps {
 }
 
 /**
- * Six hours: frequent enough to catch releases, quiet enough to be free.
+ * Frequent enough to catch releases, quiet enough to be free.
  */
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
@@ -312,16 +312,13 @@ class UpdateServiceImpl implements UpdateService {
     if (phase === 'checking' || phase === 'downloading' || phase === 'ready') {
       return
     }
-    // A silent check never touches visible state except to add a found
-    // update: no "Checking…" blink, and no retracting anything on an empty
-    // answer (transient: release mid-edit, manifest propagation) or a
-    // failure (offline is normal). Only the user's own check shows its
-    // lifecycle, and only its answer is authoritative.
+    // A silent check only adds a found update: an empty answer can be transient
+    // and offline is normal. Only the user's own check is authoritative.
     if (!silent) {
       this.#state.set({ phase: 'checking' })
     }
-    // Every set replaces the object, so identity means "nothing else
-    // (e.g. an install of a previously found update) transitioned while we awaited".
+    // Every set replaces the object, so identity means no other transition ran
+    // during the await (e.g. an install of an earlier found update).
     const baseline = this.#state.get()
     try {
       const update = await this.#deps.updater.check()

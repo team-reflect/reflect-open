@@ -12,15 +12,21 @@ import { ALL_NOTES_GRID, ALL_NOTES_ROW_HEIGHT, AllNotesRow } from './all-notes-r
 const HEADER_HEIGHT = 38
 
 interface AllNotesTableProps {
-  /** `undefined` while the index query settles (renders nothing, not "empty"). */
+  /**
+   * `undefined` while the index query settles (renders nothing, not "empty").
+   */
   notes: readonly NoteListEntry[] | undefined
-  /** The active tag filter, for the empty state's wording. */
+  /**
+   * The active tag filter; words the empty state.
+   */
   tag: string | null
-  /** The shared row selection (click/keyboard); rows read their selected state from it. */
+  /**
+   * The shared row selection (click/keyboard); rows read their selected state from it.
+   */
   selection: ListSelection
   onOpen: (path: string, event?: ModClickEvent) => void
   /**
-   * Hand the screen a way to scroll a row index into view — a virtualized
+   * Hand the screen a way to scroll a row index into view, a virtualized
    * off-screen row isn't in the DOM, so the keyboard nav can't `scrollIntoView`
    * it; only the virtualizer's own `scrollToIndex` reaches an unmounted row.
    */

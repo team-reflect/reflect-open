@@ -14,12 +14,16 @@ import { APP_DIR } from './helpers.ts'
 
 export const REFLECT_TEAM_ID = '789ULN5MZB'
 export const APP_GROUPS_KEY = 'com.apple.security.application-groups'
-/** Must match `SAFARI_APPEX` in `crates/core/src/capture.rs`. */
+/**
+ * Must match `SAFARI_APPEX` in `crates/core/src/capture.rs`.
+ */
 const APPEX = 'SafariExtension.appex'
 const PROJECT_DIR = join(APP_DIR, '..', 'safari-extension')
 const WEB_EXTENSION_DIR = join(APP_DIR, '..', 'extension', '.output', 'safari-mv3')
 
-/** A value from the Info.plist of a built app. */
+/**
+ * A value from the Info.plist of a built app.
+ */
 export async function readAppInfo(app: string, key: string): Promise<string> {
   const plist = join(app, 'Contents', 'Info.plist')
   const { stdout } = await exec('plutil', ['-extract', key, 'raw', '-o', '-', plist], {
@@ -28,17 +32,20 @@ export async function readAppInfo(app: string, key: string): Promise<string> {
   return stdout.trim()
 }
 
-/** Where the app extension sits inside `app`. */
 export function safariAppexPath(app: string): string {
   return join(app, 'Contents', 'PlugIns', APPEX)
 }
 
-/** The App Group the app and its Safari extension share. */
+/**
+ * The App Group the app and its Safari extension share.
+ */
 export function safariAppGroup(teamId: string, identifier: string): string {
   return `${teamId}.${identifier}`
 }
 
-/** What the app extension is signed with. Safari requires the sandbox. */
+/**
+ * What the app extension is signed with. Safari requires the sandbox.
+ */
 export function safariAppexEntitlements(group: string): Record<string, unknown> {
   return { 'com.apple.security.app-sandbox': true, [APP_GROUPS_KEY]: [group] }
 }

@@ -119,10 +119,9 @@ export interface CaptureEnrichmentService {
   listPending(generation: number): Promise<CaptureIdentity[]>
   /**
    * Enrich every pending capture: scrape the page's description and display
-   * title and persist those before the optional AI call. A provider failure
-   * therefore leaves a useful capture pending for retry instead of hiding the
-   * metadata work; a completed/no-provider pass stamps `captureStatus: done`.
-   * Never throws.
+   * title and persist those before the optional AI call, so a provider
+   * failure keeps the metadata and leaves the capture pending for retry. A
+   * completed or no-provider pass stamps `captureStatus: done`. Never throws.
    */
   reconcile(input: ReconcileCaptureEnrichmentInput): Promise<ReconcileCaptureEnrichmentOutcome>
 }
@@ -304,10 +303,9 @@ class CaptureEnrichmentServiceImpl implements CaptureEnrichmentService {
 
         let pageMeta: PageMeta | null = null
         if (metadataComplete) {
-          // Deliberately lossy resume: the checkpoint keeps only what the note
-          // shows, so a retried AI call sees the current H1 as the meta title
-          // and loses `siteName` — close enough that persisting the raw scrape
-          // isn't worth another frontmatter field.
+          // Lossy resume: the checkpoint keeps only what the note shows, so a
+          // retried AI call sees the current H1 as the meta title and has no
+          // `siteName`. This saves a frontmatter field for the raw scrape.
           pageMeta = {
             title: snapshot.title,
             description: captureDescriptionFromBody(snapshot.body) ?? null,
@@ -512,11 +510,10 @@ class CaptureEnrichmentServiceImpl implements CaptureEnrichmentService {
         enriched += 1
       } catch (cause) {
         const error = toAppError(cause)
-        // A transient failure — offline, a rate-limited page, an unavailable
-        // provider — leaves this capture pending for the next pass, but must
-        // not starve the captures queued behind it. Anything else (auth, an
-        // unexpected write failure) affects every capture alike, so it aborts
-        // the pass.
+        // A transient failure (offline, a rate-limited page, an unavailable
+        // provider) leaves this capture pending and moves on to the next one.
+        // Anything else (auth, a write failure) affects every capture alike,
+        // so it aborts the pass.
         if (error.kind === 'network') {
           transientStop ??= { reason: error.kind, message: errorMessage(cause) }
           continue
@@ -524,10 +521,9 @@ class CaptureEnrichmentServiceImpl implements CaptureEnrichmentService {
         return outcome({ reason: error.kind, message: errorMessage(cause) })
       }
     }
-    // `waitingForKey` is only ever set when a provider is configured without a
-    // usable key, which is exactly when `providerStop` was populated above. It
-    // outranks a transient stop: a keychain failure is persistent and surfaced
-    // to the user, and a silent network stop must not mask it.
+    // `waitingForKey` is set only when a provider has no usable key, which is
+    // when `providerStop` is set. It outranks a transient stop, because a
+    // keychain failure is persistent and shown to the user.
     return outcome((waitingForKey ? providerStop : null) ?? transientStop)
   }
 
@@ -547,9 +543,8 @@ class CaptureEnrichmentServiceImpl implements CaptureEnrichmentService {
   }
 
   /**
-   * The AI leg of one capture's enrichment: make the one-shot provider call and
-   * treat a provider refusal as "no enrichment" (`null`) — the scraped meta is
-   * the fallback. Transient failures (`auth`, `network`) propagate for retry.
+   * The AI leg of one capture's enrichment. A provider refusal answers `null`,
+   * and the scraped meta stays. Other failures propagate.
    */
   async #generateEnrichment(input: GenerateEnrichmentInput): Promise<PageEnrichment | null> {
     try {

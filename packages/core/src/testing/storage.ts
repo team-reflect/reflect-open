@@ -64,9 +64,6 @@ class TestStorageServiceImpl implements TestStorageService {
   }
 }
 
-/**
- * In-memory local and session storage, seeded from `initial`.
- */
 export function createTestStorageService(
   initial: { local?: Record<string, string>; session?: Record<string, string> } = {},
 ): TestStorageService {

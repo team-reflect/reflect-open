@@ -245,7 +245,8 @@ class TestUpdateServiceImpl implements TestUpdateService {
 }
 
 /**
- * A supported update service whose actions only record. Starts idle and not silent.
+ * A supported update service whose actions only record.
+
  */
 export function createTestUpdateService({
   state = { phase: 'idle' },

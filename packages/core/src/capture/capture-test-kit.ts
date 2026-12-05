@@ -46,11 +46,9 @@ import {
 import type { PageMetaService } from './page-meta-service.ts'
 
 /**
- * Shared setup for the capture test files (`capture-drain-service.test.ts`,
- * `capture-enrichment-service.test.ts`): the two capture phases over one set
- * of in-memory services, so a drain's writes are visible to its own dedup
- * lookups, to later drains, and to the enrichment pass — the cross-step
- * behavior the contracts are about.
+ * The two capture phases over one set of in-memory services, so a drain's
+ * writes are visible to its own dedup lookups, to later drains, and to the
+ * enrichment pass.
  */
 
 export const PROVIDERS: AiProvidersState = {
@@ -65,7 +63,7 @@ export const NO_PROVIDERS: AiProvidersState = { providers: [], defaultProviderId
 export const API_KEY_SECRET = aiKeySecretName('cfg-openai')
 
 /**
- * 2026-06-11 15:30:22.845 local. Every derived name is asserted from it.
+ * A local time. Every derived name is asserted from it.
  */
 export const CAPTURED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 export const IDENTITY = captureIdentity(CAPTURED_AT, '7c9e6679-7425-40de-944b-e07fc1f90ae7')
@@ -85,13 +83,7 @@ export function envelope(overrides: Partial<CaptureEnvelope> = {}): CaptureEnvel
 }
 
 export interface CaptureTestKit {
-  /**
-   * The in-memory graph notes.
-   */
   noteFile: TestNoteFileService
-  /**
-   * The in-memory spool (`.reflect/inbox/`).
-   */
   captureInbox: TestCaptureInboxService
   xArchive: TestXArchiveService
   clock: TestClockService

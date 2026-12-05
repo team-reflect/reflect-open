@@ -5,11 +5,8 @@
 //! composition* — a command here never encodes product rules beyond the
 //! primitive it exposes. The commands shared with the Swift iOS shell live in
 //! `reflect-core`; [`core_commands`] answers their invokes through
-//! `Core::dispatch`. The modules here wire the desktop-only capabilities:
-//! [`windows`] (note windows), [`menu`] (the macOS app menu, incl. Paste and
-//! Match Style), [`skill`] (per-graph agent-skill install under
-//! `~/.agents/skills/`), [`calendar`] (read-only Apple Calendar access),
-//! [`fs`] (the asset protocol), [`error`] (the shared error contract).
+//! `Core::dispatch`. The other modules here wire the desktop-only
+//! capabilities.
 
 mod calendar;
 mod capture;
@@ -255,12 +252,8 @@ pub fn run() {
     });
 
     builder
-        // Serves note images (`assets/…`) to the webview. Registered as an
-        // *asynchronous* protocol on purpose: WebKit delivers custom-scheme
-        // requests on the main thread, and a synchronous handler (like the
-        // built-in `asset:` protocol this replaces) freezes the whole app for
-        // the duration of every uncached read, which can wait on an iCloud
-        // download.
+        // Asynchronous on purpose: `fs::asset_protocol` explains why a
+        // synchronous handler freezes the app.
         .register_asynchronous_uri_scheme_protocol(
             fs::asset_protocol::SCHEME,
             fs::asset_protocol::handle,

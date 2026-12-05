@@ -1,10 +1,10 @@
 //! Disk primitives: graph bootstrap, atomic writes, and markdown listing.
 //!
-//! Pure IO — no Tauri state, no path policy (that's [`super::resolve`]). Writes
-//! are atomic (temp file + rename) so a crash mid-write can never truncate a
-//! note. Temp files are staged under `.reflect/tmp/` — the same volume, so the
-//! rename stays atomic, but excluded from cloud sync so a crash-stranded temp
-//! can never replicate to another device (Plan 21).
+//! Pure IO with no path policy (that is [`super::resolve`]). Writes are atomic
+//! (temp file + rename) so a crash mid-write never truncates a note. Temp files
+//! are staged under `.reflect/tmp/`: the same volume, so the rename stays
+//! atomic, but excluded from cloud sync so a crash-stranded temp never
+//! replicates to another device (Plan 21).
 
 use std::fs;
 use std::io::Write;
@@ -29,7 +29,7 @@ pub struct FileCatalog {
     pub notes: Vec<FileMeta>,
     pub attachments: Vec<FileMeta>,
     /// Entries the walk refused or failed to list (unreadable directories,
-    /// symlinks, default-pruned trees) — see `reflect_graph_paths::walk_catalog`.
+    /// symlinks, default-pruned trees). See `reflect_graph_paths::walk_catalog`.
     pub skipped: u32,
 }
 
@@ -107,7 +107,7 @@ fn ensure_runtime_directory(root: &Path) -> AppResult<()> {
 /// entire contents are ignored (the pattern uv uses for `.venv/`). One file
 /// inside the directory Reflect itself creates covers plain repositories,
 /// linked worktrees, submodules, and vaults that are subdirectories of a
-/// larger repository — without ever touching `.git`.
+/// larger repository, without touching `.git`.
 fn ensure_runtime_gitignore(root: &Path) -> AppResult<()> {
     create_runtime_file(&root.join(REFLECT_DIR).join(".gitignore"), "*\n")
 }
@@ -142,7 +142,7 @@ fn create_runtime_file(path: &Path, contents: &str) -> AppResult<()> {
 
 /// `O_NOFOLLOW_ANY` from the macOS SDK's `<sys/fcntl.h>` (also in Apple's
 /// open-source XNU): refuse to open when **any** path component is a
-/// symlink, atomically — no check-then-use window. Spelled out here because
+/// symlink, atomically, with no check-then-use window. Spelled out here because
 /// the `libc` crate does not bind it yet.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const O_NOFOLLOW_ANY: i32 = 0x2000_0000;
@@ -150,10 +150,9 @@ const O_NOFOLLOW_ANY: i32 = 0x2000_0000;
 /// Read a note's markdown with symlink traversal refused at open time on
 /// Apple platforms. Symlinks are outside the graph-content contract:
 /// discovery never lists them and the watcher reports them as removals; this
-/// closes the remaining door — a direct read through a stale route or index
-/// row. The root is canonicalized first (a vault may legitimately live
-/// *behind* a symlink — `/var`, a linked `~/Dropbox`); `O_NOFOLLOW_ANY` then
-/// polices only the components below it. Off Apple targets it falls back to
+/// also refuses a direct read through a stale route or index row. The root is
+/// canonicalized first (a vault may live *behind* a symlink: `/var`, a linked
+/// `~/Dropbox`), so `O_NOFOLLOW_ANY` polices only the components below it. Off Apple targets it falls back to
 /// a plain read (the lexical resolve guard still applies). The returned text
 /// uses `\n` line endings.
 pub fn read_note_no_follow(root: &Path, abs: &Path) -> std::io::Result<String> {
@@ -181,10 +180,10 @@ pub fn read_note_no_follow(root: &Path, abs: &Path) -> std::io::Result<String> {
 }
 
 /// Drop leftover staging files (`.reflect/tmp/`: asset uploads, `fs::assets`,
-/// and atomic-write temps) — a crash mid-write strands its temp file, and
-/// nothing else ever reclaims it. Opening the graph is the natural sweep
-/// point: a generation bump rejects any commit that was still in flight, so
-/// nothing live is removed. Best-effort — a locked file must not fail the open.
+/// and atomic-write temps): a crash mid-write strands its temp file, and
+/// nothing else reclaims it. Opening the graph is a safe sweep point: a
+/// generation bump rejects any commit still in flight, so nothing live is
+/// removed. Best-effort: a locked file does not fail the open.
 fn sweep_upload_staging(root: &Path) {
     let staging = root.join(REFLECT_DIR).join("tmp");
     if !staging.exists() {
@@ -198,9 +197,8 @@ fn sweep_upload_staging(root: &Path) {
 /// Keep `dir` out of every file-sync pipeline (best-effort, idempotent).
 ///
 /// On Apple targets the `NSURL` resource keys exclude the directory from
-/// iCloud Drive sync and device backups — load-bearing once the graph lives in
-/// the iCloud container (Plan 21), where `.reflect/` (live SQLite + WAL) and
-/// `.git/` syncing would mean corruption. macOS additionally sets the
+/// iCloud Drive sync and device backups. In the iCloud container (Plan 21),
+/// syncing `.reflect/` (live SQLite + WAL) or `.git/` would corrupt them. macOS additionally sets the
 /// provider-ignore xattrs that third-party sync clients (Dropbox, File
 /// Provider extensions) honor for graphs kept in such folders.
 #[cfg(not(any(target_os = "macos", target_os = "ios")))]
@@ -306,14 +304,13 @@ pub fn atomic_create(root: &Path, target: &Path, contents: &str) -> AppResult<At
     }
 }
 
-/// Byte-level atomic write — shared by notes (text) and assets (binary).
+/// Byte-level atomic write for notes (text) and assets (binary).
 /// Returns the persisted file's mtime in epoch milliseconds (`None` when the
-/// platform can't provide one), read from the file handle itself — the index
-/// stamps its rows with this so a later listing compares equal and skips the
-/// re-read.
+/// platform can't provide one), read from the file handle itself, so a later
+/// listing of the file compares equal to it.
 ///
 /// The temp file is staged under `.reflect/tmp/`, not next to `target`: the
-/// note directories may live inside a file-sync folder (iCloud Drive —
+/// note directories may live inside a file-sync folder (iCloud Drive,
 /// Plan 21), and a temp created there is synced and, after a crash, stranded
 /// on every device. `.reflect/` is excluded from sync and swept on graph open,
 /// and it shares `target`'s volume, so the final rename stays atomic.
@@ -340,8 +337,8 @@ fn stage_bytes(root: &Path, target: &Path, contents: &[u8]) -> AppResult<tempfil
 }
 
 /// Last-modified time in epoch milliseconds, or `None` when the platform
-/// can't provide one. Shared by `list_files` and the watcher so every index
-/// path derives mtimes the same way.
+/// can't provide one. Every index path derives mtimes through this one
+/// definition.
 pub fn modified_ms(meta: &fs::Metadata) -> Option<u64> {
     meta.modified()
         .ok()
@@ -371,12 +368,9 @@ unsafe extern "C" {
 /// <https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files>).
 /// While engaged, reading a dataless file fails with `EDEADLK`
 /// (`std::io::ErrorKind::Deadlock`) instead of blocking while
-/// `fileproviderd` fetches the bytes; `note_read_local` uses this to close
-/// its stat-then-read race, reporting an eviction that lands between the
-/// check and the read as `Evicted` rather than downloading it. Restoring
-/// the previous policy on drop matters: the async runtime's blocking pool
-/// reuses threads, and a leaked `OFF` would make every later command on the
-/// thread refuse materialization.
+/// `fileproviderd` fetches the bytes, which closes a stat-then-read race
+/// without downloading an eviction. Drop restores the previous policy
+/// because the async runtime's blocking pool reuses threads.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub struct NoMaterialize {
     previous: c_int,
@@ -433,10 +427,8 @@ impl NoMaterialize {
 }
 
 /// Whether a path is **occupied**: a readable file, or an evicted iCloud note
-/// whose placeholder still holds the name. Existence probes that guard
-/// against overwriting (the collision picker's `note_exists`, the rename
-/// destination check) must use this — an evicted note looks vacant to
-/// `is_file()` but comes back the moment iCloud re-downloads it, and anything
+/// whose placeholder still holds the name. An evicted note looks vacant to
+/// `is_file()` but comes back when iCloud re-downloads it, and anything
 /// created in its place becomes a conflict.
 pub fn file_occupied(abs: &Path) -> bool {
     abs.is_file() || eviction_placeholder(abs).is_some_and(|stub| stub.exists())
@@ -464,7 +456,7 @@ pub fn collect_files(
     while let Some(current) = stack.pop() {
         for entry in fs::read_dir(&current)? {
             let entry = entry?;
-            // Don't follow symlinks — they can point outside the graph.
+            // Don't follow symlinks: they can point outside the graph.
             let file_type = entry.file_type()?;
             if file_type.is_symlink() {
                 continue;
@@ -540,10 +532,9 @@ fn file_meta_from(entry: reflect_graph_paths::FileEntry) -> FileMeta {
     }
 }
 
-/// The staging directory for in-flight uploads (and the Reflect Classic import's asset
-/// downloads): inside the graph (so the commit rename stays on one
-/// filesystem) but under `.reflect/` (so the watcher, indexer, and sync never
-/// see a partial file).
+/// The staging directory for in-flight uploads and downloads: inside the graph
+/// (so the commit rename stays on one filesystem) but under `.reflect/` (so
+/// the watcher, indexer, and sync never see a partial file).
 pub fn staging_dir(root: &Path) -> AppResult<std::path::PathBuf> {
     let dir = root.join(".reflect").join("tmp");
     fs::create_dir_all(&dir)?;
@@ -675,8 +666,8 @@ mod tests {
         fs::write(dir.path().join(".reflect/index.sqlite"), b"db").unwrap();
 
         // The self-ignoring `.reflect/.gitignore` makes every runtime file
-        // ignored — `git status` (CLI) shows nothing for the directory, and
-        // the backup's `add_all` can never stage it.
+        // ignored: `git status` (CLI) shows nothing for the directory, and
+        // the backup's `add_all` never stages it.
         assert!(repo.is_path_ignored(".reflect/index.sqlite").unwrap());
         assert!(repo.is_path_ignored(".reflect/.gitignore").unwrap());
         let mut index = repo.index().unwrap();
@@ -688,17 +679,16 @@ mod tests {
             .map(|entry| String::from_utf8_lossy(&entry.path).into_owned())
             .collect();
         assert_eq!(staged, vec!["note.md".to_string()]);
-        // (The git CLI hides a directory whose entire contents are ignored,
-        // so `git status` shows nothing for `.reflect/`. libgit2's *status
-        // listing* is known to diverge cosmetically on such directories, but
-        // its ignore machinery and staging — asserted above — do not.)
+        // libgit2's *status listing* diverges cosmetically from the git CLI on
+        // fully ignored directories; its ignore machinery and staging, asserted
+        // above, match.
     }
 
     #[test]
     fn vaults_with_unusual_git_entries_still_open() {
         // A submodule work tree (`.git` is a file), a broken `.git`, or a
-        // separate git dir must never block adopting the folder — the runtime
-        // exclusion never touches `.git` at all.
+        // separate git dir never blocks adopting the folder: the runtime
+        // exclusion never touches `.git`.
         let dir = tempdir().unwrap();
         fs::write(dir.path().join(".git"), "gitdir: /nonexistent\n").unwrap();
         initialize_runtime(dir.path()).unwrap();
@@ -813,8 +803,8 @@ mod tests {
 
     #[test]
     fn atomic_write_leaves_no_temp_litter_in_the_target_dir() {
-        // Temps stage under `.reflect/tmp/` — a note directory inside a synced
-        // folder must only ever contain the notes themselves.
+        // Temps stage under `.reflect/tmp/`: a note directory inside a synced
+        // folder contains only the notes themselves.
         let dir = tempdir().unwrap();
         bootstrap(dir.path()).unwrap();
         atomic_write(dir.path(), &dir.path().join("notes/a.md"), "a").unwrap();
@@ -1013,7 +1003,7 @@ mod tests {
     fn unfiltered_collect_lists_every_file_in_a_dir() {
         let dir = tempdir().unwrap();
         bootstrap(dir.path()).unwrap();
-        // `audio-memos/` is not bootstrapped — the first write creates it.
+        // `audio-memos/` is not bootstrapped; the first write creates it.
         atomic_write_bytes(
             dir.path(),
             &dir.path().join("audio-memos/memo.webm"),

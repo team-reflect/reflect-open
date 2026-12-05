@@ -71,7 +71,7 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
       mimeType: 'audio/webm',
     })
     expect(new TextDecoder().decode(await request?.audio.arrayBuffer())).toBe('audio-bytes')
-    // The note lands first — it carries the transcript; the backlink follows.
+    // The note lands first (it carries the transcript); the backlink follows.
     // The link targets the base (unique per recording), resolved through the
     // note's frontmatter alias; the title alone repeats within a second.
     expect(kit.noteFile.writes()).toEqual([
@@ -480,8 +480,8 @@ describe('AudioMemoTranscriptionService.reconcile', () => {
     expect(offline).toMatchObject({ pending: 1, transcribed: 0, stopped: { reason: 'network' } })
     expect(kit.noteFile.writes()).toEqual([])
 
-    // Nothing about the pending memo lives in memory: a later pass — the next
-    // trigger, or the mount pass after an app restart — recomputes it from
+    // Nothing about the pending memo lives in memory: a later pass (the next
+    // trigger, or the mount pass after an app restart) recomputes it from
     // the same on-disk state and drains it.
     await kit.clock.advance(60 * 60_000)
     kit.transcription.setResult('memo transcript')

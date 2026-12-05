@@ -9,27 +9,33 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 
 const BACKLINK_SOURCES_PER_PAGE = 10
 
-/** What a backlinks surface needs to render: grouped rows plus the states. */
 export interface BacklinkSources {
-  /** Inbound references grouped by source note, in the query's title order. */
+  /**
+   * Inbound references grouped by source note, in the query's title order.
+   */
   groups: BacklinkSource[]
-  /** Indexed inbound links before equal block contexts collapse for display. */
+  /**
+   * Indexed inbound links before equal block contexts collapse for display.
+   */
   count: number
-  /** True while the first load is in flight (`groups` is empty then). */
+  /**
+   * True while the first load is in flight (`groups` is empty then).
+   */
   isLoading: boolean
   /**
-   * True when the index query failed. This is the only backlinks source, so a
-   * failure means the index is broken, not that the note is unlinked — render
-   * it loudly, never as an empty section.
+   * True when the index query failed. The index is the only backlinks source,
+   * so render a failure as an error, never as an empty section.
    */
   isError: boolean
-  /** Whether another source-note page is available. */
   hasNextPage: boolean
-  /** True while the next source-note page is loading. */
   isFetchingNextPage: boolean
-  /** True when loading another page failed; already-loaded groups remain usable. */
+  /**
+   * True when loading another page failed. Loaded groups stay usable.
+   */
   isFetchNextPageError: boolean
-  /** Load the next source-note page when one is available and no load is active. */
+  /**
+   * Loads the next source-note page when one is available and no load is active.
+   */
   loadMore: () => void
 }
 
@@ -54,15 +60,11 @@ function groupLoadedBacklinks(pages: readonly BacklinkContextPage[]): BacklinkSo
 }
 
 /**
- * The incoming-backlinks data layer, shared by the desktop panel and the
- * mobile section: one paginated indexed query per visible note, kept fresh by
- * the index invalidation hook (no polling), flattened and grouped across loaded
- * source-note pages. The graph root is part of the key: index rows belong to
- * one graph, and a graph switch must never serve the previous graph's cached
- * rows (the cache outlives the workspace remount; invalidation alone lags the
- * reconcile).
- *
- * @param path graph-relative path of the note whose inbound links to load.
+ * The incoming-backlinks data layer: one paginated indexed query per visible
+ * note, kept fresh by the index invalidation hook, grouped across loaded
+ * source-note pages. The graph root is part of the key, so a graph switch
+ * never serves the previous graph's cached rows (the cache outlives the
+ * workspace remount, and invalidation lags the reconcile).
  */
 export function useBacklinkSources(path: string): BacklinkSources {
   const graph = useGraphInfo()

@@ -169,8 +169,8 @@ pub(crate) enum Notes {
     DailyDate,
     IsPrivate,
     FileHash,
-    // TODO: it seems that "Mtime" and "UpdatedAt" store the same value, so we probably
-    // don't need both. Revalue this in the future because it needs to migrate the database.
+    // `Mtime` and `UpdatedAt` always hold the same value. Dropping one needs a
+    // schema migration.
     Mtime,
     UpdatedAt,
     IsPinned,

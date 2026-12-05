@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The extension's principal class (`NSExtensionPrincipalClass` — the
-/// `@objc` name pins what the Info.plist references). Storyboard-less: it
-/// hosts the SwiftUI `ShareView`, and the save flow starts as soon as the
-/// sheet appears.
+/// The extension's `NSExtensionPrincipalClass`: the `@objc` name pins what the
+/// Info.plist references. It hosts the SwiftUI `ShareView` without a
+/// storyboard.
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
   private let state = ShareState()

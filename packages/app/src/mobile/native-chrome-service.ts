@@ -5,9 +5,6 @@ import type { ClockService, Unlisten } from '@reflect/core'
  * and where the shell's intents come from.
  */
 export interface NativeChromeHost {
-  /**
-   * Send one chrome message to the shell.
-   */
   post(message: object): void
   /**
    * Subscribe to the shell's intents; returns the unsubscribe.
@@ -22,9 +19,6 @@ export interface NativeChromeHost {
  * goes nowhere.
  */
 export interface NativeChromeService {
-  /**
-   * Whether the shell draws the mobile chrome.
-   */
   readonly enabled: boolean
   /**
    * Post `state` when it differs from the last one, with the next

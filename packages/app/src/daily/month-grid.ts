@@ -9,17 +9,11 @@ import {
 import { getUserWeekStart, type WeekStartDay } from '@reflect/core'
 
 /**
- * Pure month-grid math for the daily sidebar's calendar (no DOM, no queries).
- * Months are `YYYY-MM` strings and days are ISO `YYYY-MM-DD` strings.
+ * Month-grid math. Months are `YYYY-MM` strings and days are ISO `YYYY-MM-DD`
+ * strings.
  */
 
-/**
- * One cell of the calendar grid.
- */
 export interface MonthGridCell {
-  /**
-   * ISO date of the cell.
-   */
   date: string
   /**
    * Whether the cell belongs to the grid's month (vs. leading/trailing fill).
@@ -49,7 +43,6 @@ export interface MonthGrid {
   end: string
 }
 
-/** The first day of a `YYYY-MM` year-month. Throws when `yearMonth` is malformed. */
 function getMonthStart(yearMonth: string): string {
   const start = getYearMonthStart(yearMonth)
   if (!isIsoDate(start)) {
@@ -76,17 +69,23 @@ export function buildMonthGrid(yearMonth: string, weekStartDay: WeekStartDay): M
   return { month: yearMonth, weeks, start, end: addDaysToIsoDate(cursor, -1) }
 }
 
-/** Human label for a `YYYY-MM` year-month, e.g. `June 2026`. */
+/**
+ * E.g. `June 2026`.
+ */
 export function formatMonthLabel(yearMonth: string): string {
   return formatDate(getMonthStart(yearMonth), 'MMMM yyyy')
 }
 
-/** Short label for a `YYYY-MM` year-month, e.g. `Jun` — month-picker grid cells. */
+/**
+ * E.g. `Jun`.
+ */
 export function formatShortMonthLabel(yearMonth: string): string {
   return formatDate(getMonthStart(yearMonth), 'MMM')
 }
 
-/** Two-letter weekday labels for the grid's header row, e.g. `Mo`. */
+/**
+ * Two-letter weekday labels, e.g. `Mo`.
+ */
 export function getWeekdayLabels(weekStartDay: WeekStartDay): string[] {
   const weekStart = getUserWeekStart(getIsoToday(), weekStartDay)
   return Array.from({ length: 7 }, (_, index) => {

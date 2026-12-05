@@ -73,7 +73,7 @@ export const OPENAI_KEY = aiKeySecretName('cfg-openai')
 export const ANTHROPIC_KEY = aiKeySecretName('cfg-anthropic')
 
 /**
- * 2026-06-11 15:30:22.845 local — every derived name is asserted from it.
+ * Local time. Every derived name is asserted from it.
  */
 export const RECORDED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 export const MEMO = audioMemoIdentity(RECORDED_AT, 'audio/webm;codecs=opus')
@@ -115,9 +115,6 @@ export interface AudioMemoTestKit {
   reconcile(overrides?: Partial<ReconcileAudioMemosInput>): Promise<ReconcileAudioMemosOutcome>
 }
 
-/**
- * Fresh in-memory services with the transcription service built on them.
- */
 export async function createAudioMemoTestKit(
   options?: AudioMemoTestKitOptions,
 ): Promise<AudioMemoTestKit> {

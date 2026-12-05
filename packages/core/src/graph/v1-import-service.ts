@@ -44,8 +44,8 @@ export interface V1ImportService extends Store<V1ImportState> {
    */
   start(zipPath: string): void
   /**
-   * Ask the running import to stop. The import aborts before anything lands
-   * in the graph, so cancelling is always safe.
+   * Ask the running import to stop. The import aborts only before its write
+   * phase, so nothing lands in the graph; later, it finishes.
    */
   cancel(): void
   /**
@@ -75,13 +75,11 @@ class V1ImportServiceImpl implements V1ImportService {
   readonly subscribe = this.#state.subscribe
   #running = false
   #cancelRequested = false
-  // The native import keeps running without its workspace; if the workspace
-  // goes away mid-import (graph switch, app teardown) nobody is left to show
-  // or apply the result, so stop the work too. `attached` also gates the
-  // completion bookkeeping: cancellation only aborts before the write phase,
-  // so a near-finished import can still resolve after the workspace left —
-  // its own-write echoes and index refresh would then land on whatever graph
-  // is open now, not the one it imported into.
+  // When the workspace goes away mid-import (graph switch, app teardown),
+  // nobody can show the result, so the work stops too. `attached` also gates
+  // the completion bookkeeping: cancellation aborts only before the write
+  // phase, so a near-finished import can still resolve after the workspace
+  // left, and its own-write echoes must not land on another open graph.
   #attached = true
 
   constructor(deps: V1ImportServiceDeps) {
@@ -165,9 +163,6 @@ class V1ImportServiceImpl implements V1ImportService {
     }
   }
 
-  /**
-   * Live progress ticks of the running import.
-   */
   #subscribeProgress(handler: (progress: GraphImportProgress) => void): Unlisten {
     const { ipc, logger } = this.#deps
     return listenNow(

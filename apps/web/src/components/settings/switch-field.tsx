@@ -2,13 +2,9 @@ import { useId, type ReactElement } from 'react'
 import { Switch } from '@/components/ui/switch.tsx'
 
 interface SettingsSwitchFieldProps {
-  /** The setting name shown beside the switch. */
   legend: string
-  /** One-line explanation under the setting name. */
   description?: string | undefined
-  /** Whether the switch is enabled. */
   checked: boolean
-  /** Persist the next switch state. */
   onCheckedChange: (checked: boolean) => void
 }
 

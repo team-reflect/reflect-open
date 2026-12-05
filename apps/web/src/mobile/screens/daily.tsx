@@ -8,12 +8,13 @@ import { useSwipeTarget } from '@/mobile/use-swipe-target.ts'
 import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 
 /**
- * The mobile spine (Plan 19, Reflect Classic parity): a month header + week calendar strip
- * over a swipeable day carousel of daily notes. The strip and the carousel
- * stay in lockstep through `date` — tapping a strip day or swiping the
- * carousel both navigate a daily route, which flows back as `date` (though
- * mid-swipe the strip briefly leads, following the gesture's target day). A
- * floating `+` expands into new-note, new-task, and audio-memo capture actions.
+ * The mobile spine (Plan 19, Reflect Classic parity): a month header and week
+ * calendar strip over a swipeable day carousel of daily notes. The strip and
+ * the carousel stay in lockstep through `date`: tapping a strip day or
+ * swiping the carousel both navigate a daily route, which flows back as
+ * `date`. Mid-swipe, the strip briefly leads and follows the gesture's target
+ * day. A floating `+` expands into new-note, new-task, and audio-memo capture
+ * actions.
  *
  * Mounted once for the daily surface (a stable key in `MobileScreen`), so a
  * day change scrolls the carousel rather than remounting it.
@@ -21,20 +22,18 @@ import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 export function MobileDaily({ date }: { date: string }): ReactElement {
   const { arrivalSeq } = useScreenEntry()
   const { navigate } = useRouterActions()
-  // One live `today` for the whole surface: the strip marks today's cell and
-  // `goTo` below decide "is this today?" from the *same* value, so they
-  // can't disagree across the midnight rollover (which would otherwise route a
-  // tap on the highlighted today cell to a frozen `daily` date). Selecting
-  // today routes to the live `today` route, keeping the spine rolling over.
+  // One live `today` for the whole surface: the strip's today cell and `goTo`
+  // below decide "is this today?" from the same value, so they agree across
+  // the midnight rollover. Selecting today routes to the live `today` route,
+  // which keeps the spine rolling over.
   const today = useToday()
   // The identity of the arrival this screen shows. Every navigate and every
   // history move to another entry gives a new `arrivalSeq`, so any arrival,
   // including a date-preserving Today tap, mints a new key, which supersedes
   // the swipe state scoped to the old one.
   const navigationKey = `${arrivalSeq}:${date}`
-  // The day a swipe is heading toward, announced mid-swipe — the strip (and
-  // its rolling month title) follows it while the carousel still moves,
-  // instead of waiting for the settle-time route change.
+  // The day a swipe is heading toward, announced mid-swipe. The strip and its
+  // rolling month title follow it while the carousel still moves.
   const { targetDate, followSwipeTarget } = useSwipeTarget(navigationKey)
   // A strip tap is a jump and pushes a history entry. A swipe steps one day
   // and swaps the entry, so Back leaves the stream instead of walking every
@@ -46,10 +45,10 @@ export function MobileDaily({ date }: { date: string }): ReactElement {
     [navigate, today],
   )
 
-  // An explicit re-arrival at the day already shown — the Daily tab tapped
-  // while on today (Reflect Classic's double-tap-to-today lands here) — re-anchors the
-  // surface, and a capture arrival focuses the day's editor.
   const capture = useDailyCapture()
+  // An explicit re-arrival at the day already shown (the Daily tab tapped
+  // while on today) re-anchors the surface, and a capture arrival focuses the
+  // day's editor.
   const { resetSeq, focusDate, consumeFocus } = useDailyArrivals(date)
 
   return (

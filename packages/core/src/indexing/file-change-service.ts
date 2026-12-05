@@ -21,8 +21,8 @@ const fileChangeSchema: z.ZodType<FileChange> = z.object({
   path: z.string(),
   kind: z.enum(['upsert', 'remove']),
   /**
-   * The file's last-modified time (epoch ms), present on upserts. The re-index
-   * path stamps `notes.mtime` from it; removes (and older payloads) omit it.
+   * The file's last-modified time (epoch ms), present on upserts. Removes
+   * omit it.
    */
   modifiedMs: z.number().optional(),
 })
@@ -31,10 +31,8 @@ const fileChangesSchema = z.array(fileChangeSchema)
 export type { FileChange }
 
 /**
- * Where a batch came from. Most consumers ignore it; the ones that must tell
- * this device's own writes from everything else (the sync engine's dirty
- * mark, the iCloud shadow base) branch on it instead of guessing from
- * timing or content.
+ * Where a batch came from, so a reader can tell this device's own writes
+ * from everything else without guessing from timing or content.
  *
  * - `external`: observed on disk by the Rust watcher or the iCloud metadata
  *   query: another app, another device, or an echo of our own write.
@@ -44,9 +42,6 @@ export type { FileChange }
  */
 export type FileChangeSource = 'external' | 'own-write' | 'pull' | 'icloud-sweep'
 
-/**
- * One delivery on the file-change stream.
- */
 export interface FileChangeBatch {
   changes: FileChange[]
   source: FileChangeSource
@@ -72,8 +67,8 @@ export interface FileChangeService {
   subscribeReconcile(listener: () => void): Unlisten
   /**
    * Fan an in-process batch to every {@link subscribe} listener, exactly as
-   * if the watcher had reported it. Writes a sync pull applies must reach
-   * open editors and the index even before the watcher runs.
+   * if the watcher had reported it, so the writes reach open editors and
+   * the index before the watcher runs.
    */
   emit(batch: FileChangeBatch): void
   /**
@@ -85,9 +80,6 @@ export interface FileChangeService {
    * Start (or restart) the native watcher for the active graph.
    */
   startWatcher(): MaybePromise<void>
-  /**
-   * Stop the native watcher.
-   */
   stopWatcher(): MaybePromise<void>
 }
 

@@ -12,7 +12,9 @@ interface FoldedText {
   readonly sourceSpans: TextRange[]
 }
 
-/** Fold like the index while mapping expansions (`İ` → `i̇`) back to source text. */
+/**
+ * Fold like the index while mapping expansions (`İ` → `i̇`) back to source text.
+ */
 function foldWithSourceSpans(value: string): FoldedText {
   const trimStart = value.length - value.trimStart().length
   const sourceSpans: TextRange[] = []
@@ -128,7 +130,9 @@ function markRanges(title: string, ranges: TextRange[]): string {
   return marked + title.slice(previousEnd)
 }
 
-/** Merge FTS token matches and title-recall matches into one marked title. */
+/**
+ * Merge FTS token matches and title-recall matches into one marked title.
+ */
 export function highlightTitle(
   title: string,
   query: string,

@@ -6,7 +6,6 @@ import { useRouterActions } from '@/routing/router.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 interface NoteTrashActionProps {
-  /** Graph-relative path of the regular note to move into trash. */
   path: string
 }
 

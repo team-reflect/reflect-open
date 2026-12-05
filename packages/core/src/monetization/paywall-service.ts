@@ -53,16 +53,13 @@ export interface PaywallService {
    * {@link PaywallService.dismissSkippable}.
    */
   markSkippableShown: () => void
-  /**
-   * Closes the skippable paywall.
-   */
   dismissSkippable: () => void
   /**
    * The simulated phase, or `null` for the real one.
    */
   readonly phaseOverride: Store<PaywallPhase | null>
   /**
-   * Sets the simulated phase and forgets that the skippable paywall opened today.
+   * Also closes the skippable paywall and forgets that it opened today.
    */
   setPhaseOverride: (next: PaywallPhase | null) => void
   /**
@@ -102,9 +99,6 @@ interface GateInputs {
   readonly override: PaywallPhase | null
 }
 
-/**
- * The paywall visibility on iOS for the given inputs.
- */
 function computeGate({
   active,
   classic,
@@ -242,8 +236,8 @@ class PaywallServiceImpl implements PaywallService {
 
   async redeemCode(): Promise<void> {
     await this.#deps.appStore.presentOfferCodeRedeemSheet()
-    // A redeemed code normally arrives as a purchaseUpdated event; the
-    // refetch here covers a sheet that closed without emitting one.
+    // A redeemed code normally arrives as a purchaseUpdated event. This
+    // covers a sheet that closed without emitting one.
     this.#deps.subscription.invalidate()
   }
 }

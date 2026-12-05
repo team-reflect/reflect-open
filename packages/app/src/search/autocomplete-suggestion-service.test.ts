@@ -50,9 +50,6 @@ interface SetupOptions {
    * Answers `resolveOrCreateNoteWithTitle`.
    */
   create?: () => Promise<ResolveOrCreateNoteResult>
-  /**
-   * The address book.
-   */
   contacts?: readonly ContactMatch[]
   /**
    * Makes every address-book lookup reject.
@@ -167,9 +164,7 @@ async function setup(options?: SetupOptions) {
 }
 
 /**
-
  * Let the background work of an `onSelect` settle.
-
  */
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 20; turn++) {

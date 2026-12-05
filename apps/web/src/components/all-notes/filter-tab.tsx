@@ -7,7 +7,6 @@ interface FilterTabProps {
   onClick: () => void
 }
 
-/** One segment of the All Notes tag-filter group. */
 export function FilterTab({ label, active, onClick }: FilterTabProps): ReactElement {
   return (
     <button

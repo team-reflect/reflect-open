@@ -4,7 +4,6 @@ interface ChevronRightIconProps {
   className?: string
 }
 
-/** Reflect Classic's right chevron — a 24×24 currentColor fill. */
 export function ChevronRightIcon({ className }: ChevronRightIconProps): ReactElement {
   return (
     <svg

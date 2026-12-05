@@ -33,7 +33,9 @@ import { useDateFormat, useSemanticSearchEnabled } from '@/providers/settings-pr
 import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 
-/** A search hit resolved into the shared row shape. */
+/**
+ * A search hit resolved into the shared row shape.
+ */
 export function rowForHit(hit: FilteredSearchHit, dateFormat: DateFormat): NoteRowModel {
   return {
     path: hit.path,
@@ -55,33 +57,41 @@ export function rowForHit(hit: FilteredSearchHit, dateFormat: DateFormat): NoteR
   }
 }
 
-/** The tags matching a half-typed `#…` token, by folded-substring match. */
+/**
+ * The tags matching a half-typed `#…` token, by folded-substring match.
+ */
 export function matchingTagFacets(facets: TagFacet[], partial: string): TagFacet[] {
   const needle = foldTag(partial)
   return facets.filter((facet) => foldTag(facet.tag).includes(needle))
 }
 
 interface MobileAllNotesProps {
-  /** The live search text — lifted to the shell so it survives navigation. */
+  /**
+   * The live search text, lifted to the shell so it survives navigation.
+   */
   query: string
   onQueryChange: (query: string) => void
-  /** The active tag filter from the `allNotes` route (`null` = every note). */
+  /**
+   * The active tag filter from the `allNotes` route (`null` = every note).
+   */
   tag: string | null
-  /** The badge filters — lifted to the shell so they survive navigation. */
+  /**
+   * The badge filters, lifted to the shell so they survive navigation.
+   */
   filters: AllNotesFilters
   onFiltersChange: (filters: AllNotesFilters) => void
 }
 
 /**
- * The All tab (Plan 19, Reflect Classic parity): a virtualized fixed-row note list with an
- * embedded search bar and AND-composed filter badges. Everything is one
- * search path ({@link buildAllNotesSearch} → `searchAllNotes`): the plain
- * list is the empty query's recall feed (notes only, pinned first, uncapped),
- * badges and typed tokens narrow it, and free text switches to ranked FTS,
- * blended with semantic hits like the ⌘K palette when the model is ready. A
- * trailing `#…` token switches the bar into tag matching (Reflect Classic): suggestions
- * replace the badge row until the tag is picked or the token completed. The route's tag (a tag tap landed here)
- * rides along as a badge with a back affordance.
+ * The All tab (Plan 19, Reflect Classic parity): a virtualized fixed-row note
+ * list with an embedded search bar and AND-composed filter badges. Everything
+ * is one search path ({@link buildAllNotesSearch} to `searchAllNotes`): the
+ * plain list is the empty query's recall feed (notes only, pinned first,
+ * uncapped), badges and typed tokens narrow it, and free text switches to
+ * ranked FTS, blended with semantic hits when the model is ready. A trailing
+ * `#…` token switches the bar into tag matching: suggestions replace the badge
+ * row until the tag is picked or the token completed. The route's tag rides
+ * along as a badge with a back affordance.
  *
  * All is also where Chat lives (there is no Chat tab): the search text can be
  * asked as a question from the Ask row above the results, and the header's
@@ -104,15 +114,15 @@ export function MobileAllNotes({
   const enabled = graph !== null
 
   // The All-tab double-tap (`focusEditor` arrivals) lands in the search bar,
-  // the tab's capture surface — the daily double-tap's All-flavored twin.
+  // the tab's capture surface.
   const searchInputRef = useRef<Focusable>(null)
   useArrivalFocus(searchInputRef)
   const chat = useChatButton()
 
+  const dateFormat = useDateFormat()
   // Defer the query the index sees (desktop's search debounce): fast typing
   // coalesces while the input stays live, and a seeded query (a `search`
   // history entry) catches up within a frame instead of a fixed delay.
-  const dateFormat = useDateFormat()
   const deferredQuery = useDeferredValue(query)
   const pending = pendingTagToken(query)
   const parsed = useMemo(
@@ -201,8 +211,8 @@ export function MobileAllNotes({
       </ChromeTopBar>
       {/* A half-typed `#…` token is a tag being picked, not a question. */}
       {pending === null ? <MobileAskRow query={query} /> : null}
-      {/* Undefined hits mean "still fetching" only while the query can run —
-          with no bridge/graph it never will, and the empty state is honest. */}
+      {/* Undefined hits mean "still fetching" only while the query can run.
+          With no bridge or graph it never runs, and the empty state is true. */}
       {enabled && hits === undefined ? (
         <div
           role="status"
@@ -224,7 +234,9 @@ export function MobileAllNotes({
   )
 }
 
-/** The `#…` tag-matching mode's suggestion row (replaces the badge row). */
+/**
+ * The `#…` tag-matching mode's suggestion row (replaces the badge row).
+ */
 function TagSuggestions({
   facets,
   onPick,

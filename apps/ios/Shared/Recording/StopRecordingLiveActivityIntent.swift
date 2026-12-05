@@ -4,18 +4,17 @@ import RecordingShared
 #if canImport(AppIntents)
 import AppIntents
 
-/// The Live Activity's stop button (audio-memos wave 3). A
-/// `LiveActivityIntent` performs in the app's process without foregrounding
-/// it, so the lock screen can end a memo directly; the recording plugin
-/// observes the notification and finalizes the file natively (reason
-/// `remote`), and ingest follows the usual staged-file paths.
+/// The Live Activity's stop button. A `LiveActivityIntent` performs in the
+/// app's process without foregrounding it, so the lock screen can end a memo
+/// directly; the recording engine finalizes the file natively (reason
+/// `remote`).
 ///
-/// Compiled into BOTH the app target (execution) and the widget extension
-/// (the button references the type) — the standard shared-source pattern.
+/// Compiled into both the app target (which runs it) and the widget extension
+/// (whose button references the type).
 struct StopRecordingLiveActivityIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Stop recording"
-  /// Hidden from the Shortcuts app — `StopRecordingSiriIntent` is the
-  /// discoverable stop; this one exists only behind the activity's button.
+  /// Hidden from the Shortcuts app: `StopRecordingSiriIntent` is the
+  /// discoverable stop.
   static let isDiscoverable: Bool = false
 
   @MainActor

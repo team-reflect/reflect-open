@@ -15,9 +15,9 @@ interface KbdProps {
 }
 
 /**
- * One literal key in the original Reflect idiom — a small bordered pill that
- * annotates without shouting. Used for standalone hints (↑↓, esc); whole
- * bindings render through `ShortcutKeys`, which groups keys in one pill.
+ * One literal key in the original Reflect idiom: a small bordered pill that
+ * annotates without shouting. Whole bindings render through `ShortcutKeys`,
+ * which groups keys in one pill.
  */
 export function Kbd({ children, className }: KbdProps): ReactElement {
   return (

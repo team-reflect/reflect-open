@@ -22,7 +22,7 @@ interface AgentSkillAction {
  * Settings → Agents: one-click install of a per-graph agent skill under
  * `~/.agents/skills/`. The skill is named after the graph and teaches coding
  * agents (Claude Code and friends) to read this graph through the bundled
- * `reflect` CLI. macOS desktop only, like the iCloud section — the navigator
+ * `reflect` CLI. macOS desktop only, like the iCloud section, the navigator
  * hides the entry through the same gate (see use-visible-settings-sections).
  */
 export function AgentsSection(): ReactElement | null {

@@ -16,7 +16,6 @@ struct AppDirectories {
   var documents: URL
   /// The parent of the app's data directory.
   var applicationSupport: URL
-  /// The data store of the web view.
   var websiteDataStore: WKWebsiteDataStore
 
   @MainActor

@@ -11,9 +11,6 @@ export function useContactsState(): ContactsState {
   return useStore(contacts)
 }
 
-/**
- * Whether the Contacts permission is readable.
- */
 function selectContactsReadable(state: ContactsState): boolean {
   return contactsCanLookup(state, { contactsEnabled: true })
 }

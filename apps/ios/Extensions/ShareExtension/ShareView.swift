@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The share sheet's content: saving spinner → "Saved to Reflect" (then the
-/// sheet dismisses itself) or a failure with a Dismiss button. Copy stays
-/// short and action-free — the save starts on appear, no confirm step.
+/// The share sheet's content: a saving spinner, then "Saved to Reflect" (and
+/// the sheet dismisses itself) or a failure with a Dismiss button. The save
+/// starts on appear, with no confirm step.
 struct ShareView: View {
   @EnvironmentObject var state: ShareState
 

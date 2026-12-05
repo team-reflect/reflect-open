@@ -1,7 +1,7 @@
 //! The chat history write path: conversation + message upserts.
 //!
 //! Unlike every other table in the index, `chat_conversations`/`chat_messages`
-//! are **durable** — chat history is not derived from markdown and cannot be
+//! are **durable**: chat history is not derived from markdown and cannot be
 //! rebuilt, so `clear_index` and projection-wipe migrations must leave these
 //! rows alone. Mutations are plain functions over a [`Connection`]; the
 //! command layer ([`super`]) owns transactions and generation gating.
@@ -16,8 +16,7 @@ use crate::sql::{self, lit};
 
 /// Upsert the conversation row and the message row. The conversation keeps its
 /// original `title`/`created_ms` (set once, on insert) and bumps `updated_ms`;
-/// the message updates by **primary key** — deliberately not `INSERT OR
-/// REPLACE`, which deletes any row violating *any* unique constraint and would
+/// the message updates by **primary key**, not `INSERT OR REPLACE`, which deletes any row violating *any* unique constraint and would
 /// silently destroy another turn on a `(conversation_id, seq)` collision.
 ///
 /// `seq` is assigned **here**, inside the insert (`MAX(seq) + 1` over the

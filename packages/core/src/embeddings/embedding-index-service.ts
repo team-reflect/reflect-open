@@ -14,15 +14,13 @@ import { noop } from '@ocavue/utils'
 
 /**
  * The incremental embedding pass (Plan 09): chunk a note and send the chunk
- * set as one generation-pinned write. TS owns this orchestration, mirroring
- * the indexing pipeline. Rust (`embed_note_chunks`) keeps the vectors of
- * chunks whose hashes are stored under the runtime's model and embeds the
- * rest.
+ * set as one generation-pinned write. Rust (`embed_note_chunks`) keeps the
+ * vectors of chunks whose hashes are stored under the runtime's model and
+ * embeds the rest.
  *
  * A note's chunk set also carries its referenced assets' description bodies
- * (Plan 20 → semantic leg), mirroring the FTS fold — so a meaning-level query
- * about an image or PDF's contents surfaces the referencing note on the
- * semantic side of hybrid retrieval, not just on keyword matches.
+ * (Plan 20), mirroring the FTS fold, so semantic search finds a note by the
+ * contents of its images and PDFs.
  */
 
 export interface EmbedNoteOptions {
@@ -46,9 +44,8 @@ export interface EmbedNoteOptions {
 export type EmbeddingProgressListener = (visited: number, total: number, working: boolean) => void
 
 /**
-
- * How a backfill ended: every note visited, stopped by `signal`, or the note list unreadable.
-
+ * How a backfill ended: every note visited, stopped by `signal`, or the note
+ * list unreadable.
  */
 export type EmbeddingBackfillResult = 'completed' | 'aborted' | 'failed'
 
@@ -58,15 +55,13 @@ export interface EmbeddingBackfillOptions {
   modelId: string
   onProgress?: EmbeddingProgressListener | undefined
   /**
-   * Abort between notes (e.g. graph switch).
+   * Checked between notes.
    */
   signal?: AbortSignal
 }
 
 /**
-
  * Keeps each note's chunk vectors current (Plan 09).
-
  */
 export interface EmbeddingIndexService {
   /**
@@ -75,9 +70,6 @@ export interface EmbeddingIndexService {
    * when the note was not read: a template, deleted, or iCloud-evicted.
    */
   embedNote(options: EmbedNoteOptions): Promise<number | null>
-  /**
-   * Drop a deleted note's chunks + vectors (generation-pinned).
-   */
   removeNote(path: string, generation: number): Promise<void>
   /**
    * Backfill every indexed note after the embedding tables were wiped (a
@@ -100,13 +92,9 @@ export interface EmbeddingIndexService {
    * follow skipped, and every note after the embedding tables were wiped.
    *
    * The trigger is the post-apply signal, not the raw watcher stream.
-   * Ordering: `embed_note_chunks` drops chunks for paths without a `notes` row, so
-   * embedding a brand-new note off the raw file event could race its index
-   * apply and lose the chunks until the next backfill; post-apply, the row is
-   * always there. Coverage: asset description writes re-index their
-   * referencing notes *outside* the watcher pipeline and emit the same
-   * signal, and those notes must re-embed for the description text to reach
-   * semantic search.
+   * `embed_note_chunks` drops chunks for paths without a `notes` row, so a raw
+   * file event could race the index apply. Asset description writes also
+   * re-index their notes outside the watcher and emit the same signal.
    */
   follow(options: EmbeddingFollowOptions): Unlisten
 }
@@ -130,9 +118,6 @@ export interface EmbeddingIndexServiceDeps {
   readonly clock: ClockService
 }
 
-/**
- * What one backfill pass did, for its summary log line.
- */
 interface BackfillCounts {
   notes: number
   done: number
@@ -165,20 +150,18 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
     const { noteFile } = this.#deps
     const { path, generation, fileGeneration } = options
     if (isTemplatePath(path)) {
-      return null // templates are boilerplate — never embedded, never retrieved
+      return null // templates are boilerplate, never retrieved
     }
     let read: LocalNoteRead
     try {
       read = await noteFile.readLocal(path, fileGeneration)
     } catch {
-      return null // deleted between event and read; the remove path handles it
+      return null // deleted between event and read. The remove path handles it.
     }
     if (read.kind === 'evicted') {
-      // iCloud-evicted: reading would force an on-demand download, and the
-      // backfill sweeping a whole evicted graph would turn into thousands of
-      // serial blocking downloads. The pre-eviction vectors stay valid (rows
-      // survive eviction); if the note re-materializes with new content, the
-      // index-applied follow-up re-embeds it then.
+      // A read would force an on-demand iCloud download for each note of a
+      // backfill. The stored vectors survive eviction, and new content
+      // re-embeds through the index-applied follow-up.
       return null
     }
     const { content } = read
@@ -189,12 +172,9 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
       fileGeneration,
     )
     if (gathered.evicted.length > 0) {
-      // A referenced sidecar is iCloud-evicted. `embed_note_chunks` replaces the
-      // note's *entire* chunk set, so applying without that sidecar's body
-      // would silently drop its previously embedded chunks — and sidecars are
-      // untracked by the watcher, so nothing would ever restore them. Skip the
-      // whole note this pass; the stored vectors stay valid until the sidecar
-      // is local again.
+      // `embed_note_chunks` replaces the note's whole chunk set, so a write
+      // without the evicted sidecar's body would drop its chunks. The watcher
+      // does not track sidecars, so nothing would restore them. Skip the note.
       return null
     }
     const chunks = [
@@ -242,8 +222,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
           }).then(noop)
         })
         .catch((cause: unknown) => {
-          // A rejection here must not poison the queue (later change items
-          // chain off this promise) nor masquerade as a per-change failure.
+          // Keeps the queue alive for the change items chained after it.
           logger.error('embedding backfill failed:', cause)
         })
     }
@@ -251,7 +230,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
 
     const unlisten = indexLifecycle.onApplied((event) => {
       if (stopped.signal.aborted || event.generation !== generation) {
-        return // torn down, or a delayed emit from a superseded index session
+        return // a delayed emit from a superseded index session
       }
       if (event.changes === null) {
         queueBackfill(undefined) // a sync pass reports no per-file list
@@ -259,7 +238,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
       }
       for (const change of event.changes) {
         if (!isNotePath(change.path)) {
-          continue // asset-file changes ride the same batches — never embedded
+          continue // asset-file changes ride the same batches
         }
         // Now, not when the queued work runs: a stopped follow skips that work.
         this.#verified.delete(change.path)
@@ -286,7 +265,7 @@ class EmbeddingIndexServiceImpl implements EmbeddingIndexService {
   }
 
   /**
-   * One backfill pass. Callers run it on `#queue`.
+   * Callers run it on `#queue`.
    */
   async #runBackfill(options: EmbeddingBackfillOptions): Promise<EmbeddingBackfillResult> {
     const { clock, logger } = this.#deps

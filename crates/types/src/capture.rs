@@ -146,7 +146,6 @@ pub struct CaptureAck {
 }
 
 impl CaptureAck {
-    /// The success ack.
     pub fn queued() -> Self {
         Self {
             ok: true,
@@ -156,7 +155,6 @@ impl CaptureAck {
         }
     }
 
-    /// A failure ack.
     pub fn failed(code: CaptureErrorCode, message: String) -> Self {
         Self {
             ok: false,

@@ -22,7 +22,9 @@ interface GraphMenuItemProps {
   onSelect: () => void
 }
 
-/** A recent graph with separate color and switch actions in the same row. */
+/**
+ * A recent graph with separate color and switch actions in the same row.
+ */
 export function GraphMenuItem({
   graph,
   current,

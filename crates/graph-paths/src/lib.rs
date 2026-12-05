@@ -153,20 +153,13 @@ pub fn eviction_placeholder(path: &Path) -> Option<PathBuf> {
 }
 
 /// The kernel's dataless-file flag (`SF_DATALESS` in `<sys/stat.h>`): set on
-/// files whose bytes have been evicted to a file provider (modern macOS
-/// iCloud Drive). The file keeps its real path, logical size, and mtime, but
-/// any read blocks while `fileproviderd` re-materializes the bytes — so bulk
-/// passes must check this before reading, or a single pass turns into
-/// thousands of serial on-demand downloads.
+/// files whose bytes were evicted to a file provider (iCloud Drive). The file
+/// keeps its path, size, and mtime, but a read blocks while `fileproviderd`
+/// re-materializes the bytes, so bulk passes check this before reading.
 ///
-/// Checking `st_flags` for `SF_DATALESS` is Apple's documented detection for
-/// POSIX-level access (TN3150, "Getting ready for dataless files":
-/// <https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files>);
-/// the flag is also documented in `chflags(2)`, which marks it (with
-/// `UF_COMPRESSED`) as kernel-internal: userland can observe but never set
-/// it. The value is public ABI from the macOS SDK's `<sys/stat.h>` (also in
-/// Apple's open-source XNU, `bsd/sys/stat.h`), spelled out here because the
-/// `libc` crate does not bind it yet.
+/// Apple documents this check for POSIX-level access in TN3150:
+/// <https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files>.
+/// The `libc` crate does not bind the flag yet.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const SF_DATALESS: u32 = 0x4000_0000;
 

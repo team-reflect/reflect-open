@@ -12,23 +12,18 @@ import type { FileMeta } from './schemas.ts'
  *
  * Every answer is one of the spellings the index records for that reference
  * (`parseNote().assets`), so the asset privacy gate always sees the note that
- * displays a file: a candidate path the index stores verbatim, or — only for
- * a bare filename, which the index stores bare and the gate matches by
- * basename — a same-named file found in the catalog.
+ * displays a file. The answer is a candidate path the index stores verbatim,
+ * or, for a bare filename only, a same-named file found in the catalog (the
+ * gate matches bare references by basename).
  */
 
-/**
-
- * The vault's attachment files, indexed for synchronous lookups.
-
- */
 export interface AttachmentCatalog {
   /**
-   * Does a cataloged attachment live at this graph-relative path?
+   * `path` is graph-relative.
    */
   has(path: string): boolean
   /**
-   * Size in bytes of the cataloged attachment at this path, if any.
+   * Size in bytes.
    */
   size(path: string): number | undefined
   /**
@@ -38,9 +33,7 @@ export interface AttachmentCatalog {
 }
 
 /**
-
- * Image formats the editor renders inline; other attachments render as file pills.
-
+ * Image formats the editor renders inline. Other attachments render as file pills.
  */
 const IMAGE_EXTENSIONS = new Set(['avif', 'bmp', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'])
 
@@ -74,20 +67,12 @@ class AttachmentCatalogImpl implements AttachmentCatalog {
   }
 }
 
-/**
- * Build a catalog from an attachment listing (`listAttachments`).
- */
 export function createAttachmentCatalog(
   files: readonly Pick<FileMeta, 'path' | 'size'>[],
 ): AttachmentCatalog {
   return new AttachmentCatalogImpl(files)
 }
 
-/**
-
- * Does this graph-relative attachment path render as an inline image?
-
- */
 export function isImageAttachmentPath(path: string): boolean {
   const dot = path.lastIndexOf('.')
   return dot !== -1 && IMAGE_EXTENSIONS.has(path.slice(dot + 1).toLowerCase())
@@ -101,10 +86,10 @@ export function isImageAttachmentPath(path: string): boolean {
  * The first candidate spelling that exists wins (source-relative before
  * vault-root, as CommonMark and Obsidian read it). A bare filename that
  * matches neither falls back to Obsidian's shortest-path rule: a same-named
- * file anywhere in the vault. Otherwise — no catalog yet, or a missing file —
- * the vault-root reading is the answer: that is how Reflect writes `assets/…`
- * links, so its own images render before the catalog loads, and a missing
- * file shows as broken rather than vanishing.
+ * file anywhere in the vault. Otherwise (no catalog yet, or a missing file)
+ * the vault-root reading is the answer. Reflect writes `assets/` links that
+ * way, so its own images render before the catalog loads, and a missing file
+ * shows as broken.
  */
 export function resolveAttachmentLink(
   sourcePath: string,

@@ -131,8 +131,7 @@ describe('MobileOnboardingService warm', () => {
     expect(context.resolveCalls()).toBe(1)
     stop()
 
-    // Consume-once: the slot is a boot hint, not a cache — a second boot
-    // must fall back to its own fresh call.
+    // The slot is a boot hint, not a cache: a second boot makes its own fresh call.
     context.service.boot()
     expect(context.resolveCalls()).toBe(2)
   })
@@ -175,9 +174,8 @@ describe('MobileOnboardingService boot', () => {
     expect(context.graphSession.get().status).toBe('choosing')
     expect(context.graphSession.get().graph).toBeNull()
     expect(context.service.get().storageInfo).toEqual(STORAGE)
-    // The roots must stay untouched until the user chooses — the GitHub clone
-    // path needs the local one empty (`git_clone` refuses a non-empty
-    // directory), and opening the iCloud one would bootstrap + seed it.
+    // The roots stay untouched until the user chooses: `git_clone` refuses a
+    // non-empty local root, and opening the iCloud one would seed it.
     expect(context.opened).toEqual([])
     expect(context.storage.createdGraphs()).toEqual([])
   })
@@ -194,9 +192,7 @@ describe('MobileOnboardingService boot', () => {
     })
     context.service.boot()
 
-    // Onboarding must not wait on the container lookup — on a fresh install
-    // that call can take a long time, and it used to hold the whole app on a
-    // bare "Loading…" screen.
+    // Onboarding does not wait on the container lookup, which is slow on a fresh install.
     await expect.poll(() => context.service.get().needsOnboarding).toBe(true)
     expect(context.service.get().resolving).toBe(true)
     // The sandbox root seeds instantly so the on-device/GitHub paths work.
@@ -309,8 +305,7 @@ describe('MobileOnboardingService boot', () => {
     context.service.boot()
 
     await expect.poll(() => context.graphSession.get().status).toBe('choosing')
-    // No silent fallback to the empty local root — that would look like the
-    // user's notes vanished. The error names the fix instead.
+    // No silent fallback to the empty local root: the notes would look gone.
     expect(context.service.get().needsOnboarding).toBe(false)
     expect(context.graphSession.get().error).toMatch(/iCloud isn’t available/)
     expect(context.opened).toEqual([])
@@ -429,7 +424,7 @@ describe('MobileOnboardingService completeOnboarding', () => {
     expect(context.service.get().kind).toBe('icloud')
     expect(context.storage.createdGraphs()).toEqual([ICLOUD_GRAPH])
     await context.settings.flush()
-    // WHICH graph is remembered by name — never by container path.
+    // The graph is remembered by name, never by container path.
     expect(context.settings.saves().at(-1)).toMatchObject({
       mobileOnboarded: true,
       mobileStorage: 'icloud',
@@ -493,9 +488,7 @@ describe('MobileOnboardingService completeOnboarding', () => {
       'Couldn’t open your notes — please try again.',
     )
 
-    // Open failed → onboarding stays up (the screen surfaces the thrown error)
-    // for an in-app retry, and the flag is never persisted — no way to get
-    // stranded past onboarding on a broken open.
+    // A failed open keeps onboarding up for a retry and never persists the flag.
     expect(context.service.get().needsOnboarding).toBe(true)
     expect(context.graphSession.get().graph).toBeNull()
     expect(context.settings.saves()).toEqual([])

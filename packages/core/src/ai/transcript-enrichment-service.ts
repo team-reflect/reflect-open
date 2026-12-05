@@ -159,21 +159,17 @@ function retainsTranscriptContent(transcript: string, formatted: string): boolea
 /**
  * Past this the formatting model reliably times out or fails the verbatim
  * equivalence check (`retainsTranscriptContent`), so the call would be paid
- * and then discarded. Roughly forty minutes of speech.
+ * and then discarded.
  */
 export const FORMAT_MAX_CHARS = 24_000
 
 /**
- * A title needs the opening of the meeting, not its entirety — and capping
- * the input keeps the title call's cost flat no matter how long the session
- * ran.
+ * A title needs only the opening of the meeting, and the cap keeps the title
+ * call's cost flat however long the session ran.
  */
 export const TITLE_INPUT_MAX_CHARS = 4_000
 
 export interface EnrichSessionTranscriptInput {
-  /**
-   * The stitched session transcript.
-   */
   readonly transcript: string
   /**
    * Small-model credentials for formatting and naming; `null` skips both.

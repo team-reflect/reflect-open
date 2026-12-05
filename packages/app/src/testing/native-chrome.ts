@@ -6,10 +6,6 @@ import {
   type NativeChromeService,
 } from '../mobile/native-chrome-service.ts'
 
-/**
- * A {@link NativeChromeHost} that records the posted messages and sends
- * intents on demand.
- */
 export interface TestNativeChromeHost extends NativeChromeHost {
   /**
    * Every message posted so far, oldest first.
@@ -48,9 +44,9 @@ export function createTestNativeChromeHost(): TestNativeChromeHost {
 }
 
 /**
- * A {@link NativeChromeService} over `host` with a test clock: enabled with a
- * host, disabled without one.
+ * Enabled with a host, disabled without one.
  */
+
 export function createTestNativeChromeService(host?: NativeChromeHost): NativeChromeService {
   return createNativeChromeService({ host, clock: createTestClockService() })
 }

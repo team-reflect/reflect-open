@@ -50,8 +50,7 @@ describe('AudioMemoButton', () => {
     const view = await renderButton()
 
     // aria-disabled (not `disabled`) keeps pointer events alive so the
-    // explanatory tooltip can fire; the reason copy itself is asserted in the
-    // provider test.
+    // tooltip can fire; the provider test asserts the reason copy.
     const micButton = view.getByRole('button', { name: 'Record audio memo' })
     await expect.element(micButton).toHaveAttribute('aria-disabled', 'true')
     expect(micButton.element()).toHaveProperty('disabled', false)

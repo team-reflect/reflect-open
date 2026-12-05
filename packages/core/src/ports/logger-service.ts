@@ -22,9 +22,6 @@ class ConsoleLoggerImpl implements LoggerService {
   }
 }
 
-/**
- * A logger that writes to the global `console`.
- */
 export function createConsoleLogger(): LoggerService {
   return new ConsoleLoggerImpl()
 }

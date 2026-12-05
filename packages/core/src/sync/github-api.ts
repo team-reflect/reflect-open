@@ -4,11 +4,10 @@ import { AppError } from '../errors.ts'
 export const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' }
 
 /**
- * Read and validate a JSON response body. A body that isn't JSON at all (an
- * HTML error page from a proxy or an overloaded GitHub) means the request
- * never got a real protocol answer — `network`, so it stays retryable and is
- * never mistaken for a dead credential. A JSON body the schema rejects is an
- * API contract change — `parse`.
+ * Read and validate a JSON response body. A non-JSON body (an HTML error page
+ * from a proxy or an overloaded GitHub) is a `network` error, so it stays
+ * retryable and is never mistaken for a dead credential. A JSON body the
+ * schema rejects is an API contract change: `parse`.
  */
 export async function readJson<Schema extends z.ZodType>(
   response: Response,
@@ -34,7 +33,9 @@ export async function readJson<Schema extends z.ZodType>(
   return parsed.data
 }
 
-/** Standard `api.github.com` request headers (shared with the gists module). */
+/**
+ * Standard `api.github.com` request headers.
+ */
 export function apiHeaders(token: string): Record<string, string> {
   return {
     Accept: 'application/vnd.github+json',

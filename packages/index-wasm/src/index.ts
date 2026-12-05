@@ -16,9 +16,6 @@ const COMMANDS: ReadonlySet<string> = new Set(index_commands())
  * The note files of the graph that an index belongs to.
  */
 export interface WasmIndexFiles {
-  /**
-   * Every note file.
-   */
   list(): FileMeta[]
   /**
    * Move the note file at `from` to `to`; throw when the move fails.

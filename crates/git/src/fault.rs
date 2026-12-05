@@ -56,8 +56,8 @@ pub(super) fn arm(point: FaultPoint, fault: Fault) {
     });
 }
 
-/// Called by the git primitives at each [`FaultPoint`]. A no-op unless the
-/// current thread armed that point.
+/// Applies the fault armed at `point` on the current thread. A no-op unless
+/// the current thread armed that point.
 pub(super) fn trip(point: FaultPoint) -> AppResult<()> {
     let fault = ARMED.with(|armed| armed.borrow_mut().remove(&point));
     match fault {

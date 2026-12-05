@@ -3,18 +3,21 @@ import { errorMessage, redactRemoteUrl, type ConnectGitHostInput } from '@reflec
 import { useGitSyncActions } from '@/providers/sync-provider.tsx'
 
 export interface ConnectGitHostForm {
-  /** The form, for a `FormProvider` around {@link ConnectGitHostFields}. */
+  /**
+   * The form, for a `FormProvider` around {@link ConnectGitHostFields}.
+   */
   form: UseFormReturn<ConnectGitHostInput>
-  /** The form's submit handler: probe the host, store the sign-in, connect. */
+  /**
+   * Probes the host, stores the sign-in, then connects.
+   */
   submit: (event?: React.BaseSyntheticEvent) => Promise<void>
 }
 
 /**
- * The "Other host" form, shared by the desktop dialog and the mobile sheet:
- * `react-hook-form` owns the fields, the pending state (`isSubmitting`) and
- * the host's refusal (the `root` error), so each shell only renders. The
- * graph's host connector checks the sign-in with the host before it stores
- * anything, so a refusal lands inline with the fields intact.
+ * The "Other host" form. `react-hook-form` owns the fields, the pending state
+ * (`isSubmitting`) and the host's refusal (the `root` error). The host
+ * connector checks the sign-in before it stores anything, so a refusal shows
+ * inline with the fields intact.
  */
 export function useConnectGitHostForm({
   remoteUrl,
@@ -25,7 +28,9 @@ export function useConnectGitHostForm({
    * updates the sign-in only; without it the form connects a repository.
    */
   remoteUrl: string | undefined
-  /** Called once the host accepted the sign-in and the graph is connected. */
+  /**
+   * Called once the host accepted the sign-in and the graph is connected.
+   */
   onDone: () => void
 }): ConnectGitHostForm {
   const { connectGitHost, updateGitHostSignIn } = useGitSyncActions()

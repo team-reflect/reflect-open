@@ -1,14 +1,12 @@
 /*
  * The calendar strip's month-label roll (month-title.tsx). Inline rendering
  * owns the resting state (a single plain label); these keyframes only
- * describe the journey there — moving to a later month both labels roll up
- * one full line box, to an earlier month they roll down. The container clips
- * to a single line, so the labels travel their full height (100%) and move
- * in lockstep like a ticker: same duration and curve on both, or the strip
- * shears apart. Opacity only softens the clip edges — the incoming label is
- * fully opaque well before it settles, the outgoing one holds full opacity
- * until it is mostly out. month-title.tsx removes the outgoing label when
- * its animation finishes.
+ * describe the journey there. Moving to a later month, both labels roll up
+ * one full line box; to an earlier month, they roll down. The container clips
+ * to a single line, so the labels travel their full height and move in
+ * lockstep like a ticker: same duration and curve on both, or the strip
+ * shears apart. Opacity only softens the clip edges. month-title.tsx removes
+ * the outgoing label when its animation finishes.
  */
 
 .month-title-enter-up {

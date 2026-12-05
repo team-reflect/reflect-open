@@ -6,16 +6,21 @@ import { SettingsField } from './field.tsx'
 interface SettingsTextareaFieldProps {
   legend: string
   description: string
-  /** Accessible name of the textarea. */
   ariaLabel: string
   value: string
   placeholder: string
-  /** Characters kept on save; longer drafts show a warning and are truncated. */
+  /**
+   * Characters kept on save; longer drafts show a warning and are truncated.
+   */
   maxLength: number
   rows: number
-  /** Canonicalize a draft before it is saved or compared with the default. */
+  /**
+   * Canonicalizes a draft before it is saved or compared with the default.
+   */
   normalize: (value: string) => string
-  /** Persist a normalized value (`''` clears it). */
+  /**
+   * Persists a normalized value (`''` clears it).
+   */
   onSave: (value: string) => void
 }
 

@@ -9,24 +9,21 @@ interface ScrollRestoredProps {
 }
 
 /**
- * A scroll container wired to the router's per-entry scroll memory (Plan 06b):
- * it reports its offset as the user scrolls and restores the saved offset when
- * a history entry is revisited via back/forward. The daily stream does the same
- * through its virtualizer; this is for plain views (note, search).
+ * A scroll container wired to the router's per-entry scroll memory: it saves
+ * its offset as the user scrolls and restores it when a history entry is
+ * revisited.
  *
- * The container is positioned (`relative`) so absolutely-positioned
- * descendants — `sr-only` controls especially — resolve against it and scroll
- * with the content. Without it they escape to the workspace column at their
- * static offsets, overflowing the frame into a second scrollbar.
+ * The container is `relative` so absolutely positioned descendants (`sr-only`
+ * controls especially) resolve against it and scroll with the content, instead
+ * of overflowing the frame into a second scrollbar.
  */
 export function ScrollRestored({ className, style, children }: ScrollRestoredProps): ReactElement {
   const { entryId } = useScreenEntry()
   const { saveScroll, loadScroll } = useScreenScroll()
   const ref = useRef<HTMLDivElement | null>(null)
 
-  // Re-run whenever the history entry changes (back/forward, or note→note in
-  // the same mounted container): restore the entry's offset, or reset to the
-  // top for an entry that has none — never carry the previous view's position.
+  // Re-run whenever the history entry changes, also note to note in the same
+  // mounted container: restore the entry's offset, or reset to the top.
   useEffect(() => {
     if (ref.current) {
       const saved = loadScroll()

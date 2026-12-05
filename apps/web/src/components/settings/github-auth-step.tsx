@@ -11,14 +11,13 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 interface GithubAuthStepProps {
   /**
    * Fired with the verified identity once a credential is stored and GitHub
-   * has confirmed it (or a valid one already was) — a mistyped token fails
-   * right here, never at the first sync.
+   * has confirmed it (or a valid one already was), so a mistyped token fails
+   * here, never at the first sync.
    */
   onAuthed: (user: GithubUser) => void
   /**
    * The backup repository the token should be scoped to, when the wizard
-   * already knows it — the instructions name it instead of speaking
-   * abstractly about "your repository".
+   * already knows it. The instructions name it.
    */
   repoName?: string | undefined
 }
@@ -26,12 +25,11 @@ interface GithubAuthStepProps {
 const FIELD_LABEL_CLASS = 'text-xs font-medium text-text-secondary'
 
 /**
- * The shared "sign in to GitHub" step (desktop's connect dialog and the
- * mobile connect drawer): the guided device flow, with fine-grained-PAT entry
- * as the alternative. Every path ends in a `GET /user` round-trip
- * (`GithubAuthService.getSignedInUser`), so the step only completes with a credential
- * GitHub actually accepts — and the caller learns *who* signed in, which the
- * wizard uses to connect `owner/name` without ever asking for the owner.
+ * The shared "sign in to GitHub" step: the guided device flow, with
+ * fine-grained-PAT entry as the alternative. Every path ends in a `GET /user`
+ * round-trip (`GithubAuthService.getSignedInUser`), so the step completes only
+ * with a credential GitHub accepts, and the caller learns who signed in. The
+ * wizard uses that to connect `owner/name` without asking for the owner.
  */
 export function GithubAuthStep({ onAuthed, repoName }: GithubAuthStepProps): ReactElement {
   const { githubAuth } = useCoreServices()
@@ -39,17 +37,17 @@ export function GithubAuthStep({ onAuthed, repoName }: GithubAuthStepProps): Rea
   const deviceFlow = useDeviceFlowAuth()
   const pat = useAsyncAction()
   const [patValue, setPatValue] = useState('')
-  // The device flow leads; the PAT path stays one click away (some users
-  // prefer a scoped token; GHES needs it).
+  // The PAT path stays one click away: some users prefer a scoped token, and
+  // GHES needs it.
   const [usePat, setUsePat] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  /** Opening the browser failed — show the URL, the only way left to get there. */
+  // When opening the browser fails, the URL is the only way left to get there.
   const [openFailed, setOpenFailed] = useState(false)
   const authedRef = useRef(false)
 
-  // Auth can complete twice — the mount-time probe of a stored credential
-  // racing a fresh sign-in — and the parent advances (and connects) on every
-  // call, so completion must be single-shot.
+  // Auth can complete twice (the mount-time probe of a stored credential racing
+  // a fresh sign-in), and the parent advances on every call, so completion
+  // must be single-shot.
   function reportAuthed(user: GithubUser): void {
     if (authedRef.current) {
       return
@@ -59,9 +57,9 @@ export function GithubAuthStep({ onAuthed, repoName }: GithubAuthStepProps): Rea
   }
   const reportStoredUser = useEffectEvent(reportAuthed)
 
-  // Already signed in with a working credential (e.g. connecting a second
-  // graph) → skip the step. A stored-but-rejected credential is cleared by
-  // getSignedInUser, so the step stays visible and explains itself.
+  // Skip the step when already signed in with a working credential (e.g.
+  // connecting a second graph). `getSignedInUser` clears a stored-but-rejected
+  // credential, so the step stays visible.
   useEffect(() => {
     let cancelled = false
     void githubAuth
@@ -95,10 +93,10 @@ export function GithubAuthStep({ onAuthed, repoName }: GithubAuthStepProps): Rea
   }
 
   /**
-   * The code goes to the clipboard *before* the browser opens — GitHub's
-   * device page asks for it immediately, and once the browser has focus the
-   * code in this dialog is out of sight. If copying isn't possible, hold the
-   * handoff and have the user copy by hand first.
+   * The code goes to the clipboard before the browser opens: GitHub's device
+   * page asks for it immediately, and once the browser has focus the code in
+   * this dialog is out of sight. If copying fails, hold the handoff and have
+   * the user copy by hand first.
    */
   async function copyCodeAndOpen(flow: {
     userCode: string
@@ -124,9 +122,9 @@ export function GithubAuthStep({ onAuthed, repoName }: GithubAuthStepProps): Rea
 
   async function savePat(): Promise<void> {
     const token = patValue.trim()
-    // Keychain writes can fail (locked keychain, denied access) and GitHub
-    // can reject the token — the action envelope surfaces both inline, and
-    // the empty-token check goes through the same envelope.
+    // Keychain writes can fail (locked keychain, denied access) and GitHub can
+    // reject the token. The action envelope surfaces both inline, and the
+    // empty-token check uses it too.
     await pat.run(async () => {
       if (token.length === 0) {
         throw new Error('Paste a token first.')

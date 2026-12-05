@@ -113,13 +113,7 @@ export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServic
    * The host connector of every main-window graph session.
    */
   readonly gitHostConnector?: GitHostConnector
-  /**
-   * The activity signals the services follow.
-   */
   readonly activity?: ActivityPort
-  /**
-   * The progress port the services report to.
-   */
   readonly progress?: ProgressPort
   /**
    * Which window the services run in; defaults to the main window.
@@ -130,15 +124,11 @@ export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServic
    * {@link createGraphServices} with the lifecycles of {@link testGraphLifecycles}.
    */
   readonly createGraphServices?: (session: GraphSession, deps: GraphServicesDeps) => GraphServices
-  /**
-   * The index database: `createTestDatabaseService()` in Node.js tests,
-   * `createTestDatabaseService()` in desktop browser tests.
-   */
   readonly database: TestDatabaseService
 }
 
 /**
- * The lifecycles a test session runs: the main window runs the backup, the
+ * The lifecycles a test session runs: the main window runs git sync, the
  * capture drain, the iCloud conflict sweeps of an iCloud root and, off
  * mobile, the asset descriptions. No session refreshes iCloud downloads.
  */
@@ -156,7 +146,7 @@ function testGraphLifecycles(session: GraphSession, platform: PlatformFacts): Gr
 }
 
 /**
- * The services that {@link createTestCoreServices} passes as adapters.
+ * The test doubles of the edge adapters.
  */
 function createTestEdgeServices() {
   return {

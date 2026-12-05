@@ -38,15 +38,12 @@ interface SnippetTaskClick {
  * Reads, edits and adds round-checkbox tasks across notes (Plan 18), plus the
  * struck set.
  *
- * The struck set is Reflect Classic's middle state where a checked task keeps showing
- * (struck) in the list until you archive it. It is view state, not durable
- * state: a checked task is already `[x]` on disk, and "archived" only means
- * "stop showing it in the active list", which the markdown does not encode.
- * It holds the ids of the tasks this service completed, so it resets on app
- * restart and on a graph switch, and it survives navigating away from Tasks
- * and back. A fresh launch is clean: only what you checked in this run
- * lingers struck, and the whole historical pile stays behind the "show
- * archived" filter.
+ * The struck set is Reflect Classic's middle state where a checked task keeps
+ * showing (struck) in the list until you archive it. It is view state: a
+ * checked task is already `[x]` on disk, and the markdown does not encode
+ * "archived". It holds the ids of the tasks this service completed, so it
+ * resets on app restart and on a graph switch, and survives navigating away
+ * from Tasks and back.
  */
 export interface TaskService extends Store<TaskStoreView> {
   /**
@@ -68,17 +65,13 @@ export interface TaskService extends Store<TaskStoreView> {
    * function runs.
    */
   includeCompleted(): Unlisten
-  /**
-   * The changes the user makes to tasks.
-   */
   readonly commands: TaskCommands
   /**
    * The clicked snippet checkbox against the anchor for the same index. The
-   * view and the anchors enumerate the same markdown independently (the
-   * render walk vs the core's parse — see `extractSnippetTasks`), so index,
-   * state, and the item's own first-line text must all agree; any mismatch
-   * means the two walks drifted, and a toggle would hit the wrong task. A
-   * drift is reported as a failed operation and answers `null`.
+   * view and the anchors enumerate the same markdown independently (see
+   * `extractSnippetTasks`), so index, state, and first-line text must all
+   * agree. A mismatch means the two walks drifted: it is reported as a failed
+   * operation and answers `null`.
    */
   resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): SnippetTask | null
   /**
@@ -301,9 +294,6 @@ class TaskServiceImpl implements TaskService {
     } while (this.#readAgain && !signal.aborted)
   }
 
-  /**
-   * Read every task of the notes at `paths` into the store.
-   */
   async #readPaths(paths: readonly string[]): Promise<void> {
     this.#adoptSession()
     await this.#readPathsInto(this.#store, paths)

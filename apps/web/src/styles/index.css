@@ -125,7 +125,7 @@ Cascade layer order, low to high priority.
   --shadow-app-input: var(--ds-shadow-app-input);
   --shadow-edge: var(--ds-shadow-edge);
 
-  /* 12px chrome text (Reflect Classic's `text-xs`; the DS `--text-xs` is 13px). */
+  /* Reflect Classic's `text-xs` chrome size, one step below the DS `--text-xs`. */
   --text-2xs: var(--ds-text-2xs);
   --text-2xs--line-height: 1.25;
   /* Shared subject size for regular-note titles and daily-note dates. */
@@ -167,7 +167,7 @@ Cascade layer order, low to high priority.
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* shadcn's classic radius scale off the DS house radius (0.5rem): with that
+  /* shadcn's classic radius scale off the DS house radius: with that
      base these formulas reproduce Tailwind's default scale exactly, so
      existing rounded-* usage doesn't shift. 2xl+ keep Tailwind defaults. */
   --radius-sm: calc(var(--radius) - 4px);
@@ -176,7 +176,6 @@ Cascade layer order, low to high priority.
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Motion tokens: easing curves and durations. */
 @theme {
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --duration-sheet: 450ms;
@@ -352,14 +351,14 @@ body {
   }
 }
 
-/* ---- Editor (Plan 05) ------------------------------------------------------
+/* ---- Editor ----------------------------------------------------------------
    meowdown reads its theme from `--meowdown-*` variables; we remap them to
    Reflect tokens. This lives on `html:root`, not `.reflect-editor`: meowdown
    renders the block handle and slash/tag/wikilink menus as DOM siblings of the
    editable element (menus hoist into the top layer via the Popover API), so
    element-scoped vars never reach them, which is why the popover surface vars
    (`--meowdown-popover-*`) must live here too. `html:root` is unlayered, so it
-   beats meowdown's now-layered (`@layer meowdown`) `:root` defaults regardless
+   beats meowdown's layered (`@layer meowdown`) `:root` defaults regardless
    of load order; the accent stays Reflect purple, so meowdown's orange default
    never shows here. */
 
@@ -390,7 +389,7 @@ html:root {
 /* Editor reading size (Settings → Editor → "Text size"). The size lives in a
    variable on the document root so the `.reflect-editor` rules below resolve
    whatever the user picked; `EditorTextSizeEffect` mirrors the setting onto
-   `[data-editor-text-size]`. Medium is the DS prose default (16px); small and
+   `[data-editor-text-size]`. Medium is the DS prose default; small and
    large step one DS size down/up. The `:root` fallback keeps medium before the
    effect has run (and in tests that never mount it). */
 :root {
@@ -425,7 +424,6 @@ html:root {
   --meowdown-h1-size: var(--text-note-subject);
   --meowdown-h2-size: var(--text-lg);
   --meowdown-h3-size: var(--text-base);
-  /* TODO: replace the hard-coded 15px with a design-system token. */
   --meowdown-h4-size: 0.9375rem;
   --meowdown-h5-size: var(--text-sm);
   --meowdown-h6-size: var(--text-xs);
@@ -435,8 +433,8 @@ html:root {
 }
 
 /* The primary note editor (the note pane and every daily-stream row, both via
-   NotePane) reads at the user's chosen text size (Settings, Editor, "Text size";
-   default 16px) instead of inheriting <body>'s 14px chrome size. Scoped to this
+   NotePane) reads at the user's chosen text size (Settings, Editor, "Text size")
+   instead of inheriting <body>'s chrome size. Scoped to this
    class, never bare `.reflect-editor`, so read-only previews keep their own
    compact sizes. */
 .reflect-note-surface {
@@ -447,7 +445,7 @@ html:root {
   --editor-content-gutter: 2rem;
 }
 
-/* The reading gutter: pads content into a centered ~42rem column while the element
+/* The reading gutter: pads content into a centered column while the element
    itself spans the pane's full width. Two uses:
    - On a normal note's editor (route-content.tsx) so the editor stretches edge to
      edge and its side gutters are part of it; pointer events there (block-handle
@@ -460,7 +458,7 @@ html:root {
   padding-inline: var(--editor-content-gutter, max(2rem, calc((100% - 42rem) / 2)));
 }
 
-/* Mobile note-body gutter: 1rem past the safe area, which on iPad also covers
+/* Mobile note-body gutter past the safe area, which on iPad also covers
    an overlapping sidebar. This mirrors `.reflect-content-gutter`'s cascade
    role: the class must be un-layered so it beats `.reflect-editor { padding: 0; }`
    on the contenteditable itself. */
@@ -509,18 +507,18 @@ html:root {
 }
 
 /* The wiki-link hover card's compact body (wiki-link-hover-preview.tsx).
-   Meowdown's card is a 20 × 12rem glimpse; the editor's display sizes (20px
-   H1, rem-sized checkboxes) overwhelm its 13px body text, so the type ramp
+   The editor's display sizes (H1, rem-sized checkboxes) overwhelm the card's
+   small body text, so the type ramp
    re-scales here: one pixel per level, with H5 at body size, the same shape as
    the editor's ramp. The daily date subject matches H1. Unlayered, so these
    win over meowdown's `@layer meowdown` theme rules. */
 .reflect-hover-preview .reflect-editor {
-  --meowdown-h1-size: 1.0625rem; /* 17px */
-  --meowdown-h2-size: 1rem; /* 16px */
-  --meowdown-h3-size: 0.9375rem; /* 15px */
-  --meowdown-h4-size: 0.875rem; /* 14px */
-  --meowdown-h5-size: 0.8125rem; /* 13px */
-  --meowdown-h6-size: 0.75rem; /* 12px */
+  --meowdown-h1-size: 1.0625rem;
+  --meowdown-h2-size: 1rem;
+  --meowdown-h3-size: 0.9375rem;
+  --meowdown-h4-size: 0.875rem;
+  --meowdown-h5-size: 0.8125rem;
+  --meowdown-h6-size: 0.75rem;
 }
 .reflect-hover-preview .reflect-daily-subject {
   font-size: 1.0625rem;
@@ -573,9 +571,9 @@ html:root {
 .reflect-task-preview {
   color: inherit;
   font-size: var(--text-sm, 0.875rem);
-  /* 24px at text-sm. Unitless, so the `font-size: 0` spans that hide link
-     syntax inherit a zero line-height; an absolute value would give each one a
-     24px line box that makes the row taller. */
+  /* Unitless, so the `font-size: 0` spans that hide link syntax inherit a zero
+     line-height; an absolute value would give each one a full line box that
+     makes the row taller. */
   line-height: calc(24 / 14);
 }
 .reflect-task-preview p,
@@ -614,7 +612,7 @@ html:root {
 /* Incoming-backlink snippet (BacklinkSnippet): one referencing line rendered as
    rich text through MarkdownView. The view carries `reflect-editor` so chips and
    inline marks share the editor's styling; these rules keep it in the panel's
-   compact 12px line box (the wrapper clamps it to two lines). meowdown is
+   compact line box (the wrapper clamps it to two lines). meowdown is
    layered, so these unlayered rules win without a `.ProseMirror` compound. */
 .reflect-backlink-snippet .reflect-editor {
   --meowdown-block-padding: 0px;
@@ -629,7 +627,7 @@ html:root {
 }
 /* Only round `+ [ ]` Reflect tasks write back from a snippet (Reflect Classic's backlink
    checkboxes were Reflect tasks); a square GFM box is plain markdown, so its
-   checkbox stays inert — no click, no hover grow. */
+   checkbox stays inert: no click, no hover grow. */
 .reflect-backlink-snippet
   .prosemirror-flat-list[data-list-kind='task']:not([data-list-marker='+'])
   > .list-marker {
@@ -683,16 +681,10 @@ html:root {
   color: var(--text-secondary);
 }
 
-/* Tags render via meowdown's `.md-tag` (an accent pill, our purple); the task
-   checkbox border comes from meowdown's default (1px muted). The resting bullet
-   dot is a lighter gray via `--meowdown-bullet` on `html:root` above; a collapsed
-   bullet keeps meowdown's themed purple dot. */
-
 /* meowdown's list marker column is 1lh wide, which leaves a centered checkbox
    too close to its label. A wider column keeps bullets, checkboxes, and numbers
-   centered on one axis with room before the text.
-   TODO: replace these three rules with one variable once meowdown exposes the
-   marker column width (it hard-codes `1lh` in all three places). */
+   centered on one axis with room before the text. meowdown hard-codes the
+   column width in three places, so each one needs its own rule. */
 .reflect-editor .prosemirror-flat-list > .list-marker {
   width: var(--reflect-list-marker-width);
 }
@@ -723,7 +715,7 @@ html:root {
   outline: none;
 }
 
-/* ---- ⌘K palette (Plan 08) ---------------------------------------------- */
+/* ---- ⌘K palette --------------------------------------------------------- */
 .reflect-palette {
   overflow: hidden;
   border: 1px solid var(--border, rgb(0 0 0 / 10%));

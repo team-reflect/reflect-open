@@ -94,7 +94,7 @@ function radio(name: RegExp): Locator {
 }
 
 /**
- * Clicks a radio's option card — the `<input>` itself is `sr-only`.
+ * Clicks a radio's option card, the `<input>` itself is `sr-only`.
  */
 async function pickRadio(name: RegExp): Promise<void> {
   const label = radio(name).element().closest('label')
@@ -239,7 +239,7 @@ describe('SettingsScreen', () => {
 
     const dialog = page.getByRole('dialog', { name: /delete graph/i })
     await expect.element(dialog.getByText('/graphs/work')).toBeInTheDocument()
-    // Deleting an adopted vault trashes the user's own folder — the dialog
+    // Deleting an adopted vault trashes the user's own folder, the dialog
     // must say so in as many words.
     await expect.element(dialog.getByText(/everything inside it to Trash/)).toBeInTheDocument()
     const confirm = dialog.getByRole('button', { name: /delete graph/i })
@@ -330,7 +330,6 @@ describe('SettingsScreen', () => {
   it('toggling spell check off applies instantly and persists', async () => {
     await renderScreen()
     const toggle = page.getByRole('switch', { name: /spell check/i })
-    // On by default.
     await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
 
     await toggle.click()
@@ -376,7 +375,6 @@ describe('SettingsScreen', () => {
   it('toggling the default bullet off applies instantly and persists', async () => {
     await renderScreen()
     const toggle = page.getByRole('switch', { name: /start with a bullet/i })
-    // On by default.
     await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
 
     await toggle.click()
@@ -586,7 +584,7 @@ describe('SettingsScreen', () => {
   it('ignores adding a duplicate filter tag', async () => {
     stored = { allNotesFilterTags: ['book'] }
     await renderScreen()
-    // Defaults render before the disk document lands — wait for hydration
+    // Defaults render before the disk document lands, wait for hydration
     // (the stored list has no `person`) so the click edits the loaded list.
     await expectLocatorToHaveCount(page.getByText('#person'), 0)
     await expect.element(page.getByText('#book')).toBeInTheDocument()
@@ -686,7 +684,7 @@ describe('SettingsScreen', () => {
     await expect
       .element(page.getByRole('button', { name: /enable semantic search/i }))
       .toBeInTheDocument()
-    // Disabling is immediate — every semantic consumer gates on the setting,
+    // Disabling is immediate, every semantic consumer gates on the setting,
     // so there is no "takes effect on the next launch" caveat to show even
     // while the runtime still reports `ready`.
     expect(page.getByText(/next launch/i).query()).toBeNull()
@@ -711,7 +709,7 @@ describe('SettingsScreen', () => {
 
     await enable.click()
 
-    // The opt-in persists AND the broken runtime gets a fresh embed_ensure —
+    // The opt-in persists AND the broken runtime gets a fresh embed_ensure ,
     // EmbeddingsSync only loads `uninitialized` runtimes, so the explicit
     // action carries the retry.
     await vi.waitFor(() => expect(embedRuntime.ensureCalls()).toBeGreaterThan(0))
@@ -734,7 +732,7 @@ describe('SettingsScreen', () => {
     await expect.element(page.getByText(/no disk space/i)).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /try again/i })).toBeInTheDocument()
 
-    // Backing out after a failure must work too — the opt-in isn't a trap.
+    // Backing out after a failure must work too.
     await page.getByRole('button', { name: /disable/i }).click()
 
     await vi.waitFor(() => {

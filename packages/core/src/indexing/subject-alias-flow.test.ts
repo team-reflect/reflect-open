@@ -282,10 +282,9 @@ describe('Reflect Classic subject alias flow', () => {
         'notes/a-roadmap.md',
       ])
 
-      // Neither `🧠 Ideas` twin owns the name, so both surface by path; the
-      // claimed key still reaches the editor so its fallback folding can
-      // suppress a Create row that the writable resolver would refuse as
-      // ambiguous.
+      // Neither `🧠 Ideas` twin owns the name, so both surface by path. The
+      // claimed key still reaches the editor, so its fallback folding hides a
+      // Create row that the writable resolver would refuse as ambiguous.
       const ideasResult = await index.suggestions.suggestWikiLinkTargets('Ideas')
       // The twins claim `ideas` through their filename stems too.
       expect(ideasResult.claimedTargetKeys).toEqual(['ideas', '🧠 ideas'])

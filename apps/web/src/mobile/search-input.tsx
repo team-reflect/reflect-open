@@ -14,13 +14,10 @@ type SearchInputProps = Omit<
 }
 
 /**
- * The mobile screens' search field (the All and Tasks tabs): a search-typed
- * {@link Input} that dismisses the software keyboard on the return key. These
- * lists filter live as you type, so the keyboard's return key ("Search", the
- * blue key on iOS) has nothing to submit — blurring the field lowers the
- * keyboard and hands the whole screen back to the results. A caller's own
- * `onKeyDown` still runs after. Non-empty searches get a consistent clear
- * action that does not steal focus from an active field.
+ * A search-typed {@link Input} that dismisses the software keyboard on the
+ * return key: the lists filter live, so return has nothing to submit. A
+ * caller's own `onKeyDown` still runs after. The clear action does not steal
+ * focus from an active field.
  */
 export function SearchInput({
   className,

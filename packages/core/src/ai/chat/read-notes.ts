@@ -11,27 +11,31 @@ import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 
 /**
  * The read_notes tool's executor (Plan 10): resolve a graph-relative note
- * path to its body and gate it for the provider. The tool registration,
- * name, and transcript unions stay in `./tools` — this module only knows how
- * to read one note.
+ * path to its body and gate it for the provider.
  */
 
-/** Cap on returned note content so one huge note can't flood the context. */
+/**
+ * Cap on returned note content, so one huge note cannot flood the context.
+ */
 export const MAX_NOTE_CONTENT_CHARS = 24_000
 
 /**
  * Cap on notes one read_notes call returns. Each note is itself capped at
- * {@link MAX_NOTE_CONTENT_CHARS}, so this bounds a single batch read to roughly
- * the per-turn token reserve — past it the model splits the read across calls.
+ * {@link MAX_NOTE_CONTENT_CHARS}, so this bounds a batch read to roughly the
+ * per-turn token reserve. Keep the two in sync.
  */
 export const MAX_READ_NOTES = 10
 
-/** One note in a {@link ReadNotesOutput}: its content, or a structured refusal/miss. */
+/**
+ * One note in a {@link ReadNotesOutput}: its content, or a structured refusal or miss.
+ */
 export type ReadNoteResult =
   | { ok: true; note: CloudSafe<CloudNoteContent> }
   | { ok: false; path: string; error: string }
 
-/** The read_notes output: one {@link ReadNoteResult} per requested path, in order. */
+/**
+ * The read_notes output: one {@link ReadNoteResult} per requested path, in order.
+ */
 export interface ReadNotesOutput {
   notes: ReadNoteResult[]
 }
@@ -47,9 +51,6 @@ export const readNotesInput = z.object({
     ),
 })
 
-/**
- * The effects {@link buildReadOneNote} needs.
- */
 export interface ReadNoteDeps {
   readNote: (path: string) => Promise<string>
   privacy: PrivacyService

@@ -46,8 +46,7 @@ function LoadedLicenseList({ className }: { className?: string | undefined }): R
 /**
  * One card with a row per component, in file order. A row expands in place to
  * show the license text. The list is virtualized and only expanded rows render
- * their text, because rendering every text puts over a megabyte of text in the
- * DOM.
+ * their text, because rendering every text puts all license text in the DOM.
  */
 export function LicenseEntries({
   licenses,
@@ -78,7 +77,6 @@ export function LicenseEntries({
         className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm"
         style={{ marginTop: START_INSET }}
       >
-        {/* The card is the direct parent, so the scroll container is passed explicitly. */}
         <Virtualizer
           data={licenses.entries}
           scrollRef={scrollRef}

@@ -4,7 +4,7 @@ import { SAVE_CURRENT_PAGE_COMMAND } from './lib/commands.ts'
 
 /**
  * Pins the extension ID (`dlbliojklpickgimjdmjjdnbjdiomjik`) for **unpacked**
- * loads — `wxt dev` and a `wxt build` loaded by hand — so it matches the
+ * loads (`wxt dev` and a `wxt build` loaded by hand), so it matches the
  * native-messaging host manifests the desktop app writes
  * (`crates/core/src/capture.rs`, `EXTENSION_ORIGINS`). The ID is the SHA-256 of
  * this public key; the private half is deliberately not kept.

@@ -30,9 +30,6 @@ export interface SnapPagerOptions {
 }
 
 export interface SnapPager {
-  /**
-   * The shown page.
-   */
   index: () => number
   /**
    * Scrolls to page `index`, smoothly unless reduced motion is on.

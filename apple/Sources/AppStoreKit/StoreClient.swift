@@ -32,8 +32,8 @@ public struct StoreUpdate: Sendable {
   }
 }
 
-/// The operations of the App Store that `StoreCommands` uses.
-/// `LiveStoreClient` runs them on StoreKit.
+/// The App Store operations of the store commands. `LiveStoreClient` runs
+/// them on StoreKit.
 public protocol StoreClient: Sendable {
   /// The products with these identifiers. Unknown identifiers are left out.
   func products(for ids: [String]) async throws -> [StoreProduct]

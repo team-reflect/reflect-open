@@ -3,20 +3,17 @@ import type { MaybePromise } from '@reflect/utils'
 import type { DatabaseService } from './database-service.ts'
 
 /**
- * Graph-level aggregates for the AI chat's system prompt (the "graph
- * overview" block): how many notes the assistant can see, the span of the
- * daily journal, and which tags exist — so the model types tag filters and
- * date ranges from knowledge instead of guessing.
+ * Graph-level aggregates: the note count, the span of the daily journal, and
+ * the tags, so a model can write tag filters and date ranges without guessing.
  *
- * Every figure is computed over `is_private = 0` rows only. These are
- * provider-bound aggregates; the privacy contract is documented on
- * `cloudSafeGraphContext` in `../privacy/privacy-service`, which is the only way this
- * data reaches a prompt.
+ * Every figure is computed over `is_private = 0` rows only. The privacy
+ * contract is documented on `cloudSafeGraphContext` in
+ * `../privacy/privacy-service`.
  */
 
 export interface GraphStatsOptions {
   /**
-   * Facet cap — the most-used tags win (prompt token budget, not recall).
+   * The tag cap, for the prompt token budget. The most-used tags win.
    */
   tagLimit: number
 }
@@ -29,9 +26,6 @@ export interface GraphStatsServiceDeps {
  * Graph-level aggregates over the non-private notes.
  */
 export interface GraphStatsService {
-  /**
-   * Load {@link GraphStats} from the active graph's index.
-   */
   loadGraphStats(options: GraphStatsOptions): MaybePromise<GraphStats>
 }
 

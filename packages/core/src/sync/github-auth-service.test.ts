@@ -215,8 +215,8 @@ describe('GithubAuthService.getToken', () => {
         }),
       },
     })
-    // A 5xx/throttle must throw (the engine maps it to a retryable state) —
-    // never read as "account disconnected", which would force a re-auth.
+    // A 5xx or throttle throws (the engine maps it to a retryable state),
+    // never reads as "account disconnected", which would force a re-auth.
     http.on('POST', TOKEN_URL, jsonResponse({ message: 'oops' }, 503))
     await expect(auth.getToken()).rejects.toMatchObject({
       kind: 'network',
@@ -259,7 +259,7 @@ describe('GithubAuthService.peekToken', () => {
     expect(await setup({ now: 1_000, secrets: appAuth(10_000_000) }).auth.peekToken()).toBe(
       'ghu_live',
     )
-    // Inside the 5 min refresh margin but valid for over a minute: still usable.
+    // Inside the refresh margin but outside the peek margin: still usable.
     expect(await setup({ secrets: appAuth(2 * 60_000) }).auth.peekToken()).toBe('ghu_live')
     const due = setup({ now: 2_000, secrets: appAuth(3_000) })
     expect(await due.auth.peekToken()).toBeUndefined()
@@ -294,8 +294,8 @@ describe('GithubAuthService.getAuthenticatedUser', () => {
   })
 
   it('classifies a rate-limit 403 as network, never auth', async () => {
-    // `getSignedInUser` clears the stored credential on `auth` — a throttled
-    // but valid token landing there would delete it from the keychain.
+    // `getSignedInUser` clears the stored credential on `auth`, so a throttled
+    // but valid token must not map to `auth`.
     const { auth, http } = setup()
     http.on(
       'GET',
@@ -353,9 +353,8 @@ describe('GithubAuthService.getSignedInUser', () => {
   })
 
   it('keeps a newer credential saved while a stale lookup was in flight', async () => {
-    // The auth step probes the stored credential on mount; if the user saves
-    // a fresh token before that probe's rejection lands, clearing must not
-    // wipe the new credential — only the token GitHub actually rejected.
+    // A token saved before an older probe's rejection lands survives: the
+    // clear removes only the token GitHub rejected.
     const { auth, http, secretStore } = setup({
       secrets: { 'github-auth': JSON.stringify({ kind: 'pat', token: 'ghp_old' }) },
     })

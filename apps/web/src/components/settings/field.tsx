@@ -1,11 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
 
 interface SettingsFieldProps {
-  /** The control's name, rendered as the fieldset legend. */
   legend: string
-  /** One-line explanation under the legend. */
+  /**
+   * One-line explanation under the legend.
+   */
   description: string
-  /** The control itself (option cards, inputs). */
   children: ReactNode
 }
 

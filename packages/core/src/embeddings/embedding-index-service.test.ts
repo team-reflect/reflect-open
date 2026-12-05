@@ -17,8 +17,8 @@ const NOTE_PATH = 'notes/a.md'
 /**
  * An embedding index over fakes: a note on "disk" at `path` (default
  * {@link NOTE_PATH}), and capture of the embedded texts and the chunk
- * writes. `descriptions` are the
- * `<asset>.reflect.md` sidecars; any other sidecar read is a `notFound`.
+ * writes. `descriptions` are the `<asset>.reflect.md` sidecars; any other
+ * sidecar read is a `notFound`.
  */
 function setup(options: {
   content: string
@@ -75,9 +75,9 @@ describe('embedNote', () => {
   })
 
   it('skips an iCloud-evicted note without touching its stored vectors', async () => {
-    // Reading an evicted note would force a blocking on-demand download —
-    // the backfill must skip it, and must not write an empty set: the
-    // pre-eviction vectors stay valid until new content materializes.
+    // Reading an evicted note forces a blocking on-demand download, so the
+    // backfill skips it. It also writes no empty set: the pre-eviction vectors
+    // stay valid until new content materializes.
     const { index, embedded, applied, removed } = setup({
       content: '# One\n\nAlpha text.\n',
       evicted: true,
@@ -145,9 +145,9 @@ describe('embedNote', () => {
   })
 
   it('skips the whole note while a referenced sidecar is evicted — chunks survive', async () => {
-    // embed_note_chunks replaces the note's entire chunk set; applying without the
-    // evicted sidecar's body would silently drop its previously embedded()
-    // chunks, and sidecars are untracked so nothing would restore them.
+    // embed_note_chunks replaces the note's entire chunk set. Applying without the
+    // evicted sidecar's body drops its previously embedded chunks, and sidecars
+    // are untracked, so nothing restores them.
     const { index, embedded, applied, removed } = setup({
       content: IMAGE_NOTE,
       evictedSidecars: ['assets/pic.png.reflect.md'],

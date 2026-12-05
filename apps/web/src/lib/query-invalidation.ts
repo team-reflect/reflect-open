@@ -23,9 +23,9 @@ export function installQueryInvalidation(core: CoreServices, { window }: AppServ
     core.assetDescription.onDescriptionsIndexed(invalidateIndexQueries),
     // The history menus list conversations through React Query.
     core.chatSessions.onConversationsChanged(invalidateChatQueries),
-    // Applied watcher batches stream every couple of seconds during a bulk
-    // sync — the throttled variant collapses them to one refetch round per
-    // window (an isolated batch still invalidates immediately).
+    // Applied watcher batches stream continuously during a bulk sync. The
+    // throttled variant collapses them to one refetch round per window (an
+    // isolated batch still invalidates immediately).
     core.indexLifecycle.onApplied(throttledInvalidateIndexQueries),
     core.indexLifecycle.onReconciled((event) => {
       // A manual rebuild bypasses the watcher pipeline (whose onApplied
@@ -43,9 +43,8 @@ export function installQueryInvalidation(core: CoreServices, { window }: AppServ
       }
     }),
     core.graphSession.onGraphReleased(dropXPostQueries),
-    // The delete trashed a directory the chooser may list: drop the cached
-    // iCloud listing so the chooser refetches it rather than showing the
-    // deleted graph.
+    // The delete trashed a directory the chooser may list, so the chooser must
+    // refetch the iCloud listing.
     core.graphSession.onGraphDeleted(dropIcloudStatusQuery),
   ]
   if (!window.isMainWindow()) {

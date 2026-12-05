@@ -6,9 +6,6 @@ interface ChatUserAttachmentsProps {
   attachments: readonly ChatAttachment[]
 }
 
-/**
- * Image attachments shown above a user's chat bubble after the turn is sent.
- */
 export function ChatUserAttachments({
   attachments,
 }: ChatUserAttachmentsProps): ReactElement | null {

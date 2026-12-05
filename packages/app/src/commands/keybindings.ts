@@ -1,11 +1,6 @@
 /**
- * Pure helpers for keymap-registry bindings (`Mod-d`, `Mod-\`, …).
- *
- * The registry's binding strings are ProseMirror-style — modifiers and a final
- * key joined by `-`. {@link formatBinding} turns one into the per-key labels a
- * keycap row renders: platform symbols on Apple (⌘ ⇧ ⌥ ⌃), words elsewhere
- * (Ctrl, Shift, Alt). The platform is a parameter, so the mapping is
- * unit-testable.
+ * Helpers for keymap-registry bindings. A binding is ProseMirror-style:
+ * modifiers and a final key joined by `-` (`Mod-d`).
  */
 
 const APPLE_MODIFIERS: Record<string, string> = {
@@ -24,7 +19,6 @@ const GENERIC_MODIFIERS: Record<string, string> = {
   ctrl: 'Ctrl',
 }
 
-/** Named keys that read better as symbols (both platforms). */
 const KEY_SYMBOLS: Record<string, string> = {
   enter: '↩',
   backspace: '⌫',

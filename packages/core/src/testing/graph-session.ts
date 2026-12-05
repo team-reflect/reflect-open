@@ -35,9 +35,7 @@ export interface TestOpenGraph {
 }
 
 /**
-
  * The services a test graph session runs on; each defaults to a fresh test double.
-
  */
 export interface TestGraphSessionServiceOptions<Services = unknown> extends Partial<
   GraphSessionServiceDeps<Services>

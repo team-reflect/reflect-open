@@ -304,10 +304,9 @@ class CaptureDrainServiceImpl implements CaptureDrainService {
 
   /**
    * The capture note this day's Links sections already hold for `url`, or `null`.
-   * The scan spans each whole section, deliberately wider than where a new entry
-   * would land (the section's first bullet list), so a link an older build
-   * appended below the user's own prose is still recognized instead of captured
-   * a second time.
+   * The scan spans each whole section, wider than where a new entry lands (the
+   * section's first bullet list), so a link appended below the user's prose is
+   * still recognized instead of captured a second time.
    */
   async #findSameDayCapture(
     dailySource: string,
@@ -356,9 +355,8 @@ class CaptureDrainServiceImpl implements CaptureDrainService {
 
   /**
    * Append one text capture to its capture-day daily note. Deliberately no
-   * dedup: identical text captured twice is two entries (Plan 24) — the only
-   * duplication risk left is a crash between this write and the spool removal,
-   * which re-appends one line once on retry.
+   * dedup: identical text captured twice is two entries (Plan 24). A crash
+   * between this write and the spool removal re-appends one line on retry.
    */
   async #drainTextCapture(envelope: TextCaptureEnvelope, generation: number): Promise<void> {
     const { noteDocuments } = this.#deps

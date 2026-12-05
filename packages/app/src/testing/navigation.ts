@@ -18,9 +18,7 @@ export interface TestNavigationServiceOptions {
 }
 
 /**
-
  * One `navigate` call as the caller made it (before route normalization).
-
  */
 export interface TestNavigateCall {
   route: Route
@@ -109,10 +107,9 @@ class TestNavigationServiceImpl implements TestNavigationService {
 }
 
 /**
-
  * The real {@link NavigationService}, recording each `navigate` call.
-
  */
+
 export function createTestNavigationService(
   options?: TestNavigationServiceOptions,
 ): TestNavigationService {

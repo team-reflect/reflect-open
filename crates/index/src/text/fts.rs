@@ -133,7 +133,7 @@ pub fn build_fts_title_prefix_match(text: &str) -> Option<String> {
     (last_token.chars().count() > 1).then(|| format!("title : {}*", quote_fts_literal(text)))
 }
 
-/// The `instr` needles for title recall, one per folded query term — the twin
+/// The `instr` needles for title recall, one per folded query term, the twin
 /// of `titleRecallNeedles` (`search-query.ts`). Matched against
 /// `' ' || notes.title_key`: terms in space-delimited scripts carry a leading
 /// space so they only match at word starts (`car` finds `Car log`, not
@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(title_recall_needles(""), Vec::<String>::new());
     }
 
-    /// Parity with `buildFtsMatch` (`search-query.test.ts`) — same inputs,
+    /// Parity with `buildFtsMatch` (`search-query.test.ts`): same inputs,
     /// same expressions, byte for byte.
     #[test]
     fn match_expressions_match_the_ts_builder() {

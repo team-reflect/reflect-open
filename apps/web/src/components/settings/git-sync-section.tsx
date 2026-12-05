@@ -19,14 +19,15 @@ import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useGitSyncActions, useGitSyncState } from '@/providers/sync-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/** Which dialog is open: the host chooser, or one host's own flow. */
 type OpenDialog =
   | { kind: 'choose' }
   | { kind: 'github' }
   // `remoteUrl` prefills the form for a remote that is already set.
   | { kind: 'host'; remoteUrl?: string }
 
-/** A short, plain-language line for each git sync state, never Git jargon. */
+/**
+ * A short, plain-language line for each git sync state, never Git jargon.
+ */
 function GitSyncStatusLine({
   state,
 }: {

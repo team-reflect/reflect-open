@@ -34,88 +34,42 @@ import { previewSnippet } from './snippet.ts'
 import { serializeWikiSuggestionAddress } from './suggest.ts'
 
 /**
- * The index write payload (Plan 04): a {@link ParsedNote} (Plan 03) flattened into
- * the row-set the Rust `index_apply` command upserts. Pure — no IO — so it's the
- * unit-testable heart of the pipeline.
+ * The index write payload: a {@link ParsedNote} flattened into the row-set the
+ * Rust `index_apply` command upserts. Pure, no IO.
  *
  * The payload types are generated from `crates/types/src/index.rs`.
  */
 
 /**
  * Version of the projection {@link buildIndexedNote} produces. Bump it whenever
- * the rows derived from an *unchanged* file change — a new column, a changed
- * derivation — so `NoteIndexer.sync` rebuilds graphs whose rows predate it. The
+ * the rows derived from an *unchanged* file change (a new column, a changed
+ * derivation), so `NoteIndexer.sync` rebuilds graphs whose rows predate it. The
  * hash-based reconcile alone would never re-index an unchanged file, leaving
  * new columns at their migration defaults forever.
- *
- * History: 1 — Plan 04 baseline · 2 — `notes.preview` + `tags.tag_key` (the
- * first stamped version; v2 rows also carry the 0004 pinned columns) ·
- * 3 — repairs `notes.mtime` 0 rows written by the watcher path before it
- * carried `modifiedMs` (hash-reconcile can never refresh them) ·
- * 4 — retained `notes.has_conflict` column, no longer written or read ·
- * 5 — `notes.gist_url` + `notes.gist_stale` (gist publishing) ·
- * 6 — rendered Markdown escapes in titles, wiki-link targets, and previews ·
- * 7 — `tasks` projection (GFM checkboxes, Plan 18): existing notes carry no task
- * rows until reprojected, so the bump backfills them ·
- * 8 — `tasks.due_date` (explicit `[[YYYY-MM-DD]]` per task, Reflect Classic Overdue semantics):
- * existing task rows have a null due date until reprojected.
- * 9 — asset descriptions folded into `search_fts.body` (Plan 20 search
- * integration): existing notes carry no asset-description text in search until
- * reprojected, so the bump rebuilds them.
- * 10 — asset reference paths fully canonicalized (`./`, `..`, empty segments
- * collapsed, not just percent-decoded): the `assets` projection's keys change,
- * so the bump rebuilds them — the privacy gate matches them against the
- * canonical on-disk path.
- * 11 — `tasks` projection limited to round Meowdown task checkboxes (`+ [ ]` /
- * `+ [x]`), excluding square checklist checkboxes from the aggregate Tasks view.
- * 12 — `notes.kind` (daily / note / template): templates are indexed but
- * excluded from note surfaces, so rows must carry the kind.
- * 13 — `note_emails` projection (`- Email:` contact-field bullets): existing
- * person notes carry no email rows until reprojected, and attendee → note
- * resolution in the calendar flow needs them, so the bump backfills them.
- * 14 — Reflect Classic subject aliases (`//` segments of the title) folded into the
- * `aliases` projection: existing Reflect Classic-style titles carry no derived alias rows
- * until reprojected, so the bump backfills them.
- * 15 — task parent outline/list breadcrumbs: existing task rows carry empty
- * breadcrumbs until reprojected.
- * 16 - meowdown-aligned wiki-link parsing (the editor's own `gfmParser`) and
- * derived linkable aliases for rich titles and rich frontmatter aliases:
- * existing notes must reproject for both the recovery-semantics convergence
- * and the backfilled alias rows.
- * 17 - legacy nested `Email` / `Emails` contact fields and canonical email
- * identities: unchanged Reflect Classic person notes need their `note_emails` rows rebuilt.
- * 18 - path addressing (`notes.path_key`, `links.target_path_key`) and the
- * `note_claims` projection that replaces the tiered `note_keys` derivation:
- * existing rows carry no claims and no path keys, so vault-path links and
- * filename-stem links stay unresolved until reprojected. Name keys also gain
- * NFC folding (`foldKey`), so NFD-spelled titles need their keys rebuilt.
- * 19 - wiki `links.target_key` becomes the classifier's name key (fragment
- * and `.md` stripped; '' for strict-path, self, and refused targets), so the
- * backlinks view's name join matches navigation. Existing rows carry the raw
- * fold and must reproject.
- * 20 - `notes.has_content` records whether a note would render blank, and
- * `search_fts.body` now carries the raw Markdown body, so every note must
- * reproject.
- * 21 - tasks are keyed by AST path (`tasks.ast_path`) and store Markdown instead
- * of plain text, so every note's tasks must reproject.
- * 22 - task breadcrumbs start with the chain of headings above the task (the
- * `Tasks` heading included), so every note's tasks must reproject.
  */
 export const PROJECTION_VERSION = 22
 
 /**
  * Precedence of the spellings a note answers to (`note_claims.tier`): the
- * lowest tier claiming a key wins it. The numbers are the storage encoding —
+ * lowest tier claiming a key wins it. The numbers are the storage encoding:
  * migration 0019 and the CLI read the same values.
  */
 export const CLAIM_TIER = {
-  /** Calendar-valid daily date (`daily/2026-07-26.md` answering to `2026-07-26`). */
+  /**
+   * Calendar-valid daily date (`daily/2026-07-26.md` answering to `2026-07-26`).
+   */
   dailyDate: 1,
-  /** Authored title (frontmatter or first heading; filename when untitled). */
+  /**
+   * Authored title (frontmatter or first heading; filename when untitled).
+   */
   title: 2,
-  /** Frontmatter or derived alias. */
+  /**
+   * Frontmatter or derived alias.
+   */
   alias: 3,
-  /** Filename stem — the weakest address, how Obsidian names every note. */
+  /**
+   * Filename stem: the weakest address, how Obsidian names every note.
+   */
   basename: 4,
 } as const
 
@@ -143,11 +97,11 @@ export function encodeTaskBreadcrumbs(breadcrumbs: readonly string[]): string {
  * form of any rich title or rich frontmatter alias ({@link wikiLinkTargetForTitle}),
  * then the Reflect Classic subject aliases derived from the title (`Charlotte MacCaw // Mum`);
  * later stages skip keys an earlier row already claims. The derived rows are
- * index-only — the file's frontmatter is never rewritten to hold them. A
- * linkable-form row is only projected when it is an address `note_keys` can
+ * index-only: the file's frontmatter is never rewritten to hold them. A
+ * linkable-form row is only projected when it is an address a claim can
  * actually serve: distinct from its source's key and serializable as wiki-link
- * text ({@link serializeWikiSuggestionAddress}). Shared with the disk-fallback
- * resolver so index and disk derive one truth (exported as `projectNoteAliases`).
+ * text ({@link serializeWikiSuggestionAddress}). The disk-fallback resolver
+ * derives aliases through this same function, so index and disk agree.
  */
 export function projectNoteAliases(parsed: ParsedNote): IndexedAlias[] {
   const aliases: IndexedAlias[] = parsed.frontmatter.aliases.map((alias) => ({

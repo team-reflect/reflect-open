@@ -12,9 +12,8 @@ export type PersistenceFlusher = () => Promise<void>
 
 /**
  * Lands dirty state before the app exits or the OS suspends it: typed task
- * text, then note buffers and settings, then the local backup commit, so the
- * commit captures them. A backup flusher makes a local commit only, never a push, which
- * could stall the exit.
+ * text, then note buffers and settings, then the backup flusher, so its
+ * commit captures them.
  */
 export interface PersistenceFlushService {
   /**
@@ -23,7 +22,8 @@ export interface PersistenceFlushService {
    */
   registerFlusher(kind: PersistenceFlusherKind, fn: PersistenceFlusher): Unlisten
   /**
-   * Tasks, then documents and settings in parallel, then backup. Never rejects; failures are logged.
+   * Tasks, then documents and settings in parallel, then backup. Never
+   * rejects; failures are logged.
    */
   flushAll(): Promise<void>
   /**

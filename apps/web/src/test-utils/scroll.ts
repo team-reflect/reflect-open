@@ -11,9 +11,6 @@ export function dispatchTouch(element: Element, phase: 'start' | 'end'): void {
   element.dispatchEvent(event)
 }
 
-/**
- * `dispatchTouch` inside `act`.
- */
 export async function touch(element: Element, phase: 'start' | 'end'): Promise<void> {
   await act(() => {
     dispatchTouch(element, phase)

@@ -13,7 +13,6 @@ use reflect_types::{
 use crate::schema::{Aliases, EmbeddingChunks, NoteEmails, Notes, Tags};
 use crate::sql::{self, lit};
 
-/// The row of the note at `path`.
 pub(crate) fn note(conn: &Connection, path: &str) -> AppResult<Option<NoteRow>> {
     sql::query_optional(
         conn,

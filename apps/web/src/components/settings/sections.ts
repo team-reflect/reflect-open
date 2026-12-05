@@ -14,9 +14,9 @@ export const SETTINGS_SECTIONS = [
   { id: 'audio-memos', title: 'Audio memos' },
   { id: 'ai-chat', title: 'AI chat' },
   { id: 'ai-prompts', title: 'AI prompts' },
-  // macOS only — installs files under ~/.agents for terminal coding agents.
+  // macOS only, installs files under ~/.agents for terminal coding agents.
   { id: 'agents', title: 'Agents' },
-  // Only shown where the OS frameworks exist — see use-visible-settings-sections.
+  // Only shown where the OS frameworks exist, see use-visible-settings-sections.
   { id: 'integrations', title: 'Integrations' },
   { id: 'sync', title: 'Sync' },
   { id: 'accounts', title: 'Accounts' },
@@ -25,15 +25,21 @@ export const SETTINGS_SECTIONS = [
   { id: 'destructive', title: 'Danger zone' },
 ] as const
 
-/** Identifier of one {@link SETTINGS_SECTIONS} entry. */
+/**
+ * Identifier of one {@link SETTINGS_SECTIONS} entry.
+ */
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
 
-/** The heading a section renders — shared by its card and the navigator. */
+/**
+ * The heading a section renders, shared by its card and the navigator.
+ */
 export function settingsSectionTitle(id: SettingsSectionId): string {
   return SETTINGS_SECTIONS.find((section) => section.id === id)?.title ?? id
 }
 
-/** The DOM id a section card carries (prefixed to keep document ids unique). */
+/**
+ * The DOM id a section card carries (prefixed to keep document ids unique).
+ */
 export function settingsSectionDomId(id: SettingsSectionId): string {
   return `settings-${id}`
 }

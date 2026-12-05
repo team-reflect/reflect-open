@@ -27,16 +27,14 @@ import { RouterProvider } from '@/routing/router.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 /**
- * Mobile root component (Plan 19): the graph provider bootstraps the fixed
- * `Documents/` root automatically, so there is no chooser — just a loading
- * gate into the route switch. `choosing` only happens when that open failed
- * (the provider parks there with its error), so it renders as an error state.
+ * Mobile root component (Plan 19): the graph provider opens the fixed
+ * `Documents/` root automatically, so there is no chooser, only a loading gate
+ * into the route switch. `choosing` happens only when that open failed, so it
+ * renders as an error state.
  *
- * The router mounts per graph exactly as on desktop; `MobileScreen` renders
- * the current route (daily spine, note pages), so wiki-link and date-link
- * taps navigate for real. The keyboard effects and the checkbox-haptic
- * listener mount here so they cover every screen's inputs, and the paywall
- * drawer mounts beside the surface so it can cover any of them.
+ * The router mounts per graph as on desktop. The keyboard effects and the
+ * checkbox-haptic listener mount here so they cover every screen's inputs, and
+ * the paywall drawer mounts beside the surface so it can cover any of them.
  */
 export function MobileApp(): ReactElement {
   return (
@@ -86,10 +84,9 @@ function KeyboardEffects(): null {
  * while the paywall shows or may show, so the two never open together.
  * Subscription verification runs beside startup, never in its critical path:
  * while StoreKit or settings are unresolved the gate stays hidden and the
- * local app boots normally. A settled
- * negative answer opens the paywall later. A purchase closes it, and so does
- * Later on a skippable paywall. A leaf, so a gate change re-renders only this
- * component.
+ * local app boots normally. A settled negative answer opens the paywall
+ * later. A purchase closes it, and so does Later on a skippable paywall. A
+ * leaf, so a gate change re-renders only this component.
  */
 function MobileOverlay(): ReactElement {
   const { paywall } = useMobileServices()
@@ -116,9 +113,8 @@ function MobileSurface(): ReactElement {
 
   // Flush-on-background (Plan 19, decision 6): iOS may suspend or kill the
   // process soon after backgrounding, so every hide lands dirty note buffers
-  // and settings, then makes a local backup commit. Installed unconditionally
-  // (each flush is a no-op with nothing open) — the mobile leg of desktop's
-  // quit-flush.
+  // and settings, then makes a local backup commit. Each flush is a no-op
+  // with nothing open.
   useEffect(() => {
     return quitPolicy.installMobileBackgroundPolicy()
   }, [quitPolicy])
@@ -127,9 +123,8 @@ function MobileSurface(): ReactElement {
     return (
       <AppErrorBoundary besideFallback={<chromeRenderer.NoChrome />}>
         <MobileRouter key={graph.root} graphRoot={graph.root}>
-          {/* Native recording over the shared capture pipeline — the
-              mobile leg of desktop's audio memos. Mounted here so the
-              queue, the reconciler, and the orphan scan survive tab
+          {/* Native recording over the shared capture pipeline. Mounted here
+              so the queue, the reconciler, and the orphan scan survive tab
               switches. */}
           <MobileAudioMemoProvider graph={graph}>
             <MobileShell />
@@ -146,7 +141,7 @@ function MobileSurface(): ReactElement {
 
   // First run: the provider derived the fixed root but deferred opening it
   // until the user chooses how to start (Plan 19, step 6). Checked before the
-  // 'choosing' error branch — onboarding parks at 'choosing' deliberately.
+  // 'choosing' error branch, because onboarding parks at 'choosing' on purpose.
   if (needsOnboarding) {
     return (
       <>

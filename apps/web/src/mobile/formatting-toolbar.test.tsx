@@ -79,8 +79,8 @@ describe('MobileFormattingToolbar', () => {
     await act(() => publishFormattingToolbar(owner, makeToolbar()))
 
     const bullet = page.getByRole('button', { name: 'Cycle list style' })
-    // fireEvent returns false when a handler called preventDefault — the
-    // contract that keeps the editor focused (and the keyboard up) mid-tap.
+    // fireEvent returns false when a handler called preventDefault. That
+    // keeps the editor focused (and the keyboard up) mid-tap.
     expect(fireEvent.pointerDown(bullet)).toBe(false)
     expect(fireEvent.mouseDown(bullet)).toBe(false)
   })

@@ -16,26 +16,29 @@ import { parseNote } from '../markdown/extract.ts'
 import { parseFrontmatter, splitFrontmatter, upsertFrontmatter } from '../markdown/frontmatter.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 
-/**
- * The services the capture note writes go through.
- */
 export interface CaptureWriteContext {
   noteFile: NoteFileService
   noteDocuments: NoteDocumentService
 }
 
 export interface PendingCaptureSnapshot {
-  /** Full source, including frontmatter, used to preserve unrelated keys. */
+  /**
+   * Full source, including frontmatter, so unrelated keys survive a rewrite.
+   */
   source: string
-  /** Markdown body whose hash guards against concurrent edits. */
+  /**
+   * Markdown body. Its hash guards against concurrent edits.
+   */
   body: string
-  /** Body start within `source`; the prefix is retained when replacing `body`. */
+  /**
+   * Body start within `source`. The prefix is kept when `body` is replaced.
+   */
   bodyOffset: number
-  /** Current note title used to keep the Daily alias in sync. */
   title: string
-  /** Parsed hard privacy gate for every external enrichment call. */
+  /**
+   * The hard privacy gate for every external enrichment call.
+   */
   isPrivate: boolean
-  /** Validated capture lifecycle and transaction frontmatter. */
   meta: CaptureNoteMeta
 }
 
@@ -56,7 +59,9 @@ interface CaptureWriteTransaction {
   status: Exclude<CaptureStatus, 'skipped'>
 }
 
-/** Read the current pending form of a capture, or `null` if it moved on. */
+/**
+ * `null` when the capture is gone or no longer pending.
+ */
 export async function readPendingCaptureSnapshot(
   ctx: CaptureWriteContext,
   identity: CaptureIdentity,
@@ -88,8 +93,8 @@ export async function readPendingCaptureSnapshot(
 }
 
 /**
- * Replace the text of the note at `path` with `next` while the note still
- * holds `expected`. Answers whether it did.
+ * Writes `next` only while the note still holds `expected`. Answers whether
+ * it did.
  */
 async function replaceNoteSource(
   ctx: CaptureWriteContext,
@@ -120,7 +125,9 @@ function captureWriteTransaction(meta: CaptureNoteMeta): CaptureWriteTransaction
   }
 }
 
-/** Whether a prior pass left a recoverable note/Daily retitle to finish. */
+/**
+ * Whether a prior pass left a recoverable note/Daily retitle to finish.
+ */
 export function hasCaptureWriteTransaction(meta: CaptureNoteMeta): boolean {
   return captureWriteTransaction(meta) !== null
 }

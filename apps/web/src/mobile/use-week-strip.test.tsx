@@ -15,7 +15,9 @@ import { noop, sleep } from '@ocavue/utils'
  * stands in for a swipe, since nothing in the strip handles touches itself.
  */
 
-/** 2026-06-12 is a Friday; its Monday-start week (2026-06-08) anchors the window. */
+/**
+ * 2026-06-12 is a Friday; its Monday-start week (2026-06-08) anchors the window.
+ */
 const DATE = '2026-06-12'
 const WEEK_START: WeekStartDay = 'monday'
 const WIDTH = 390
@@ -212,7 +214,7 @@ describe('useWeekStrip', () => {
   it('rebuilds when the week-start setting re-aligns the weeks', async () => {
     const { scroller, strip, update } = await mountStrip()
     // The old window's Monday-aligned weeks no longer contain any
-    // Sunday-start week — the misalignment signal a rebuild answers.
+    // Sunday-start week, so a rebuild must answer the misalignment.
     expect(weekIndexOf(initialWindow, DATE, 'sunday')).toBe(-1)
 
     await update({ weekStart: 'sunday' })

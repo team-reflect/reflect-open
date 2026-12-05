@@ -27,7 +27,7 @@ interface SettingsSwitchRowProps {
   onCheckedChange: (checked: boolean) => void
 }
 
-/** Copy on the left, a 36x20 switch pinned right and centered with the row. */
+/** Copy on the left, a switch pinned right and centered with the row. */
 export function SettingsSwitchRow({
   legend,
   description,

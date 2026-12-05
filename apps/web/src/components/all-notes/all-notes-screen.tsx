@@ -31,7 +31,9 @@ import { useAllNotesKeyboard } from './use-all-notes-keyboard.ts'
 import { isModEvent } from '@meowdown/core'
 
 interface AllNotesScreenProps {
-  /** Active tag filter carried by the route (`null` = all non-daily notes). */
+  /**
+   * Active tag filter carried by the route (`null` = all non-daily notes).
+   */
   tag: string | null
 }
 
@@ -42,10 +44,8 @@ interface AllNotesScreenProps {
  * deliberately absent from the unfiltered view, but appear when they match the
  * active tag.
  *
- * Rows are multi-selectable (Reflect Classic parity): click to select (⌘ toggle, Shift
- * range), the indicator gutter toggles, the subject or a double-click opens.
- * Keyboard shortcuts act on the selection — ↑/↓ (Shift to extend), ⌘A select
- * all, Return open, ⌘⌫ trash (to the OS trash, after a confirm), Esc clear.
+ * Rows are multi-selectable (Reflect Classic parity), and keyboard shortcuts
+ * act on the selection. Trash goes to the OS trash, after a confirm.
  *
  * Owns its scroll container (the daily stream's shape, not `ScrollRestored`'s)
  * so the header and filter bar stay put while the virtualized table scrolls,
@@ -81,7 +81,7 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   const notes = useFrozen(!ready, liveNotes)
   const { onScroll } = useScrollRestoration(scrollRef, ready)
 
-  // The flat, render-order paths the selection and its shortcuts act on.
+  // Render order, flat.
   const orderedPaths = useMemo(() => (notes ?? []).map((note) => note.path), [notes])
   const selection = useListSelection(orderedPaths)
   const openNote = useCallback(

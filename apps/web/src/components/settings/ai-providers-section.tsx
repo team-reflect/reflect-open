@@ -10,7 +10,7 @@ import { ConnectChatGptDialog } from './connect-chatgpt-dialog.tsx'
 import { SettingsSection } from './section.tsx'
 
 /**
- * Settings → AI providers (Plan 10): the configured providers. Each entry
+ * Settings → AI providers: the configured providers. Each entry
  * pairs a provider + default model choice (persisted in the settings
  * document) with a credential in the OS keychain: an API key, or the tokens
  * of a ChatGPT sign-in. The list shows which is the app-wide default.

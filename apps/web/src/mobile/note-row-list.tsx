@@ -23,9 +23,9 @@ interface NoteRowListProps {
 /**
  * The All tab's virtualized note list: fixed-height rows (title, first
  * content line, relative timestamp, a pin marker on pinned notes) shared by
- * the plain list, the filtered feed, and search results — Reflect Classic's one row shape.
- * Its scroll position is kept per history entry and restored on an All tab
- * return.
+ * the plain list, the filtered feed, and search results, as in Reflect
+ * Classic. Its scroll position is kept per history entry and restored on an
+ * All tab return.
  */
 export function NoteRowList({ rows, onOpen }: NoteRowListProps): ReactElement {
   const { noteActions } = useCoreServices()

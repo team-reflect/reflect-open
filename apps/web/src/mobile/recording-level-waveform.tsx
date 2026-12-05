@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 
 interface RecordingLevelWaveformProps {
-  /** Latest input level 0…1 (the plugin's ~10 Hz `recordingLevel` stream). */
+  /**
+   * Latest input level in 0…1, from the plugin's `recordingLevel` stream.
+   */
   level: number
 }
 
@@ -10,7 +12,9 @@ const BAR_WIDTH = 2
 const BAR_GAP = 2
 const CSS_WIDTH = BAR_COUNT * (BAR_WIDTH + BAR_GAP) - BAR_GAP
 const CSS_HEIGHT = 28
-/** Average-power levels read quieter than desktop's peak sampling — boost. */
+/**
+ * Average-power levels read quieter than desktop's peak sampling, so they get a boost.
+ */
 const LEVEL_GAIN = 2.5
 
 /**

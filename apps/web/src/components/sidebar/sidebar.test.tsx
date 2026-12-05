@@ -220,7 +220,7 @@ describe('Sidebar', () => {
     const micButton = view.getByRole('button', { name: /record audio memo/i })
     await expect.element(micButton).toHaveAttribute('aria-disabled', 'true')
     // `aria-disabled` fails Playwright's enabled actionability check, but the
-    // element still receives real clicks — force past the check.
+    // element still receives real clicks, force past the check.
     await micButton.click({ force: true })
     expect(core.audioRecorder.calls().some((call) => call.method === 'start')).toBe(false)
   })

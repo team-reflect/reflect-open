@@ -14,9 +14,10 @@ import {
 import { Textarea } from '@/components/ui/textarea.tsx'
 
 interface AiPromptFormProps {
-  /** The prompt being edited, or null when adding a new one. */
+  /**
+   * The prompt being edited, or null when adding a new one.
+   */
   prompt: AiPrompt | null
-  /** Persists the draft (add or update). */
   onSave: (draft: AiPromptDraft) => void
   onClose: () => void
 }

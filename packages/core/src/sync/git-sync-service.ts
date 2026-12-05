@@ -47,7 +47,8 @@ export type GitSyncState =
       /**
        * True when this repository is the channel that carries the notes
        * between devices. False on an iCloud-hosted graph: iCloud carries
-       * them, and Git keeps a history that updates after five quiet minutes.
+       * them, and Git keeps a history that updates after
+       * `SECONDARY_CHANNEL_QUIET_MS` of quiet.
        */
       isPrimaryChannel: boolean
       status: SyncStatus
@@ -55,11 +56,8 @@ export type GitSyncState =
 
 /**
  * Quiet period after the last edit before a backup commit, on mobile.
- * Desktop keeps the engine's 30s default, but mobile foreground sessions are
- * often shorter than that — with the desktop window most edit-triggered
- * cycles would never fire before backgrounding, deferring every push to the
- * *next* app open. (Capture is still never lost either way: the background
- * flush commits locally.)
+ * Mobile foreground sessions are often shorter than the engine's default, so
+ * with the default most edit-triggered pushes would wait for the next app open.
  */
 const MOBILE_IDLE_MS = 10_000
 
@@ -79,23 +77,17 @@ const REMOTE_PROBE_MS = 90_000
  * The (graph, index session) pair one {@link GitSyncService} backs up.
  */
 export interface GitSyncServiceOptions {
-  /**
-   * The open graph's root folder.
-   */
   readonly root: string
   /**
-   * The open graph's generation — every git command is pinned to it.
+   * The open graph's generation. Every git command is pinned to it.
    */
   readonly generation: number
   /**
-   * The open index session's generation — index writes are pinned to it.
+   * The open index session's generation. Index writes are pinned to it.
    */
   readonly indexGeneration: number | null
 }
 
-/**
- * The services a {@link GitSyncService} runs on.
- */
 export interface GitSyncServiceDeps {
   readonly git: GitRepositoryService
   readonly syncEngines: SyncEngineFactory
@@ -127,13 +119,10 @@ export interface GitSyncServiceDeps {
 }
 
 /**
- * The per-graph git sync lifecycle, extracted from React on purpose: every
- * review finding against this feature landed in the provider's effect/engine
- * seam (zombie engines on partial init, leaked listeners, resurrection after
- * teardown). Here the lifecycle is one object with one `teardown()` that
- * every path — success, partial-init failure, dispose — funnels through, and
- * the provider shrinks to a `useSyncExternalStore` shim. One service serves
- * one (graph, index session) pair.
+ * The per-graph git sync lifecycle. It lives outside React so that every exit
+ * path (partial-init failure, restart, dispose) goes through one `teardown()`,
+ * which leaves no zombie engine or leaked listener. One service serves one
+ * (graph, index session) pair.
  *
  * Owns: the connection probe, the sync engine, the watcher subscription that
  * feeds its debounce, the resume triggers (launch, window focus, visibility →
@@ -153,8 +142,8 @@ export interface GitSyncService extends Store<GitSyncState> {
    */
   connectRemote(remoteUrl: string, branch: string | null): Promise<void>
   /**
-   * Stop syncing **this graph** (drops its remote; history and every
-   * sign-in stay — other graphs keep syncing).
+   * Stop syncing **this graph**: drop its remote. History and every sign-in
+   * stay, so other graphs keep syncing.
    */
   disconnectGraph(): MaybePromise<void>
   /**
@@ -302,8 +291,8 @@ class GitSyncServiceImpl implements GitSyncService {
 
       void next.syncNow() // launch pull: pick up other devices' changes
     } catch (error) {
-      // Any partially-built lifecycle is torn down whole — no zombie engine
-      // keeps timers or git work running behind a disconnected UI.
+      // Tear down any partially-built lifecycle, so no zombie engine keeps
+      // timers or git work running behind a disconnected UI.
       this.#teardown()
       if (!this.#disposed) {
         logger.error('backup start failed:', errorMessage(error))
@@ -371,7 +360,7 @@ class GitSyncServiceImpl implements GitSyncService {
   }
 
   /**
-   * The single teardown path — every exit (failure, dispose, restart) takes it.
+   * The single teardown path. Every exit (failure, dispose, restart) takes it.
    */
   #teardown(): void {
     this.#remoteIndexEpoch += 1
@@ -442,13 +431,9 @@ class GitSyncServiceImpl implements GitSyncService {
     // Capture before fanout: a synchronous subscriber can tear down/restart
     // the service, and work from this old merge must remain invalidated.
     const notificationEpoch = this.#remoteIndexEpoch
-    // Pull-applied writes must not depend on the file watcher being up (the
-    // launch pull can land before watch start), so consumers are notified
-    // directly. The whole batch goes to the local file-changes channel —
-    // every subscriber filters by path (open editors match their own note,
-    // the index and embeddings take markdown notes, the audio-memo
-    // reconciler takes recordings) — and the notes are additionally marked
-    // dirty for the index (idempotent if the live subscription also marks them).
+    // The launch pull can land before the file watcher starts, so notify
+    // consumers directly. Each subscriber filters the batch by path. The notes
+    // are also marked dirty for the index, which is idempotent.
     const fileChangeBatch = changes.map(({ path, kind, modifiedMs }) => {
       return modifiedMs === null || modifiedMs === undefined
         ? { path, kind }
@@ -486,8 +471,8 @@ class GitSyncServiceImpl implements GitSyncService {
     const { fileChanges, persistenceFlush } = this.#deps
     this.#engine = next
     // Spooled capture envelopes (`.reflect/inbox/`) are git-ignored and
-    // drained within seconds — they must not tick the commit debounce. The
-    // drain's own note writes arrive as ordinary changes right after.
+    // drained soon, so they skip the commit debounce. The drain's own note
+    // writes arrive as ordinary changes right after.
     this.#unlisten = fileChanges.subscribe(({ changes, source }) => {
       if (source === 'pull') {
         return
@@ -496,39 +481,29 @@ class GitSyncServiceImpl implements GitSyncService {
         next.noteChanged()
       }
     })
-    // Quit-time commit (local only — never a network push on the way out of
-    // a desktop app), queued behind any running cycle so it can never land
-    // between a pull's ref move and its checkout.
+    // The flusher queues behind any running cycle, so it never lands between
+    // a pull's ref move and its checkout. Desktop quit commits locally only.
     this.#unregisterGitSyncFlusher = persistenceFlush.registerFlusher('git-sync', () => {
       return flush === 'push' ? next.pushHidden() : next.commitNow()
     })
   }
 
   /**
-   * Local history (desktop only): a graph the sync engine can't run for still
-   * gets a repository and the debounced commit loop, so every edit lands in
-   * Git history and stays revertable — nothing is ever fetched or pushed.
-   * Connecting a backup later adopts this repository, history included.
+   * Local history (desktop only): a graph without a syncing engine still gets
+   * a repository and the debounced commit loop, so every edit stays
+   * revertable. Nothing is fetched or pushed. Connecting a backup later adopts
+   * this repository, history included.
    *
-   * This runs on the desktop paths that end without a syncing engine, not
-   * just "no remote": a graph whose `origin` is a GitHub repo the machine is
-   * no longer signed in to, and one whose remote we refuse to adopt, both
-   * keep committing locally. Otherwise a signed-out remote silently downgrades
-   * the graph to no history at all — worse than never having connected one.
-   * The one no-engine path it deliberately skips is a failed `gitStatus`,
-   * which leaves the repo state unknown: `gitSetup` there could initialize a
-   * repository on a broken graph. A failed *credential* read is not that case,
-   * so `start()` degrades it to the signed-out path above instead.
+   * It runs on every no-engine path, including a signed-out remote, except a
+   * failed `git.status`: the repo state is then unknown, and `git.setup` could
+   * initialize a repository on a broken graph.
    *
-   * Starting it is best effort. It must never take down the state the caller
-   * just published: `needsCredential` names the remote the user has to sign
-   * in to, and losing it to a watcher that happened not to come up would be
-   * the worse trade.
+   * Starting it is best effort, so it never replaces the state the caller
+   * just published (for example `needsCredential`).
    */
   async #startLocalHistory(initialized: boolean): Promise<void> {
     const { git, syncEngines, platform, logger } = this.#deps
-    // Real git on a real folder — a shell capability the browser-dev bridge
-    // honestly lacks, so don't start (and noisily fail) the commit loop there.
+    // Real git needs the native shell; the browser-dev bridge has none.
     if (this.#mobile || !platform.isNativeShell) {
       return
     }

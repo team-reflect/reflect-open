@@ -18,7 +18,7 @@ export function isFlushRequest(message: unknown): message is FlushRequest {
  * isn't registered (Reflect not installed, or never launched since install);
  * `no-graph`: Reflect has never opened a graph; `io`: the host failed to
  * spool; `unsupported-version`: the desktop cannot read an X capture envelope
- * yet — all retried on the next flush trigger.
+ * yet. The next flush trigger retries all of them.
  */
 export const holdReasonSchema = z.enum(['no-host', 'no-graph', 'io', 'unsupported-version'])
 export type HoldReason = z.infer<typeof holdReasonSchema>
@@ -30,10 +30,8 @@ export const flushResultSchema = z.object({
   /** Captures dropped as permanently unsendable (host said invalid-payload). */
   failed: z.number(),
   /**
-   * Envelope ids of the dropped captures — the popup matches its own id here
-   * to tell *its* capture's fate apart from an older queued one's (aggregate
-   * counts alone would let a stale entry's rejection masquerade as the
-   * current save failing).
+   * Envelope ids of the dropped captures. Aggregate counts cannot tell an
+   * older entry's rejection apart from the current save's.
    */
   rejectedIds: z.array(z.string()),
   /** Captures still held, with why. */

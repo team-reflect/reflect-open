@@ -9,7 +9,7 @@ export const SETTINGS_PAGE_PADDING_PX = 32
 /**
  * The nearest ancestor that actually scrolls. Used instead of
  * `Element.scrollIntoView`, which walks the whole ancestor chain and can
- * permanently nudge `overflow: hidden` boxes like the workspace frame —
+ * permanently nudge `overflow: hidden` boxes like the workspace frame ,
  * scrolling the one container that owns the settings overflow keeps the rest
  * of the layout pinned.
  */
@@ -26,8 +26,7 @@ export function findScrollContainer(node: HTMLElement): HTMLElement | null {
 /**
  * Scrolls the settings page so the given section's heading lands just below
  * the container's top edge. `anchor` is any element inside the settings
- * scroll container (the navigator passes its own node). Smooth unless
- * `reducedMotion` is true.
+ * scroll container. Smooth unless `reducedMotion` is true.
  */
 export function scrollToSettingsSection(
   anchor: HTMLElement,

@@ -94,9 +94,8 @@ export interface AppMenuHost {
 const MENU_COMMAND_EVENT = 'reflect://menu-command'
 
 /**
- * The native macOS application menu. Command items derive from the command
- * registry — id, label, and accelerator come from the one command definition —
- * so the menu cannot drift from the bindings that fire.
+ * The native macOS application menu. Command items take their id, label, and
+ * accelerator from the command registry, so the menu matches the bindings.
  *
  * The menu is built once at startup, before the UI mounts. An item
  * activation runs its command in the focused webview; a note window hands a
@@ -106,7 +105,7 @@ const MENU_COMMAND_EVENT = 'reflect://menu-command'
 export interface AppMenuService {
   /**
    * Build the application menu from `layout` and install it, replacing the
-   * host's default. Call once at startup — the menu holds command ids, not
+   * host's default. Call once at startup: the menu holds command ids, not
    * state, so it never needs rebuilding.
    *
    * macOS-only, and only in the main window: menu actions use channels owned
@@ -114,9 +113,6 @@ export interface AppMenuService {
    * app-wide menu with an inert copy.
    */
   install(layout: readonly AppSubmenuLayout[]): Promise<void>
-  /**
-   * Whether this webview has successfully installed the native app menu.
-   */
   isInstalled(): boolean
   /**
    * Run a native menu activation in the focused webview. A function property:
@@ -163,19 +159,13 @@ class AppMenuServiceImpl implements AppMenuService {
     )
     await menu.setAsAppMenu()
     this.#installed = true
-    // NSApp roles must be assigned after setAsAppMenu: attaching the menu
-    // clones each submenu's NSMenu, and muda resolves the role against the
-    // instance inside the installed main menu — assigned earlier, the role
-    // silently no-ops and macOS never adds its automatic items (the window
-    // list and Move & Resize/tiling with their system shortcuts; Help search).
+    // Roles go after setAsAppMenu: attaching clones each NSMenu, and muda
+    // resolves the role against the installed clone. Earlier, macOS adds no
+    // automatic items (window list, tiling, Help search).
     await menu.assignNsAppRoles()
-    // Must run after setAsAppMenu, like the role assignment above: it adds the
-    // Edit > "Paste and Match Style" (⌘⇧V) item to the menu that was just
-    // installed. The menu API cannot create that item (it needs a native macOS
-    // action selector), so a Rust command does it with direct AppKit calls;
-    // see `apps/tauri/src/menu.rs` for the full explanation with source links.
-    // Best-effort: the menu works without the item, so a failed call must
-    // not make the whole install look failed.
+    // Adds Edit > "Paste and Match Style" to the installed menu. The menu API
+    // cannot create it (it needs an AppKit selector); see `apps/tauri/src/menu.rs`.
+    // Best-effort: the menu works without the item.
     try {
       await ipc.call('menu_install_paste_and_match_style', {})
     } catch (error) {

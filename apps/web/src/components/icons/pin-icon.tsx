@@ -6,7 +6,9 @@ interface PinIconProps {
   height?: number
 }
 
-/** Reflect Classic's pin glyph — a 24×24 currentColor fill, size-overridable. */
+/**
+ * Reflect Classic's pin glyph, a 24×24 currentColor fill, size-overridable.
+ */
 export function PinIcon({ className, width, height }: PinIconProps): ReactElement {
   return (
     <svg

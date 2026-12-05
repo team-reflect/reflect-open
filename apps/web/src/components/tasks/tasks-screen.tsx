@@ -53,23 +53,20 @@ function focusedSelectedKey(
 }
 
 /**
- * The Tasks view (Plan 18), in Reflect Classic's design: every open checkbox across the graph
- * grouped under sticky, colour-coded headers — Current / Overdue / Upcoming (by
- * the task's due date, else its note's daily date) and then by note — read from
- * the SQLite projection and kept fresh by `TaskService`. A search
- * box filters by text; the "Task filters" menu toggles which buckets show and
- * reveals completed ("archived") tasks. The list scrolls inside `TaskList`,
- * so the toolbar stays put.
+ * The Tasks view: every open checkbox across the graph, grouped under sticky
+ * headers (Current / Overdue / Upcoming by the task's due date, else its note's
+ * daily date, then by note). It reads the SQLite projection, which `TaskService`
+ * keeps fresh. The "Task filters" menu toggles which buckets show and reveals
+ * completed ("archived") tasks.
  *
- * Rows are multi-selectable (Reflect Classic parity): click to select, ⌘/Shift to extend, and
- * keyboard shortcuts act on the selection — ⌘A select all, ↑/↓ (Shift to extend),
- * ⌘↵ complete, ⌘⌫ delete (plain ⌫ deletes only empty rows), Esc clear. A sole
+ * Rows are multi-selectable: click to select, ⌘/Shift to extend. Keyboard
+ * shortcuts act on the selection: ⌘A select all, ↑/↓ (Shift to extend), ⌘↵
+ * complete, ⌘⌫ delete (plain ⌫ deletes only empty rows), Esc clear. A sole
  * selection opens the inline editor.
  *
- * Completing a task keeps it showing (struck) in place — Reflect Classic's middle state — via
- * the struck set of `TaskService`, until "Archive" (⌘⇧↵)
- * hides this run's completed tasks. They stay `[x]` on disk and remain under the
- * "show archived" filter, which reveals the whole completed history.
+ * Completing a task keeps it showing struck in place, via the struck set of
+ * `TaskService`, until "Archive" (⌘⇧↵) hides this run's completed tasks. They
+ * stay `[x]` on disk and remain under the "show archived" filter.
  */
 export function TasksScreen(): ReactElement {
   const { tasks: taskService } = useCoreServices()
@@ -86,7 +83,6 @@ export function TasksScreen(): ReactElement {
   const needle = query.trim().toLowerCase()
   const { groups, ready, struck } = useVisibleTaskGroups({ needle, filters, today })
 
-  // The flat, render-order list of tasks the selection and its shortcuts act on.
   const orderedTasks = useMemo(() => groups.flatMap((group) => group.tasks), [groups])
   const orderedKeys = useMemo(() => orderedTasks.map((task) => task.taskId), [orderedTasks])
   const tasksByKey = useMemo(
@@ -94,9 +90,9 @@ export function TasksScreen(): ReactElement {
     [orderedTasks],
   )
   const selection = useTaskSelection(orderedKeys)
-  // Close the schedule popover when the selection it acts on goes away (e.g. a
-  // reindex prunes the selected row): the toolbar trigger and the calendar unmount
-  // together, so a lingering `scheduleOpen` would remount it open on re-select.
+  // The toolbar trigger and the calendar unmount together when the selection
+  // goes away (e.g. a reindex prunes the row), so reset `scheduleOpen` or the
+  // calendar would remount open on re-select.
   if (scheduleOpen && selection.selectedCount === 0) {
     setScheduleOpen(false)
   }
@@ -116,16 +112,15 @@ export function TasksScreen(): ReactElement {
     getSelected,
   } = selection
   // Selection opens the focused task's inline editor, often after an async insert
-  // and optimistic cache render. Scroll after the list holds that selection so
-  // the focused row is always visible.
+  // and optimistic cache render. Scrolling after the list holds that selection
+  // keeps the focused row visible.
   const focusedKey = focusedSelectedKey(selectedTaskKeys, activeKey)
   useLayoutEffect(() => {
     scrollToKey(focusedKey)
   }, [focusedKey, orderedKeys, scrollToKey])
-  // The sole selection: its row shows the inline editor.
   const editingTaskId = selectedCount === 1 ? focusedKey : null
-  // The group headers' "+ Add" (Reflect Classic): drop any search filter so the new row is
-  // visible, then select it so its editor opens focused.
+  // Drop any search filter so the new row is visible, then select it so its
+  // editor opens focused.
   const onAdd = useCallback(
     (target: InsertTaskTarget) => {
       setQuery('')
@@ -134,9 +129,8 @@ export function TasksScreen(): ReactElement {
     },
     [commands, clickSelect],
   )
-  // The tasks behind the current selection's keys, in selection order — what the
-  // toolbar actions (schedule, convert) act on. A row whose key no longer
-  // resolves (pruned by a reindex) is dropped rather than acted on.
+  // A row whose key no longer resolves (pruned by a reindex) is dropped rather
+  // than acted on.
   const selectedTasks = useCallback((): OpenTask[] => {
     return [...getSelected()]
       .map((key) => tasksByKey.get(key))
@@ -164,7 +158,7 @@ export function TasksScreen(): ReactElement {
     },
     [commands, selectedTasks, getSelected, clear],
   )
-  // Schedule the current selection (the calendar / ⌘⇧S), then deselect (Reflect Classic).
+  // Scheduling deselects, like Reflect Classic.
   const onSchedule = useCallback(
     (isoDate: string | null) => {
       void commands.schedule(selectedTasks(), isoDate)
@@ -172,8 +166,7 @@ export function TasksScreen(): ReactElement {
     },
     [commands, clear, selectedTasks],
   )
-  // Convert the current selection to plain bullets (the toolbar / ⌘⇧K): the rows
-  // leave the Tasks view, so deselect after, like scheduling.
+  // The converted rows leave the Tasks view, so deselect after, like scheduling.
   const onConvertToBullet = useCallback(() => {
     void commands.convert(selectedTasks())
     clear()
@@ -321,9 +314,8 @@ export function TasksScreen(): ReactElement {
     ],
   )
 
-  // Move focus into the Tasks surface on mount so the shortcuts work the moment
-  // you navigate here — without it, focus would linger on the sidebar link that
-  // navigated, where the scoping guard (rightly) backs the shortcuts off.
+  // Without focus on the Tasks surface, focus would linger on the sidebar link
+  // that navigated, where the scoping guard backs the shortcuts off.
   useEffect(() => {
     rootRef.current?.focus({ preventScroll: true })
   }, [])

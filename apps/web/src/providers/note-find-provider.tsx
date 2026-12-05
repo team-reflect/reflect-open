@@ -19,18 +19,21 @@ import { noop } from '@ocavue/utils'
 
 const NO_MATCHES: SearchStatus = { total: 0, active: 0 }
 
-/** Which note the window is searching, and for what. */
 interface FindTarget {
   readonly path: string
   readonly query: string
 }
 
-/** Render state for the window's Find bar. */
+/**
+ * Render state for the window's Find bar.
+ */
 export interface NoteFindValue {
   readonly open: boolean
   readonly query: string
   readonly status: SearchStatus
-  /** Increments whenever a repeated ⌘F should reselect the query. */
+  /**
+   * Increments whenever a repeated ⌘F should reselect the query.
+   */
   readonly focusRequest: number
   updateQuery(query: string): void
   next(this: void): void
@@ -38,9 +41,13 @@ export interface NoteFindValue {
   close(restoreFocus: boolean): void
 }
 
-/** Find actions for command and native-menu dispatch, stable across renders. */
+/**
+ * Find actions, stable across renders.
+ */
 export interface NoteFindActions {
-  /** Opens Find for a note path. Returns false when there is no note to search. */
+  /**
+   * Returns false when there is no note to search.
+   */
   openForPath(this: void, path: string | null): boolean
   next(this: void): void
   previous(this: void): void
@@ -52,7 +59,9 @@ const NoteFindActionsContext = createContext<NoteFindActions | null>(null)
 const NoteFindTargetContext = createContext<FindTarget | null>(null)
 const NoteFindReportContext = createContext<(path: string, status: SearchStatus) => void>(noop)
 
-/** One note-local Find session for the current webview window. */
+/**
+ * One note-local Find session for the current webview window.
+ */
 export function NoteFindProvider({ children }: { children: ReactNode }): ReactElement {
   const { route, arrivalSeq } = useRouterState()
   const today = useToday()
@@ -184,7 +193,6 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
   )
 }
 
-/** Access the current window's Find session. */
 export function useNoteFind(): NoteFindValue {
   const value = use(NoteFindContext)
   if (value === null) {
@@ -193,7 +201,9 @@ export function useNoteFind(): NoteFindValue {
   return value
 }
 
-/** Stable Find actions for shortcut plumbing that renders no Find UI. */
+/**
+ * Reads only the stable actions, so it does not re-render on Find state changes.
+ */
 export function useNoteFindActions(): NoteFindActions {
   const value = use(NoteFindActionsContext)
   if (value === null) {
@@ -202,13 +212,14 @@ export function useNoteFindActions(): NoteFindActions {
   return value
 }
 
-/** The search query for one note, empty when it is not the Find target. */
+/**
+ * The search query for one note, empty when it is not the Find target.
+ */
 export function useNoteSearchQuery(path: string): string {
   const target = use(NoteFindTargetContext)
   return target?.path === path ? target.query : ''
 }
 
-/** Reports one note's search status to the window's Find session. */
 export function useNoteSearchReport(): (path: string, status: SearchStatus) => void {
   return use(NoteFindReportContext)
 }

@@ -78,17 +78,14 @@ import { WHATS_NEW } from './whats-new/whats-new-content.ts'
 import { createWhatsNewService, type WhatsNewService } from './whats-new/whats-new-service.ts'
 
 /**
- * What the host supplies to the app layer: the window, lifecycle, storage,
- * updater, menu and deep-link primitives of one webview.
+ * What the host supplies to the app layer: the native primitives of one
+ * webview.
  */
 export interface AppHost {
   /**
    * The window service the host built before the core services, which read its role.
    */
   readonly window: WindowService
-  /**
-   * Native open panels.
-   */
   readonly dialog: DialogService
   /**
    * The media queries behind the reduced-motion and color-scheme signals;
@@ -99,17 +96,8 @@ export interface AppHost {
    * The lifecycle service the host built before the core services, which follow it as their activity port.
    */
   readonly lifecycle: AppLifecycleService
-  /**
-   * The app-wide list of visible background operations.
-   */
   readonly operations: OperationsService
-  /**
-   * The system clipboard.
-   */
   readonly clipboard: ClipboardService
-  /**
-   * The native operations behind the opener service.
-   */
   readonly opener: OpenerTransport
   /**
    * Defaults to telemetry that reports nothing.
@@ -138,122 +126,37 @@ export interface AppHost {
  * The app-layer services of one webview, built over the core services.
  */
 export interface AppServices {
-  /**
-   * Facts about this webview's window and the actions that span windows.
-   */
   readonly window: WindowService
-  /**
-   * Native open panels.
-   */
   readonly dialog: DialogService
-  /**
-   * The webview's reduced-motion and color-scheme preferences.
-   */
   readonly systemPreferences: SystemPreferencesService
-  /**
-   * The window-aware graph flows: the boot path, the folder picker, and the
-   * opens and closes that end the session note windows adopted.
-   */
   readonly graphBoot: GraphBootService
-  /**
-   * The mobile graph bootstrap into one of two fixed roots, the iCloud Drive container or the app sandbox.
-   */
   readonly mobileOnboarding: MobileOnboardingService
-  /**
-   * The system clipboard.
-   */
   readonly clipboard: ClipboardService
-  /**
-   * Hands URLs and paths to the operating system.
-   */
   readonly opener: OpenerService
-  /**
-   * The central keymap registry that rejects duplicate shortcut bindings.
-   */
   readonly keymap: KeymapService
-  /**
-   * The command registry.
-   */
   readonly commands: CommandService
-  /**
-   * The native macOS application menu.
-   */
   readonly appMenu: AppMenuService
-  /**
-   * Context menus at the pointer.
-   */
   readonly contextMenu: ContextMenuService
-  /**
-   * The command palette's data layer.
-   */
   readonly paletteSearch: PaletteSearchService
-  /**
-   * Exception-only crash reporting.
-   */
   readonly exceptionTelemetry: ExceptionTelemetryService
-  /**
-   * The app theme: the `theme` setting resolved against the system color scheme.
-   */
   readonly theme: ThemeService
-  /**
-   * Checks for, downloads, and installs app updates.
-   */
   readonly update: UpdateService
-  /**
-   * The app-wide list of visible background operations.
-   */
   readonly operations: OperationsService
-  /**
-   * The software keyboard's overlap height, as the UI last measured it.
-   */
   readonly keyboard: KeyboardService
-  /**
-   * Whether the shell draws the mobile chrome, and the messages to and from it.
-   */
   readonly nativeChrome: NativeChromeService
-  /**
-   * Shares a note through the OS share sheet.
-   */
   readonly share: ShareService
-  /**
-   * The editor's `[[` and `#` menus.
-   */
   readonly autocompleteSuggestions: AutocompleteSuggestionService
-  /**
-   * The calendar events behind the daily note's events panel, fetched live.
-   */
   readonly calendarEvents: CalendarEventsService
   /**
    * The webview's navigation history; a note window has its own webview, hence its own.
    */
   readonly navigation: NavigationService
-  /**
-   * The notes this device opened. The router tracks its arrivals.
-   */
   readonly noteVisits: NoteVisitService
-  /**
-   * Turns the `reflect://` URLs of this webview into navigations.
-   */
   readonly deepLinkRouter: DeepLinkRouter
-  /**
-   * Turns an activated link into a navigation, a new window, or a refusal.
-   */
   readonly linkNavigation: LinkNavigationService
-  /**
-   * Application lifecycle signals and the shell's quit and background-task handshakes.
-   */
   readonly lifecycle: AppLifecycleService
-  /**
-   * When the app lands its dirty state: on quit and window close, or on moving to the background.
-   */
   readonly quitPolicy: QuitPolicyService
-  /**
-   * The What's New page shown once per app version after an update.
-   */
   readonly whatsNew: WhatsNewService
-  /**
-   * The App Store review request on iOS, and the rate and feedback links.
-   */
   readonly review: ReviewService
 }
 

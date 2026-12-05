@@ -13,9 +13,7 @@ import { parseDeepLink } from './deep-link-parse.ts'
 import { noop } from '@ocavue/utils'
 
 /**
-
  * The operating system's delivery of `reflect://` URLs to the app.
-
  */
 export interface DeepLinkSource {
   /**
@@ -29,9 +27,7 @@ export interface DeepLinkSource {
 }
 
 /**
-
  * A {@link DeepLinkSource} for hosts where the system delivers no URLs.
-
  */
 export function createNoDeepLinkSource(): DeepLinkSource {
   return {
@@ -56,10 +52,9 @@ export interface DeepLinkResolveOptions {
   /**
    * Whether the graph session or navigation intent changed while the
    * resolution awaited. Note resolution queries whichever index is open when
-   * it runs, so a stale result must be dropped, never navigated — it may name
-   * a homonym note in the newly opened graph or override a newer user action.
-   * (The capture path needs no gate: the spool write is generation-pinned in
-   * Rust and fails loudly when stale.)
+   * it runs, so a stale result is dropped: it may name a homonym note in the
+   * newly opened graph or override a newer user action. The capture path needs
+   * no gate: the spool write is generation-pinned in Rust and fails when stale.
    */
   readonly isStale?: () => boolean
   /**
@@ -72,31 +67,27 @@ export interface DeepLinkResolveOptions {
  * The app-lifetime deep-link intake. The OS delivers `reflect://` URLs to the
  * app as a whole, but they can only be *acted on* inside an open graph, so
  * the service decouples the two lifetimes:
- * {@link DeepLinkIntakeService.startListener} subscribes exactly once per app
- * run, and URLs buffer until a listener subscribes — a link that launched the
- * app, or arrived on the graph chooser, fires the moment the graph opens
- * instead of being dropped.
+ * {@link DeepLinkIntakeService.startListener} subscribes once per app run, and
+ * URLs buffer until a listener subscribes. A link that launched the app, or
+ * arrived on the graph chooser, fires the moment the graph opens.
  */
 export interface DeepLinkIntakeService {
   /**
-   * Subscribe to the {@link DeepLinkSource} once for the app's lifetime: the
-   * URL stream (`onOpenUrl`) for URLs that arrive while running, then
-   * `getCurrent` for the URL the app was launched with — `onOpenUrl` alone
-   * does not replay it. Subscribing before the `getCurrent` read means a URL
-   * landing in the startup gap is doubled rather than dropped; doubling is
-   * benign (navigation is idempotent, and the capture drain's exact-line
-   * dedupe absorbs a repeated append). Idempotent: the subscription is never
-   * torn down, so a re-render or StrictMode double-mount can't re-deliver the
-   * launch URL.
+   * Subscribes to the {@link DeepLinkSource} once for the app's lifetime: first
+   * `onOpenUrl`, then `getCurrent` for the launch URL, which `onOpenUrl` does
+   * not replay. This order doubles a URL that lands in the startup gap instead
+   * of dropping it. Doubling is benign: navigation is idempotent, and the
+   * capture drain's exact-line dedupe absorbs a repeated append. Idempotent:
+   * the subscription is never torn down, so a StrictMode double-mount delivers
+   * the launch URL once.
    */
   startListener(): Promise<void>
   /**
-   * Feed one `reflect://` URL into the intake as if the OS had delivered it —
-   * the entry point for deep links clicked *inside* the app (a link in a note
-   * body must not round-trip through the OS opener: the opener capability
-   * denies the scheme, dev builds don't register it, and macOS could hand the
-   * URL to a different installed flavor). Buffers like any OS delivery when no
-   * listener is subscribed.
+   * Feeds one `reflect://` URL into the intake as if the OS had delivered it.
+   * Deep links clicked inside the app enter here instead of the OS opener: the
+   * opener capability denies the scheme, dev builds do not register it, and
+   * macOS can hand the URL to a different installed flavor. Buffers like any OS
+   * delivery when no listener is subscribed.
    */
   dispatch(url: string): void
   /**
@@ -109,9 +100,8 @@ export interface DeepLinkIntakeService {
    * Resolve one incoming `reflect://` URL: a place link answers its place, a
    * note target resolves through the index, and a capture link spools an
    * envelope into `.reflect/inbox/` for the watcher-triggered drain to
-   * materialize. Every outcome that isn't a place or a note surfaces on the
-   * operations status line — an outside-world input must never crash or
-   * silently vanish.
+   * materialize. Every outcome that is not a place or a note surfaces on the
+   * operations status line, so an outside-world input always ends visibly.
    */
   resolve(url: string, options?: DeepLinkResolveOptions): Promise<DeepLinkTarget>
 }
@@ -154,12 +144,10 @@ class DeepLinkIntakeServiceImpl implements DeepLinkIntakeService {
         this.dispatch(url)
       }
     } catch (cause) {
-      // Unlatch FIRST so a later call can retry — a failed start must not
-      // disable deep links for the rest of the app run. If the subscription
-      // itself succeeded (`getCurrent` failed), tear it down too, or the retry
-      // would stack a second subscription and double-deliver every URL; the
-      // teardown is best-effort, so a throwing unlisten can neither re-latch
-      // nor mask the original failure.
+      // Unlatch first so a later call can retry. When only `getCurrent` failed,
+      // tear down the subscription too, so the retry does not stack a second one
+      // and double-deliver every URL. The teardown is best-effort: a throwing
+      // unlisten neither re-latches nor masks the original failure.
       this.#started = false
       try {
         unlisten?.()
@@ -239,9 +227,9 @@ class DeepLinkIntakeServiceImpl implements DeepLinkIntakeService {
           return NONE
         }
         try {
-          // The URL parser enforces the same text constraints, so this parse is
-          // belt-and-braces — but it is fallible, and a schema tightening must
-          // surface like every other failure here, not escape the handler.
+          // The URL parser enforces the same text constraints. This parse is a
+          // second check, so a schema tightening surfaces like every other
+          // failure here instead of escaping the handler.
           const envelope = textCaptureEnvelopeSchema.parse({
             version: 1,
             id: id.uuid(),
@@ -273,9 +261,7 @@ export function createDeepLinkIntakeService(
 }
 
 /**
-
  * Status-line-sized excerpt of an untrusted URL or target.
-
  */
 function truncate(value: string): string {
   return value.length > 80 ? `${value.slice(0, 77)}…` : value

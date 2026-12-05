@@ -32,13 +32,6 @@ import {
 import { NO_REPLY_NOTICE, type ChatTurn } from './transcript.ts'
 import { sleep, noop } from '@ocavue/utils'
 
-/**
- * The session's lifecycle over in-memory services: resuming the latest
- * conversation (and not resuming a stale one), the send/settle save pair,
- * conversation switching, the deleted-conversation guard, and which index
- * generation the writes carry.
- */
-
 const NOW = 1_800_000_000_000
 
 const MODEL: AiProviderConfig = { id: 'm1', provider: 'openai', model: 'gpt-5.4', keyHint: '12345' }
@@ -95,9 +88,6 @@ interface SetupOptions {
    * Wraps the in-memory history, to gate or count its calls.
    */
   history?: (history: ChatHistoryService) => ChatHistoryService
-  /**
-   * The index generation of the open graph; 7 by default.
-   */
   indexGeneration?: number | null
   apiKey?: string | null
 }
@@ -243,9 +233,8 @@ describe('ChatSession persistence', () => {
   })
 
   it('backstops a reply-less turn with a notice, in the state and in the save', async () => {
-    // Regression: the forced final step can still yield no text. The session
-    // must fold `complete` so a turn that ends on tool activity shows a notice
-    // instead of silent chips — and persists it, not a notice-less parts list.
+    // The forced final step can still yield no text. The session folds
+    // `complete`, so a turn that ends on tool activity shows and saves a notice.
     const { session, chatHistory, chatEngine } = await setup()
     chatEngine.setScript([
       { type: 'tool-call', call: { tool: 'read', toolCallId: 't1', paths: ['notes/a.md'] } },
@@ -498,10 +487,9 @@ describe('ChatSession persistence', () => {
   })
 
   it('abandons a switch when a send settled while the rows loaded', async () => {
-    // The send both starts AND finishes during the load — the in-flight slot
-    // is already clear when the rows arrive, but the switch must still be
-    // abandoned: swapping the transcript would hide the turn the user just
-    // streamed into the on-screen conversation.
+    // The send starts and finishes during the load, so the in-flight slot is
+    // clear when the rows arrive. The switch is still abandoned, so the turn
+    // the user just streamed stays on screen.
     const pendingLoad = Promise.withResolvers<ChatTurn[]>()
     const { session } = await setup({
       history: (history) => {
@@ -562,8 +550,8 @@ describe('ChatSession persistence', () => {
 
   it('lets an in-flight save land before deleting its conversation', async () => {
     // The delete and a dispatched save are independent IPC commands with no
-    // ordering guarantee — the session must hold the delete until the
-    // conversation's save chain settles, or the upsert could resurrect it.
+    // ordering guarantee. The session holds the delete until the save chain
+    // settles, so the upsert cannot resurrect the row.
     const pendingSave = Promise.withResolvers<void>()
     const { session, chatHistory } = await setup({
       history: (history) => {
@@ -648,7 +636,7 @@ describe('ChatSession graph binding', () => {
     chatEngine.setScript(async function* (request) {
       signal = request.signal
       yield { type: 'text-delta', text: 'Hi' }
-      // Never settles — the turn only ends through the abort signal.
+      // Never settles: the turn ends only through the abort signal.
       await new Promise<never>(noop)
     })
     const detach = session.attach()

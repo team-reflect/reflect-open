@@ -3,8 +3,10 @@ import { queryClient, queryKeys, throttledInvalidateIndexQueries } from './query
 
 let invalidateSpy: MockInstance<typeof queryClient.invalidateQueries>
 
-/** Grows per test: the throttle keeps module-level state, so each case must
- * start well past the previous one's window to begin on a cold leading edge. */
+/**
+ * Grows per test: the throttle keeps module-level state, so each case must
+ * start well past the previous one's window to begin on a cold leading edge.
+ */
 let clockOffsetMs = 0
 
 beforeEach(() => {
@@ -27,15 +29,15 @@ describe('throttledInvalidateIndexQueries', () => {
   })
 
   it('collapses a burst into one trailing refetch, none dropped', () => {
-    // The initial-sync shape: an applied watch batch every ~2s for minutes.
+    // The initial-sync shape: a stream of applied watch batches.
     throttledInvalidateIndexQueries() // leading
     throttledInvalidateIndexQueries()
     throttledInvalidateIndexQueries()
     throttledInvalidateIndexQueries()
     expect(invalidateSpy).toHaveBeenCalledTimes(1)
 
-    // The trailing edge runs once the window elapses — the last batch's
-    // rows are never left stale.
+    // The trailing edge runs once the window elapses, so the last batch's rows
+    // are never left stale.
     vi.advanceTimersByTime(3_000)
     expect(invalidateSpy).toHaveBeenCalledTimes(2)
 
@@ -47,9 +49,9 @@ describe('throttledInvalidateIndexQueries', () => {
   it('spaces sustained streams to one refetch per window', () => {
     for (let tick = 0; tick < 12; tick += 1) {
       throttledInvalidateIndexQueries()
-      vi.advanceTimersByTime(1_000) // a batch per second for 12s
+      vi.advanceTimersByTime(1_000)
     }
-    // Leading + one trailing per 3s window: ~4 rounds, not 12.
+    // Leading plus one trailing per window, far fewer than the 12 batches.
     expect(invalidateSpy.mock.calls.length).toBeLessThanOrEqual(5)
     expect(invalidateSpy.mock.calls.length).toBeGreaterThanOrEqual(4)
   })

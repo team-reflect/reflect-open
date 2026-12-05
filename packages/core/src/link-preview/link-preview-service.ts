@@ -15,9 +15,6 @@ export interface LinkPreview {
   readonly iconSrc?: string | undefined
 }
 
-/**
- * Resolve display metadata for a link, or `undefined` when unavailable.
- */
 export type LinkPreviewResolver = (href: string) => Promise<LinkPreview | undefined>
 
 export interface LinkPreviewServiceDeps {
@@ -26,12 +23,9 @@ export interface LinkPreviewServiceDeps {
    */
   readonly noteDocuments: NoteDocumentService
   readonly privacy: PrivacyService
-  /**
-   * Fetches bounded page HTML and a bounded raster favicon, each from a privacy-authorized URL.
-   */
   readonly webFetch: WebFetchService
   /**
-   * Parses and validates bounded display metadata from the fetched page. Needs a `DOMParser`.
+   * Needs a `DOMParser`.
    */
   readonly parseMetadata: typeof parseLinkPreviewMeta
   readonly graphSession: GraphSessionService
@@ -42,11 +36,10 @@ export interface LinkPreviewServiceDeps {
  */
 export interface LinkPreviewService {
   /**
-   * Build the resolver of the note at graph-relative `path`, whose live source
-   * supplies the privacy flag. Source reads go to the graph open when the
-   * resolver is built; with none, every lookup resolves `undefined`. The returned promise cache includes successful and permanent
-   * failed lookups, deduplicates concurrent calls, and leaves transient
-   * network failures eligible for retry.
+   * The note's live source supplies the privacy flag. Source reads go to the
+   * graph open when the resolver is built. With none, every lookup resolves
+   * `undefined`. The cache holds successes and permanent failures,
+   * deduplicates concurrent calls, and lets transient network failures retry.
    */
   createResolver(path: string): LinkPreviewResolver
 }
@@ -129,7 +122,7 @@ class LinkPreviewServiceImpl implements LinkPreviewService {
         iconSrc = await webFetch.fetchLinkPreviewIcon(iconUrl)
       } catch (error) {
         cacheable = !isTransientFailure(error)
-        // A favicon is optional; the card falls back to a globe.
+        // A favicon is optional. The card falls back to a globe.
       }
 
       // A result is usable only while its source note and editor session remain public.

@@ -213,9 +213,6 @@ export class TaskCommands {
     store.landCommit(notePath, result, null)
   }
 
-  /**
-   * Apply `edits` to the note at `notePath` in one write.
-   */
   async write(
     generation: number,
     notePath: string,

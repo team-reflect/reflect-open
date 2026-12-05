@@ -45,7 +45,7 @@ describe('createTitleRenameTracker', () => {
     tracker.saved('# B\n')
     tracker.settle()
     expect(renames).toHaveLength(1)
-    tracker.settle() // nothing pending — no double fire
+    tracker.settle() // nothing pending, so no double fire
     expect(renames).toHaveLength(1)
   })
 
@@ -115,11 +115,11 @@ describe('createTitleRenameTracker', () => {
   it('the first authored title on an untitled note is a birth (from: null), settled like a rename', async () => {
     const { tracker, renames, clock } = tracked()
     tracker.baseline('') // fresh lazy note (⌘N): derived title is the filename
-    tracker.saved('# My New\n') // intermediate typing state — must not fire
+    tracker.saved('# My New\n') // intermediate typing state, which does not fire
     tracker.saved('# My New Note\n')
     expect(renames).toEqual([]) // births settle through the quiet timer too
     await clock.advance(10_000)
-    // No phantom rename from the ULID stem — a birth carries no `from` title.
+    // A birth carries no `from` title, so the ULID stem is never a rename source.
     expect(renames).toEqual([{ from: null, to: 'My New Note', previousAutoAlias: null }])
 
     tracker.saved('# Renamed\n') // a real rename afterwards still works

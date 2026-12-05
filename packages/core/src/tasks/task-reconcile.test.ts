@@ -10,9 +10,6 @@ function identify(source: string, taskIds: readonly string[]): IdentifiedTask[] 
   return projectTasks(source).map((task, i) => ({ ...task, taskId: taskIds[i]! }))
 }
 
-/**
- * Hands out `new1`, `new2`, and so on.
- */
 function createCounter(): () => string {
   let count = 0
   return () => `new${++count}`

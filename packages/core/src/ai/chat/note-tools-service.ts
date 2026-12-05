@@ -26,16 +26,14 @@ import { buildReadOneAsset, readAssetsInput, type ReadAssetsOutput } from './rea
 import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-notes.ts'
 
 /**
- * The read-only note tools the chat model can call (Plan 10, first wave),
- * and — deliberately in the same module — everything else that knows their
- * names: the {@link NoteToolCall}/{@link NoteToolResult} unions the engine
- * streams and the UI renders, and the mappers from SDK stream parts onto
- * them. Adding a tool means registering it here (batch executors live in
- * sibling `read-*.ts` modules) and extending the chip that renders it;
- * nothing else switches on tool names.
+ * The read-only note tools the chat model can call, plus everything else that
+ * knows their names: the {@link NoteToolCall}/{@link NoteToolResult} unions
+ * and the mappers from SDK stream parts onto them. Adding a tool means
+ * registering it here and extending the chip that renders it; nothing else
+ * switches on tool names.
  *
  * Note content enters tool outputs only as {@link CloudSafe} values, minted
- * by the injected `PrivacyService` — search drops private hits entirely, and
+ * by the injected `PrivacyService`. Search drops private hits entirely, and
  * reads re-check the live frontmatter before any content is minted.
  */
 
@@ -72,9 +70,6 @@ const MAX_RECENT_LIMIT = 20
  */
 export const MAX_DAILY_NOTE_DAYS = 31
 
-/**
- * What {@link NoteToolsService.build} takes.
- */
 export interface BuildNoteToolsOptions {
   /**
    * Whether note search can use embeddings for meaning-based recall. When
@@ -93,16 +88,15 @@ export interface SearchNotesOutput {
 
 /**
  * A listing, or a corrective refusal for a `tag` the tag grammar can never
- * produce. Without the refusal a junk filter (`*`, `all`, whitespace…) reads
- * as a clean "0 notes" — indistinguishable from a real tag nothing carries —
- * and a model hunting for an "all notes" sentinel just keeps guessing.
+ * produce. The refusal tells a model that tries a junk filter (`*`, `all`)
+ * to omit the tag, instead of an ambiguous "0 notes".
  */
 export type ListRecentNotesOutput =
   | { ok: true; notes: CloudSafe<CloudNoteListing>[] }
   | { ok: false; tag: string; error: string }
 
 /**
- * The refusal text — one string, read verbatim by both model and chip.
+ * The refusal text. The model and the chip both read it verbatim.
  */
 export const INVALID_TAG_ERROR =
   'Not a tag — omit the tag to list all recent notes. Tags are single words like "book" or "project/atlas".'
@@ -110,7 +104,7 @@ export const INVALID_TAG_ERROR =
 export interface ListDailyNotesOutput {
   days: CloudSafe<CloudNoteListing>[]
   /**
-   * The range held more days than one call returns — narrow it to see the rest.
+   * The range held more days than one call returns. Narrow it to see the rest.
    */
   truncated: boolean
 }
@@ -319,9 +313,6 @@ export function createNoteToolsService(deps: NoteToolsServiceDeps): NoteToolsSer
   return new NoteToolsServiceImpl(deps)
 }
 
-/**
- * Tool description for the active search mode.
- */
 function searchNotesDescription(semanticSearchEnabled: boolean): string {
   const suffix =
     'Returns the best-matching notes with short snippets. Queries are plain language — there is no wildcard or operator syntax. Private notes are excluded.'
@@ -432,9 +423,6 @@ export function noteToolCall(part: TypedToolCall<NoteTools>): NoteToolCall | nul
   }
 }
 
-/**
- * The path+title slice of one listing, for the tool-activity UI.
- */
 function listingSummary(entry: CloudNoteListing): NoteHitSummary {
   return { path: entry.path, title: entry.title }
 }

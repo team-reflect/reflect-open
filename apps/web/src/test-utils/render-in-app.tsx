@@ -131,9 +131,6 @@ export interface InAppRenderHookResult<Result, Props, Core extends CoreServices>
 
 type AnyOptions = RenderInAppOptions & { core?: CoreServices | undefined }
 
-/**
- * The test core services over `database`, reporting to an app-layer operations list.
- */
 function createCore(
   database: TestDatabaseService,
   sync: SyncFakes | null,
@@ -287,11 +284,10 @@ async function prepare(options: AnyOptions | undefined): Promise<
 
 /**
  * Render `ui` the way the app does: inside `CoreServicesProvider`, a query
- * client, and the real `GraphProvider` (which provides
- * the graph services) and `RouterProvider`. All of them read `core`, which defaults to test doubles. Tests drive and observe
- * the app through the returned `core`: `core.graphSession.setGraph()`,
- * `core.settings.get()`, `appServices.navigation.navigations()`,
- * `core.progress.get()`.
+ * client, the real `GraphProvider` (which provides the graph services) and
+ * `RouterProvider`. All of them read `core`, which defaults to test doubles.
+ * Tests drive and observe the app through the returned `core` and
+ * `appServices`.
  *
  * Pass your own `core` to replace or spy on a service before the first render.
  */

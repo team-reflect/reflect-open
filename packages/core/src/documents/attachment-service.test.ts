@@ -27,7 +27,7 @@ interface Listing {
 }
 
 /**
- * A note file service listing `listing()` once `gate` settles, counting calls.
+ * A note file service that lists `listing()` and counts its calls.
  */
 function listingNoteFile(
   listing: () => MaybePromise<readonly Listing[]>,

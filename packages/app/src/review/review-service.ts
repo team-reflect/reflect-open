@@ -113,7 +113,8 @@ export interface ReviewService {
    */
   shouldAsk(): Promise<boolean>
   /**
-   * Records that the review page showed, which keeps it away for 30 days.
+   * Records that the review page showed, which starts
+   * {@link REVIEW_SHOWN_COOLDOWN_DAYS}.
    */
   markShown: () => void
   /**
@@ -125,9 +126,6 @@ export interface ReviewService {
    * Opens the App Store page that writes a review.
    */
   writeReview: () => void
-  /**
-   * Opens the given feedback channel.
-   */
   sendFeedback: (channel: FeedbackChannel) => void
 }
 
@@ -224,9 +222,6 @@ class ReviewServiceImpl implements ReviewService {
   }
 }
 
-/**
- * The review request over the StoreKit services, local storage, and the opener.
- */
 export function createReviewService(deps: ReviewServiceDeps): ReviewService {
   return new ReviewServiceImpl(deps)
 }

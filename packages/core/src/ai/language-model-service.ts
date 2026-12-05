@@ -42,9 +42,6 @@ export interface AiSdkLoader {
   openaiCompatible: () => Promise<{ createOpenAICompatible: typeof createOpenAICompatible }>
 }
 
-/**
- * An {@link AiSdkLoader} over dynamic imports.
- */
 export function createLazyAiSdkLoader(): AiSdkLoader {
   return {
     openai: () => import('@reflect/modules/ai-sdk/openai'),
@@ -60,9 +57,7 @@ export function createLazyAiSdkLoader(): AiSdkLoader {
 export interface LanguageModelService {
   /**
    * Build the AI SDK model instance for a configured BYOK entry: the one place
-   * provider ids map to SDK factories. Shared by the chat engine
-   * (`chat/stream-chat`) and one-shot calls like the link-capture page
-   * description (`describe-page`). The App Review demo key gets the local
+   * provider ids map to SDK factories. The App Review demo key gets the local
    * demo model regardless of the configured provider, since the reviewer may
    * have picked any of them.
    */

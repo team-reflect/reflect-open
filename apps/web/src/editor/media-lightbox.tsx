@@ -14,7 +14,9 @@ const IMMERSIVE_STYLE = {
 
 interface MediaLightboxProps {
   lightbox: LightboxController
-  /** Opens the previewed image externally; null when it has no local file. */
+  /**
+   * Opens the previewed image externally; null when it has no local file.
+   */
   onOpenImage: (() => void) | null
 }
 

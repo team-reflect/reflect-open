@@ -49,7 +49,7 @@ async function buildContextMenuEntry(
 }
 
 /**
- * Context menus through Tauri's menu API. Use this adapter only in the native shell.
+ * Context menus through Tauri's menu API, for the native shell only.
  */
 export function createTauriContextMenuService(): ContextMenuService {
   // The pick arrives after `popup()` resolves, so the previous menu is closed when the next one opens.

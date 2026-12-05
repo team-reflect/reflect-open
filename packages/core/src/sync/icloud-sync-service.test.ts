@@ -16,12 +16,11 @@ import {
 } from './icloud-sync-service.ts'
 
 /**
- * The Plan 21 service contract, most importantly the shadow-base guard:
- * only *external* arrivals may become base ingests — feeding this device's
- * own writes to the sweep would advance a note's merge base past unsynced
- * local edits, which later makes diff3 read those edits as already-merged
- * and drop them. Everything here drives the real service over fakes; the
- * sweep itself is the Rust side's job.
+ * The service contract, most importantly the shadow-base guard: only
+ * *external* arrivals may become base ingests. Feeding this device's own
+ * writes to the sweep would advance a note's merge base past unsynced local
+ * edits, and diff3 would then read those edits as already-merged and drop
+ * them. The sweep itself runs in Rust.
  */
 
 const ROOT = '/Users/alex/Library/Mobile Documents/iCloud~app/Documents/Notes'
@@ -77,7 +76,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Dispose in afterEach, not at test tails — a failed assertion must not
+  // Dispose in afterEach, not at test tails, so a failed assertion does not
   // leak this test's subscriptions into the next one's scan counts.
   active?.dispose()
   active = null
@@ -122,13 +121,17 @@ function commands(): string[] {
   return icloud.calls().map((call) => call.method)
 }
 
-/** Covers the arrival-driven path end to end: the 5s ingest debounce plus
- * the 30s minimum spacing from the previous sweep's end. */
+/**
+ * Covers the arrival-driven path end to end: the 5s ingest debounce plus
+ * the 30s minimum spacing from the previous sweep's end.
+ */
 const INGEST_SETTLE_MS = 31_000
 
-/** Fire the debounce and let the async scan settle. Signal-triggered scans
- * fire on the 1s window (the default); arrival-driven ingest scans need
- * {@link INGEST_SETTLE_MS}. */
+/**
+ * Fire the debounce and let the async scan settle. The default covers
+ * signal-triggered scans; arrival-driven ingest scans need
+ * {@link INGEST_SETTLE_MS}.
+ */
 async function settleScan(advanceMs = 1_100): Promise<void> {
   await clock.advance(advanceMs)
 }
@@ -176,8 +179,8 @@ describe('createICloudSyncService', () => {
   it('desktop never installs the metadata watch (#1180)', async () => {
     // The container-wide NSMetadataQuery gather is what pinned fileproviderd
     // on iCloud-backed desktop graphs; the notify watcher already covers
-    // freshness there, so the watch must never start — not on start, not on
-    // resume — and there is nothing to stop on dispose.
+    // freshness there, so the watch never starts (not on start, not on
+    // resume) and there is nothing to stop on dispose.
     const sync = service()
     await sync.start()
     await settleScan()
@@ -302,8 +305,8 @@ describe('createICloudSyncService', () => {
 
   it('a mobile resume restarts the metadata watch (stop before start)', async () => {
     // A long iOS suspension can kill NSMetadataQuery update delivery, and on
-    // mobile the query is the sole external-change source — the resume must
-    // reinstall it or remote edits stay invisible until relaunch.
+    // mobile the query is the sole external-change source, so the resume
+    // reinstalls it.
     const sync = service({ watch: true })
     await sync.start()
     await settleScan()
@@ -399,7 +402,7 @@ describe('createICloudSyncService', () => {
 
     // Without a watch there is no candidate set to trust: the arrivals
     // themselves are the only notes a just-landed remote edit can have
-    // conflicted, so the sweep checks exactly those — never the whole graph
+    // conflicted, so the sweep checks exactly those: never the whole graph
     // per batch, and never the (unanswerable) candidates scope.
     emitExternal({ path: 'notes/external.md' })
     await settleScan(INGEST_SETTLE_MS)
@@ -479,8 +482,8 @@ describe('createICloudSyncService', () => {
     await settleScan() // baseline ends ≈ t1
 
     // A first-sync shape: batches keep arriving. The first arrival lands
-    // just after the baseline sweep — the debounce alone would sweep again
-    // at +5s, but the minimum spacing holds it back…
+    // just after the baseline sweep. The debounce alone would sweep again,
+    // but the minimum spacing holds it back…
     emitExternal({ path: 'notes/one.md' })
     await settleScan(5_100)
     expect(scanCalls()).toHaveLength(1)
@@ -508,10 +511,10 @@ describe('createICloudSyncService', () => {
     await settleScan()
     expect(scanCalls()).toHaveLength(1)
 
-    // The sweep ends → the queued conflict replays promptly (1s), never on
-    // the wide ingest window — and with its own candidates scope, not the
-    // default full: replaying the O(N) version pass on overlap would undo
-    // the scoping in exactly the case it exists for.
+    // The sweep ends → the queued conflict replays promptly, never on the
+    // wide ingest window, and with its own candidates scope, not the default
+    // full: replaying the full version pass on overlap would undo the scoping
+    // in exactly the case it exists for.
     releaseScan?.()
     await settleScan()
     expect(scanCalls()).toHaveLength(2)

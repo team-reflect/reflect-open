@@ -15,7 +15,7 @@ function selectRunning(state: V1ImportState): boolean {
 /**
  * Settings -> Import: pick a Reflect Classic export zip and hand it to the
  * workspace's {@link useV1Import} controller, which runs the import and shows
- * its progress in a modal dialog — the import outlives this section, so
+ * its progress in a modal dialog, the import outlives this section, so
  * navigating away from settings doesn't interrupt it.
  */
 export function ImportSection(): ReactElement {

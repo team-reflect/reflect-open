@@ -14,27 +14,41 @@ import {
 import { OnboardingIcloudHeader } from '@/mobile/onboarding-icloud-header.tsx'
 
 interface OnboardingIcloudSectionProps {
-  /** The container is still resolving — render the pending row, not the form. */
+  /**
+   * The container is still resolving: render the pending row, not the form.
+   */
   pending: boolean
-  /** The container's `Documents/` root; null while {@link pending}. */
+  /**
+   * The container's `Documents/` root; null while {@link pending}.
+   */
   documentsRoot: string | null
-  /** Existing graphs inside the container (name-sorted). */
+  /**
+   * Existing graphs inside the container (name-sorted).
+   */
   graphs: string[]
-  /** A choice is in flight somewhere on the screen — every control disables. */
+  /**
+   * A choice is in flight somewhere on the screen, so every control disables.
+   */
   busy: boolean
-  /** Which control kicked off the in-flight choice (a graph root, or the
-   * parent's fixed tags) — only that one shows its spinner/pending label. */
+  /**
+   * Which control started the in-flight choice (a graph root, or the parent's
+   * fixed tags). Only that one shows its spinner or pending label.
+   */
   pendingChoice: string | null
-  /** Open an existing container graph. */
+  /**
+   * Open an existing container graph.
+   */
   onOpen: (root: string) => void
-  /** Create (and open) a new container graph at this root. */
+  /**
+   * Create (and open) a new container graph at this root.
+   */
   onCreate: (root: string) => void
 }
 
 /**
  * The onboarding screen's iCloud Drive card: the existing-graph list plus the
- * create-new form — or a single pending row while the container is still
- * resolving ("no iCloud" is only honest once the lookup finished). Owns the
+ * create-new form, or a single pending row while the container is still
+ * resolving ("no iCloud" is true only once the lookup finished). Owns the
  * create-name input state; the parent owns which choice is in flight.
  */
 export function OnboardingIcloudSection(props: OnboardingIcloudSectionProps): ReactElement {

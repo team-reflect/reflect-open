@@ -189,10 +189,10 @@ describe('useNoteSession', () => {
     expect(hook.result.current.snapshot.status).toBe('ready')
 
     await act(() => typeIntoSession(hook.result.current.session, '# Hello\n\nQuitting\n'))
-    expect(writes()).toEqual([]) // still inside the 800ms debounce window
+    expect(writes()).toEqual([]) // still inside the debounce window
 
     // The quit path: the registry flush settles only once the write has
-    // landed — no timer advance, the way a ⌘Q teardown would run it.
+    // landed, no timer advance, the way a ⌘Q teardown would run it.
     await act(() => core.noteSessions.flushAll())
     expect(writes()).toEqual(['# Hello\n\nQuitting\n'])
     expect(hook.result.current.snapshot.dirty).toBe(false)
@@ -266,7 +266,7 @@ describe('useNoteSession', () => {
     expect(hook.result.current.snapshot.status).toBe('ready')
 
     await act(() => typeIntoSession(hook.result.current.session, '# New Title\n'))
-    await act(() => clock.advance(1000)) // the rename save lands
+    await act(() => clock.advance(1000))
 
     // A settle point (window blur): the rewrite fires without waiting out the
     // quiet period, then the alias lands through the normal save pipeline.
@@ -274,7 +274,7 @@ describe('useNoteSession', () => {
     await act(() => runAllTimers())
 
     expect(file('notes/src.md')).toBe('see [[New Title]]\n')
-    // The file followed its title (Plan 17): alias and content move along.
+    // The file followed its title: alias and content move along.
     expect(file('notes/a.md')).toBeUndefined()
     expect(file('notes/new-title.md')).toContain('aliases:')
     expect(file('notes/new-title.md')).toContain('Old Title')
@@ -295,7 +295,7 @@ describe('useNoteSession', () => {
     const sessionBefore = hook.result.current.session
 
     await act(() => typeIntoSession(hook.result.current.session, '# New Title\n'))
-    await act(() => clock.advance(1000)) // save lands
+    await act(() => clock.advance(1000))
     await act(() => runAllTimers()) // quiet period → rename + move
 
     expect(core.noteMove.moved()).toEqual([['notes/a.md', 'notes/new-title.md']])
@@ -305,7 +305,7 @@ describe('useNoteSession', () => {
     expect(file('notes/a.md')).toBeUndefined()
 
     // The router (subscribed to the note moves) re-renders the pane with the
-    // new path; the hook keeps the moved session — no reload, the same
+    // new path; the hook keeps the moved session, no reload, the same
     // id, so the live editor (and its cursor) survives.
     await hook.rerender({ path: 'notes/new-title.md' })
     await act(async () => {})
@@ -315,7 +315,7 @@ describe('useNoteSession', () => {
     // external `private: true` that changes no body must still be seen.
     expect(hook.result.current.snapshot.path).toBe('notes/new-title.md')
 
-    // Subsequent edits land on the new path only — nothing resurrects a.md.
+    // Subsequent edits land on the new path only, nothing resurrects a.md.
     await act(() => typeIntoSession(hook.result.current.session, '# New Title\n\nmore\n'))
     await act(() => clock.advance(1000))
     expect(file('notes/new-title.md')).toContain('# New Title\n\nmore\n')
@@ -413,7 +413,7 @@ describe('useNoteSession', () => {
 
     // Reopening the same graph bumps the generation without remounting the
     // pane. The dirty buffer must survive (no dispose/reload-from-disk) and
-    // the pending save must carry the NEW generation — a stale one would be
+    // the pending save must carry the NEW generation, a stale one would be
     // rejected by Rust and the edit silently lost.
     await act(() => typeIntoSession(hook.result.current.session, '# Unsaved\n'))
     await act(() => core.graphSession.setGraph({ generation: 2 }))

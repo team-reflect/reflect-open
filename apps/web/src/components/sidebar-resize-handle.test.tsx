@@ -54,7 +54,9 @@ async function renderHandle(
   return page.getByRole('separator').element() as HTMLElement
 }
 
-/** Mocks the handle's aside as rendered at the given width. */
+/**
+ * Mocks the handle's aside as rendered at the given width.
+ */
 function mockRenderedRail(handle: HTMLElement, width: number): void {
   const aside = handle.parentElement
   if (aside === null) {
@@ -183,7 +185,7 @@ describe('SidebarResizeHandle', () => {
     mockRenderedRail(handle, 400)
 
     // No movement past the activation threshold: this is a click, and it must
-    // not persist the capped 400px over the stored 480px preference — nor
+    // not persist the capped 400px over the stored 480px preference, nor
     // register a suppression that would block a mid-press settings hydration.
     firePointer(handle, 'pointerdown', { pointerId: 7, button: 0, clientX: 400 })
     expect(activeSidebarWidthDrags.size).toBe(0)
@@ -305,7 +307,7 @@ describe('SidebarResizeHandle', () => {
     await cleanup()
     const contextHandle = await renderHandle('context')
 
-    // Home is the rail's minimum on both sides — value semantics, per the
+    // Home is the rail's minimum on both sides, value semantics, per the
     // WAI window-splitter pattern, not divider-position semantics.
     fireKey(contextHandle, 'Home')
     expect(updateSettings).toHaveBeenLastCalledWith({ contextSidebarWidth: 240 })

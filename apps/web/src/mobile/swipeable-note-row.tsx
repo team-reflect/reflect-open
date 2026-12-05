@@ -4,24 +4,31 @@ import { type HighlightSegment, formatRecencyLabel, type WritableStore } from '@
 import { SwipeRow, type SwipeAction } from '@/mobile/swipe-row.tsx'
 import { useDateFormat, useTimeFormat } from '@/providers/settings-provider.tsx'
 
-/** Reflect Classic's fixed row height (px) — placeholder resolution never causes jumps. */
+/**
+ * Reflect Classic's fixed row height (px), so placeholder resolution never
+ * causes jumps.
+ */
 export const NOTE_ROW_HEIGHT = 64
 
 const PIN_ICON = <Pin className="size-4" />
 const UNPIN_ICON = <PinOff className="size-4" />
 const DELETE_ICON = <Trash2 className="size-4" />
 
-/** One rendered row with query-aware title and snippet segments. */
 export interface NoteRowModel {
   path: string
-  /** Title split into plain and highlighted free-text search matches. */
   titleSegments: HighlightSegment[]
-  /** File modification time (epoch ms) — the relative timestamp. */
+  /**
+   * File modification time (epoch ms).
+   */
   mtime: number
   isPinned: boolean
-  /** Daily notes are part of the chronological spine and cannot be deleted. */
+  /**
+   * False for daily notes, which are part of the chronological spine.
+   */
   canDelete: boolean
-  /** First content line; search hits carry highlighted match segments. */
+  /**
+   * The first content line.
+   */
   snippet: HighlightSegment[]
 }
 
@@ -50,8 +57,7 @@ function renderHighlightedSegments(segments: HighlightSegment[]): ReactNode {
 
 /**
  * One note row over its iOS-style reveal actions, on a native-scroll
- * {@link SwipeRow}. This component owns the note-specific content and
- * accessible action controls.
+ * {@link SwipeRow}.
  */
 export const SwipeableNoteRow = memo(function SwipeableNoteRow({
   row,

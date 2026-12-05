@@ -1,13 +1,11 @@
 /**
- * Contact-field emails — the canonical `- Email: ada@example.com` Reflect Open shape,
- * plus Reflect Classic's `- Email:` / nested-value shape. The indexer projects these into
- * `note_emails` so an invite email can find the person note that owns it
- * (attendee resolution in the calendar flow).
+ * Contact-field emails: the canonical `- Email: ada@example.com` Reflect Open shape,
+ * plus Reflect Classic's `- Email:` / nested-value shape. These map an invite
+ * email to the person note that owns it.
  *
  * Ownership is deliberately narrow: only an explicit `Email:` field bullet
- * counts. A bare address in prose — a daily note quoting an email, a meeting
- * note pasting a thread — is a mention, not ownership, and must not capture
- * the address.
+ * counts. A bare address in prose (a daily note quoting an email, a meeting
+ * note pasting a thread) is a mention, not ownership.
  */
 
 /**
@@ -20,7 +18,9 @@
 const EMAIL_FIELD_PATTERN =
   /^([ \t]*)[-+*][ \t]+((?:\*\*|__|\*|_)?)emails?(?:\2[ \t]*(?::(.*))?|[ \t]*:\2(.*))$/i
 
-/** A nested unordered-list item, capturing indentation and value. */
+/**
+ * A nested unordered-list item, capturing indentation and value.
+ */
 const LIST_ITEM_PATTERN = /^([ \t]*)[-+*][ \t](.*)$/
 const LEADING_WHITESPACE_PATTERN = /^[ \t]*/
 const MARKDOWN_TAB_WIDTH = 4
@@ -49,7 +49,9 @@ export function canonicalEmail(email: string): string {
   return (mailto?.[1] ?? unwrapped).trim().toLowerCase()
 }
 
-/** Canonicalize, remove blanks, and deduplicate email identities in order. */
+/**
+ * Canonicalize, remove blanks, and deduplicate email identities in order.
+ */
 export function canonicalEmails(values: readonly string[]): string[] {
   const seen = new Set<string>()
   const emails: string[] = []

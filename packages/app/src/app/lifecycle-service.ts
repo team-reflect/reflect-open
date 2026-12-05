@@ -30,9 +30,6 @@ export const FLUSH_WINDOWS_TIMEOUT_MS = 5_000
  */
 export const RESUME_THROTTLE_MS = 1_500
 
-/**
- * The page events an {@link AppLifecycleService} observes.
- */
 export type LifecyclePageEvent = 'focus' | 'online' | 'pagehide' | 'beforeunload'
 
 /**
@@ -40,11 +37,11 @@ export type LifecyclePageEvent = 'focus' | 'online' | 'pagehide' | 'beforeunload
  */
 export interface LifecycleDomAdapter {
   /**
-   * Add a listener for a window event; returns its remover.
+   * Listens to a `window` event.
    */
   onPageEvent(type: LifecyclePageEvent, listener: () => void): Unlisten
   /**
-   * Add a listener for document visibility changes; returns its remover.
+   * Listens to `document` visibility changes.
    */
   onVisibilityChange(listener: () => void): Unlisten
   isHidden(): boolean

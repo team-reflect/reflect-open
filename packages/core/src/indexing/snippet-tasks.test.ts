@@ -4,7 +4,9 @@ import { blockContextLinesAt, prepareBlockContext } from './block-context.ts'
 import { createSourceTaskLocator, extractSnippetTasks, type SnippetTask } from './snippet-tasks.ts'
 import { noop } from '@ocavue/utils'
 
-/** Offset of the first `[[target]]` occurrence — the index's `pos_from`. */
+/**
+ * Offset of the first `[[target]]` occurrence: the index's `pos_from`.
+ */
 function posOf(content: string, link: string): number {
   const pos = content.indexOf(link)
   if (pos === -1) {
@@ -13,7 +15,9 @@ function posOf(content: string, link: string): number {
   return pos
 }
 
-/** The full pipeline the panel runs: source → block context → task anchors. */
+/**
+ * The full pipeline: source, then block context, then task anchors.
+ */
 function tasksFor(content: string, link = '[[Target]]'): SnippetTask[] {
   const { text, lineOrigins } = blockContextLinesAt(content, posOf(content, link))
   return extractSnippetTasks(

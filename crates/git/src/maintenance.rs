@@ -27,8 +27,7 @@ use super::repo::open_existing;
 /// least recently used one. iOS gives an app 256 file descriptors.
 const MWINDOW_FILE_LIMIT: usize = 64;
 
-/// `gc.auto`: repack at about 6700 loose objects, estimated from one of the
-/// 256 fan-out directories.
+/// `gc.auto`, estimated from one of the 256 fan-out directories.
 const LOOSE_OBJECT_LIMIT: usize = 6700;
 const LOOSE_SAMPLE_DIR: &str = "17";
 

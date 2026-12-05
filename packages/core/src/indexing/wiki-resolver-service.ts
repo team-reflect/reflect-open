@@ -27,12 +27,10 @@ export interface WikiResolverService {
    */
   resolveWikiTarget(target: string): Promise<Resolution>
   /**
-   * Look up one folded spelling. `note_claims` already encodes the
-   * precedence (templates claim nothing), so this is a single indexed read
-   * rather than one query per tier. Unlike {@link resolveWikiTarget}, this
-   * does not collapse a tier to its first path; callers that may create on a
-   * miss need to distinguish one existing note from several notes claiming
-   * the same spelling.
+   * Look up one folded spelling. `note_claims` already encodes the precedence
+   * (templates claim nothing), so this is one indexed read. Unlike
+   * {@link resolveWikiTarget}, it returns every path of the winning tier, so a
+   * caller can tell one note from several notes that claim the same spelling.
    */
   findWikiTargetMatch(key: string): Promise<WikiClaimMatch>
   /**

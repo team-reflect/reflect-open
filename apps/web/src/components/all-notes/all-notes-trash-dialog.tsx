@@ -3,17 +3,17 @@ import { ConfirmActionDialog } from '@/components/confirm-action-dialog.tsx'
 import { useNoteTrash } from '@/lib/notes/use-note-trash.ts'
 
 interface AllNotesTrashDialogProps {
-  /** Whether the confirm is shown. */
   open: boolean
-  /** Open-state changes the screen owns (the trigger lives there). */
   onOpenChange: (open: boolean) => void
   /**
-   * The notes to trash — a snapshot taken when the confirm opened, not the live
+   * The notes to trash, a snapshot taken when the confirm opened, not the live
    * selection. The delete prunes the selection as it removes rows, so driving
    * the dialog off this stable copy keeps the title from flipping to "0 notes".
    */
   paths: readonly string[]
-  /** Run after every note is trashed, so the screen can clear its selection. */
+  /**
+   * Run after every note is trashed, so the screen can clear its selection.
+   */
   onTrashed: () => void
 }
 
@@ -22,10 +22,9 @@ interface AllNotesTrashDialogProps {
  * so the screen only tracks which paths to trash and whether the dialog is open.
  *
  * It always closes on confirm: on full success it clears the selection, and on
- * any failure it leaves the selection alone — the notes that didn't trash stay
- * in the list and selected, ready to retry — and lets {@link useNoteTrash}
- * report the reason through the operations toast, the app's standard channel for
- * background-work failures. No inline error, no in-dialog retry.
+ * any failure it leaves the selection alone so the notes that did not trash
+ * stay selected, ready to retry. {@link useNoteTrash} reports the reason
+ * through the operations toast. No inline error, no in-dialog retry.
  */
 export function AllNotesTrashDialog({
   open,

@@ -24,15 +24,9 @@ export const WHATS_NEW_SEEN_STORAGE_KEY = 'reflect.whats-new.seen'
  */
 export const WHATS_NEW_OVERRIDE_STORAGE_KEY = 'reflect.whats-new.override'
 
-/**
- * Everything {@link decideWhatsNew} reads.
- */
 export interface WhatsNewInputs {
   readonly isMainWindow: boolean
   readonly isDev: boolean
-  /**
-   * The items to show.
-   */
   readonly items: readonly WhatsNewItem[]
   /**
    * The user already saw or skipped every item of the current version.
@@ -72,9 +66,6 @@ export function whatsNewPlatform(platform: PlatformFacts): BuildPlatform {
  */
 export type WhatsNewDecision = 'wait' | 'offer' | 'show'
 
-/**
- * Whether What's New is hidden, offered, or shown.
- */
 export type WhatsNewPhase = 'hidden' | 'offered' | 'shown'
 
 const PHASES: Record<WhatsNewDecision, WhatsNewPhase> = {
@@ -83,9 +74,6 @@ const PHASES: Record<WhatsNewDecision, WhatsNewPhase> = {
   show: 'shown',
 }
 
-/**
- * What to do with What's New for the given inputs.
- */
 export function decideWhatsNew(inputs: WhatsNewInputs): WhatsNewDecision {
   if (!inputs.isMainWindow || !inputs.graphOpened || inputs.blocked) {
     return 'wait'
@@ -106,7 +94,7 @@ function selectIsOverride(value: string | null): boolean {
 const seenIdsSchema = z.array(z.string())
 
 /**
- * The seen ids in the stored value. A value that is not a JSON array of strings holds none.
+ * A value that is not a JSON array of strings holds no ids.
  */
 function parseSeenIds(value: string | null): ReadonlySet<string> {
   try {
@@ -126,9 +114,6 @@ export interface WhatsNewService {
    * at launch, or all of them when the user had seen every one.
    */
   readonly items: readonly WhatsNewItem[]
-  /**
-   * Whether What's New is hidden, offered, or shown.
-   */
   readonly phase: Store<WhatsNewPhase>
   /**
    * Whether QA forces What's New on in this session.
@@ -150,8 +135,7 @@ export interface WhatsNewService {
   /**
    * Follows how this launch opens its first graph, and marks the items seen
    * when it opens after the graph chooser or the onboarding (a new install).
-   * Call it before the graph boot. Returns the function
-   * that stops it.
+   * Call it before the graph boot.
    */
   start(): Unlisten
 }
@@ -269,9 +253,6 @@ class WhatsNewServiceImpl implements WhatsNewService {
   }
 }
 
-/**
- * What's New over the app version, local storage, and the given blocker.
- */
 export function createWhatsNewService(deps: WhatsNewServiceDeps): WhatsNewService {
   return new WhatsNewServiceImpl(deps)
 }

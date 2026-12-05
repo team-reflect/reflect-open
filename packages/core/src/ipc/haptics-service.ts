@@ -6,9 +6,6 @@ import type { IpcBridgeService } from './ipc-service.ts'
  * single haptic (`apps/ios/Sources/Capabilities/HapticsCapability.swift`).
  */
 
-/**
- * The haptic engine.
- */
 export interface HapticsService {
   /**
    * Fire a light impact haptic. Never rejects: where the plugin is missing

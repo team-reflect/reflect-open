@@ -90,8 +90,8 @@ impl TaskRegistry {
 }
 
 /// Process-wide native background assertions. Frontend and scoped native tasks
-/// intentionally use separate registries: an IPC caller can never end a DB
-/// assertion by guessing its predictable process-local token.
+/// use separate registries, so an IPC caller cannot end a DB assertion by
+/// guessing its predictable process-local token.
 #[derive(Default)]
 pub struct BackgroundTaskState {
     frontend: Arc<TaskRegistry>,

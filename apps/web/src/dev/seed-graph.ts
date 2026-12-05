@@ -1,24 +1,29 @@
 import { addDaysToIsoDate, getIsoToday } from '@reflect/utils'
 /**
- * The demo graph the dev bridge boots with: enough daily notes, tagged notes,
- * wiki links, pins, tasks, and a private note that every mobile surface — the
- * Daily carousel, the All tab with its filter badges, drawers, and search —
- * renders with believable data. Dates are computed relative to "today" so the
- * daily stream always lands on the current week.
+ * The demo graph the dev bridge boots with: daily notes, tagged notes, wiki
+ * links, pins, tasks, and a private note, so every mobile surface renders
+ * believable data. Dates are relative to today, so the daily stream always
+ * lands on the current week.
  */
 
-/** Local-time `YYYY-MM-DD` for `offsetDays` before today. */
+/**
+ * Local-time `YYYY-MM-DD` for `offsetDays` before today.
+ */
 function isoDay(offsetDays: number): string {
   return addDaysToIsoDate(getIsoToday(), -offsetDays)
 }
 
-/** Frontmatter block for a seeded note. Ids are fixed Crockford-base32 ULIDs. */
+/**
+ * Frontmatter block for a seeded note. Ids are fixed Crockford-base32 ULIDs.
+ */
 function frontmatter(entries: Record<string, string>): string {
   const lines = Object.entries(entries).map(([key, value]) => `${key}: ${value}`)
   return `---\n${lines.join('\n')}\n---\n`
 }
 
-/** The demo graph: graph-relative path → markdown source. */
+/**
+ * Graph-relative path to markdown source.
+ */
 export function seedGraphFiles(): Record<string, string> {
   const today = isoDay(0)
   const yesterday = isoDay(1)

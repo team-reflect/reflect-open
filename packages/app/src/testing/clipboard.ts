@@ -28,9 +28,6 @@ class TestClipboardServiceImpl implements TestClipboardService {
   }
 }
 
-/**
- * A {@link ClipboardService} that records every write.
- */
 export function createTestClipboardService(): TestClipboardService {
   return new TestClipboardServiceImpl()
 }

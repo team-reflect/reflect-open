@@ -1,20 +1,14 @@
 import type { GitRemote, GitSyncState } from '@reflect/core'
 
 /**
- * The plain-language sync status mobile shows (Plan 19, step 10). The phone
- * spends much of its life "not yet pushed" — foreground-only cycles — so the
- * status surface matters more than on desktop, and it must never speak git:
- * no commits, branches, or merges, just what the user's notes are doing.
+ * The plain-language sync status mobile shows (Plan 19, step 10). It never
+ * speaks git: no commits, branches, or merges.
  */
 export interface MobileSyncStatus {
-  /**
-   * What the user reads: `Up to date`, `Syncing`, `Offline`, …
-   */
   label: string
   /**
-   * Drives the indicator color: calm, working, or wants a look. `ok` is the
-   * all-good resting state — the settings sheet still shows its label, but
-   * the floating pill hides (quiet UI — no chrome when nothing's wrong).
+   * The indicator color: calm, working, or wants a look. On `ok` the floating
+   * pill hides, and the settings sheet still shows the label.
    */
   tone: 'ok' | 'active' | 'attention'
   /**
@@ -25,9 +19,6 @@ export interface MobileSyncStatus {
   detail: MobileSyncDetail | null
 }
 
-/**
- * The detail of a {@link MobileSyncStatus}.
- */
 export type MobileSyncDetail =
   | { kind: 'message'; text: string }
   | { kind: 'countdown'; until: number }

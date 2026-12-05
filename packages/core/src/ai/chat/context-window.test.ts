@@ -5,7 +5,7 @@ import { estimateTokens, fitToContextWindow } from './context-window.ts'
 /**
  * Budget math under test (empty system prompt): the usable budget is
  * `(contextWindow − 60_000 turn reserve) × 0.8`, so a window of 61_000
- * yields an 800-token budget — small enough to drive trimming with
+ * yields an 800-token budget, small enough to drive trimming with
  * hand-sized messages (4 chars ≈ 1 token, +4 per message).
  */
 function windowForBudget(budget: number): number {
@@ -105,8 +105,8 @@ describe('fitToContextWindow', () => {
       ...toolExchange('tool-new', 200),
       { role: 'assistant', content: 'Here you go.' },
     ]
-    // Raw ≈ 2_300 tokens (the old 8k-char tool dump); elided ≈ 450 — over
-    // an 800-token budget only the bulk needs to go, not any turn.
+    // Raw ≈ 2_300 tokens (the 8k-char tool dump); elided ≈ 450. Over an
+    // 800-token budget only the bulk needs to go, not any turn.
     const fitted = fitToContextWindow([...oldest, ...middle, ...newest], {
       contextWindow: windowForBudget(800),
       systemPrompt: '',
@@ -121,8 +121,8 @@ describe('fitToContextWindow', () => {
       toolCallId: 'tool-old',
       output: { type: 'text', value: '[Old tool result elided to fit the context window.]' },
     })
-    // The newest turns keep their results verbatim — the model may still be
-    // working from them.
+    // The newest turns keep their results verbatim, because the model may
+    // still be working from them.
     expect(toolMessages[1]!.content[0]).toMatchObject({
       toolCallId: 'tool-new',
       output: { type: 'json' },

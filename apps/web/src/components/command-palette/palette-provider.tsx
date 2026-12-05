@@ -9,9 +9,8 @@ import {
 } from 'react'
 
 /**
- * Palette open/query state (Plan 08), provided once per workspace so both the
- * ⌘K command and the `search/:query` route
- * can open the same surface.
+ * Palette open/query state, provided once per workspace so both the ⌘K command
+ * and the `search/:query` route can open the same surface.
  */
 
 interface PaletteContextValue {

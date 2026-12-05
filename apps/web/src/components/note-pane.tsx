@@ -11,18 +11,18 @@ import { useXPostPreload } from '@/editor/use-x-post-preload.ts'
 import { cn } from '@/lib/utils.ts'
 
 interface NotePaneProps {
-  /** Graph-relative path of the note to edit. */
   path: string
-  /** Focus the editor when it mounts (the navigated-to day/note). */
+  /**
+   * Focus the editor when it mounts (the navigated-to day/note).
+   */
   autoFocus?: boolean | undefined
   /**
    * Where the caret lands when {@link autoFocus} applies: the editor's
-   * initial selection (default — the end of a note's title, or the document
+   * initial selection (default, the end of a note's title, or the document
    * start of a daily note) or the end of the note's content (append-style
    * capture, e.g. the mobile daily double-tap).
    */
   autoFocusSelection?: 'start' | 'end' | undefined
-  /** Called once the autofocus actually happened (the editor mounted). */
   onAutoFocused?: (() => void) | undefined
   /**
    * Save the editor's selection on the screen's history entry, and start from
@@ -31,21 +31,20 @@ interface NotePaneProps {
   restoreSelection?: boolean | undefined
   /**
    * Extra classes for the pane root in every state (loading, error,
-   * protected, editing). The note route uses this to make the pane a
-   * stretching flex column so the editor can fill the viewport.
+   * protected, editing).
    */
   className?: string | undefined
   /**
    * Extra classes for the editable area (e.g. the daily stream's per-day
    * `min-h-*`). Applied to the contenteditable root, so the reserved space
-   * is click-to-focus — and to the loading/error placeholders, so a pane
+   * is click-to-focus, and to the loading/error placeholders, so a pane
    * holds the same space in every state instead of collapsing and re-expanding
    * around the stream's scroll anchor while its note arrives.
    */
   editorClassName?: string | undefined
   /**
-   * Horizontal gutter applied *inside* the pane's pieces — the contenteditable
-   * itself plus the chrome around it (alerts, backlinks, loading/error text) —
+   * Horizontal gutter applied *inside* the pane's pieces, the contenteditable
+   * itself plus the chrome around it (alerts, backlinks, loading/error text) ,
    * rather than on the pane root. The daily stream uses this so each day's row
    * spans the pane's full width (dividers run edge to edge) while the gutter
    * stays part of the editor's click-to-focus area.
@@ -78,12 +77,11 @@ interface NotePaneProps {
 }
 
 /**
- * One open note: the editor bound to its on-disk document via the Plan 05 save
- * pipeline (debounced atomic writes, and watcher-driven external reload that
- * merges an external change into unsaved edits on the next write).
+ * One open note: the editor bound to its on-disk document (debounced atomic
+ * writes, and watcher-driven external reload that merges an external change
+ * into unsaved edits on the next write).
  * Notes the editor can't faithfully round-trip open **protected** (read-only)
- * so a converter gap can never silently rewrite a file. Plan 06 mounts one of
- * these per day in the daily stream.
+ * so a converter gap can never silently rewrite a file.
  *
  * The pane is composition only: document semantics live in core's
  * `NoteSessionService`, and the editor of one session, with
@@ -141,7 +139,7 @@ export function NotePaneComponent({
     <div className={cn('relative', className)} aria-label={`Editing ${path}`}>
       <SessionEditorView
         // Keyed on the session, not the path: a rename moves the session
-        // to a new filename (Plan 17), and remounting the editor
+        // to a new filename, and remounting the editor
         // for that would throw away the cursor mid-thought.
         key={session.id}
         path={snapshot.path}

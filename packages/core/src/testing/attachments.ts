@@ -53,9 +53,6 @@ export interface AttachmentSave {
 }
 
 export interface TestAttachmentService extends AttachmentService {
-  /**
-   * Replace the listing.
-   */
   setCatalog(entries: readonly TestAttachmentEntry[]): void
   /**
    * Make later saves fail with `error`; `null` makes them succeed again.
@@ -65,17 +62,8 @@ export interface TestAttachmentService extends AttachmentService {
    * Every successful save, in order.
    */
   saves(): readonly AttachmentSave[]
-  /**
-   * Every path opened, in order.
-   */
   opened(): readonly string[]
-  /**
-   * Every path revealed, in order.
-   */
   revealed(): readonly string[]
-  /**
-   * Every `attachFilesToNote` request, in order.
-   */
   attachRequests(): readonly AttachFilesRequest[]
   /**
    * How many `watchCatalog` subscriptions are active.

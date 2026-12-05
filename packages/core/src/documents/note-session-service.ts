@@ -13,9 +13,6 @@ import type {
   NoteSessionService,
 } from './note-session-types.ts'
 
-/**
- * How many unobserved sessions the service keeps.
- */
 const MAX_IDLE_SESSIONS = 32
 
 /**
@@ -62,9 +59,6 @@ interface SessionEntry {
    * Whether the note file may hold text the session has not read.
    */
   stale: boolean
-  /**
-   * The running catch-up.
-   */
   catchingUp: Promise<void> | null
 }
 

@@ -65,7 +65,7 @@ describe('ConnectGithubDrawer', () => {
       (scripted) => scripted.onConnectExistingRepo(() => Promise.resolve('notFound')),
     )
 
-    // The local graph's display name is the sandbox folder ("Documents") —
+    // The local graph's display name is the sandbox folder ("Documents"), so
     // the prefill must be the fixed fallback, not a graph-derived slug.
     await expect.element(page.getByLabelText('Repository name')).toHaveValue('reflect-backup')
     await page.getByRole('button', { name: 'Continue' }).click()

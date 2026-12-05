@@ -42,7 +42,7 @@ export function TemplatePicker(): ReactElement {
     if (notePath === null) {
       return // the command opens the picker only where a note is being edited
     }
-    // `TemplateService.insertTemplate` owns all feedback — a missing editor (protected or
+    // `TemplateService.insertTemplate` owns all feedback, a missing editor (protected or
     // still-loading note) and a failed read both surface as failed operations.
     void templateService.insertTemplate(path, noteEditorHandleFor(notePath))
   }

@@ -3,11 +3,11 @@ import { routeForPath, type Route } from './route.ts'
 
 /**
  * Derive a route from a `reflect://` link synchronously, or null when only
- * the index can answer. ⌘-click builds links with `deepLinkForRoute`, so its
- * note targets are path-shaped and resolve right here; id/title-shaped
- * targets (hand-written links) fall back to the intake's async resolution —
- * those windows briefly show today, the price of an index round-trip.
+ * the index can answer. Path-shaped note targets (what `deepLinkForRoute`
+ * builds) resolve here. Id- and title-shaped targets fall back to the
+ * intake's async resolution, so those windows show today until the index answers.
  */
+
 export function initialRouteForDeepLink(link: string | null): Route | null {
   if (link === null) {
     return null

@@ -11,9 +11,13 @@ import { NoteTrashAction } from './note-trash-action.tsx'
 import { SidebarSection } from './sidebar-section.tsx'
 
 interface NoteActionsSectionProps {
-  /** Graph-relative path of the note the actions operate on. */
+  /**
+   * Graph-relative path of the note the actions operate on.
+   */
   path: string
-  /** Whether this context can offer deleting the note. Daily sidebars leave this off. */
+  /**
+   * Whether this context can offer deleting the note. Daily sidebars leave this off.
+   */
   showTrash?: boolean
 }
 
@@ -23,7 +27,7 @@ const PIN_KEYBINDING = APP_COMMANDS['note.togglePin'].keybinding
 
 /**
  * "Note actions" as a context-sidebar section: mouse-reachable counterparts
- * to the note-scoped commands — pin/unpin and the `private` flag. Shared by
+ * to the note-scoped commands, pin/unpin and the `private` flag. Shared by
  * the daily and note context sidebars; dailies are valid targets for both.
  * Pin reads the pinned shelf and privacy reads the note row, both with the
  * note-row overlay every entrypoint writes merged over them.

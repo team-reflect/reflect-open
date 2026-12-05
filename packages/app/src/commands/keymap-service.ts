@@ -13,10 +13,8 @@ export interface KeymapService {
    * Register `bindings` under `scope` and return them, throwing on any
    * already-taken keystroke. Bindings are compared after `normalizeBinding`,
    * so `Mod-Alt-1` and `Alt-Mod-1` collide. `Meta` is rejected: it means ⌘ on
-   * Apple but the Windows/Super key elsewhere, so bindings spell the command
-   * key `Mod`. All-or-nothing: validation happens before any key is
-   * committed, so a colliding batch never leaves the registry partially
-   * mutated.
+   * Apple but the Windows key elsewhere, so bindings spell the command key
+   * `Mod`. All-or-nothing: a colliding batch registers nothing.
    */
   register<T>(scope: KeymapScope, bindings: Record<string, T>): Record<string, T>
   /**

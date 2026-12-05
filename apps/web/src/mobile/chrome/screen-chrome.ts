@@ -135,9 +135,6 @@ export interface ScreenChrome {
    * the user; its message is the text the user reads.
    */
   onAction?: ((id: string) => MaybePromise<void>) | undefined
-  /**
-   * The screen's `+`.
-   */
   plus?: ChromePlus | undefined
   /**
    * The middle of the bar, when it has no search field.

@@ -10,14 +10,16 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 type GistKind = 'publish' | 'unpublish'
 
 interface NoteGistActionProps {
-  /** Graph-relative path of the note the action operates on. */
+  /**
+   * Graph-relative path of the note the action operates on.
+   */
   path: string
 }
 
 /**
  * Private-link sharing as a Note actions button. Rendered only when a GitHub
  * credential is stored and the note isn't private (the publish path enforces
- * the privacy block again on live content — this is just not offering it).
+ * the privacy block again on live content, this is just not offering it).
  * After the first publish the label flips to "Unpublish link". The published
  * URL section owns the update action, including the stale-body nudge from the
  * index. Failures and success state surface through the operations status line.

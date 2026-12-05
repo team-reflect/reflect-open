@@ -12,7 +12,7 @@ import ActivityKit
 
 /// An event for the host to forward to the webview.
 public enum RecordingEvent {
-  /// `recordingLevel`, ~10 Hz while recording in the foreground.
+  /// `recordingLevel`, emitted while recording in the foreground.
   case level(RecordingLevelEvent)
   /// `recordingSegment`, a finished segment of a session still recording.
   case segment(RecordingSegmentEvent)
@@ -27,24 +27,18 @@ public struct RecordingError: Error, Sendable {
   public let message: String
 }
 
-/// Reflect's native audio-memo recorder (the mobile leg of the raw-first
-/// pipeline in `packages/core/src/audio/audio-memo.ts`).
+/// Reflect's native audio-memo recorder, the mobile leg of the raw-first
+/// pipeline in `packages/core/src/audio/audio-memo.ts`.
 ///
-/// The Reflect Classic lesson this preserves: **capture must not depend on the webview.**
-/// The recorder writes AAC mono 44.1 kHz `.m4a` straight into a staging
-/// directory the plugin owns; audio-session interruptions (calls, Siri,
-/// alarms), input-route loss (headphones unplugged), and the duration cap
-/// all finalize the file natively, without JS involvement. Backgrounding
-/// does NOT stop a recording: the app declares `UIBackgroundModes: audio`,
-/// so a memo keeps capturing through screen lock (Reflect Classic parity) — level events
-/// pause while backgrounded rather than piling into a suspended webview.
-/// The webview ingests staged files into the graph when it can — including
-/// a launch-time orphan scan for recordings whose stop it never saw — and
-/// only then deletes them, so a crash anywhere in the chain loses nothing.
+/// Capture does not depend on the webview. The recorder writes `.m4a` segments
+/// straight into a staging directory. Audio-session interruptions and
+/// input-route loss finalize the file natively. A memo keeps recording in the
+/// background (`UIBackgroundModes: audio`); only level events pause. The
+/// webview ingests staged files when it can, including a launch-time orphan
+/// scan, and only then deletes them, so a crash anywhere loses nothing.
 ///
-/// All state is confined to the main queue: the host calls every method on
-/// it, the meter timer runs on it, and AVFoundation notifications are
-/// delivered to it. Completions run on it too.
+/// All state is confined to the main queue: host calls, the meter timer,
+/// AVFoundation notifications, and completions all run on it.
 public final class RecordingEngine: NSObject {
 
   /// Why the native side is finalizing the file. `nil` while recording and
@@ -62,19 +56,17 @@ public final class RecordingEngine: NSObject {
   /// until the webview confirms it ran.
   private static let pendingActionKey = "reflect.recording.pendingAction"
   private static let pendingActionQueuedAtKey = "reflect.recording.pendingActionQueuedAt"
-  /// A queued action older than this is dropped, not delivered: re-firing a
-  /// crash-orphaned request seconds later is the contract, but turning the
-  /// microphone on days after the tap that asked for it is a surprise no
-  /// user reads as their own action.
+  /// A queued action older than this is dropped: re-firing a crash-orphaned
+  /// request soon after is expected, but turning the microphone on long after
+  /// the tap is not.
   private static let pendingActionMaxAgeSeconds: TimeInterval = 15 * 60
   /// The repeating "still recording" reminder's request id; one per app, so a
   /// later delivery replaces the banner instead of stacking another one.
   private static let reminderRequestId = "app.reflect.recording.reminder"
   /// `UNTimeIntervalNotificationTrigger` refuses anything under a minute.
   private static let minimumReminderSeconds: TimeInterval = 60
-  /// Runs the `UNUserNotificationCenter` calls in the order the main queue
-  /// sends them. A call can wait minutes for the notification daemon of a
-  /// device that just booted.
+  /// Runs `UNUserNotificationCenter` calls off the main queue, in order. A
+  /// call can block on the notification daemon of a device that just booted.
   private static let reminderQueue = DispatchQueue(label: "app.reflect.recording.reminder")
 
   private var recorder: AVAudioRecorder?
@@ -112,10 +104,8 @@ public final class RecordingEngine: NSObject {
   /// deliver immediately from then on.
   private var webviewReadyForActions = false
   #if canImport(ActivityKit)
-  /// The live recording's Live Activity.
   private var liveActivity: Activity<RecordingActivityAttributes>?
   #endif
-  /// The staging directory the recorder writes into.
   private let stagingDirectory: () throws -> URL
   private let keepScreenAwake: (Bool) -> Void
 
@@ -179,11 +169,9 @@ public final class RecordingEngine: NSObject {
       name: .recordingStopRequested,
       object: nil
     )
-    // A crash mid-recording leaves its Live Activity counting on the lock
-    // screen with nothing behind it (the orphan scan saves the audio, but
-    // nobody ended the activity), and its reminder still firing every half
-    // hour. A recording cannot outlive the app process, so nothing can be
-    // legitimately live at plugin load: clear both.
+    // A crash mid-recording leaves its Live Activity and its reminder behind.
+    // A recording cannot outlive the app process, so nothing is legitimately
+    // live at plugin load: clear both.
     endStaleLiveActivities()
     clearReminder()
   }
@@ -427,10 +415,8 @@ public final class RecordingEngine: NSObject {
         emitSegment(path: path, part: finishedPart)
         return
       } catch {
-        // Nothing is recording now: fall through to the teardown below and
-        // close the session on the segment that just landed, rather than
-        // leave the audio session, the meter timer, the idle-timer hold, the
-        // Live Activity, and the reminder running behind a dead recorder.
+        // Nothing is recording now: fall through to the teardown and close
+        // the session on the segment that just landed.
         self.log?("rotating to the next segment failed: \(error)")
         nativeStopReason = .error
       }
@@ -448,10 +434,8 @@ public final class RecordingEngine: NSObject {
 
     if let cancel = pendingCancel {
       pendingCancel = nil
-      // Cancel must be durable: a file left in staging would be resurrected as
-      // a memo by the orphan scan, undoing the discard. Every segment of the
-      // session goes, not only the one that was recording. Report the failure
-      // so the caller can surface it rather than silently keeping the audio.
+      // The orphan scan would resurrect any file left in staging, so every
+      // segment of the session goes, and a failure is reported.
       do {
         try discardSession()
         cancel(.success(()))
@@ -671,9 +655,8 @@ public final class RecordingEngine: NSObject {
 
   // MARK: - Live Activity
 
-  /// Show the recording on the lock screen / Dynamic Island: elapsed timer
-  /// plus a stop button. Requires the user not having disabled Live
-  /// Activities; otherwise it degrades to "no activity", never an error.
+  /// Show the recording on the lock screen and Dynamic Island. Starts only
+  /// while Live Activities are enabled; otherwise there is no activity.
   private func startLiveActivity() {
     #if canImport(ActivityKit)
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }

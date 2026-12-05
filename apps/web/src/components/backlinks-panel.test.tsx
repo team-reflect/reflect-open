@@ -225,7 +225,7 @@ describe('BacklinksPanel', () => {
 
     await view.getByText('Meeting Notes').click()
     await expect.element(view.getByTestId('route')).toMatchTextContent('notes/meeting.md')
-    // A backlink tap must not request focus — on mobile that would raise the
+    // A backlink tap must not request focus, on mobile that would raise the
     // keyboard mid-arrival; desktop autofocuses note arrivals on its own.
     await expect.element(view.getByTestId('route')).toHaveAttribute('data-focus', 'false')
     await view.unmount()

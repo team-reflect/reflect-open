@@ -7,7 +7,7 @@ import { useDateFormat, useTimeFormat } from '@/providers/settings-provider.tsx'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 /**
- * The shared column template (Subject · Snippet · Tags · Updated) — the header
+ * The shared column template (Subject · Snippet · Tags · Updated), the header
  * row in {@link AllNotesTable} uses the same classes so the columns line up.
  * The selection indicator is positioned beside the row, outside the column flow.
  */
@@ -21,13 +21,15 @@ export const ALL_NOTES_ROW_HEIGHT = 48
 
 interface AllNotesRowProps {
   note: NoteListEntry
-  /** Whether this row is part of the current multi-selection. */
   selected: boolean
-  /** Body click: select, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers. */
+  /**
+   * Body click: select, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers.
+   */
   onSelect: (path: string, event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) => void
-  /** Indicator click: toggle this row (Shift extends a range) — Reflect Classic's check gutter. */
+  /**
+   * Indicator click: toggle this row (Shift extends a range), Reflect Classic's check gutter.
+   */
   onToggle: (path: string, event: Pick<MouseEvent, 'shiftKey'>) => void
-  /** Open the note (subject click / double-click). */
   onOpen: (path: string, event?: ModClickEvent) => void
 }
 

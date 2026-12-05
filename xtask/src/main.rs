@@ -28,7 +28,6 @@ fn main() -> Result {
     }
 }
 
-/// The repository root.
 fn root() -> Result<&'static Path> {
     Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()

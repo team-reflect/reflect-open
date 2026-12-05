@@ -68,17 +68,15 @@ export function useWorkspaceCommands(): void {
   useCommandHandler('graph.switch7', switchGraph(6))
   useCommandHandler('graph.switch8', switchGraph(7))
   useCommandHandler('graph.switch9', switchGraph(8))
-  // ⌘D is a capture gesture, not just navigation: the arrival asks the
-  // stream to focus today's editor with the caret at the end of its
-  // content, ready to append. Ordinary daily links and history moves stay
-  // on the calm default (focus at the note start, or none).
+  // ⌘D is a capture gesture: the arrival focuses today's editor with the
+  // caret at the end, ready to append. Daily links and history moves keep
+  // the default (focus at the note start, or none).
   useCommandHandler('nav.today', () => navigate({ kind: 'today' }, { focusEditor: true }))
   useCommandHandler('nav.allNotes', () => selectSection('all'))
   useCommandHandler('nav.tasks', () => selectSection('tasks'))
   useCommandHandler('note.new', () => {
-    // The fresh note is where attention moves, so a later return to the
-    // daily stream re-anchors to its target instead of restoring the
-    // pre-note position. Other routes keep their offsets.
+    // A later return to the daily stream re-anchors to its target instead of
+    // restoring the pre-note position. Other routes keep their offsets.
     if (route.kind === 'today' || route.kind === 'daily') {
       clearScroll()
     }
@@ -119,9 +117,9 @@ export function useWorkspaceCommands(): void {
     app.update.supported ? () => checkForUpdates(app.update, toastController) : undefined,
   )
   useCommandHandler('shortcuts.show', () => (shortcutsOpen ? closeShortcuts() : openShortcuts()))
-  // Downloading the local model is the user's call, never automatic:
-  // EmbeddingsSync loads it when the flag flips on. A `failed` runtime
-  // retries only on an explicit action like this one.
+  // The local model downloads only on the user's request: EmbeddingsSync
+  // loads it when the flag turns on. A `failed` runtime retries only on an
+  // explicit action like this one.
   useCommandHandler('semantic.enable', async () => {
     settings.update({ semanticSearchEnabled: true })
     await semanticSearch.retryFailedModel()

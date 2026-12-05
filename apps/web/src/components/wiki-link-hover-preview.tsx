@@ -5,11 +5,15 @@ import { dateFromDailyPath, type DateFormat, formatDayLabel } from '@reflect/cor
 
 interface WikiLinkHoverPreviewProps {
   path: string
-  /** The note body with frontmatter already stripped. */
+  /**
+   * The note body with frontmatter already stripped.
+   */
   markdown: string
   dateFormat: DateFormat
   resolveImageUrl: ImageUrlResolver
-  /** Classify the note's `![[embeds]]`, resolved from its own folder. */
+  /**
+   * Classify the note's `![[embeds]]`, resolved from its own folder.
+   */
   resolveWikiEmbed?: WikiEmbedResolver
 }
 

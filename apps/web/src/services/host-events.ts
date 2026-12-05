@@ -14,13 +14,7 @@ const PENDING_LIMIT = 64
  * events in order, before any later event.
  */
 export interface HostEvents {
-  /**
-   * Subscribe to a shell event; returns the unsubscribe.
-   */
   on(name: string, handler: Handler): Unlisten
-  /**
-   * Deliver one event of the shell.
-   */
   dispatch(name: string, payload: unknown): void
 }
 

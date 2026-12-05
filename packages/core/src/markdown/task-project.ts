@@ -54,9 +54,6 @@ export interface TaskEntry extends TaskSnapshot {
   index: number
 }
 
-/**
- * One heading a document-level block sits under.
- */
 interface Section {
   level: number
   label: string
@@ -117,9 +114,6 @@ export function getTaskDueDate(markdown: string): string | null {
   return null
 }
 
-/**
- * The round tasks of a note body, in document order.
- */
 export function projectTasks(body: string): ParsedTask[] {
   return getRoundTasks(parseMarkdownAst(body)).map((entry) => ({
     ...toTaskSnapshot(entry),
@@ -141,15 +135,9 @@ export interface TaskRow extends TaskSnapshot {
    * outermost first, rendered to plain text.
    */
   breadcrumbs: readonly string[]
-  /**
-   * The task's explicit `[[YYYY-MM-DD]]` due date, or null.
-   */
   dueDate: string | null
 }
 
-/**
- * The row of a task snapshot: the snapshot with its display fields.
- */
 export function renderTaskSnapshot(snapshot: TaskSnapshot): TaskRow {
   return {
     ...snapshot,

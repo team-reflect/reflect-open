@@ -276,7 +276,7 @@ describe('local write echo (Plan 19, decision 5)', () => {
 
   it('stamps the echo with the on-disk mtime the write returned', async () => {
     // The reconcile's read-free skip compares the stored row's mtime against
-    // the file listing — only the write's own on-disk stamp can ever match.
+    // the file listing; only the write's own on-disk stamp can match.
     const { noteFile, fileChanges } = installEcho((command) => {
       return command === 'note_write' ? { modifiedMs: 1_234, merged: null, hash: '' } : null
     })

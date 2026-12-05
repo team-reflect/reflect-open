@@ -11,7 +11,7 @@ import { useRestoredRoute } from './use-restored-route.ts'
 
 const STORAGE_KEY = 'reflect.mobile.route'
 
-/** Renders the hook for the graph `/graph`, with `stored` in session storage. */
+// Renders the hook for the graph `/graph`, with `stored` in session storage.
 async function renderRestoredRoute(stored: unknown, isSwiftMobile = true) {
   const storage = createTestStorageService()
   storage.session.set(STORAGE_KEY, JSON.stringify(stored))

@@ -3,25 +3,13 @@ export interface LinkOpacityToScrollOptions {
    * The element whose opacity follows the scroll. It may sit anywhere in the document.
    */
   target: HTMLElement
-  /**
-   * The element whose scroll position drives the opacity.
-   */
   scroller: HTMLElement
-  /**
-   * The scroll axis that drives the opacity.
-   */
   axis: 'x' | 'y'
   /**
    * The scroll offset (px) where the opacity starts to move from `from`.
    */
   start: number
-  /**
-   * The opacity at `start` and before.
-   */
   from: number
-  /**
-   * The opacity at the end of the scroll range.
-   */
   to: number
   /**
    * Ends the link. The opacity then returns to the stylesheet's.
@@ -32,7 +20,7 @@ export interface LinkOpacityToScrollOptions {
 /**
  * Ties `target`'s opacity to how far `scroller` has scrolled past `start`:
  * `from + (to - from) * (position - start) / (range - start)`. A WAAPI
- * `ScrollTimeline` drives it where the engine has one (iOS 26+); elsewhere a
+ * `ScrollTimeline` drives it where the engine has one; elsewhere a
  * `scroll` listener writes it.
  */
 export function linkOpacityToScroll({

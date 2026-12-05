@@ -108,7 +108,7 @@ export interface ClassicAccessService extends Store<ClassicAccessState> {
   read(): MaybePromise<ClassicAccess | null>
   /**
    * This device's stored access, rechecked with Reflect Classic when the last
-   * successful check is more than a day old. A failed recheck keeps the stored
+   * successful check is older than `RECHECK_INTERVAL_MS`. A failed recheck keeps the stored
    * answer, so being offline never locks the app early.
    */
   load(): MaybePromise<ClassicAccess | null>
@@ -118,9 +118,6 @@ export interface ClassicAccessService extends Store<ClassicAccessState> {
    * before the paywall lifts.
    */
   signIn(options: ClassicSignInOptions): Promise<ClassicSignInResult>
-  /**
-   * Forgets this device's access.
-   */
   signOut(): MaybePromise<void>
 }
 
@@ -159,9 +156,9 @@ export function classicPaidThrough(invoices: readonly ClassicInvoice[]): number 
 }
 
 /**
- * Until when (epoch ms) Reflect Classic unlocks Reflect Open: a year from now
- * while paid, otherwise a year after the last paid period. `null` when the
- * account never paid.
+ * Until when (epoch ms) Reflect Classic unlocks Reflect Open:
+ * `ACCESS_AFTER_PAYMENT_MS` from now while paid, otherwise that long after the
+ * last paid period. `null` when the account never paid.
  */
 export function classicAccessUntil(
   paid: boolean,
@@ -369,9 +366,6 @@ class ClassicAccessServiceImpl implements ClassicAccessService {
     return await this.#readResponse(response, path, schema, 'network')
   }
 
-  /**
-   * Reads the account and works out until when it unlocks Reflect Open.
-   */
   async #checkClassicAccount(
     token: string,
     now: number,

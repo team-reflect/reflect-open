@@ -23,9 +23,9 @@ export function DesktopRoot(): ReactElement {
   // `reflect://` URL that launched the app (or arrived on the graph chooser)
   // buffers in `intake.ts` until a graph opens. Browser dev has no plugin.
   // A note window's intake has no OS source: the plugin's event stream reaches
-  // every webview, and a ⌘-clicked note window must not also navigate itself
-  // on OS-delivered URLs (in-note `reflect://` clicks still work — the intake
-  // and the handler are per-webview state).
+  // every webview, and only the main window navigates on OS-delivered URLs.
+  // In-note `reflect://` clicks still navigate, because the intake and the
+  // handler are per-webview state.
   useEffect(() => {
     if (!platform.isNativeShell) {
       return
@@ -35,11 +35,11 @@ export function DesktopRoot(): ReactElement {
     })
   }, [deepLinkIntake, platform, logger])
 
-  // Renames commit in whichever window drove them (a title edit works in
-  // note windows too) and broadcast on `note:moved` — EVERY window follows,
-  // or its open sessions and router history keep the dead path. The origin
-  // window also followed in-process; the echo is idempotent (the session no
-  // longer matches `from`, and re-routing an absent entry is a no-op).
+  // Renames commit in whichever window drove them and broadcast on
+  // `note:moved`. Every window follows, so its open sessions and router
+  // history drop the dead path. The echo in the origin window is idempotent:
+  // the session no longer matches `from`, and re-routing an absent entry is a
+  // no-op.
   useEffect(() => noteMove.followNativeMoves(), [noteMove])
 
   return (

@@ -5,16 +5,11 @@ import { Switch } from '@/components/ui/switch.tsx'
 import { cn } from '@/lib/utils.ts'
 
 /**
- * iOS-style inset-grouped list primitives for the mobile settings screens:
- * rounded section cards with hairline row separators, a small muted header
- * above and an explanatory footer below (the platform's Settings idiom).
- * Rows come in the standard shapes — static value, disclosure (chevron),
- * switch, menu choice, action, trailing button, and checkmark selection.
+ * iOS-style inset-grouped list primitives for the mobile settings screens.
  */
 
 /**
- * A 48px row. Its separator starts at the text and is hidden under the
- * card's last row.
+ * The row separator starts at the text and is hidden under the card's last row.
  */
 const ROW_CLASS =
   'relative flex min-h-12 w-full items-center gap-3 px-4 py-3 after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border last:after:hidden'
@@ -25,16 +20,15 @@ const PRESSABLE_ROW_CLASS = cn(
 const CHEVRON_CLASS = '-mr-1 size-[18px] shrink-0 text-text-muted'
 
 interface SettingsGroupProps {
-  /** Small muted caption above the card (iOS section header). */
   header?: string
-  /** Explanatory text below the card (iOS section footer). */
   footer?: ReactNode
-  /** Optional id for associating the footer with a control in the group. */
+  /**
+   * Lets a control in the group reference the footer.
+   */
   footerId?: string
   children: ReactNode
 }
 
-/** One inset-grouped section: header caption, rounded card, footer text. */
 export function SettingsGroup({
   header,
   footer,
@@ -60,7 +54,6 @@ export function SettingsGroup({
   )
 }
 
-/** A static label / value pair (version, note count, …). */
 export function SettingsValueRow({
   label,
   value,
@@ -68,7 +61,9 @@ export function SettingsValueRow({
 }: {
   label: string
   value: string
-  /** Optional tap handler without pressable styling (the row stays static-looking). */
+  /**
+   * A tap handler without pressable styling.
+   */
   onPress?: () => void
 }): ReactElement {
   return (
@@ -81,13 +76,11 @@ export function SettingsValueRow({
 
 interface SettingsNavRowProps {
   label: string
-  /** Muted current value shown before the chevron. */
   value?: string | undefined
   onPress: () => void
   disabled?: boolean
 }
 
-/** A disclosure row: tapping navigates deeper (trailing chevron). */
 export function SettingsNavRow({
   label,
   value,
@@ -115,11 +108,15 @@ interface SettingsSwitchRowProps {
   label: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
-  /** Id of explanatory copy announced after the switch label. */
+  /**
+   * Id of explanatory copy announced after the switch label.
+   */
   descriptionId?: string
 }
 
-/** A toggle row. The whole row is the label, so tapping anywhere flips it. */
+/**
+ * The whole row is the label, so tapping anywhere flips the switch.
+ */
 export function SettingsSwitchRow({
   label,
   checked,
@@ -195,15 +192,15 @@ export function SettingsMenuRow<Value extends string>({
 interface SettingsActionRowProps {
   label: string
   onPress: () => void
-  /** `destructive` renders the label in the destructive color (iOS red row). */
   tone?: 'default' | 'destructive'
   icon?: LucideIcon
   disabled?: boolean
-  /** Replaces the icon with a spinner and disables the row. */
+  /**
+   * Replaces the icon with a spinner and disables the row.
+   */
   pending?: boolean
 }
 
-/** A tappable action row (disconnect, create, …). */
 export function SettingsActionRow({
   label,
   onPress,
@@ -236,7 +233,7 @@ export function SettingsActionRow({
 interface SettingsButtonRowProps {
   label: string
   /**
-   * Muted text under the label, at most two lines.
+   * Clamped to two lines.
    */
   description: string
   buttonLabel: string
@@ -248,9 +245,6 @@ interface SettingsButtonRowProps {
   pending?: boolean
 }
 
-/**
- * A static label and description with a trailing text button.
- */
 export function SettingsButtonRow({
   label,
   description,
@@ -285,15 +279,15 @@ export function SettingsButtonRow({
 
 interface SettingsSelectRowProps {
   label: string
-  /** Trailing checkmark — the row is the current choice. */
   selected: boolean
   onPress: () => void
-  /** A switch to this row is in flight — show a spinner in the check slot. */
+  /**
+   * A switch to this row is in flight.
+   */
   pending?: boolean
   disabled?: boolean
 }
 
-/** A checkmark-selection row (the iOS single-choice list idiom). */
 export function SettingsSelectRow({
   label,
   selected,
@@ -323,16 +317,14 @@ export function SettingsSelectRow({
 interface SettingsHeroRowProps {
   title: string
   subtitle?: string | undefined
-  /** The large leading tile (an app icon, an avatar, a glyph). */
   media: ReactNode
   onPress: () => void
   disabled?: boolean
 }
 
 /**
- * The prominent first row of a settings screen (like the Apple Account row in
- * iOS Settings): a large tile, a semibold title, a muted subtitle, and a
- * chevron. Use it alone in a group without a header.
+ * The prominent first row of a settings screen, like the Apple Account row in
+ * iOS Settings. Use it alone in a group without a header.
  */
 export function SettingsHeroRow({
   title,

@@ -8,11 +8,17 @@ import { useScrollRestore } from '@/mobile/use-scroll-restore.ts'
 import { useDateFormat } from '@/providers/settings-provider.tsx'
 
 interface DaySlideProps {
-  /** The slide's ISO day — its daily note path and scroll-memory key. */
+  /**
+   * The slide's ISO day: its daily note path and scroll-memory key.
+   */
   day: string
-  /** Today's live ISO date — tints today's date heading, as on desktop. */
+  /**
+   * Today's live ISO date. Tints today's date heading, as on desktop.
+   */
   today: string
-  /** Whether this slide is the carousel's centered (selected) one. */
+  /**
+   * Whether this slide is the carousel's centered (selected) one.
+   */
   selected: boolean
   /**
    * Shared per-day scroll offsets, owned by the carousel so they outlive this
@@ -26,8 +32,9 @@ interface DaySlideProps {
    */
   scrollResetSeq: number
   /**
-   * True when this slide's editor should focus as soon as its handle exists —
-   * caret at the end of the day's content (the double-tap capture gesture).
+   * True when this slide's editor should focus as soon as its handle exists,
+   * with the caret at the end of the day's content (the double-tap capture
+   * gesture).
    */
   focusRequested: boolean
   /**
@@ -37,11 +44,11 @@ interface DaySlideProps {
 }
 
 /**
- * One mounted day of the carousel: the date heading (the daily note's subject —
- * chrome, not content, so it is never editable) over the note editor, in its
- * own scroll container. The container records its offset into the carousel's
+ * One mounted day of the carousel: the date heading over the note editor, in
+ * its own scroll container. The heading is chrome, not content, so it is
+ * never editable. The container records its offset into
  * {@link DaySlideProps.scrollMemory} and restores it on remount via
- * {@link useScrollRestore} — the note body loads asynchronously, so
+ * {@link useScrollRestore}. The note body loads asynchronously, so
  * restoration re-applies on content growth until the saved offset is
  * reachable, the user takes over, or the deadline passes.
  */
@@ -67,16 +74,11 @@ export function DaySlide({
     contentRef,
   })
 
-  // Keeping the end-of-note caret visible is the editor's own job: meowdown's
-  // focus reveal window re-scrolls the caret through the keyboard raise, late
-  // content growth, and stray non-user scrolls until the layout settles or
-  // the user takes over.
-  //
-  // A remount's scroll restore must still die here: the double-tap's second
-  // arrival often lands while this slide (freshly remounted from another
-  // tab) is still chasing its saved offset. The editor's reveal would win
-  // each round against the chase, but every re-applied offset costs a
-  // visible flicker — kill the competing writer instead of fighting it.
+  // The editor keeps the end-of-note caret visible: meowdown's focus reveal
+  // window re-scrolls the caret until the layout settles or the user takes over.
+  // A remount's scroll restore stops here: the double-tap's second arrival
+  // often lands while this slide still chases its saved offset, and each
+  // re-applied offset costs a visible flicker.
   const handleAutoFocused = useCallback(() => {
     cancelRestore()
     onFocusConsumed()
@@ -93,8 +95,7 @@ export function DaySlide({
     }
     if (focusRequested) {
       // A focus arrival (the Daily tab double-tap) anchors to the caret at
-      // the note's end — jumping to the top would yank the scroll away from
-      // the selection the editor just placed.
+      // the note's end, so it keeps the selection the editor just placed.
       return
     }
     // The tap that bumped the sequence also closed the editor's reveal
@@ -116,9 +117,9 @@ export function DaySlide({
           short day keeps them on screen instead of pushing them past the
           fold, while the reserved space stays click-to-focus. */}
       <div ref={contentRef} className="flex min-h-full flex-col">
-        {/* The date is the daily note's subject (Reflect Classic / desktop parity) —
-            chrome above the editor, formatted per the user's setting,
-            tinted on today. Shares the note body's gutter. */}
+        {/* The date is the daily note's subject: chrome above the editor,
+            formatted per the user's setting, tinted on today. Shares the
+            note body's gutter. */}
         <h2
           className={cn(
             'reflect-daily-subject pt-4 pb-1',

@@ -1,15 +1,18 @@
 import type { ImageCodecService } from '@reflect/core'
 
-/** JPEG quality for a transcoded photo: visually lossless at a sane size. */
+/**
+ * JPEG quality for a transcoded photo: visually lossless at a sane size.
+ */
 const JPEG_QUALITY = 0.92
 
-/** True for the format an iPhone's photo library hands over for camera shots. */
 function isAppleImageFormat(file: File): boolean {
   const type = file.type.toLowerCase()
   return type === 'image/heic' || type === 'image/heif' || /\.hei[cf]$/i.test(file.name)
 }
 
-/** `photo.heic` → `photo.jpg`; a name without an extension just gains one. */
+/**
+ * `photo.heic` → `photo.jpg`; a name without an extension just gains one.
+ */
 function withJpegExtension(name: string): string {
   const separator = name.lastIndexOf('.')
   return `${separator === -1 ? name : name.slice(0, separator)}.jpg`
@@ -20,7 +23,7 @@ function withJpegExtension(name: string): string {
  *
  * The iOS photo library hands over the camera's native format, and a `.heic`
  * written into the graph is a file GitHub, Obsidian, and every non-Apple
- * viewer refuse to render — the vault is meant to outlive this app on any
+ * viewer refuse to render, the vault is meant to outlive this app on any
  * platform. Every other format passes through byte for byte: a note asset is
  * the user's own photo, not a payload to shrink (an oversized one still gets
  * the large-file warning every save gets).

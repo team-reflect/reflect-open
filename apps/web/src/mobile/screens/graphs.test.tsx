@@ -14,8 +14,8 @@ import { MobileGraphs } from './graphs.tsx'
 
 /**
  * The Graphs screen (the mobile graph switcher): a checkmark-selection list
- * over the freshly-read storage roots — iCloud container graphs plus the
- * on-device root — switching through the persist-and-open onboarding flow,
+ * over the freshly-read storage roots (iCloud container graphs plus the
+ * on-device root), switching through the persist-and-open onboarding flow,
  * and graph creation in its own sheet instead of an inline form.
  */
 

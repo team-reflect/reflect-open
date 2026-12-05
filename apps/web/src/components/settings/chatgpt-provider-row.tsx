@@ -30,10 +30,6 @@ interface ChatGptProviderRowProps {
 
 const MENU_ITEM_CLASS = 'h-8 px-2 py-0 text-[13px] text-text-secondary'
 
-/**
- * One ChatGPT entry in the settings list: the account, the plan state, the
- * model list from the account, and the reconnect and remove controls.
- */
 export function ChatGptProviderRow({
   config,
   isDefault,

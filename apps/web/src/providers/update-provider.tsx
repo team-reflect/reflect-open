@@ -5,16 +5,16 @@ import { useAppServices, useCoreServices } from '@/services/services-provider.ts
 interface UpdateProviderProps {
   children: ReactNode
   /**
-   * Override the launch + periodic check. Defaults to on in the packaged app
-   * and off in dev: `tauri dev` builds would otherwise prompt to "update" to
-   * the released version.
+   * Overrides the launch and periodic check. Defaults to on in the packaged
+   * app and off in dev, where `tauri dev` builds would offer the released
+   * version as an update.
    */
   autoCheck?: boolean
 }
 
 /**
- * Thin React shim over the app's `UpdateService`. Mounted above the graph gate so update checks run
- * from first launch, before any graph is open.
+ * Thin React shim over the app's `UpdateService`. It sits above the graph
+ * gate, so update checks run from first launch, before any graph is open.
  */
 export function UpdateProvider({ children, autoCheck }: UpdateProviderProps): ReactElement {
   const { update } = useAppServices()

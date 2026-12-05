@@ -13,9 +13,9 @@ import { appendContactDetails, contactDetailsMarkdown, noteHasContactDetails } f
 import { contactNamesEqual, matchContactForTitle } from './match.ts'
 
 /**
- * The suggested-contact card (the contacts-integration port): a note whose
- * title exactly matches an Apple Contact is offered that contact's details.
- * Suppression follows Reflect Classic's model:
+ * The suggested-contact card: a note whose title exactly matches an Apple
+ * Contact is offered that contact's details. Suppression follows Reflect
+ * Classic's model:
  *
  * - **content**: a body that already carries contact details (an email, an
  *   `Email:`/`Phone:` bullet) gets no card, whether Add wrote them or the
@@ -44,21 +44,17 @@ export interface ContactSuggestionService {
   suggestionFor(path: string): Promise<ContactMatch | null>
   /**
    * Merge `contact`'s details into the note: the `- Type: #person` typing line
-   * plus every email and phone, appended as their own block. Routes through
-   * the live session when the note is open — the card sits above an open
-   * editor, so unsaved edits must survive — and refuses rather than clobber
-   * when the session can't take it (loading, protected, or disposed).
-   * A closed note is patched on disk. Retry-safe: a body that already carries
-   * the details is left alone. Throws when the title no longer matches
-   * `contact`, or when no graph is open.
+   * plus every email and phone, appended as their own block. An open note is
+   * edited through its live session, so unsaved edits survive. Retry-safe: a
+   * body that already carries the details is left alone. Throws when the
+   * title no longer matches `contact`, or when no graph is open.
    */
   addToNote(path: string, contact: ContactMatch): Promise<void>
   /**
    * Dismiss the suggestion for this note: record `contact`'s name in the
    * `ignoredContacts` frontmatter list, write nothing else. A stale card (the
-   * title no longer matches `contact`) skips the write silently — the user
-   * wanted the card gone, and the new title must stay eligible for its own
-   * suggestion. Throws when no graph is open.
+   * title no longer matches `contact`) skips the write, so the new title stays
+   * eligible for its own suggestion. Throws when no graph is open.
    */
   ignore(path: string, contact: ContactMatch): Promise<void>
   /**
@@ -67,16 +63,13 @@ export interface ContactSuggestionService {
   setEnabled(enabled: boolean): void
   /**
    * Trigger the OS contacts permission prompt and refresh the permission
-   * state. Never rejects: a failed prompt (e.g. it timed out unanswered) isn't
-   * surfaced, the permission state is the truth.
+   * state. Never rejects: the permission state is the source of truth.
    */
   requestAccess(): Promise<void>
 }
 
 /**
-
  * The card's detail line: the contact's primary email and phone.
-
  */
 export function suggestedContactDetails(contact: ContactMatch): string {
   return [contact.emails[0], contact.phones[0]]
@@ -85,9 +78,7 @@ export function suggestedContactDetails(contact: ContactMatch): string {
 }
 
 /**
-
  * Does the Contacts framework exist here? `null` is a read still in flight.
-
  */
 export function isContactsAvailable(authorization: ContactsAuthorization | null): boolean {
   return authorization !== null && authorization !== 'unavailable'
@@ -118,9 +109,7 @@ export function contactsAccessNotice(
 }
 
 /**
-
  * Only an undecided permission can still show the OS prompt.
-
  */
 export function canPromptForContacts(authorization: ContactsAuthorization | null): boolean {
   return authorization === 'notDetermined'
@@ -179,9 +168,8 @@ class ContactSuggestionServiceImpl implements ContactSuggestionService {
         if (!isStillMatching(path, source, contact)) {
           throw new Error('The note title no longer matches this contact.')
         }
-        // The same content gate the card renders through: a body that already
-        // carries contact details — a previous Add's block, or an email the user
-        // typed under a still-cached card — must not get a (second) block.
+        // The same content gate as the card: a body that already carries
+        // contact details (an earlier Add, or a typed email) gets no new block.
         return noteHasContactDetails(splitFrontmatter(source).body)
           ? source
           : appendContactDetails(source, contact)
@@ -222,8 +210,8 @@ class ContactSuggestionServiceImpl implements ContactSuggestionService {
   }
 
   /**
-   * Look up `title` in Apple Contacts and apply the exact-match rule. Answers
-   * null for blank titles without a lookup.
+   * Look up `title` in Apple Contacts and apply the exact-match rule. A blank
+   * title answers `null` without a lookup.
    */
   async #contactForTitle(title: string): Promise<ContactMatch | null> {
     if (title.trim() === '') {

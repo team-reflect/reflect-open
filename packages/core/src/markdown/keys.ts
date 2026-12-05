@@ -1,11 +1,9 @@
 /**
  * Match-key folding (Plan 03/04).
  *
- * Note identity matching — wiki-link targets, note titles, and aliases — is
+ * Note identity matching (wiki-link targets, note titles, and aliases) is
  * insensitive to case and surrounding whitespace. {@link foldKey} is the single
- * definition of that normalization, shared by the index write path
- * (`buildIndexedNote`) and the resolver (`normalizeWikiTarget`) so the keys
- * written to the index can never drift from the keys looked up against it.
+ * definition, so the keys written to the index equal the keys looked up.
  */
 
 /**
@@ -48,12 +46,9 @@ const KEYCAP = String.raw`[#*0-9]\uFE0F?\u20E3`
 const LEADING_EMOJI_RE = new RegExp(String.raw`^(?:${PICTOGRAPH}|${FLAG}|${KEYCAP})+\s*`, 'u')
 
 /**
- * Case-fold a tag name to its match key (`#Book` ≡ `#book`). The one
- * definition of tag folding, shared by the indexer (`tags.tag_key`), the
- * search filter grammar, and every UI surface that compares or dedupes tags.
- * Folding happens here, in Unicode-aware JS, and the folded key is *stored* —
- * SQLite's `lower()` is ASCII-only, so folding in SQL would split `#Café`
- * from `#café`. (No trim: the tag grammar already excludes whitespace.)
+ * Case-fold a tag name to its match key (`#Book` ≡ `#book`). The folded key
+ * is stored (`tags.tag_key`) because SQLite's `lower()` is ASCII-only and
+ * would split `#Café` from `#café`. No trim: tags cannot hold whitespace.
  */
 export function foldTag(value: string): string {
   return value.toLowerCase()

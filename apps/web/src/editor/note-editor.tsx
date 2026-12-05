@@ -58,10 +58,8 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
 
 /**
  * Reflect's note editor: a thin wrapper over `@meowdown/react`'s
- * `<MarkdownEditor>`. meowdown owns the editing surface (wiki-link clicks,
- * image rendering/persistence, headings, placeholder, the `[[` menu); this
- * wrapper only adapts Reflect's prop shapes and exposes the imperative handle
- * the document pipeline binds to.
+ * `<MarkdownEditor>` that adapts Reflect's prop shapes and exposes the
+ * imperative handle the document pipeline binds to.
  *
  * The component is **uncontrolled**: `initialContent` is read once. Showing a
  * different note or reloading after an external change goes through the
@@ -70,7 +68,6 @@ const YOUTUBE_RELAY_URL = 'https://youtube-relay-reflect.vercel.app/'
  * programmatic replacement), so an external reload never loops back as an edit.
  */
 
-/** Imperative surface for note switching, reload, and save flushes. */
 export interface NoteEditorHandle {
   /**
    * Reconcile pending native input, then serialize the current document to
@@ -78,48 +75,60 @@ export interface NoteEditorHandle {
    * synchronously before this method returns.
    */
   getMarkdown(this: void): string
-  /** Replace the document (note switch / external reload). */
+  /**
+   * Replace the document without firing `onDocChange`.
+   */
   setMarkdown(markdown: string): void
   /**
-   * Insert a parsed markdown fragment at the cursor as one undoable edit —
-   * how commands add content to the focused note (Insert template…,
-   * Attach file…). An active selection collapses first and is never deleted:
-   * these are host-initiated inserts, not pastes. Unlike {@link setMarkdown},
-   * this fires `onDocChange`, so the insertion flows into the save pipeline like
-   * typing. Empty/whitespace-only markdown is a no-op.
+   * Insert a parsed markdown fragment at the cursor as one undoable edit.
+   * An active selection collapses first and is never deleted: these are
+   * host-initiated inserts, not pastes. Unlike {@link setMarkdown}, this fires
+   * `onDocChange`, so the insertion flows into the save pipeline like typing.
+   * Empty or whitespace-only markdown is a no-op.
    */
   insertMarkdown(this: void, markdown: string): void
   focus(this: void): void
   /**
-   * Move the caret to a document edge and scroll it into view. Used for
-   * cross-note arrow navigation in the daily stream (jump to the end of the
-   * previous day / the start of the next day).
+   * Move the caret to a document edge and scroll it into view.
    */
   setSelection(position: 'start' | 'end'): void
-  /** The current selection, or `undefined` once the editor is gone. */
+  /**
+   * The current selection, or `undefined` once the editor is gone.
+   */
   getSelection(): SelectionJSON | undefined
-  /** The current selection's text (blocks separated by blank lines). */
   getSelectedText(): string
-  /** Open the selection AI menu (no-op on an empty selection). */
+  /**
+   * Open the selection AI menu (no-op on an empty selection).
+   */
   openSelectionMenu(): void
-  /** Stage a pending replacement over a range; false when the range is invalid. */
+  /**
+   * Stage a pending replacement over a range; false when the range is invalid.
+   */
   startPendingReplacement(options: StartPendingReplacementOptions): boolean
-  /** Append streamed text to the staged replacement's preview. */
   appendPendingReplacementText(text: string): void
-  /** Apply the staged replacement as one edit; `mode` overrides its placement. */
+  /**
+   * Apply the staged replacement as one edit; `mode` overrides its placement.
+   */
   acceptPendingReplacement(options?: AcceptPendingReplacementOptions): void
-  /** Clear the staged replacement without touching the document. */
   discardPendingReplacement(): void
-  /** Select the next find match, wrapping at the document end. */
+  /**
+   * Select the next find match, wrapping at the document end.
+   */
   findNext(this: void): void
-  /** Select the previous find match, wrapping at the document start. */
+  /**
+   * Select the previous find match, wrapping at the document start.
+   */
   findPrevious(this: void): void
 }
 
 interface NoteEditorProps {
-  /** Initial markdown, read only on first render (uncontrolled). */
+  /**
+   * Initial markdown, read only on first render (uncontrolled).
+   */
   initialContent: string
-  /** Initial selection, read only on first render like `initialContent`. */
+  /**
+   * Initial selection, read only on first render like `initialContent`.
+   */
   initialSelection?: SelectionHint | undefined
   /**
    * Called on each document change, except one made by
@@ -134,35 +143,29 @@ interface NoteEditorProps {
    * default: a note is a whole document.
    */
   singleParagraph?: boolean
-  /** How markdown syntax characters are shown. */
   markMode?: MarkMode
-  /** Whether the browser underlines misspelled words (default on). */
   spellCheck?: boolean
-  /** Whether the caret animates between positions (default on). */
   smoothCaretAnimation?: boolean
   /**
-   * Clock format for the time the `/now` slash command inserts (the
-   * `timeFormat` setting). Defaults to `12h`.
+   * Clock format for the time the `/now` slash command inserts. Defaults to
+   * `12h`.
    */
   timeFormat?: TimeFormat
   /**
-   * Whether Enter at the end of a heading starts a bullet on the next line
-   * (the `editorBulletAfterHeading` setting). Off by default.
+   * Whether Enter at the end of a heading starts a bullet on the next line.
    */
   bulletAfterHeading?: boolean
   /**
    * Whether Backspace in an empty first paragraph deletes that paragraph, so
-   * the rest of the note moves up one line. Off by default. Daily notes opt
-   * in on every surface: the day's heading sits outside the editor, so nothing
-   * else can remove a leading empty line.
+   * the rest of the note moves up one line. Daily notes opt in on every
+   * surface: the day's heading sits outside the editor, so nothing else can
+   * remove a leading empty line.
    */
   backspaceDeletesEmptyFirstBlock?: boolean
   /**
    * Whether to show meowdown's per-block gutter handle: a grip to drag-reorder
-   * blocks and a "+" to insert a paragraph below. Off by default. The main note
-   * editor opts in; one-line surfaces like the inline task editor leave it off so
-   * no stray grip appears beside them. Always off on the touch surface, which
-   * has no hover to reveal the grip.
+   * blocks and a "+" to insert a paragraph below. Always off on the touch
+   * surface, which has no hover to reveal the grip.
    */
   blockHandle?: boolean
   /**
@@ -180,7 +183,6 @@ interface NoteEditorProps {
    * Returns null for remote or unsafe sources.
    */
   resolveAssetOpenPath?: (src: string) => string | null
-  /** Open a vetted graph-relative asset path in the OS default application. */
   openAsset?: (path: string) => MaybePromise<void>
   /**
    * Persist a pasted/dropped file (any kind) and return its markdown
@@ -195,12 +197,10 @@ interface NoteEditorProps {
    * opener). Must be pure; read once on first render, like `initialContent`.
    */
   resolveFileLink?: FileLinkResolver
-  /** Resolve the file size a rendered file pill shows next to its name. */
   resolveFileInfo?: FileInfoResolver
   /**
-   * Click on a `[[wiki link]]`. `event` is the originating click (or the
-   * Mod-Enter key press that followed the link) — handlers read its
-   * modifiers, e.g. ⌘-click opens the target in a new window.
+   * Click on a `[[wiki link]]`. `openInNewWindow` is set for a modified click
+   * (or the Mod-Enter key press that followed the link).
    */
   onWikiLinkClick?: (options: { target: string; openInNewWindow: boolean }) => void
   /**
@@ -208,7 +208,9 @@ interface NoteEditorProps {
    * links do nothing.
    */
   onLinkClick?: LinkClickHandler
-  /** Resolve privacy-gated metadata for an HTTP(S) link popup. */
+  /**
+   * Resolve privacy-gated metadata for an HTTP(S) link popup.
+   */
   readonly resolveLinkPreview?: LinkPreviewResolver | undefined
   /**
    * Resolve the passive body of Meowdown's editor-scoped wiki-link hover
@@ -217,24 +219,23 @@ interface NoteEditorProps {
    * resolution for the currently hovered link.
    */
   renderWikilinkHoverCard?: WikilinkHoverRenderer | undefined
-  /** Click on an inline `#tag`. The tag name arrives without the leading `#`. */
+  /**
+   * Click on an inline `#tag`. The tag name arrives without the leading `#`.
+   */
   onTagClick?: (tag: string) => void
-  /** Search notes for the `[[` autocomplete menu. */
   onWikilinkSearch?: WikilinkSearchHandler
-  /** Search tags for the `#` autocomplete menu. */
   onTagSearch?: TagSearchHandler
   /**
    * Search prompts for the selection AI menu. Omitting it disables the menu
    * and its selection affordance entirely (e.g. for `private: true` notes).
    */
   onSelectionMenuSearch?: SelectionMenuSearchHandler | undefined
-  /** Extra controls in the pending-replacement preview footer (e.g. Retry). */
   pendingReplacementActions?: ReactNode
-  /** Called when a staged replacement is accepted or discarded. */
   onPendingReplacementResolve?: PendingReplacementResolveHandler
-  /** Host rows for the `/` insert menu (note templates). */
+  /**
+   * Host rows for the `/` insert menu (note templates).
+   */
   onSlashMenuSearch?: SlashMenuSearchHandler
-  /** Handler when pressing ArrowUp/ArrowDown at the document edge. */
   onExitBoundary?: ExitBoundaryHandler | undefined
   /**
    * Ghost text over a leading empty H1 (the new-note flow's "Untitled");
@@ -243,8 +244,7 @@ interface NoteEditorProps {
   titlePlaceholder?: string
   /**
    * Extra classes for the editable root. The contenteditable is the editor's
-   * root, so e.g. a `min-h-*` here makes the whole reserved area
-   * click-to-focus (the daily stream uses this for per-day sizing).
+   * root, so a `min-h-*` here makes the whole reserved area click-to-focus.
    */
   className?: string
   /**
@@ -253,13 +253,11 @@ interface NoteEditorProps {
    * highlights and leaves the caret alone.
    */
   searchQuery?: string
-  /** Called when this note's match count or selected match changes. */
   onSearchChange?: (status: SearchStatus) => void
-  /** Imperative handle (React 19 ref-as-prop). */
   handleRef?: Ref<NoteEditorHandle>
   /**
-   * Extra nodes rendered inside meowdown's ProseKit context (rich modes) — e.g.
-   * a feature keymap via `useKeymap`. They mount alongside the always-on
+   * Extra nodes rendered inside meowdown's ProseKit context (rich modes), such
+   * as a feature keymap via `useKeymap`. They mount alongside the always-on
    * bullet-after-heading keymap.
    */
   children?: ReactNode
@@ -312,7 +310,6 @@ export function NoteEditor({
 
   // Latest callbacks, read through refs so a changing prop identity never
   // rebuilds meowdown's extensions (the uncontrolled-editor contract).
-  // TODO: This violates "Rule of hooks". Refactor this later.
   const onDocChangeRef = useRef(onDocChange)
   const onWikiLinkClickRef = useRef(onWikiLinkClick)
   const onTagClickRef = useRef(onTagClick)
@@ -347,8 +344,7 @@ export function NoteEditor({
     (): NoteEditorHandle => ({
       getMarkdown: () => innerRef.current?.getMarkdown() ?? '',
       setMarkdown: (markdown) => innerRef.current?.setMarkdown(markdown),
-      // meowdown ≥0.33 collapses an active selection itself, so an insert
-      // can never delete selected text — plain delegation is the whole story.
+      // meowdown collapses an active selection itself, so an insert never deletes selected text.
       insertMarkdown: (markdown) => innerRef.current?.insertMarkdown(markdown),
       focus: () => innerRef.current?.focus(),
       setSelection: (position) => innerRef.current?.setSelection(position),
@@ -403,7 +399,7 @@ export function NoteEditor({
     [],
   )
   const handleImageClick: ImageClickHandler = useCallback(
-    // Touch surfaces deliver the tap's `touchend` instead of a click —
+    // Touch surfaces deliver the tap's `touchend` instead of a click ,
     // meowdown cancels it so iOS WebKit can't focus the editor (and raise
     // the keyboard) under the opening lightbox.
     ({ src, alt, element }) => {
@@ -473,8 +469,8 @@ export function NoteEditor({
         // On the touch surface spellcheck is pinned off regardless of the
         // setting: iOS derives the keyboard's smart-quotes/smart-dashes traits
         // from it at focus time, and smart punctuation corrupts markdown
-        // syntax ([[ wiki links, code spans, --- fences) — Plan 19 gate.
-        // Autocorrect is independent and stays on.
+        // syntax ([[ wiki links, code spans, --- fences). Autocorrect is
+        // independent and stays on.
         spellCheck={touchEditor ? false : spellCheck}
         autoCorrect={touchEditor ? true : undefined}
         autoCapitalize={touchEditor ? 'sentences' : undefined}
@@ -489,9 +485,9 @@ export function NoteEditor({
         bulletAfterHeading={bulletAfterHeading}
         backspaceDeletesEmptyFirstBlock={backspaceDeletesEmptyFirstBlock}
         // Pinned off on the touch surface regardless of the caller: the grip is
-        // revealed on hover and drag-reorders blocks with a pointer, neither of
-        // which a touch webview can express. Turning it off also drops the drop
-        // indicator, which meowdown gates on the same prop.
+        // revealed on hover and drag-reorders with a pointer, which a touch
+        // webview cannot express. Meowdown gates the drop indicator on the same
+        // prop.
         blockHandle={touchEditor ? false : blockHandle}
         editorClassName={cn('reflect-editor', className)}
         placeholder={titlePlaceholder}

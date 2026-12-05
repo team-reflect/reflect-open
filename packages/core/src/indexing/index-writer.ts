@@ -100,8 +100,9 @@ export interface IndexWriterOptions {
 
 /**
  * The one writer of the index projection. It owns the dirty set, the paths
- * whose files may differ from the index, and applies it in serial runs: each run takes every dirty path, reads the files then (unless a hint
- * carries the content), and writes the rows that differ. The file decides
+ * whose files may differ from the index, and applies it in serial runs: each
+ * run takes every dirty path, reads the files then (unless a hint carries the
+ * content), and writes the rows that differ. The file decides
  * whether a note is removed: a `remove` hint for a file that exists is an
  * upsert, and an upsert of a file that is gone is a remove.
  */
@@ -280,9 +281,6 @@ class IndexWriterImpl implements IndexWriter {
     this.#waiters.clear()
   }
 
-  /**
-   * Queue a run when there is dirty work and none is queued.
-   */
   #wake(): void {
     if (this.#runQueued || this.#dirty.size() === 0) {
       return
@@ -668,9 +666,6 @@ class IndexWriterImpl implements IndexWriter {
     }
   }
 
-  /**
-   * Await an index write and remember its seq.
-   */
   async #commit(write: MaybePromise<IndexCommit>): Promise<IndexCommit> {
     const commit = await write
     this.#seq = commit.seq ?? this.#seq

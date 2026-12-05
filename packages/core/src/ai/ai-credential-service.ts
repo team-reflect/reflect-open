@@ -5,8 +5,7 @@ import { returnNull } from '@ocavue/utils'
 
 /**
  * The AI domain's keychain policy: which entries hold BYOK provider keys.
- * The storage primitive itself is the `SecretStoreService` (shared with the
- * GitHub backup token, Plan 12).
+ * The storage primitive itself is the `SecretStoreService`.
  */
 
 /**
@@ -28,10 +27,9 @@ export type AiKeyReader = (configId: string) => Promise<string | null>
 export interface AiCredentialService {
   /**
    * Read the key for `config`, returning an empty string for providers that can
-   * legitimately run without one (for example a local OpenAI-compatible server).
-   * `null` still means "this provider is misconfigured and cannot be called."
-   * A ChatGPT entry reads as an empty string.
-   * Keychain read failures propagate: callers keep their own error posture.
+   * run without one (a local OpenAI-compatible server, ChatGPT). `null` means
+   * the provider is misconfigured and cannot be called. Keychain read
+   * failures propagate.
    */
   read(config: AiProviderConfig): Promise<string | null>
   /**

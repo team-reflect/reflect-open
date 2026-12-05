@@ -5,7 +5,7 @@ import { APP_SHORTCUTS, EDITOR_SHORTCUTS } from '@/lib/shortcuts.ts'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 
 /**
- * The ⌘/ cheat-sheet (Plan 15): every registered binding from both keymap
+ * The ⌘/ cheat-sheet: every registered binding from both keymap
  * scopes, in one glanceable dialog. The lists derive from the same registries
  * the bindings fire from, so the sheet can never advertise a dead shortcut.
  */

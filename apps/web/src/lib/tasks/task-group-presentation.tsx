@@ -8,7 +8,7 @@ export interface TaskGroupHeaderStyle {
 }
 
 /**
- * The icon + accent colour for a group's sticky header, Reflect Classic's per-bucket styling.
+ * The icon and accent colour for a group's sticky header.
  */
 export function taskGroupHeaderStyle(group: TaskGroup): TaskGroupHeaderStyle {
   switch (group.kind) {
@@ -26,9 +26,9 @@ export function taskGroupHeaderStyle(group: TaskGroup): TaskGroupHeaderStyle {
 }
 
 /**
- * Where this group's add button adds a task (Reflect Classic: Current → today's daily, a
- * note → that note), or `null` for the aggregate Overdue/Upcoming buckets,
- * which span many notes and so show no add button.
+ * Where this group's add button adds a task (Current: today's daily; a note:
+ * that note), or `null` for the aggregate Overdue/Upcoming buckets, which span
+ * many notes and so show no add button.
  */
 export function addTargetForGroup(group: TaskGroup, today: string): InsertTaskTarget | null {
   if (group.kind === 'current') {

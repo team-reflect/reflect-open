@@ -1,18 +1,12 @@
 //! iCloud Drive document storage for the mobile graph (Plan 21).
 //!
-//! iCloud document sync is the primary way phone + desktop share a graph:
-//! per Plan 21 contract 1 the graph lives at `<container>/Documents/<name>/`
-//! in the app's iCloud Drive container (visible as "Reflect" in the Files
-//! app and in Finder's iCloud Drive), and the OS moves the markdown between
-//! devices. Rust owns only the storage primitives — resolving the
-//! container, finding an existing graph inside it, and nudging undownloaded
-//! files ("dataless" `.icloud` placeholders) onto the device. Which root
-//! the graph actually opens in is frontend policy (`GraphProvider` + the
-//! onboarding screen).
-//!
-//! Platform shape mirrors `contacts.rs`: real implementations on iOS, an
-//! honest "no iCloud here" answer elsewhere, and the commands registered on
-//! every platform so the IPC surface never branches.
+//! Per Plan 21 contract 1 the graph lives at `<container>/Documents/<name>/`
+//! in the app's iCloud Drive container (shown as "Reflect" in Files and
+//! Finder), and the OS moves the markdown between devices. Rust owns only the
+//! storage primitives: resolving the container, finding graphs inside it, and
+//! nudging undownloaded files ("dataless" `.icloud` placeholders) onto the
+//! device. Which root the graph opens in is frontend policy (`GraphProvider`
+//! and the onboarding screen).
 
 use std::path::{Path, PathBuf};
 
@@ -21,9 +15,9 @@ use reflect_types::{AppError, AppResult, IcloudStatus, MobileStorageInfo};
 use crate::Core;
 
 /// The graph directory name used when a nameless root is adopted into the
-/// container. A plain, human name — it reads as `iCloud Drive → Reflect →
-/// Notes` in Files/Finder, and becomes the graph's display name. (The
-/// onboarding default lives frontend-side as `DEFAULT_ICLOUD_GRAPH_NAME`.)
+/// container. It reads as `iCloud Drive → Reflect → Notes` in Files and
+/// Finder, and becomes the graph's display name. The onboarding default lives
+/// frontend-side as `DEFAULT_ICLOUD_GRAPH_NAME`.
 const DEFAULT_ICLOUD_GRAPH_DIR: &str = "Notes";
 
 impl Core {
@@ -75,12 +69,11 @@ impl Core {
     /// this once per open/resume for iCloud graphs; while the count stays above
     /// zero it polls [`Core::icloud_pending_count`], which never re-requests.
     ///
-    /// `notes_only` restricts the request (and the count) to markdown under the
-    /// note directories. A first sync sequences its downloads through this:
-    /// requesting everything at once puts thousands of concurrent downloads —
-    /// assets are most of the bytes — under the first index pass, and the app
-    /// crawls until they drain. Notes first, then one `notes_only: false` call
-    /// for the rest once the note count reaches zero.
+    /// `notes_only` restricts the request (and the count) to eligible Markdown
+    /// notes ([`placeholder_in_note_scope`]). A first sync requests notes
+    /// first, then makes one `notes_only: false` call once the note count
+    /// reaches zero. Requesting everything at once puts the asset downloads
+    /// under the first index pass, and the app crawls until they drain.
     pub async fn icloud_download_pending(&self, root: String, notes_only: bool) -> AppResult<u32> {
         self.spawn_blocking(move || Ok(platform::pending_walk(Path::new(&root), true, notes_only)))
             .await
@@ -88,13 +81,11 @@ impl Core {
 }
 
 impl Core {
-    /// Command: the app-sandbox `Documents/` root alone — the cheap half of
-    /// [`Core::mobile_storage`]. Resolving the iCloud container can take a long time on
-    /// a fresh install (the first `URLForUbiquityContainerIdentifier` call
-    /// provisions it and may touch the network); the local root needs none of
-    /// that, and the onboarding screen's on-device fallback only needs this. Same
-    /// persistence rule as every container path: derive fresh, never
-    /// persist.
+    /// Command: the app-sandbox `Documents/` root alone, the cheap half of
+    /// [`Core::mobile_storage`]. On a fresh install the first
+    /// `URLForUbiquityContainerIdentifier` call provisions the container and
+    /// may touch the network; the local root needs none of that. Like every
+    /// container path, derive it fresh and never persist it.
     pub fn mobile_storage_local(&self) -> AppResult<String> {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
@@ -116,11 +107,10 @@ impl Core {
 
 impl Core {
     /// Command: count the `.icloud` placeholders under `root` without requesting
-    /// anything. The poll loop that waits for a download burst to settle calls
-    /// this every second — re-*requesting* thousands of in-flight downloads on
-    /// every tick is wasted `NSFileManager` traffic (the open/resume nudge and
-    /// the metadata watch already own the requests). `notes_only` matches the
-    /// scope the nudge requested, so the poll drains when the *notes* are in.
+    /// anything. The poll loop calls this on every tick, and the open/resume
+    /// nudge and the metadata watch already own the requests. `notes_only`
+    /// matches the scope the nudge requested, so the poll drains when the
+    /// notes are in.
     pub async fn icloud_pending_count(&self, root: String, notes_only: bool) -> AppResult<u32> {
         self.spawn_blocking(move || Ok(platform::pending_walk(Path::new(&root), false, notes_only)))
             .await
@@ -140,18 +130,16 @@ impl Core {
 /// `reflect-graph-paths` policy). Assets, audio memos, and anything else
 /// wait for the follow-up full-scope request.
 ///
-/// Compiled off Apple targets only for tests: its sole production caller is
-/// the platform walk, which has no non-Apple twin.
+/// Compiled off Apple targets only for tests, because the platform walk has
+/// no non-Apple twin.
 #[cfg(any(target_os = "ios", target_os = "macos", test))]
 fn placeholder_in_note_scope(rel_dir: &Path, target: &str) -> bool {
     reflect_graph_paths::wire_path(&rel_dir.join(target))
         .is_some_and(|wire| reflect_graph_paths::is_note(&wire))
 }
 
-/// Every existing graph among the container `Documents/` subdirectories
-/// (name-sorted, for determinism): a user can keep several graphs in the
-/// container, and both desktop onboarding and the mobile onboarding/switcher
-/// list them all.
+/// Every existing graph among the container `Documents/` subdirectories,
+/// name-sorted.
 fn find_graph_dirs(documents: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(documents) else {
         return Vec::new();
@@ -178,11 +166,10 @@ fn dir_has_notes(root: &Path) -> bool {
     !reflect_graph_paths::walk_catalog(root).notes.is_empty()
 }
 
-/// Ask iCloud to (re)download one item, best-effort. The metadata-query
-/// watch calls this for changed/new placeholders a notification reports: iOS
-/// never downloads content on its own, so without a live nudge a Mac edit
-/// stays a dataless placeholder until the next app resume. Requesting an
-/// in-flight download is a no-op for the OS.
+/// Ask iCloud to (re)download one item, best-effort. iOS never downloads
+/// content on its own, so without a live nudge a Mac edit stays a dataless
+/// placeholder until the next app resume. Requesting an in-flight download is
+/// a no-op for the OS.
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 pub(crate) fn request_download(abs: &Path) {
     let manager = objc2_foundation::NSFileManager::defaultManager();
@@ -195,15 +182,12 @@ pub(crate) fn request_download(_abs: &Path) {}
 
 impl Core {
     /// Command: request iCloud downloads for specific graph-relative paths in the
-    /// active graph — the reconcile's targeted follow-up for evicted notes whose
-    /// stored rows are missing or stale (a remote edit, or a note that has never
-    /// been local). Unlike [`Core::icloud_download_pending`], which requests
-    /// *everything* pending, this fetches exactly the content the index lacks, so
-    /// an OS-evicted graph is never re-downloaded wholesale and Optimize Mac
-    /// Storage stays respected. Resolves against the current root: a request
-    /// surviving a graph switch degrades to a no-op download nudge, never a read.
-    /// Per-path traversal-guarded; failures are logged and skipped. Returns how
-    /// many requests were issued.
+    /// active graph, for evicted notes whose stored rows are missing or stale.
+    /// Unlike [`Core::icloud_download_pending`], this fetches only the content
+    /// the index lacks, so Optimize Mac Storage stays respected. Resolves
+    /// against the current root: a request surviving a graph switch becomes a
+    /// harmless download nudge, never a read. Paths outside the graph are
+    /// logged and skipped. Returns how many requests were issued.
     pub async fn icloud_request_downloads(&self, paths: Vec<String>) -> AppResult<u32> {
         let root = reflect_graph_io::current_root(&self.graph)?;
         self.spawn_blocking(move || {
@@ -225,10 +209,9 @@ impl Core {
     }
 }
 
-/// The app container's `Documents/` directory as a pure lookup — nothing is
-/// created — shared with the watch's query-coverage check
-/// ([`super::watch`]). Can block on first use (the OS may initialize the
-/// container); call off the main thread.
+/// The app container's `Documents/` directory as a pure lookup that creates
+/// nothing. Can block on first use while the OS initializes the container, so
+/// call it off the main thread.
 pub(crate) fn ubiquity_documents_path() -> Option<PathBuf> {
     platform::ubiquity_documents_path()
 }
@@ -251,11 +234,9 @@ mod platform {
         Some(documents)
     }
 
-    /// The same path **without creating anything** — for pure lookups like
-    /// the watch's coverage check. Creating the container's `Documents/` as
-    /// a side effect there would plant an empty, user-visible "Reflect"
-    /// folder in iCloud Drive just because the user opened a graph kept
-    /// elsewhere; only adoption and mobile storage may create it.
+    /// The same path without creating anything. Creating `Documents/` plants a
+    /// user-visible "Reflect" folder in iCloud Drive, so only adoption and
+    /// mobile storage may create it.
     pub fn ubiquity_documents_path() -> Option<PathBuf> {
         let manager = NSFileManager::defaultManager();
         let container = manager.URLForUbiquityContainerIdentifier(None)?;
@@ -264,8 +245,8 @@ mod platform {
     }
 
     /// Count the evicted files under `root` and, with `nudge`, request a
-    /// download for each. `notes_only` restricts both to markdown under the
-    /// note directories ([`super::placeholder_in_note_scope`]).
+    /// download for each. `notes_only` restricts both to eligible notes
+    /// ([`super::placeholder_in_note_scope`]).
     pub fn pending_walk(root: &Path, nudge: bool, notes_only: bool) -> u32 {
         let manager = NSFileManager::defaultManager();
         let mut pending = 0;
@@ -296,9 +277,9 @@ mod platform {
     /// modern dataless file (spotted by kernel flag).
     ///
     /// The type check rides the `readdir` record (never a second stat), and
-    /// sync-excluded directories ([`super::local_only_name`] — notably a
-    /// backup repo's `.git/`, thousands of loose objects) are never entered,
-    /// since iCloud can hold no placeholder under them.
+    /// sync-excluded directories ([`super::local_only_name`], notably a backup
+    /// repo's `.git/`) are never entered, since iCloud holds no placeholder
+    /// under them.
     fn walk_pending<B>(
         root: &Path,
         notes_only: bool,
@@ -310,8 +291,7 @@ mod platform {
                 continue;
             };
             for entry in entries.flatten() {
-                // Never follow links (they can loop, or point out of the
-                // graph) — same rule as the adopt-copy walks below.
+                // Never follow links: they can loop or point out of the graph.
                 let Ok(kind) = entry.file_type() else {
                     continue;
                 };
@@ -376,7 +356,7 @@ mod platform {
         None
     }
 
-    /// See above — no container to look up either.
+    /// No container to look up either.
     pub fn ubiquity_documents_path() -> Option<PathBuf> {
         None
     }
@@ -394,9 +374,9 @@ mod platform {
 
 impl Core {
     /// Command: can this build reach the iCloud container? Runs on a blocking
-    /// thread — the first `URLForUbiquityContainerIdentifier` call may extend
-    /// the sandbox and touch the network, and Apple forbids it on the main
-    /// thread.
+    /// thread because the first `URLForUbiquityContainerIdentifier` call may
+    /// extend the sandbox and touch the network, which Apple forbids on the
+    /// main thread.
     pub async fn icloud_status(&self) -> AppResult<IcloudStatus> {
         self.spawn_blocking(|| {
             let documents = platform::ubiquity_documents_dir();
@@ -418,17 +398,16 @@ impl Core {
 }
 
 impl Core {
-    /// Command: copy the open graph into the iCloud container (Plan 21 Phase 1,
-    /// the desktop move-in) and return the new root. The copy is verified by
-    /// file count + byte totals before anything is reported; the original graph
-    /// is left untouched at its old path as the recovery copy — the caller
-    /// re-opens at the returned root, which re-bootstraps `.reflect/` and
-    /// rebuilds the index there.
+    /// Command: copy the open graph into the iCloud container (Plan 21, the
+    /// desktop move-in) and return the new root. The copy is verified by file
+    /// count and byte totals. The original graph stays at its old path as the
+    /// recovery copy; the caller re-opens at the returned root, which
+    /// re-bootstraps `.reflect/` and rebuilds the index there.
     ///
-    /// `.reflect/` and `.git/` are deliberately not copied: the index is a
-    /// rebuildable projection, and a backup repo must never ride a file-sync
-    /// provider. The Git remote, if any, is disconnected by the caller first —
-    /// iCloud sync and a Git remote are mutually exclusive per graph (Plan 21).
+    /// `.reflect/` and `.git/` are not copied: the index is rebuildable, and a
+    /// backup repo must never ride a file-sync provider. The caller first
+    /// disconnects any Git remote, because iCloud sync and a Git remote are
+    /// mutually exclusive per graph (Plan 21).
     pub async fn icloud_adopt_graph(&self, generation: u64) -> AppResult<String> {
         let root = reflect_graph_io::root_for_generation(&self.graph, generation)?;
         self.spawn_blocking(move || adopt_graph(&root)).await
@@ -453,12 +432,9 @@ fn adopt_graph(root: &Path) -> AppResult<String> {
     Ok(target.to_string_lossy().into_owned())
 }
 
-/// Copy + count/byte verification, with retry hygiene: a failed or
-/// unverified copy must not strand a half-copied tree at the target —
-/// `dir_has_notes` would then refuse every retry until the user cleaned
-/// iCloud Drive by hand. On failure the target is removed, but **only** when
-/// this attempt effectively created it (missing or empty before); a
-/// pre-existing non-empty folder is never deleted wholesale.
+/// Copy and verify, removing a half-copied tree on failure so `dir_has_notes`
+/// does not refuse every retry. The target is removed only when it was
+/// missing or empty before; a pre-existing non-empty folder is never deleted.
 fn adopt_into(root: &Path, target: &Path) -> AppResult<()> {
     let target_was_fresh = !target.exists()
         || std::fs::read_dir(target)
@@ -471,8 +447,8 @@ fn adopt_into(root: &Path, target: &Path) -> AppResult<()> {
     outcome
 }
 
-/// The copy + count/byte verification half of [`adopt_into`], separated so
-/// its failure paths share one cleanup decision in the caller.
+/// The copy and verification half of [`adopt_into`], so its failure paths
+/// share one cleanup decision.
 fn copy_and_verify(root: &Path, target: &Path) -> AppResult<()> {
     let copied = copy_graph_tree(root, target)?;
     let landed = count_graph_tree(target)?;
@@ -488,9 +464,9 @@ fn copy_and_verify(root: &Path, target: &Path) -> AppResult<()> {
 /// Names that never ride a file-sync provider: the rebuildable local state,
 /// the backup repo, and OS litter. A move-in leaves them behind
 /// ([`copy_graph_tree`]), and the pending-download walk never descends into
-/// them — `.reflect/` and `.git/` are marked sync-excluded at bootstrap
-/// (`fs::io::mark_dir_local_only`), so iCloud can never hold a placeholder
-/// under either.
+/// them. `.reflect/` and `.git/` are marked sync-excluded at bootstrap
+/// (`reflect_graph_io::io::mark_dir_local_only`), so iCloud holds no placeholder under
+/// either.
 fn local_only_name(name: &str) -> bool {
     matches!(name, ".reflect" | ".git" | ".DS_Store")
 }
@@ -603,7 +579,7 @@ mod tests {
         let container = tempfile::tempdir().expect("tempdir");
         let target = container.path().join("Notes");
         let copied = copy_graph_tree(source.path(), &target).expect("copy");
-        assert_eq!(copied, (1, 3)); // one file, three bytes — the note alone
+        assert_eq!(copied, (1, 3)); // the note alone
         assert_eq!(count_graph_tree(&target).expect("count"), copied);
         assert_eq!(
             std::fs::read_to_string(target.join("notes/a.md")).expect("read"),
@@ -614,11 +590,9 @@ mod tests {
         assert!(!target.join(".DS_Store").exists());
     }
 
-    /// The pending walk must count placeholders anywhere in the graph but
-    /// never descend into the sync-excluded directories: `.git/` and
-    /// `.reflect/` are marked local-only at bootstrap, so a placeholder can
-    /// never exist under them, and a backup repo's object store would
-    /// otherwise dominate the walk's stat count on every poll tick.
+    /// The pending walk counts placeholders anywhere in the graph but never
+    /// descends into `.git/` or `.reflect/`, which are marked local-only at
+    /// bootstrap.
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     #[test]
     fn pending_walk_skips_sync_excluded_directories() {
@@ -674,7 +648,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))
             .expect("chmod back");
         assert!(result.is_err());
-        // The half-copied tree is gone — dir_has_notes won't block the retry.
+        // The half-copied tree is gone, so dir_has_notes allows the retry.
         assert!(!target.exists(), "partial adopt tree left behind");
     }
 

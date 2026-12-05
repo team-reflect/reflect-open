@@ -6,16 +6,14 @@ import Sentry
 /// The JavaScript layer already reports webview exceptions
 /// (`apps/web/src/lib/exception-telemetry.ts`), but a Rust panic, a Swift
 /// crash, an OS watchdog kill, or a WebKit content-process death never reaches
-/// it. Those are exactly the terminations that arrive in TestFlight without a
-/// usable report, so the host starts Sentry Cocoa purely to capture the native
-/// stacks. Everything that could carry note content — messages, breadcrumbs,
-/// file paths, source context, PII — is disabled or scrubbed here; see
+/// it, so the host starts Sentry Cocoa only to capture native stacks.
+/// Everything that could carry note content (messages, breadcrumbs, file
+/// paths, source context, PII) is disabled or scrubbed here; see
 /// `docs/privacy.md`.
 enum NativeDiagnostics {
-  /// The production Reflect project, expanded into Info.plist from the
-  /// `ReflectSentryDSN` key of the app's Info.plist. Sentry DSNs authorize event
-  /// submission only; builds without one (local and fork builds) leave the
-  /// reporter off.
+  /// The production Reflect project, which the build expands into the
+  /// `ReflectSentryDSN` Info.plist key from `REFLECT_SENTRY_DSN`. A DSN
+  /// authorizes event submission only; builds without one leave the reporter off.
   /// https://docs.sentry.io/concepts/key-terms/dsn-explainer/
   private static let dsn =
     (Bundle.main.object(forInfoDictionaryKey: "ReflectSentryDSN") as? String ?? "")

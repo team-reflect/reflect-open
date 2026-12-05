@@ -19,17 +19,15 @@ export interface BacklinkContext {
   sourcePath: string
   sourceTitle: string
   /**
-   * The Markdown block context around the link (old Reflect's rules — see
-   * {@link blockContextAt}): the whole paragraph, the containing list item with
-   * its children, or the heading's section. Empty when the file is unreadable.
-   * Never windowed: a half-cut Markdown token would garble the rendered snippet.
+   * The Markdown block context around the link (old Reflect's rules, see
+   * {@link blockContextAt}). Empty when the file is unreadable. Never windowed:
+   * a half-cut Markdown token would garble the rendered snippet.
    */
   snippet: string
   posFrom: number
   /**
-   * The snippet's rendered task checkboxes in document order, each anchored to
-   * its source task ({@link extractSnippetTasks}), so a checkbox click in the
-   * panel can write the toggle through to the source note.
+   * The snippet's task checkboxes in document order, each anchored to its
+   * source task ({@link extractSnippetTasks}) so a toggle writes through.
    */
   tasks: SnippetTask[]
 }
@@ -62,9 +60,8 @@ export interface BacklinkContextPage {
   readonly nextCursor: BacklinkSourceCursor | null
   /**
    * Resolved wiki-link rows with an indexed source note, before block-context
-   * deduplication. This is the only exact total available without reading
-   * every source note, so it may be greater than the eventual number of
-   * rendered contexts.
+   * deduplication: the only exact total that needs no source reads. It can
+   * exceed the number of rendered contexts.
    */
   readonly indexedLinkCount: number
 }
@@ -84,15 +81,11 @@ export interface BacklinkService {
    */
   getBacklinks(path: string): Promise<Backlink[]>
   /**
-   * Backlinks of `path` with source titles and block-context snippets. One read
-   * per distinct source; a source that vanished between query and read keeps its
-   * row with an empty snippet (the index lags deletes only briefly). Mentions of
-   * one source that produce an identical context collapse into one row — two
-   * links to `path` in the same paragraph read as a single reference, exactly as
-   * old Reflect deduplicated on `[target, contextHtml]`. Pages are bounded by
-   * complete source notes rather than raw links: `limit` sources are selected by
-   * recency/path keyset, then every matching position in those sources is
-   * processed. Consequently `contexts.length` may be greater than `limit`.
+   * Backlinks of `path` with source titles and block-context snippets. A source
+   * that vanished before its read keeps its row with an empty snippet. Mentions
+   * in one source with an identical context collapse into one row, as old
+   * Reflect deduplicated on `[target, contextHtml]`. A page holds `limit` whole
+   * sources, so `contexts.length` can exceed `limit`.
    */
   getBacklinksWithContext(
     path: string,
@@ -130,13 +123,11 @@ class BacklinkServiceImpl implements BacklinkService {
     if (pageSources.length === 0) {
       return { contexts: [], nextCursor: null, indexedLinkCount }
     }
-    // Every spelling that resolves to the target (title, aliases, daily date),
-    // so sibling branches co-group under any of them — old Reflect compared
-    // resolved note ids, not link text.
+    // Every spelling that resolves to the target, so sibling branches group
+    // under any of them (old Reflect compared resolved note ids, not link text).
     const targetKeys = new Set(page.targetKeys)
 
-    // One read *and one parse* per distinct source: a well-linked source
-    // contributes many rows, and context extraction walks the parsed body.
+    // One read and one parse per distinct source: a source can contribute many rows.
     const sources = new Map<string, BlockContextSource | null>()
     const locators = new Map<string, SourceTaskLocate>()
     await Promise.all(

@@ -138,9 +138,6 @@ class NativeChromeRenderer implements ChromeRenderer {
     return { '--chrome-safe-bottom': 'var(--twsa-inset-bottom)' } as CSSProperties
   }
 
-  /**
-   * The chrome registered for `entryId`.
-   */
   screenChrome(entryId: number): ScreenChrome | undefined {
     return this.#screens.get(entryId)?.current
   }
@@ -212,9 +209,6 @@ class NativeChromeRenderer implements ChromeRenderer {
   }
 }
 
-/**
- * The renderer for the shell that `nativeChrome` talks to.
- */
 export function createNativeChromeRenderer(nativeChrome: NativeChromeService): ChromeRenderer {
   return new NativeChromeRenderer(nativeChrome)
 }

@@ -20,16 +20,10 @@ const CONFIRMED_AT_STORAGE_KEY = 'icloud-keep-downloaded-confirmed-at'
  */
 const LAST_PENDING_STORAGE_KEY = 'icloud-stall-last-pending'
 
-/**
- * The graph one {@link ICloudStallService} checks.
- */
 export interface ICloudStallServiceOptions {
   readonly root: string
 }
 
-/**
- * The services an {@link ICloudStallService} runs on.
- */
 export interface ICloudStallServiceDeps {
   readonly icloudNative: ICloudNativeService
   readonly clock: ClockService
@@ -40,8 +34,8 @@ export interface ICloudStallServiceDeps {
 /**
  * Whether to ask the user to turn on Keep Downloaded for the open iCloud
  * graph: true when the same note stays evicted across two checks (one at
- * launch, then one every five minutes, across launches), unless the
- * user confirmed the setting in the last two weeks.
+ * launch, then one every `CHECK_INTERVAL_MS`, across launches), unless the
+ * user confirmed the setting within `CONFIRM_SNOOZE_MS`.
  */
 export interface ICloudStallService extends Store<boolean> {
   /**

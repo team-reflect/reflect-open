@@ -15,8 +15,8 @@ import type { OpenTask } from '../tasks/open-task.ts'
 import type { TaskWriteResult } from '../tasks/task-store.ts'
 
 /**
- * An open-task row with sensible defaults for tests; override only what a
- * case needs. `text` tracks `markdown` unless a case pins it explicitly.
+ * An open-task row with test defaults. `text` tracks `markdown` unless a case
+ * sets it.
  */
 export function makeOpenTask(overrides: Partial<OpenTask> = {}): OpenTask {
   const markdown = overrides.markdown ?? overrides.text ?? 'do it'
@@ -169,9 +169,6 @@ function applyItemEdit(task: TaskSnapshot | null, edit: TaskEditItem): TaskSnaps
   }
 }
 
-/**
- * The index read at `seq` that returns `rows`: the rows grouped by note.
- */
 function toTaskRead(rows: readonly OpenTask[], seq: number): TaskRead {
   const notes = new Map<string, NoteTasks>()
   for (const row of rows) {

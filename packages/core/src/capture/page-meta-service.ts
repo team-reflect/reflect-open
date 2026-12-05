@@ -9,11 +9,10 @@ export interface PageMetaServiceDeps {
 }
 
 /**
- * Meta-tag scraping for link capture (Plan 11) — the no-AI half of
- * enrichment: fetch the captured page (through the hard-capped Rust
- * `capture_meta_fetch` primitive) and pull `<title>`, the meta description,
- * and the OpenGraph basics out of the HTML. Parsing uses `DOMParser`
- * (native in the webview; tests run in a real browser), never regex over HTML.
+ * Meta-tag scraping for link capture (Plan 11), the no-AI half of enrichment:
+ * fetch the captured page through the hard-capped Rust `capture_meta_fetch`
+ * primitive and pull `<title>`, the meta description, and the OpenGraph basics
+ * out of the HTML. Parsing uses `DOMParser`, never regex over HTML.
  */
 export interface PageMetaService {
   /**
@@ -69,8 +68,8 @@ class PageMetaServiceImpl implements PageMetaService {
     if (title === null) {
       return null
     }
-    // oEmbed has no description field; the capture keeps none until (and
-    // unless) the AI leg writes one, now grounded in this real title.
+    // oEmbed has no description field. The capture keeps none until the AI
+    // leg writes one.
     return { title, description: null, siteName: normalizePageMetaValue(answer.providerName) }
   }
 }

@@ -10,14 +10,11 @@ function selectAttention(operations: readonly Operation[]): Operation[] {
 }
 
 /**
- * Failed and warning background operations as tappable pills (Plan 19
- * follow-up): the mobile face of the {@link startOperation} store, which
- * desktop mirrors into its toaster. Without this, a failed write — a task
- * toggle refused by the stale-index guard, a busy note — would roll the
- * optimistic UI back with no explanation. The store already lingers failures
- * and expires them; this renders whatever needs attention, and a tap
- * dismisses early. Running operations stay invisible here — the phone
- * surface only speaks up when something went wrong.
+ * Failed and warning background operations as tappable pills: the mobile face
+ * of the {@link startOperation} store, which desktop mirrors into its toaster.
+ * They explain a failed write (a task toggle refused by the stale-index guard,
+ * a busy note) that rolls the optimistic UI back. The store lingers and
+ * expires failures; a tap dismisses early. Running operations stay invisible.
  */
 export function MobileOperationsPills(): ReactElement | null {
   const { operations } = useAppServices()

@@ -1,9 +1,6 @@
 import { deriveStore, type Store } from '@reflect/core'
 import { useMemo, useSyncExternalStore } from 'react'
 
-/**
- * Returns the value of `store`, re-rendered when it changes.
- */
 export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get)
 }

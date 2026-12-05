@@ -208,8 +208,8 @@ describe('useTaskKeyboard', () => {
     })
 
     await press(editor, 'k', { ...MOD_KEY, shiftKey: true })
-    // The editor's own keymap flushes the draft then converts — the screen handler
-    // must not also fire (that's the data-loss race Bugbot flagged).
+    // The editor's own keymap flushes the draft, then converts. The screen
+    // handler must not also fire: that would race the flush and lose data.
     expect(onConvertToBullet).not.toHaveBeenCalled()
   })
 
@@ -313,9 +313,8 @@ describe('useTaskKeyboard', () => {
 
   it('backs off when focus is outside the Tasks surface (the workspace sidebar)', async () => {
     const { selection } = await mount({})
-    // A focused control in another panel keeps its own keys — the shortcuts must
-    // not reach across to the task list. (The surface is focused on mount, so the
-    // shortcuts still work the moment you're on Tasks; see the body test above.)
+    // A focused control in another panel keeps its own keys: the shortcuts must
+    // not reach across to the task list.
     const sidebarButton = document.createElement('button')
     document.body.appendChild(sidebarButton)
     await press(sidebarButton, 'a', MOD_KEY)
@@ -353,7 +352,7 @@ describe('useTaskKeyboard', () => {
     })
     const other = task({ notePath: 'notes/z.md', noteTitle: 'Z' })
     // Two notes selected; the pivot ('a') is the row last touched even though 'z'
-    // renders later — the new task must follow 'a', not 'z'.
+    // renders later, so the new task must follow 'a', not 'z'.
     const selection = makeSelection({
       selected: new Set(['a', 'z']),
       selectedCount: 2,
@@ -419,8 +418,8 @@ describe('useTaskKeyboard', () => {
 
   it('Return falls to today’s daily when the pivot is no longer selected', async () => {
     const deselected = task({ notePath: 'notes/a.md', noteTitle: 'A' })
-    // The pivot still points at 'k' (last touched), but a ⌘-click deselected it —
-    // nothing is selected now, so Return adds to today's daily, not 'k'.
+    // The pivot still points at 'k' (last touched), but a ⌘-click deselected it.
+    // Nothing is selected now, so Return adds to today's daily, not 'k'.
     const selection = makeSelection({
       selected: new Set(),
       selectedCount: 0,

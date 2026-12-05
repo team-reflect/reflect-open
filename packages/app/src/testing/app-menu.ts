@@ -2,9 +2,6 @@ import type { AppMenuHost, NativeAppMenu, NativeSubmenu } from '../commands/app-
 
 type TestAppMenuHostCall = 'buildAppMenu' | 'setAsAppMenu' | 'assignNsAppRoles'
 
-/**
- * An {@link AppMenuHost} that records what it is asked to build.
- */
 export interface TestAppMenuHost extends AppMenuHost {
   /**
    * Every host call, in order.

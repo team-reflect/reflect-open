@@ -1,19 +1,15 @@
 /**
  * FTS5 query construction (Plan 04).
  *
- * FTS5 interprets a raw `MATCH` argument as query syntax, so operators in user
- * input (`AND`, `OR`, `NOT`, `*`, `(`, `"`) would either change the meaning of
- * the search or raise a syntax error. {@link buildFtsMatch} defends that boundary:
- * it splits the query on whitespace and wraps every term in a double-quoted
- * string (doubling any embedded quote, FTS5's own escape), then adds an FTS5
- * prefix operator outside the escaped literal. Each term independently matches
- * a word prefix in either the title or body while remaining robust to whatever
- * the user types.
+ * FTS5 reads a raw `MATCH` argument as query syntax, so operators in user input
+ * (`AND`, `OR`, `NOT`, `*`, `(`, `"`) change the search or raise a syntax error.
+ * {@link buildFtsMatch} wraps every whitespace-split term in a double-quoted
+ * string (doubling embedded quotes, FTS5's own escape) and adds the prefix
+ * operator outside the literal.
  */
 
 import { foldKey } from '../markdown/index.ts'
 
-/** Split a free-text query into the terms shared by FTS and title recall. */
 export function splitSearchTerms(query: string): string[] {
   return query.trim().split(/\s+/).filter(Boolean)
 }
@@ -22,17 +18,15 @@ export function splitSearchTerms(query: string): string[] {
  * A character `unicode61` keeps inside a token: its default `categories` is
  * `'L* N* Co'`, so letters, numbers and private-use codepoints of every script
  * count (Han, kana, Hangul and Thai included), while punctuation, symbols and
- * combining marks separate tokens. `is_fts_token_char` (`crates/index/src/text/fts.rs`)
- * mirrors this codepoint for codepoint; the two must move together.
+ * combining marks separate tokens. Keep in sync with `is_fts_token_char`
+ * (`crates/index/src/text/fts.rs`).
  */
 const FTS_TOKEN_CHAR_RE = /[\p{L}\p{N}\p{Co}]/u
 
-/** Wrap a term as an FTS5 string literal, doubling quotes (FTS5's own escape). */
 function quoteFtsLiteral(term: string): string {
   return `"${term.replaceAll('"', '""')}"`
 }
 
-/** Whether `unicode61` finds any token in a term, i.e. whether FTS can see it. */
 function isTokenizable(term: string): boolean {
   return FTS_TOKEN_CHAR_RE.test(term)
 }
@@ -59,7 +53,7 @@ export function searchTerms(query: string): string[] {
  *
  * A punctuation-only query has no tokenizable term to constrain on, so it gets
  * the quoted join: a valid, matchless expression that still lets title recall
- * admit rows, exactly as it behaved before prefixes.
+ * admit rows.
  */
 export function buildFtsMatch(query: string): string | null {
   const terms = searchTerms(query)
@@ -78,13 +72,11 @@ export function buildFtsMatch(query: string): string | null {
 }
 
 /**
- * Scripts written without spaces between words (Han, kana, Hangul, Thai, …).
- * FTS5's `unicode61` tokenizer only segments at non-alphanumeric characters,
- * so a title run in these scripts indexes as ONE token and a shorter query
- * can never match it lexically — such terms need anywhere-in-the-title
- * substring recall. Space-delimited scripts must NOT get it: `car` may find
- * `Car log` but never `Oscar party`. The Rust CLI mirrors this table
- * (`crates/index/src/text/keys.rs`); the two must move together.
+ * Scripts written without spaces between words (Han, kana, Hangul, Thai, ...).
+ * `unicode61` segments only at non-alphanumeric characters, so a title run in
+ * these scripts indexes as one token, and terms in them need substring recall.
+ * Space-delimited scripts match only at word starts: `car` finds `Car log`,
+ * not `Oscar party`. Keep in sync with `crates/index/src/text/keys.rs`.
  */
 const UNSEGMENTED_SCRIPT_RANGES: ReadonlyArray<readonly [number, number]> = [
   [0x0e00, 0x0eff], // Thai, Lao
@@ -103,7 +95,6 @@ const UNSEGMENTED_SCRIPT_RANGES: ReadonlyArray<readonly [number, number]> = [
   [0x20000, 0x2fa1f], // CJK Extensions B–F, Compatibility Supplement
 ]
 
-/** True when `value` contains a character from an unsegmented script. */
 export function containsUnsegmentedScript(value: string): boolean {
   for (const char of value) {
     const codePoint = char.codePointAt(0) ?? 0
@@ -115,13 +106,16 @@ export function containsUnsegmentedScript(value: string): boolean {
 }
 
 export interface TitleRecallTerm {
-  /** Query term folded exactly like the indexed title key. */
+  /**
+   * The query term, folded like the indexed title key.
+   */
   readonly value: string
-  /** Whether the term matches anywhere rather than only at a title word start. */
+  /**
+   * Whether the term matches anywhere rather than only at a title word start.
+   */
   readonly anywhere: boolean
 }
 
-/** Resolve query terms into the shared title-recall matching policy. */
 export function titleRecallTerms(query: string): TitleRecallTerm[] {
   return searchTerms(query)
     .map(foldKey)
@@ -136,8 +130,7 @@ export function titleRecallTerms(query: string): TitleRecallTerm[] {
  * `notes.title_key`. Matched with `instr(' ' || title_key, needle)`: terms in
  * space-delimited scripts carry a leading space so they only match at word
  * starts (`car` finds `Car log`, not `Oscar party`), while unsegmented-script
- * terms match anywhere ({@link containsUnsegmentedScript}) — `unicode61`
- * cannot segment those, so word starts don't exist to anchor on.
+ * terms match anywhere ({@link containsUnsegmentedScript}).
  */
 export function titleRecallNeedles(query: string): string[] {
   return titleRecallTerms(query).map((term) => (term.anywhere ? term.value : ` ${term.value}`))

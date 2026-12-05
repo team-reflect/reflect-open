@@ -257,7 +257,7 @@ describe('TasksScreen', () => {
         text: 'today task',
         noteTitle: '2026-06-14',
       }),
-      // Overdue needs an explicit past due date (Reflect Classic asymmetry) — a bare past
+      // Overdue needs an explicit past due date (Reflect Classic asymmetry), a bare past
       // daily-note task would be Current.
       task({ notePath: 'notes/d.md', markdown: 'overdue task [[2026-06-10]]', noteTitle: 'D' }),
       task({ notePath: 'notes/p.md', text: 'project task', noteTitle: 'Project' }),
@@ -729,7 +729,7 @@ describe('TasksScreen', () => {
     await userEvent.click(view.getByText('type-edit'))
     await userEvent.click(view.getByText('complete-edit'))
     await waitFor(() => expect(writesOf('setMarkdown')).not.toHaveLength(0))
-    // The marker stays `[x]` — no toggle back to open.
+    // The marker stays `[x]`, no toggle back to open.
     expect(writesOf('toggle')).toHaveLength(0)
     await view.unmount()
   })
@@ -765,7 +765,7 @@ describe('TasksScreen', () => {
     }
 
     await userEvent.click(await view.findByRole('button', { name: 'first' }))
-    // ⌘-click adds the row without clearing the rest (modifier set explicitly —
+    // ⌘-click adds the row without clearing the rest (modifier set explicitly ,
     // userEvent's held modifiers don't reach its synthetic click).
     await act(() => {
       fireEvent.click(view.getByRole('button', { name: 'third' }), MOD_KEY)
@@ -824,7 +824,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByRole('button', { name: 'first' })
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select all
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}')
     await waitFor(() => expect(writesOf('toggle')).toHaveLength(2))
     // Completing keeps both showing struck (the middle state), not dropped.
@@ -1196,7 +1196,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByText('keep')
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select both
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await act(() => {
       fireEvent.keyDown(view.getByLabelText('Tasks', { exact: true }), { key: 'Backspace' })
     })
@@ -1413,7 +1413,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByRole('button', { name: 'open' })
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // selects the open and the completed row
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}')
     // Only the open row toggles; the completed one is left untouched.
     await waitFor(() => expect(writesOf('toggle')).toHaveLength(1))
@@ -1443,7 +1443,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByText('plan')
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select both (no editor)
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await userEvent.click(view.getByRole('button', { name: /Schedule 2/ }))
     // Pick June 20 in the calendar (today mock = 2026-06-14, so it opens on June).
     await userEvent.click(await view.findByText('20'))
@@ -1475,7 +1475,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByText('plan')
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select both (no editor mounts)
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await userEvent.click(view.getByRole('button', { name: /Convert to bullet 2/ }))
 
     await waitFor(() => expect(writesOf('toBullet')).toHaveLength(2))
@@ -1511,7 +1511,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByText('plan')
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select both (no editor mounts)
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
     await userEvent.keyboard('{ControlOrMeta>}{Shift>}k{/Shift}{/ControlOrMeta}')
     await waitFor(() => expect(writesOf('toBullet')).toHaveLength(2))
     await waitFor(() => expect(view.queryByText('plan')).toBeNull())
@@ -1591,8 +1591,8 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await view.findByText('one')
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}') // select both (no editor)
-    await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}') // complete both
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+    await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}')
     await waitFor(() => expect(writesOf('toggle')).toHaveLength(2))
 
     // The struck rows stay selected; ⌘↵ again reopens them (two more toggles).
@@ -1610,7 +1610,7 @@ describe('TasksScreen', () => {
     await view.findByRole('button', { name: 'first' })
 
     // The filters menu portals a role="menu" outside the list and owns its own
-    // arrow navigation — a keydown from there must not drive the task selection.
+    // arrow navigation, a keydown from there must not drive the task selection.
     const menu = document.createElement('div')
     menu.setAttribute('role', 'menu')
     const item = document.createElement('button')
@@ -1673,7 +1673,7 @@ describe('TasksScreen', () => {
 
     // The checkbox is flipped back to [ ] in the note itself; the reindex
     // reports the task open again with the note's newer updatedAt. The session's
-    // struck copy must yield — keeping it would shadow the live row and its
+    // struck copy must yield, keeping it would shadow the live row and its
     // Reopen would fail (the [x] line is no longer in the note).
     getOpenTasks.mockResolvedValue([
       task({
@@ -2073,7 +2073,7 @@ describe('TasksScreen', () => {
 
   it('keeps a completed task visible (struck) when archived tasks are shown', async () => {
     // With "show archived" on, completing must move the row into the completed
-    // list (struck), not drop it until the refetch (Bugbot regression).
+    // list (struck), not drop it until the refetch.
     storage.session.set('reflect.tasks.filter.archived', 'true')
     getCompletedTasks.mockResolvedValue([])
     getOpenTasks.mockResolvedValue([
@@ -2088,7 +2088,7 @@ describe('TasksScreen', () => {
     const view = await renderScreen()
 
     await userEvent.click(await view.findByRole('button', { name: 'Complete: project task' }))
-    // Flipped to completed in place — still on screen, now marked done.
+    // Flipped to completed in place, still on screen, now marked done.
     await view.findByRole('button', { name: 'Reopen: project task' })
     await expect.element(view.getByText('project task')).toBeInTheDocument()
     await view.unmount()

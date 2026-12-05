@@ -71,7 +71,7 @@ export interface TestEmbeddingRuntimeServiceOptions {
 
 export interface TestEmbeddingRuntimeService extends EmbeddingRuntimeService {
   /**
-   * Change the runtime status and emit it as a status event.
+   * Also emits the status as a status event.
    */
   setStatus(status: EmbedStatus): void
   /**
@@ -84,13 +84,7 @@ export interface TestEmbeddingRuntimeService extends EmbeddingRuntimeService {
    * order.
    */
   embedCalls(): readonly (readonly string[])[]
-  /**
-   * How many times `ensure` ran.
-   */
   ensureCalls(): number
-  /**
-   * How many times `unload` ran.
-   */
   unloadCalls(): number
   /**
    * Set whether the model file is on disk.
@@ -98,9 +92,6 @@ export interface TestEmbeddingRuntimeService extends EmbeddingRuntimeService {
   setDownloaded(downloaded: boolean): void
 }
 
-/**
- * The model id of the test embedding runtime.
- */
 export const TEST_EMBED_MODEL = 'test-model'
 
 /**
@@ -300,9 +291,7 @@ export function createTestRetrievalService(
 }
 
 /**
-
  * One recorded `embed_note_chunks`: the complete new chunk set of a note.
-
  */
 export interface TestEmbeddingApply {
   readonly path: string
@@ -311,9 +300,7 @@ export interface TestEmbeddingApply {
 }
 
 /**
-
  * One recorded `embed_note_chunks` with an empty chunk set.
-
  */
 export interface TestEmbeddingRemove {
   readonly path: string
@@ -321,9 +308,7 @@ export interface TestEmbeddingRemove {
 }
 
 /**
-
- * The services a test embedding index runs on; each defaults to a fresh test double.
-
+ * Each service defaults to a fresh test double.
  */
 export interface TestEmbeddingIndexServiceOptions {
   /**
@@ -332,7 +317,6 @@ export interface TestEmbeddingIndexServiceOptions {
   embeddingRuntime?: TestEmbeddingRuntimeService
   noteFile?: NoteFileService
   /**
-   * Read lazily, so the default costs nothing until a note is embedded.
    * Defaults to `storeChunksIn`, else to a new test database.
    */
   database?: DatabaseService
@@ -346,7 +330,8 @@ export interface TestEmbeddingIndexServiceOptions {
    */
   storeChunksIn?: TestDatabaseService
   /**
-   * Answers `backfill` calls in place of the real pass; a `follow` still runs the real one.
+   * Answers `backfill` calls in place of the real pass. A `follow` still runs
+   * the real one.
    */
   backfill?: ((options: EmbeddingBackfillOptions) => Promise<EmbeddingBackfillResult>) | undefined
   /**
@@ -371,9 +356,6 @@ export interface TestEmbeddingIndexService extends EmbeddingIndexService {
    * backfill a `follow` starts is not a call.
    */
   backfills(): readonly { readonly generation: number; readonly modelId: string }[]
-  /**
-   * The `generation` and `modelId` of every `follow` call, in order.
-   */
   follows(): readonly { readonly generation: number; readonly modelId: string }[]
 }
 
@@ -472,9 +454,7 @@ export function createTestEmbeddingIndexService(
 }
 
 /**
-
- * The services a test semantic search runs on; each defaults to a fresh test double.
-
+ * Each service defaults to a fresh test double.
  */
 export interface TestSemanticSearchServiceOptions {
   embeddingRuntime?: EmbeddingRuntimeService
@@ -554,9 +534,7 @@ class TestSemanticSearchServiceImpl implements TestSemanticSearchService {
 }
 
 /**
-
  * The real {@link SemanticSearchService} over test doubles.
-
  */
 export function createTestSemanticSearchService(
   options?: TestSemanticSearchServiceOptions,

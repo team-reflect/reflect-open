@@ -4,25 +4,33 @@ import { assetPath, notePath } from '../graph/paths.ts'
 
 const INBOX_PREFIX = '.reflect/inbox/'
 
-/** Is this watcher path a spooled capture envelope? */
 export function isCaptureSpoolPath(path: string): boolean {
   return path.startsWith(INBOX_PREFIX) && path.endsWith('.json')
 }
 
-/** Strip the inbox prefix off a spool listing path. */
 export function captureSpoolName(path: string): string {
   return path.startsWith(INBOX_PREFIX) ? path.slice(INBOX_PREFIX.length) : path
 }
 
-/** Everything derivable from a capture's timestamped base name. */
+/**
+ * Everything derivable from a capture's timestamped base name.
+ */
 export interface CaptureIdentity {
-  /** `capture-2026-06-12-153022-845` — note filename, alias, asset stem. */
+  /**
+   * Note filename, alias, and asset stem, e.g. `capture-2026-06-12-153022-845-1a2b`.
+   */
   base: string
-  /** Local ISO day of the capture — the daily note that links it. */
+  /**
+   * Local ISO day of the capture. It names the daily note that links it.
+   */
   date: string
-  /** Graph-relative path of the capture note, `notes/<base>.md`. */
+  /**
+   * Graph-relative path of the capture note, `notes/<base>.md`.
+   */
   notePath: string
-  /** Graph-relative path of the promoted screenshot, `assets/<base>.jpg`. */
+  /**
+   * Graph-relative path of the promoted screenshot, `assets/<base>.jpg`.
+   */
   assetPath: string
 }
 
@@ -38,7 +46,7 @@ function buildIdentity(base: string, date: string): CaptureIdentity {
 }
 
 /**
- * The identity a capture stores under — local-time components of `capturedAt`
+ * The identity a capture stores under: local-time components of `capturedAt`
  * plus a slice of the envelope UUID.
  */
 export function captureIdentity(capturedAt: Date, envelopeId: string): CaptureIdentity {

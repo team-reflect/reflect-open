@@ -5,10 +5,9 @@ import { SettingsScreen } from '@/components/settings-screen.tsx'
 import { ScrollRestored } from '@/routing/scroll-restore.tsx'
 
 export function SettingsRoute(): ReactElement {
-  // The section navigator floats in the left gutter — absolutely
-  // positioned off the centered column so the column never shifts — and
-  // only renders when the container query says the gutter can fit it:
-  // the 42rem column plus a 12rem rail either side, with a little slack.
+  // The section navigator floats in the left gutter, absolutely
+  // positioned off the centered column so the column never shifts, and
+  // only renders when the container query says the gutter can fit it.
   return (
     <ScrollRestored
       className="@container h-full overflow-auto px-6"

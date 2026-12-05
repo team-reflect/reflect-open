@@ -5,13 +5,6 @@ import '@/test-utils/locator.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AiPromptDrawer } from './ai-prompt-drawer.tsx'
 
-/**
- * The mobile add/edit sheet for a saved AI prompt: collecting a draft for
- * `onSave` (trimmed, with the chosen result mode), prefilling from the
- * edited prompt, gating save on the required fields, and removing only from
- * the edit sheet.
- */
-
 const onSave = vi.fn<(draft: unknown) => void>()
 const onRemove = vi.fn<(id: string) => void>()
 const onOpenChange = vi.fn<(open: boolean) => void>()

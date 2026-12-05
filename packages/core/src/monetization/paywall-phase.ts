@@ -11,9 +11,6 @@ export const PAYWALL_SKIPPABLE_DAYS = 6
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 
-/**
- * How the paywall behaves: hidden, skippable, or required.
- */
 export type PaywallPhase = 'hidden' | 'skippable' | 'required'
 
 /**

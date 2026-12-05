@@ -17,9 +17,8 @@ interface UpdatedFilterDrawerProps {
 }
 
 /**
- * The Updated badge's picker (Reflect Classic's date filter as a bottom sheet): relative
- * presets plus a custom from/to range (native date inputs — the OS date wheel
- * on mobile). The end date is inclusive.
+ * The Updated badge's picker: relative presets plus a custom from/to range.
+ * The end date is inclusive.
  */
 export function UpdatedFilterDrawer({
   open,
@@ -36,8 +35,7 @@ export function UpdatedFilterDrawer({
   const shownToIso = useFrozen(!open, toIso)
   const shownCurrent = useFrozen(!open, current)
 
-  // Closing always drops the date inputs — a dismissed half-typed range must
-  // not resurface on the next open as if it were still intended.
+  // A dismissed half-typed range must not resurface on the next open.
   const setOpen = (nextOpen: boolean): void => {
     if (!nextOpen) {
       setFromIso('')

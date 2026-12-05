@@ -30,14 +30,9 @@ import { noop, sleep } from '@ocavue/utils'
 
 /**
  * The chat view over a faked engine: the provider stack, the chat session and
- * the screen are real, the engine's turns are scripted. Covers the
- * no-provider call-to-action, a full grounded turn (user bubble → tool chip →
- * cited answer), the model picker, live markdown rendering,
- * abort on a graph switch, New chat, and photo attachments (drop → preview →
- * image-only send).
+ * the screen are real, the engine's turns are scripted.
  */
 
-// The settings document and the keychain each test starts from.
 const settingsState = {
   models: [] as AiProviderConfig[],
   defaultId: null as string | null,
@@ -81,12 +76,13 @@ function scriptTurn(events: ChatStreamEvent[]) {
   chatEngine.setScript(events)
 }
 
-/** A tiny PNG-magic-bytes file — base64 `iVBORw==` once read. */
+/**
+ * A tiny PNG-magic-bytes file: base64 `iVBORw==` once read.
+ */
 function pngFile(name: string): File {
   return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type: 'image/png' })
 }
 
-/** Dispatches a real drop with the files loaded into a real `DataTransfer`. */
 function dropFiles(target: Element, files: File[]): boolean {
   const dataTransfer = new DataTransfer()
   for (const file of files) {
@@ -376,7 +372,7 @@ describe('ChatScreen', () => {
     await userEvent.type(view.getByLabelText('Chat message'), 'hi{Enter}')
 
     await vi.waitFor(() => expect(chatEngine.calls()).toHaveLength(1))
-    // Same entry (id → keychain key), with the picked model applied.
+    // Same entry (id to keychain key), with the picked model applied.
     expect(chatEngine.calls().at(-1)?.config).toEqual({ ...MODEL, model: pick.id })
   })
 
@@ -581,8 +577,8 @@ describe('ChatScreen', () => {
     }
     const send = probedSendRef.current
 
-    // Two sends in one tick — rendered state (and refs synced to it) still
-    // says idle for both, so the guard must be synchronous.
+    // Two sends in one tick: rendered state (and refs synced to it) still says
+    // idle for both, so the guard must be synchronous.
     await Promise.all([send('one'), send('two')])
 
     expect(chatEngine.calls()).toHaveLength(1)
@@ -608,7 +604,7 @@ describe('ChatScreen', () => {
       signal = options.signal
       return (async function* (): AsyncGenerator<ChatStreamEvent> {
         yield { type: 'text-delta', text: 'Hi' }
-        // Never settles — the turn only ends through the abort signal.
+        // Never settles: the turn ends only through the abort signal.
         await new Promise<never>(noop)
       })()
     })

@@ -131,7 +131,7 @@ pub(super) fn http_origin(url: &str) -> Option<HttpOrigin> {
     (!host.is_empty()).then_some(HttpOrigin { scheme, host, port })
 }
 
-/// `RemoteCallbacks` with the credential chain, shared by every network call.
+/// `RemoteCallbacks` with the credential chain.
 ///
 /// A [`GitCredential`] is only ever presented to its own `origin`, checked
 /// against the URL of each request that asks for it. That holds whatever the

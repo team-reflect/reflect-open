@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { blockContextAt, blockContextLinesAt, prepareBlockContext } from './block-context.ts'
 
-/** Offset of the first `[[target]]` occurrence — the index's `pos_from`. */
+/**
+ * The offset of the first `[[target]]` occurrence: the index's `pos_from`.
+ */
 function posOf(content: string, link: string): number {
   const pos = content.indexOf(link)
   if (pos === -1) {

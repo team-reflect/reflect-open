@@ -50,9 +50,6 @@ export interface IntentContext {
    * Runs a tap in the iPad sidebar.
    */
   runSidebar: (command: Extract<NativeIntent, { type: 'sidebar' }>['command']) => void
-  /**
-   * Moves back or forward in the history.
-   */
   moveHistory: (direction: 'back' | 'forward') => void
 }
 
@@ -70,9 +67,6 @@ const FORMATTING_RUNNERS: Record<FormattingCommand, (commands: FormattingToolbar
     dismiss: (commands) => commands.dismissKeyboard(),
   }
 
-/**
- * Run a formatting command on the focused editor.
- */
 function runFormattingCommand(id: FormattingCommand): void {
   const commands = focusedEditorCommands()
   if (commands !== null) {

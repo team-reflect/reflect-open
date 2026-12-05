@@ -10,7 +10,7 @@ import type { CaptureEnvelope } from './capture-envelope.ts'
 
 /**
  * Enrichment lifecycle of a capture note, in its frontmatter. `skipped` means
- * enrichment stopped touching the note — an edit, a privacy flip, or a
+ * enrichment stopped touching the note because an edit, a privacy flip, or a
  * deletion race won. Any checkpoint persisted before the skip, including AI
  * content and its `captureProvider`/`captureModel` provenance, stays exactly
  * as written: the stamps describe who authored the persisted text, not
@@ -21,11 +21,17 @@ export type CaptureStatus = 'pending' | 'done' | 'skipped'
 const captureNoteMetaSchema = z.object({
   captureUrl: z.string(),
   captureStatus: z.enum(['pending', 'done', 'skipped']),
-  /** The metadata attempt completed, including a permanently unsuitable page. */
+  /**
+   * The metadata attempt completed, including a permanently unsuitable page.
+   */
   captureMetadataStatus: z.literal('done').optional(),
-  /** Prior Daily alias; paired with `captureFinalizeStatus` during a retitle. */
+  /**
+   * Prior Daily alias; paired with `captureFinalizeStatus` during a retitle.
+   */
   captureDailyFromTitle: z.string().optional(),
-  /** Status to commit after the paired Daily alias update succeeds. */
+  /**
+   * Status to commit after the paired Daily alias update succeeds.
+   */
   captureFinalizeStatus: z.enum(['pending', 'done']).optional(),
   captureHash: z.string(),
   captureSelectionHash: z.string().optional(),
@@ -34,7 +40,6 @@ const captureNoteMetaSchema = z.object({
 
 export type CaptureNoteMeta = z.infer<typeof captureNoteMetaSchema>
 
-/** The capture keys from a parsed frontmatter, or `null` when absent/mangled. */
 export function captureNoteMeta(frontmatter: Frontmatter): CaptureNoteMeta | null {
   const parsed = captureNoteMetaSchema.safeParse(frontmatter)
   return parsed.success ? parsed.data : null
@@ -43,7 +48,9 @@ export function captureNoteMeta(frontmatter: Frontmatter): CaptureNoteMeta | nul
 const PAGE_TEXT_START = '<!-- reflect-capture-page-text:start -->'
 const PAGE_TEXT_END = '<!-- reflect-capture-page-text:end -->'
 
-/** The capture's display title: the page title, else the URL's host. */
+/**
+ * The capture's display title: the page title, else the URL's host.
+ */
 export function displayTitle(envelope: Pick<CaptureEnvelope, 'title' | 'url'>): string {
   const title = wikiLinkSafe(envelope.title)
   return title !== '' ? title : safeParseUrl(envelope.url)?.host || envelope.url
@@ -123,7 +130,9 @@ export async function captureNoteSource(
   })
 }
 
-/** A note's source at `generation`, where "no note yet" reads as empty. */
+/**
+ * A note's source at `generation`, where "no note yet" reads as empty.
+ */
 export async function noteSource(
   noteFile: NoteFileService,
   path: string,
@@ -149,12 +158,10 @@ function descriptionLineIndex(metadataLines: readonly string[]): number {
   return metadataLines.findIndex((candidate) => candidate.startsWith(DESCRIPTION_PREFIX))
 }
 
-/** Does the raw body already carry a description metadata bullet? */
 export function hasDescription(body: string): boolean {
   return descriptionLineIndex(body.slice(0, firstSectionStart(body)).split('\n')) !== -1
 }
 
-/** The capture's persisted metadata description, when present. */
 export function captureDescriptionFromBody(body: string): string | undefined {
   const metadataLines = body.slice(0, firstSectionStart(body)).split('\n')
   const descriptionLine = descriptionLineIndex(metadataLines)
@@ -168,7 +175,7 @@ export function captureDescriptionFromBody(body: string): string | undefined {
 }
 
 /**
- * Rewrite the capture note's display title — the leading H1 the drain wrote,
+ * Rewrites the capture note's display title: the leading H1 the drain wrote,
  * plus the screenshot alt text that mirrors it. The caller has already
  * verified the body is the unedited drain-written shape (hash check), so a
  * missing heading is a bug, not user data.
@@ -196,7 +203,9 @@ export function withTitle(body: string, title: string): string {
   )
 }
 
-/** Append a screenshot section backed by a graph-relative asset. */
+/**
+ * Appends a screenshot section. `assetPath` is graph-relative.
+ */
 export function withScreenshot(body: string, title: string, assetPath: string): string {
   const separator = body.endsWith('\n') ? '\n' : '\n\n'
   return `${body}${separator}## Screenshot\n\n![${title}](${assetPath})\n`
@@ -206,7 +215,7 @@ export function withScreenshot(body: string, title: string, assetPath: string): 
  * Rewrite a daily entry's wiki-link display text after its capture note was
  * retitled. Both writers (the drain's dedup refresh and the enrichment
  * retitle) keep the invariant "daily link text mirrors the note's H1", so the
- * rewrite fires only when the entry still reads `from` verbatim — a mismatch
+ * rewrite fires only when the entry still reads `from` verbatim. A mismatch
  * means the user edited the daily and their text wins. The link target (the
  * stable capture id) never changes.
  */

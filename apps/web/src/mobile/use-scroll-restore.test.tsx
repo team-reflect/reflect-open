@@ -4,13 +4,9 @@ import type { UIEvent } from 'react'
 import { RESTORE_DEADLINE_MS, useScrollRestore } from './use-scroll-restore.ts'
 
 /**
- * The remount scroll-restore loop in isolation (extracted from DaySlide).
  * jsdom has no layout, so both moving parts are faked and driven by hand: a
- * container whose `scrollTop` clamps to a controllable maximum (the real
- * reason a one-shot restore fails while content is still loading), and a
- * ResizeObserver the tests fire to simulate content growth. Both PR #475
- * review findings — a restore that never finishes, and a jump-to-top reset
- * racing an in-flight restore — live in this contract.
+ * container whose `scrollTop` clamps to a controllable maximum, and a
+ * ResizeObserver the tests fire to simulate content growth.
  */
 
 class FakeResizeObserver {
@@ -49,9 +45,6 @@ class FakeResizeObserver {
   }
 }
 
-/**
- * The single observer the mounted restore created, or `undefined`.
- */
 function observer(): FakeResizeObserver | undefined {
   return FakeResizeObserver.instances[0]
 }

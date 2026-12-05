@@ -12,28 +12,29 @@ import {
 } from '@/providers/use-mobile-graph-boot.ts'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/** Which control kicked off the in-flight choice, so only that one shows the
- * spinner/pending label (every button still disables). Container graph roots
- * are absolute paths, so the fixed tags can never collide with one. */
+/**
+ * Which control started the in-flight choice, so only that one shows the
+ * spinner or pending label (every button still disables). Container graph
+ * roots are absolute paths, so the fixed tags never collide with one.
+ */
 type PendingChoice = string | null
 
 /**
- * The mobile first-run screen (Plans 19/21) — shown until the user picks
- * where their notes live, gated by the `mobileOnboarded` setting in
- * {@link GraphProvider}.
+ * The mobile first-run screen (Plans 19/21), shown until the user picks where
+ * their notes live. The `mobileOnboarded` setting in {@link GraphProvider}
+ * gates it.
  *
  * iCloud Drive leads (Plan 21): it is the primary way notes sync between
  * iPhone and Mac, so the hero block ({@link OnboardingIcloudSection}) either
  * continues with iCloud or lists existing note sets in the app's iCloud
  * container. **Keep notes on this device** opens the app-sandbox root instead.
  * Every path ends in `completeOnboarding(kind, root)`, which opens the chosen
- * root and records the flag + storage kind + graph name.
+ * root and records the flag, the storage kind, and the graph name.
  *
- * The screen renders before the iCloud container has resolved (the boot no
- * longer waits on it — see `useMobileStorageResolving`): while
- * `mobileStorageResolving` is set the iCloud card shows a pending row
- * instead of vanishing, since a null container root only means "signed out"
- * once the lookup finished.
+ * The screen renders before the iCloud container has resolved (see
+ * `useMobileStorageResolving`): while `mobileStorageResolving` is set, the
+ * iCloud card shows a pending row, since a null container root means "signed
+ * out" only once the lookup finished.
  */
 export function MobileOnboardingScreen(): ReactElement {
   const { mobileOnboarding } = useAppServices()
@@ -44,8 +45,6 @@ export function MobileOnboardingScreen(): ReactElement {
 
   const icloudDocumentsRoot = mobileStorageInfo?.icloudDocumentsRoot ?? null
   const icloudReady = icloudDocumentsRoot !== null
-  // While the container is still resolving, the section renders in a pending
-  // state instead of vanishing — "no iCloud" is only honest once known.
   const icloudPending = !icloudReady && mobileStorageResolving
   const icloudGraphs = mobileStorageInfo?.icloudGraphRoots ?? []
 

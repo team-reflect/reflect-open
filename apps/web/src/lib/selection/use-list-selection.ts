@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { isModEvent } from '@meowdown/core'
 
 /**
- * Multi-select over a flat, ordered list of string keys — the rows as they
- * render, top to bottom — which the caller passes in (`orderedKeys`). Two
+ * Multi-select over a flat, ordered list of string keys, the rows as they
+ * render, top to bottom, which the caller passes in (`orderedKeys`). Two
  * cursors drive range selection: `anchor` is the fixed end set by a plain click
  * / toggle, `cursor` is the moving end a shifted click or arrow extends to. Both
  * are refs, not state: they steer the next gesture but never the render (only
@@ -25,24 +25,25 @@ export interface ListSelection {
   getSelected: () => ReadonlySet<string>
   selectedCount: number
   isSelected: (key: string) => boolean
-  /** Apply a row click, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers. */
+  /**
+   * Apply a row click, honoring ⌘/Ctrl (toggle) and Shift (range) modifiers.
+   */
   clickSelect: (key: string, event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) => void
-  /** Replace the selection with these visible keys, normalized to render order. */
+  /**
+   * Replace the selection with these visible keys, normalized to render order.
+   */
   select: (keys: readonly string[]) => void
   selectAll: () => void
   clear: () => void
-  /** ↑/↓: move a single selection by one in the flat order. */
   move: (direction: 1 | -1) => void
-  /** Shift+↑/↓: extend the range from the anchor by one. */
   extend: (direction: 1 | -1) => void
   /**
-   * The row the next gesture pivots on — the moving end (`cursor`), else the
-   * `anchor` — read live from the refs, never render order.
+   * The row the next gesture pivots on, the moving end (`cursor`), else the
+   * `anchor`, read live from the refs, never render order.
    */
   activeKey: () => string | null
 }
 
-/** Clamp `index` into `[0, length)`. */
 function clamp(index: number, length: number): number {
   return Math.max(0, Math.min(index, length - 1))
 }

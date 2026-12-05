@@ -36,9 +36,6 @@ function newClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
 
-/**
- * Mount the hook for `path` over the fakes above; `client` carries the session cache across mounts.
- */
 async function mount(path: string, client: QueryClient) {
   const embeddingRuntime = createTestEmbeddingRuntimeService({ status: embedStatus })
   // The runtime has reported before the mount, as on a second visit to a note.
@@ -69,7 +66,7 @@ describe('useSimilarNotes', () => {
     await vi.waitFor(() => expect(result.current.length).toBe(2))
     const first = result.current
 
-    // A re-render with no query change must not mint a fresh array — a new
+    // A re-render with no query change must not mint a fresh array, a new
     // reference each render would defeat memoization in every consumer.
     await rerender()
     expect(result.current).toBe(first)
@@ -119,7 +116,7 @@ describe('useSimilarNotes', () => {
     await vi.waitFor(() => expect(result.current.length).toBe(2))
     expect(relatedNotes).toHaveBeenCalledTimes(1)
 
-    // A neighbor lookup is up to seventeen vector KNN queries; unrelated graph
+    // A neighbor lookup runs several vector KNN queries; unrelated graph
     // churn (a sync batch, a Git commit, the user's own typing) must not drag
     // it along, so it deliberately sits outside the index invalidation scope.
     await client.invalidateQueries({ queryKey: queryKeys.index.all })
@@ -144,7 +141,7 @@ describe('useSimilarNotes', () => {
     expect(relatedNotes).toHaveBeenCalledTimes(2)
     await second.unmount()
 
-    // Once they exist they hold for the session — a remount reads the cache.
+    // Once they exist they hold for the session, a remount reads the cache.
     const third = await mount('notes/x.md', client)
     await vi.waitFor(() => expect(third.result.current.length).toBe(1))
     await sleep(0)
@@ -159,7 +156,7 @@ describe('useSimilarNotes', () => {
     await first.unmount()
 
     // The daily's body is wiped: the emptiness gate closes, and the cached
-    // neighbors — they describe the deleted content — must be dropped with it.
+    // neighbors, they describe the deleted content, must be dropped with it.
     noteFile.set(DAILY, '- \n')
     const cleared = await mount('daily/2026-06-09.md', client)
     const similarKey = queryKeys.similar.note('/g', 'daily/2026-06-09.md')

@@ -21,22 +21,16 @@ import {
 } from '@reflect/core'
 
 /**
- * Backoff for the onboarding-time container resolve. A failed lookup is
- * usually transient (network, first-run provisioning) — giving up on the
- * first error would flip the onboarding iCloud card to its signed-out copy
- * even though iCloud is fine. Only after these retries drain does the card
- * degrade to the (still actionable) signed-out state.
+ * Backoff for the onboarding container resolve. A failed lookup is usually
+ * transient, so the iCloud card shows its signed-out state only after these retries.
  */
 const ONBOARDING_RESOLVE_RETRY_DELAYS_MS = [2_000, 8_000]
 
 /**
- * The absolute root for a mobile storage kind, or null when that root is
- * unavailable (an `'icloud'` kind with iCloud signed out / off). The one
- * mapping from the persisted selectors — the *kind* plus, for iCloud, the
- * graph *name* — to a launch-derived path. The container can hold several
- * graphs: prefer the persisted name, fall back to the first existing graph
- * (a rename on another device must not strand the phone), and only a truly
- * empty container yields a fresh directory to create.
+ * The absolute root for a persisted storage kind and graph name, or null when
+ * iCloud is unavailable. An iCloud root prefers the named graph, then the first
+ * existing graph (a rename on another device keeps the phone working), and only
+ * an empty container yields a fresh directory to create.
  */
 function storageRoot(
   info: MobileStorageInfo,
@@ -58,59 +52,43 @@ function storageRoot(
 }
 
 /**
- * What a {@link MobileOnboardingService} publishes. Replaced, never mutated, on every change.
+ * Replaced, never mutated, on every change.
  */
 export interface MobileOnboardingState {
   /**
-   * The user hasn't yet chosen where their notes live (Plan 19, step 6), so
-   * both fixed roots are left untouched and the onboarding screen shows
-   * instead of the graph. Always false on desktop.
+   * The user has not chosen where their notes live yet (Plan 19, step 6), so
+   * both fixed roots stay untouched. Always false on desktop.
    */
   readonly needsOnboarding: boolean
   /**
    * The storage roots available to the graph (Plan 21), derived fresh at
-   * bootstrap (null elsewhere). Paths must never be persisted — iOS
-   * container paths change across restore/update. On a fresh install this is
-   * seeded with the sandbox root alone (available instantly) while the
-   * iCloud container resolves — see {@link resolving}.
+   * bootstrap. Never persist these paths: iOS container paths change across
+   * restore and update. A fresh install seeds the sandbox root alone while
+   * {@link resolving} is true.
    */
   readonly storageInfo: MobileStorageInfo | null
   /**
-   * True while the iCloud container is still resolving (the first
-   * `URLForUbiquityContainerIdentifier` call on a fresh install can take a
-   * long time). Onboarding shows the iCloud section as pending rather than
-   * hiding it — a null `icloudDocumentsRoot` alone would read as "signed
-   * out".
+   * True while the iCloud container resolves, which is slow on a fresh install.
+   * It separates "pending" from "signed out", since both have a null `icloudDocumentsRoot`.
    */
   readonly resolving: boolean
   /**
-   * Which root the open graph lives in — `'icloud'` for the iCloud Drive
-   * container, `'local'` for the app sandbox. Null until a graph is open
-   * (and always null on desktop). The iCloud foreground refresh keys off
-   * this.
+   * The root of the open graph: `'icloud'` for the iCloud Drive container,
+   * `'local'` for the app sandbox. Null until a graph is open, and on desktop.
    */
   readonly kind: MobileStorageKind | null
 }
 
 /**
- * The mobile graph bootstrap (Plans 19/21): no chooser and no recents-driven
- * reopen — the graph lives in one of two fixed roots (the app's iCloud Drive
- * container, or the app sandbox `Documents/`) and only the *kind* is
- * persisted, with absolute paths derived fresh every launch. Members are
- * function properties so surfaces can pass them around unbound.
+ * The mobile graph bootstrap (Plans 19/21). The graph lives in one of two
+ * fixed roots (the iCloud Drive container or the sandbox `Documents/`). Only the
+ * kind persists; absolute paths are derived fresh every launch.
  */
 export interface MobileOnboardingService extends Store<MobileOnboardingState> {
   /**
-   * Boot-time head start for the storage resolve (idempotent). Resolving the
-   * iCloud container (`URLForUbiquityContainerIdentifier` plus the graph
-   * scan) is the slowest IPC on the mobile boot path, and it depends on
-   * nothing else — not settings, not React. The next {@link boot} adopts the
-   * in-flight resolve.
-   *
-   * Consume-once by design: the warm slot is a boot hint, not a cache.
-   * Storage roots must be derived fresh everywhere else (container paths
-   * change across restore/update), so a taken — or never-started — slot just
-   * means the boot makes its own fresh call.
+   * Start the storage resolve early, since it is the slowest IPC on the mobile
+   * boot path and depends on nothing else. The next {@link boot} adopts it once.
+   * It is a boot hint, not a cache: container paths change across restore and update.
    */
   warm(): void
   /**
@@ -118,16 +96,13 @@ export interface MobileOnboardingService extends Store<MobileOnboardingState> {
    * root seeded instantly, iCloud section pending); an onboarded graph opens
    * from its persisted kind and name. When the settings load failed, it
    * reloads them and runs again the next time the app is focused or visible.
-   * Inert on desktop. The returned function stops the boot.
+   * Inert on desktop.
    */
   boot(): Unlisten
   /**
-   * Open a storage choice and persist it (onboarded flag, storage kind, and
-   * — for iCloud — the graph *name*, since the container can hold several
-   * graphs). Used by onboarding to finish, and by the settings graph
-   * switcher to move between graphs. `root` selects a specific container
-   * graph (or a fresh directory to create); omitted, the kind's default
-   * root opens.
+   * Open a storage choice and persist the onboarded flag, the storage kind,
+   * and for iCloud the graph name. `root` selects a container graph or a fresh
+   * directory to create; without it, the kind's default root opens.
    */
   completeOnboarding(kind: MobileStorageKind, root?: string): Promise<void>
 }
@@ -167,8 +142,8 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
   readonly subscribe = this.#state.subscribe
 
   /**
-   * Rejections are handled by whoever takes the promise; the guard here only
-   * silences the unhandled-rejection report when nothing ever does.
+   * The taker of the promise handles rejections; the `catch` only silences the
+   * unhandled-rejection report when nothing takes it.
    */
   warm(): void {
     if (this.#warmed === null) {
@@ -178,11 +153,8 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
   }
 
   /**
-   * Boot order is deliberate: the settings read is shared with the app-wide
-   * settings load (started before the mobile chunk even loaded) and the
-   * container resolve runs in parallel with it, so nothing on this path waits
-   * on work that already happened or could overlap — resolving the container
-   * can take a long time on a fresh install.
+   * The container resolve runs in parallel with the shared app-wide settings
+   * load, so nothing on this path waits on work that could overlap.
    */
   boot(): Unlisten {
     const {
@@ -200,16 +172,11 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
     let active = true
     let retryTimer: TimerHandle | undefined
     let removeSettingsRetry: Unlisten | undefined
-    // The container resolve is the slow IPC on this path and depends on
-    // nothing below — adopt the warm started at platform resolve or start
-    // one now, so it overlaps the settings read instead of running after it.
-    // Every consumer below attaches its own handlers; this catch only
+    // Each consumer below attaches its own handlers; this `catch` only
     // silences the paths that never do.
     const storagePromise = this.#takeWarm() ?? mobileStorage.resolve()
     storagePromise.catch(noop)
-    // Fill the storage info once the container resolves — background only.
-    // The early-started promise can hit a transient failure the old
-    // call-at-this-point wouldn't have; one fresh retry covers that.
+    // The early resolve can hit a transient failure, so one fresh retry follows it.
     const resolveStorageInBackground = (): void => {
       void storagePromise
         .catch(() => mobileStorage.resolve())
@@ -224,7 +191,6 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
           },
         )
     }
-    // Reload the settings and run again once the app comes back.
     const retrySettingsOnReturn = (): void => {
       const retry = (): void => {
         removeSettingsRetry?.()
@@ -243,8 +209,6 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
     const run = (loadSettings: () => Promise<SettingsLoadOutcome>): void => {
       void (async () => {
         try {
-          // The settings load started at first render, before the mobile chunk
-          // was even fetched, so this usually reads a settled load.
           if ((await loadSettings()) === 'failed') {
             if (active) {
               graphSession.park('Couldn’t load your settings.')
@@ -256,14 +220,11 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
           if (!active) {
             return
           }
-          // Gate the first launch on the onboarding choice (Plan 19, step 6).
-          // A missing/false flag is a fresh install: defer the open until the
-          // user chooses (opening here would bootstrap and seed a root they
-          // may not want). Once onboarded, open the persisted storage kind.
+          // A fresh install defers the open until the user chooses (Plan 19,
+          // step 6): opening now would seed a root they may not want.
           if (settings.mobileOnboarded !== true) {
-            // Show onboarding immediately. The sandbox root resolves in
-            // milliseconds and unlocks the on-device choice; the iCloud
-            // section renders as pending until the container resolves.
+            // The sandbox root resolves fast and unlocks the on-device choice;
+            // the iCloud section stays pending until the container resolves.
             this.#setState({ needsOnboarding: true, resolving: true })
             graphSession.park(null)
             void mobileStorage.resolveLocal().then(
@@ -314,9 +275,8 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
           }
           const kind = settings.mobileStorage
           if (kind === 'local') {
-            // The sandbox graph needs no container: open it right away and
-            // let the full storage info (the settings switcher reads it)
-            // resolve in the background.
+            // The sandbox graph needs no container, so the full storage info
+            // resolves in the background.
             const localRoot = await mobileStorage.resolveLocal()
             if (!active) {
               return
@@ -326,9 +286,6 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
             await graphSession.openRecent(localRoot)
             return
           }
-          // The early-started resolve, with one fresh retry on failure — a
-          // transient error from the head-start call must not park a graph the
-          // call-at-this-point would have opened.
           const storage = await storagePromise.catch(() => mobileStorage.resolve())
           if (!active) {
             return
@@ -336,10 +293,8 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
           this.#setState({ storageInfo: storage })
           const root = storageRoot(storage, kind, settings.mobileGraphName)
           if (root === null) {
-            // The graph lives in iCloud but the account is gone (signed out,
-            // iCloud Drive off). Opening the empty local root instead would
-            // silently start a second graph — park on an honest error until
-            // iCloud is back.
+            // The graph lives in iCloud but iCloud is unavailable. Opening the
+            // empty local root would silently start a second graph.
             graphSession.park(
               'Your notes are stored in iCloud Drive, but iCloud isn’t available on this device. Sign in to iCloud in Settings, then reopen Reflect.',
             )
@@ -367,10 +322,6 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
   async completeOnboarding(kind: MobileStorageKind, chosenRoot?: string): Promise<void> {
     const { mobileStorage, settings: settingsService, graphSession } = this.#deps
     const storageInfo = this.#state.get().storageInfo
-    // An explicit root comes from the onboarding graph list or the settings
-    // switcher (open THIS container graph / create one with this name);
-    // without one, fall back to the kind's default root — the local path
-    // never passes a root.
     const root = chosenRoot ?? (storageInfo === null ? null : storageRoot(storageInfo, kind, ''))
     if (root === null) {
       throw new Error(
@@ -384,28 +335,20 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
     if (shouldCreateIcloudRoot) {
       await mobileStorage.createGraph(root)
     }
-    // Keep the onboarding gate up while the open runs — `openRecent` moves the
-    // status to 'opening' synchronously and the onboarding screen shows its own
-    // pending state, so the shell never flashes. On failure throw rather than
-    // clear the gate: the screen surfaces the error and stays on onboarding for
-    // an in-app retry (re-choosing re-opens an already-populated root) instead
-    // of landing on the dead-end open-failed screen.
+    // The onboarding gate stays up during the open, so the shell never flashes.
+    // A failure throws and keeps the user on onboarding, where re-choosing retries.
     const opened = await graphSession.openRecent(root)
     if (!opened) {
       throw new Error('Couldn’t open your notes — please try again.')
     }
     this.#setState({ kind, needsOnboarding: false })
-    // Persist the flags only once the graph is actually open, so a failed open
-    // never strands the user past onboarding. Await hydration first — the
-    // settings contract for a setting paired with a keychain secret: after a
-    // failed load it stays session-only and the next launch re-onboards, where
-    // re-choosing re-opens the existing graph (no data loss).
+    // Persist only after the open succeeds, and only after hydration: after a
+    // failed load the update stays session-only and the next launch re-onboards.
     await settingsService.whenLoaded()
     settingsService.update({
       mobileOnboarded: true,
       mobileStorage: kind,
-      // The container can hold several graphs — remember WHICH one by name
-      // (never by path; container paths change across restore/update).
+      // By name, never by path: container paths change across restore and update.
       mobileGraphName: kind === 'icloud' ? graphNameFromRoot(root) : '',
     })
   }
@@ -414,9 +357,6 @@ class MobileOnboardingServiceImpl implements MobileOnboardingService {
     this.#state.set({ ...this.#state.get(), ...patch })
   }
 
-  /**
-   * The in-flight warm resolve, or null when none was started or it was already taken.
-   */
   #takeWarm(): Promise<MobileStorageInfo> | null {
     const pending = this.#warmed
     this.#warmed = null

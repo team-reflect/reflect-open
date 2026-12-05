@@ -54,8 +54,7 @@ const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
 
 /**
  * Speech-quality encode target. Left to its defaults, MediaRecorder picks
- * music-grade bitrates that roughly double a segment's size. Encoders clamp
- * unsupported values, never throw.
+ * music-grade bitrates. Encoders clamp unsupported values, never throw.
  */
 const AUDIO_BITS_PER_SECOND = 64_000
 
@@ -63,9 +62,6 @@ const ELAPSED_TICK_MS = 200
 
 const FALLBACK_MIME_TYPE = 'audio/mp4'
 
-/**
- * Settle once `recorder` has stopped (immediately when it already has).
- */
 function stopInstance(recorder: WebMediaRecorder): Promise<void> {
   return new Promise<void>((resolve) => {
     recorder.onstop = () => resolve()

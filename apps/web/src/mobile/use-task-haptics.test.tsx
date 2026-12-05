@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
 import { useTaskCheckboxHaptics } from './use-task-haptics.ts'
 
-/** The DOM shape meowdown/prosemirror-flat-list renders for list markers. */
+// The DOM shape meowdown/prosemirror-flat-list renders for list markers.
 function installList(kind: 'task' | 'toggle', editable = true): HTMLInputElement {
   const editor = document.createElement('div')
   editor.setAttribute('contenteditable', editable ? 'true' : 'false')

@@ -9,14 +9,10 @@ export type { AgentSkillInstallState, AgentSkillStatus } from '@reflect/types'
  * Manages the open graph's agent skill file under `~/.agents/skills/`.
  */
 export interface AgentSkillService {
-  /**
-   * The open graph's agent-skill install status. Read-only.
-   */
   status(): MaybePromise<AgentSkillStatus>
   /**
-   * Write (or refresh) the open graph's `SKILL.md`. Pinned to the open
-   * graph's generation like every mutating command; rejects `conflict` files
-   * and rejects when no graph is open.
+   * Write (or refresh) the open graph's `SKILL.md`, pinned to the open graph's
+   * generation. Rejects `conflict` files and rejects when no graph is open.
    */
   install(): Promise<AgentSkillStatus>
   /**

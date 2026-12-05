@@ -38,9 +38,6 @@ class DatabaseServiceImpl implements DatabaseService {
   }
 }
 
-/**
- * A {@link DatabaseService} over the index read commands.
- */
 export function createDatabaseService(deps: DatabaseServiceDeps): DatabaseService {
   return new DatabaseServiceImpl(deps)
 }

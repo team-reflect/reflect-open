@@ -1,11 +1,17 @@
 import { aiProvider, type AiProviderConfig, type ChatModelOption } from '@reflect/core'
 
-/** One configured provider's models, shaped for a picker. */
+/**
+ * One configured provider's models, shaped for a picker.
+ */
 export interface ModelOptionGroup {
   configId: string
-  /** Provider label, key-hint-qualified when the provider is configured twice. */
+  /**
+   * Provider label, key-hint-qualified when the provider is configured twice.
+   */
   label: string
-  /** The group's models, each with its picker value (index into the options). */
+  /**
+   * The group's models, each with its picker value (index into the options).
+   */
   options: Array<{ option: ChatModelOption; value: string }>
 }
 
@@ -18,7 +24,7 @@ function providerQualifier(provider: AiProviderConfig): string {
 
 /**
  * The flat option list regrouped per configured provider for rendering
- * (options arrive consecutively per entry). Values are list indexes — model
+ * (options arrive consecutively per entry). Values are list indexes, model
  * ids alone can collide across providers. Shared by desktop's composer
  * `Select` and the mobile model sheet.
  */

@@ -7,7 +7,6 @@ pub const DAILY_DIR: &str = "daily";
 pub const NOTES_DIR: &str = "notes";
 pub const TEMPLATES_DIR: &str = "templates";
 
-/// Graph-relative path to the daily note for an ISO `YYYY-MM-DD` date.
 pub fn daily_path(date: &str) -> String {
     format!("{DAILY_DIR}/{date}.md")
 }

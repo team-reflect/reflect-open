@@ -19,7 +19,6 @@ const COMMANDS: Command[] = [
   { id: 'theme.toggle', title: 'Toggle Theme', keywords: ['dark'] },
 ]
 
-/** Defaults for the common case; tests override what they exercise. */
 function sections(
   overrides: Partial<Parameters<typeof buildPaletteSections<Command>>[0]> & {
     query: string
@@ -75,12 +74,12 @@ describe('buildPaletteSections', () => {
       suggestions: [suggestion('notes/rust.md', 'Rust')],
       hits: [hit('notes/stale.md', 'Stale Hit')],
     })
-    expect(result.notes).toEqual([]) // momentarily empty beats momentarily wrong
+    expect(result.notes).toEqual([])
   })
 
   it('body hits never join the recall feed, even when present', () => {
-    // Defensive belt: the search query is disabled for an empty input, but if
-    // an array arrives anyway the recall feed stays suggestions-only.
+    // The search query is disabled for an empty input, but if an array
+    // arrives anyway the recall feed stays suggestions-only.
     const result = sections({ query: '', hits: [hit('notes/stale.md', 'Stale Hit')] })
     expect(result.notes).toEqual([])
   })

@@ -7,57 +7,67 @@ import { noop } from '@ocavue/utils'
 export interface TaskKeyboardOptions {
   selection: TaskSelection
   commands: Pick<TaskCommands, 'add' | 'continueAfter' | 'toggle' | 'remove' | 'archive'>
-  /** The flat, render-order tasks the selection's keys resolve against. */
+  /**
+   * The flat, render-order tasks the selection's keys resolve against.
+   */
   tasksByKey: ReadonlyMap<string, OpenTask>
-  /** The flat, render-order tasks — used to pick the row to select after a delete. */
+  /**
+   * The flat, render-order tasks; the row to select after a delete comes from here.
+   */
   orderedTasks: readonly OpenTask[]
-  /** The search box's text, and its setter — Escape clears it. */
+  /**
+   * The search box's text, and its setter, Escape clears it.
+   */
   query: string
   setQuery: (value: string) => void
-  /** Today's ISO date — Return with no selection adds a task to today's daily. */
+  /**
+   * Today's ISO date, Return with no selection adds a task to today's daily.
+   */
   today: string
-  /** Show the "Current" group, which holds a new task of today's daily. */
+  /**
+   * Show the "Current" group, which holds a new task of today's daily.
+   */
   showCurrent: () => void
-  /** The Tasks surface; shortcuts back off when focus is outside it (another panel). */
+  /**
+   * The Tasks surface; shortcuts back off when focus is outside it (another panel).
+   */
   rootRef: RefObject<HTMLElement | null>
-  /** Bring a row into view after a keyboard move (Reflect Classic scrolls the selection). */
+  /**
+   * Bring a row into view after a keyboard move (Reflect Classic scrolls the selection).
+   */
   scrollToKey: (key: string | null) => void
-  /** ⌘⇧E: open/close the "Task filters" menu (Reflect Classic). */
+  /**
+   * ⌘⇧E: open/close the "Task filters" menu (Reflect Classic).
+   */
   onToggleFilters: () => void
-  /** ⌘⇧S: open/close the schedule calendar for the selection (Reflect Classic). */
+  /**
+   * ⌘⇧S: open/close the schedule calendar for the selection (Reflect Classic).
+   */
   onToggleSchedule: () => void
-  /** ⌘⇧K: convert the selection to plain bullets (Reflect Classic's "Convert to checklist"). */
+  /**
+   * ⌘⇧K: convert the selection to plain bullets (Reflect Classic's "Convert to checklist").
+   */
   onConvertToBullet: () => void
 }
 
-/** Elements that own their own keyboard nav — the shortcuts back off entirely. */
+/**
+ * Elements that own their own keyboard nav, the shortcuts back off entirely.
+ */
 const OWNS_KEYS = '[data-task-editor], [role="menu"], [role="dialog"], [role="listbox"]'
 
 /**
- * The Tasks view's keyboard shortcuts (Plan 18, Reflect Classic parity), bound to a single
- * `document` keydown listener for the life of the screen — so they work as soon
- * as you're on the Tasks view, without first clicking into the list. Kept out of
- * the component so the screen reads as markup + wiring and the shortcut map is
- * one cohesive unit, mirroring {@link useTaskSelection}.
+ * The Tasks view's keyboard shortcuts (Reflect Classic parity), bound to one
+ * `document` keydown listener for the life of the screen, so they work without
+ * first clicking into the list. Mirrors {@link useTaskSelection}.
  *
- * The map: Return adds a task (to the selected task's note, else today's daily),
- * ⌘A select all, ↑/↓ move a single selection (Shift to extend the range), ⌘↵
- * complete the selection, ⌘⇧↵ archive (stop showing the session's completed
- * tasks), ⌘⇧K convert the selection to plain bullets (drop the checkbox), ⌘⌫
- * delete (plain ⌫ deletes only empty rows, so a stray Backspace can't lose
- * content), Esc clears the selection then the search box.
+ * Plain ⌫ deletes only empty rows, so a stray Backspace cannot lose content.
  *
- * Scoping: the listener is on `document` (so the shortcuts work the moment you're
- * on Tasks, no click needed — the screen focuses its surface on mount), but backs
- * off when focus sits **outside** the Tasks surface — the workspace sidebar or
- * another panel keeps its own keys. Within the surface it still backs off for a
- * focused control that owns the key: the inline editor (it owns its keys), a portaled overlay (the filters
- * menu, a dialog, the ⌘K palette), or the search box (which honors only Escape).
- * Everything else on the Tasks surface — a focused row or nothing focused — drives
- * the shortcuts.
+ * The listener backs off when focus sits outside the Tasks surface (the
+ * workspace sidebar or another panel keeps its own keys). Inside the surface it
+ * backs off for a control that owns the key: the inline editor, a portaled
+ * overlay (filters menu, dialog, ⌘K palette), or the search box (Escape only).
  *
- * The handler closes over the latest render's state but registers once: a ref
- * carries the current closure so the listener stays stable.
+ * The listener registers once; a ref carries the latest render's closure.
  */
 export function useTaskKeyboard({
   selection,
@@ -85,15 +95,15 @@ export function useTaskKeyboard({
       if (getIsComposing()) {
         return
       }
-      // ⌘⇧E toggles the filters menu (Reflect Classic) — a screen-level chord that fires
-      // regardless of focus, before the surface-scoping bails, so the same keys
-      // open and close it (the open menu portals outside the surface).
+      // ⌘⇧E toggles the filters menu (Reflect Classic). It fires regardless of focus,
+      // before the surface-scoping bails, so the same keys open and close the menu
+      // (the open menu portals outside the surface).
       if (isModEvent(event) && event.shiftKey && (event.key === 'e' || event.key === 'E')) {
         event.preventDefault()
         onToggleFilters()
         return
       }
-      // ⌘⇧S opens/closes the schedule calendar for the selection (Reflect Classic) — also a
+      // ⌘⇧S opens/closes the schedule calendar for the selection (Reflect Classic), also a
       // screen-level chord, but only when there's something to schedule.
       if (isModEvent(event) && event.shiftKey && (event.key === 's' || event.key === 'S')) {
         if (selection.selectedCount > 0) {
@@ -104,7 +114,7 @@ export function useTaskKeyboard({
       }
       const target = event.target as HTMLElement | null
       // Focus outside the Tasks surface (the workspace sidebar, another panel) keeps
-      // its own keys — only `body`/no-focus and elements inside the surface drive the
+      // its own keys, only `body`/no-focus and elements inside the surface drive the
       // shortcuts. `body` is allowed so they still fire when focus falls back to it.
       const root = rootRef.current
       if (
@@ -152,9 +162,9 @@ export function useTaskKeyboard({
       if (mod && event.key === 'Enter') {
         event.preventDefault()
         if (event.shiftKey) {
-          commands.archive() // ⌘⇧↵ — hide the session's completed tasks
+          commands.archive() // ⌘⇧↵, hide the session's completed tasks
         } else {
-          void commands.toggle(selectedTasks()) // ⌘↵ — complete, or reopen if all checked
+          void commands.toggle(selectedTasks()) // ⌘↵, complete, or reopen if all checked
         }
       } else if (event.key === 'Enter') {
         // Return adds a task (Reflect Classic). A sole selection's editor owns Enter (it bailed
@@ -179,7 +189,7 @@ export function useTaskKeyboard({
         void commands.remove(selectedTasks())
         selection.clear()
       } else if (event.key === 'Backspace') {
-        // Plain ⌫ deletes only a single empty row (Reflect Classic) — never content, and never a
+        // Plain ⌫ deletes only a single empty row (Reflect Classic), never content, and never a
         // multi-selection (which is ambiguous). The sole-selection case usually runs
         // in the focused editor; here it covers an unfocused single selection, and
         // lands on the previous row so the keyboard flow continues.

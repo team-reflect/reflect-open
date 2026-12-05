@@ -3,7 +3,6 @@ public import TypesShared
 
 /// The answer of one store command.
 public enum StoreReply: Sendable, Equatable {
-  /// A JSON value.
   case json(Data)
   /// The JSON value `null`: the answer of a command that returns nothing.
   case null
@@ -57,7 +56,6 @@ public final class StoreCommands {
     }
   }
 
-  /// The commands by name.
   public var commands: [ShellCommandName: StoreCommand] {
     [
       .iapGetProducts: { [client] args in

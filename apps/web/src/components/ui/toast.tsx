@@ -12,9 +12,10 @@ import {
   Loader2Icon,
 } from 'lucide-react'
 
-/** Per-toast flags carried in the manager's `data` payload. */
 interface ToastData {
-  /** `false` hides the close button and disables swipe-to-dismiss. */
+  /**
+   * `false` hides the close button and disables swipe-to-dismiss.
+   */
   dismissible?: boolean
 }
 

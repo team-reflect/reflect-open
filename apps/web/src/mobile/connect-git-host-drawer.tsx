@@ -8,7 +8,9 @@ import { useConnectGitHostForm } from '@/hooks/use-connect-git-host-form.ts'
 interface ConnectGitHostDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The remote to prefill: an HTTPS remote that needs a sign-in. */
+  /**
+   * The remote to prefill: an HTTPS remote that needs a sign-in.
+   */
   remoteUrl?: string | undefined
 }
 

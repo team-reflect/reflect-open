@@ -4,11 +4,11 @@
 //   node fixtures/gen-path-classification.mjs
 //
 // The `expected` function below is a third, deliberately naive expression of
-// the policy — the spec the two production classifiers must agree with. A
-// hand-picked seed list keeps the regression cases readable; the generated
-// matrix sweeps the mutations no one thinks to hand-pick (case variants,
-// Unicode confusables, separator garbage) so the corpus can't silently
-// under-cover what the implementations differ on.
+// the policy: the spec that the two production classifiers must agree with.
+// A hand-picked seed list keeps the regression cases readable. The generated
+// matrix sweeps mutations no one hand-picks (case variants, Unicode
+// confusables, separator garbage), so the corpus covers where the
+// implementations can differ.
 
 const RESERVED = new Set(['assets', 'audio-memos'])
 const ATTACHMENTS = new Set([
@@ -64,7 +64,7 @@ const ATTACHMENTS = new Set([
   'zip',
 ])
 
-// ASCII-only lowering — the shared policy never folds beyond ASCII.
+// ASCII-only lowering: the shared policy never folds beyond ASCII.
 const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32))
 
 function expected(path) {

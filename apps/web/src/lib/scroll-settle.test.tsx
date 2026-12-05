@@ -229,7 +229,7 @@ describe('watchScrollSettle', () => {
 
   describe('mouse drag', () => {
     // The drag axis comes from `scroll-snap-type`, set by a class as in the app.
-    // The 150px range is short enough that one drag across the element passes
+    // The scroll range is short enough that one drag across the element passes
     // half of it.
     function mountSnapScroller(): HTMLElement {
       const style = document.createElement('style')

@@ -2,7 +2,6 @@ import { queryOptions } from '@tanstack/react-query'
 import type { CoreServices, DailyNoteService, IndexQueryService } from '@reflect/core'
 import { queryKeys } from '@/lib/query-client.ts'
 
-/** Templates shared by the settings list and insertion picker. */
 export function createTemplatesQueryOptions(
   indexQuery: IndexQueryService,
   root: string | undefined,
@@ -13,7 +12,6 @@ export function createTemplatesQueryOptions(
   })
 }
 
-/** Daily-note dates shared by desktop and mobile calendars. */
 export function createDailyDatesQueryOptions(
   dailyNotes: DailyNoteService,
   root: string | undefined,
@@ -26,7 +24,6 @@ export function createDailyDatesQueryOptions(
   })
 }
 
-/** Persisted chat conversations shared by desktop and mobile history menus. */
 export function createChatConversationsQueryOptions(
   chatHistory: CoreServices['chatHistory'],
   root: string | undefined,

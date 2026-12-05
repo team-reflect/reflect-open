@@ -10,17 +10,17 @@ import { cn } from '@/lib/utils.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface DailyContextSidebarProps {
-  /** The day the sidebar describes — a validated ISO date from the route. */
+  /**
+   * The day the sidebar describes, a validated ISO date from the route.
+   */
   date: string
 }
 
 /**
- * The daily note's contextual sidebar (modeled on the old app's note context
- * sidebar): the month calendar up top — itself the day-navigation surface,
- * with a jump-to-today button — then note actions, the day's calendar
- * events, and semantic neighbors. Inbound links live under the note itself
- * (the incoming-backlinks section), not here. Rendered in the AppShell's
- * right region on daily routes only.
+ * The daily note's contextual sidebar: the month calendar up top (itself the
+ * day-navigation surface, with a jump-to-today button), then note actions, the
+ * day's calendar events, and semantic neighbors. Inbound links live under the
+ * note itself (the incoming-backlinks section), not here.
  */
 export function DailyContextSidebar({ date }: DailyContextSidebarProps): ReactElement {
   const today = useToday()

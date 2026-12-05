@@ -16,9 +16,8 @@ import {
 import { noop, sleep } from '@ocavue/utils'
 
 /**
- * The carousel's follow-the-route decision as pure logic, plus the real
- * carousel driven through native scrolls: a finger scroll stands in for a
- * swipe, since nothing in the carousel handles touches itself.
+ * A finger scroll stands in for a swipe, since nothing in the carousel
+ * handles touches itself.
  */
 
 const base: ReconcileInput = {
@@ -114,7 +113,7 @@ describe('shouldRecenter', () => {
 })
 
 describe('useDayCarousel', () => {
-  /** The anchor day sits at {@link CAROUSEL_RADIUS}, the window's center. */
+  // The anchor day sits at `CAROUSEL_RADIUS`, the window's center.
   const DATE = '2026-06-12'
   const CENTER = CAROUSEL_RADIUS
   const WIDTH = 390

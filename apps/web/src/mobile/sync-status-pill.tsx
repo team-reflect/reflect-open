@@ -12,11 +12,8 @@ function isSamePill(a: MobileSyncStatus | null, b: MobileSyncStatus | null): boo
 }
 
 /**
- * The sync-status pill (Plan 19, step 10): a small chip that appears only
- * while sync has something to say: `Syncing` during a cycle, `Offline`/`Needs attention` after
- * a failed cycle. The quiet `Up to date` state renders nothing (detail lives
- * in the settings sheet) and it never intercepts touches. Positioning above
- * the tab bar belongs to {@link MobileStatusLayer}.
+ * The sync-status pill. It appears only while sync has something to say; the
+ * quiet `Up to date` state renders nothing. It never intercepts touches.
  */
 export function SyncStatusPill(): ReactElement | null {
   const status = useSelector(useGitSyncStore(), getMobileSyncStatus, isSamePill)

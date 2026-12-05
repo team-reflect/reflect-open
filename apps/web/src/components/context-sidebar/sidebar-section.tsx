@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 interface SidebarSectionProps {
-  /** Session-storage key suffix persisting this section's open state. */
+  /**
+   * Session-storage key suffix persisting this section's open state.
+   */
   storageKey: string
   title: string
   children: ReactNode
@@ -14,8 +16,8 @@ const STORAGE_PREFIX = 'reflect.context-sidebar.'
 
 /**
  * One collapsible sidebar section (the old app's `SidebarItem` shape): a
- * quiet sentence-case header whose disclosure chevron sits on the right and —
- * while the section is open — only appears on hover. Open by default,
+ * quiet sentence-case header whose disclosure chevron sits on the right and ,
+ * while the section is open, only appears on hover. Open by default,
  * open/closed state persisted per section for the session so a collapsed
  * section stays collapsed while navigating between days and notes.
  */

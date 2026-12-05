@@ -1,15 +1,11 @@
-//! Mobile stand-in for the file watcher (Plan 19): there is no watcher on
-//! iOS/Android by design — nothing else writes the app sandbox, and local
-//! writes notify the frontend in-process (`emitFileChanges`) instead. The
-//! commands stay registered so the IPC surface is identical on every
-//! platform.
+//! Mobile stand-in for the file watcher (Plan 19). iOS and Android have no
+//! watcher: nothing else writes the app sandbox, and local writes notify the
+//! frontend in-process (`emitFileChanges`). The commands stay registered so
+//! the IPC surface is the same on every platform.
 //!
-//! Both commands are deliberate no-ops, not errors. The command contract is
-//! "start/stop platform file watching, if the platform has any" — and the
-//! shared graph-index lifecycle (`graph-index.ts`) awaits `watch_start`
-//! between subscribing to index changes and going live, so an error here
-//! would tear that subscription down and cut the in-process event path off
-//! from the indexer. Succeeding with nothing to do is the honest answer.
+//! Both commands succeed as no-ops. `graph-index.ts` awaits `watch_start`
+//! between subscribing to index changes and going live, and an error would
+//! tear down that subscription.
 
 use reflect_types::AppResult;
 
@@ -21,13 +17,13 @@ use crate::Core;
 pub struct WatcherState {}
 
 impl Core {
-    /// No-op: mobile has no platform watcher to start. `index:changed` events
-    /// never come from the shell here — local writes notify in-process instead.
+    /// No-op. On mobile, `index:changed` events come from in-process writes,
+    /// not from the shell.
     pub fn watch_start(&self) -> AppResult<()> {
         Ok(())
     }
 
-    /// No-op: stopping a watcher that never runs is trivially true.
+    /// No-op.
     pub fn watch_stop(&self) -> AppResult<()> {
         Ok(())
     }

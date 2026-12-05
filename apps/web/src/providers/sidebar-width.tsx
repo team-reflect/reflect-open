@@ -3,23 +3,18 @@ import { activeSidebarWidthDrags, effectiveSidebarWidths } from '@/hooks/use-sid
 import { useContextSidebarWidth, useSidebarWidth } from '@/providers/settings-provider.tsx'
 
 /**
- * Applies the sidebar widths to the document root.
+ * Applies the sidebar widths to the document root as `--sidebar-width` and
+ * `--context-sidebar-width`.
  *
- * Settings hold the *preferred* widths; what actually renders is
- * {@link effectiveSidebarWidths} of the current viewport — preferences are
- * honored when the window has room and scale back (never below their range
- * minimums) when it doesn't, restoring in full when it widens again. The
- * result lands on the `--sidebar-width` / `--context-sidebar-width` variables
- * the AppShell's aside widths read; the design-system tokens keep the
- * fresh-install defaults, so removing the overrides on unmount falls back
- * cleanly.
+ * Settings hold the preferred widths; what renders is
+ * {@link effectiveSidebarWidths} of the current viewport. The design-system
+ * tokens keep the fresh-install defaults, so removing the overrides on
+ * unmount falls back cleanly.
  *
- * During a drag the resize handle writes the same variables directly
- * (per-frame, without settings churn) and lists them in
- * {@link activeSidebarWidthDrags}; a variable with a drag in flight is
- * skipped here, so a settings hydration landing mid-drag cannot yank the
- * rail from under the pointer. The drag's release re-writes the variable and
- * commits, and this effect re-asserts that committed value.
+ * During a drag the resize handle writes the same variables per frame and
+ * lists them in {@link activeSidebarWidthDrags}. This effect skips a variable
+ * with a drag in flight, so a settings hydration mid-drag cannot move the rail
+ * under the pointer.
  */
 export function SidebarWidthEffect(): ReactElement | null {
   const sidebarWidth = useSidebarWidth()

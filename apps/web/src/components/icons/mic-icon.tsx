@@ -4,7 +4,9 @@ interface MicIconProps {
   className?: string
 }
 
-/** Reflect Classic's microphone glyph — a 24×24 currentColor fill. */
+/**
+ * Reflect Classic's microphone glyph, a 24×24 currentColor fill.
+ */
 export function MicIcon({ className }: MicIconProps): ReactElement {
   return (
     <svg

@@ -1,8 +1,8 @@
-/** Options for {@link pickFiles}. */
 export interface PickFilesOptions {
-  /** The picker's `accept` list, e.g. `image/*`. Omitted offers every type. */
+  /**
+   * The picker's `accept` list, e.g. `image/*`. Omitted offers every type.
+   */
   accept?: string
-  /** Whether more than one file can be chosen. */
   multiple?: boolean
 }
 
@@ -10,12 +10,10 @@ export interface PickFilesOptions {
  * Open the webview's own file picker and resolve with the chosen files (empty
  * when it is dismissed).
  *
- * The input is created on `document.body` instead of being rendered by the
- * calling component on purpose: on iOS the picker takes over the screen and
- * drops the software keyboard, and the mobile shell swaps the whole
- * formatting toolbar out for the tab bar while the keyboard is down — a
- * toolbar-owned input would be torn out of the DOM with the sheet still open,
- * losing its `change` event. A detached input outlives its caller.
+ * The input lives on `document.body`, not in the calling component: on iOS the
+ * picker drops the software keyboard, and the mobile shell then swaps the
+ * formatting toolbar out for the tab bar. A toolbar-owned input would leave the
+ * DOM with the sheet still open and lose its `change` event.
  *
  * Must be called from a user gesture's own call stack: `click()` on a file
  * input needs the activation, so callers cannot await anything first.

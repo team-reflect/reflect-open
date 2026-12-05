@@ -13,17 +13,10 @@ import { pickContactLinkSuggestions } from './match.ts'
  * lives in the sibling modules, not in Rust.
  */
 
-/**
-
- * How many contacts {@link ContactsService.lookupPeople} answers at most.
-
- */
 const CONTACT_SUGGESTION_LIMIT = 4
 
 /**
-
  * What the app last read of the Contacts permission.
-
  */
 export interface ContactsState {
   /**
@@ -33,9 +26,7 @@ export interface ContactsState {
 }
 
 /**
-
  * Live reads of the OS address book, and the permission state as a store.
-
  */
 export interface ContactsService extends Store<ContactsState> {
   /**
@@ -49,18 +40,15 @@ export interface ContactsService extends Store<ContactsState> {
    */
   requestAccess(): MaybePromise<boolean>
   /**
-   * The contacts gate: the integration is enabled and the permission is readable.
+   * The integration is enabled and the permission is readable.
    */
   canLookup(settings: Pick<Settings, 'contactsEnabled'>): boolean
   /**
-   * The contacts a person-picker offers for `query`: the framework's
-   * word-prefix name matches, ranked and capped. Queries shorter than two
-   * characters answer empty, since one letter matches half the address book.
+   * The framework's word-prefix name matches, ranked and capped. Queries
+   * shorter than two characters answer empty, since one letter matches too
+   * many contacts.
    */
   lookupPeople(query: string): MaybePromise<ContactMatch[]>
-  /**
-   * Unified contacts with an email address matching `email`.
-   */
   lookupByEmail(email: string): MaybePromise<ContactMatch[]>
   /**
    * Unified contacts matching `name` through the framework's own name
@@ -70,7 +58,7 @@ export interface ContactsService extends Store<ContactsState> {
 }
 
 /**
- * The contacts gate: the integration is enabled and the permission is readable.
+ * The integration is enabled and the permission is readable.
  */
 export function contactsCanLookup(
   state: ContactsState,
@@ -80,9 +68,6 @@ export function contactsCanLookup(
   return settings.contactsEnabled && authorization !== null && isContactsReadable(authorization)
 }
 
-/**
- * The contacts a person-picker offers for `query`, over a name lookup.
- */
 export async function lookupContactPeople(
   query: string,
   lookupByName: (name: string) => Promise<ContactMatch[]>,

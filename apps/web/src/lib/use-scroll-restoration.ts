@@ -2,7 +2,7 @@ import type { RefObject, UIEvent } from 'react'
 import { useEntryScroll } from '@/routing/use-entry-scroll.ts'
 
 /**
- * Per-entry scroll memory for a route that owns its own scroll container — the
+ * Per-entry scroll memory for a route that owns its own scroll container, the
  * All Notes shape, not `ScrollRestored`'s. Restores the saved offset on
  * back/forward and resets to the top on re-arrival (the router clears the offset
  * for that case). `ready` gates the restore on the content being loaded:

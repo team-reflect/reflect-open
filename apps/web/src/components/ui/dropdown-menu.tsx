@@ -110,7 +110,9 @@ function DropdownMenuSubTrigger({
   children,
   ...props
 }: MenuPrimitive.SubmenuTrigger.Props & {
-  /** Hide the trailing arrow for compact, icon-only submenu triggers. */
+  /**
+   * Hide the trailing arrow for compact, icon-only submenu triggers.
+   */
   showChevron?: boolean
   inset?: boolean
 }) {

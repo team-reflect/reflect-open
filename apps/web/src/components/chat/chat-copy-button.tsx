@@ -6,7 +6,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useAppServices } from '@/services/services-provider.tsx'
 
 interface ChatCopyButtonProps {
-  /** The markdown put on the clipboard when the button is pressed. */
   text: string
 }
 
@@ -14,7 +13,7 @@ const COPY_RESET_MS = 1400
 
 /**
  * Copies one assistant reply to the clipboard. The check mark is the whole
- * confirmation — a toast per copy would be noise — so only a failed write
+ * confirmation, a toast per copy would be noise, so only a failed write
  * raises an operation, where it would otherwise be silent.
  */
 export function ChatCopyButton({ text }: ChatCopyButtonProps): ReactElement {

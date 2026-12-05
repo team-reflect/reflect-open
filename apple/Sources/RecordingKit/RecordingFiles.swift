@@ -40,10 +40,9 @@ public enum RecordingFiles {
   }
 
   /// Rename a finished segment to carry the session's end marker and return
-  /// its new path. The marker must live in the filename, not only in the
-  /// event: a crash between the finalize and the webview's ingest would
-  /// otherwise leave the session looking open until the age fallback closes
-  /// it half an hour later.
+  /// its new path. The marker lives in the filename, not only in the event,
+  /// so a crash before the webview's ingest leaves the session closed instead
+  /// of open until the age fallback closes it.
   public static func markEnded(path: String, sessionStartedMs: Double, part: Int) throws -> String {
     let url = URL(fileURLWithPath: path)
     let ended = url.deletingLastPathComponent().appendingPathComponent(

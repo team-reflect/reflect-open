@@ -18,15 +18,15 @@ import { usePalette } from './palette-provider.tsx'
 import { usePaletteResults } from './use-palette-results.ts'
 
 /**
- * The ⌘K palette (Plan 08): one keyboard surface for find / navigate / do.
- * Base UI's inline Autocomplete owns traversal (↑/↓/Enter) and we own
- * ranking (`mode="none"` — the index already ordered everything). Empty
- * query = recent notes (the recall feed, decided); `>` filters to commands.
- * A typed query pins an Ask row under the results that asks Chat the query
- * as typed; the Chat shortcut asks it from any highlight.
+ * The ⌘K palette: one keyboard surface for find / navigate / do. Base UI's
+ * inline Autocomplete owns traversal (↑/↓/Enter) and we own ranking
+ * (`mode="none"`, the index already ordered everything). An empty query shows
+ * recent notes; `>` filters to commands. A typed query pins an Ask row under
+ * the results that asks Chat the query as typed; the Chat shortcut asks it
+ * from any highlight.
  *
- * Note modes render two panes — results beside a live preview of the
- * highlighted note. Command mode (`>`) stays the original single narrow column.
+ * Note modes render two panes: results beside a live preview of the
+ * highlighted note. Command mode (`>`) stays a single narrow column.
  */
 
 const CHAT_BINDING = APP_COMMANDS['chat.open'].keybinding
@@ -253,9 +253,8 @@ export function CommandPalette(): ReactElement | null {
               <div className="min-w-0 flex-1 overflow-y-auto border-l border-border">
                 {selectedNote !== null ? (
                   // A stable key keeps the preview pane mounted as the highlight
-                  // moves between results (↑/↓): the entry prop updates and the
-                  // query refetches by its own path-scoped key, so an arrow-key
-                  // press does not remount the preview subtree.
+                  // moves between results: the entry prop updates and the query
+                  // refetches by its own path-scoped key.
                   <NotePreview key="note-preview" entry={selectedNote} />
                 ) : (
                   <div className="flex h-full items-center justify-center text-sm text-text-muted">

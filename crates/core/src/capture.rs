@@ -2,9 +2,9 @@
 //! action composes, the screenshot promote/downscale step, the bounded
 //! meta-scrape fetch, and the native-messaging plumbing (pointer file +
 //! browser host manifests) that lets the `reflect-capture-host` sidecar spool
-//! captures while this app is closed. Policy — what gets written where, the
-//! privacy gate, enrichment — lives in `@reflect/core` (`capture/`);
-//! this module only moves bytes.
+//! captures while this app is closed. Policy (what gets written where, the
+//! privacy gate, enrichment) lives in `@reflect/core` (`capture/`); this
+//! module only moves bytes.
 
 use std::fs;
 use std::io::{Cursor, Write};
@@ -71,7 +71,6 @@ fn pointer_json(root: &Path) -> String {
     serde_json::to_string(&pointer).expect("the pointer serializes")
 }
 
-// Also used by `skill.rs` for the agent-skill files under `~/.agents/`.
 pub fn atomic_write_to(path: &Path, contents: &str) -> AppResult<()> {
     atomic_write_bytes_to(path, contents.as_bytes())
 }
@@ -92,9 +91,8 @@ fn atomic_write_bytes_to(path: &Path, contents: &[u8]) -> AppResult<()> {
 // ---- browser manifests (macOS) ------------------------------------------------
 //
 // Everything here is `cfg(target_os = "macos")` (plus `test`, so the rules
-// stay unit-tested on every CI platform): the first release registers
-// manifests on macOS only — Windows registry keys and Linux paths land with
-// Plan 15 packaging.
+// stay unit-tested on every CI platform). Only macOS registers manifests;
+// Windows registry keys and Linux paths belong to Plan 15 packaging.
 
 /// The native-messaging manifest content for a host binary at `host_path`.
 #[cfg(any(target_os = "macos", test))]
@@ -126,10 +124,9 @@ const MACOS_BROWSER_DIRS: [&str; 10] = [
     "Arc/User Data",
 ];
 
-/// `NativeMessagingHosts/` dirs for browsers actually present under
-/// `app_support` — manifests are only written for detected browsers (spraying
-/// them for uninstalled ones is the Claude-Desktop mistake the spike calls
-/// out). Pure given the base dir, so the detection rule is unit-testable.
+/// `NativeMessagingHosts/` dirs for browsers present under `app_support`.
+/// Manifests are written only for detected browsers, never for uninstalled
+/// ones.
 #[cfg(any(target_os = "macos", test))]
 fn detected_manifest_dirs(app_support: &Path) -> Vec<PathBuf> {
     MACOS_BROWSER_DIRS
@@ -141,8 +138,8 @@ fn detected_manifest_dirs(app_support: &Path) -> Vec<PathBuf> {
 }
 
 /// Write (or rewrite) the host manifest for every detected browser. Runs on
-/// every launch and graph switch — rewriting self-heals app moves and macOS
-/// app translocation, per the bridge spike.
+/// every launch and graph switch, so a rewrite heals app moves and macOS app
+/// translocation.
 #[cfg(any(target_os = "macos", test))]
 fn register_manifests(app_support: &Path, host_path: &Path) -> AppResult<usize> {
     let manifest = host_manifest_json(host_path);
@@ -167,10 +164,8 @@ fn host_binary_path() -> AppResult<PathBuf> {
 }
 
 impl Core {
-    /// Point the capture host at the active graph and register browser manifests.
-    /// Called by the frontend after every graph open. Manifest registration is
-    /// macOS-only for now (the first release ships macOS; Windows registry keys
-    /// and Linux paths land with Plan 15 packaging).
+    /// Point the capture host at the active graph and register browser
+    /// manifests (macOS only). Runs after every graph open.
     pub fn capture_host_register(&self) -> AppResult<()> {
         let root = current_root(&self.graph)?;
         fs::create_dir_all(root.join(GRAPH_INBOX_DIR))?;
@@ -209,7 +204,7 @@ fn inbox_file(root: &Path, name: &str) -> AppResult<PathBuf> {
 
 impl Core {
     /// List the capture inbox (flat; `.json` envelopes and their screenshot
-    /// siblings). A missing inbox lists as empty — the host creates it lazily.
+    /// siblings). A missing inbox lists as empty: the host creates it lazily.
     pub fn capture_inbox_list(&self, generation: u64) -> AppResult<Vec<FileMeta>> {
         let root = root_for_generation(&self.graph, generation)?;
         let inbox = root.join(GRAPH_INBOX_DIR);
@@ -250,8 +245,8 @@ fn ensure_spool_size(json: &str) -> AppResult<()> {
 impl Core {
     /// Spool an envelope this app produced (deep-link `append`/`task` URLs) into
     /// the same inbox the native-messaging host writes, so it flows through the
-    /// one drain path. The frontend owns the envelope shape; this only moves
-    /// bytes — atomically, so a half-written file can never be drained.
+    /// one drain path. The frontend owns the envelope shape. The write is
+    /// atomic, so the drain never reads a half-written file.
     pub fn capture_inbox_spool(
         &self,
         name: String,
@@ -273,7 +268,7 @@ impl Core {
 }
 
 impl Core {
-    /// Remove a spool file. Idempotent — a re-drain after a crash may remove a
+    /// Remove a spool file. Idempotent: a re-drain after a crash may remove a
     /// file the crashed pass already removed.
     pub fn capture_inbox_remove(&self, name: String, generation: u64) -> AppResult<()> {
         let root = root_for_generation(&self.graph, generation)?;
@@ -301,11 +296,10 @@ fn quarantine_spool(root: &Path, name: &str) -> AppResult<()> {
 }
 
 impl Core {
-    /// Quarantine a spool file the drain cannot parse — moved, never deleted:
-    /// "the raw link is never lost" must hold even for an envelope written by a
-    /// newer extension this app version cannot read yet. Idempotent like
-    /// `capture_inbox_remove`; an existing quarantined file of the same name is
-    /// replaced (same capture id ⇒ same content).
+    /// Quarantine a spool file the drain cannot parse. It is moved, never
+    /// deleted, so the raw link survives even when a newer extension wrote it.
+    /// Idempotent: an existing quarantined file of the same name is replaced,
+    /// because the same capture id means the same content.
     pub fn capture_inbox_reject(&self, name: String, generation: u64) -> AppResult<()> {
         quarantine_spool(&root_for_generation(&self.graph, generation)?, &name)
     }
@@ -322,14 +316,13 @@ impl Core {
 #[cfg(target_os = "macos")]
 const SAFARI_APPEX: &str = "SafariExtension.appex";
 
-/// Where oversized shared spools are quarantined, beside the shared inbox —
-/// moved, never deleted, mirroring the drain's `.reflect/inbox-rejected/`.
+/// Where oversized shared spools are quarantined, beside the shared inbox.
+/// They are moved, never deleted, like the drain's `.reflect/inbox-rejected/`.
 const SHARED_REJECTED_DIR: &str = "inbox-rejected";
 
 /// A `.tmp` file, or a screenshot whose envelope never committed, older than
 /// this is debris from an extension crash between its write and its commit
-/// rename — swept so the container can't accrete junk (the drain applies
-/// the same rule to orphan screenshots).
+/// rename. The relay sweeps it, as the drain does for orphan screenshots.
 const SHARED_TMP_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 
 /// Move every committed `.json` envelope, and the `.jpg` screenshot beside
@@ -337,9 +330,9 @@ const SHARED_TMP_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 /// write + delete-source, because the App Group container and the graph root
 /// (app sandbox or iCloud container) can be different volumes where a rename
 /// cannot cross. A crash between the copy and the source delete re-relays
-/// the same envelope later — the drain's deterministic identity makes that
+/// the same envelope later, which the drain's deterministic identity makes
 /// idempotent. Bytes only: unparseable envelopes still relay, and the drain
-/// quarantines them with the rest.
+/// quarantines them.
 fn relay_shared_spools(shared_inbox: &Path, root: &Path) -> AppResult<u32> {
     let entries = match fs::read_dir(shared_inbox) {
         Ok(entries) => entries,
@@ -359,9 +352,9 @@ fn relay_shared_spools(shared_inbox: &Path, root: &Path) -> AppResult<u32> {
             continue;
         }
         // Extension tmp files (`<id>.json.tmp`, `<id>.jpg.tmp`) and
-        // screenshots whose envelope hasn't committed are not spool entries.
-        // Old ones are crash debris — swept; the age guard covers an
-        // extension writing right now.
+        // screenshots whose envelope has not committed are not spool entries.
+        // Old ones are crash debris and get swept; the age guard spares an
+        // extension that is writing now.
         let orphan_screenshot = name
             .strip_suffix(".jpg")
             .is_some_and(|stem| !shared_inbox.join(format!("{stem}.json")).exists());
@@ -506,7 +499,7 @@ impl Core {
     /// Relay what the sandboxed capture extensions spooled into the App Group
     /// inbox into the open graph's capture inbox, where the normal drain
     /// materializes it. Returns how many envelopes moved; zero without a shared
-    /// container. Called before every capture pass.
+    /// container. Runs before every capture pass.
     pub async fn capture_shared_inbox_relay(self: &Arc<Self>, generation: u64) -> AppResult<u32> {
         let Some(shared) = shared_inbox_dir() else {
             return Ok(0);
@@ -579,8 +572,7 @@ const CAPTURE_IMAGE_MAX_ALLOC: u64 = 128 * 1024 * 1024;
 // Long-edge target for persisted capture JPEGs, in pixels.
 const CAPTURE_IMAGE_LONG_EDGE: u32 = 1600;
 
-/// Decode, downscale to `max_dim` on the long edge, re-encode as JPEG. Pure —
-/// the unit tests exercise this without Tauri state.
+/// Decode, downscale to `max_dim` on the long edge, re-encode as JPEG.
 fn downscale_jpeg(bytes: &[u8], max_dim: u32) -> AppResult<Vec<u8>> {
     let mut reader = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
@@ -622,9 +614,9 @@ fn persist_asset(root: &Path, asset_path: &str, bytes: &[u8]) -> AppResult<()> {
 }
 
 impl Core {
-    /// Copy a spooled screenshot into the graph as a downscaled JPEG asset. Copy,
-    /// not move — the drain removes spool files only after the note is written,
-    /// so a crash mid-drain re-runs cleanly.
+    /// Copy a spooled screenshot into the graph as a downscaled JPEG asset.
+    /// Copy, not move: the drain removes spool files only after the note is
+    /// written, so a crash mid-drain re-runs cleanly.
     pub fn capture_screenshot_promote(
         &self,
         spool_name: String,
@@ -662,10 +654,9 @@ impl Core {
 
 impl Core {
     /// Fetch a captured page's HTML for meta-tag scraping, hard-capped (timeout,
-    /// byte cap, redirect limit, http(s) only). Lives here rather than widening
-    /// the webview's HTTP-plugin capability to every URL — the only things that
-    /// can reach arbitrary hosts are this module's bounded fetch primitives, and
-    /// the privacy gate in `@reflect/core` runs before either is ever called.
+    /// byte cap, redirect limit, http(s) only). Only this module's bounded fetch
+    /// primitives reach arbitrary hosts, and the privacy gate in
+    /// `@reflect/core` runs before either is called.
     pub async fn capture_meta_fetch(&self, url: String) -> AppResult<String> {
         let response = fetch_capture_html(&url).await?;
         Ok(String::from_utf8_lossy(&response.body).into_owned())
@@ -674,9 +665,9 @@ impl Core {
 
 // ---- oEmbed fetch ---------------------------------------------------------------
 
-/// oEmbed answers are ~1 KB of JSON; anything past this cap is not an oEmbed
-/// answer, and a truncated one would be unparseable, so oversize is an error
-/// rather than a cut.
+/// oEmbed answers are small JSON documents. A response past this cap is not
+/// an oEmbed answer, and a truncated one is unparseable, so oversize is an
+/// error, not a cut.
 const OEMBED_FETCH_MAX_BYTES: usize = 64 * 1024;
 
 impl Core {

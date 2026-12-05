@@ -22,7 +22,9 @@ const BUCKET_FILTERS: ReadonlyArray<{ key: keyof TaskFilters; label: string }> =
 ]
 
 interface TaskFiltersMenuProps extends TaskFiltersControl {
-  /** Controlled open state, so ⌘⇧E can toggle the menu (Reflect Classic). */
+  /**
+   * Controlled open state, so ⌘⇧E can toggle the menu (Reflect Classic).
+   */
   open: boolean
   onOpenChange: (open: boolean) => void
 }

@@ -27,16 +27,16 @@ const DISCARD_CONFIRM: ConfirmOptions = {
 }
 
 /**
- * The recording sheet (Reflect Classic's recording modal as a bottom drawer): waveform +
- * elapsed time with a stop control while recording, and the capture-failure
- * state with Retry/Discard. Dragging the sheet down mid-recording
- * stops-and-saves — dismissal must never silently drop audio; discarding is
- * explicit and asks in an alert first. The provider owns open state and the
- * stop/discard semantics behind `onDrawerOpenChange`.
+ * The recording sheet (Reflect Classic's recording modal as a bottom drawer):
+ * waveform and elapsed time with a stop control while recording, and the
+ * capture-failure state with Retry/Discard. Dragging the sheet down
+ * mid-recording stops and saves, so a dismissal never drops audio; discarding
+ * is explicit and asks in an alert first. The provider owns the open state and
+ * the stop/discard semantics behind `onDrawerOpenChange`.
  *
- * Without an OpenAI/Gemini model the sheet shows key-setup guidance instead
- * of recording controls: the capture menu's mic action stays discoverable,
- * but recording never starts until transcription has a key to run on.
+ * Without an OpenAI/Gemini model the sheet shows key-setup guidance instead of
+ * recording controls: the mic action stays discoverable, but recording starts
+ * only once transcription has a key to run on.
  */
 export function RecordingDrawer(): ReactElement {
   const memo = useMobileAudioMemo()

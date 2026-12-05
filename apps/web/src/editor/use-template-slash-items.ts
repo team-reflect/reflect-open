@@ -6,15 +6,12 @@ import type { NoteEditorHandle } from './note-editor.tsx'
 
 /**
  * The editor's `/` menu rows for note templates (docs/porting/note-templates.md):
- * every template, A→Z, alongside meowdown's built-in blocks — the same
- * host-supplies-the-items pattern as the `[[` menu. meowdown filters the rows
- * against the typed query and removes the `/query` text before `onSelect`
- * runs, so the body lands at a clean cursor. The rows come from
- * `TemplateService.slashItems`.
+ * every template, A to Z, alongside meowdown's built-in blocks. meowdown
+ * filters the rows against the typed query and removes the `/query` text
+ * before `onSelect` runs, so the body lands at a clean cursor.
  *
- * `getEditor` is read at select time, not capture time: the menu belongs to
- * exactly one editor, and a late resolve after that pane unmounted must
- * insert nowhere rather than somewhere stale.
+ * `getEditor` is read at select time, not capture time: a late resolve after
+ * the pane unmounted must insert nowhere rather than somewhere stale.
  */
 export function useTemplateSlashItems(
   getEditor: () => NoteEditorHandle | null,

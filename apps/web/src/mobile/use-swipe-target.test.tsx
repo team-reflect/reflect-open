@@ -4,11 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { useSwipeTarget } from './use-swipe-target.ts'
 
 /**
- * The strip's optimistic swipe target (extracted from MobileDaily). The
- * contract: a pointer-up target from the current arrival is followed, any new
- * router arrival clears it, and an update tagged with a superseded arrival —
- * a transition applying after a newer Today/strip/history navigation — must
- * not restore it.
+ * A target from the current arrival is followed, any new router arrival
+ * clears it, and an update tagged with a superseded arrival must not restore
+ * it.
  */
 
 const ARRIVAL = '0:1:2026-07-06'

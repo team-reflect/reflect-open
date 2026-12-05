@@ -1,7 +1,3 @@
-/**
- * Shared TypeScript utilities for the workspace.
- */
-
 export { base64ByteLength, base64ToBytes, base64ToUtf8, bytesToBase64 } from './base64.ts'
 export { blobChunks } from './blob.ts'
 export {

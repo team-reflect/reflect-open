@@ -1,12 +1,11 @@
 //! Key-wise frontmatter merge: when both sides carry the same body and only
 //! the `---` header diverged (pin state on one device, a flag on the other),
-//! line-level merging is too blunt — merge per key instead.
+//! merge per key instead of per line.
 //!
-//! Deliberately conservative: only **flat** `key: value` headers qualify
-//! (every Reflect-written frontmatter is; Plan 07b holds the exact header
-//! bytes). Anything else — nested YAML, continuation lines — is opaque and
-//! falls through to the rest of the ladder. A key both sides changed to
-//! different values is a real conflict and also falls through.
+//! Only **flat** `key: value` headers qualify (every Reflect-written
+//! frontmatter is flat). Nested YAML and continuation lines fall through to
+//! the rest of the ladder. A key both sides changed to different values is a
+//! real conflict and also falls through.
 
 use std::collections::BTreeSet;
 
@@ -17,7 +16,6 @@ pub struct SplitNote<'a> {
     pub body: &'a str,
 }
 
-/// Split `source` into frontmatter and body. No frontmatter → header `None`.
 pub fn split(source: &str) -> SplitNote<'_> {
     let Some(rest) = source.strip_prefix("---\n") else {
         return SplitNote {
@@ -110,7 +108,7 @@ fn parse_flat(header: &str) -> Option<Vec<(String, String)>> {
         if line.trim().is_empty() {
             continue;
         }
-        // Continuation/nested lines start with whitespace — not flat.
+        // Continuation and nested lines start with whitespace: not flat.
         if line.starts_with(' ') || line.starts_with('\t') {
             return None;
         }

@@ -3,27 +3,24 @@ import { useStore } from '@/lib/use-store.ts'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
- * Below this listing size the pass finishes before a pill is worth showing —
- * rendering one would just flash on every open.
+ * Below this listing size the pass finishes before a pill is worth showing,
+ * so one would only flash on every open.
  */
 const MIN_TOTAL = 100
 
 /**
- * Files the pass must have actually *read* before the pill appears. A pass
- * runs on every open and every resume, and even a healthy one sweeps the
- * whole listing (`done` counts skips) — so graph size alone would show the
- * pill every single time. Real reads are what make a pass long: a first
- * index crosses this within its first second; a skip-everything repeat pass
- * stays at zero and never surfaces.
+ * Files the pass must have actually read before the pill appears. Every open
+ * and resume runs a pass that sweeps the whole listing (`done` counts skips),
+ * so graph size alone would show the pill every time. Real reads make a pass
+ * long; a skip-everything pass stays at zero and never shows the pill.
  */
 const MIN_WORKED = 100
 
 /**
  * Progress for the running index pass, in the sync pill's shape. Appears only
- * during a pass doing real work over a large graph — the first open of a
- * synced-down graph reads every note, which on a big graph takes long enough
- * that a silent shell reads as frozen. Subscribes to the service
- * directly (not graph context) so per-tick updates re-render this pill alone.
+ * during a pass doing real work over a large graph, where a silent shell would
+ * read as frozen. Subscribes to the service directly (not graph context), so
+ * per-tick updates re-render this pill alone.
  */
 export function IndexProgressPill(): ReactElement | null {
   const { indexLifecycle } = useCoreServices()

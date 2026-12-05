@@ -21,7 +21,6 @@ interface WorkspaceContentProps {
   graph: GraphInfo
 }
 
-/** The context panel for the route's sidebar target, if it gets one. */
 function contextSidebarFor(target: ContextSidebarTarget | null): ReactElement | undefined {
   if (target === null) {
     return undefined
@@ -34,12 +33,11 @@ function contextSidebarFor(target: ContextSidebarTarget | null): ReactElement | 
 }
 
 /**
- * Everything inside the workspace's providers: the headerless shell — the
- * collapsible workspace and contextual sidebars beside the note pane — plus
- * the always-mounted global surfaces (operations status, ⌘K palette,
- * embeddings sync). Split
- * from {@link GraphWorkspace} because these hooks need the providers it
- * mounts.
+ * Everything inside the workspace's providers: the headerless shell (the
+ * collapsible workspace and contextual sidebars beside the note pane) plus the
+ * always-mounted global surfaces (operations status, ⌘K palette, embeddings
+ * sync). Split from {@link GraphWorkspace} because these hooks need the
+ * providers it mounts.
  */
 export function WorkspaceContent({ graph }: WorkspaceContentProps): ReactElement {
   const { collapsed } = useSidebar()

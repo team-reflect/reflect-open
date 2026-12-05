@@ -9,13 +9,7 @@ const GENERATION = 1
 const DAY = 'daily/2026-12-01.md'
 
 interface Graph {
-  /**
-   * Notes projected into the index.
-   */
   readonly indexed?: readonly TestNote[]
-  /**
-   * Files on disk.
-   */
   readonly files?: Record<string, string>
 }
 

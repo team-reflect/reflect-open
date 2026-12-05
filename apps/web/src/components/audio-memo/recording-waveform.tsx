@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 
 interface RecordingWaveformProps {
-  /** The live microphone stream (from the audio-memo provider). */
   stream: MediaStream
 }
 
@@ -15,8 +14,8 @@ const CSS_HEIGHT = 28
 /**
  * The rolling input-level trace shown while recording: a new amplitude bar
  * every tick, scrolling left as the recording grows (silence renders as the
- * dotted baseline). Purely presentational — it taps the stream through its
- * own AudioContext and owns that lifecycle.
+ * dotted baseline). It taps the stream through its own AudioContext and owns
+ * that lifecycle.
  */
 export function RecordingWaveform({ stream }: RecordingWaveformProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -43,7 +42,7 @@ export function RecordingWaveform({ stream }: RecordingWaveformProps): ReactElem
       audioContext = new AudioContext()
       source = audioContext.createMediaStreamSource(stream)
     } catch {
-      // Context limit reached or the stream already died — keep the static
+      // Context limit reached or the stream already died, keep the static
       // baseline rather than crash the tree over a decoration.
       return
     }

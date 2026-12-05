@@ -4,17 +4,14 @@ import { AppError } from '../errors.ts'
 import type { TranscriptionProvider } from './provider-config.ts'
 
 /**
- * The HTTP substrate under audio transcription: one guarded `send`, one
- * error ladder, one rejection type. Both provider legs (`ai/transcription-service`)
- * issue every request through {@link send}, which is where two cross-cutting
- * contracts live:
+ * The HTTP layer under audio transcription. Every provider request goes
+ * through {@link send}, which holds two contracts:
  *
  * - **The stale gate.** A graph switch mid-pass must not bill another
- *   provider call. `send` checks the gate before issuing anything, so no
- *   call site can forget it.
- * - **Settled timeouts.** Every request carries an abort signal: the UI
- *   must always settle into success or a retryable error, never hang
- *   transcribing against a connection that accepted and then stalled.
+ *   provider call. `send` checks the gate before issuing anything.
+ * - **Settled timeouts.** Every request carries an abort signal, so the UI
+ *   always settles into success or a retryable error, even when a connection
+ *   accepts and then stalls.
  *
  * The error ladder ({@link httpError}) sorts provider failures into the
  * fates callers act on: `auth` (fix the key), retryable `network` (wait and
@@ -37,9 +34,13 @@ export const TRANSCRIPTION_TIMEOUT_MS = 120_000
 export const TRANSCRIPTION_TRANSFER_TIMEOUT_MS = 5 * 60_000
 
 export interface SendOptions {
-  /** Overrides {@link TRANSCRIPTION_TIMEOUT_MS} for this call. */
+  /**
+   * Overrides {@link TRANSCRIPTION_TIMEOUT_MS} for this call.
+   */
   timeoutMs?: number
-  /** The pass's abort gate, checked before the request is issued. */
+  /**
+   * The pass's abort gate, checked before the request is issued.
+   */
   isStale?: (() => boolean) | undefined
 }
 
@@ -82,11 +83,9 @@ export async function send(
 
 /**
  * The provider refused this specific recording (unsupported container,
- * corrupt bytes): the same bytes would be refused again, so callers must
- * tombstone the recording rather than retry — treating this as a transient
- * failure would wedge a retry queue forever. Connectivity failures, rate
- * limits, and retired-model 404s stay plain `network` errors; those heal on
- * a later attempt.
+ * corrupt bytes). The same bytes would be refused again, so callers tombstone
+ * the recording instead of retrying. Connectivity failures, rate limits, and
+ * retired-model 404s stay plain `network` errors, which heal on a later attempt.
  */
 export class TranscriptionRejectedError extends AppError {
   constructor(message: string) {
@@ -95,17 +94,14 @@ export class TranscriptionRejectedError extends AppError {
   }
 }
 
-/** Type guard for {@link TranscriptionRejectedError}. */
 export function isTranscriptionRejected(value: unknown): value is TranscriptionRejectedError {
   return value instanceof TranscriptionRejectedError
 }
 
 /**
  * The provider enforced a smaller payload ceiling than our own budget
- * predicted (413). The bytes are fine; sending them cannot work, but
- * tombstoning would destroy a healthy recording, so callers skip instead.
- * With segment-sized uploads this should never fire; it is a guard against
- * budget drift, not a mechanism.
+ * predicted (413). The bytes are fine, so callers skip instead of tombstoning
+ * a healthy recording. It guards against budget drift.
  */
 export class TranscriptionOversizeError extends AppError {
   constructor(message: string) {
@@ -114,16 +110,15 @@ export class TranscriptionOversizeError extends AppError {
   }
 }
 
-/** Type guard for {@link TranscriptionOversizeError}. */
 export function isTranscriptionOversize(value: unknown): value is TranscriptionOversizeError {
   return value instanceof TranscriptionOversizeError
 }
 
 /**
- * A 4xx that condemns the recording itself — never auth (401/403), an
+ * A 4xx that condemns the recording itself. Excluded: auth (401/403), an
  * exhausted account (402), a missing model/endpoint (404), a timeout (408),
- * an oversized payload (413, handled separately), or a rate limit (429),
- * all of which a later attempt can survive.
+ * an oversized payload (413, handled separately), and a rate limit (429).
+ * A later attempt can survive those.
  */
 function isRecordingRejection(status: number): boolean {
   return status >= 400 && status < 500 && ![401, 402, 403, 404, 408, 413, 429].includes(status)
@@ -152,7 +147,9 @@ function isInvalidKeyBody(body: string): boolean {
   return status === 'INVALID_ARGUMENT' && (message ?? '').toLowerCase().includes('api key')
 }
 
-/** Classify a non-OK provider response into the fates callers act on. */
+/**
+ * Classify a non-OK provider response into the fates callers act on.
+ */
 export function httpError(provider: TranscriptionProvider, status: number, body: string): AppError {
   if (status === 401 || status === 403) {
     return new AppError('auth', `${provider} rejected the API key (${status})`)
@@ -176,7 +173,10 @@ export function httpError(provider: TranscriptionProvider, status: number, body:
   )
 }
 
-/** The provider's own error message when the body carries one, else the raw body. */
+/**
+ * The provider's own error message when the body carries one, else the start
+ * of the raw body.
+ */
 export function providerErrorMessage(body: string): string {
   const parsed = z
     .object({ error: z.object({ message: z.string() }) })

@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { exec } from 'tinyexec'
 
-/** `tinyexec` options for a command that prints straight to the terminal. */
+/**
+ * `tinyexec` options for a command that prints straight to the terminal.
+ */
 export const INHERIT = { throwOnError: true, nodeOptions: { stdio: 'inherit' } } as const
 
 const SENTRY_DSN_PATTERN =
@@ -16,7 +18,9 @@ export function log(message: string): void {
   console.log(`[release] ${message}`)
 }
 
-/** Calls `action` with a temporary directory and removes the directory afterwards. */
+/**
+ * Calls `action` with a temporary directory and removes the directory afterwards.
+ */
 export async function runWithTempDir<Result>(
   action: (dir: string) => Promise<Result>,
 ): Promise<Result> {
@@ -28,7 +32,9 @@ export async function runWithTempDir<Result>(
   }
 }
 
-/** Official builds must report to the production Sentry project or not at all. */
+/**
+ * Official builds must report to the production Sentry project or not at all.
+ */
 export function assertSentryDsn(): void {
   // The app trims the value before it parses it.
   const dsn = (process.env.VITE_SENTRY_DSN ?? '').trim()
@@ -37,7 +43,9 @@ export function assertSentryDsn(): void {
   }
 }
 
-/** The Mach-O UUIDs of binaries or dSYMs, sorted and joined. */
+/**
+ * The Mach-O UUIDs of binaries or dSYMs, sorted and joined.
+ */
 async function readUuids(paths: readonly string[]): Promise<string> {
   const { stdout } = await exec('xcrun', ['dwarfdump', '--uuid', ...paths], { throwOnError: true })
   return [...stdout.matchAll(/^UUID: ([0-9A-F-]{36})/gim)]

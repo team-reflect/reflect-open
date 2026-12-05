@@ -4,7 +4,8 @@ import { useFailedAudioMemos } from '@/hooks/use-failed-audio-memos.ts'
 import { SettingsField } from './field.tsx'
 
 /**
- * The audio memos that failed to transcribe, each with a retry. Renders nothing when there are none.
+ * The audio memos that failed to transcribe, each with a retry. Renders nothing
+ * when there are none.
  */
 export function FailedTranscriptionsField(): ReactElement | null {
   const { memos, retryingMemo, retry } = useFailedAudioMemos()

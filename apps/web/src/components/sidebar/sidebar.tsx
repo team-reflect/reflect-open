@@ -30,14 +30,11 @@ const TASKS_BINDING = APP_COMMANDS['nav.tasks'].keybinding
 const CHAT_BINDING = APP_COMMANDS['chat.open'].keybinding
 
 /**
- * The workspace sidebar, in the original app's shape: history arrows top
- * right, search with the compose and audio memo buttons, primary navigation with hover-revealed shortcut keycaps, the
- * Pinned shelf, and the graph switcher footer. Nav rows run registered
- * commands so a binding and its behavior stay one definition, and light for
- * the section of the screen on view. Daily notes is the exception: off the
- * stream it returns to the stream's last day, and on it it is the `Mod-D`
- * capture gesture (today, caret at the end). (Sidebar collapse stays on
- * `Mod-\` via the command registry.)
+ * The workspace sidebar. Nav rows run registered commands so a binding and
+ * its behavior stay one definition, and light for the section of the screen
+ * on view. Daily notes is the exception: off the stream it returns to the
+ * stream's last day, and on it it is the `Mod-D` capture gesture (today, caret
+ * at the end).
  */
 export function Sidebar({ graph }: SidebarProps): ReactElement {
   const { platform } = useCoreServices()
@@ -55,7 +52,7 @@ export function Sidebar({ graph }: SidebarProps): ReactElement {
   const sectionRowsLit =
     (rootSectionForRoute(route) !== null || route.kind === 'note') && !hasActivePinnedNote
 
-  // Wrap the 16px Lucide glyphs in the custom icons' 24px box so nav rows
+  // Wrap the Lucide glyphs in the custom icons' box so nav rows
   // share one icon footprint.
   const lucideBox = 'flex size-6 shrink-0 items-center justify-center'
 
@@ -64,7 +61,7 @@ export function Sidebar({ graph }: SidebarProps): ReactElement {
       className={cn(
         'flex h-full min-h-0 flex-col',
         // With the overlaid macOS title bar, the traffic lights and the
-        // WindowDragRegion strip own the top 28px — start content below them.
+        // WindowDragRegion strip own the top of the sidebar: start content below them.
         platform.hasMacosTitleBarOverlay ? 'pt-2' : 'pt-2.5',
       )}
     >

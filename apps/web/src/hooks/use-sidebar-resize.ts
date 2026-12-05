@@ -19,39 +19,51 @@ import {
   useSidebarWidth,
 } from '@/providers/settings-provider.tsx'
 
-/** How far one arrow-key press moves the divider, in CSS pixels. */
+/**
+ * How far one arrow-key press moves the divider, in CSS pixels.
+ */
 const KEYBOARD_STEP_PX = 16
 
 /**
- * Pointer travel before a press counts as a drag. Below this it is a click
- * and commits nothing — a bare click on the divider must never mutate the
- * saved preference.
+ * Pointer travel before a press counts as a drag. A shorter press is a click
+ * and keeps the saved preference.
  */
 const DRAG_ACTIVATE_PX = 3
 
-/** The center note pane never gives up more than this to the rails. */
+/**
+ * The center note pane never gives up more than this to the rails.
+ */
 export const EDITOR_MIN_WIDTH_PX = 360
 
-/** Tailwind's `lg` breakpoint — the context aside is CSS-hidden below it. */
+/**
+ * Tailwind's `lg` breakpoint. CSS hides the context aside below it.
+ */
 const CONTEXT_BREAKPOINT_PX = 1024
 
-/** Which resizable AppShell panel a handle controls. */
 export type ResizableSidebarPanel = 'workspace' | 'context'
 
-/** DOM ids of the AppShell asides, for the separators' `aria-controls`. */
+/**
+ * DOM ids of the AppShell asides, for the separators' `aria-controls`.
+ */
 export const SIDEBAR_PANEL_IDS: Record<ResizableSidebarPanel, string> = {
   workspace: 'workspace-sidebar',
   context: 'context-sidebar',
 }
 
 interface PanelSpec {
-  /** The window edge the panel hugs — decides which drag direction widens it. */
+  /**
+   * The window edge the panel hugs. It decides which drag direction widens it.
+   */
   readonly side: 'left' | 'right'
   readonly settingsKey: 'sidebarWidth' | 'contextSidebarWidth'
-  /** The root CSS variable the AppShell's width class reads. */
+  /**
+   * The root CSS variable the AppShell's width class reads.
+   */
   readonly cssVariable: string
   readonly range: SidebarWidthRange
-  /** The other rail's landmark label, measured when computing drag room. */
+  /**
+   * The other rail's landmark label, measured when computing drag room.
+   */
   readonly otherAsideLabel: string
 }
 
@@ -72,20 +84,21 @@ const PANEL_SPECS: Record<ResizableSidebarPanel, PanelSpec> = {
   },
 }
 
-/** What each rail actually renders at a given viewport width. */
+/**
+ * What each rail renders at a given viewport width.
+ */
 export interface EffectiveSidebarWidths {
   workspace: number
   context: number
 }
 
 /**
- * The single source of truth for rendered rail widths. Preferences persist
- * at full size in settings; this derives what the current viewport can
- * honor, reserving {@link EDITOR_MIN_WIDTH_PX} for the note pane and scaling
- * both rails down proportionally when they cannot both fit. A rail never
- * shrinks below its range minimum — on a truly tiny window the editor gives
- * way instead, because unusable rails help no one. The context rail only
- * counts against the budget at viewports where CSS actually shows it.
+ * The single source of truth for rendered rail widths. Settings keep the
+ * preferred widths; this derives what the viewport can honor. It reserves
+ * {@link EDITOR_MIN_WIDTH_PX} for the note pane and scales both rails down
+ * proportionally when they do not fit. A rail never shrinks below its range
+ * minimum: on a tiny window the editor gives way instead. The context rail
+ * counts against the budget only at viewports where CSS shows it.
  */
 export function effectiveSidebarWidths(
   viewportWidth: number,
@@ -113,30 +126,30 @@ interface DragState {
   pointerId: number
   startX: number
   startWidth: number
-  /** The widest this drag may go: the range max, minus what the viewport lacks. */
+  /**
+   * The widest this drag may go: the range max, minus what the viewport lacks.
+   */
   cap: number
-  /** Set once travel passes {@link DRAG_ACTIVATE_PX}; a never-activated press is a click. */
+  /**
+   * Set once travel passes {@link DRAG_ACTIVATE_PX}. A never-activated press is a click.
+   */
   activated: boolean
 }
 
 /**
- * The width variables with an *activated* drag in flight. While a variable is
- * listed, `SidebarWidthEffect` must not re-assert the persisted width over it
- * — the async settings hydration can land mid-drag and would yank the rail
- * out from under the pointer. Registration waits for drag activation so a
- * bare press never suppresses a hydration it will not overwrite. The drag's
- * release writes the variable and commits to settings itself, so a skipped
- * re-assert is never left stale.
+ * The width variables with an *activated* drag in flight. `SidebarWidthEffect`
+ * skips re-asserting the persisted width for a listed variable, because the
+ * async settings hydration can land mid-drag and move the rail away from the
+ * pointer. Registration waits for activation, so a bare press never suppresses
+ * a hydration. The release writes the variable and commits it to settings.
  */
 export const activeSidebarWidthDrags = new Set<string>()
 
 /**
- * While a drag is live the cursor must read `col-resize` everywhere (pointer
- * capture routes events to the handle but does not pin the cursor) and text
- * selection must not paint across the panes the pointer sweeps. The chrome is
- * shared across handles: it follows {@link activeSidebarWidthDrags}, so
- * ending one rail's drag while a second pointer still holds the other rail
- * keeps it in place.
+ * While a drag is live, the cursor reads `col-resize` everywhere (pointer
+ * capture does not pin the cursor) and text selection is off. The chrome
+ * follows {@link activeSidebarWidthDrags}, so it stays while a second pointer
+ * still drags the other rail.
  */
 function syncDragChrome(): void {
   const style = document.documentElement.style
@@ -151,11 +164,14 @@ function syncDragChrome(): void {
   }
 }
 
-/** State and handlers driving a sidebar resize handle. */
 export interface SidebarResize {
-  /** The rail's rendered width — live during a drag, viewport-effective otherwise. */
+  /**
+   * The rail's rendered width: live during a drag, viewport-effective otherwise.
+   */
   width: number
-  /** The clamp range, for the separator's `aria-value*` attributes. */
+  /**
+   * The clamp range, for the separator's `aria-value*` attributes.
+   */
   range: SidebarWidthRange
   dragging: boolean
   handlers: {
@@ -169,18 +185,16 @@ export interface SidebarResize {
 }
 
 /**
- * Drag-to-resize for one AppShell sidebar. While the pointer moves, the width
- * is written straight to the panel's CSS variable — no settings churn and no
- * app-wide re-renders at pointer rate; the clamped result commits to the
- * settings document once on release (or per keystroke for the keyboard path),
- * and only when it actually changed. Drags and keystrokes rebase on the
- * rail's *rendered* width and clamp to the room the viewport actually has
- * (see {@link effectiveSidebarWidths}), so the divider always tracks the
- * pointer and an against-the-wall gesture is a no-op rather than a silent
- * rewrite of the saved preference. Double-click restores the fresh-install
- * width, the macOS divider convention. Arrow keys move the divider itself,
- * following ARIA separator semantics: ArrowRight widens the left panel but
- * narrows the right one; Home/End jump to the rail's minimum/maximum.
+ * Drag-to-resize for one AppShell sidebar. During a drag the width goes
+ * straight to the panel's CSS variable, so the app does not re-render at
+ * pointer rate. The clamped result commits to settings once on release (per
+ * keystroke for the keyboard), and only when it changed. Gestures rebase on
+ * the rail's *rendered* width and clamp to the viewport's room (see
+ * {@link effectiveSidebarWidths}), so a gesture against the wall keeps the
+ * saved preference. Double-click restores the fresh-install width (the macOS
+ * divider convention). Arrow keys follow ARIA separator semantics: ArrowRight
+ * widens the left panel and narrows the right one; Home/End jump to the
+ * rail's minimum/maximum.
  */
 export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
   const { side, settingsKey, cssVariable, range, otherAsideLabel } = PANEL_SPECS[panel]
@@ -191,7 +205,7 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
   const dragRef = useRef<DragState | null>(null)
   const [dragWidth, setDragWidth] = useState<number | null>(null)
 
-  // The persisted width, readable from the unmount cleanup below.
+  // Read by the unmount cleanup, which outlives the render's closure.
   const settingsWidthRef = useRef(settingsWidth)
   useEffect(() => {
     settingsWidthRef.current = settingsWidth
@@ -215,11 +229,10 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
     [settingsKey, settingsService],
   )
 
-  // The divider's true starting width: the aside's rendered width, not the
-  // persisted one — the viewport can render the rail narrower than the
-  // setting, and stepping from the setting would leave the divider lagging
-  // the pointer (or a keystroke) by the difference. Layoutless test
-  // environments measure zero and fall back to the setting.
+  // The aside's rendered width, not the persisted one: the viewport can render
+  // the rail narrower than the setting, and stepping from the setting would
+  // make the divider lag the pointer. Layoutless tests measure zero and fall
+  // back to the setting.
   const renderedBaseWidth = useCallback(
     (handle: HTMLElement): number => {
       const rendered = handle.parentElement?.getBoundingClientRect().width
@@ -228,9 +241,8 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
     [range, settingsWidth],
   )
 
-  // The widest a gesture may make this rail right now: its range max, capped
-  // by the viewport minus the note pane's reserve and the other rail's
-  // rendered width (zero when that rail is hidden or absent).
+  // The range max, capped by the viewport minus the note pane's reserve and
+  // the other rail's rendered width (zero when that rail is hidden or absent).
   const gestureCap = useCallback(
     (handle: HTMLElement): number => {
       const shell = handle.parentElement?.parentElement
@@ -267,9 +279,8 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
         startX: event.clientX,
         startWidth,
         // Never below the rendered width: proportional scaling can floor the
-        // other rail at its minimum and leave this one wider than the naive
-        // budget. The cap stops growth; it must not shrink the current state
-        // on the first move.
+        // other rail at its minimum and leave this one wider than the budget.
+        // The cap stops growth and keeps the current width on the first move.
         cap: Math.max(startWidth, gestureCap(event.currentTarget)),
         activated: false,
       }
@@ -305,9 +316,8 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
         return
       }
       dragRef.current = null
-      // A never-activated press is a click, not a drag — it registered no
-      // suppression and commits nothing. An activated drag that returned to
-      // its starting width also commits nothing: there is no change to save.
+      // A never-activated press is a click: it registered no suppression and
+      // commits nothing. A drag back to its starting width commits nothing.
       if (drag.activated) {
         activeSidebarWidthDrags.delete(cssVariable)
         syncDragChrome()
@@ -357,8 +367,8 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
       }
       event.preventDefault()
       next = Math.min(cap, next)
-      // Pressing into a wall (the range or the viewport's room) is a no-op:
-      // nothing moves, so nothing commits and the saved preference survives.
+      // Pressing into a wall (the range or the viewport's room) commits
+      // nothing, so the saved preference survives.
       if (next === base) {
         return
       }
@@ -368,11 +378,9 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
     [side, range, renderedBaseWidth, gestureCap, applyWidth, commitWidth],
   )
 
-  // A drag interrupted by unmount (sidebar collapsed mid-drag, context route
-  // left) never commits, so it must not leave anything behind: the app-wide
-  // cursor and selection overrides come off, and the CSS variable reverts to
-  // the persisted width — otherwise the rail would reopen at the abandoned
-  // in-drag value until the next settings change.
+  // A drag interrupted by unmount (sidebar collapsed, context route left)
+  // never commits. The cleanup removes the cursor and selection overrides and
+  // reverts the CSS variable, so the rail reopens at the persisted width.
   useEffect(() => {
     return () => {
       const drag = dragRef.current
@@ -384,7 +392,7 @@ export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
     }
   }, [applyWidth, cssVariable])
 
-  // The separator's reported value must track viewport scaling, so the hook
+  // The separator's reported value tracks viewport scaling, so the hook
   // re-renders on window resize like `SidebarWidthEffect` does.
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
   useEffect(() => {

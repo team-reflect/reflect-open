@@ -1,11 +1,11 @@
 import { EDITOR_KEY_BINDINGS } from '@meowdown/core'
 
 /**
- * The central keymap registry (Plan 05 step 9). Every shortcut the app binds —
- * editor formatting and headings (meowdown's, listed in `EDITOR_KEY_BINDINGS`),
- * navigation (Plan 06), `[[` autocomplete (Plan 07), `⌘K` (Plan 08), the AI
- * sidebar (Plan 10) — registers in the app's `KeymapService`, which rejects
- * duplicates so bindings can never silently collide across features. This
+ * The central keymap registry. Every shortcut the app binds (editor
+ * formatting and headings from meowdown, listed in `EDITOR_KEY_BINDINGS`,
+ * navigation, `[[` autocomplete, `⌘K`, the AI sidebar) registers in the app's
+ * `KeymapService`, which rejects duplicates so bindings can never silently
+ * collide across features. This
  * module holds the editor-scope table; `registerAppKeymaps` in
  * `lib/shortcuts.ts` registers it at boot.
  */
@@ -31,13 +31,15 @@ const EDITOR_BINDINGS = Object.fromEntries(
   Object.entries(EDITOR_KEY_BINDINGS).filter(([key]) => !SHARED_WITH_APP.has(key)),
 )
 
-/** The editor-scope binding that opens the AI menu on the current selection. */
+/**
+ * The editor-scope binding that opens the AI menu on the current selection.
+ */
 export const AI_MENU_BINDING = 'Mod-Shift-j'
 
 /**
  * Reflect's own editor-scope bindings (bound via `useKeymap` inside the
  * editor, not by meowdown's engine). Declared here, next to meowdown's, so
- * the shortcuts UI lists them — a feature registering its key elsewhere
+ * the shortcuts UI lists them, a feature registering its key elsewhere
  * would fire without ever appearing in the cheat sheet.
  */
 const REFLECT_EDITOR_BINDINGS: Record<string, string> = {

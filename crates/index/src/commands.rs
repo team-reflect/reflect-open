@@ -117,7 +117,6 @@ impl<'a> IndexCommands<'a> {
         Ok(())
     }
 
-    /// Upserts one `index_meta` key.
     fn index_meta_set(&self, key: String, value: String, generation: u64) -> AppResult<()> {
         self.session.set_meta(generation, &key, &value).map(drop)
     }
@@ -149,7 +148,6 @@ impl<'a> IndexCommands<'a> {
             .map(drop)
     }
 
-    /// The value of one `index_meta` key.
     fn index_meta_get(&self, key: String) -> AppResult<Option<String>> {
         self.read(|conn| read::meta::meta(conn, &key))
     }
@@ -159,7 +157,6 @@ impl<'a> IndexCommands<'a> {
         self.read(|conn| read::stats::graph_stats(conn, tag_limit))
     }
 
-    /// The row of the note at `path`.
     fn index_note(&self, path: String) -> AppResult<Option<NoteRow>> {
         self.read(|conn| read::notes::note(conn, &path))
     }
@@ -199,7 +196,6 @@ impl<'a> IndexCommands<'a> {
         self.read(|conn| read::notes::resolve_target(conn, &target, daily_path, &key))
     }
 
-    /// Whether a note is indexed at `path`.
     fn index_path_taken(&self, path: String) -> AppResult<bool> {
         self.read(|conn| read::notes::path_taken(conn, &path))
     }
@@ -320,7 +316,6 @@ impl<'a> IndexCommands<'a> {
         self.read(|conn| read::suggest::winning_aliases(conn, &paths))
     }
 
-    /// The `private` flag of each indexed path in `paths`.
     fn index_note_privacy(&self, paths: Vec<String>) -> AppResult<Vec<NotePrivacy>> {
         self.read(|conn| read::notes::privacy(conn, &paths))
     }
@@ -386,10 +381,8 @@ macro_rules! index_dispatch {
         desktop { $( $desktop:tt )* }
         shell { $( $shell:tt )* }
     ) => {
-        /// The commands that write the index.
         pub const INDEX_WRITE_COMMANDS: &[&str] = &[$( stringify!($write) ),*];
 
-        /// The commands that read the index.
         pub const INDEX_READ_COMMANDS: &[&str] = &[$( stringify!($read) ),*];
 
         impl IndexCommands<'_> {
@@ -420,7 +413,6 @@ macro_rules! index_dispatch {
 
 reflect_types::commands!(index_dispatch);
 
-/// Whether [`IndexCommands::dispatch`] has `command`.
 pub fn is_index_command(command: &str) -> bool {
     INDEX_WRITE_COMMANDS.contains(&command) || INDEX_READ_COMMANDS.contains(&command)
 }

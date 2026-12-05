@@ -24,11 +24,9 @@ export interface AssetReferencesDeps {
  */
 export interface AssetReferences {
   /**
-   * The notes that reference an asset (Plan 20). Used only to find
-   * *candidates* cheaply: the asset-description privacy gate re-reads each
-   * candidate's live markdown before trusting it, so an index that lags the
-   * watcher can never cause a private note to be missed for long (any
-   * reference is written by a note change that itself triggers re-indexing).
+   * The notes that reference an asset, according to the index. The result
+   * is a candidate list: it can lag the watcher, so a caller that gates on it
+   * re-reads each candidate's live markdown.
    *
    * `assetPath` is the canonical graph-relative path, e.g.
    * `assets/diagram.png`. The query matches both that exact spelling and the

@@ -12,7 +12,7 @@ import { useDateFormat } from '@/providers/settings-provider.tsx'
 import { useRouterState } from '@/routing/router.tsx'
 
 /**
- * A secondary note window's whole surface: the routed view, full-bleed — no
+ * A secondary note window's whole surface: the routed view, full-bleed, no
  * workspace sidebar, context panel, palette, or dialogs. A note window is an
  * editing surface; every other affordance lives in the main window.
  *
@@ -28,7 +28,7 @@ export function NoteWindowContent(): ReactElement {
   const today = useToday()
   const dailyDate = route.kind === 'daily' ? route.date : route.kind === 'today' ? today : null
 
-  // The OS window title follows the shown note — the day label for dailies,
+  // The OS window title follows the shown note, the day label for dailies,
   // the indexed title otherwise (it tracks renames because the row rides the
   // same query cache the pane invalidates on index writes).
   const { row: noteRow, settled } = useNoteRowState(route.kind === 'note' ? route.path : '')

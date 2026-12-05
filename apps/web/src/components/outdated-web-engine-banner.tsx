@@ -3,7 +3,9 @@ import { useState, type ReactElement } from 'react'
 import { InlineAlert } from '@/components/inline-alert.tsx'
 import { Button } from '@/components/ui/button.tsx'
 
-/** The editor colors use `light-dark()`, which Safari supports from 17.5. */
+/**
+ * The editor colors use `light-dark()`, which Safari supports from 17.5.
+ */
 const SUPPORTS_LIGHT_DARK = CSS.supports('color', 'light-dark(#000, #fff)')
 
 /**

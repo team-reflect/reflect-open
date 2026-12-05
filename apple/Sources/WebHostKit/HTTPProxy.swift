@@ -28,7 +28,7 @@ public final class HTTPProxy: SchemeRoute {
   ]
 
   /// The configuration of the shared session: no cookies, no cache, no waiting
-  /// for a network, and 60 s without data fails a request.
+  /// for a network, and an idle timeout per request.
   public nonisolated static func makeConfiguration() -> URLSessionConfiguration {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.httpCookieAcceptPolicy = .never

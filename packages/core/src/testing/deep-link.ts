@@ -58,9 +58,7 @@ class TestDeepLinkSourceImpl implements TestDeepLinkSource {
 }
 
 /**
-
  * An in-memory {@link DeepLinkSource}; `current` holds the launch URLs.
-
  */
 export function createTestDeepLinkSource(options?: {
   current?: string[] | null

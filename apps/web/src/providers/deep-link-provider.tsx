@@ -3,13 +3,6 @@ import { useGraphSession } from '@/providers/graph-provider.tsx'
 import { useRouterActions } from '@/routing/router.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/**
- * Routes incoming `reflect://` URLs into the open graph session: has the
- * `DeepLinkRouter` serve this workspace, which replays anything
- * that arrived before a graph was open. No UI — outcomes surface as
- * navigation or a toast inside the service's handler.
- */
-
 interface DeepLinkProviderProps {
   /**
    * Shows the results of a `reflect://search` link.
@@ -18,6 +11,10 @@ interface DeepLinkProviderProps {
   children: ReactNode
 }
 
+/**
+ * Routes incoming `reflect://` URLs into the open graph session. The
+ * `DeepLinkRouter` replays anything that arrived before a graph was open.
+ */
 export function DeepLinkProvider({ search, children }: DeepLinkProviderProps): ReactElement {
   const { navigate } = useRouterActions()
   const { deepLinkRouter, linkNavigation } = useAppServices()

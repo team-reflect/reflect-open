@@ -7,7 +7,7 @@ import type { ChatTurn } from '@reflect/core'
  *
  * Tool activity and notices are chrome around the answer rather than part of
  * it, so they never reach the clipboard. Returns `null` when the turn carries
- * no answer text — the caller renders no copy affordance at all.
+ * no answer text, the caller renders no copy affordance at all.
  */
 export function assistantReplyMarkdown(turn: ChatTurn): string | null {
   const chunks: string[] = []

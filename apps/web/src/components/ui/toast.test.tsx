@@ -27,7 +27,6 @@ function toastElements(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="toast"]')]
 }
 
-/** Asserts the values are strictly increasing, without index gymnastics. */
 function expectAscending(values: number[]): void {
   expect(values).toEqual([...values].sort((left, right) => left - right))
   expect(new Set(values).size).toBe(values.length)
