@@ -297,7 +297,7 @@ function reportRun(path: string, startMs: number): void {
     .filter((run) => statSync(run).mtimeMs >= startMs)
     .toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
   if (!newest) {
-    report('turbo run', ['turbo wrote no run summary.'])
+    report('Turborepo summary', ['turbo wrote no run summary.'])
     return
   }
   const text = readFileSync(newest, 'utf8')
@@ -307,7 +307,10 @@ function reportRun(path: string, startMs: number): void {
   const rows: string[][] = []
   let downloaded = 0
   let uploaded = 0
-  for (const task of summary.tasks) {
+  const tasks = summary.tasks.toSorted(
+    (a, b) => (a.execution?.startTime ?? Infinity) - (b.execution?.startTime ?? Infinity),
+  )
+  for (const task of tasks) {
     const archive = `${CACHE_DIR}/${task.hash}.tar.zst`
     const bytes = existsSync(archive) ? statSync(archive).size : 0
     if (task.cache.source === 'REMOTE') {
@@ -322,7 +325,7 @@ function reportRun(path: string, startMs: number): void {
       : task.cache.status
     rows.push([`\`${task.taskId}\``, `\`${task.hash}\``, cache, formatBytes(bytes), time])
   }
-  report('turbo run', [
+  report('Turborepo summary', [
     ...formatTable(['Task', 'Hash', 'Cache', 'Archive', 'Time'], rows),
     '',
     process.env.TURBO_TOKEN
