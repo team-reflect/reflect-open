@@ -17,13 +17,17 @@ function renderError(error: Error): string {
  * The rendered text goes into the message, because `createTauriLogger` drops
  * the stack of an `Error` cause.
  */
-export function installUncaughtErrorLogging(target: EventTarget, logger: LoggerService): void {
+export function installUncaughtErrorLogging(
+  target: Pick<Window, 'addEventListener'>,
+  logger: LoggerService,
+): void {
   target.addEventListener('error', (event) => {
-    const { error, message } = event as Event & { error: unknown; message: string }
+    const error: unknown = event.error
+    const { message } = event
     logger.error(`uncaught error: ${error instanceof Error ? renderError(error) : message}`)
   })
   target.addEventListener('unhandledrejection', (event) => {
-    const { reason } = event as Event & { reason: unknown }
+    const reason: unknown = event.reason
     logger.error(
       `unhandled rejection: ${reason instanceof Error ? renderError(reason) : String(reason)}`,
     )
