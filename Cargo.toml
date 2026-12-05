@@ -11,6 +11,7 @@ members = [
   "crates/graph-io",
   "crates/git",
   "crates/git2-rustls",
+  "crates/git2-ssh",
   "crates/graph-paths",
   "crates/index",
   "crates/index-schema",
@@ -69,6 +70,7 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 # HTTP and HTTPS transport on Unix.
 git2 = { version = "0.21.0", default-features = false, features = ["cred", "vendored-libgit2"] }
 git2-rustls = { path = "crates/git2-rustls" }
+git2-ssh = { path = "crates/git2-ssh" }
 http-range-header = "1.0.0"
 ignore = "0.4.34"
 image = { version = "0.25.10", default-features = false }

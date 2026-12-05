@@ -122,10 +122,11 @@ impl From<git2::Error> for AppError {
         // because the auth state never blocks the next cycle's retry.
         //
         // SSH (Plan 16): Certificate code = host-key verification failure, and
-        // Ssh-class errors (no agent, rejected keys, handshake) are all fixed
-        // by user action, so they surface as Auth (needs attention) rather
-        // than retrying as Network. An ssh *connectivity* failure carries the
-        // Net class and still lands in Network.
+        // Ssh-class errors (rejected keys, no `ssh` program, a remote that
+        // refuses the repository) are all fixed by user action, so they
+        // surface as Auth (needs attention) rather than retrying as Network.
+        // An ssh *connectivity* failure carries the Net class and still lands
+        // in Network.
         //
         // A libgit2 build without a transport for the remote's scheme (ssh on
         // Android) fails with the Net class, but no retry fixes it.

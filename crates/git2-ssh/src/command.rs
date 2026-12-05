@@ -1,0 +1,313 @@
+//! The remote of an SSH URL and the `ssh` command line that reaches it, as in
+//! `parse_connect_url` and `git_connect` of Git's `connect.c`.
+
+use std::ffi::OsString;
+use std::time::Duration;
+
+use percent_encoding::percent_decode_str;
+
+use crate::transport::Config;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Remote {
+    pub(crate) user: Option<String>,
+    pub(crate) host: String,
+    pub(crate) port: Option<u16>,
+    pub(crate) path: String,
+}
+
+impl Remote {
+    /// Reads `ssh://[user@]host[:port]/path` (and its `ssh+git` and `git+ssh`
+    /// schemes), or the scp form `[user@]host:path`. The URL form is
+    /// percent-decoded, the scp form is not.
+    pub(crate) fn parse(url: &str) -> Result<Self, String> {
+        let invalid = |reason: &str| format!("'{url}' is not an SSH remote: {reason}");
+        let remote = match url.split_once("://") {
+            Some((scheme, rest)) => {
+                if !matches!(scheme, "ssh" | "ssh+git" | "git+ssh") {
+                    return Err(invalid("the scheme is not ssh"));
+                }
+                let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+                // `ssh://host/~user/repo` is relative to a home directory.
+                let path = path
+                    .strip_prefix('/')
+                    .filter(|path| path.starts_with('~'))
+                    .unwrap_or(path);
+                let (user, host_port) = split_user(authority);
+                let (host, port) =
+                    split_port(host_port).ok_or_else(|| invalid("the port is not a number"))?;
+                Self {
+                    user: user.map(decode),
+                    host: decode(host),
+                    port,
+                    path: decode(path),
+                }
+            }
+            None => {
+                let (user, rest) = split_user_scp(url);
+                let (host, path) = match rest.strip_prefix('[') {
+                    Some(bracketed) => {
+                        let (host, after) = bracketed
+                            .split_once(']')
+                            .ok_or_else(|| invalid("a bracket is not closed"))?;
+                        let path = after
+                            .strip_prefix(':')
+                            .ok_or_else(|| invalid("no ':' after the host"))?;
+                        (host, path)
+                    }
+                    None => rest
+                        .split_once(':')
+                        .ok_or_else(|| invalid("no ':' after the host"))?,
+                };
+                if host.contains('/') {
+                    return Err(invalid("it is a local path"));
+                }
+                Self {
+                    user: user.map(str::to_owned),
+                    host: host.to_owned(),
+                    port: None,
+                    path: path.to_owned(),
+                }
+            }
+        };
+        remote.check().map_err(invalid)?;
+        Ok(remote)
+    }
+
+    /// Refuses a part that `ssh` or the remote shell could read as something
+    /// else.
+    fn check(&self) -> Result<(), &'static str> {
+        if self.host.is_empty() {
+            return Err("the host is empty");
+        }
+        if self.path.is_empty() {
+            return Err("the path is empty");
+        }
+        let parts = [Some(&self.host), self.user.as_ref(), Some(&self.path)];
+        for part in parts.into_iter().flatten() {
+            if part.starts_with('-') {
+                return Err("a part starts with '-'");
+            }
+            if part.chars().any(char::is_control) {
+                return Err("a part holds a control character");
+            }
+        }
+        Ok(())
+    }
+
+    /// The arguments of `ssh` that run `service` on the remote.
+    pub(crate) fn arguments(&self, config: &Config, service: &str) -> Vec<OsString> {
+        let mut arguments: Vec<OsString> = Vec::new();
+        for option in [
+            "BatchMode=yes".to_owned(),
+            format!("ConnectTimeout={}", whole_seconds(config.connect_timeout)),
+            "ServerAliveInterval=15".to_owned(),
+            "ServerAliveCountMax=2".to_owned(),
+        ] {
+            arguments.push("-o".into());
+            arguments.push(option.into());
+        }
+        arguments.extend(config.extra_args.iter().cloned());
+        if let Some(port) = self.port {
+            arguments.push("-p".into());
+            arguments.push(port.to_string().into());
+        }
+        if let Some(user) = &self.user {
+            arguments.push("-l".into());
+            arguments.push(user.into());
+        }
+        arguments.push("--".into());
+        arguments.push((&self.host).into());
+        arguments.push(format!("{service} {}", quote(&self.path)).into());
+        arguments
+    }
+}
+
+/// `user@rest`, where the user ends at the last `@`.
+fn split_user(authority: &str) -> (Option<&str>, &str) {
+    match authority.rsplit_once('@') {
+        Some((user, rest)) => (Some(user).filter(|user| !user.is_empty()), rest),
+        None => (None, authority),
+    }
+}
+
+/// `user@rest` of the scp form, where the user ends at the first `@` before
+/// the `:` of the path.
+fn split_user_scp(url: &str) -> (Option<&str>, &str) {
+    let end = url.find(':').unwrap_or(url.len());
+    match url[..end].find('@') {
+        Some(at) => (
+            Some(&url[..at]).filter(|user| !user.is_empty()),
+            &url[at + 1..],
+        ),
+        None => (None, url),
+    }
+}
+
+/// `host[:port]` or `[host][:port]`. `None` for a port that is not a number.
+fn split_port(host_port: &str) -> Option<(&str, Option<u16>)> {
+    let (host, port) = match host_port.strip_prefix('[') {
+        Some(bracketed) => {
+            let (host, after) = bracketed.split_once(']')?;
+            (host, after.strip_prefix(':'))
+        }
+        None => match host_port.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (host_port, None),
+        },
+    };
+    let port = match port {
+        // `ssh://host:/path` has no port, as in Git.
+        Some("") | None => None,
+        Some(port) => Some(port.parse().ok().filter(|&port| port != 0)?),
+    };
+    Some((host, port))
+}
+
+fn decode(part: &str) -> String {
+    percent_decode_str(part).decode_utf8_lossy().into_owned()
+}
+
+fn whole_seconds(duration: Duration) -> u64 {
+    duration.as_secs().max(1)
+}
+
+/// Quotes `text` for a POSIX shell, as `sq_quote_buf` in Git's `quote.c`.
+pub(crate) fn quote(text: &str) -> String {
+    let mut quoted = String::with_capacity(text.len() + 2);
+    quoted.push('\'');
+    for character in text.chars() {
+        match character {
+            '\'' => quoted.push_str("'\\''"),
+            '!' => quoted.push_str("'\\!'"),
+            other => quoted.push(other),
+        }
+    }
+    quoted.push('\'');
+    quoted
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    fn remote(user: Option<&str>, host: &str, port: Option<u16>, path: &str) -> Remote {
+        Remote {
+            user: user.map(str::to_owned),
+            host: host.to_owned(),
+            port,
+            path: path.to_owned(),
+        }
+    }
+
+    #[test]
+    fn parses_the_url_forms_of_git() {
+        let cases = [
+            (
+                "ssh://host/repo.git",
+                remote(None, "host", None, "/repo.git"),
+            ),
+            (
+                "ssh://git@host:2222/a/b.git",
+                remote(Some("git"), "host", Some(2222), "/a/b.git"),
+            ),
+            ("ssh+git://host/repo", remote(None, "host", None, "/repo")),
+            ("git+ssh://host/repo", remote(None, "host", None, "/repo")),
+            ("ssh://host:/repo", remote(None, "host", None, "/repo")),
+            ("ssh://host/~/repo", remote(None, "host", None, "~/repo")),
+            (
+                "ssh://host/~ada/repo",
+                remote(None, "host", None, "~ada/repo"),
+            ),
+            (
+                "ssh://[::1]:22/repo",
+                remote(None, "::1", Some(22), "/repo"),
+            ),
+            (
+                "ssh://a%40b@host/my%20repo",
+                remote(Some("a@b"), "host", None, "/my repo"),
+            ),
+            ("ssh://@host/repo", remote(None, "host", None, "/repo")),
+            (
+                "git@github.com:ada/repo.git",
+                remote(Some("git"), "github.com", None, "ada/repo.git"),
+            ),
+            ("host:repo", remote(None, "host", None, "repo")),
+            (
+                "host:/srv/my%20repo",
+                remote(None, "host", None, "/srv/my%20repo"),
+            ),
+            ("[::1]:repo", remote(None, "::1", None, "repo")),
+            ("git@[::1]:repo", remote(Some("git"), "::1", None, "repo")),
+        ];
+        for (url, expected) in cases {
+            assert_eq!(Remote::parse(url), Ok(expected), "{url}");
+        }
+    }
+
+    #[test]
+    fn refuses_what_ssh_could_read_as_an_option() {
+        for url in [
+            "ssh://-oProxyCommand=touch%20x/repo",
+            "ssh://-oProxyCommand=x@host/repo",
+            "-oProxyCommand=x:repo",
+            "ssh://host/repo%0Aid",
+            "ssh://host%00/repo",
+            "host:-repo",
+            "ssh://host",
+            "ssh://host:x/repo",
+            "ssh://host:0/repo",
+            "ssh:///repo",
+            "dir/host:repo",
+            "https://host/repo",
+            "host:",
+        ] {
+            assert!(Remote::parse(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn quotes_as_git() {
+        assert_eq!(quote("a b"), "'a b'");
+        assert_eq!(quote("it's"), "'it'\\''s'");
+        assert_eq!(quote("hi!"), "'hi'\\!''");
+    }
+
+    #[test]
+    fn builds_the_command_line() {
+        let config = Config {
+            program: PathBuf::from("ssh"),
+            extra_args: vec!["-F".into(), "/dev/null".into()],
+            connect_timeout: Duration::from_millis(10_500),
+            idle_timeout: Duration::from_secs(30),
+        };
+
+        let arguments = remote(Some("git"), "host", Some(2222), "/a b.git")
+            .arguments(&config, "git-upload-pack");
+
+        assert_eq!(
+            arguments,
+            [
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=10",
+                "-o",
+                "ServerAliveInterval=15",
+                "-o",
+                "ServerAliveCountMax=2",
+                "-F",
+                "/dev/null",
+                "-p",
+                "2222",
+                "-l",
+                "git",
+                "--",
+                "host",
+                "git-upload-pack '/a b.git'",
+            ]
+        );
+    }
+}

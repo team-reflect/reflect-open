@@ -1,13 +1,18 @@
 # Back up to any git host (SSH)
 
+SSH remotes work in the desktop app. The iOS and Android apps sync over
+HTTPS only.
+
 Settings → Sync connects GitHub, or any HTTPS host with a username and a
 token ("Other host"). For an SSH remote (GitLab, Gitea, Codeberg, your own
 server) or a bare repo on a NAS, wire the remote yourself and Reflect's sync
 loop adopts it (Plan 16).
 
 The contract: **if `ssh -T git@host` works in your terminal, sync works.**
-Reflect authenticates SSH remotes through your ssh-agent and never stores SSH
-credentials. The managed GitHub sign-in is never sent anywhere but github.com.
+Reflect runs the `ssh` program of your system (`/usr/bin/ssh` on macOS), so
+your `~/.ssh/config`, keys, agent and `known_hosts` apply. Reflect never stores
+SSH credentials. `ssh` runs with `BatchMode=yes`: it never asks for a
+password or a passphrase, so the key must be in the agent or have none. The managed GitHub sign-in is never sent anywhere but github.com.
 
 ## Recipe
 
@@ -38,10 +43,11 @@ from the files, and the remote is adopted automatically.
 Failures surface in Settings → Sync (and the sidebar dot) and retry on
 focus. Sync never wedges.
 
-- **"the SSH agent offered no key this host accepts"**: `ssh-add` your key,
-  confirm `ssh -T git@<host>` works, refocus Reflect.
-- **Unknown host key**: connect once with `ssh <host>` so it lands in
-  `~/.ssh/known_hosts`. Reflect never bypasses host-key verification.
+- **"Permission denied (publickey)"**: `ssh-add` your key, confirm
+  `ssh -T git@<host>` works, refocus Reflect.
+- **"Host key verification failed"**: connect once with `ssh <host>` so the
+  key lands in `~/.ssh/known_hosts`. Reflect never bypasses host-key
+  verification.
 - **HTTPS remote without a sign-in**: add one in Settings → Sync, or switch
   to the SSH URL with `git remote set-url origin git@host:owner/repo.git`.
 

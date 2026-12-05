@@ -79,7 +79,8 @@ pub unsafe fn set_network_timeouts() {
 }
 
 /// Sends Git over HTTP through `git2-rustls`, with rustls and the certificate
-/// verifier of the system. Calls after the first do nothing.
+/// verifier of the system, and on desktop Unix over SSH through the `ssh`
+/// program of the system. Calls after the first do nothing.
 ///
 /// # Errors
 ///
@@ -120,7 +121,26 @@ pub unsafe fn register_transports() -> Result<(), String> {
             .new_agent();
         // SAFETY: the caller keeps other threads out of libgit2.
         unsafe { git2_rustls::register(agent) }
-            .map_err(|error| format!("Git has no HTTP transport: {error}"))
+            .map_err(|error| format!("Git has no HTTP transport: {error}"))?;
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        {
+            let ssh = git2_ssh::Config {
+                program: if cfg!(target_os = "macos") {
+                    // A GUI app gets a short `PATH`, and the system client
+                    // reads the keychain.
+                    "/usr/bin/ssh".into()
+                } else {
+                    "ssh".into()
+                },
+                extra_args: Vec::new(),
+                connect_timeout: connect,
+                idle_timeout: io,
+            };
+            // SAFETY: as above.
+            unsafe { git2_ssh::register(ssh) }
+                .map_err(|error| format!("Git has no SSH transport: {error}"))?;
+        }
+        Ok(())
     });
     registered.clone()
 }

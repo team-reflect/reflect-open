@@ -443,6 +443,10 @@ jobs:
         if: matrix.name == 'Linux'
         run: cargo shear
 
+      - name: No OpenSSL
+        if: matrix.name == 'Linux'
+        run: ./scripts/check-no-openssl.sh
+
   test-android:
     needs: classify
     if: needs.classify.outputs.test-android == 'true'

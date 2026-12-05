@@ -18,12 +18,9 @@ reflect-types = { workspace = true, features = ["git2"] }
 [target.'cfg(windows)'.dependencies]
 git2 = { workspace = true, features = ["https", "ssh"] }
 
-# Everything is vendored/static: libssh2 and openssl must never link against
-# homebrew dylibs the distributed app won't have (libssh2-sys only consults
-# pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins
-# the rest).
-[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
-git2 = { workspace = true, features = ["ssh", "vendored-openssl"] }
+# The `ssh` program of the system carries SSH remotes on desktop Unix.
+[target.'cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))'.dependencies]
+git2-ssh = { workspace = true }
 
 # `git2-rustls` is the HTTP and HTTPS transport on Unix.
 [target.'cfg(unix)'.dependencies]
