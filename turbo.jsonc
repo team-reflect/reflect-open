@@ -86,7 +86,7 @@
       "inputs": [
         "**/*.swift",
         ".swift-format",
-        "scripts/check-swift.sh",
+        "scripts/lint-swift.sh",
         ".github/actions/setup-xcode/action.yml",
       ],
       "outputs": [],
