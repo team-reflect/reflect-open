@@ -116,11 +116,14 @@ impl Sender {
             .unwrap_or_else(|_| Err(Failure::Http("the HTTP sender panicked".to_owned())))
     }
 
-    fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
+    fn write(&mut self, data: Vec<u8>) -> Result<(), Failure> {
+        if data.is_empty() {
+            return Ok(());
+        }
         let sent = self
             .writer
             .as_ref()
-            .is_some_and(|writer| writer.send(Ok(data.to_vec())).is_ok());
+            .is_some_and(|writer| writer.send(Ok(data)).is_ok());
         if sent {
             return Ok(());
         }
@@ -376,12 +379,12 @@ extern "C" fn write_stream(
             }
             Body::Buffered(request) => {
                 let mut sender = subtransport.stream(&stream.url, stream.service)?;
-                sender.write(&std::mem::take(request))?;
-                sender.write(data)?;
+                sender.write(std::mem::take(request))?;
+                sender.write(data.to_vec())?;
                 stream.request = Body::Streamed(sender);
                 Ok(())
             }
-            Body::Streamed(sender) => sender.write(data),
+            Body::Streamed(sender) => sender.write(data.to_vec()),
         }
     })
 }

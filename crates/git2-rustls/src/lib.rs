@@ -10,7 +10,8 @@
 //! or a push. The `certificate_check` callback and the proxy options
 //! have no effect. A request body over 1 MiB goes out in chunks after a probe
 //! request, as with `http.postBuffer` in Git, so a push never holds its whole
-//! pack in memory.
+//! pack in memory. The per-read and per-write timeouts of the agent bound
+//! every wait of the transport, freeing a stream included.
 
 mod session;
 mod transport;
