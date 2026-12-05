@@ -7,10 +7,10 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:safari": "wxt build -b safari --mv3",
+    "test": "vitest run",
     "zip": "WXT_STORE_BUILD=true wxt zip",
     "zip:unpacked": "wxt zip",
-    "gen:wxt": "wxt prepare",
-    "test": "vitest run"
+    "gen:wxt": "wxt prepare"
   },
   "dependencies": {
     "@post-embed/exporter": "^0.5.0",
