@@ -2,7 +2,7 @@ import { foldKey } from '../markdown/index.ts'
 import { displayNoteTitle } from '../markdown/note-title.ts'
 import type { DatabaseService } from './database-service.ts'
 import type { ParsedSearchQuery } from './filter-query.ts'
-import { HIGHLIGHT_START } from './search.ts'
+import { displaySnippet, HIGHLIGHT_START } from './search.ts'
 import { highlightTitle } from './title-highlight.ts'
 import type { WikiResolverService } from './wiki-resolver-service.ts'
 
@@ -130,7 +130,7 @@ class SearchServiceImpl implements SearchService {
       ...row,
       // SQLite returns an unmarked body fragment when only the title matched.
       // That is not a search snippet and would be misleading in the result row.
-      snippet: snippet?.includes(HIGHLIGHT_START) === true ? snippet : null,
+      snippet: snippet?.includes(HIGHLIGHT_START) === true ? displaySnippet(snippet) : null,
       // The FTS markers describe the complete title; the same display
       // derivation keeps them aligned with the shortened title they highlight.
       highlightedTitle: hasText
