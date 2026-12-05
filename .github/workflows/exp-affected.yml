@@ -1,0 +1,43 @@
+# Temporary experiment: how `turbo query affected` resolves the base of a pull
+# request in GitHub Actions. Not for merging.
+name: exp-affected
+on: pull_request
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  affected:
+    strategy:
+      fail-fast: false
+      matrix:
+        depth: [1, 0]
+    name: affected (fetch-depth ${{ matrix.depth }})
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ matrix.depth }}
+      - uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-scope: node
+      - name: Context
+        run: |
+          echo "GITHUB_BASE_REF=$GITHUB_BASE_REF GITHUB_HEAD_REF=$GITHUB_HEAD_REF GITHUB_SHA=$GITHUB_SHA"
+          git log --oneline -3 || true
+          git rev-parse --is-shallow-repository
+          git branch -a
+      - name: turbo query affected (no base)
+        run: |
+          start=$(date +%s%N)
+          pnpm turbo query affected > affected.json 2> affected.err || echo "exit $?"
+          echo "took $(( ($(date +%s%N) - start) / 1000000 )) ms"
+          cat affected.err
+          jq -r '.data.affectedTasks.items[] | "\(.fullName) \(.reason.__typename)"' affected.json | sort
+          jq -r '.data.affectedTasks.items | length' affected.json
+      - name: turbo run --affected --dry=json
+        run: |
+          pnpm turbo run //#typecheck //#vitest:browser @reflect/ios#test @reflect/apple#test:swift reflect-workspace#lint reflect-workspace#check:lockfile @reflect/android#build --affected --dry=json > dry.json 2> dry.err || echo "exit $?"
+          cat dry.err
+          jq -r '.tasks[].taskId' dry.json | sort
