@@ -79,7 +79,7 @@ pub unsafe fn set_network_timeouts() {
 ///
 /// No other thread runs a libgit2 operation during the call.
 #[cfg(unix)]
-pub unsafe fn register_transports() -> Result<(), git2_rustls::RegisterError> {
+pub unsafe fn register_transports() -> Result<(), String> {
     use std::sync::OnceLock;
     use std::time::Duration;
 
@@ -94,7 +94,7 @@ pub unsafe fn register_transports() -> Result<(), git2_rustls::RegisterError> {
         Duration::from_millis(IO_TIMEOUT_MS.unsigned_abs().into()),
     );
 
-    static REGISTERED: OnceLock<Result<(), git2_rustls::RegisterError>> = OnceLock::new();
+    static REGISTERED: OnceLock<Result<(), String>> = OnceLock::new();
     let registered = REGISTERED.get_or_init(|| {
         // An installed provider stays.
         let _ = rustls::crypto::ring::default_provider().install_default();
@@ -111,6 +111,7 @@ pub unsafe fn register_transports() -> Result<(), git2_rustls::RegisterError> {
             .new_agent();
         // SAFETY: the caller keeps other threads out of libgit2.
         unsafe { git2_rustls::register(agent) }
+            .map_err(|error| format!("Git has no HTTP transport: {error}"))
     });
     registered.clone()
 }

@@ -173,7 +173,7 @@ impl Read for ChunkReader {
 }
 
 /// libgit2 did not take the transport.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct RegisterError(String);
 
 impl fmt::Display for RegisterError {

@@ -105,7 +105,7 @@ impl Core {
         #[cfg(unix)]
         if let Err(error) = unsafe { reflect_git::register_transports() } {
             // The app runs without Git: only the sync fails.
-            tracing::warn!("Git has no HTTP transport: {error}");
+            tracing::warn!("{error}");
         }
         reflect_git::configure_libgit2();
         let runtime = tokio::runtime::Builder::new_multi_thread()
