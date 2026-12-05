@@ -1,6 +1,6 @@
 #!/bin/bash
 # The "Build Rust core" phase of Reflect.xcodeproj: builds
-# target/apple/ReflectCore.xcframework through scripts/build-ffi.ts for the
+# apps/ios/build/rust/ReflectCore.xcframework through scripts/build-ffi.ts for the
 # SDK of the current build. A Debug build uses the dev profile. A Debug-Dev
 # simulator build runs the `reflect-ffi#build:ios-simulator` turbo task, which
 # restores the xcframework from the turbo cache when the Rust inputs match.

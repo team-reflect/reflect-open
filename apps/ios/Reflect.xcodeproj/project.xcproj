@@ -48,7 +48,7 @@
       "kind": "group",
       "name": "Frameworks",
       "children": [
-        { "path": "../../target/apple/ReflectCore.xcframework", "target-membership": [ "Reflect/frameworks" ] },
+        { "path": "build/rust/ReflectCore.xcframework", "target-membership": [ "Reflect/frameworks" ] },
       ],
     }, {
       "kind": "group",

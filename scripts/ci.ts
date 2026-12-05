@@ -55,12 +55,7 @@ interface Job {
 // this JSON into the config). `pnpm sidecar` still stages them for dev and
 // release builds.
 const RUST_ENV = { TAURI_CONFIG: '{"bundle":{"externalBin":null}}' }
-const RUST_TASKS = [
-  'reflect-workspace#check:lockfile',
-  'reflect-workspace#test',
-  'reflect-workspace#lint',
-  'reflect-workspace#format:check',
-]
+const RUST_TASKS = ['reflect-workspace#test', 'reflect-workspace#lint']
 
 const JOBS = {
   'test-node': {
@@ -126,6 +121,8 @@ const JOBS = {
         env: RUST_ENV,
         tasks: [
           ...RUST_TASKS,
+          'reflect-workspace#check:lockfile',
+          'reflect-workspace#format:check',
           'reflect-workspace#lint:wasm',
           'reflect-workspace#check:unused-deps',
           'reflect-workspace#check:openssl',
