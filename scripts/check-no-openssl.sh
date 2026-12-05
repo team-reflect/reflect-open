@@ -7,8 +7,8 @@ FORBIDDEN='^(openssl-sys|openssl-src|libssh2-sys) '
 
 status=0
 for target in "${TARGETS[@]}"; do
-  found=$(cargo tree --locked --workspace --target "$target" -e normal,build --prefix none -f '{p}' \
-    | grep -E "$FORBIDDEN" | sort -u || true)
+  tree=$(cargo tree --locked --workspace --target "$target" -e normal,build --prefix none -f '{p}')
+  found=$( (grep -E "$FORBIDDEN" <<<"$tree" || true) | cut -d' ' -f1 | sort -u | paste -sd' ' -)
   if [[ -n $found ]]; then
     echo "::error::$target depends on: $found"
     status=1

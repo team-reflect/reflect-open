@@ -1,15 +1,16 @@
 //! Fetches and pushes through the system `ssh` against a local `sshd`.
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use git2::{ErrorClass, ErrorCode, FetchOptions, Oid, Repository};
+use git2::{ErrorClass, ErrorCode, FetchOptions, Oid, RemoteCallbacks, Repository};
 use tempfile::TempDir;
 
 const IDLE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -96,6 +97,8 @@ struct Server {
     sshd: Child,
     port: u16,
     head: Oid,
+    /// Keeps the aliases of servers apart when a port is used again.
+    id: usize,
 }
 
 impl Server {
@@ -124,15 +127,17 @@ impl Server {
             format!(
                 "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\n\
                  PasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\n\
-                 StrictModes no\nPidFile none\n",
+                 StrictModes no\nPidFile none\nMaxStartups 100\n",
                 path.join("host_key").display(),
                 path.join("authorized_keys").display(),
             ),
         )
         .unwrap();
-        let sshd = Command::new(sshd())
+        let log = path.join("sshd.log");
+        let mut sshd = Command::new(sshd())
             .arg("-D")
-            .arg("-e")
+            .arg("-E")
+            .arg(&log)
             .arg("-f")
             .arg(path.join("sshd_config"))
             .stdout(Stdio::null())
@@ -140,44 +145,64 @@ impl Server {
             .spawn()
             .unwrap();
         let start = Instant::now();
-        while TcpStream::connect(("127.0.0.1", port)).is_err() {
-            assert!(
-                start.elapsed() < Duration::from_secs(10),
-                "sshd did not start"
-            );
+        while !answers(port) {
+            let exited = sshd.try_wait().unwrap().is_some();
+            if exited || start.elapsed() > Duration::from_secs(10) {
+                let _ = sshd.kill();
+                let _ = sshd.wait();
+                panic!(
+                    "sshd did not start:\n{}",
+                    fs::read_to_string(&log).unwrap_or_default()
+                );
+            }
             thread::sleep(Duration::from_millis(50));
         }
         let head = commit(
             &Repository::init_bare(path.join("remote.git")).unwrap(),
             "first",
         );
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
         Self {
             root,
             sshd,
             port,
             head,
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
 
     /// A host of the shared config that reaches this server with `key` and
     /// `known_hosts`.
     fn host(&self, name: &str, port: u16, key: &str, known_hosts: &str) -> String {
-        let alias = format!("{name}-{}", self.port);
-        let path = self.root.path();
         let user = std::env::var("USER").unwrap();
+        self.host_with(
+            name,
+            key,
+            known_hosts,
+            &[format!("Port {port}"), format!("User {user}")],
+        )
+    }
+
+    /// A host of the shared config with `login` lines added.
+    fn host_with(&self, name: &str, key: &str, known_hosts: &str, login: &[String]) -> String {
+        let alias = format!("{name}-{}", self.id);
+        let path = self.root.path();
+        let mut lines = vec!["HostName 127.0.0.1".to_owned()];
+        lines.extend_from_slice(login);
         add_host(
             &alias,
             &[
-                "HostName 127.0.0.1".to_owned(),
-                format!("Port {port}"),
-                format!("User {user}"),
-                format!("IdentityFile {}", path.join(key).display()),
-                "IdentitiesOnly yes".to_owned(),
-                "IdentityAgent none".to_owned(),
-                format!("UserKnownHostsFile {}", path.join(known_hosts).display()),
-                "GlobalKnownHostsFile /dev/null".to_owned(),
-                "LogLevel ERROR".to_owned(),
-            ],
+                lines,
+                vec![
+                    format!("IdentityFile {}", path.join(key).display()),
+                    "IdentitiesOnly yes".to_owned(),
+                    "IdentityAgent none".to_owned(),
+                    format!("UserKnownHostsFile {}", path.join(known_hosts).display()),
+                    "GlobalKnownHostsFile /dev/null".to_owned(),
+                    "LogLevel ERROR".to_owned(),
+                ],
+            ]
+            .concat(),
         );
         alias
     }
@@ -200,6 +225,16 @@ impl Drop for Server {
         let _ = self.sshd.kill();
         let _ = self.sshd.wait();
     }
+}
+
+/// Whether an SSH server answers on `port` with its banner.
+fn answers(port: u16) -> bool {
+    let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+    let mut banner = [0; 8];
+    stream.read_exact(&mut banner).is_ok() && &banner == b"SSH-2.0-"
 }
 
 /// Commits an empty tree to `main` and returns the commit.
@@ -256,6 +291,48 @@ fn fetches_and_pushes() {
         server.remote().refname_to_id("refs/heads/pushed").unwrap(),
         pushed
     );
+}
+
+#[test]
+fn fetches_with_the_port_and_user_of_the_url() {
+    let server = Server::start(Options::default());
+    let alias = server.host_with("bare", "client_key", "known_hosts", &[]);
+    let user = std::env::var("USER").unwrap();
+    let url = format!(
+        "ssh://{user}@{alias}:{}{}",
+        server.port,
+        server.remote_path()
+    );
+
+    assert_eq!(fetch(&url).unwrap(), server.head);
+}
+
+#[test]
+fn never_asks_the_credentials_callback() {
+    let server = Server::start(Options::default());
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    let asked = Arc::new(AtomicBool::new(false));
+    let mut callbacks = RemoteCallbacks::new();
+    let flag = Arc::clone(&asked);
+    callbacks.credentials(move |_, _, _| {
+        flag.store(true, Ordering::Relaxed);
+        Err(git2::Error::from_str("no credentials"))
+    });
+    let mut options = FetchOptions::new();
+    options.remote_callbacks(callbacks);
+
+    repository
+        .remote_anonymous(&format!("ssh://{}{}", server.alias(), server.remote_path()))
+        .unwrap()
+        .fetch(
+            &["refs/heads/main:refs/remotes/origin/main"],
+            Some(&mut options),
+            None,
+        )
+        .unwrap();
+
+    assert!(!asked.load(Ordering::Relaxed));
 }
 
 #[test]
