@@ -447,11 +447,25 @@ jobs:
           name: ios-web
           path: apps/web/dist/ios
 
+      - name: Restore the Swift packages
+        id: swift-packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/SourcePackages
+          key: ios-swift-packages-${{ hashFiles('apps/ios/Reflect.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
       - name: Build and run the tests
         env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
           REFLECT_FFI_PREBUILT: '1'
         run: node scripts/test-ios.ts
+
+      - name: Save the Swift packages
+        if: steps.swift-packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/SourcePackages
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
 
       # The result bundle has the screenshots and the steps of each failed test.
       - name: Upload the result bundle and the logs

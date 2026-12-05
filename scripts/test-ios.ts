@@ -14,6 +14,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { createSimulator, restoreSimulator, runCommand, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
@@ -22,6 +23,9 @@ const DERIVED_DATA_DIR = join(BUILD_DIR, 'DerivedData')
 const OUTPUT_DIR = join(BUILD_DIR, 'test-ios')
 const RESULT_BUNDLE = join(OUTPUT_DIR, 'Reflect.xcresult')
 const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
+
+// How long the build runs alone before the simulator boots.
+const BOOT_DELAY_MS = 15_000
 
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
 const SNAPSHOT_DIR = process.env.IOS_SIMULATOR_SNAPSHOT
@@ -85,28 +89,34 @@ async function main(): Promise<void> {
   ]
 
   try {
-    // The Rust core is already built, so the Xcode build is small enough to
-    // share the CPU with the boot. simslim keeps its settings on the host, not
-    // in the device folder, so a restored simulator needs it too.
+    await step('Resolve the Swift packages', async () => {
+      await run('xcodebuild', [
+        '-resolvePackageDependencies',
+        '-onlyUsePackageVersionsFromResolvedFile',
+        ...projectArgs,
+      ])
+    })
+
+    // xcodebuild waits for a booting simulator before it starts, so the boot
+    // starts once the build runs. The Rust core is already built, so the build
+    // is small enough to share the CPU with the boot. simslim keeps its
+    // settings on the host, not in the device folder, so a restored simulator
+    // needs it too.
     const buildDestination = xcodebuildArgs(simulator)
     const [booted] = await Promise.all([
-      step('Slim and boot the simulator', () => slimSimulator(simulator), { group: false }),
       (async () => {
-        await step('Resolve the Swift packages', async () => {
-          await run('xcodebuild', [
-            '-resolvePackageDependencies',
-            '-onlyUsePackageVersionsFromResolvedFile',
-            ...projectArgs,
-          ])
-        })
-        await step('Build the app and the tests', async () => {
-          await run('xcodebuild', [
-            'build-for-testing',
-            '-showBuildTimingSummary',
-            ...buildDestination,
-          ])
+        await sleep(BOOT_DELAY_MS)
+        return await step('Slim and boot the simulator', () => slimSimulator(simulator), {
+          group: false,
         })
       })(),
+      step('Build the app and the tests', async () => {
+        await run('xcodebuild', [
+          'build-for-testing',
+          '-showBuildTimingSummary',
+          ...buildDestination,
+        ])
+      }),
     ])
     simulator = booted
 
