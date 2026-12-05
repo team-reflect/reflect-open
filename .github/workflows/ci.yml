@@ -321,8 +321,35 @@ jobs:
       - name: Build apple/ for iOS devices
         run: pnpm turbo run build:ios-device --filter=@reflect/apple
 
+  # The web app of test-ios. Linux builds it faster than the macOS runner.
+  build-web-ios:
+    needs: classify
+    if: needs.classify.outputs.test-ios == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-node
+
+      # The web app depends on the Wasm build of the index.
+      - uses: ./.github/actions/setup-rust
+
+      - name: Build web
+        run: pnpm build:web:ios
+
+      - name: Upload the web app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-web
+          path: apps/web/dist/ios
+          retention-days: 1
+          if-no-files-found: error
+
   test-ios:
-    needs: [classify, test-swift]
+    needs: [classify, build-web-ios]
     if: needs.classify.outputs.test-ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
@@ -333,22 +360,58 @@ jobs:
 
       - uses: ./.github/actions/setup-xcode
 
+      - name: Print the Node.js version
+        run: node --version
+
+      # The Rust core key holds every input of the debug simulator build of
+      # `reflect-ffi`, the Rust toolchain, and the Xcode version.
+      - name: Pick the cache keys
+        id: keys
+        env:
+          SIMULATOR_HASH: ${{ hashFiles('.github/actions/setup-xcode/action.yml', 'mise.toml', 'scripts/ios-simulator.ts') }}
+          FFI_HASH: ${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'rust-toolchain.toml', 'mise.toml', 'mise.lock', 'crates/**', 'xtask/**', 'scripts/build-ffi.ts', '.github/actions/setup-rust/action.yml', '.github/actions/setup-xcode/action.yml') }}
+        run: |
+          echo "simulator=ios-simulator-$ImageOS-$ImageVersion-$SIMULATOR_HASH" >> "$GITHUB_OUTPUT"
+          echo "ffi=ios-ffi-debug-iphonesimulator-$FFI_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Rust core
+        id: ffi
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/apple
+          key: ${{ steps.keys.outputs.ffi }}
+
       - uses: ./.github/actions/setup-node
+        if: steps.ffi.outputs.cache-hit != 'true'
 
       - uses: ./.github/actions/setup-rust
+        if: steps.ffi.outputs.cache-hit != 'true'
 
-      - name: Pick the simulator cache key
-        id: simulator
-        env:
-          HASH: ${{ hashFiles('.github/actions/setup-xcode/action.yml', 'mise.toml', 'scripts/ios-simulator.ts') }}
-        run: echo "key=ios-simulator-$ImageOS-$ImageVersion-$HASH" >> "$GITHUB_OUTPUT"
+      - name: Build the Rust core
+        if: steps.ffi.outputs.cache-hit != 'true'
+        run: pnpm build:ffi:iphonesimulator
+
+      - name: Save the Rust core
+        if: steps.ffi.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/apple
+          key: ${{ steps.keys.outputs.ffi }}
+
+      # setup-rust installs every tool in mise.toml, simslim included.
+      - name: Install simslim
+        if: steps.ffi.outputs.cache-hit == 'true'
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.11.14
+          install_args: github:MobAI-App/simslim
 
       - name: Restore the prepared simulator
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.simulator.outputs.key }}
+          key: ${{ steps.keys.outputs.simulator }}
 
       - name: Prepare the simulator
         if: steps.restore.outputs.cache-hit != 'true'
@@ -359,18 +422,19 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.simulator.outputs.key }}
+          key: ${{ steps.keys.outputs.simulator }}
 
-      - name: Build web
-        run: pnpm build:web:ios
-
-      - name: Build ffi
-        run: pnpm build:ffi:iphonesimulator
+      - name: Download the web app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-web
+          path: apps/web/dist/ios
 
       - name: Build and run the tests
         env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
-        run: pnpm test:ios
+          REFLECT_FFI_PREBUILT: '1'
+        run: node scripts/test-ios.ts
 
       # The result bundle has the screenshots and the steps of each failed test.
       - name: Upload the result bundle and the logs

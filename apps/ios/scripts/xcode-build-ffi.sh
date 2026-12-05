@@ -10,6 +10,12 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
+# CI restores target/apple from its cache and sets this, with no Rust toolchain.
+if [ "${REFLECT_FFI_PREBUILT:-}" = 1 ]; then
+  echo "Using the prebuilt target/apple/ReflectCore.xcframework"
+  exit 0
+fi
+
 # Xcode launched from the Dock runs script phases with the minimal launchd
 # PATH. This file adds node and cargo to it.
 if [ ! -f apps/ios/.xcode.env.local ]; then
