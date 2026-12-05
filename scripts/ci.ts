@@ -4,6 +4,7 @@
 //
 //   node scripts/ci.ts plan
 //   node scripts/ci.ts run <job> <variant>
+// FIXME: this script should probally rename as "ci-turbo.ts";
 //
 // `plan` writes two outputs to GITHUB_OUTPUT: `jobs`, the JSON list of the jobs
 // that run, and `matrix`, the variants of each job as a JSON object. On a pull
