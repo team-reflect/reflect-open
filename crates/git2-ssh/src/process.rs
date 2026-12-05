@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -69,70 +69,27 @@ impl Process {
                 )),
                 _ => Failure::Ssh(format!("cannot run {}: {error}", config.program.display())),
             })?;
-        let (Some(mut stdin_pipe), Some(mut stdout), Some(mut stderr_pipe)) =
+        let (Some(stdin_pipe), Some(stdout), Some(stderr_pipe)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
             unreachable!("every pipe is requested");
         };
-
-        // A writer thread lets a write that `ssh` does not take time out.
-        let (stdin, chunks) = mpsc::channel::<Vec<u8>>();
-        let (answer, written) = mpsc::channel();
-        thread::Builder::new()
-            .name("git2-ssh stdin".to_owned())
-            .spawn(move || {
-                for chunk in chunks {
-                    if answer.send(stdin_pipe.write_all(&chunk)).is_err() {
-                        return;
-                    }
-                }
-            })
-            .map_err(|error| Failure::Ssh(error.to_string()))?;
-
-        // A bounded channel stops the reader when libgit2 reads slowly.
-        let (sender, receiver) = mpsc::sync_channel(4);
-        thread::Builder::new()
-            .name("git2-ssh stdout".to_owned())
-            .spawn(move || {
-                loop {
-                    let mut chunk = vec![0; CHUNK_BYTES];
-                    let read = stdout.read(&mut chunk).map(|read| {
-                        chunk.truncate(read);
-                        chunk
-                    });
-                    let end = !matches!(&read, Ok(chunk) if !chunk.is_empty());
-                    if sender.send(read).is_err() || end {
-                        return;
-                    }
-                }
-            })
-            .map_err(|error| Failure::Ssh(error.to_string()))?;
-
-        let stderr = Arc::new(Mutex::new(Vec::new()));
-        let (done, stderr_done) = mpsc::channel();
-        let tail = stderr.clone();
-        thread::Builder::new()
-            .name("git2-ssh stderr".to_owned())
-            .spawn(move || {
-                let mut chunk = [0; 4096];
-                while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
-                    let mut tail = tail.lock().unwrap_or_else(|poison| poison.into_inner());
-                    tail.extend_from_slice(&chunk[..read]);
-                    let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
-                    tail.drain(..excess);
-                }
-                drop(done);
-            })
-            .map_err(|error| Failure::Ssh(error.to_string()))?;
-
+        let pipes = match Pipes::start(stdin_pipe, stdout, stderr_pipe) {
+            Ok(pipes) => pipes,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Failure::Ssh(error.to_string()));
+            }
+        };
         Ok(Self {
             child,
-            stdin: Some(stdin),
-            written,
-            stdout: receiver,
+            stdin: Some(pipes.stdin),
+            written: pipes.written,
+            stdout: pipes.stdout,
             pending: Vec::new(),
-            stderr,
-            stderr_done,
+            stderr: pipes.stderr,
+            stderr_done: pipes.stderr_done,
             idle_timeout: config.idle_timeout,
             host: host.to_owned(),
         })
@@ -218,6 +175,78 @@ impl Process {
     }
 }
 
+/// The threads that move the data of the pipes of `ssh`.
+struct Pipes {
+    stdin: Sender<Vec<u8>>,
+    written: Receiver<io::Result<()>>,
+    stdout: Receiver<io::Result<Vec<u8>>>,
+    stderr: Arc<Mutex<Vec<u8>>>,
+    stderr_done: Receiver<()>,
+}
+
+impl Pipes {
+    fn start(
+        mut stdin_pipe: ChildStdin,
+        mut stdout: ChildStdout,
+        mut stderr_pipe: ChildStderr,
+    ) -> io::Result<Self> {
+        // A writer thread lets a write that `ssh` does not take time out.
+        let (stdin, chunks) = mpsc::channel::<Vec<u8>>();
+        let (answer, written) = mpsc::channel();
+        thread::Builder::new()
+            .name("git2-ssh stdin".to_owned())
+            .spawn(move || {
+                for chunk in chunks {
+                    if answer.send(stdin_pipe.write_all(&chunk)).is_err() {
+                        return;
+                    }
+                }
+            })?;
+
+        // A bounded channel stops the reader when libgit2 reads slowly.
+        let (sender, stdout_chunks) = mpsc::sync_channel(4);
+        thread::Builder::new()
+            .name("git2-ssh stdout".to_owned())
+            .spawn(move || {
+                loop {
+                    let mut chunk = vec![0; CHUNK_BYTES];
+                    let read = stdout.read(&mut chunk).map(|read| {
+                        chunk.truncate(read);
+                        chunk
+                    });
+                    let end = !matches!(&read, Ok(chunk) if !chunk.is_empty());
+                    if sender.send(read).is_err() || end {
+                        return;
+                    }
+                }
+            })?;
+
+        let stderr = Arc::new(Mutex::new(Vec::new()));
+        let (done, stderr_done) = mpsc::channel();
+        let tail = stderr.clone();
+        thread::Builder::new()
+            .name("git2-ssh stderr".to_owned())
+            .spawn(move || {
+                let mut chunk = [0; 4096];
+                while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
+                    let mut tail = tail.lock().unwrap_or_else(|poison| poison.into_inner());
+                    tail.extend_from_slice(&chunk[..read]);
+                    let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
+                    tail.drain(..excess);
+                }
+                drop(done);
+            })?;
+
+        Ok(Self {
+            stdin,
+            written,
+            stdout: stdout_chunks,
+            stderr,
+            stderr_done,
+        })
+    }
+}
+
 impl Drop for Process {
     fn drop(&mut self) {
         // EOF on stdin ends the remote Git and then `ssh`.
@@ -242,6 +271,9 @@ fn classify(
     error: Option<io::Error>,
     host: &str,
 ) -> Failure {
+    let broken_pipe = error
+        .as_ref()
+        .is_some_and(|error| error.kind() == io::ErrorKind::BrokenPipe);
     let detail = match (stderr.is_empty(), status, error) {
         (false, _, _) => stderr.to_owned(),
         (true, Some(status), _) => format!("ssh exited with {status}"),
@@ -262,6 +294,7 @@ fn classify(
             "{detail}\nConnect once with `ssh {host}` in a terminal to check and accept the host key"
         ))
     } else if stderr.is_empty()
+        || broken_pipe
         || has(&[
             "could not resolve hostname",
             "connection timed out",
@@ -270,6 +303,8 @@ fn classify(
             "network is unreachable",
             "no route to host",
             "connection closed by",
+            "closed by remote host",
+            "not responding",
             "connection reset",
             "broken pipe",
         ])
@@ -309,6 +344,8 @@ mod tests {
                 "Network",
             ),
             ("Connection closed by 1.2.3.4 port 22", "Network"),
+            ("Connection to github.com closed by remote host.", "Network"),
+            ("Timeout, server github.com not responding.", "Network"),
             ("", "Network"),
             (
                 "fatal: '/missing.git' does not appear to be a git repository",

@@ -259,6 +259,46 @@ fn fetches_and_pushes() {
 }
 
 #[test]
+fn pushes_more_than_the_pipes_hold() {
+    let server = Server::start(Options::default());
+    let local = tempfile::tempdir().unwrap();
+    let repository = Repository::init(local.path()).unwrap();
+    // Bytes that do not compress: a chain of hashes.
+    let mut data = Vec::new();
+    let mut hash = Oid::ZERO_SHA1;
+    while data.len() < 2 * 1024 * 1024 {
+        hash = Oid::hash_object(git2::ObjectType::Blob, hash.as_bytes()).unwrap();
+        data.extend_from_slice(hash.as_bytes());
+    }
+    let mut tree = repository.treebuilder(None).unwrap();
+    tree.insert("large.bin", repository.blob(&data).unwrap(), 0o100_644)
+        .unwrap();
+    let tree = repository.find_tree(tree.write().unwrap()).unwrap();
+    let author = git2::Signature::now("Ada", "ada@example.com").unwrap();
+    let pushed = repository
+        .commit(
+            Some("refs/heads/main"),
+            &author,
+            &author,
+            "large",
+            &tree,
+            &[],
+        )
+        .unwrap();
+
+    repository
+        .remote_anonymous(&format!("ssh://{}{}", server.alias(), server.remote_path()))
+        .unwrap()
+        .push(&["refs/heads/main:refs/heads/pushed"], None)
+        .unwrap();
+
+    assert_eq!(
+        server.remote().refname_to_id("refs/heads/pushed").unwrap(),
+        pushed
+    );
+}
+
+#[test]
 fn fetches_an_scp_url_with_a_space_and_a_quote_in_the_path() {
     let server = Server::start(Options::default());
     let path = server.root.path().join("it's a repo!.git");

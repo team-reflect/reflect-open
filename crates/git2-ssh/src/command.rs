@@ -161,11 +161,11 @@ fn split_user(authority: &str) -> (Option<&str>, &str) {
     }
 }
 
-/// `user@rest` of the scp form, where the user ends at the first `@` before
-/// the `:` of the path.
+/// `user@rest` of the scp form, where the user ends at the last `@` before
+/// the `:` of the path, as `ssh` reads it.
 fn split_user_scp(url: &str) -> (Option<&str>, &str) {
     let end = url.find(':').unwrap_or(url.len());
-    match url[..end].find('@') {
+    match url[..end].rfind('@') {
         Some(at) => (
             Some(&url[..at]).filter(|user| !user.is_empty()),
             &url[at + 1..],
@@ -265,6 +265,7 @@ mod tests {
                 remote(Some("git"), "github.com", None, "ada/repo.git"),
             ),
             ("host:repo", remote(None, "host", None, "repo")),
+            ("a@b@host:repo", remote(Some("a@b"), "host", None, "repo")),
             (
                 "host:/srv/my%20repo",
                 remote(None, "host", None, "/srv/my%20repo"),
