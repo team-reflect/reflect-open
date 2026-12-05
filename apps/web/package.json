@@ -12,7 +12,9 @@
     "gen:licenses": "node scripts/generate-licenses.ts",
     "test:install": "pnpm run test:install:chromium && pnpm run test:install:webkit",
     "test:install:chromium": "playwright install chromium",
-    "test:install:webkit": "playwright install webkit"
+    "test:install:webkit": "playwright install webkit",
+    "vitest": "vitest run --config vitest.node.config.ts",
+    "vitest:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -58,6 +60,7 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "@sentry/vite-plugin": "^11.19.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",

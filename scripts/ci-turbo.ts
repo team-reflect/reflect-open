@@ -3,16 +3,13 @@
 // that live outside turbo.
 //
 //   node scripts/ci-turbo.ts plan
-//   node scripts/ci-turbo.ts run <job> <variant>
+//   node scripts/ci-turbo.ts run <job>
 //
-// `plan` picks the jobs and the variants that run. On a pull request, a
-// variant runs when `turbo query affected` lists one of its tasks. Every other
-// event runs every job. It writes two outputs to GITHUB_OUTPUT, for example:
+// `plan` picks the jobs that run. On a pull request, a job runs when `turbo
+// query affected` lists one of its tasks. Every other event runs every job. It
+// writes the jobs to GITHUB_OUTPUT, for example:
 //
-//   jobs=["test-node","test-rust"]
-//   matrix={"test-node":[{"name":"default","suffix":"","runner":"ubuntu-24.04"}],
-//           "test-rust":[{"name":"macOS","suffix":" (macOS)","runner":"xcode-27"}],
-//           "test-ios":[], ...}
+//   jobs=["test-node","test-rust-linux"]
 //
 // and a table to the job summary, with one row per job:
 //
@@ -20,13 +17,13 @@
 //   | test-node | runs: `//#lint:eslint`, `//#typecheck` |
 //   | test-ios  | skipped: no affected task             |
 //
-// `run` runs the turbo tasks of one variant, for example
-// `node scripts/ci-turbo.ts run test-chromium 2/3`, and writes a table to the
-// job summary:
+// `run` runs the turbo tasks of one job, for example
+// `node scripts/ci-turbo.ts run test-chromium`, and writes a table to the job
+// summary:
 //
-//   | Task                 | Hash               | Cache      | Archive | Time |
-//   | `@reflect/web#build` | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
-//   | `//#vitest:node`     | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
+//   | Task                   | Hash               | Cache      | Archive | Time |
+//   | `@reflect/web#build`   | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
+//   | `@reflect/core#vitest` | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
 //
 //   Remote cache: 5.0 MB downloaded, 0.4 MB written by misses.
 //
@@ -46,25 +43,16 @@ import {
 import { join } from 'node:path'
 import process from 'node:process'
 import { exec } from './exec.ts'
-import { formatBytes, formatDuration, isRecord, slug } from './utils.ts'
-
-interface Variant {
-  // Unique in the job.
-  name: string
-  // Picks the runner.
-  os: 'Linux' | 'macOS'
-  env?: Record<string, string>
-  tasks: string[]
-}
-
-const RUNNERS: Record<Variant['os'], string> = { Linux: 'ubuntu-24.04', macOS: 'xcode-27' }
+import { formatBytes, formatDuration, isRecord } from './utils.ts'
 
 const REPORT_DIR = '.turbo/ci'
 const CACHE_DIR = '.turbo/cache'
 const RUNS_DIR = '.turbo/runs'
 
 interface Job {
-  variants: Variant[]
+  // A task without a package, such as `vitest`, runs in every package.
+  tasks: string[]
+  env?: Record<string, string>
   // A draft pull request skips the job.
   slow?: boolean
 }
@@ -78,91 +66,72 @@ const RUST_TASKS = ['reflect-workspace#test', 'reflect-workspace#lint']
 
 const JOBS = {
   'test-node': {
-    variants: [
-      {
-        name: 'default',
-        os: 'Linux',
-        tasks: [
-          '//#typecheck',
-          '//#lint:oxfmt',
-          '//#lint:oxlint',
-          '//#lint:eslint',
-          '//#lint:knip',
-          '//#vitest:node',
-          '@reflect/web#build',
-          '@reflect/extension#build',
-        ],
-      },
+    tasks: [
+      '//#typecheck',
+      '//#lint:oxfmt',
+      '//#lint:oxlint',
+      '//#lint:eslint',
+      '//#lint:knip',
+      'vitest',
+      '@reflect/web#build',
+      '@reflect/extension#build',
     ],
   },
   'test-chromium': {
-    variants: ['1/3', '2/3', '3/3'].map((shard) => ({
-      name: shard,
-      os: 'Linux',
-      env: { REFLECT_TEST_BROWSER: 'chromium', VITEST_SHARD: shard },
-      tasks: ['//#vitest:browser'],
-    })),
+    tasks: ['vitest:browser'],
+    env: {
+      // Chromium on Linux does not promptly free the iframe of a finished test
+      // file (https://issues.chromium.org/issues/530892387), so one browser
+      // process grows by 10 to 30 MB per file and dies near 2.5 GB, which
+      // Vitest reports as "Browser connection was closed". Vitest collects
+      // garbage after each file only when the temp disk has less free space
+      // than this threshold, so an unreachable threshold makes it collect
+      // every time.
+      // https://github.com/vitest-dev/vitest/blob/v5.0.4/packages/vitest/src/node/pools/browser.ts#L773
+      VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB: '100000',
+    },
   },
   'test-webkit': {
-    variants: [
-      {
-        name: 'default',
-        os: 'macOS',
-        env: { REFLECT_TEST_BROWSER: 'webkit' },
-        tasks: ['//#vitest:browser'],
-      },
-    ],
+    tasks: ['vitest:browser'],
+    env: {
+      REFLECT_TEST_BROWSER: 'webkit',
+      // Suspected workaround, root cause unknown: WebContent sometimes
+      // segfaults in JavaScriptCore JIT code ("The webkit page crashed") in
+      // Playwright WebKit builds 2359, 2370 and 2378. The `__XPC_` prefix
+      // passes the variable to the WebContent XPC service.
+      __XPC_JSC_useJIT: '0',
+    },
     slow: true,
   },
   'test-swift': {
-    variants: [
-      {
-        name: 'default',
-        os: 'macOS',
-        tasks: [
-          '//#lint:swift',
-          '@reflect/apple#test:swift',
-          '@reflect/apple#build:ios-simulator',
-          '@reflect/apple#build:ios-device',
-        ],
-      },
+    tasks: [
+      '//#lint:swift',
+      '@reflect/apple#test:swift',
+      '@reflect/apple#build:ios-simulator',
+      '@reflect/apple#build:ios-device',
     ],
   },
   'test-ios': {
-    variants: [{ name: 'default', os: 'macOS', tasks: ['@reflect/ios#test'] }],
+    tasks: ['@reflect/ios#test'],
     slow: true,
   },
-  'test-rust': {
-    variants: [
-      {
-        name: 'Linux',
-        os: 'Linux',
-        env: RUST_ENV,
-        tasks: [
-          ...RUST_TASKS,
-          'reflect-workspace#check:lockfile',
-          'reflect-workspace#format:check',
-          'reflect-workspace#lint:wasm',
-          'reflect-workspace#check:unused-deps',
-          'reflect-workspace#check:openssl',
-        ],
-      },
-      {
-        name: 'macOS',
-        os: 'macOS',
-        env: RUST_ENV,
-        tasks: [...RUST_TASKS, 'reflect-workspace#lint:ios'],
-      },
+  'test-rust-linux': {
+    tasks: [
+      ...RUST_TASKS,
+      'reflect-workspace#check:lockfile',
+      'reflect-workspace#format:check',
+      'reflect-workspace#lint:wasm',
+      'reflect-workspace#check:unused-deps',
+      'reflect-workspace#check:openssl',
     ],
+    env: RUST_ENV,
+  },
+  'test-rust-macos': {
+    tasks: [...RUST_TASKS, 'reflect-workspace#lint:ios'],
+    env: RUST_ENV,
   },
   'test-android': {
-    variants: [
-      {
-        name: 'default',
-        os: 'Linux',
-        tasks: ['@reflect/android#build', '@reflect/android#check', 'reflect-ffi#lint:android'],
-      },
-    ],
+    tasks: ['@reflect/android#build', '@reflect/android#check', 'reflect-ffi#lint:android'],
   },
 } satisfies Record<string, Job>
 
@@ -204,6 +173,12 @@ async function queryAffectedTasks(): Promise<Set<string>> {
   return new Set(names)
 }
 
+function isAffected(task: string, affected: Set<string>): boolean {
+  return task.includes('#')
+    ? affected.has(task)
+    : [...affected].some((name) => name.endsWith(`#${task}`))
+}
+
 /**
  * Prints a section, and appends it to the job summary in CI. The comments
  * start and end it on their own lines, so it never joins the Markdown that
@@ -232,69 +207,50 @@ async function plan(): Promise<void> {
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
   mkdirSync(REPORT_DIR, { recursive: true })
-  const affected = isPullRequest && onlyJobs.length === 0 ? await queryAffectedTasks() : new Set()
+  const affected: Set<string> =
+    isPullRequest && onlyJobs.length === 0 ? await queryAffectedTasks() : new Set()
   const jobs: string[] = []
-  const matrix: Record<string, { name: string; suffix: string; runner: string }[]> = {}
   const rows = ['| Job | Result |', '| --- | --- |']
   for (const [jobName, job] of Object.entries<Job>(JOBS)) {
-    let variants: Variant[] = []
-    let result: string
+    let runs = false
+    let reason: string
     if (onlyJobs.length > 0) {
-      variants = onlyJobs.includes(jobName) ? job.variants : []
-      result = variants.length > 0 ? 'runs: named in `jobs`' : 'skipped: not named in `jobs`'
+      runs = onlyJobs.includes(jobName)
+      reason = runs ? 'named in `jobs`' : 'not named in `jobs`'
     } else if (!isPullRequest) {
-      variants = job.variants
-      result = `runs: every job runs on ${isReleasePlease ? 'a release-please branch' : `\`${event}\``}`
+      runs = true
+      reason = `every job runs on ${isReleasePlease ? 'a release-please branch' : `\`${event}\``}`
     } else if (isStackMiddle) {
-      result = 'skipped: in the middle of a stack'
+      reason = 'in the middle of a stack'
     } else if (isDraft && job.slow) {
-      result = 'skipped: slow, and the pull request is a draft'
+      reason = 'slow, and the pull request is a draft'
     } else {
-      variants = job.variants.filter((variant) => variant.tasks.some((task) => affected.has(task)))
-      const tasks = [...new Set(job.variants.flatMap((variant) => variant.tasks))]
-        .filter((task) => affected.has(task))
-        .map((task) => `\`${task}\``)
-      result = tasks.length > 0 ? `runs: ${tasks.join(', ')}` : 'skipped: no affected task'
+      const tasks = job.tasks.filter((task) => isAffected(task, affected))
+      runs = tasks.length > 0
+      reason = runs ? tasks.map((task) => `\`${task}\``).join(', ') : 'no affected task'
     }
-    rows.push(`| ${jobName} | ${result} |`)
-    if (variants.length > 0) {
+    rows.push(`| ${jobName} | ${runs ? 'runs' : 'skipped'}: ${reason} |`)
+    if (runs) {
       jobs.push(jobName)
     }
-    // A job is named `<job>${{ matrix.suffix }}`: GitHub appends the matrix
-    // values to a job name that has no matrix expression.
-    matrix[jobName] = variants.map(({ name, os }) => ({
-      name,
-      suffix: job.variants.length > 1 ? ` (${name})` : '',
-      runner: RUNNERS[os],
-    }))
   }
   report('turbo plan', rows)
-  const lines = [`jobs=${JSON.stringify(jobs)}`, `matrix=${JSON.stringify(matrix)}`]
-  console.log(lines.join('\n'))
-  appendFileSync(output, lines.map((line) => `${line}\n`).join(''))
+  const line = `jobs=${JSON.stringify(jobs)}`
+  console.log(line)
+  appendFileSync(output, `${line}\n`)
 }
 
-async function run(jobName: JobName, variantName: string): Promise<void> {
-  const variants: Variant[] = JOBS[jobName].variants
-  const variant = variants.find((v) => v.name === variantName)
-  if (!variant) {
-    throw new Error(`Unknown variant of ${jobName}: ${variantName}`)
-  }
+async function run(jobName: JobName): Promise<void> {
+  const job: Job = JOBS[jobName]
   // pnpm puts node_modules/.bin on PATH for the tasks that run a binary.
   // `--continue` runs every task whose dependencies succeeded, so one failure
   // does not hide the others.
-  const args = [
-    'turbo',
-    'run',
-    ...variant.tasks,
-    '--continue=dependencies-successful',
-    '--summarize',
-  ]
+  const args = ['turbo', 'run', ...job.tasks, '--continue=dependencies-successful', '--summarize']
   const startMs = Date.now()
-  const { ok } = await exec('pnpm', args, { env: { ...variant.env }, throwOnError: false })
+  const { ok } = await exec('pnpm', args, { env: { ...job.env }, throwOnError: false })
   process.exitCode = ok ? 0 : 1
   mkdirSync(REPORT_DIR, { recursive: true })
-  reportRun(`${REPORT_DIR}/run-${slug(`${jobName}-${variant.name}`)}.json`, startMs)
+  reportRun(`${REPORT_DIR}/run-${jobName}.json`, startMs)
 }
 
 interface RunTask {
@@ -386,13 +342,13 @@ function reportRun(path: string, startMs: number): void {
 }
 
 async function main() {
-  const [command, jobName, variantName] = process.argv.slice(2)
+  const [command, jobName] = process.argv.slice(2)
   if (command === 'plan') {
     await plan()
-  } else if (command === 'run' && jobName && isJobName(jobName) && variantName) {
-    await run(jobName, variantName)
+  } else if (command === 'run' && isJobName(jobName)) {
+    await run(jobName)
   } else {
-    throw new Error('Usage: node scripts/ci-turbo.ts plan | run <job> <variant>')
+    throw new Error('Usage: node scripts/ci-turbo.ts plan | run <job>')
   }
 }
 void main()

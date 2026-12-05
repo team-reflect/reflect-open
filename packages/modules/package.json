@@ -11,6 +11,9 @@
     "./ai-sdk/openai": "./src/ai-sdk/openai.ts",
     "./ai-sdk/openai-compatible": "./src/ai-sdk/openai-compatible.ts"
   },
+  "scripts": {
+    "vitest": "vitest run"
+  },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.110",
     "@ai-sdk/google": "^4.0.128",
@@ -20,6 +23,7 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

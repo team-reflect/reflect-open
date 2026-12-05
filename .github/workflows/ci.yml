@@ -24,13 +24,12 @@ env:
   TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
-  # Picks the jobs to run, and the variants of each job.
+  # Picks the jobs to run.
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
-      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       # Fetches the base commit too, the first parent of the merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,12 +61,7 @@ jobs:
   test-node:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
-    name: test-node${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-node'] }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,7 +73,7 @@ jobs:
         with:
           cache-scope: node
 
-      - run: node scripts/ci-turbo.ts run test-node "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-node
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -88,12 +82,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-chromium')
     cache-mode: read
-    name: test-chromium${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-chromium'] }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,7 +97,7 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:chromium
 
-      - run: node scripts/ci-turbo.ts run test-chromium "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-chromium
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -117,12 +106,7 @@ jobs:
     # Waits for test-chromium, so a broken pull request uses no macOS runner.
     needs: [plan, test-chromium]
     if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
-    name: test-webkit${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-webkit'] }}
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,7 +121,7 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:webkit
 
-      - run: node scripts/ci-turbo.ts run test-webkit "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-webkit
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -145,12 +129,7 @@ jobs:
   test-swift:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
-    name: test-swift${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-swift'] }}
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,7 +141,7 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - run: node scripts/ci-turbo.ts run test-swift "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-swift
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -171,12 +150,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-ios')
     timeout-minutes: 60
-    name: test-ios${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-ios'] }}
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -232,7 +206,7 @@ jobs:
 
       - env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
-        run: node scripts/ci-turbo.ts run test-ios "${{ matrix.name }}"
+        run: node scripts/ci-turbo.ts run test-ios
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -261,31 +235,42 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  test-rust:
+  test-rust-linux:
     needs: plan
-    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust')
-    name: test-rust${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-rust'] }}
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust-linux')
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - if: runner.os == 'Linux'
-        uses: ./.github/actions/setup-apt
-
-      - if: runner.os == 'macOS'
-        uses: ./.github/actions/setup-xcode
+      - uses: ./.github/actions/setup-apt
 
       - uses: ./.github/actions/setup-rust
 
       - uses: ./.github/actions/setup-node
 
-      - run: node scripts/ci-turbo.ts run test-rust "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-rust-linux
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
+
+  test-rust-macos:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust-macos')
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-xcode
+
+      - uses: ./.github/actions/setup-rust
+
+      - uses: ./.github/actions/setup-node
+
+      - run: node scripts/ci-turbo.ts run test-rust-macos
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -294,12 +279,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
     timeout-minutes: 30
-    name: test-android${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-android'] }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -317,7 +297,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - run: node scripts/ci-turbo.ts run test-android "${{ matrix.name }}"
+      - run: node scripts/ci-turbo.ts run test-android
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
@@ -355,7 +335,8 @@ jobs:
       # Not part of `all-green`
       # - test-webkit
       # - test-ios
-      # - test-rust
+      # - test-rust-linux
+      # - test-rust-macos
       # - test-android
 
     steps:

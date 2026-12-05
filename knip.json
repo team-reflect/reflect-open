@@ -4,7 +4,7 @@
   "ignoreBinaries": ["mise", "swift"],
   "workspaces": {
     ".": { "entry": ["fixtures/*.mjs"] },
-    "scripts": { "entry": ["test-browser.ts", "check-no-openssl.ts"] },
+    "scripts": { "entry": ["check-no-openssl.ts"] },
     "design-system": { "ignore": "./**/*" },
     "apps/ios": {
       "ignore": "Extensions/**",

@@ -7,11 +7,15 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "vitest": "vitest run"
+  },
   "dependencies": {
     "@reflect/types": "workspace:*"
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

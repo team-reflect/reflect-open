@@ -10,6 +10,9 @@
     "./x-archive": "./src/embeds/x-archive-service.ts",
     "./testing": "./src/testing/index.ts"
   },
+  "scripts": {
+    "vitest": "vitest run"
+  },
   "dependencies": {
     "@meowdown/markdown": "^0.78.0",
     "@ocavue/utils": "^1.13.0",
@@ -29,6 +32,7 @@
     "@ai-sdk/provider": "^4.0.39",
     "@ocavue/tsconfig": "^0.7.1",
     "@reflect/index-wasm": "workspace:*",
+    "@reflect/vitest-config": "workspace:*",
     "jsdom": "^31.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",

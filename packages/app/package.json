@@ -8,6 +8,9 @@
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts"
   },
+  "scripts": {
+    "vitest": "vitest run"
+  },
   "dependencies": {
     "@ocavue/utils": "^1.13.0",
     "@reflect/core": "workspace:*",
@@ -16,6 +19,7 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "vitest-fail-on-console": "^0.10.1"
