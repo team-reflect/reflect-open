@@ -137,10 +137,8 @@ export function useWeekStrip(date: string, weekStartDay: WeekStartDay): WeekStri
     followedDateRef.current = date
     const index = weekIndexOf(weekWindow, date, weekStartDay)
     if (index === -1) {
-      // A far jump: rebuild around the new date; the branch above lands on
-      // it. Runs only on that rare miss, and the rebuilt window contains the
-      // date, so it cannot loop.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // A far jump: rebuild around the new date, and the branch above lands on it.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the rebuilt window contains the date, so this cannot loop
       setWeekWindow(createWeekWindow(date, weekStartDay))
       return
     }

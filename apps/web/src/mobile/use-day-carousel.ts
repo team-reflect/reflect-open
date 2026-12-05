@@ -277,8 +277,7 @@ export function useDayCarousel(
   // the same frame as the strip's new selection.
   useLayoutEffect(() => {
     if (indexWithin(dayWindow, date) === -1) {
-      // The rebuilt window contains the date, so this cannot loop.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the rebuilt window contains the date, so this cannot loop
       setDayWindow(createDayWindow(date, CAROUSEL_WINDOW))
     }
   }, [date, dayWindow])

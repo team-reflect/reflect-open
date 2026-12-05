@@ -69,10 +69,7 @@ export function useListSelection(orderedKeys: readonly string[]): ListSelection 
   // only runs when the set of rows actually changes.
   useEffect(() => {
     const valid = new Set(orderedKeys)
-    // Reconcile the selection to a changed visible order; the functional update
-    // returns the same Set when nothing vanished, so steady-state renders never
-    // cascade.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reconciles the selection to a changed order; returns the same Set when nothing vanished, so renders never cascade
     setSelected((current) => {
       return [...current].every((key) => valid.has(key))
         ? current

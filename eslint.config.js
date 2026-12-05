@@ -1,5 +1,6 @@
 import reactGoogleTranslate from 'eslint-plugin-react-google-translate'
 import { defineESLintConfig } from '@ocavue/eslint-config'
+import ts from 'typescript'
 
 // Lint rules that keep the service architecture.
 // Each block names the rule of the architecture that it protects. An exception
@@ -194,12 +195,120 @@ const bootImportRule = {
   },
 }
 
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+const TODO_MARKER = /^[\s*]*(TODO|FIXME|HACK|XXX)\b/m
+const ISSUE_LINK = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/
+
+const todoIssueLinkRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      noLink: 'Link `{{marker}}` to a GitHub issue, or delete it.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const marker = TODO_MARKER.exec(comment.value)
+          if (marker && !ISSUE_LINK.test(comment.value)) {
+            context.report({ loc: comment.loc, messageId: 'noLink', data: { marker: marker[1] } })
+          }
+        }
+      },
+    }
+  },
+}
+
+// Commented-out code compiles once its markers are gone. Prose almost never
+// does, and needs one of these characters or keywords to parse as a statement.
+const CODE_HINT = /[;{}]|=>|\w\(.*\)|^\s*(?:const|let|import|export|return|if|await)\b/m
+
+function parses(text) {
+  const { diagnostics } = ts.transpileModule(text, {
+    reportDiagnostics: true,
+    fileName: 'comment.tsx',
+    compilerOptions: { jsx: ts.JsxEmit.Preserve },
+  })
+  return diagnostics.length === 0
+}
+
+function isCode(text) {
+  if (!CODE_HINT.test(text)) return false
+  // A function body admits `return` and `await` lines.
+  if (!parses(text) && !parses(`async function body() {\n${text}\n}`)) return false
+  const source = ts.createSourceFile(
+    'comment.tsx',
+    text,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.TSX,
+  )
+  // A lone word or name (`foo`, `a.b`) is prose; a call, declaration, or block is code.
+  return source.statements.some((statement) => {
+    return (
+      !ts.isExpressionStatement(statement) ||
+      !(
+        ts.isIdentifier(statement.expression) || ts.isPropertyAccessExpression(statement.expression)
+      )
+    )
+  })
+}
+
+const noCommentedOutCodeRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      code: 'Delete commented-out code: git keeps the history.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        const comments = context.sourceCode.getAllComments()
+        const groups = []
+        for (const comment of comments) {
+          if (comment.type === 'Block' && comment.value.startsWith('*')) continue
+          const last = groups.at(-1)?.at(-1)
+          if (
+            comment.type === 'Line' &&
+            last?.type === 'Line' &&
+            last.loc.end.line === comment.loc.start.line - 1 &&
+            last.loc.start.column === comment.loc.start.column
+          ) {
+            groups.at(-1).push(comment)
+          } else {
+            groups.push([comment])
+          }
+        }
+        for (const group of groups) {
+          const text = group.map((comment) => comment.value).join('\n')
+          if (/^\s*(?:eslint|oxlint|@ts-|global\b|#__PURE__|@__PURE__)/.test(text)) continue
+          if (isCode(text)) {
+            context.report({
+              loc: { start: group[0].loc.start, end: group.at(-1).loc.end },
+              messageId: 'code',
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
 const architecturePlugin = {
   rules: {
     'boot-import': bootImportRule,
     'json-parse-assertion': jsonParseAssertionRule,
     'maybe-promise': maybePromiseRule,
+    'no-commented-out-code': noCommentedOutCodeRule,
     'no-server-directives': noServerDirectivesRule,
+    'todo-issue-link': todoIssueLinkRule,
     'vi-mock-allowlist': viMockAllowlistRule,
   },
 }
@@ -389,7 +498,10 @@ export default defineESLintConfig(
       // `import('x').T` in a type position: write a top-level `import type`.
       '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
       'architecture/maybe-promise': 'error',
+      'architecture/no-commented-out-code': 'error',
       'architecture/no-server-directives': 'error',
+      'architecture/todo-issue-link': 'error',
+      '@eslint-community/eslint-comments/require-description': 'error',
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
       'no-restricted-properties': [
