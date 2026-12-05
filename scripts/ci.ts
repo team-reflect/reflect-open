@@ -152,6 +152,7 @@ type JobName = keyof typeof JOBS
 interface DryRunTask {
   taskId: string
   hash: string
+  directory: string
   cache: { status: 'HIT' | 'MISS' }
 }
 
@@ -167,6 +168,8 @@ function isDryRunTask(value: unknown): value is DryRunTask {
     typeof value.taskId === 'string' &&
     'hash' in value &&
     typeof value.hash === 'string' &&
+    'directory' in value &&
+    typeof value.directory === 'string' &&
     'cache' in value &&
     !!value.cache &&
     typeof value.cache === 'object' &&
@@ -185,9 +188,12 @@ function assertDryRunJson(value: unknown): asserts value is { tasks: DryRunTask[
   throw new Error('Invalid dry run JSON')
 }
 
+// The OS that `plan` runs on.
+const PLAN_OS: Variant['os'] = process.platform === 'darwin' ? 'macOS' : 'Linux'
+
 /**
- * Whether a task of the variant misses the turbo cache, so the variant has
- * work to do.
+ * Whether the variant has work to do: a task misses the turbo cache, or `plan`
+ * cannot compute the hashes that the runner of the variant gets.
  */
 async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
   const { tasks } = variant
@@ -198,6 +204,17 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
   writeFileSync(`${REPORT_DIR}/plan-${fileName(jobName, variant)}.json`, stdout)
   const result: unknown = JSON.parse(stdout)
   assertDryRunJson(result)
+  // turbo hashes the host target into every Cargo task, so a runner on another
+  // OS gets other hashes for them and for the tasks that depend on them.
+  if (variant.os !== PLAN_OS) {
+    const cargoTask = result.tasks.find((task) => existsSync(`${task.directory}/Cargo.toml`))
+    if (cargoTask) {
+      report(
+        `| ${jobName} | ${variant.name} | \`${cargoTask.taskId}\` | | hashes the ${variant.os} host |`,
+      )
+      return true
+    }
+  }
   let misses = false
   for (const task of result.tasks) {
     if (tasks.includes(task.taskId)) {
@@ -239,7 +256,7 @@ async function plan(): Promise<void> {
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
   const jobs: string[] = []
-  const matrix: Record<string, { name: string; runner: string }[]> = {}
+  const matrix: Record<string, { name: string; title: string; runner: string }[]> = {}
   mkdirSync(REPORT_DIR, { recursive: true })
   report('| Job | Variant | Task | Hash | Cache |')
   report('| --- | --- | --- | --- | --- |')
@@ -267,7 +284,13 @@ async function plan(): Promise<void> {
     if (variants.length > 0) {
       jobs.push(jobName)
     }
-    matrix[jobName] = variants.map(({ name, os }) => ({ name, runner: RUNNERS[os] }))
+    // GitHub appends the matrix values to a job name that has no matrix
+    // expression, so every job is named `${{ matrix.title }}`.
+    matrix[jobName] = variants.map(({ name, os }) => ({
+      name,
+      title: job.variants.length > 1 ? `${jobName} (${name})` : jobName,
+      runner: RUNNERS[os],
+    }))
   }
   const lines = [`jobs=${JSON.stringify(jobs)}`, `matrix=${JSON.stringify(matrix)}`]
   console.log(lines.join('\n'))

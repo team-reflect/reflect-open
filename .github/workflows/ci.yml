@@ -64,7 +64,7 @@ jobs:
   test-node:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
-    name: test-node
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -92,7 +92,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-chromium')
     cache-mode: read
-    name: test-chromium (${{ matrix.name }})
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -123,7 +123,7 @@ jobs:
   test-webkit:
     needs: [plan, test-chromium]
     if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
-    name: test-webkit
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -153,7 +153,7 @@ jobs:
   test-swift:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
-    name: test-swift
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -181,7 +181,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-ios')
     timeout-minutes: 60
-    name: test-ios
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -275,7 +275,7 @@ jobs:
   test-rust:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust')
-    name: test-rust (${{ matrix.name }})
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -307,7 +307,7 @@ jobs:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
     timeout-minutes: 30
-    name: test-android
+    name: ${{ matrix.title }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false

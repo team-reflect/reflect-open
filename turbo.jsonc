@@ -150,6 +150,7 @@
         "apps/cli/**",
         "apps/native-host/**",
         "apps/tauri/**",
+        "!apps/tauri/node_modules/**",
       ],
       "env": ["TAURI_CONFIG", "RUNNER_OS"],
     },
