@@ -8,7 +8,9 @@
 //! Of the options of a git2 remote, the transport reads `follow_redirects` and
 //! `custom_headers`. It follows redirects only on the first request of a fetch
 //! or a push. The `certificate_check` callback and the proxy options
-//! have no effect. A push holds its whole pack in memory.
+//! have no effect. A request body over 1 MiB goes out in chunks after a probe
+//! request, as with `http.postBuffer` in Git, so a push never holds its whole
+//! pack in memory.
 
 mod session;
 mod transport;
