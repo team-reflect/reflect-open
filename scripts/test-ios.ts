@@ -13,8 +13,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { exec } from 'tinyexec'
-import ms from 'pretty-ms'
+import { run, tryRun } from './exec.ts'
 import { createSimulator, restoreSimulator, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
@@ -27,13 +26,6 @@ const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
 const SNAPSHOT_DIR = process.env.IOS_SIMULATOR_SNAPSHOT
 
-async function run(command: string, args: string[]): Promise<void> {
-  await exec(command, args, {
-    throwOnError: true,
-    nodeOptions: { cwd: ROOT_DIR, stdio: 'inherit' },
-  })
-}
-
 async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
   console.log(IN_GITHUB_ACTIONS ? `::group::${name}` : `\n[test-ios] ${name}`)
   const start = Date.now()
@@ -44,7 +36,7 @@ async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
       console.log('::endgroup::')
     }
     const duration = Date.now() - start
-    console.log(`[test-ios] ${name}: ${ms(duration)}`)
+    console.log(`[test-ios] ${name}: ${(duration / 1000).toFixed(1)}s`)
   }
 }
 
@@ -131,21 +123,17 @@ async function main(): Promise<void> {
     } catch (error) {
       // A failed collection leaves the test failure as the reported error.
       await step('Collect the log of the simulator', async () => {
-        await exec(
-          'xcrun',
-          [
-            'simctl',
-            'spawn',
-            simulator,
-            'log',
-            'collect',
-            '--last',
-            '30m',
-            '--output',
-            LOG_ARCHIVE,
-          ],
-          { nodeOptions: { stdio: 'inherit' } },
-        )
+        await tryRun('xcrun', [
+          'simctl',
+          'spawn',
+          simulator,
+          'log',
+          'collect',
+          '--last',
+          '30m',
+          '--output',
+          LOG_ARCHIVE,
+        ])
       })
       throw error
     }
@@ -154,9 +142,7 @@ async function main(): Promise<void> {
     if (!IN_GITHUB_ACTIONS) {
       // `shutdown` fails when the simulator never booted, which is fine.
       await step('Shut down the simulator', async () => {
-        await exec('xcrun', ['simctl', 'shutdown', simulator], {
-          nodeOptions: { stdio: 'inherit' },
-        })
+        await tryRun('xcrun', ['simctl', 'shutdown', simulator])
       })
 
       await step('Delete the simulator', async () => {

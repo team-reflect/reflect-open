@@ -4,7 +4,7 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { exec } from 'tinyexec'
+import { read } from './exec.ts'
 
 /**
  * `tinyexec` options for a command that prints straight to the terminal.
@@ -47,7 +47,7 @@ export function assertSentryDsn(): void {
  * The Mach-O UUIDs of binaries or dSYMs, sorted and joined.
  */
 async function readUuids(paths: readonly string[]): Promise<string> {
-  const { stdout } = await exec('xcrun', ['dwarfdump', '--uuid', ...paths], { throwOnError: true })
+  const stdout = await read('xcrun', ['dwarfdump', '--uuid', ...paths])
   return [...stdout.matchAll(/^UUID: ([0-9A-F-]{36})/gim)]
     .map((match) => match[1])
     .toSorted()
@@ -55,7 +55,7 @@ async function readUuids(paths: readonly string[]): Promise<string> {
 }
 
 async function readSymbols(path: string): Promise<string> {
-  return (await exec('xcrun', ['nm', '-j', path], { throwOnError: true })).stdout
+  return await read('xcrun', ['nm', '-j', path])
 }
 
 /**

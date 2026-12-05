@@ -5,7 +5,7 @@
 //   pnpm free-ci-mac-runners [--dry-run]
 
 import { parseArgs } from 'node:util'
-import { exec } from 'tinyexec'
+import { read, tryRun } from './exec.ts'
 
 // Matches the `runs-on` labels of macOS runners, such as `macos-15` or `xcode-27`.
 const MAC_LABEL = /^(?:macos|xcode)-/
@@ -23,9 +23,7 @@ interface Job {
 }
 
 async function listAll<Item>(path: string, key: string): Promise<Item[]> {
-  const { stdout } = await exec('gh', ['api', '--paginate', '--slurp', path], {
-    throwOnError: true,
-  })
+  const stdout = await read('gh', ['api', '--paginate', '--slurp', path])
   const pages = JSON.parse(stdout) as Record<string, Item[]>[]
   return pages.flatMap((page) => page[key] ?? [])
 }
@@ -67,7 +65,7 @@ for (const run of runs.values()) {
       `${values['dry-run'] ? 'Would cancel' : 'Cancel'} (${run.head_branch}): ${run.html_url}`,
     )
     if (!values['dry-run']) {
-      await exec('gh', [
+      await tryRun('gh', [
         'api',
         '--silent',
         '-X',

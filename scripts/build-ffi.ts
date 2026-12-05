@@ -22,7 +22,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { exec } from 'tinyexec'
+import { read, run } from './exec.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT_DIR, 'target')
@@ -42,11 +42,6 @@ const TARGET_BY_SDK: Record<string, string> = {
   iphoneos: 'aarch64-apple-ios',
   iphonesimulator: 'aarch64-apple-ios-sim',
 }
-
-/**
- * `tinyexec` options for a command that prints straight to the terminal.
- */
-const INHERIT = { throwOnError: true, nodeOptions: { stdio: 'inherit' } } as const
 
 function log(message: string): void {
   console.log(`[build-ffi] ${message}`)
@@ -91,30 +86,19 @@ async function main(): Promise<void> {
   }
   // The cc crate reruns every C build script when DEVELOPER_DIR changes. Xcode
   // sets it and a terminal does not, so both get the same value here.
-  const developerDir =
-    process.env.DEVELOPER_DIR ??
-    (await exec('xcode-select', ['--print-path'], { throwOnError: true })).stdout.trim()
-  await exec('cargo', cargoArgs, {
-    ...INHERIT,
-    nodeOptions: {
-      ...INHERIT.nodeOptions,
-      cwd: ROOT_DIR,
-      env: {
-        ...process.env,
-        // Without line tables the app's dSYM cannot symbolicate Rust frames.
-        CARGO_PROFILE_RELEASE_DEBUG: 'line-tables-only',
-        // The app's minimum iOS. rustc and the cc crate otherwise target
-        // the SDK version.
-        IPHONEOS_DEPLOYMENT_TARGET: '18.0',
-        DEVELOPER_DIR: developerDir,
-      },
+  const developerDir = process.env.DEVELOPER_DIR ?? (await read('xcode-select', ['--print-path']))
+  await run('cargo', cargoArgs, {
+    env: {
+      // Without line tables the app's dSYM cannot symbolicate Rust frames.
+      CARGO_PROFILE_RELEASE_DEBUG: 'line-tables-only',
+      // The app's minimum iOS. rustc and the cc crate otherwise target
+      // the SDK version.
+      IPHONEOS_DEPLOYMENT_TARGET: '18.0',
+      DEVELOPER_DIR: developerDir,
     },
   })
 
-  await exec('cargo', ['xtask', 'ffi-header'], {
-    ...INHERIT,
-    nodeOptions: { ...INHERIT.nodeOptions, cwd: ROOT_DIR },
-  })
+  await run('cargo', ['xtask', 'ffi-header'])
   const libraryPaths = targets.map((target) => {
     return join(TARGET_DIR, target, profile, 'libreflect_ffi.a')
   })
@@ -145,11 +129,7 @@ async function main(): Promise<void> {
     '-headers',
     INCLUDE_DIR,
   ])
-  await exec(
-    'xcodebuild',
-    ['-create-xcframework', ...libraries, '-output', XCFRAMEWORK_PATH],
-    INHERIT,
-  )
+  await run('xcodebuild', ['-create-xcframework', ...libraries, '-output', XCFRAMEWORK_PATH])
   writeFileSync(STAMP_PATH, stamp)
   log(`wrote ${XCFRAMEWORK_PATH}`)
 }
