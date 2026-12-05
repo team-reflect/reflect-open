@@ -15,12 +15,21 @@ reflect-graph-io = { workspace = true }
 reflect-graph-paths = { workspace = true }
 reflect-types = { workspace = true, features = ["git2"] }
 
+[target.'cfg(windows)'.dependencies]
+git2 = { workspace = true, features = ["https", "ssh"] }
+
 # Everything is vendored/static: libssh2 and openssl must never link against
 # homebrew dylibs the distributed app won't have (libssh2-sys only consults
 # pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins
 # the rest).
-[target.'cfg(not(target_os = "android"))'.dependencies]
-git2 = { workspace = true, features = ["https", "ssh", "vendored-openssl"] }
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+git2 = { workspace = true, features = ["ssh", "vendored-openssl"] }
+
+# `git2-rustls` is the HTTP transport on Unix.
+[target.'cfg(unix)'.dependencies]
+git2-rustls = { workspace = true }
+rustls = { workspace = true }
+ureq = { workspace = true, features = ["platform-verifier"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

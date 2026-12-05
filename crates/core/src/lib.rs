@@ -101,6 +101,12 @@ impl Core {
         // SAFETY: a shell builds its core once, at startup, before any
         // command can run a libgit2 operation on another thread.
         unsafe { reflect_git::set_network_timeouts() };
+        // SAFETY: as above.
+        #[cfg(unix)]
+        if let Err(error) = unsafe { reflect_git::register_transports() } {
+            // The app runs without Git: only the sync fails.
+            tracing::warn!("Git has no HTTP transport: {error}");
+        }
         reflect_git::configure_libgit2();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)

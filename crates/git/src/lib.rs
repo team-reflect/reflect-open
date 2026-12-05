@@ -68,6 +68,53 @@ pub unsafe fn set_network_timeouts() {
     });
 }
 
+/// Sends Git over HTTP through `git2-rustls`, with rustls and the certificate
+/// verifier of the system. Calls after the first do nothing.
+///
+/// # Errors
+///
+/// Fails when libgit2 refuses the transport, on every call.
+///
+/// # Safety
+///
+/// No other thread runs a libgit2 operation during the call.
+#[cfg(unix)]
+pub unsafe fn register_transports() -> Result<(), git2_rustls::RegisterError> {
+    use std::sync::OnceLock;
+    use std::time::Duration;
+
+    use ureq::tls::{RootCerts, TlsConfig};
+
+    // A phone network stalls longer than a desktop one.
+    #[cfg(target_os = "android")]
+    let (connect, io) = (Duration::from_secs(30), Duration::from_secs(120));
+    #[cfg(not(target_os = "android"))]
+    let (connect, io) = (
+        Duration::from_millis(CONNECT_TIMEOUT_MS.unsigned_abs().into()),
+        Duration::from_millis(IO_TIMEOUT_MS.unsigned_abs().into()),
+    );
+
+    static REGISTERED: OnceLock<Result<(), git2_rustls::RegisterError>> = OnceLock::new();
+    let registered = REGISTERED.get_or_init(|| {
+        // An installed provider stays.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let tls = TlsConfig::builder()
+            .root_certs(RootCerts::PlatformVerifier)
+            .build();
+        let agent = ureq::Agent::config_builder()
+            .tls_config(tls)
+            .timeout_resolve(Some(connect))
+            .timeout_connect(Some(connect))
+            .timeout_per_read(Some(io))
+            .timeout_per_write(Some(io))
+            .build()
+            .new_agent();
+        // SAFETY: the caller keeps other threads out of libgit2.
+        unsafe { git2_rustls::register(agent) }
+    });
+    registered.clone()
+}
+
 /// GitHub rejects files over 100 MB, failing the whole push; stop just under.
 pub const MAX_FILE_BYTES: u64 = 95 * 1024 * 1024;
 
