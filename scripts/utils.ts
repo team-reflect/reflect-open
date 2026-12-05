@@ -12,6 +12,10 @@ export function slug(s: string): string {
     .toLowerCase()
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
 /**
  * Formats a size in bytes as megabytes, for example `12.3 MB`.
  */

@@ -32,9 +32,11 @@ jobs:
       jobs: ${{ steps.plan.outputs.jobs }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      # Fetches the base commit too, the first parent of the merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       # On master, this also fills the pnpm store cache.
       - uses: ./.github/actions/setup-node

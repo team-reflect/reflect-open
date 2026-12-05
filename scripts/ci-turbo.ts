@@ -6,20 +6,19 @@
 //   node scripts/ci-turbo.ts run <job> <variant>
 //
 // `plan` picks the jobs and the variants that run. On a pull request, a
-// variant runs when one of its tasks misses the turbo cache. Every other event
-// runs every job. It writes two outputs to GITHUB_OUTPUT, for example:
+// variant runs when `turbo query affected` lists one of its tasks. Every other
+// event runs every job. It writes two outputs to GITHUB_OUTPUT, for example:
 //
 //   jobs=["test-node","test-rust"]
 //   matrix={"test-node":[{"name":"default","suffix":"","runner":"ubuntu-24.04"}],
 //           "test-rust":[{"name":"macOS","suffix":" (macOS)","runner":"xcode-27"}],
 //           "test-ios":[], ...}
 //
-// and a table to the job summary, with one row per task or skipped job:
+// and a table to the job summary, with one row per job:
 //
-//   | Job       | Variant | Task                     | Hash               | Cache                    |
-//   | test-node | default | `//#lint:eslint`         | `7b9fa2208f8304f7` | HIT                      |
-//   | test-rust | macOS   | `reflect-workspace#lint` |                    | hashes the macOS host    |
-//   | test-ios  |         |                          |                    | slow, skipped on a draft |
+//   | Job       | Result                                |
+//   | test-node | runs: `//#lint:eslint`, `//#typecheck` |
+//   | test-ios  | skipped: no affected task             |
 //
 // `run` runs the turbo tasks of one variant, for example
 // `node scripts/ci-turbo.ts run test-chromium 2/3`, and writes a table to the
@@ -32,8 +31,8 @@
 //   Remote cache: 5.0 MB downloaded, 0.4 MB written by misses.
 //
 // Both commands keep the turbo JSON in `.turbo/ci/`, which the workflow
-// uploads: `plan` the dry run of each variant, `run` the run summary. They
-// hold the inputs and the cache result of each task.
+// uploads: `plan` the affected tasks and why, `run` the run summary with the
+// inputs and the cache result of each task.
 
 import {
   appendFileSync,
@@ -47,13 +46,12 @@ import {
 import { join } from 'node:path'
 import process from 'node:process'
 import { exec } from './exec.ts'
-import { formatBytes, formatDuration, slug } from './utils.ts'
+import { formatBytes, formatDuration, isRecord, slug } from './utils.ts'
 
 interface Variant {
   // Unique in the job.
   name: string
-  // Picks the runner. `plan` runs on Linux and passes it to the dry run as
-  // `RUNNER_OS`, which some tasks hash.
+  // Picks the runner.
   os: 'Linux' | 'macOS'
   env?: Record<string, string>
   tasks: string[]
@@ -170,103 +168,53 @@ const JOBS = {
 
 type JobName = keyof typeof JOBS
 
-interface DryRunTask {
-  taskId: string
-  hash: string
-  package: string
-  directory: string
-  cache: { status: 'HIT' | 'MISS' }
-}
-
 function isJobName(jobName: unknown): jobName is JobName {
   return typeof jobName === 'string' && Object.hasOwn(JOBS, jobName)
 }
 
-function isDryRunTask(value: unknown): value is DryRunTask {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    'taskId' in value &&
-    typeof value.taskId === 'string' &&
-    'hash' in value &&
-    typeof value.hash === 'string' &&
-    'package' in value &&
-    typeof value.package === 'string' &&
-    'directory' in value &&
-    typeof value.directory === 'string' &&
-    'cache' in value &&
-    !!value.cache &&
-    typeof value.cache === 'object' &&
-    'status' in value.cache &&
-    (value.cache.status === 'HIT' || value.cache.status === 'MISS')
+/**
+ * Returns the tasks that the pull request changes. The workflow checks out the
+ * merge commit of the pull request, whose first parent is the base branch.
+ */
+async function queryAffectedTasks(): Promise<Set<string>> {
+  const { stdout, stderr } = await exec(
+    'pnpm',
+    ['turbo', 'query', 'affected', '--base', 'HEAD^1'],
+    {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
   )
-}
-
-function assertDryRunJson(value: unknown): asserts value is { tasks: DryRunTask[] } {
-  if (!!value && typeof value === 'object' && 'tasks' in value) {
-    const tasks: unknown = value['tasks']
-    if (Array.isArray(tasks) && tasks.every(isDryRunTask)) {
-      return
-    }
+  console.error(stderr)
+  // Without the base commit, turbo warns and lists every task.
+  if (stderr.includes('unable to detect git range')) {
+    throw new Error('turbo cannot compare HEAD with HEAD^1')
   }
-  throw new Error('Invalid dry run JSON')
-}
-
-// The OS that `plan` runs on.
-const PLAN_OS: Variant['os'] = process.platform === 'darwin' ? 'macOS' : 'Linux'
-
-/**
- * Whether the variant has work to do: a task misses the turbo cache, or `plan`
- * cannot compute the hashes that the runner of the variant gets.
- */
-async function needsRun(jobName: string, variant: Variant): Promise<boolean> {
-  const { tasks } = variant
-  const { stdout } = await exec('pnpm', ['turbo', 'run', ...tasks, '--dry=json'], {
-    env: { ...variant.env, RUNNER_OS: variant.os },
-    stdout: 'pipe',
-  })
-  writeFileSync(`${REPORT_DIR}/plan-${fileName(jobName, variant)}.json`, stdout)
-  const result: unknown = JSON.parse(stdout)
-  assertDryRunJson(result)
-  // turbo hashes the host target into every Cargo task, so a runner on another
-  // OS gets other hashes for them and for the tasks that depend on them.
-  if (variant.os !== PLAN_OS) {
-    // turbo reports `""` as the directory of a root task, `//` or the Cargo
-    // workspace root.
-    const cargoTask = result.tasks.find(
-      (task) => task.package !== '//' && existsSync(join(task.directory, 'Cargo.toml')),
-    )
-    if (cargoTask) {
-      report(
-        `| ${jobName} | ${variant.name} | \`${cargoTask.taskId}\` | | hashes the ${variant.os} host |`,
-      )
-      return true
-    }
+  writeFileSync(`${REPORT_DIR}/affected.json`, stdout)
+  const json: unknown = JSON.parse(stdout)
+  const data = isRecord(json) ? json['data'] : undefined
+  const affectedTasks = isRecord(data) ? data['affectedTasks'] : undefined
+  const items = isRecord(affectedTasks) ? affectedTasks['items'] : undefined
+  const names = Array.isArray(items)
+    ? items.map((item: unknown) => (isRecord(item) ? item['fullName'] : undefined))
+    : []
+  if (!Array.isArray(items) || !names.every((name) => typeof name === 'string')) {
+    throw new Error('Invalid `turbo query affected` JSON')
   }
-  let misses = false
-  for (const task of result.tasks) {
-    if (tasks.includes(task.taskId)) {
-      report(
-        `| ${jobName} | ${variant.name} | \`${task.taskId}\` | \`${task.hash}\` | ${task.cache.status} |`,
-      )
-      misses ||= task.cache.status === 'MISS'
-    }
-  }
-  return misses
-}
-
-function fileName(jobName: string, variant: Variant): string {
-  return slug(`${jobName}-${variant.name}`)
+  return new Set(names)
 }
 
 /**
- * Prints a line, and appends it to the job summary in CI.
+ * Prints a section, and appends it to the job summary in CI. The comments
+ * start and end it on their own lines, so it never joins the Markdown that
+ * another step wrote.
  */
-function report(line: string): void {
-  console.log(line)
+function report(title: string, lines: string[]): void {
+  const markdown = [`## ${title}`, '', ...lines].join('\n')
+  console.log(markdown)
   const summary = process.env.GITHUB_STEP_SUMMARY
   if (summary) {
-    appendFileSync(summary, `${line}\n`)
+    appendFileSync(summary, `\n<!-- ${title} -->\n\n${markdown}\n\n<!-- /${title} -->\n\n`)
   }
 }
 
@@ -283,33 +231,32 @@ async function plan(): Promise<void> {
   // In a stack, but neither the lowest unmerged PR nor the top PR
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
+  mkdirSync(REPORT_DIR, { recursive: true })
+  const affected = isPullRequest && onlyJobs.length === 0 ? await queryAffectedTasks() : new Set()
   const jobs: string[] = []
   const matrix: Record<string, { name: string; suffix: string; runner: string }[]> = {}
-  mkdirSync(REPORT_DIR, { recursive: true })
-  report('| Job | Variant | Task | Hash | Cache |')
-  report('| --- | --- | --- | --- | --- |')
+  const rows = ['| Job | Result |', '| --- | --- |']
   for (const [jobName, job] of Object.entries<Job>(JOBS)) {
     let variants: Variant[] = []
+    let result: string
     if (onlyJobs.length > 0) {
       variants = onlyJobs.includes(jobName) ? job.variants : []
-      report(
-        `| ${jobName} | | | | ${variants.length > 0 ? 'named in `jobs`' : 'not named in `jobs`'} |`,
-      )
+      result = variants.length > 0 ? 'runs: named in `jobs`' : 'skipped: not named in `jobs`'
     } else if (!isPullRequest) {
       variants = job.variants
-      const reason = isReleasePlease ? 'a release-please branch' : `\`${event}\``
-      report(`| ${jobName} | | | | runs every job on ${reason} |`)
+      result = `runs: every job runs on ${isReleasePlease ? 'a release-please branch' : `\`${event}\``}`
     } else if (isStackMiddle) {
-      report(`| ${jobName} | | | | skipped in the middle of a stack |`)
+      result = 'skipped: in the middle of a stack'
     } else if (isDraft && job.slow) {
-      report(`| ${jobName} | | | | slow, skipped on a draft |`)
+      result = 'skipped: slow, and the pull request is a draft'
     } else {
-      for (const variant of job.variants) {
-        if (await needsRun(jobName, variant)) {
-          variants.push(variant)
-        }
-      }
+      variants = job.variants.filter((variant) => variant.tasks.some((task) => affected.has(task)))
+      const tasks = [...new Set(job.variants.flatMap((variant) => variant.tasks))]
+        .filter((task) => affected.has(task))
+        .map((task) => `\`${task}\``)
+      result = tasks.length > 0 ? `runs: ${tasks.join(', ')}` : 'skipped: no affected task'
     }
+    rows.push(`| ${jobName} | ${result} |`)
     if (variants.length > 0) {
       jobs.push(jobName)
     }
@@ -321,6 +268,7 @@ async function plan(): Promise<void> {
       runner: RUNNERS[os],
     }))
   }
+  report('turbo plan', rows)
   const lines = [`jobs=${JSON.stringify(jobs)}`, `matrix=${JSON.stringify(matrix)}`]
   console.log(lines.join('\n'))
   appendFileSync(output, lines.map((line) => `${line}\n`).join(''))
@@ -346,24 +294,29 @@ async function run(jobName: JobName, variantName: string): Promise<void> {
   const { ok } = await exec('pnpm', args, { env: { ...variant.env }, throwOnError: false })
   process.exitCode = ok ? 0 : 1
   mkdirSync(REPORT_DIR, { recursive: true })
-  reportRun(`${REPORT_DIR}/run-${fileName(jobName, variant)}.json`, startMs)
+  reportRun(`${REPORT_DIR}/run-${slug(`${jobName}-${variant.name}`)}.json`, startMs)
 }
 
 interface RunTask {
   taskId: string
   hash: string
-  cache: { status: 'HIT' | 'MISS'; source?: string; timeSaved: number }
+  cache: { status: 'HIT' | 'MISS'; source?: string }
   execution?: { startTime: number; endTime: number }
 }
 
 function isRunTask(value: unknown): value is RunTask {
   return (
-    isDryRunTask(value) &&
+    !!value &&
+    typeof value === 'object' &&
+    'taskId' in value &&
+    typeof value.taskId === 'string' &&
+    'hash' in value &&
+    typeof value.hash === 'string' &&
     'cache' in value &&
     !!value.cache &&
     typeof value.cache === 'object' &&
-    'timeSaved' in value.cache &&
-    typeof value.cache.timeSaved === 'number' &&
+    'status' in value.cache &&
+    (value.cache.status === 'HIT' || value.cache.status === 'MISS') &&
     (!('source' in value.cache) || typeof value.cache.source === 'string') &&
     (!('execution' in value) ||
       (!!value.execution &&
@@ -396,15 +349,14 @@ function reportRun(path: string, startMs: number): void {
     .filter((run) => statSync(run).mtimeMs >= startMs)
     .toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
   if (!newest) {
-    report('turbo wrote no run summary.')
+    report('turbo run', ['turbo wrote no run summary.'])
     return
   }
   const text = readFileSync(newest, 'utf8')
   writeFileSync(path, text)
   const summary: unknown = JSON.parse(text)
   assertRunSummary(summary)
-  report('| Task | Hash | Cache | Archive | Time |')
-  report('| --- | --- | --- | --- | --- |')
+  const lines = ['| Task | Hash | Cache | Archive | Time |', '| --- | --- | --- | --- | --- |']
   let downloaded = 0
   let uploaded = 0
   for (const task of summary.tasks) {
@@ -420,16 +372,17 @@ function reportRun(path: string, startMs: number): void {
     const cache = task.cache.source
       ? `${task.cache.status} ${task.cache.source}`
       : task.cache.status
-    report(`| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatBytes(bytes)} | ${time} |`)
+    lines.push(
+      `| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatBytes(bytes)} | ${time} |`,
+    )
   }
-  report('')
-  if (!process.env.TURBO_TOKEN) {
-    report('Remote cache: not set up, so turbo used only the local cache.')
-    return
-  }
-  report(
-    `Remote cache: ${formatBytes(downloaded)} downloaded, ${formatBytes(uploaded)} written by misses.`,
+  lines.push(
+    '',
+    process.env.TURBO_TOKEN
+      ? `Remote cache: ${formatBytes(downloaded)} downloaded, ${formatBytes(uploaded)} written by misses.`
+      : 'Remote cache: not set up, so turbo used only the local cache.',
   )
+  report('turbo run', lines)
 }
 
 async function main() {
