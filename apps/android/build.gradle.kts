@@ -9,6 +9,10 @@ plugins {
     alias(libs.plugins.ktfmt)
 }
 
+// Filled by the `rustLibs` and `webAssets` tasks below.
+val jniLibsDir = "build/rust/jniLibs"
+val webAssetsDir = "build/web-assets"
+
 android {
     namespace = "app.reflect.android"
     providers.environmentVariable("ANDROID_NDK_VERSION").orNull?.let { ndkVersion = it }
@@ -32,8 +36,8 @@ android {
     }
     sourceSets {
         named("main") {
-            jniLibs.directories.add("build/rust/jniLibs")
-            assets.directories.add("build/web-assets")
+            jniLibs.directories.add(jniLibsDir)
+            assets.directories.add(webAssetsDir)
         }
     }
     compileOptions {
@@ -88,7 +92,7 @@ val webAssets =
             into("web")
             exclude("**/*.map")
         }
-        into(layout.buildDirectory.dir("web-assets"))
+        into(webAssetsDir)
         doLast { destinationDir.resolve("content-security-policy.txt").writeText(csp.get()) }
     }
 
@@ -97,7 +101,7 @@ val webAssets =
 val rustLibs =
     tasks.register<Sync>("rustLibs") {
         from(layout.buildDirectory.dir("rust/stage")) { include("*/libreflect_ffi.so") }
-        into(layout.buildDirectory.dir("rust/jniLibs"))
+        into(jniLibsDir)
     }
 
 tasks.named("preBuild") { dependsOn(webAssets, rustLibs) }

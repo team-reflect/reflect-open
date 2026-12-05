@@ -44,6 +44,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
 import { exec } from './exec.ts'
 import { formatBytes, formatDuration, slug } from './utils.ts'
@@ -62,6 +63,7 @@ const RUNNERS: Record<Variant['os'], string> = { Linux: 'ubuntu-24.04', macOS: '
 
 const REPORT_DIR = '.turbo/ci'
 const CACHE_DIR = '.turbo/cache'
+const RUNS_DIR = '.turbo/runs'
 
 interface Job {
   variants: Variant[]
@@ -171,6 +173,7 @@ type JobName = keyof typeof JOBS
 interface DryRunTask {
   taskId: string
   hash: string
+  package: string
   directory: string
   cache: { status: 'HIT' | 'MISS' }
 }
@@ -187,6 +190,8 @@ function isDryRunTask(value: unknown): value is DryRunTask {
     typeof value.taskId === 'string' &&
     'hash' in value &&
     typeof value.hash === 'string' &&
+    'package' in value &&
+    typeof value.package === 'string' &&
     'directory' in value &&
     typeof value.directory === 'string' &&
     'cache' in value &&
@@ -214,7 +219,7 @@ const PLAN_OS: Variant['os'] = process.platform === 'darwin' ? 'macOS' : 'Linux'
  * Whether the variant has work to do: a task misses the turbo cache, or `plan`
  * cannot compute the hashes that the runner of the variant gets.
  */
-async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
+async function needsRun(jobName: string, variant: Variant): Promise<boolean> {
   const { tasks } = variant
   const { stdout } = await exec('pnpm', ['turbo', 'run', ...tasks, '--dry=json'], {
     env: { ...variant.env, RUNNER_OS: variant.os },
@@ -226,7 +231,11 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
   // turbo hashes the host target into every Cargo task, so a runner on another
   // OS gets other hashes for them and for the tasks that depend on them.
   if (variant.os !== PLAN_OS) {
-    const cargoTask = result.tasks.find((task) => existsSync(`${task.directory}/Cargo.toml`))
+    // turbo reports `""` as the directory of a root task, `//` or the Cargo
+    // workspace root.
+    const cargoTask = result.tasks.find(
+      (task) => task.package !== '//' && existsSync(join(task.directory, 'Cargo.toml')),
+    )
     if (cargoTask) {
       report(
         `| ${jobName} | ${variant.name} | \`${cargoTask.taskId}\` | | hashes the ${variant.os} host |`,
@@ -296,7 +305,7 @@ async function plan(): Promise<void> {
       report(`| ${jobName} | | | | slow, skipped on a draft |`)
     } else {
       for (const variant of job.variants) {
-        if (await hasMisses(jobName, variant)) {
+        if (await needsRun(jobName, variant)) {
           variants.push(variant)
         }
       }
@@ -333,10 +342,11 @@ async function run(jobName: JobName, variantName: string): Promise<void> {
     '--continue=dependencies-successful',
     '--summarize',
   ]
+  const startMs = Date.now()
   const { ok } = await exec('pnpm', args, { env: { ...variant.env }, throwOnError: false })
   process.exitCode = ok ? 0 : 1
   mkdirSync(REPORT_DIR, { recursive: true })
-  reportRun(`${REPORT_DIR}/run-${fileName(jobName, variant)}.json`)
+  reportRun(`${REPORT_DIR}/run-${fileName(jobName, variant)}.json`, startMs)
 }
 
 interface RunTask {
@@ -376,14 +386,17 @@ function assertRunSummary(value: unknown): asserts value is { tasks: RunTask[] }
 }
 
 /**
- * Copies the newest turbo run summary to `path`, and reports the cache result
- * of each task. A runner starts with an empty local cache, so each archive in
- * it came from the remote cache (a hit) or goes to it (a miss).
+ * Copies the turbo run summary written after `startMs` to `path`, and reports
+ * the cache result of each task. A runner starts with an empty local cache, so
+ * each archive in it came from the remote cache (a hit) or goes to it (a miss).
  */
-function reportRun(path: string): void {
-  const runs = readdirSync('.turbo/runs').map((name) => `.turbo/runs/${name}`)
-  const newest = runs.toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
+function reportRun(path: string, startMs: number): void {
+  const runs = existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR).map((name) => join(RUNS_DIR, name)) : []
+  const newest = runs
+    .filter((run) => statSync(run).mtimeMs >= startMs)
+    .toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
   if (!newest) {
+    report('turbo wrote no run summary.')
     return
   }
   const text = readFileSync(newest, 'utf8')
