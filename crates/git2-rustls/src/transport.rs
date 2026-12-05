@@ -3,10 +3,11 @@
 use std::error::Error;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fmt;
-use std::io::{self, PipeWriter, Write};
+use std::io::{self, Read};
 use std::mem::MaybeUninit;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::{ptr, slice};
 
@@ -19,6 +20,9 @@ const SCHEMES: [&CStr; 2] = [c"http", c"https"];
 /// The largest request body that a stream holds in memory. A larger body
 /// goes out in chunks while libgit2 writes it, as `http.postBuffer` in Git.
 const POST_BUFFER_BYTES: usize = 1024 * 1024;
+
+/// The most chunks of a streamed body that wait for the sender.
+const QUEUED_CHUNKS: usize = 8;
 
 /// The body of a request with credentials, which tells the remote nothing.
 /// It is the probe of `http.postBuffer` in Git.
@@ -70,13 +74,36 @@ enum Body {
     Streamed(Sender),
 }
 
+/// A chunk of the body, or the error that cancels the request.
+type Chunk = io::Result<Vec<u8>>;
+
 struct Sender {
     /// Closed when the body is complete.
-    writer: Option<PipeWriter>,
+    writer: Option<SyncSender<Chunk>>,
     thread: Option<JoinHandle<Result<Reader, Failure>>>,
 }
 
 impl Sender {
+    /// Starts `send` on a thread with a body that `write` fills.
+    fn start(
+        send: impl FnOnce(ChunkReader) -> Result<Reader, Failure> + Send + 'static,
+    ) -> Result<Self, Failure> {
+        let (writer, chunks) = mpsc::sync_channel(QUEUED_CHUNKS);
+        let reader = ChunkReader {
+            chunks,
+            chunk: Vec::new(),
+            position: 0,
+        };
+        let thread = thread::Builder::new()
+            .name("git2-rustls sender".to_owned())
+            .spawn(move || send(reader))
+            .map_err(|error| Failure::Network(error.to_string()))?;
+        Ok(Self {
+            writer: Some(writer),
+            thread: Some(thread),
+        })
+    }
+
     /// Closes the body and waits for the response.
     fn finish(&mut self) -> Result<Reader, Failure> {
         drop(self.writer.take());
@@ -90,27 +117,56 @@ impl Sender {
     }
 
     fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
-        let written = match &mut self.writer {
-            Some(writer) => writer.write_all(data),
-            None => Err(io::ErrorKind::BrokenPipe.into()),
-        };
-        match written {
-            Ok(()) => Ok(()),
-            // The sender stopped reading: its result tells why.
-            Err(error) => Err(match self.finish() {
-                Ok(_) => Failure::Network(error.to_string()),
-                Err(failure) => failure,
-            }),
+        let sent = self
+            .writer
+            .as_ref()
+            .is_some_and(|writer| writer.send(Ok(data.to_vec())).is_ok());
+        if sent {
+            return Ok(());
         }
+        // The sender stopped reading: its result tells why.
+        Err(match self.finish() {
+            Ok(_) => Failure::Network("the remote stopped reading the request".to_owned()),
+            Err(failure) => failure,
+        })
     }
 }
 
 impl Drop for Sender {
+    /// Cancels an unfinished body, so the remote never sees it as complete.
     fn drop(&mut self) {
-        drop(self.writer.take());
+        if let Some(writer) = self.writer.take() {
+            let _ = writer.send(Err(io::Error::other("the request was cancelled")));
+        }
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+/// The body of a streamed request: the chunks of a `Sender`. It ends when the
+/// `Sender` closes, and fails when the `Sender` cancels.
+pub(crate) struct ChunkReader {
+    chunks: Receiver<Chunk>,
+    chunk: Vec<u8>,
+    position: usize,
+}
+
+impl Read for ChunkReader {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        while self.position == self.chunk.len() {
+            match self.chunks.recv() {
+                Ok(chunk) => {
+                    self.chunk = chunk?;
+                    self.position = 0;
+                }
+                Err(_) => return Ok(0),
+            }
+        }
+        let read = buffer.len().min(self.chunk.len() - self.position);
+        buffer[..read].copy_from_slice(&self.chunk[self.position..self.position + read]);
+        self.position += read;
+        Ok(read)
     }
 }
 
@@ -352,15 +408,7 @@ impl Subtransport {
             .map_err(|error| Failure::Network(error.to_string()))?;
         let connection = ConnectOptions::copy(self.owner)?;
         let request = self.session.stream(service, &connection.options())?;
-        let (reader, writer) = io::pipe().map_err(|error| Failure::Network(error.to_string()))?;
-        let thread = thread::Builder::new()
-            .name("git2-rustls sender".to_owned())
-            .spawn(move || request.send(reader))
-            .map_err(|error| Failure::Network(error.to_string()))?;
-        Ok(Sender {
-            writer: Some(writer),
-            thread: Some(thread),
-        })
+        Sender::start(move |body| request.send(body))
     }
 }
 

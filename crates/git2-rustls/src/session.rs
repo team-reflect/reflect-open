@@ -1,6 +1,6 @@
 //! The smart HTTP protocol of Git over a [`ureq::Agent`].
 
-use std::io::{PipeReader, Read};
+use std::io::Read;
 
 use base64::Engine;
 use percent_encoding::percent_decode_str;
@@ -225,7 +225,7 @@ impl Session {
     }
 
     /// Starts a request to `service` of the remote that the last `send`
-    /// reached, with its credentials. The body comes from a pipe.
+    /// reached, with its credentials. The body comes later.
     pub(crate) fn stream(&self, service: Service, options: &Options) -> Result<Streamed, Failure> {
         let remote = self
             .remote
@@ -331,7 +331,7 @@ impl Session {
     }
 }
 
-/// A request whose body arrives later, from a pipe. It holds no borrow of the
+/// A request whose body arrives later, from a reader. It holds no borrow of the
 /// session, so another thread can send it.
 pub(crate) struct Streamed {
     agent: ureq::Agent,
@@ -342,7 +342,7 @@ pub(crate) struct Streamed {
 impl Streamed {
     /// Sends the request with the chunked body of `body` and returns the
     /// response body. It neither follows redirects nor replays credentials.
-    pub(crate) fn send(self, body: PipeReader) -> Result<Reader, Failure> {
+    pub(crate) fn send(self, body: impl Read + 'static) -> Result<Reader, Failure> {
         let response = run(
             &self.agent,
             self.request.body(SendBody::from_owned_reader(body)),

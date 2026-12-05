@@ -42,6 +42,8 @@ struct Options {
     bearer: bool,
     /// Answers `403` to every request.
     forbidden: bool,
+    /// Answers `413` to a chunked request before it reads the body.
+    refuses_chunks: bool,
 }
 
 /// One request line and its lowercase `name: value` headers, as the server
@@ -140,6 +142,16 @@ fn answer(mut stream: TcpStream, projects: &Path, options: &Options, requests: &
             .find(|(key, _)| key == name)
             .map_or("", |(_, value)| value)
     };
+    if options.refuses_chunks && header("transfer-encoding") == "chunked" {
+        requests
+            .lock()
+            .unwrap()
+            .push((request_line.clone(), Vec::new()));
+        let _ = stream.write_all(
+            b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+        return;
+    }
     let body = if header("transfer-encoding") == "chunked" {
         read_chunks(&mut reader)
     } else {
@@ -426,6 +438,10 @@ fn commit_large_blob(repository: &Repository, size: usize) -> Oid {
 
 /// Pushes a 4 MiB commit to `pushed` of the server.
 fn push_large_commit(server: &Server) -> Oid {
+    try_push_large_commit(server).unwrap()
+}
+
+fn try_push_large_commit(server: &Server) -> Result<Oid, git2::Error> {
     let local = tempfile::tempdir().unwrap();
     let repository = Repository::init(local.path()).unwrap();
     let pushed = commit_large_blob(&repository, 4 * 1024 * 1024);
@@ -434,9 +450,8 @@ fn push_large_commit(server: &Server) -> Oid {
     repository
         .remote_anonymous(&format!("{}/remote.git", server.url))
         .unwrap()
-        .push(&["refs/heads/main:refs/heads/pushed"], Some(&mut options))
-        .unwrap();
-    pushed
+        .push(&["refs/heads/main:refs/heads/pushed"], Some(&mut options))?;
+    Ok(pushed)
 }
 
 #[test]
@@ -484,6 +499,22 @@ fn streams_a_large_push_with_the_credentials_of_the_callback() {
     let streamed = &requests.last().unwrap().1;
     assert!(streamed.contains(&"transfer-encoding: chunked".to_owned()));
     assert!(streamed.contains(&format!("authorization: {AUTHORIZATION}")));
+}
+
+#[test]
+fn fails_when_the_remote_refuses_a_streamed_request() {
+    let server = Server::start(Options {
+        refuses_chunks: true,
+        ..Options::default()
+    });
+
+    let error = try_push_large_commit(&server).unwrap_err();
+
+    assert!(
+        matches!(error.class(), ErrorClass::Http | ErrorClass::Net),
+        "{error}"
+    );
+    assert!(server.remote().refname_to_id("refs/heads/pushed").is_err());
 }
 
 #[test]
