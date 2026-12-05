@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: The jobs to run, separated by spaces (for example `test-ios`). Empty runs every job.
+        required: false
+        default: ''
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -48,6 +53,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
           PR_IS_DRAFT: ${{ github.event.pull_request.draft == true }}
+          ONLY_JOBS: ${{ inputs.jobs }}
           # In a stack, but neither the lowest unmerged PR nor the top PR.
           PR_IS_STACK_MIDDLE: >-
             ${{ github.event.pull_request.stack != null
@@ -148,15 +154,26 @@ jobs:
             ios=false
           fi
 
-          {
-            echo "test-node=$js"
-            echo "test-chromium=$js"
-            echo "test-webkit=$webkit"
-            echo "test-swift=$swift"
-            echo "test-ios=$ios"
-            echo "test-rust=$rust"
-            echo "test-android=$android"
-          } | tee -a "$GITHUB_OUTPUT"
+          outputs=(
+            "test-node=$js"
+            "test-chromium=$js"
+            "test-webkit=$webkit"
+            "test-swift=$swift"
+            "test-ios=$ios"
+            "test-rust=$rust"
+            "test-android=$android"
+          )
+          for output in "${outputs[@]}"; do
+            name=${output%%=*}
+            if [[ -n $ONLY_JOBS ]]; then
+              if [[ " $ONLY_JOBS " == *" $name "* ]]; then
+                output="$name=true"
+              else
+                output="$name=false"
+              fi
+            fi
+            echo "$output"
+          done | tee -a "$GITHUB_OUTPUT"
 
   test-node:
     needs: [classify]
