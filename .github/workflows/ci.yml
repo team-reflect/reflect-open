@@ -445,7 +445,7 @@ jobs:
 
       - name: No OpenSSL
         if: matrix.name == 'Linux'
-        run: ./scripts/check-no-openssl.sh
+        run: node scripts/check-no-openssl.ts
 
   test-android:
     needs: classify
