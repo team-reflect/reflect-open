@@ -111,8 +111,8 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
-  # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
+    # Waits for test-chromium, so a broken pull request uses no macOS runner.
     needs: [plan, test-chromium]
     if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
     name: test-webkit${{ matrix.suffix }}
