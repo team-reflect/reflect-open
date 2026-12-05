@@ -88,7 +88,7 @@
         "!**/node_modules/**",
         "!**/.build/**",
         ".swift-format",
-        "scripts/lint-swift.sh",
+        "scripts/swift-lint.sh",
         ".github/actions/setup-xcode/action.yml",
       ],
       "outputs": [],

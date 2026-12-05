@@ -33,7 +33,7 @@
     "lint:oxlint": "oxlint --max-warnings 0 apps packages scripts",
     "lint:eslint": "eslint --cache --cache-strategy content --max-warnings 0",
     "lint:knip": "knip",
-    "lint:swift": "scripts/lint-swift.sh",
+    "lint:swift": "scripts/swift-lint.sh",
     "fix": "pnpm run fix:oxfmt && pnpm run fix:oxlint && pnpm run fix:eslint",
     "fix:oxfmt": "oxfmt",
     "fix:oxlint": "oxlint --max-warnings 0 --fix apps packages scripts",

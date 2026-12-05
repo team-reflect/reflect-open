@@ -11,10 +11,10 @@ const TARGETS = [
   'aarch64-apple-ios',
   'aarch64-linux-android',
 ]
-const FORBIDDEN_CRATES = new Set(['openssl-sys', 'openssl-src', 'libssh2-sys'])
-const REQUIRED_CRATES = new Set([
-  // Just add some crates here to make sure the "allCrates" below is actually working.
-])
+const FORBIDDEN_CRATES = ['openssl-sys', 'openssl-src', 'libssh2-sys']
+// Crates that every target has. A missing one means that the `cargo tree`
+// output is not what this script expects.
+const REQUIRED_CRATES = ['reflect-core', 'libgit2-sys', 'rustls']
 
 for (const target of TARGETS) {
   const { stdout } = await exec(
@@ -35,16 +35,14 @@ for (const target of TARGETS) {
     { stdout: 'pipe' },
   )
   const allCrates = new Set(stdout.split('\n').map((line) => line.split(' ')[0] ?? ''))
-  // FIXME 1: ensure every item in FORBIDDEN_CRATES should not be in allCrates, and every item in REQUIRED_CRATES should be in allCrates
-
-  const found = new Set(
-    stdout
-      .split('\n')
-      .map((line) => line.split(' ')[0] ?? '')
-      .filter((name) => FORBIDDEN_CRATES.has(name)),
-  )
-  if (found.size > 0) {
-    console.log(`::error::${target} depends on: ${[...found].sort().join(' ')}`)
+  const forbidden = FORBIDDEN_CRATES.filter((name) => allCrates.has(name))
+  if (forbidden.length > 0) {
+    console.log(`::error::${target} depends on: ${forbidden.join(' ')}`)
+    process.exitCode = 1
+  }
+  const missing = REQUIRED_CRATES.filter((name) => !allCrates.has(name))
+  if (missing.length > 0) {
+    console.log(`::error::${target} does not depend on: ${missing.join(' ')}`)
     process.exitCode = 1
   }
 }

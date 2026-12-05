@@ -68,7 +68,7 @@ jobs:
         run: pnpm gen:ios-csp
 
       - name: Fix (Swift)
-        run: scripts/format-swift.sh
+        run: scripts/swift-format.sh
 
       - name: Generate licenses
         if: steps.changes.outputs.licenses == 'true'
