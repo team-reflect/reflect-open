@@ -4423,18 +4423,15 @@ name = "reflect-ffi"
 version = "0.0.0"
 dependencies = [
  "futures-util",
- "git2-rustls",
  "jni 0.22.4",
  "log",
  "ndk-context",
  "reflect-core",
  "reflect-graph-io",
  "reflect-types",
- "rustls",
  "rustls-platform-verifier",
  "serde_json",
  "tempfile",
- "ureq",
 ]
 
 [[package]]
@@ -4442,12 +4439,15 @@ name = "reflect-git"
 version = "0.0.0"
 dependencies = [
  "git2",
+ "git2-rustls",
  "reflect-graph-io",
  "reflect-graph-paths",
  "reflect-types",
+ "rustls",
  "serde",
  "tempfile",
  "tracing",
+ "ureq",
 ]
 
 [[package]]

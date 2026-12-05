@@ -2,14 +2,12 @@
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
 
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
 use jni::objects::{Global, JByteArray, JClass, JObject, JString, JValue};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use reflect_core::{Host, Reply};
 use reflect_types::{AppError, AppResult};
-use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::{
     Gate, MainTask, REFLECT_STATUS_BYTES, REFLECT_STATUS_ERROR, REFLECT_STATUS_JSON, ReflectCore,
@@ -19,11 +17,6 @@ use crate::{
 type JavaRef = Global<JObject<'static>>;
 
 static CORE: OnceLock<ReflectCore> = OnceLock::new();
-
-const GIT_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// The longest silence of a Git remote during a request.
-const GIT_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn read_optional_string(env: &Env, string: &JString) -> Result<Option<String>, Error> {
     (!string.is_null())
@@ -95,26 +88,6 @@ impl Host for AndroidHost {
     }
 }
 
-/// Sends Git over HTTP through rustls and the certificate verifier of the
-/// system. libgit2 has no TLS of its own on Android.
-fn register_git_transport() -> Result<(), git2_rustls::RegisterError> {
-    // An installed provider stays.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let tls = TlsConfig::builder()
-        .root_certs(RootCerts::PlatformVerifier)
-        .build();
-    let agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        .timeout_resolve(Some(GIT_CONNECT_TIMEOUT))
-        .timeout_connect(Some(GIT_CONNECT_TIMEOUT))
-        .timeout_per_read(Some(GIT_IDLE_TIMEOUT))
-        .timeout_per_write(Some(GIT_IDLE_TIMEOUT))
-        .build()
-        .new_agent();
-    // SAFETY: the core is not started, so no thread uses libgit2.
-    unsafe { git2_rustls::register(agent) }
-}
-
 /// Starts the core once per process. Throws a `RuntimeException` with the
 /// error JSON when the core does not start.
 #[unsafe(no_mangle)]
@@ -142,16 +115,11 @@ pub extern "system" fn Java_app_reflect_android_NativeCore_create<'caller>(
 
             let host = Arc::new(AndroidHost(env.new_global_ref(&host)?));
             let config = config.try_to_string(env)?;
-            let registered = register_git_transport();
             let started = parse_config(config.as_bytes())
                 .and_then(|config| ReflectCore::start(config, host, Arc::new(Gate::new())));
             match started {
                 Ok(core) => {
                     let _ = CORE.set(core);
-                    // The app runs without Git: only the sync fails.
-                    if let Err(error) = registered {
-                        log::error!("Git has no HTTP transport: {error}");
-                    }
                     Ok(())
                 }
                 Err(error) => env.throw(error_json(&error)),
