@@ -110,39 +110,6 @@ const maybePromiseRule = {
   },
 }
 
-/**
- * Zod, not a type assertion, for parsed JSON: `JSON.parse(text) as T` and
- * `<T>JSON.parse(text)` skip the check that the data has the shape of `T`.
- */
-const jsonParseAssertionRule = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      useZod:
-        'Parse JSON with a Zod schema (`schema.parse(JSON.parse(text))`), not a type assertion.',
-    },
-  },
-  create(context) {
-    const isJsonParse = (node) => {
-      return (
-        node.type === 'CallExpression' &&
-        node.callee.type === 'MemberExpression' &&
-        node.callee.object.type === 'Identifier' &&
-        node.callee.object.name === 'JSON' &&
-        node.callee.property.type === 'Identifier' &&
-        node.callee.property.name === 'parse'
-      )
-    }
-    const check = (node) => {
-      if (isJsonParse(node.expression)) {
-        context.report({ node, messageId: 'useZod' })
-      }
-    }
-    return { TSAsExpression: check, TSTypeAssertion: check }
-  },
-}
-
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
@@ -251,7 +218,6 @@ const noCommentedOutCodeRule = {
 
 const architecturePlugin = {
   rules: {
-    'json-parse-assertion': jsonParseAssertionRule,
     'maybe-promise': maybePromiseRule,
     'no-commented-out-code': noCommentedOutCodeRule,
     'todo-issue-link': todoIssueLinkRule,
@@ -488,8 +454,8 @@ export default defineESLintConfig(
     },
   },
 
-  // Rule: untrusted JSON goes through Zod. IPC and wasm results are typed by
-  // the Rust command table; tests and scripts parse their own output.
+  // Rule: a type assertion never narrows a value: untrusted JSON goes through
+  // Zod, DOM values through `instanceof`. Tests and scripts are exempt.
   {
     files: [
       `apps/web/src/**/*.${SOURCE_EXTENSIONS}`,
@@ -497,8 +463,33 @@ export default defineESLintConfig(
       `packages/{app,core,modules,utils}/src/**/*.${SOURCE_EXTENSIONS}`,
     ],
     ignores: [`**/*.test.${SOURCE_EXTENSIONS}`, '**/testing/**', '**/test-utils/**'],
-    plugins: { architecture: architecturePlugin },
-    rules: { 'architecture/json-parse-assertion': 'error' },
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'error' },
+  },
+  {
+    files: [
+      // Command arguments come from the typed `ipc.call` sites of the app.
+      'apps/web/src/dev/dev-bridge.ts',
+      // `ROUTE_META` maps each route kind to the metadata of that kind.
+      'packages/app/src/navigation/route.ts',
+      // The schema checks the envelope; the AI SDK owns the message shape.
+      'packages/core/src/ai/chat/chat-history-service.ts',
+      // The oEmbed request URL wraps a page URL that the caller has gated.
+      'packages/core/src/capture/page-meta-service.ts',
+      'packages/core/src/embeds/embed-media-service.ts',
+      // `Object.entries` widens the keys of the overlay patch to `string`.
+      'packages/core/src/documents/note-row-service.ts',
+      // One map holds the shared listeners of every payload type.
+      'packages/core/src/ipc/ipc-service.ts',
+      // `mint` creates the `CloudSafe` brand after the privacy checks.
+      'packages/core/src/privacy/privacy-service.ts',
+      // A mapped tuple type: `map` returns an array, not `T`.
+      'packages/core/src/store.ts',
+      // `getDay` returns a `number` from 0 to 6.
+      'packages/utils/src/dates.ts',
+      // `Object.fromEntries` returns a record, not `T`.
+      'packages/utils/src/without-undefined.ts',
+    ],
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'off' },
   },
 
   // `NoteTools` is a `type`: the AI SDK's `ToolSet` needs an index signature,
