@@ -254,5 +254,4 @@ async function main() {
     throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
   }
 }
-
 void main()
