@@ -103,8 +103,8 @@ async function main(): Promise<void> {
         ...process.env,
         // Without line tables the app's dSYM cannot symbolicate Rust frames.
         CARGO_PROFILE_RELEASE_DEBUG: 'line-tables-only',
-        // The app's minimum iOS. rustc, the cc crate, and the vendored
-        // OpenSSL build otherwise target the SDK version.
+        // The app's minimum iOS. rustc and the cc crate otherwise target
+        // the SDK version.
         IPHONEOS_DEPLOYMENT_TARGET: '18.0',
         DEVELOPER_DIR: developerDir,
       },
