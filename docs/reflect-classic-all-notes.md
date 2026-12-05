@@ -2,7 +2,7 @@
 
 The **All Notes** view in Reflect Classic, as a reference for the Reflect Open rewrite. All file paths refer to
 the **Reflect Classic codebase** (`~/repos/reflect`, a Next.js + MobX-Keystone app), not this repository.
-For broader context, see [Reflect Classic Overview](./reflect-v1-overview.md).
+For broader context, see [Reflect Classic Overview](./reflect-classic-overview.md).
 
 ## What It Is
 

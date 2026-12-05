@@ -4,8 +4,8 @@ A handoff for an agent or engineer building a second version of Reflect: what th
 
 Deeper notes:
 
-- [Mobile app](./reflect-v1-mobile-overview.md)
-- [Mobile audio memos](./reflect-v1-mobile-audio-memos.md)
+- [Mobile app](./reflect-classic-mobile-overview.md)
+- [Mobile audio memos](./reflect-classic-mobile-audio-memos.md)
 
 ## Product Summary
 
@@ -63,7 +63,7 @@ Daily notes are the product's "inbox": browser captures, audio transcripts, meet
 
 ### All Notes
 
-A dense table of notes (subject, snippet, tags, updated date) with keyboard navigation, multi-select, tag filtering, new-note creation, and trash/delete. It is both a library and a filtered result view: a tag click opens it with a tag query. Rows are virtualized placeholders from the local model pool, so large graphs list without hydrating every note, at the cost of complexity around loading, scroll restoration, and derived fields. See [reflect-v1-all-notes.md](./reflect-v1-all-notes.md).
+A dense table of notes (subject, snippet, tags, updated date) with keyboard navigation, multi-select, tag filtering, new-note creation, and trash/delete. It is both a library and a filtered result view: a tag click opens it with a tag query. Rows are virtualized placeholders from the local model pool, so large graphs list without hydrating every note, at the cost of complexity around loading, scroll restoration, and derived fields. See [reflect-classic-all-notes.md](./reflect-classic-all-notes.md).
 
 ### Note Editor
 

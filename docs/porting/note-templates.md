@@ -6,7 +6,7 @@ API (`insertMarkdown` + `onSlashMenuSearch`,
 with two Reflect Classic parity refinements (insert never deletes a selection, and
 slash-menu `keywords` behind `/template`) in meowdown 0.33.0
 ([#208](https://github.com/prosekit/meowdown/pull/208)/[#209](https://github.com/prosekit/meowdown/pull/209)).
-The [product vision](../reflect-v2-product-vision.md) deferred templates
+The [product vision](../reflect-open-product-vision.md) deferred templates
 with "markdown snippets may be enough", and that is the design: templates
 are markdown files in the graph.
 

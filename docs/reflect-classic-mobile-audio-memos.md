@@ -3,8 +3,8 @@
 How audio memos work in the Reflect Classic mobile app, as a reference for the Reflect Open rewrite. All file
 paths refer to the Reflect Classic mobile codebase (`~/repos/reflect-mobile`), not this repository.
 
-For broader context, see [Reflect Classic Overview](./reflect-v1-overview.md) and
-[Reflect Classic Mobile Overview](./reflect-v1-mobile-overview.md).
+For broader context, see [Reflect Classic Overview](./reflect-classic-overview.md) and
+[Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md).
 
 ## What It Is
 

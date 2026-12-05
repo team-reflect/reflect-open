@@ -55,7 +55,7 @@ filenames — the title-rename machinery rides along with editing).
   (device flow + clone), reusing `@reflect/core`'s sync/github module.
 - Mobile UI surfaces, **per the 2026-06-12 product call: re-implement Reflect Classic
   mobile's feature-set and design** (see the
-  [Reflect Classic mobile overview](../reflect-v1-mobile-overview.md)): a **Daily / All**
+  [Reflect Classic mobile overview](../reflect-classic-mobile-overview.md)): a **Daily / All**
   tab shell; the Daily tab as Reflect Classic's signature surface (month header + week
   calendar strip + a touch-swipeable day carousel — Embla Carousel, recorded
   in [libraries](libraries.md)); editable note view; the All tab as a

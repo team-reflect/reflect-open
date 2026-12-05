@@ -37,7 +37,7 @@ per-note markdown export on mobile.
   (`NoteActionsService.trash` in
   `packages/core/src/documents/note-actions-service.ts`).
 - **Publish is not ported**: it conflicts with local-first files and is
-  deferred product-wide ([product vision](../../reflect-v2-product-vision.md)).
+  deferred product-wide ([product vision](../../reflect-open-product-vision.md)).
 - **JSON export is superseded**: the workspace is plain markdown in
   `Documents/`, visible in Files, so no export step is needed. Whole-graph
   export formats stay a desktop concern under the portability plan.

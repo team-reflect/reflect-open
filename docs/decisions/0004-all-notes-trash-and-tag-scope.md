@@ -7,7 +7,7 @@
   affordances only — the on-disk delete mechanism (`note_delete` → OS trash) is
   unchanged.
 - **Decision driver:** The Reflect Classic reference doc
-  ([reflect-v1-all-notes.md](../reflect-v1-all-notes.md)) recommends two Reflect Open
+  ([reflect-classic-all-notes.md](../reflect-classic-all-notes.md)) recommends two Reflect Open
   additions — an in-app **restore from trash** action and (carried from Reflect Classic) an
   inline **delete-tag** affordance. While building selection + bulk-trash for
   All Notes we decided to ship **neither**. This record captures why, so the
@@ -66,7 +66,7 @@ scope for this decision and can be revisited if mobile needs it; it does not
 change the desktop All Notes scope.
 
 This **overrides** the recommendation in
-[reflect-v1-all-notes.md](../reflect-v1-all-notes.md) ("Add a real restore from
+[reflect-classic-all-notes.md](../reflect-classic-all-notes.md) ("Add a real restore from
 trash action; Reflect Classic only supports permanent destruction").
 
 ## Decision 2 — No in-app global tag delete/rename from the filter UI

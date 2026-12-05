@@ -30,11 +30,11 @@ wave, per the plan's revision note.
 
 Read these alongside the source docs they implement:
 
-- [Reflect Open Product Vision](../reflect-v2-product-vision.md)
-- [Reflect Open Indexing Strategy](../reflect-v2-indexing-strategy.md)
-- [Reflect Open Sync Strategy](../reflect-v2-sync-strategy.md)
-- [Reflect Open Grounding Brief](../reflect-v2-grounding-brief.md)
-- [Reflect Classic Overview](../reflect-v1-overview.md)
+- [Reflect Open Product Vision](../reflect-open-product-vision.md)
+- [Reflect Open Indexing Strategy](../reflect-open-indexing-strategy.md)
+- [Reflect Open Sync Strategy](../reflect-open-sync-strategy.md)
+- [Reflect Open Grounding Brief](../reflect-open-grounding-brief.md)
+- [Reflect Classic Overview](../reflect-classic-overview.md)
 - Repo conventions: [AGENTS.md](../../AGENTS.md)
 
 ## How to read this set

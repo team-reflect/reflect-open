@@ -2,10 +2,10 @@
 
 The intended direction for Reflect Open: an open-source, local-first, markdown-native rewrite that keeps Reflect Classic's strongest ideas while changing its architecture and parts of the product. Read it alongside:
 
-- [Reflect Classic Overview](./reflect-v1-overview.md)
-- [Reflect Open Grounding Brief](./reflect-v2-grounding-brief.md)
-- [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md)
-- [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md)
+- [Reflect Classic Overview](./reflect-classic-overview.md)
+- [Reflect Open Grounding Brief](./reflect-open-grounding-brief.md)
+- [Reflect Open Indexing Strategy](./reflect-open-indexing-strategy.md)
+- [Reflect Open Sync Strategy](./reflect-open-sync-strategy.md)
 
 ## Product Thesis
 
@@ -59,7 +59,7 @@ Large binaries need GitHub backup guardrails: warn or limit, instead of making G
 
 ### Local Database And Indexes
 
-SQLite is the committed default for derived state (metadata, backlink graph, tags, dates, FTS, embeddings, AI context cache, file state, UI state), under an ignored `.reflect/` directory. It is a cache/projection; any non-rebuildable state must be deliberately justified. `.reflect/` keeps the workspace self-contained while keeping binary indexes, credentials, and transient state out of Git and file sync. See [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md).
+SQLite is the committed default for derived state (metadata, backlink graph, tags, dates, FTS, embeddings, AI context cache, file state, UI state), under an ignored `.reflect/` directory. It is a cache/projection; any non-rebuildable state must be deliberately justified. `.reflect/` keeps the workspace self-contained while keeping binary indexes, credentials, and transient state out of Git and file sync. See [Reflect Open Indexing Strategy](./reflect-open-indexing-strategy.md).
 
 ### File Semantics
 
@@ -154,7 +154,7 @@ Keep three concepts apart: **backup** (the user can recover data), **sync** (dev
 
 Git conflicts, iCloud duplicates, local-folder conflicts, and future provider conflicts all become one Reflect conflict model before reaching the UI or AI. Git becomes more plausible as a sync layer when Reflect owns the conflict experience.
 
-The explored AI flow: detect a conflict, parse the versions into a structured diff, have the copilot propose a merge preserving both sides' intent, show it as a reviewable patch the user can accept, edit, or reject, and keep the raw versions recoverable. It sits above the adapter so every adapter can reuse it. Note-body conflicts require review; automatic resolution stays limited to trivial non-content conflicts unless a later decision expands that boundary. See [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md).
+The explored AI flow: detect a conflict, parse the versions into a structured diff, have the copilot propose a merge preserving both sides' intent, show it as a reviewable patch the user can accept, edit, or reject, and keep the raw versions recoverable. It sits above the adapter so every adapter can reuse it. Note-body conflicts require review; automatic resolution stays limited to trivial non-content conflicts unless a later decision expands that boundary. See [Reflect Open Sync Strategy](./reflect-open-sync-strategy.md).
 
 The first wave commits to backup, local ownership, and a sync adapter boundary; full sync can wait until the file format, conflict model, and mobile story are clearer.
 

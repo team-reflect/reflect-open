@@ -2,7 +2,7 @@
 
 The Reflect Open indexing direction: a local database for fast lookup, search, backlinks, semantic
 search, and AI context, with markdown files as the durable source of truth. It complements
-[Reflect Open Product Vision](./reflect-v2-product-vision.md).
+[Reflect Open Product Vision](./reflect-open-product-vision.md).
 
 > **Status (2026-06-12): shipped as designed**, with these specifics:
 >
@@ -93,7 +93,7 @@ them while still allowing local-only recall.
 
 Sync and indexing are separate but coordinated: sync adapters write markdown, then notify
 the indexer, which updates projections. Conflicts use the normalized model in
-[Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md). The database does not become
+[Reflect Open Sync Strategy](./reflect-open-sync-strategy.md). The database does not become
 the sync source of truth unless a future decision changes the architecture. `.reflect/` is
 ignored by backup; markdown and attachment files are the durable data boundary.
 

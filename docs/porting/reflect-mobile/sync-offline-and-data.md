@@ -3,7 +3,7 @@
 **Reflect Open status: replaced.** Nothing in Reflect Classic mobile's Firestore/Yjs/encrypted-
 SQLite stack survives; Reflect Open mobile runs desktop's markdown + libgit2 +
 rebuildable-index architecture unchanged
-([sync strategy](../../reflect-v2-sync-strategy.md), Plan 19 decisions
+([sync strategy](../../reflect-open-sync-strategy.md), Plan 19 decisions
 5–6). What ports is the set of **behavioral contracts** Reflect Classic proved matter on
 a phone, with enough Reflect Classic mechanism to explain each.
 

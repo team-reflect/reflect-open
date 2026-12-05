@@ -2,7 +2,7 @@
 
 The observable **behavior** of the Reflect Classic backlink autocomplete menu (the popup on `[[`), with
 a focus on its **date suggestions** ("3 days ago", "next Friday"). A reference for the Reflect Open
-rewrite. For product context see [Reflect Classic Overview](./reflect-v1-overview.md).
+rewrite. For product context see [Reflect Classic Overview](./reflect-classic-overview.md).
 
 ## What It Is
 

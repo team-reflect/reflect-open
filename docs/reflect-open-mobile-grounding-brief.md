@@ -2,9 +2,9 @@
 
 **Purpose:** A product-oriented overview of the Reflect Open mobile app for a mobile-implementation agent: the product model, the inherited Reflect Open constraints, the lessons from Reflect Classic mobile, and the shape of the later waves.
 
-**Decision status:** Grounding material, not the source of truth. When this brief conflicts with them, these win: [Plan 19 (mobile companion)](./plans/19-mobile.md), [TDR 0003 (Tauri 2 mobile)](./decisions/0003-mobile-shell.md), [Reflect Open Product Vision](./reflect-v2-product-vision.md), [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md), [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md), and, for storage and sync, [Plan 21 (iCloud Drive sync)](./plans/21-icloud-drive-sync.md) with its user contract in [iCloud Drive Sync](./icloud-sync.md). The product owner confirmed the section 3 scope calls on 2026-06-12. The brief was last trued up on 2026-07-05, after Plan 21 shipped iCloud Drive as the primary sync backend.
+**Decision status:** Grounding material, not the source of truth. When this brief conflicts with them, these win: [Plan 19 (mobile companion)](./plans/19-mobile.md), [TDR 0003 (Tauri 2 mobile)](./decisions/0003-mobile-shell.md), [Reflect Open Product Vision](./reflect-open-product-vision.md), [Reflect Open Indexing Strategy](./reflect-open-indexing-strategy.md), [Reflect Open Sync Strategy](./reflect-open-sync-strategy.md), and, for storage and sync, [Plan 21 (iCloud Drive sync)](./plans/21-icloud-drive-sync.md) with its user contract in [iCloud Drive Sync](./icloud-sync.md). The product owner confirmed the section 3 scope calls on 2026-06-12. The brief was last trued up on 2026-07-05, after Plan 21 shipped iCloud Drive as the primary sync backend.
 
-**Primary sources:** [Reflect Classic Mobile Overview](./reflect-v1-mobile-overview.md), Plan 19, TDR 0003, and the Reflect Open decision docs above.
+**Primary sources:** [Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md), Plan 19, TDR 0003, and the Reflect Open decision docs above.
 
 ---
 
@@ -114,7 +114,7 @@ The heart of the mobile product. A graph uses exactly one of two transports:
 
 ## 7. Lessons Carried from Reflect Classic Mobile
 
-From the [Reflect Classic Mobile Overview](./reflect-v1-mobile-overview.md):
+From the [Reflect Classic Mobile Overview](./reflect-classic-mobile-overview.md):
 
 ### 7.1 Preserved
 

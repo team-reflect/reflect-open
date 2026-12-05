@@ -1,6 +1,6 @@
 # Reflect Classic Mobile Overview
 
-A handoff for building the Reflect Open mobile experience: what the Reflect Classic iOS app does, how it shares code with the Reflect Classic web app, and which architectural choices shaped it. The [Reflect Classic Overview](./reflect-v1-overview.md) covers the shared product model; this document covers what differs on mobile.
+A handoff for building the Reflect Open mobile experience: what the Reflect Classic iOS app does, how it shares code with the Reflect Classic web app, and which architectural choices shaped it. The [Reflect Classic Overview](./reflect-classic-overview.md) covers the shared product model; this document covers what differs on mobile.
 
 Source code: the `reflect-mobile` repository (separate from the main Reflect Classic `reflect` repo). Per-feature porting docs live in [docs/porting/reflect-mobile/](./porting/reflect-mobile/README.md).
 

@@ -46,7 +46,7 @@ and architecture. The Reflect Classic behavior is documented in the Reflect Clas
 The Reflect Classic **mobile** app (the separate Capacitor/Ionic `reflect-mobile` repo)
 has its own set under [`porting/reflect-mobile/`](./reflect-mobile/README.md).
 Those docs defer to [Plan 19](../plans/19-mobile.md) and the
-[mobile grounding brief](../reflect-v2-mobile-grounding-brief.md).
+[mobile grounding brief](../reflect-open-mobile-grounding-brief.md).
 
 ## Conventions
 

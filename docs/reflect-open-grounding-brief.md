@@ -2,7 +2,7 @@
 
 **Purpose:** A broad overview of the current (Reflect Classic) Reflect app (product model, feature surface, UX assumptions, constraints) and its likely migration implications for Reflect Open.
 
-**Decision status:** Grounding material from the Reflect Classic/Academy docs, not the source of truth for Reflect Open decisions. When it conflicts with the Reflect Open decision docs, defer to [Reflect Open Product Vision](./reflect-v2-product-vision.md), [Reflect Open Indexing Strategy](./reflect-v2-indexing-strategy.md), and [Reflect Open Sync Strategy](./reflect-v2-sync-strategy.md).
+**Decision status:** Grounding material from the Reflect Classic/Academy docs, not the source of truth for Reflect Open decisions. When it conflicts with the Reflect Open decision docs, defer to [Reflect Open Product Vision](./reflect-open-product-vision.md), [Reflect Open Indexing Strategy](./reflect-open-indexing-strategy.md), and [Reflect Open Sync Strategy](./reflect-open-sync-strategy.md).
 
 **Primary sources:** Reflect Academy / Notion pages browsed via the Notion connector on 2026-06-08 (listed at the end).
 

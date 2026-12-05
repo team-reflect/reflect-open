@@ -8,19 +8,19 @@ what changes in Reflect Open and why, and how it maps onto Reflect Open's archit
 
 It is the mobile analog of the desktop set in [`docs/porting/`](../README.md)
 and the detailed companion to the
-[Reflect Classic Mobile Overview](../../reflect-v1-mobile-overview.md). These win over
+[Reflect Classic Mobile Overview](../../reflect-classic-mobile-overview.md). These win over
 anything in this directory:
 
 - [Plan 19 (mobile companion)](../../plans/19-mobile.md): scope, steps,
   acceptance criteria; the 2026-06-12 product call is **re-implement Reflect Classic
   mobile's feature-set and design**.
-- [Reflect Open Mobile Grounding Brief](../../reflect-v2-mobile-grounding-brief.md):
+- [Reflect Open Mobile Grounding Brief](../../reflect-open-mobile-grounding-brief.md):
   product brief and the Reflect Classic→Reflect Open surface mapping.
 - [TDR 0003 (mobile shell)](../../decisions/0003-mobile-shell.md): Tauri 2
   mobile chosen; Capacitor is the documented fallback.
-- [Product Vision](../../reflect-v2-product-vision.md) ·
-  [Sync Strategy](../../reflect-v2-sync-strategy.md) ·
-  [Indexing Strategy](../../reflect-v2-indexing-strategy.md).
+- [Product Vision](../../reflect-open-product-vision.md) ·
+  [Sync Strategy](../../reflect-open-sync-strategy.md) ·
+  [Indexing Strategy](../../reflect-open-indexing-strategy.md).
 
 ## Why features can't be ported directly
 

@@ -6,7 +6,7 @@ Meowdown owns the hover lifecycle and overlay; Reflect owns side-effect-free
 resolution, generation-pinned reads, and local-only content.
 
 This is separate from the `[[` autocomplete menu
-([Reflect Classic: Backlink Menu & Date Generator](../reflect-v1-backlink-menu.md))
+([Reflect Classic: Backlink Menu & Date Generator](../reflect-classic-backlink-menu.md))
 and the incoming-backlinks panel ([Plan 07](../plans/07-backlinks.md)). Reflect Classic
 called the inline link a "backlink"; this doc says **wiki link** where that
 avoids confusion.

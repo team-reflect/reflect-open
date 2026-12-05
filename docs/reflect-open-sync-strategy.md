@@ -1,7 +1,7 @@
 # Reflect Open Sync Strategy
 
 The Reflect Open sync direction: a storage/sync adapter model, with AI-assisted conflict resolution above
-the adapters. It complements [Reflect Open Product Vision](./reflect-v2-product-vision.md).
+the adapters. It complements [Reflect Open Product Vision](./reflect-open-product-vision.md).
 
 > **Status: what shipped** ([Plan 12](./plans/12-backup-and-sync.md),
 > [Plan 16](./plans/16-generic-git-remotes.md), and [Plan 21](./plans/21-icloud-drive-sync.md)
