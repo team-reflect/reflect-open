@@ -100,6 +100,7 @@ jobs:
             'apps/safari-extension/*'
             'package.json'
             'scripts/build-ffi.ts'
+            'scripts/ci-wait-for-job.sh'
             'scripts/ios-simulator.ts'
             'scripts/test-ios.ts'
           )
@@ -382,9 +383,6 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-xcode
-
-      - name: Print the Node.js version
-        run: node --version
 
       # The Rust core key holds every input of the debug simulator build of
       # `reflect-ffi`, the Rust toolchain, and the Xcode version.

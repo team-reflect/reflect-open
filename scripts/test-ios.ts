@@ -96,11 +96,6 @@ async function main(): Promise<void> {
       ])
     })
 
-    await run('du', [
-      '-sh',
-      join(DERIVED_DATA_DIR, 'Build', 'Products', 'Debug-Dev-iphonesimulator', 'Reflect.app'),
-    ])
-
     if (!BOOTED_SIMULATOR) {
       simulator = await step('Slim and boot the simulator', async () => {
         return await slimSimulator(simulator)
