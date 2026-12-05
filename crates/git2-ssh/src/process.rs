@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::transport::Config;
 
 /// The most stderr that an error message keeps: its end.
-const STDERR_TAIL: usize = 64 * 1024;
+const STDERR_TAIL_BYTES: usize = 64 * 1024;
 
 /// How long a closed `ssh` gets to exit before it is killed.
 const EXIT_WAIT: Duration = Duration::from_secs(2);
@@ -19,7 +19,7 @@ const EXIT_WAIT: Duration = Duration::from_secs(2);
 /// How long the stderr of an exited `ssh` may take to arrive.
 const STDERR_WAIT: Duration = Duration::from_millis(500);
 
-const CHUNK: usize = 64 * 1024;
+const CHUNK_BYTES: usize = 64 * 1024;
 
 /// What a libgit2 callback reports.
 #[derive(Debug, PartialEq, Eq)]
@@ -78,7 +78,7 @@ impl Process {
             .name("git2-ssh stdout".to_owned())
             .spawn(move || {
                 loop {
-                    let mut chunk = vec![0; CHUNK];
+                    let mut chunk = vec![0; CHUNK_BYTES];
                     let read = stdout.read(&mut chunk).map(|read| {
                         chunk.truncate(read);
                         chunk
@@ -101,7 +101,7 @@ impl Process {
                 while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
                     let mut tail = tail.lock().unwrap_or_else(|poison| poison.into_inner());
                     tail.extend_from_slice(&chunk[..read]);
-                    let excess = tail.len().saturating_sub(STDERR_TAIL);
+                    let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
                     tail.drain(..excess);
                 }
                 drop(done);
