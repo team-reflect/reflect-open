@@ -205,7 +205,7 @@ extern "C" fn open_stream(
         let process = Process::spawn(
             owner.config,
             remote.arguments(owner.config, program),
-            &remote.host,
+            &remote,
         )?;
         let stream = Box::into_raw(Box::new(Stream {
             raw: raw::git_smart_subtransport_stream {

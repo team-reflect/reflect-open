@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::command::Remote;
 use crate::transport::Config;
 
 /// The most stderr that an error message keeps: its end.
@@ -47,14 +48,14 @@ pub(crate) struct Process {
     /// Closed when stderr ends.
     stderr_done: Receiver<()>,
     idle_timeout: Duration,
-    host: String,
+    remote: Remote,
 }
 
 impl Process {
     pub(crate) fn spawn(
         config: &Config,
         arguments: Vec<OsString>,
-        host: &str,
+        remote: &Remote,
     ) -> Result<Self, Failure> {
         let mut child = Command::new(&config.program)
             .args(arguments)
@@ -91,7 +92,7 @@ impl Process {
             stderr: pipes.stderr,
             stderr_done: pipes.stderr_done,
             idle_timeout: config.idle_timeout,
-            host: host.to_owned(),
+            remote: remote.clone(),
         })
     }
 
@@ -145,7 +146,7 @@ impl Process {
         let _ = self.child.kill();
         Failure::Network(format!(
             "{} {what} for {} seconds",
-            self.host,
+            self.remote.host,
             self.idle_timeout.as_secs()
         ))
     }
@@ -170,7 +171,7 @@ impl Process {
             .chars()
             .filter(|&c| c == '\n' || !(c.is_control() || is_format(c)))
             .collect();
-        classify(stderr.trim(), status, error, &self.host)
+        classify(&drop_notices(&stderr), status, error, &self.remote)
     }
 
     /// Waits up to `limit` for `ssh` to exit.
@@ -275,34 +276,54 @@ fn is_format(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
+/// Drops the notices that OpenSSH prints on a working connection, as a
+/// newly added host key or a weak key exchange.
+fn drop_notices(stderr: &str) -> String {
+    stderr
+        .lines()
+        .filter(|line| !(line.starts_with("** ") || line.starts_with("Warning: Permanently added")))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
 /// The failure that the stderr of `ssh` describes.
 fn classify(
     stderr: &str,
     status: Option<ExitStatus>,
     error: Option<io::Error>,
-    host: &str,
+    remote: &Remote,
 ) -> Failure {
     let broken_pipe = error
         .as_ref()
         .is_some_and(|error| error.kind() == io::ErrorKind::BrokenPipe);
     let detail = match (stderr.is_empty(), status, error) {
         (false, _, _) => stderr.to_owned(),
-        (true, Some(status), _) => format!("ssh exited with {status}"),
+        (true, Some(status), _) => match status.code() {
+            Some(code) => format!("ssh exited with code {code}"),
+            None => format!("ssh stopped: {status}"),
+        },
         (true, None, Some(error)) => error.to_string(),
         (true, None, None) => "ssh stopped".to_owned(),
     };
     let lowered = stderr.to_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|needle| lowered.contains(needle));
-    if has(&["permission denied"]) {
+    // OpenSSH ends the line with the methods it tried, as `(publickey)`.
+    if has(&["permission denied (", "too many authentication failures"]) {
         Failure::Auth(format!(
-            "{detail}\nAdd the right key with `ssh-add`, then check that `ssh -T git@{host}` works"
+            "{detail}\nAdd the right key with `ssh-add`, then check that `ssh -T {}` works",
+            remote.login()
         ))
-    } else if has(&[
-        "host key verification failed",
-        "remote host identification has changed",
-    ]) {
+    } else if has(&["remote host identification has changed"]) {
         Failure::Certificate(format!(
-            "{detail}\nConnect once with `ssh {host}` in a terminal to check and accept the host key"
+            "{detail}\nThe host key changed: confirm the new key with the owner of the host, then remove the old one with `ssh-keygen -R {}`",
+            remote.known_host()
+        ))
+    } else if has(&["host key verification failed"]) {
+        Failure::Certificate(format!(
+            "{detail}\nConnect once with `ssh {}` in a terminal to check and accept the host key",
+            remote.login()
         ))
     } else if stderr.is_empty()
         || broken_pipe
@@ -337,6 +358,14 @@ mod tests {
     fn classifies_the_errors_of_ssh() {
         let cases = [
             ("git@host: Permission denied (publickey).", "Auth"),
+            (
+                "error: unable to create temporary file: Permission denied",
+                "Ssh",
+            ),
+            (
+                "Received disconnect: Too many authentication failures",
+                "Auth",
+            ),
             ("Host key verification failed.", "Certificate"),
             (
                 "@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@",
@@ -364,7 +393,7 @@ mod tests {
             ),
         ];
         for (stderr, expected) in cases {
-            let kind = match classify(stderr, None, None, "h") {
+            let kind = match classify(stderr, None, None, &Remote::parse("h:x").unwrap()) {
                 Failure::Auth(_) => "Auth",
                 Failure::Certificate(_) => "Certificate",
                 Failure::Network(_) => "Network",
@@ -376,12 +405,30 @@ mod tests {
 
     #[test]
     fn names_the_fix_of_a_refused_key() {
+        let remote = Remote::parse("ssh://gitea@host:2222/repo").unwrap();
         let Failure::Auth(message) =
-            classify("Permission denied (publickey).", None, None, "github.com")
+            classify("Permission denied (publickey).", None, None, &remote)
         else {
             panic!("not an auth failure");
         };
-        assert!(message.contains("ssh -T git@github.com"), "{message}");
+        assert!(message.contains("ssh -T -p 2222 gitea@host"), "{message}");
+    }
+
+    #[test]
+    fn names_the_fix_of_a_changed_host_key() {
+        let remote = Remote::parse("ssh://host:2222/repo").unwrap();
+        let stderr =
+            "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.";
+        let Failure::Certificate(message) = classify(stderr, None, None, &remote) else {
+            panic!("not a certificate failure");
+        };
+        assert!(message.contains("ssh-keygen -R [host]:2222"), "{message}");
+    }
+
+    #[test]
+    fn drops_the_notices_of_a_working_connection() {
+        let stderr = "Warning: Permanently added 'host' (ED25519) to the list of known hosts.\n** WARNING: connection is not using a post-quantum key exchange algorithm.\nfatal: not a repository";
+        assert_eq!(drop_notices(stderr), "fatal: not a repository");
     }
 
     #[test]
@@ -393,7 +440,9 @@ mod tests {
             idle_timeout: Duration::from_secs(1),
         };
 
-        let failure = Process::spawn(&config, Vec::new(), "h").err().unwrap();
+        let failure = Process::spawn(&config, Vec::new(), &Remote::parse("h:x").unwrap())
+            .err()
+            .unwrap();
 
         assert!(
             matches!(&failure, Failure::Auth(message) if message.contains("OpenSSH")),
@@ -408,7 +457,12 @@ mod tests {
             connect_timeout: Duration::from_secs(1),
             idle_timeout,
         };
-        Process::spawn(&config, vec!["-c".into(), script.into()], "h").unwrap()
+        Process::spawn(
+            &config,
+            vec!["-c".into(), script.into()],
+            &Remote::parse("h:x").unwrap(),
+        )
+        .unwrap()
     }
 
     fn sleeper(idle_timeout: Duration) -> Process {

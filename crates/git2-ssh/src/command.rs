@@ -8,7 +8,7 @@ use percent_encoding::percent_decode_str;
 
 use crate::transport::Config;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Remote {
     pub(crate) user: Option<String>,
     pub(crate) host: String,
@@ -24,23 +24,21 @@ impl Remote {
         let invalid = |reason: &str| format!("'{url}' is not an SSH remote: {reason}");
         let remote = match url.split_once("://") {
             Some((scheme, rest)) => {
-                if !matches!(scheme, "ssh" | "ssh+git" | "git+ssh") {
+                let scheme = scheme.to_ascii_lowercase();
+                if !matches!(scheme.as_str(), "ssh" | "ssh+git" | "git+ssh") {
                     return Err(invalid("the scheme is not ssh"));
                 }
                 let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
-                // `ssh://host/~user/repo` is relative to a home directory.
-                let path = path
-                    .strip_prefix('/')
-                    .filter(|path| path.starts_with('~'))
-                    .unwrap_or(path);
+                let path = home_relative(path);
                 let (user, host_port) = split_user(authority);
                 let (host, port) =
                     split_port(host_port).ok_or_else(|| invalid("the port is not a number"))?;
+                let decode = |part| decode(part).ok_or_else(|| invalid("it is not UTF-8"));
                 Self {
-                    user: user.map(decode),
-                    host: decode(host),
+                    user: user.map(decode).transpose()?,
+                    host: decode(host)?,
                     port,
-                    path: decode(path),
+                    path: decode(path)?,
                 }
             }
             None => {
@@ -66,7 +64,7 @@ impl Remote {
                     user: user.map(str::to_owned),
                     host: host.to_owned(),
                     port: None,
-                    path: path.to_owned(),
+                    path: home_relative(path).to_owned(),
                 }
             }
         };
@@ -109,6 +107,28 @@ impl Remote {
             return Err("the path holds a control character or '\\'");
         }
         Ok(())
+    }
+
+    /// The `ssh` arguments that reach the remote from a terminal.
+    pub(crate) fn login(&self) -> String {
+        let port = self
+            .port
+            .map(|port| format!("-p {port} "))
+            .unwrap_or_default();
+        let user = self
+            .user
+            .as_ref()
+            .map(|user| format!("{user}@"))
+            .unwrap_or_default();
+        format!("{port}{user}{}", self.host)
+    }
+
+    /// The name of the remote in `known_hosts`.
+    pub(crate) fn known_host(&self) -> String {
+        match self.port {
+            Some(port) if port != 22 => format!("[{}]:{port}", self.host),
+            _ => self.host.clone(),
+        }
     }
 
     /// The arguments of `ssh` that run `service` on the remote.
@@ -194,8 +214,18 @@ fn split_port(host_port: &str) -> Option<(&str, Option<u16>)> {
     Some((host, port))
 }
 
-fn decode(part: &str) -> String {
-    percent_decode_str(part).decode_utf8_lossy().into_owned()
+/// `/~user/repo` is relative to a home directory, as in Git.
+fn home_relative(path: &str) -> &str {
+    path.strip_prefix('/')
+        .filter(|path| path.starts_with('~'))
+        .unwrap_or(path)
+}
+
+fn decode(part: &str) -> Option<String> {
+    percent_decode_str(part)
+        .decode_utf8()
+        .ok()
+        .map(|part| part.into_owned())
 }
 
 fn whole_seconds(duration: Duration) -> u64 {
@@ -244,6 +274,7 @@ mod tests {
                 remote(Some("git"), "host", Some(2222), "/a/b.git"),
             ),
             ("ssh+git://host/repo", remote(None, "host", None, "/repo")),
+            ("SSH://host/repo", remote(None, "host", None, "/repo")),
             ("git+ssh://host/repo", remote(None, "host", None, "/repo")),
             ("ssh://host:/repo", remote(None, "host", None, "/repo")),
             ("ssh://host/~/repo", remote(None, "host", None, "~/repo")),
@@ -265,6 +296,7 @@ mod tests {
                 remote(Some("git"), "github.com", None, "ada/repo.git"),
             ),
             ("host:repo", remote(None, "host", None, "repo")),
+            ("host:/~ada/repo", remote(None, "host", None, "~ada/repo")),
             ("a@b@host:repo", remote(Some("a@b"), "host", None, "repo")),
             (
                 "host:/srv/my%20repo",
@@ -307,9 +339,20 @@ mod tests {
             "ssh://a%3Bb@host/repo",
             "a b@host:repo",
             "host:\\'; id #",
+            "ssh://host/%FF",
         ] {
             assert!(Remote::parse(url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn names_the_remote_for_a_terminal() {
+        let remote = Remote::parse("ssh://gitea@host:2222/repo").unwrap();
+        assert_eq!(remote.login(), "-p 2222 gitea@host");
+        assert_eq!(remote.known_host(), "[host]:2222");
+        let remote = Remote::parse("host:repo").unwrap();
+        assert_eq!(remote.login(), "host");
+        assert_eq!(remote.known_host(), "host");
     }
 
     #[test]

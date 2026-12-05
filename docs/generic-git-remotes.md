@@ -8,11 +8,23 @@ token ("Other host"). For an SSH remote (GitLab, Gitea, Codeberg, your own
 server) or a bare repo on a NAS, wire the remote yourself and Reflect's sync
 loop adopts it (Plan 16).
 
-The contract: **if `ssh -T git@host` works in your terminal, sync works.**
-Reflect runs the `ssh` program of your system (`/usr/bin/ssh` on macOS), so
-your `~/.ssh/config`, keys, agent and `known_hosts` apply. Reflect never stores
-SSH credentials. `ssh` runs with `BatchMode=yes`: it never asks for a
-password or a passphrase, so the key must be in the agent or have none. The managed GitHub sign-in is never sent anywhere but github.com.
+The contract on macOS and Linux: **if
+`ssh -o BatchMode=yes -T git@host` works in your terminal, sync works.**
+Reflect runs the `ssh` program of your system (`/usr/bin/ssh` on macOS, `ssh`
+from `PATH` on Linux), so your `~/.ssh/config`, keys, agent and `known_hosts`
+apply. Reflect never stores SSH credentials. `ssh` runs with `BatchMode=yes`:
+it never asks for a password or a passphrase, so the key must be in the agent,
+in the macOS Keychain (`UseKeychain yes`), or have none.
+
+Reflect does not read the environment of your shell. Set an agent other than
+the system one (as 1Password) with `IdentityAgent` in `~/.ssh/config`, not with
+`SSH_AUTH_SOCK` in a shell profile. On macOS a `ProxyCommand` gets the short
+system `PATH`, so give it the full path of its program.
+
+On Windows, Reflect uses its built-in SSH client: it reads keys from the agent
+only, and ignores `~/.ssh/config`.
+
+The managed GitHub sign-in is never sent anywhere but github.com.
 
 ## Recipe
 
@@ -43,11 +55,14 @@ from the files, and the remote is adopted automatically.
 Failures surface in Settings → Sync (and the sidebar dot) and retry on
 focus. Sync never wedges.
 
-- **"Permission denied (publickey)"**: `ssh-add` your key, confirm
-  `ssh -T git@<host>` works, refocus Reflect.
-- **"Host key verification failed"**: connect once with `ssh <host>` so the
-  key lands in `~/.ssh/known_hosts`. Reflect never bypasses host-key
-  verification.
+- **"Permission denied (publickey)"**: `ssh-add` your key, run the `ssh -T`
+  command that the error names, then refocus Reflect.
+- **"Host key verification failed"**: connect once with the `ssh` command
+  that the error names, so the key lands in `~/.ssh/known_hosts`. Reflect
+  never bypasses host-key verification.
+- **"Remote host identification has changed"**: confirm the new key with the
+  owner of the host, then remove the old one with the `ssh-keygen -R`
+  command that the error names.
 - **HTTPS remote without a sign-in**: add one in Settings → Sync, or switch
   to the SSH URL with `git remote set-url origin git@host:owner/repo.git`.
 
