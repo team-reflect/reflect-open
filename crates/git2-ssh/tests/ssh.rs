@@ -128,7 +128,7 @@ impl Server {
         fs::write(
             path.join("sshd_config"),
             format!(
-                "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\n\
+                "Port {port}\nListenAddress 127.0.0.1\nHostKey \"{}\"\nAuthorizedKeysFile \"{}\"\n\
                  PasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\n\
                  StrictModes no\nPidFile none\nMaxStartups 100\n",
                 path.join("host_key").display(),
@@ -197,10 +197,13 @@ impl Server {
             &[
                 lines,
                 vec![
-                    format!("IdentityFile {}", path.join(key).display()),
+                    format!("IdentityFile \"{}\"", path.join(key).display()),
                     "IdentitiesOnly yes".to_owned(),
                     "IdentityAgent none".to_owned(),
-                    format!("UserKnownHostsFile {}", path.join(known_hosts).display()),
+                    format!(
+                        "UserKnownHostsFile \"{}\"",
+                        path.join(known_hosts).display()
+                    ),
                     "GlobalKnownHostsFile /dev/null".to_owned(),
                     "LogLevel ERROR".to_owned(),
                 ],

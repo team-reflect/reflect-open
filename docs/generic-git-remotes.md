@@ -14,7 +14,9 @@ Reflect runs the `ssh` program of your system (`/usr/bin/ssh` on macOS, `ssh`
 from `PATH` on Linux), so your `~/.ssh/config`, keys, agent and `known_hosts`
 apply. Reflect never stores SSH credentials. `ssh` runs with `BatchMode=yes`:
 it never asks for a password or a passphrase, so the key must be in the agent,
-in the macOS Keychain (`UseKeychain yes`), or have none.
+in the macOS Keychain (`UseKeychain yes`), or have none. A URL without a user
+(`ssh://host/repo`) logs in as the `User` of `~/.ssh/config` or as your local
+user, the same as `git`; most hosts need `git@` in the URL.
 
 Reflect does not read the environment of your shell. Set an agent other than
 the system one (as 1Password) with `IdentityAgent` in `~/.ssh/config`, not with
@@ -61,8 +63,8 @@ focus. Sync never wedges.
   that the error names, so the key lands in `~/.ssh/known_hosts`. Reflect
   never bypasses host-key verification.
 - **"Remote host identification has changed"**: confirm the new key with the
-  owner of the host, then remove the old one with the `ssh-keygen -R`
-  command that the error names.
+  owner of the host, then remove the old one with the `ssh-keygen` command
+  that `ssh` prints in the error.
 - **HTTPS remote without a sign-in**: add one in Settings → Sync, or switch
   to the SSH URL with `git remote set-url origin git@host:owner/repo.git`.
 

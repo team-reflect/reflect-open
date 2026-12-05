@@ -174,19 +174,26 @@ pub(super) fn guard_origin(expected: Option<&HttpOrigin>, url: &str) -> Result<(
     Ok(())
 }
 
-fn origin(repo: &Repository) -> AppResult<git2::Remote<'_>> {
+/// `origin`, refused when the URL that `direction` uses has no transport.
+fn origin(repo: &Repository, direction: Direction) -> AppResult<git2::Remote<'_>> {
     let remote = repo
         .find_remote("origin")
         .map_err(|_| AppError::not_found("no backup remote is configured for this graph"))?;
-    check_transport(remote.url().unwrap_or_default())?;
-    check_transport(remote.pushurl().ok().flatten().unwrap_or_default())?;
+    let url = match direction {
+        Direction::Push => remote.pushurl().ok().flatten(),
+        Direction::Fetch => None,
+    };
+    check_transport(url.or(remote.url().ok()).unwrap_or_default())?;
     Ok(remote)
 }
 
 /// An SSH URL: `ssh://`, `ssh+git://`, `git+ssh://`, or the scp form
 /// `[user@]host:path`, as libgit2 reads them.
 pub(super) fn is_ssh_url(url: &str) -> bool {
-    match url.split_once("://") {
+    match url
+        .split_once("://")
+        .filter(|(scheme, _)| is_scheme(scheme))
+    {
         Some((scheme, _)) => matches!(
             scheme.to_ascii_lowercase().as_str(),
             "ssh" | "ssh+git" | "git+ssh"
@@ -195,6 +202,14 @@ pub(super) fn is_ssh_url(url: &str) -> bool {
             .find(':')
             .is_some_and(|colon| !url[..colon].contains('/') && colon > 0),
     }
+}
+
+/// A URL scheme: a letter, then letters, digits, `+`, `-` or `.`.
+fn is_scheme(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
 }
 
 /// Refuses an SSH remote on a platform without SSH.
@@ -213,7 +228,7 @@ fn check_transport(url: &str) -> AppResult<()> {
 pub(super) fn fetch(root: &Path, credential: Option<GitCredential>) -> AppResult<RemoteDelta> {
     let repo = open_existing(root)?;
     {
-        let mut remote = origin(&repo)?;
+        let mut remote = origin(&repo, Direction::Fetch)?;
         let mut opts = FetchOptions::new();
         opts.remote_callbacks(callbacks_with_credentials(credential));
         remote.fetch(&[] as &[&str], Some(&mut opts), None)?;
@@ -238,7 +253,7 @@ pub(super) fn remote_head(
             check_transport(url)?;
             repo.remote_anonymous(url)?
         }
-        None => origin(&repo)?,
+        None => origin(&repo, Direction::Fetch)?,
     };
     let callbacks = callbacks_with_credentials(credential);
     remote.connect_auth(Direction::Fetch, Some(callbacks), None)?;
@@ -315,7 +330,7 @@ pub(super) fn clone(url: &str, target: &Path, credential: Option<GitCredential>)
 pub(super) fn push(root: &Path, credential: Option<GitCredential>) -> AppResult<PushOutcome> {
     let repo = open_existing(root)?;
     let branch = current_branch(&repo)?;
-    let mut remote = origin(&repo)?;
+    let mut remote = origin(&repo, Direction::Push)?;
 
     let rejection: RefCell<Option<String>> = RefCell::new(None);
     let sideband: RefCell<String> = RefCell::new(String::new());
@@ -397,6 +412,7 @@ mod url_tests {
             "ssh+git://host/repo",
             "git@github.com:ada/notes.git",
             "host:repo",
+            "git@host:archive://repo.git",
         ] {
             assert!(is_ssh_url(url), "{url}");
         }

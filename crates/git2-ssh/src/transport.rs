@@ -94,17 +94,19 @@ pub unsafe fn register(config: Config) -> Result<(), RegisterError> {
             raw::git_transport_register(scheme.as_ptr(), Some(create_transport), config.cast())
         };
         if code < 0 {
-            // SAFETY: libgit2 gives its last error or null. No transport
-            // holds `config` after the unregistration.
-            let reason = unsafe {
-                let reason = last_error();
-                for registered in &SCHEMES[..i] {
-                    raw::git_transport_unregister(registered.as_ptr());
-                }
-                drop(Box::from_raw(config));
-                reason
-            };
-            REGISTERED.store(false, Ordering::SeqCst);
+            // SAFETY: libgit2 gives its last error or null.
+            let reason = unsafe { last_error() };
+            // SAFETY: as above.
+            let removed = SCHEMES[..i].iter().all(
+                |registered| unsafe { raw::git_transport_unregister(registered.as_ptr()) } >= 0,
+            );
+            // A transport that is still registered keeps `config`, and the
+            // registration stays done.
+            if removed {
+                // SAFETY: no transport holds `config` now.
+                drop(unsafe { Box::from_raw(config) });
+                REGISTERED.store(false, Ordering::SeqCst);
+            }
             return Err(RegisterError(format!(
                 "libgit2 refused the {} transport with the code {code}: {}",
                 scheme.to_string_lossy(),

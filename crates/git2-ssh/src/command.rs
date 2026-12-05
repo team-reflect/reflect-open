@@ -22,14 +22,16 @@ impl Remote {
     /// percent-decoded, the scp form is not.
     pub(crate) fn parse(url: &str) -> Result<Self, String> {
         let invalid = |reason: &str| format!("'{url}' is not an SSH remote: {reason}");
-        let remote = match url.split_once("://") {
+        let remote = match url
+            .split_once("://")
+            .filter(|(scheme, _)| is_scheme(scheme))
+        {
             Some((scheme, rest)) => {
                 let scheme = scheme.to_ascii_lowercase();
                 if !matches!(scheme.as_str(), "ssh" | "ssh+git" | "git+ssh") {
                     return Err(invalid("the scheme is not ssh"));
                 }
                 let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
-                let path = home_relative(path);
                 let (user, host_port) = split_user(authority);
                 let (host, port) =
                     split_port(host_port).ok_or_else(|| invalid("the port is not a number"))?;
@@ -38,7 +40,7 @@ impl Remote {
                     user: user.map(decode).transpose()?,
                     host: decode(host)?,
                     port,
-                    path: decode(path)?,
+                    path: home_relative(&decode(path)?).to_owned(),
                 }
             }
             None => {
@@ -123,14 +125,6 @@ impl Remote {
         format!("{port}{user}{}", self.host)
     }
 
-    /// The name of the remote in `known_hosts`.
-    pub(crate) fn known_host(&self) -> String {
-        match self.port {
-            Some(port) if port != 22 => format!("[{}]:{port}", self.host),
-            _ => self.host.clone(),
-        }
-    }
-
     /// The arguments of `ssh` that run `service` on the remote.
     pub(crate) fn arguments(&self, config: &Config, service: &str) -> Vec<OsString> {
         let mut arguments: Vec<OsString> = Vec::new();
@@ -152,11 +146,21 @@ impl Remote {
             arguments.push("-l".into());
             arguments.push(user.into());
         }
+        // A PTY that `RequestTTY` asks for would change the protocol bytes.
+        arguments.push("-T".into());
         arguments.push("--".into());
         arguments.push((&self.host).into());
         arguments.push(format!("{service} {}", quote(&self.path)).into());
         arguments
     }
+}
+
+/// A URL scheme: a letter, then letters, digits, `+`, `-` or `.`.
+fn is_scheme(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
 }
 
 /// A host name or alias, or an IPv6 address with an optional `%zone`.
@@ -301,6 +305,14 @@ mod tests {
             ),
             ("host:repo", remote(None, "host", None, "repo")),
             ("host:/~ada/repo", remote(None, "host", None, "~ada/repo")),
+            (
+                "ssh://host/%7Eada/repo",
+                remote(None, "host", None, "~ada/repo"),
+            ),
+            (
+                "git@host:archive://repo.git",
+                remote(Some("git"), "host", None, "archive://repo.git"),
+            ),
             ("a@b@host:repo", remote(Some("a@b"), "host", None, "repo")),
             (
                 "host:/srv/my%20repo",
@@ -354,10 +366,8 @@ mod tests {
     fn names_the_remote_for_a_terminal() {
         let remote = Remote::parse("ssh://gitea@host:2222/repo").unwrap();
         assert_eq!(remote.login(), "-p 2222 gitea@host");
-        assert_eq!(remote.known_host(), "[host]:2222");
         let remote = Remote::parse("host:repo").unwrap();
         assert_eq!(remote.login(), "host");
-        assert_eq!(remote.known_host(), "host");
     }
 
     #[test]
@@ -396,6 +406,7 @@ mod tests {
                 "2222",
                 "-l",
                 "git",
+                "-T",
                 "--",
                 "host",
                 "git-upload-pack '/a b.git'",

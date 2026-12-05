@@ -317,8 +317,7 @@ fn classify(
         ))
     } else if has(&["remote host identification has changed"]) {
         Failure::Certificate(format!(
-            "{detail}\nThe host key changed: confirm the new key with the owner of the host, then remove the old one with `ssh-keygen -R {}`",
-            remote.known_host()
+            "{detail}\nThe host key changed: confirm the new key with the owner of the host, then remove the old one with the `ssh-keygen` command above"
         ))
     } else if has(&["host key verification failed"]) {
         Failure::Certificate(format!(
@@ -422,7 +421,7 @@ mod tests {
         let Failure::Certificate(message) = classify(stderr, None, None, &remote) else {
             panic!("not a certificate failure");
         };
-        assert!(message.contains("ssh-keygen -R [host]:2222"), "{message}");
+        assert!(message.contains("`ssh-keygen` command above"), "{message}");
     }
 
     #[test]
