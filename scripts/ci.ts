@@ -228,7 +228,7 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
 }
 
 function fileName(jobName: string, variant: Variant): string {
-  return `${jobName}-${variant.name.replaceAll('/', '-')}`
+  return `${jobName}-${variant.name.replaceAll('/', '-')}` // FIXME: use slug from utils.ts
 }
 
 /**
