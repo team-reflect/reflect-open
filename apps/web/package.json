@@ -9,7 +9,7 @@
     "build:ios": "TAURI_ENV_PLATFORM=ios vite build",
     "build:android": "TAURI_ENV_PLATFORM=android vite build",
     "test:node": "vitest run --config vitest.node.config.ts",
-    "test:browser": "sh -c 'vmstat -t 2 > /tmp/vmstat.txt & V=$!; vitest run --config vitest.browser.config.ts --silent=false; r=$?; kill $V; echo VMSTAT; cat /tmp/vmstat.txt; exit $r'",
+    "test:browser": "sh -c 'vmstat -t 2 > /tmp/vmstat.txt & V=$!; FILE_ORDER=order.txt vitest run --config vitest.order.config.ts --maxWorkers=1 --silent=false $(cat order.txt); r=$?; kill $V; echo VMSTAT; cat /tmp/vmstat.txt; exit $r'",
     "preview": "vite preview",
     "gen:licenses": "node scripts/generate-licenses.ts",
     "test:install": "pnpm run test:install:chromium && pnpm run test:install:webkit",
