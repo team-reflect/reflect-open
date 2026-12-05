@@ -5,8 +5,8 @@
 //
 //   pnpm test:ios
 //
-// IOS_SIMULATOR_IMAGE is a simulator that `scripts/ios-simulator.ts prepare`
-// saved, used instead of a new one.
+// In CI, IOS_SIMULATOR_SNAPSHOT is the folder of a simulator from
+// `scripts/ios-simulator.ts prepare`, used instead of a new one.
 //
 // The result bundle and, after a failed test run, the log archive of the
 // simulator go to apps/ios/build/test-ios.
@@ -14,7 +14,8 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { createSimulator, restoreSimulator, runCommand, slimSimulator } from './ios-simulator.ts'
+import { exec } from './exec.ts'
+import { createSimulator, restoreSimulator, slimSimulator } from './ios-simulator.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const BUILD_DIR = join(ROOT_DIR, 'apps', 'ios', 'build')
@@ -24,11 +25,7 @@ const RESULT_BUNDLE = join(OUTPUT_DIR, 'Reflect.xcresult')
 const LOG_ARCHIVE = join(OUTPUT_DIR, 'simulator.logarchive')
 
 const IN_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === 'true'
-const SIMULATOR_IMAGE = process.env.IOS_SIMULATOR_IMAGE
-
-async function run(command: string, args: string[]): Promise<void> {
-  await runCommand(command, args, { inherit: true })
-}
+const SNAPSHOT_DIR = process.env.IOS_SIMULATOR_SNAPSHOT
 
 async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
   console.log(IN_GITHUB_ACTIONS ? `::group::${name}` : `\n[test-ios] ${name}`)
@@ -39,13 +36,12 @@ async function step<T>(name: string, body: () => Promise<T>): Promise<T> {
     if (IN_GITHUB_ACTIONS) {
       console.log('::endgroup::')
     }
-    const seconds = (Date.now() - start) / 1000
-    console.log(`[test-ios] ${name}: ${seconds.toFixed(1)}s`)
+    const duration = Date.now() - start
+    console.log(`[test-ios] ${name}: ${(duration / 1000).toFixed(1)}s`)
   }
 }
 
 async function main(): Promise<void> {
-  process.chdir(ROOT_DIR)
   // xcodebuild and `log collect` refuse to write over an existing bundle.
   rmSync(OUTPUT_DIR, { recursive: true, force: true })
   mkdirSync(OUTPUT_DIR, { recursive: true })
@@ -59,14 +55,21 @@ async function main(): Promise<void> {
     DERIVED_DATA_DIR,
   ]
 
-  let simulator = SIMULATOR_IMAGE
-    ? await step('Restore the simulator', async () => {
-        return await restoreSimulator(SIMULATOR_IMAGE)
-      })
-    : await step('Create the simulator', async () => {
-        return await createSimulator(`reflect-test-${Date.now()}`)
-      })
-  console.log(`[test-ios] simulator ${simulator}`)
+  await step('Resolve the Swift packages', async () => {
+    await exec('xcodebuild', [
+      '-resolvePackageDependencies',
+      '-onlyUsePackageVersionsFromResolvedFile',
+      ...projectArgs,
+    ])
+  })
+
+  let simulator = await step('Create the simulator', async () => {
+    const udid = SNAPSHOT_DIR
+      ? await restoreSimulator(SNAPSHOT_DIR)
+      : await createSimulator(`reflect-test-${Date.now()}`)
+    console.log(`[test-ios] simulator ${udid}`)
+    return udid
+  })
 
   const xcodebuildArgs = (udid: string) => [
     ...projectArgs,
@@ -80,18 +83,10 @@ async function main(): Promise<void> {
   ]
 
   try {
-    await step('Resolve the Swift packages', async () => {
-      await run('xcodebuild', [
-        '-resolvePackageDependencies',
-        '-onlyUsePackageVersionsFromResolvedFile',
-        ...projectArgs,
-      ])
-    })
-
-    // The build comes before the boot: on the runner's three CPUs, a booting
-    // simulator and the compiler slow each other down more than they overlap.
+    // The build comes before the boot: a booted simulator takes CPU time
+    // from the compiler.
     await step('Build the app and the tests', async () => {
-      await run('xcodebuild', [
+      await exec('xcodebuild', [
         'build-for-testing',
         '-showBuildTimingSummary',
         ...xcodebuildArgs(simulator),
@@ -105,16 +100,16 @@ async function main(): Promise<void> {
     })
 
     await step('Launch Safari', async () => {
-      await run('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])
+      await exec('xcrun', ['simctl', 'launch', simulator, 'com.apple.mobilesafari'])
     })
 
     await step('Quit Safari', async () => {
-      await run('xcrun', ['simctl', 'terminate', simulator, 'com.apple.mobilesafari'])
+      await exec('xcrun', ['simctl', 'terminate', simulator, 'com.apple.mobilesafari'])
     })
 
     try {
       await step('Run the tests', async () => {
-        await run('xcodebuild', [
+        await exec('xcodebuild', [
           'test-without-building',
           ...xcodebuildArgs(simulator),
           '-resultBundlePath',
@@ -124,7 +119,7 @@ async function main(): Promise<void> {
     } catch (error) {
       // A failed collection leaves the test failure as the reported error.
       await step('Collect the log of the simulator', async () => {
-        await runCommand(
+        await exec(
           'xcrun',
           [
             'simctl',
@@ -137,7 +132,7 @@ async function main(): Promise<void> {
             '--output',
             LOG_ARCHIVE,
           ],
-          { inherit: true, check: false },
+          { throwOnError: false },
         )
       })
       throw error
@@ -147,14 +142,11 @@ async function main(): Promise<void> {
     if (!IN_GITHUB_ACTIONS) {
       // `shutdown` fails when the simulator never booted, which is fine.
       await step('Shut down the simulator', async () => {
-        await runCommand('xcrun', ['simctl', 'shutdown', simulator], {
-          inherit: true,
-          check: false,
-        })
+        await exec('xcrun', ['simctl', 'shutdown', simulator], { throwOnError: false })
       })
 
       await step('Delete the simulator', async () => {
-        await run('xcrun', ['simctl', 'delete', simulator])
+        await exec('xcrun', ['simctl', 'delete', simulator])
       })
     }
 

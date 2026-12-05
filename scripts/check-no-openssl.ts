@@ -3,7 +3,7 @@
 //
 //   node scripts/check-no-openssl.ts
 
-import { exec } from 'tinyexec'
+import { exec } from './exec.ts'
 
 const TARGETS = [
   'aarch64-apple-darwin',
@@ -29,7 +29,7 @@ for (const target of TARGETS) {
       '--format',
       '{p}',
     ],
-    { throwOnError: true, nodeOptions: { stdio: ['ignore', 'pipe', 'inherit'] } },
+    { stdout: 'pipe' },
   )
   const found = new Set(
     stdout

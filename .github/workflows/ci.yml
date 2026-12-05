@@ -201,7 +201,7 @@ jobs:
           restore-keys: ios-compilation-cache-
 
       - env:
-          IOS_SIMULATOR_IMAGE: ${{ runner.temp }}/ios-simulator
+          IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
         run: node scripts/ci.ts run test-ios
 
       - name: Save the compilation cache

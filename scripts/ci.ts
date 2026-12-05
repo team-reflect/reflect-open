@@ -8,13 +8,9 @@
 // variants that run, `[]` for none. On a pull request, a variant runs when one
 // of its tasks misses the turbo cache. Every other event runs every job.
 
-import { spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { join } from 'node:path'
 import process from 'node:process'
-
-const ROOT_DIR = join(import.meta.dirname, '..')
-const DRY_RUN_BUFFER_BYTES = 256 * 1024 * 1024
+import { exec } from './exec.ts'
 
 interface Variant {
   // Shown in the job name.
@@ -128,10 +124,6 @@ const JOBS: Record<string, Job> = {
   },
 }
 
-function envOf(variant: Variant): NodeJS.ProcessEnv {
-  return { ...process.env, ...variant.env }
-}
-
 interface DryRunTask {
   taskId: string
   hash: string
@@ -142,18 +134,12 @@ interface DryRunTask {
  * Whether a task of the variant misses the turbo cache, so the variant has
  * work to do.
  */
-function hasMisses(jobName: string, variant: Variant): boolean {
+async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
   const { tasks } = variant
-  const { status, stdout } = spawnSync('pnpm', ['turbo', 'run', ...tasks, '--dry=json'], {
-    cwd: ROOT_DIR,
-    env: { ...envOf(variant), RUNNER_OS: variant.os },
-    encoding: 'utf8',
-    maxBuffer: DRY_RUN_BUFFER_BYTES,
-    stdio: ['ignore', 'pipe', 'inherit'],
+  const { stdout } = await exec('pnpm', ['turbo', 'run', ...tasks, '--dry=json'], {
+    env: { ...variant.env, RUNNER_OS: variant.os },
+    stdout: 'pipe',
   })
-  if (status !== 0) {
-    throw new Error(`turbo exited with ${status} for ${jobName}`)
-  }
   const result = JSON.parse(stdout) as { tasks: DryRunTask[] }
   let misses = false
   for (const task of result.tasks) {
@@ -167,7 +153,7 @@ function hasMisses(jobName: string, variant: Variant): boolean {
   return misses
 }
 
-function plan(): void {
+async function plan(): Promise<void> {
   const output = process.env.GITHUB_OUTPUT
   if (!output) {
     throw new Error('GITHUB_OUTPUT is not set')
@@ -188,7 +174,11 @@ function plan(): void {
     } else if (!isPullRequest) {
       variants = job.variants
     } else if (!isStackMiddle && !(isDraft && job.slow)) {
-      variants = job.variants.filter((variant) => hasMisses(jobName, variant))
+      for (const variant of job.variants) {
+        if (await hasMisses(jobName, variant)) {
+          variants.push(variant)
+        }
+      }
     }
     const matrix = variants.map(({ name, runner }) => ({ name, runner }))
     const line = `${jobName}=${JSON.stringify(matrix)}`
@@ -197,7 +187,7 @@ function plan(): void {
   }
 }
 
-function run(jobName: string, variantName: string | undefined): void {
+async function run(jobName: string, variantName: string | undefined): Promise<void> {
   const job = JOBS[jobName]
   if (!job) {
     throw new Error(`Unknown job: ${jobName}`)
@@ -206,23 +196,19 @@ function run(jobName: string, variantName: string | undefined): void {
   if (!variant) {
     throw new Error(`Unknown variant of ${jobName}: ${variantName}`)
   }
-  // Runs every task whose dependencies succeeded, so one failure does not hide
-  // the others.
   // pnpm puts node_modules/.bin on PATH for the tasks that run a binary.
+  // `--continue` runs every task whose dependencies succeeded, so one failure
+  // does not hide the others.
   const args = ['turbo', 'run', ...variant.tasks, '--continue=dependencies-successful']
-  const { status } = spawnSync('pnpm', args, {
-    cwd: ROOT_DIR,
-    env: envOf(variant),
-    stdio: 'inherit',
-  })
-  process.exit(status ?? 1)
+  const { ok } = await exec('pnpm', args, { env: { ...variant.env }, throwOnError: false })
+  process.exitCode = ok ? 0 : 1
 }
 
 const [command, jobName, variantName] = process.argv.slice(2)
 if (command === 'plan') {
-  plan()
+  await plan()
 } else if (command === 'run' && jobName) {
-  run(jobName, variantName || undefined)
+  await run(jobName, variantName || undefined)
 } else {
   throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
 }

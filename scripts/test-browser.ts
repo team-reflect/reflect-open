@@ -10,16 +10,13 @@
 // runs three shards one after another, each in its own Vitest process. Other
 // arguments go to Vitest.
 
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 import process from 'node:process'
+import { exec } from './exec.ts'
 
-const ROOT_DIR = join(import.meta.dirname, '..')
-const VITEST = join(ROOT_DIR, 'node_modules', '.bin', 'vitest')
 const WEBKIT_SHARDS = 3
 
 const browser = process.env.REFLECT_TEST_BROWSER === 'webkit' ? 'webkit' : 'chromium'
-const env: NodeJS.ProcessEnv = { ...process.env, REFLECT_TEST_BROWSER: browser }
+const env: Record<string, string> = { REFLECT_TEST_BROWSER: browser }
 
 if (process.env.CI) {
   if (browser === 'chromium') {
@@ -53,8 +50,5 @@ for (const current of shards) {
   if (current !== undefined) {
     args.push(`--shard=${current}`)
   }
-  const { status } = spawnSync(VITEST, args, { cwd: ROOT_DIR, env, stdio: 'inherit' })
-  if (status !== 0) {
-    process.exit(status ?? 1)
-  }
+  await exec('vitest', args, { env })
 }
