@@ -10,6 +10,8 @@
 // request, a variant runs when one of its tasks misses the turbo cache. Every
 // other event runs every job.
 //
+// FIXME: use examples to explain the output, make it easier to understand this script
+//
 // Both commands write a table to the job summary and keep the turbo JSON in
 // `.turbo/ci/`, which the workflow uploads: `plan` the dry run of each variant,
 // `run` the run summary, with the inputs and the cache result of each task.
