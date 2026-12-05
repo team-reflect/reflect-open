@@ -16,7 +16,10 @@ export interface TestContextMenuService extends ContextMenuService {
   select(id: string): void
 }
 
-function findAction(items: readonly ContextMenuItem[], id: string): ContextMenuAction | undefined {
+function findAction<Id extends string>(
+  items: readonly ContextMenuItem<Id>[],
+  id: string,
+): ContextMenuAction<Id> | undefined {
   for (const item of items) {
     if (item.type === 'action' && item.id === id) {
       return item
@@ -31,25 +34,38 @@ function findAction(items: readonly ContextMenuItem[], id: string): ContextMenuA
   return undefined
 }
 
-class TestContextMenuServiceImpl implements TestContextMenuService {
-  readonly #popups: ContextMenuOptions[] = []
+interface Popup {
+  items: readonly ContextMenuItem[]
+  select: (id: string) => void
+}
 
-  open(options: ContextMenuOptions): Promise<void> {
-    this.#popups.push(options)
+class TestContextMenuServiceImpl implements TestContextMenuService {
+  readonly #popups: Popup[] = []
+
+  open<Id extends string>({ items, onSelect }: ContextMenuOptions<Id>): Promise<void> {
+    this.#popups.push({
+      items,
+      select: (id) => {
+        const item = findAction(items, id)
+        if (!item || (item.disabled ?? false)) {
+          throw new Error(`no enabled context menu action: ${id}`)
+        }
+        onSelect(item.id)
+      },
+    })
     return Promise.resolve()
   }
 
   popups(): readonly (readonly ContextMenuItem[])[] {
-    return this.#popups.map((options) => options.items)
+    return this.#popups.map((popup) => popup.items)
   }
 
   select(id: string): void {
     const latest = this.#popups.at(-1)
-    const item = latest ? findAction(latest.items, id) : undefined
-    if (!latest || !item || (item.disabled ?? false)) {
+    if (!latest) {
       throw new Error(`no enabled context menu action: ${id}`)
     }
-    latest.onSelect(id)
+    latest.select(id)
   }
 }
 

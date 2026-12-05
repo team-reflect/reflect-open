@@ -1,4 +1,4 @@
-import type { ContextMenuAction, ContextMenuSeparator } from '@reflect/app'
+import type { ContextMenuItem } from '@reflect/app'
 import type { OpenTask } from '@reflect/core'
 import { getTaskDatePresets } from './task-date-presets.ts'
 
@@ -11,10 +11,7 @@ export type TaskMenuId =
   | 'open-note-in-new-window'
   | 'delete'
 
-type TaskMenuItem =
-  | (ContextMenuAction & { id: TaskMenuId })
-  | ContextMenuSeparator
-  | { type: 'submenu'; title: string; items: TaskMenuItem[] }
+type TaskMenuItem = ContextMenuItem<TaskMenuId>
 
 export function getTaskMenuItems(tasks: readonly OpenTask[], today: string): TaskMenuItem[] {
   const notePath = tasks[0]?.notePath

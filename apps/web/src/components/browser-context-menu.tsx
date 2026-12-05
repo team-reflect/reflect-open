@@ -16,17 +16,17 @@ interface Point {
   readonly y: number
 }
 
-interface BrowserContextMenuProps {
-  items: readonly ContextMenuItem[]
-  onSelect: (id: string) => void
+interface BrowserContextMenuProps<Id extends string> {
+  items: readonly ContextMenuItem<Id>[]
+  onSelect: (id: Id) => void
   point: Point
 }
 
-export function BrowserContextMenu({
+export function BrowserContextMenu<Id extends string>({
   items,
   onSelect,
   point,
-}: BrowserContextMenuProps): ReactElement {
+}: BrowserContextMenuProps<Id>): ReactElement {
   const [open, setOpen] = useState(true)
   const anchor = { getBoundingClientRect: () => DOMRect.fromRect(point) }
   return (
@@ -44,9 +44,9 @@ export function BrowserContextMenu({
   )
 }
 
-function renderItems(
-  items: readonly ContextMenuItem[],
-  onSelect: (id: string) => void,
+function renderItems<Id extends string>(
+  items: readonly ContextMenuItem<Id>[],
+  onSelect: (id: Id) => void,
   path: string,
 ): ReactNode[] {
   return items.map((item, index) => {

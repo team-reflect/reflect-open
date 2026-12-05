@@ -96,7 +96,7 @@ export function useOpenNoteMenu(): (request: NoteMenuRequest) => void {
         .then((isPrivate) => {
           return contextMenu.open({
             items: getNoteMenuItems(notes, { surface, isPrivate }),
-            onSelect: (id) => select(id as NoteMenuId),
+            onSelect: select,
           })
         })
         .catch((cause: unknown) => {

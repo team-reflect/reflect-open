@@ -1,6 +1,6 @@
-export interface ContextMenuAction {
+export interface ContextMenuAction<Id extends string = string> {
   type: 'action'
-  id: string
+  id: Id
   title: string
   disabled?: boolean | undefined
   /**
@@ -13,21 +13,24 @@ export interface ContextMenuSeparator {
   type: 'separator'
 }
 
-export interface ContextMenuSubmenu {
+export interface ContextMenuSubmenu<Id extends string = string> {
   type: 'submenu'
   title: string
-  items: readonly ContextMenuItem[]
+  items: readonly ContextMenuItem<Id>[]
 }
 
-export type ContextMenuItem = ContextMenuAction | ContextMenuSeparator | ContextMenuSubmenu
+export type ContextMenuItem<Id extends string = string> =
+  | ContextMenuAction<Id>
+  | ContextMenuSeparator
+  | ContextMenuSubmenu<Id>
 
-export interface ContextMenuOptions {
-  items: readonly ContextMenuItem[]
-  onSelect: (id: string) => void
+export interface ContextMenuOptions<Id extends string = string> {
+  items: readonly ContextMenuItem<Id>[]
+  onSelect: (id: Id) => void
 }
 
 export interface ContextMenuService {
-  open(options: ContextMenuOptions): Promise<void>
+  open<Id extends string>(options: ContextMenuOptions<Id>): Promise<void>
 }
 
 export function createUnsupportedContextMenuService(): ContextMenuService {
