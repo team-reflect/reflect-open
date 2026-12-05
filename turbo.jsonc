@@ -62,7 +62,6 @@
       "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
       "outputs": [],
     },
-    // CI sets the variables that it passes through to work around browser bugs.
     "test:browser": {
       "outputLogs": "new-only",
       "dependsOn": ["transit", "@reflect/index-wasm#build"],

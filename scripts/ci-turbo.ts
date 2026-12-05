@@ -86,13 +86,7 @@ const JOBS = {
   'test-chromium': {
     tasks: ['@reflect/web#test:browser'],
     env: {
-      // Chromium on Linux does not promptly free the iframe of a finished test
-      // file (https://issues.chromium.org/issues/530892387), so one browser
-      // process grows by 10 to 30 MB per file and dies near 2.5 GB, which
-      // Vitest reports as "Browser connection was closed". Vitest collects
-      // garbage after each file only when the temp disk has less free space
-      // than this threshold, so an unreachable threshold makes it collect
-      // every time.
+      // Collects garbage after every test file: https://issues.chromium.org/issues/530892387
       // https://github.com/vitest-dev/vitest/blob/v5.0.4/packages/vitest/src/node/pools/browser.ts#L773
       VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB: '100000',
     },
@@ -101,10 +95,8 @@ const JOBS = {
     tasks: ['@reflect/web#test:browser'],
     env: {
       REFLECT_TEST_BROWSER: 'webkit',
-      // Suspected workaround, root cause unknown: WebContent sometimes
-      // segfaults in JavaScriptCore JIT code ("The webkit page crashed") in
-      // Playwright WebKit builds 2359, 2370 and 2378. The `__XPC_` prefix
-      // passes the variable to the WebContent XPC service.
+      // WebContent sometimes segfaults in JIT code ("The webkit page crashed").
+      // The `__XPC_` prefix passes the variable to the WebContent XPC service.
       __XPC_JSC_useJIT: '0',
     },
     slow: true,

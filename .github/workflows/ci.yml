@@ -24,7 +24,6 @@ env:
   TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
-  # Picks the jobs to run.
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
