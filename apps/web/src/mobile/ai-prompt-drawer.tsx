@@ -117,7 +117,11 @@ function AiPromptSheet({
           <Select
             value={mode}
             items={{ replace: 'Replaces the selection', append: 'Inserted below the selection' }}
-            onValueChange={(value) => setMode(value as AiPromptMode)}
+            onValueChange={(value) => {
+              if (value !== null) {
+                setMode(value)
+              }
+            }}
           >
             <SelectTrigger aria-label="Result" className="w-full">
               <SelectValue />

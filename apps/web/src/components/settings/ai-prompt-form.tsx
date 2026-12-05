@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import type { AiPrompt, AiPromptMode, AiPromptDraft } from '@reflect/core'
+import type { AiPrompt, AiPromptDraft } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import {
@@ -70,7 +70,11 @@ export function AiPromptForm({ prompt, onSave, onClose }: AiPromptFormProps): Re
         <Select
           value={mode}
           items={{ replace: 'Replaces the selection', append: 'Inserted below the selection' }}
-          onValueChange={(value) => setValue('mode', value as AiPromptMode)}
+          onValueChange={(value) => {
+            if (value !== null) {
+              setValue('mode', value)
+            }
+          }}
         >
           <SelectTrigger>
             <SelectValue />
