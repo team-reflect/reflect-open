@@ -32,7 +32,7 @@ const LOOSE_OBJECT_LIMIT: usize = 6700;
 const LOOSE_SAMPLE_DIR: &str = "17";
 
 /// `gc.autoPackLimit`: repack above this many packs.
-const PACK_LIMIT: usize = 50;
+pub(crate) const PACK_LIMIT: usize = 50;
 
 /// libgit2 writes a pack to `pack/pack_git2_XXXXXX` and renames it when it is
 /// complete. A process killed in between leaves the temp file behind.

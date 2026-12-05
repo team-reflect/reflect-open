@@ -9,9 +9,9 @@ import { TaskText } from './task-text.tsx'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 /**
- * Minimum height (px) of a row with its bottom border: a single-line row.
+ * A single-line row with its bottom border.
  */
-export const TASK_ROW_HEIGHT = 41
+export const TASK_ROW_MIN_HEIGHT_PX = 41
 
 interface TaskRowProps {
   task: OpenTask
@@ -85,7 +85,7 @@ export function TaskRow({
     <div
       data-task-key={task.taskId}
       onClick={selectFromRow}
-      style={{ minHeight: TASK_ROW_HEIGHT }}
+      style={{ minHeight: TASK_ROW_MIN_HEIGHT_PX }}
       className={cn(
         'group/task flex items-start gap-3 border-b border-border bg-surface-canvas px-4 py-2 lg:px-12',
         !editing && 'cursor-pointer',

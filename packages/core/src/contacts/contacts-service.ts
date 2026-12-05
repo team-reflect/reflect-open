@@ -16,6 +16,11 @@ import { pickContactLinkSuggestions } from './match.ts'
 const CONTACT_SUGGESTION_LIMIT = 4
 
 /**
+ * One letter matches too many contacts.
+ */
+const MIN_CONTACT_QUERY_LENGTH = 2
+
+/**
  * What the app last read of the Contacts permission.
  */
 export interface ContactsState {
@@ -45,8 +50,7 @@ export interface ContactsService extends Store<ContactsState> {
   canLookup(settings: Pick<Settings, 'contactsEnabled'>): boolean
   /**
    * The framework's word-prefix name matches, ranked and capped. Queries
-   * shorter than two characters answer empty, since one letter matches too
-   * many contacts.
+   * shorter than `MIN_CONTACT_QUERY_LENGTH` answer empty.
    */
   lookupPeople(query: string): MaybePromise<ContactMatch[]>
   lookupByEmail(email: string): MaybePromise<ContactMatch[]>
@@ -73,7 +77,7 @@ export async function lookupContactPeople(
   lookupByName: (name: string) => Promise<ContactMatch[]>,
 ): Promise<ContactMatch[]> {
   const trimmed = query.trim()
-  if (trimmed.length < 2) {
+  if (trimmed.length < MIN_CONTACT_QUERY_LENGTH) {
     return []
   }
   return pickContactLinkSuggestions(await lookupByName(trimmed), CONTACT_SUGGESTION_LIMIT)

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use reflect_embed::{MODEL_ID, MODEL_SIZE, Model};
+use reflect_embed::{MODEL_ID, MODEL_SIZE_BYTES, Model};
 use reflect_types::{
     AppError, AppResult, ChunkHash, ChunkToEmbed, EmbedProgress, EmbedStatus, EmbeddedChunk,
 };
@@ -68,7 +68,7 @@ fn emit_status(host: &dyn Host, status: &EmbedStatus) {
 fn report_progress(host: &dyn Host, state: &Mutex<Runtime>, downloaded: u64) {
     let progress = EmbedProgress {
         downloaded,
-        total: MODEL_SIZE,
+        total: MODEL_SIZE_BYTES,
     };
     if let Ok(mut runtime) = state.lock()
         && matches!(*runtime, Runtime::Loading { .. })
@@ -97,7 +97,7 @@ async fn ensure_model_file(
         // `abs_diff`: the count drops to zero when the server ignores the
         // resume range and the download starts over.
         let due = emitted.is_none_or(|last| {
-            downloaded.abs_diff(last) >= PROGRESS_EMIT_STEP || downloaded == MODEL_SIZE
+            downloaded.abs_diff(last) >= PROGRESS_EMIT_STEP || downloaded == MODEL_SIZE_BYTES
         });
         if due {
             emitted = Some(downloaded);

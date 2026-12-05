@@ -12,10 +12,10 @@ import { attachSnapPager, type SnapPager } from '@/lib/snap-pager.ts'
 import { usePrefersReducedMotion } from '@/mobile/use-reduced-motion.ts'
 
 /**
- * How close (in weeks) a settled page may get to a window edge before the
+ * How close a settled page may get to a window edge before the
  * window re-centers around the displayed week.
  */
-export const WEEK_RECENTER_MARGIN = 3
+export const WEEK_RECENTER_MARGIN_WEEKS = 3
 
 /**
  * True when `index` sits within `margin` weeks of either window edge, so the
@@ -24,7 +24,7 @@ export const WEEK_RECENTER_MARGIN = 3
 export function shouldRecenterWeeks(
   window: WeekWindow,
   index: number,
-  margin: number = WEEK_RECENTER_MARGIN,
+  margin: number = WEEK_RECENTER_MARGIN_WEEKS,
 ): boolean {
   return index < margin || index >= window.count - margin
 }

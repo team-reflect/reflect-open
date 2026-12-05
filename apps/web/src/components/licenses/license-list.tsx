@@ -11,15 +11,9 @@ import {
 import { cn } from '@/lib/utils.ts'
 import { useAppServices } from '@/services/services-provider.tsx'
 
-/**
- * Space (px) above the card.
- */
-const START_INSET = 12
+const START_INSET_PX = 12
 
-/**
- * Height (px) of the card's top border.
- */
-const CARD_BORDER = 1
+const CARD_TOP_BORDER_PX = 1
 
 /**
  * Every bundled third-party component with its license. The parent must give
@@ -75,13 +69,13 @@ export function LicenseEntries({
     <div ref={scrollRef} className={cn('min-h-0 scroll-fade overflow-y-auto', className)}>
       <div
         className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm"
-        style={{ marginTop: START_INSET }}
+        style={{ marginTop: START_INSET_PX }}
       >
         <Virtualizer
           data={licenses.entries}
           scrollRef={scrollRef}
           bufferSize={600}
-          startMargin={START_INSET + CARD_BORDER}
+          startMargin={START_INSET_PX + CARD_TOP_BORDER_PX}
         >
           {(entry, index) => {
             const key = getEntryKey(entry)

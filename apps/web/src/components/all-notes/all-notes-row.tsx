@@ -14,10 +14,7 @@ import { useNoteLabel } from '@/hooks/use-note-label.ts'
 export const ALL_NOTES_GRID =
   'grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,8rem)_6rem] items-center gap-4 pl-12 pr-7'
 
-/**
- * Height (px) of a row.
- */
-export const ALL_NOTES_ROW_HEIGHT = 48
+export const ALL_NOTES_ROW_HEIGHT_PX = 48
 
 interface AllNotesRowProps {
   note: NoteListEntry
@@ -60,7 +57,7 @@ export const AllNotesRow = memo(function AllNotesRow({
         onSelect(note.path, event)
       }}
       onDoubleClick={(event) => onOpen(note.path, event)}
-      style={{ height: ALL_NOTES_ROW_HEIGHT }}
+      style={{ height: ALL_NOTES_ROW_HEIGHT_PX }}
       className={cn(
         'group/row relative cursor-default select-none',
         ALL_NOTES_GRID,

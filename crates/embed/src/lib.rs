@@ -75,8 +75,7 @@ const MODEL: ModelSpec = ModelSpec {
 /// note.
 pub const MODEL_ID: &str = MODEL.id;
 
-/// The size of the model file in bytes.
-pub const MODEL_SIZE: u64 = MODEL.size;
+pub const MODEL_SIZE_BYTES: u64 = MODEL.size;
 
 /// The length of every vector the model returns.
 pub const DIMS: usize = MODEL.dims;

@@ -41,9 +41,9 @@ import type { BacklinkTargetService } from './backlink-target-service.ts'
 const LINKS_NOTE_TITLE = 'Links'
 
 /**
- * Long-edge cap for promoted screenshots (the Rust side re-encodes JPEG).
+ * Promoted screenshots are downscaled to this edge (the Rust side re-encodes JPEG).
  */
-const SCREENSHOT_MAX_DIM = 1600
+const SCREENSHOT_MAX_EDGE_PX = 1600
 
 /**
  * Spool `.jpg`s with no sibling `.json` older than this are host-crash debris.
@@ -232,7 +232,7 @@ class CaptureDrainServiceImpl implements CaptureDrainService {
             await captureInbox.promoteScreenshot(
               envelope.screenshotRef,
               identity.assetPath,
-              SCREENSHOT_MAX_DIM,
+              SCREENSHOT_MAX_EDGE_PX,
               input.generation,
             )
             hasScreenshot = true

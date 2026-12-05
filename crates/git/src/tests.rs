@@ -2510,8 +2510,8 @@ fn maintain_waits_for_the_pack_limit() {
     assert_eq!(maintain(root).unwrap(), None);
     assert!(loose_object_count(root) > 0);
 
-    // One fetch per pack: past `gc.autoPackLimit` (50) it repacks.
-    while pack_count(root) <= 50 {
+    // One fetch per pack: past `gc.autoPackLimit` it repacks.
+    while pack_count(root) <= crate::maintenance::PACK_LIMIT {
         commit_file(
             &root_b,
             "notes/b.md",

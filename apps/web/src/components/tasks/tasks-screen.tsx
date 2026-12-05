@@ -27,15 +27,15 @@ import { TaskFiltersMenu } from './task-filters-menu.tsx'
 import { TaskBreadcrumbs } from './task-breadcrumbs.tsx'
 import { TaskGroupHeader } from './task-group-header.tsx'
 import { TaskList, type TaskListHandle } from './task-list.tsx'
-import { TASK_ROW_HEIGHT, TaskRow } from './task-row.tsx'
+import { TASK_ROW_MIN_HEIGHT_PX, TaskRow } from './task-row.tsx'
 import { TaskScheduleCalendar } from './task-schedule-calendar.tsx'
 import { TaskToolbarCountBadge } from './task-toolbar-count-badge.tsx'
 import { isModEvent } from '@meowdown/core'
 
 /**
- * Space (px) between the last row of a group and the next group's header.
+ * Space between the last row of a group and the next group's header.
  */
-const GROUP_GAP = 24
+const GROUP_GAP_PX = 24
 
 /**
  * The selected task that owns keyboard focus: the cursor/anchor, else the first row left selected.
@@ -406,8 +406,8 @@ export function TasksScreen(): ReactElement {
           className="min-h-0 flex-1"
           groups={groups}
           ready={ready}
-          rowHeight={TASK_ROW_HEIGHT}
-          groupGap={GROUP_GAP}
+          rowHeight={TASK_ROW_MIN_HEIGHT_PX}
+          groupGap={GROUP_GAP_PX}
           // The inline editor saves its draft and loses focus when it unmounts.
           keepMountedTaskId={editingTaskId}
           onContextMenu={onListContextMenu}
