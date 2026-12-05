@@ -14,7 +14,6 @@ import { join } from 'node:path'
 import process from 'node:process'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
-const TURBO = join(ROOT_DIR, 'node_modules', '.bin', 'turbo')
 const DRY_RUN_BUFFER_BYTES = 256 * 1024 * 1024
 
 interface Variant {
@@ -145,7 +144,7 @@ interface DryRunTask {
  */
 function hasMisses(jobName: string, variant: Variant): boolean {
   const { tasks } = variant
-  const { status, stdout } = spawnSync(TURBO, ['run', ...tasks, '--dry=json'], {
+  const { status, stdout } = spawnSync('pnpm', ['turbo', 'run', ...tasks, '--dry=json'], {
     cwd: ROOT_DIR,
     env: { ...envOf(variant), RUNNER_OS: variant.os },
     encoding: 'utf8',
@@ -209,8 +208,9 @@ function run(jobName: string, variantName: string | undefined): void {
   }
   // Runs every task whose dependencies succeeded, so one failure does not hide
   // the others.
-  const args = ['run', ...variant.tasks, '--continue=dependencies-successful']
-  const { status } = spawnSync(TURBO, args, {
+  // pnpm puts node_modules/.bin on PATH for the tasks that run a binary.
+  const args = ['turbo', 'run', ...variant.tasks, '--continue=dependencies-successful']
+  const { status } = spawnSync('pnpm', args, {
     cwd: ROOT_DIR,
     env: envOf(variant),
     stdio: 'inherit',
