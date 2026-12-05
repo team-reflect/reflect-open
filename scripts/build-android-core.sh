@@ -15,3 +15,5 @@ for abi in "$@"; do
   mkdir -p "$OUT/$abi"
   cp "$STAGE/$abi/libreflect_ffi.so" "$OUT/$abi/"
 done
+
+# I do not like this script. Could we just move the logic into turbo.json/package.json/xtask/mise.toml? FIXME
