@@ -12,6 +12,9 @@ const TARGETS = [
   'aarch64-linux-android',
 ]
 const FORBIDDEN_CRATES = new Set(['openssl-sys', 'openssl-src', 'libssh2-sys'])
+const REQUIRED_CRATES = new Set([
+  // Just add some crates here to make sure the "allCrates" below is actually working.
+])
 
 for (const target of TARGETS) {
   const { stdout } = await exec(
@@ -31,6 +34,9 @@ for (const target of TARGETS) {
     ],
     { stdout: 'pipe' },
   )
+  const allCrates = new Set(stdout.split('\n').map((line) => line.split(' ')[0] ?? ''))
+  // FIXME 1: ensure every item in FORBIDDEN_CRATES should not be in allCrates, and every item in REQUIRED_CRATES should be in allCrates
+
   const found = new Set(
     stdout
       .split('\n')
