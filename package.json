@@ -22,9 +22,7 @@
     "web-inspector": "node scripts/web-inspector.ts",
     "free-ci-mac-runners": "node scripts/free-ci-mac-runners.ts",
     "typecheck": "tsc -b",
-    "test": "turbo run vitest --",
-    "test:browser": "turbo run vitest:browser --",
-    "test:node": "turbo run vitest:node --",
+    "test": "turbo run @reflect/index-wasm#build --output-logs=errors-only && vitest run",
     "test:ios": "turbo run test --filter=@reflect/ios",
     "test:swift": "turbo run test:swift --filter=@reflect/apple",
     "test:android": "turbo run build check --filter=@reflect/android",
@@ -53,6 +51,7 @@
   "devDependencies": {
     "@ocavue/eslint-config": "^4.26.0",
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-google-translate": "^1.1.0",

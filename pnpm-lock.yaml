@@ -18,6 +18,9 @@ importers:
       '@ocavue/tsconfig':
         specifier: ^0.7.1
         version: 0.7.1
+      '@reflect/vitest-config':
+        specifier: workspace:*
+        version: link:packages/vitest-config
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.4
@@ -337,14 +340,7 @@ importers:
         specifier: ^0.10.1
         version: 0.10.1(@vitest/utils@5.1.2)(vite@8.4.0)(vitest@5.1.2)
 
-  design-system:
-    devDependencies:
-      '@reflect/vitest-config':
-        specifier: workspace:*
-        version: link:../packages/vitest-config
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.0)
+  design-system: {}
 
   packages/app:
     dependencies:
@@ -484,15 +480,9 @@ importers:
       '@ocavue/tsconfig':
         specifier: ^0.7.1
         version: 0.7.1
-      '@reflect/vitest-config':
-        specifier: workspace:*
-        version: link:../vitest-config
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.0)
 
   packages/types:
     devDependencies:

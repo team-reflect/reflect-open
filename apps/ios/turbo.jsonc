@@ -20,6 +20,7 @@
         "$TURBO_ROOT$/scripts/ios-simulator.ts",
         "$TURBO_ROOT$/scripts/exec.ts",
       ],
+      "env": [],
       "passThroughEnv": ["IOS_SIMULATOR_SNAPSHOT", "DEVELOPER_DIR"],
       "outputs": [],
     },

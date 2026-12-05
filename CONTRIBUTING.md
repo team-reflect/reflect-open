@@ -15,7 +15,7 @@ pnpm dev          # frontend only, no native shell
 
 ```bash
 pnpm typecheck
-pnpm turbo run vitest --filter=<package> -- <paths you touched>
+pnpm test <paths you touched>
 pnpm lint
 cargo test        # from apps/tauri, if you touched Rust
 ```

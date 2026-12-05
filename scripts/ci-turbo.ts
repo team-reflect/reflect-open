@@ -23,7 +23,7 @@
 //
 //   | Task                   | Hash               | Cache      | Archive | Time |
 //   | `@reflect/web#build`   | `b583dc770b9dd142` | HIT REMOTE | 5.0 MB  | 0 s  |
-//   | `@reflect/core#vitest` | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
+//   | `@reflect/core#test`   | `26b4657c9a2e9a43` | MISS       | 0.4 MB  | 61 s |
 //
 //   Remote cache: 5.0 MB downloaded, 0.4 MB written by misses.
 //
@@ -50,7 +50,6 @@ const CACHE_DIR = '.turbo/cache'
 const RUNS_DIR = '.turbo/runs'
 
 interface Job {
-  // A task without a package, such as `vitest`, runs in every package.
   tasks: string[]
   env?: Record<string, string>
   // A draft pull request skips the job.
@@ -72,13 +71,18 @@ const JOBS = {
       '//#lint:oxlint',
       '//#lint:eslint',
       '//#lint:knip',
-      'vitest',
+      '@reflect/app#test',
+      '@reflect/core#test',
+      '@reflect/extension#test',
+      '@reflect/index-wasm#test',
+      '@reflect/utils#test',
+      '@reflect/web#test',
       '@reflect/web#build',
       '@reflect/extension#build',
     ],
   },
   'test-chromium': {
-    tasks: ['vitest:browser'],
+    tasks: ['@reflect/web#test:browser'],
     env: {
       // Chromium on Linux does not promptly free the iframe of a finished test
       // file (https://issues.chromium.org/issues/530892387), so one browser
@@ -92,7 +96,7 @@ const JOBS = {
     },
   },
   'test-webkit': {
-    tasks: ['vitest:browser'],
+    tasks: ['@reflect/web#test:browser'],
     env: {
       REFLECT_TEST_BROWSER: 'webkit',
       // Suspected workaround, root cause unknown: WebContent sometimes
@@ -173,12 +177,6 @@ async function queryAffectedTasks(): Promise<Set<string>> {
   return new Set(names)
 }
 
-function isAffected(task: string, affected: Set<string>): boolean {
-  return task.includes('#')
-    ? affected.has(task)
-    : [...affected].some((name) => name.endsWith(`#${task}`))
-}
-
 /**
  * Prints a section, and appends it to the job summary in CI. The comments
  * start and end it on their own lines, so it never joins the Markdown that
@@ -225,7 +223,7 @@ async function plan(): Promise<void> {
     } else if (isDraft && job.slow) {
       reason = 'slow, and the pull request is a draft'
     } else {
-      const tasks = job.tasks.filter((task) => isAffected(task, affected))
+      const tasks = job.tasks.filter((task) => affected.has(task))
       runs = tasks.length > 0
       reason = runs ? tasks.map((task) => `\`${task}\``).join(', ') : 'no affected task'
     }

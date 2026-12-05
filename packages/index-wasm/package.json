@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "vitest": "vitest run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@reflect/types": "workspace:*"

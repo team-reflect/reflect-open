@@ -56,19 +56,14 @@
       "cache": false,
       "persistent": true,
     },
-    // The tests of each package. `transit` adds the source of the workspace
-    // packages it imports to the inputs. `@reflect/index-wasm` is the only one
-    // with a build.
-    "vitest": {
+    "test": {
       "outputLogs": "new-only",
       "dependsOn": ["transit", "@reflect/index-wasm#build"],
       "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
       "outputs": [],
     },
-    // REFLECT_TEST_BROWSER picks `chromium` (the default) or `webkit`, and
-    // DEBUG shows the browser. CI sets the other variables, which work around
-    // browser bugs.
-    "vitest:browser": {
+    // CI sets the variables that it passes through to work around browser bugs.
+    "test:browser": {
       "outputLogs": "new-only",
       "dependsOn": ["transit", "@reflect/index-wasm#build"],
       "env": ["REFLECT_TEST_BROWSER"],

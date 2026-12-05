@@ -8,12 +8,5 @@
     "./styles.css": "./styles.css",
     "./tokens/*": "./tokens/*",
     "./assets/*": "./assets/*"
-  },
-  "scripts": {
-    "vitest": "vitest run"
-  },
-  "devDependencies": {
-    "@reflect/vitest-config": "workspace:*",
-    "vitest": "^5.1.2"
   }
 }

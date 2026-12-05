@@ -10,7 +10,7 @@
     "zip": "WXT_STORE_BUILD=true wxt zip",
     "zip:unpacked": "wxt zip",
     "gen:wxt": "wxt prepare",
-    "vitest": "vitest run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@post-embed/exporter": "^0.5.0",

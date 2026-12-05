@@ -9,7 +9,7 @@
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
-    "vitest": "vitest run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@ocavue/utils": "^1.13.0",

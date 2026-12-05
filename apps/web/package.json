@@ -10,11 +10,11 @@
     "build:android": "TAURI_ENV_PLATFORM=android vite build",
     "preview": "vite preview",
     "gen:licenses": "node scripts/generate-licenses.ts",
+    "test": "vitest run --config vitest.node.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:install": "pnpm run test:install:chromium && pnpm run test:install:webkit",
     "test:install:chromium": "playwright install chromium",
-    "test:install:webkit": "playwright install webkit",
-    "vitest": "vitest run --config vitest.node.config.ts",
-    "vitest:browser": "vitest run --config vitest.browser.config.ts"
+    "test:install:webkit": "playwright install webkit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -1,6 +1,6 @@
 # Reflect
 
-Reflect Open: a local-first, Markdown-backed, open-source note-taking app. Lints, types, and tests enforce most conventions: run `pnpm check` (typecheck and lint, `pnpm fix` autofixes) and the tests for the code you touched (`pnpm turbo run vitest --filter=<package> -- <path in the package>`, `vitest:browser` for the browser tests of `apps/web`; the full suite is too large). This file holds only what those checks cannot catch.
+Reflect Open: a local-first, Markdown-backed, open-source note-taking app. Lints, types, and tests enforce most conventions: run `pnpm check` (typecheck and lint, `pnpm fix` autofixes) and the tests for the code you touched (`pnpm test <path>`; the full suite is too large). This file holds only what those checks cannot catch.
 
 ## Product rules
 

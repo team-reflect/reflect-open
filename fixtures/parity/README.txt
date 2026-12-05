@@ -17,7 +17,7 @@ How it works:
   Regenerate with:
 
   ```bash
-  UPDATE_PARITY=1 pnpm turbo run vitest --filter=@reflect/core -- parity
+  UPDATE_PARITY=1 pnpm test parity
   ```
 
 - **The Rust side only consumes** — `apps/cli/tests/parity.rs` runs the same
