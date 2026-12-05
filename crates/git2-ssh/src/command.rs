@@ -84,13 +84,29 @@ impl Remote {
             return Err("the path is empty");
         }
         let parts = [Some(&self.host), self.user.as_ref(), Some(&self.path)];
-        for part in parts.into_iter().flatten() {
-            if part.starts_with('-') {
-                return Err("a part starts with '-'");
-            }
-            if part.chars().any(char::is_control) {
-                return Err("a part holds a control character");
-            }
+        if parts
+            .into_iter()
+            .flatten()
+            .any(|part| part.starts_with('-'))
+        {
+            return Err("a part starts with '-'");
+        }
+        // `ssh` puts the host and the user into the commands of its config
+        // (`%h`, `%r`), which a shell runs.
+        if !is_host(&self.host) {
+            return Err("the host holds a character that is not in a host name");
+        }
+        let user_character = |c: char| c.is_ascii_alphanumeric() || "._+@-".contains(c);
+        if !self
+            .user
+            .as_ref()
+            .is_none_or(|user| user.chars().all(user_character))
+        {
+            return Err("the user holds a character that is not in a user name");
+        }
+        // Inside single quotes some shells, as fish, read `\` as an escape.
+        if self.path.chars().any(|c| c.is_control() || c == '\\') {
+            return Err("the path holds a control character or '\\'");
         }
         Ok(())
     }
@@ -121,6 +137,20 @@ impl Remote {
         arguments.push(format!("{service} {}", quote(&self.path)).into());
         arguments
     }
+}
+
+/// A host name or alias, or an IPv6 address with an optional `%zone`.
+fn is_host(host: &str) -> bool {
+    let name_character = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+    if host.chars().all(name_character) {
+        return true;
+    }
+    let (address, zone) = host.split_once('%').unwrap_or((host, ""));
+    address.contains(':')
+        && address
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() || ":.".contains(c))
+        && zone.chars().all(name_character)
 }
 
 /// `user@rest`, where the user ends at the last `@`.
@@ -241,6 +271,14 @@ mod tests {
             ),
             ("[::1]:repo", remote(None, "::1", None, "repo")),
             ("git@[::1]:repo", remote(Some("git"), "::1", None, "repo")),
+            (
+                "ssh://[fe80::1%25en0]/repo",
+                remote(None, "fe80::1%en0", None, "/repo"),
+            ),
+            (
+                "ada.lovelace+git@my_host-1.example:repo",
+                remote(Some("ada.lovelace+git"), "my_host-1.example", None, "repo"),
+            ),
         ];
         for (url, expected) in cases {
             assert_eq!(Remote::parse(url), Ok(expected), "{url}");
@@ -263,6 +301,11 @@ mod tests {
             "dir/host:repo",
             "https://host/repo",
             "host:",
+            "ssh://x%24%28touch%20%2Ftmp%2Fp%29.corp/repo",
+            "ssh://[ssh:%2F%2Fa%250Ab%40h]/repo",
+            "ssh://a%3Bb@host/repo",
+            "a b@host:repo",
+            "host:\\'; id #",
         ] {
             assert!(Remote::parse(url).is_err(), "{url}");
         }

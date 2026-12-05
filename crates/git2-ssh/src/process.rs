@@ -2,8 +2,8 @@
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::transport::Config;
 
 /// The most stderr that an error message keeps: its end.
-const STDERR_TAIL_BYTES: usize = 64 * 1024;
+const STDERR_TAIL_BYTES: usize = 4 * 1024;
 
 /// How long a closed `ssh` gets to exit before it is killed.
 const EXIT_WAIT: Duration = Duration::from_secs(2);
@@ -36,7 +36,10 @@ pub(crate) enum Failure {
 
 pub(crate) struct Process {
     child: Child,
-    stdin: Option<ChildStdin>,
+    /// Chunks for the stdin of `ssh`. Dropping it closes stdin.
+    stdin: Option<Sender<Vec<u8>>>,
+    /// One answer per chunk, once it is written.
+    written: Receiver<io::Result<()>>,
     stdout: Receiver<io::Result<Vec<u8>>>,
     /// Read from `stdout`, not yet given to libgit2.
     pending: Vec<u8>,
@@ -66,11 +69,25 @@ impl Process {
                 )),
                 _ => Failure::Ssh(format!("cannot run {}: {error}", config.program.display())),
             })?;
-        let (Some(stdin), Some(mut stdout), Some(mut stderr_pipe)) =
+        let (Some(mut stdin_pipe), Some(mut stdout), Some(mut stderr_pipe)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
             unreachable!("every pipe is requested");
         };
+
+        // A writer thread lets a write that `ssh` does not take time out.
+        let (stdin, chunks) = mpsc::channel::<Vec<u8>>();
+        let (answer, written) = mpsc::channel();
+        thread::Builder::new()
+            .name("git2-ssh stdin".to_owned())
+            .spawn(move || {
+                for chunk in chunks {
+                    if answer.send(stdin_pipe.write_all(&chunk)).is_err() {
+                        return;
+                    }
+                }
+            })
+            .map_err(|error| Failure::Ssh(error.to_string()))?;
 
         // A bounded channel stops the reader when libgit2 reads slowly.
         let (sender, receiver) = mpsc::sync_channel(4);
@@ -111,6 +128,7 @@ impl Process {
         Ok(Self {
             child,
             stdin: Some(stdin),
+            written,
             stdout: receiver,
             pending: Vec::new(),
             stderr,
@@ -128,14 +146,7 @@ impl Process {
                 Ok(Ok(chunk)) if !chunk.is_empty() => self.pending = chunk,
                 Ok(Ok(_)) | Err(RecvTimeoutError::Disconnected) => return self.ended(),
                 Ok(Err(error)) => return Err(self.failed(Some(error))),
-                Err(RecvTimeoutError::Timeout) => {
-                    let _ = self.child.kill();
-                    return Err(Failure::Network(format!(
-                        "{} sent nothing for {} seconds",
-                        self.host,
-                        self.idle_timeout.as_secs()
-                    )));
-                }
+                Err(RecvTimeoutError::Timeout) => return Err(self.stalled("sent nothing")),
             }
         }
         let read = buffer.len().min(self.pending.len());
@@ -145,11 +156,30 @@ impl Process {
     }
 
     pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
-        let written = match &mut self.stdin {
-            Some(stdin) => stdin.write_all(data),
-            None => Err(io::ErrorKind::BrokenPipe.into()),
+        let sent = self
+            .stdin
+            .as_ref()
+            .is_some_and(|stdin| stdin.send(data.to_vec()).is_ok());
+        let written = if sent {
+            match self.written.recv_timeout(self.idle_timeout) {
+                Ok(written) => written,
+                Err(RecvTimeoutError::Timeout) => return Err(self.stalled("took nothing")),
+                Err(RecvTimeoutError::Disconnected) => Err(io::ErrorKind::BrokenPipe.into()),
+            }
+        } else {
+            Err(io::ErrorKind::BrokenPipe.into())
         };
         written.map_err(|error| self.failed(Some(error)))
+    }
+
+    /// Kills `ssh`, whose remote made no progress for the idle timeout.
+    fn stalled(&mut self, what: &str) -> Failure {
+        let _ = self.child.kill();
+        Failure::Network(format!(
+            "{} {what} for {} seconds",
+            self.host,
+            self.idle_timeout.as_secs()
+        ))
     }
 
     /// The output ended: an error unless `ssh` exited with success.
@@ -168,7 +198,10 @@ impl Process {
             .stderr
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
-        let stderr = String::from_utf8_lossy(&stderr);
+        let stderr: String = String::from_utf8_lossy(&stderr)
+            .chars()
+            .filter(|&c| c == '\n' || !(c.is_control() || is_format(c)))
+            .collect();
         classify(stderr.trim(), status, error, &self.host)
     }
 
@@ -194,6 +227,12 @@ impl Drop for Process {
             let _ = self.child.wait();
         }
     }
+}
+
+/// A character that changes how text around it shows: the bidirectional
+/// controls and the zero-width characters.
+fn is_format(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
 /// The failure that the stderr of `ssh` describes.
@@ -314,15 +353,19 @@ mod tests {
         );
     }
 
-    fn sleeper(idle_timeout: Duration) -> Process {
+    fn shell(script: &str, idle_timeout: Duration) -> Process {
         let config = Config {
             program: PathBuf::from("/bin/sh"),
             extra_args: Vec::new(),
             connect_timeout: Duration::from_secs(1),
             idle_timeout,
         };
+        Process::spawn(&config, vec!["-c".into(), script.into()], "h").unwrap()
+    }
+
+    fn sleeper(idle_timeout: Duration) -> Process {
         // `exec` leaves no shell between the process and `sleep`.
-        Process::spawn(&config, vec!["-c".into(), "exec sleep 60".into()], "h").unwrap()
+        shell("exec sleep 60", idle_timeout)
     }
 
     fn is_running(pid: u32) -> bool {
@@ -353,5 +396,30 @@ mod tests {
         let failure = process.read(&mut [0; 16]).unwrap_err();
 
         assert!(matches!(failure, Failure::Network(_)), "{failure:?}");
+    }
+
+    #[test]
+    fn fails_with_a_network_error_when_the_child_takes_no_input() {
+        let mut process = sleeper(Duration::from_millis(200));
+
+        // More than a pipe holds.
+        let failure = process.write(&vec![0; 1024 * 1024]).unwrap_err();
+
+        assert!(
+            matches!(&failure, Failure::Network(message) if message.contains("took nothing")),
+            "{failure:?}"
+        );
+    }
+
+    #[test]
+    fn keeps_only_plain_text_of_the_stderr() {
+        let mut process = shell(
+            "printf 'bad\\033[31m red\\342\\200\\256 text\\n' >&2; exit 1",
+            Duration::from_secs(5),
+        );
+
+        let failure = process.read(&mut [0; 16]).unwrap_err();
+
+        assert_eq!(failure, Failure::Ssh("bad[31m red text".to_owned()));
     }
 }
