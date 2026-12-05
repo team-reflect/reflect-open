@@ -58,13 +58,13 @@
     },
     "test": {
       "outputLogs": "new-only",
-      "dependsOn": ["transit", "@reflect/index-wasm#build"],
+      "dependsOn": ["^build", "transit"],
       "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
       "outputs": [],
     },
     "test:browser": {
       "outputLogs": "new-only",
-      "dependsOn": ["transit", "@reflect/index-wasm#build"],
+      "dependsOn": ["^build", "transit"],
       "env": ["REFLECT_TEST_BROWSER"],
       "passThroughEnv": ["DEBUG", "VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB", "__XPC_JSC_useJIT"],
       "outputs": [],
