@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: The jobs to run, separated by spaces (for example `test-ios`). Empty runs every job. Naming one job is the quick way to try it on a branch, without a full run that fills the runner queue.
+        description: The jobs to run, separated by spaces (for example `test-ios test-swift`). Empty runs every job. Naming one job is the quick way to try it on a branch, without a full run that fills the runner queue.
         required: false
         default: ''
 

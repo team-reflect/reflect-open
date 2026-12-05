@@ -203,8 +203,7 @@ async function plan(): Promise<void> {
     process.env.GITHUB_EVENT_NAME === 'pull_request' &&
     !(process.env.GITHUB_HEAD_REF ?? '').startsWith('release-please--')
   const isDraft = process.env.PR_IS_DRAFT === 'true'
-  // In a stack, but neither the lowest unmerged PR nor the top PR: the top PR
-  // runs the jobs.
+  // In a stack, but neither the lowest unmerged PR nor the top PR
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
   for (const [jobName, job] of Object.entries(JOBS)) {
@@ -254,5 +253,4 @@ async function main() {
     throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
   }
 }
-
 void main()
