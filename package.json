@@ -13,6 +13,7 @@
     "build:web:ios": "turbo run build:ios --filter=@reflect/web",
     "build:web:android": "turbo run build:android --filter=@reflect/web",
     "build:ipa": "pnpm --filter @reflect/ios build:ipa",
+    "build:android": "turbo run build --filter=@reflect/android",
     "build:ffi": "node scripts/build-ffi.ts",
     "build:index-wasm": "turbo run build --filter=@reflect/index-wasm",
     "build:linux": "pnpm --filter @reflect/tauri build:linux",

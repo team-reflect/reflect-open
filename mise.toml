@@ -33,8 +33,3 @@ run = "gradle"
 description = "Regenerate the Gradle dependency verification files after a dependency change"
 dir = "{{config_root}}"
 run = "./gradlew --write-verification-metadata sha256,pgp --export-keys --refresh-keys"
-
-[tasks."android:build"]
-description = "Build the Android debug APK with the arm64 Rust core and the web app"
-dir = "{{config_root}}"
-run = "pnpm turbo run build --filter=@reflect/android"
