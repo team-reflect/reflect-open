@@ -143,7 +143,10 @@ export function watchScrollSettle({
       }
       // `touchend` fires on the node the finger landed on, and does not bubble
       // to `element` once that node is removed, so the listeners go on the node.
-      const target = event.target as HTMLElement | null
+      const target: GlobalEventHandlers | null =
+        event.target instanceof HTMLElement || event.target instanceof SVGElement
+          ? event.target
+          : null
       target?.addEventListener('touchend', release, { passive: true, signal: gesture.signal })
       target?.addEventListener('touchcancel', release, { passive: true, signal: gesture.signal })
       endSnapTail()

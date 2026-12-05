@@ -135,8 +135,10 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   // A selected row targets the whole selection, any other row only itself without selecting it.
   const onListContextMenu = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      const path = (event.target as Element).closest<HTMLElement>('[data-note-path]')?.dataset
-        .notePath
+      if (!(event.target instanceof Element)) {
+        return
+      }
+      const path = event.target.closest<HTMLElement>('[data-note-path]')?.dataset.notePath
       const rows = notes ?? []
       const note = rows.find((candidate) => candidate.path === path)
       if (note === undefined) {

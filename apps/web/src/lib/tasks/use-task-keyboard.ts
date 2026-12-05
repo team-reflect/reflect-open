@@ -112,7 +112,7 @@ export function useTaskKeyboard({
         }
         return
       }
-      const target = event.target as HTMLElement | null
+      const target = event.target instanceof Element ? event.target : null
       // Focus outside the Tasks surface (the workspace sidebar, another panel) keeps
       // its own keys, only `body`/no-focus and elements inside the surface drive the
       // shortcuts. `body` is allowed so they still fire when focus falls back to it.
@@ -127,7 +127,7 @@ export function useTaskKeyboard({
       }
       // Back off when a focused control inside the surface owns the key: the inline
       // editor (it owns its keys) or a portaled overlay (filters menu, dialog, ⌘K palette).
-      if (target?.closest?.(OWNS_KEYS) != null) {
+      if (target?.closest(OWNS_KEYS) != null) {
         return
       }
       const inSearch = target instanceof HTMLInputElement

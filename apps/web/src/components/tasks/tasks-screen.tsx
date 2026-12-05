@@ -183,8 +183,8 @@ export function TasksScreen(): ReactElement {
   // A selected row targets the whole selection, any other row only itself without selecting it.
   const onListContextMenu = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      const target = event.target as Element
-      if (target.closest('[data-task-editor]') !== null) {
+      const target = event.target
+      if (!(target instanceof Element) || target.closest('[data-task-editor]') !== null) {
         return
       }
       const key = target.closest<HTMLElement>('[data-task-key]')?.dataset.taskKey

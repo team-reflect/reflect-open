@@ -64,7 +64,7 @@ export function useAllNotesKeyboard({
       if (event.defaultPrevented) {
         return
       }
-      const target = event.target as HTMLElement | null
+      const target = event.target instanceof Element ? event.target : null
       // Focus outside the surface keeps its own keys; `body`/no-focus and elements
       // inside the surface drive the shortcuts.
       const root = rootRef.current
@@ -77,7 +77,7 @@ export function useAllNotesKeyboard({
         return
       }
       // Back off for a focused control inside the surface that owns the key.
-      if (target?.closest?.(OWNS_KEYS) != null) {
+      if (target?.closest(OWNS_KEYS) != null) {
         return
       }
       const mod = isModEvent(event)
@@ -112,7 +112,7 @@ export function useAllNotesKeyboard({
         // tab, a row's own indicator/subject), let it activate, don't also open
         // a note. The surface root and the list body aren't controls, so the
         // keyboard flow (arrow to a row, Return to open) still works.
-        if (target?.closest?.('button, a, [role="button"], [role="link"]') != null) {
+        if (target?.closest('button, a, [role="button"], [role="link"]') != null) {
           return
         }
         // Return opens the first selected note (render order).
