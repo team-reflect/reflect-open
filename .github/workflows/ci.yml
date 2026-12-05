@@ -20,7 +20,7 @@ permissions:
   id-token: write
 
 env:
-  # A push to "master" don't read from the turbo remote cache.
+  # A push to "master" doesn't read from the turbo remote cache.
   TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
