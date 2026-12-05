@@ -10,8 +10,13 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
-# CI restores target/apple from its cache and sets this, with no Rust toolchain.
+# CI restores target/apple from its cache and sets this. It installs no node
+# or cargo then, so this comes before the .xcode.env.local check below.
 if [ "${REFLECT_FFI_PREBUILT:-}" = 1 ]; then
+  if [ ! -f target/apple/ReflectCore.xcframework/Info.plist ]; then
+    echo "error: REFLECT_FFI_PREBUILT is set, but target/apple/ReflectCore.xcframework is missing" >&2
+    exit 1
+  fi
   echo "Using the prebuilt target/apple/ReflectCore.xcframework"
   exit 0
 fi
