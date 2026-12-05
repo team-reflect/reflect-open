@@ -19,8 +19,7 @@ runs:
         # has. `libayatana-appindicator3-dev` replaces the deprecated
         # `libappindicator3-dev`, as in the Tauri prerequisites page.
         # https://github.com/tauri-apps/tauri-docs/blob/5e49cc6e48597060f1618e0b62cb91b071b1b4a9/src/content/docs/distribute/Pipelines/github.mdx?plain=1#L105
-        # `openssh-server` gives the `git2-ssh` tests an `sshd`.
-        packages="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xdg-utils openssh-server"
+        packages="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xdg-utils"
         hash=$(echo "$packages" | sha256sum | cut -d ' ' -f 1)
         archives=$RUNNER_TEMP/apt-archives
         lists=$RUNNER_TEMP/apt-lists
