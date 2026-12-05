@@ -1,9 +1,10 @@
 //! The smart HTTP protocol of Git over a [`ureq::Agent`].
 
-use std::io::Read;
+use std::io::{self, Read};
 
 use base64::Engine;
 use percent_encoding::percent_decode_str;
+use ureq::SendBody;
 use ureq::http::{Request, Response, StatusCode, header};
 use url::Url;
 
@@ -53,6 +54,9 @@ impl Service {
     }
 }
 
+/// A response body that another thread can read.
+pub(crate) type Reader = Box<dyn Read + Send>;
+
 pub(crate) enum Failure {
     /// The remote answered, but not as a Git remote does.
     Http(String),
@@ -81,6 +85,12 @@ impl From<ureq::Error> for Failure {
             Some(_) => Self::Tls(error.to_string()),
             None => Self::Network(error.to_string()),
         }
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        ureq::Error::Io(error).into()
     }
 }
 
@@ -159,7 +169,7 @@ impl Session {
         body: &[u8],
         options: &Options,
         ask_credentials: &mut AskCredentials<'_>,
-    ) -> Result<Box<dyn Read>, Failure> {
+    ) -> Result<Reader, Failure> {
         if service.is_advertisement() {
             self.reset();
         }
@@ -179,23 +189,12 @@ impl Session {
         body: &[u8],
         options: &Options,
         ask_credentials: &mut AskCredentials<'_>,
-    ) -> Result<Box<dyn Read>, Failure> {
+    ) -> Result<Reader, Failure> {
         for _ in 0..MAX_REQUESTS {
             let target = remote.target(service);
             let response = self.request(&target, service, body, options)?;
             match response.status() {
-                StatusCode::OK => {
-                    let actual = response.headers().get(header::CONTENT_TYPE);
-                    if actual.is_none_or(|actual| actual != service.response_type()) {
-                        let actual =
-                            actual.map(|actual| String::from_utf8_lossy(actual.as_bytes()));
-                        return Err(Failure::Http(format!(
-                            "invalid content-type: '{}'",
-                            actual.unwrap_or_default()
-                        )));
-                    }
-                    return Ok(Box::new(response.into_body().into_reader()));
-                }
+                StatusCode::OK => return accept(service, response),
                 StatusCode::UNAUTHORIZED => {
                     if !offers_basic(&response) {
                         return Err(Failure::Auth(
@@ -222,13 +221,7 @@ impl Session {
                 {
                     self.redirect(remote, &target, &response, options)?;
                 }
-                // libgit2's wording.
-                status => {
-                    return Err(Failure::Http(format!(
-                        "unexpected http status code: {}",
-                        status.as_u16()
-                    )));
-                }
+                status => return Err(fail_with_status(status)),
             }
         }
         // libgit2's wording.
@@ -237,13 +230,31 @@ impl Session {
         ))
     }
 
-    fn request(
+    /// Starts a request to `service` of the remote that the last `send`
+    /// reached, with its credentials. The body comes later.
+    pub(crate) fn stream(&self, service: Service, options: &Options) -> Result<Streamed, Failure> {
+        let remote = self
+            .remote
+            .as_ref()
+            .ok_or_else(|| Failure::Http("the remote is not connected".to_owned()))?;
+        // The remote can refuse the request before the body goes out, as
+        // with `post_rpc` in Git.
+        let request = self
+            .start_request(&remote.target(service), service, options)
+            .header(header::EXPECT, "100-continue");
+        Ok(Streamed {
+            agent: self.agent.clone(),
+            request,
+            service,
+        })
+    }
+
+    fn start_request(
         &self,
         target: &str,
         service: Service,
-        body: &[u8],
         options: &Options,
-    ) -> Result<Response<ureq::Body>, Failure> {
+    ) -> ureq::http::request::Builder {
         let mut request = Request::builder()
             .uri(target)
             .header(header::USER_AGENT, USER_AGENT);
@@ -256,28 +267,28 @@ impl Session {
             request = request.header(header::AUTHORIZATION, authorization);
         }
         if service.is_advertisement() {
-            self.run(request.method("GET").header(header::ACCEPT, "*/*").body(()))
+            request.method("GET").header(header::ACCEPT, "*/*")
         } else {
-            let request = request
+            request
                 .method("POST")
                 .header(header::ACCEPT, service.response_type())
-                .header(header::CONTENT_TYPE, service.request_type());
-            self.run(request.body(body))
+                .header(header::CONTENT_TYPE, service.request_type())
         }
     }
 
-    fn run(
+    fn request(
         &self,
-        request: ureq::http::Result<Request<impl ureq::AsSendBody>>,
+        target: &str,
+        service: Service,
+        body: &[u8],
+        options: &Options,
     ) -> Result<Response<ureq::Body>, Failure> {
-        let request = self
-            .agent
-            .configure_request(request.map_err(|error| Failure::Http(error.to_string()))?)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .max_redirects_will_error(false)
-            .build();
-        Ok(self.agent.run(request)?)
+        let request = self.start_request(target, service, options);
+        if service.is_advertisement() {
+            run(&self.agent, request.body(()))
+        } else {
+            run(&self.agent, request.body(body))
+        }
     }
 
     /// Moves `remote` to the `Location` of the `response` to the request of
@@ -328,6 +339,63 @@ impl Session {
         remote.url = url;
         Ok(())
     }
+}
+
+/// A request whose body arrives later, from a reader. It holds no borrow of the
+/// session, so another thread can send it.
+pub(crate) struct Streamed {
+    agent: ureq::Agent,
+    request: ureq::http::request::Builder,
+    service: Service,
+}
+
+impl Streamed {
+    /// Sends the request with `body` as its chunked body and returns the
+    /// response body. It neither follows redirects nor replays credentials.
+    pub(crate) fn send(self, body: impl Read + 'static) -> Result<Reader, Failure> {
+        let response = run(
+            &self.agent,
+            self.request.body(SendBody::from_owned_reader(body)),
+        )?;
+        match response.status() {
+            StatusCode::OK => accept(self.service, response),
+            StatusCode::UNAUTHORIZED => Err(Failure::Auth(
+                "the remote refused the credentials during the request".to_owned(),
+            )),
+            status => Err(fail_with_status(status)),
+        }
+    }
+}
+
+fn run(
+    agent: &ureq::Agent,
+    request: ureq::http::Result<Request<impl ureq::AsSendBody>>,
+) -> Result<Response<ureq::Body>, Failure> {
+    let request = agent
+        .configure_request(request.map_err(|error| Failure::Http(error.to_string()))?)
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .build();
+    Ok(agent.run(request)?)
+}
+
+/// The body of a `200` response, when its content type is the one of `service`.
+fn accept(service: Service, response: Response<ureq::Body>) -> Result<Reader, Failure> {
+    let actual = response.headers().get(header::CONTENT_TYPE);
+    if actual.is_none_or(|actual| actual != service.response_type()) {
+        let actual = actual.map(|actual| String::from_utf8_lossy(actual.as_bytes()));
+        return Err(Failure::Http(format!(
+            "invalid content-type: '{}'",
+            actual.unwrap_or_default()
+        )));
+    }
+    Ok(Box::new(response.into_body().into_reader()))
+}
+
+fn fail_with_status(status: StatusCode) -> Failure {
+    // libgit2's wording.
+    Failure::Http(format!("unexpected http status code: {}", status.as_u16()))
 }
 
 /// Takes the username, the password and the fragment out of `url`.
