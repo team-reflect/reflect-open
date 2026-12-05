@@ -22,7 +22,6 @@
         "$TURBO_ROOT$/scripts/exec.ts",
         "$TURBO_ROOT$/xtask/**",
         "!$TURBO_ROOT$/xtask/.turbo/**",
-        "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml",
       ],
       "env": ["CARGO_PROFILE_DEV_DEBUG"],
       "passThroughEnv": ["DEVELOPER_DIR"],

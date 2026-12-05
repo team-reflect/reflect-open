@@ -6,17 +6,14 @@
     // results.
     "test:swift": {
       "outputLogs": "new-only",
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml"],
       "outputs": [],
     },
     "build:ios-simulator": {
       "outputLogs": "new-only",
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml"],
       "outputs": [],
     },
     "build:ios-device": {
       "outputLogs": "new-only",
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml"],
       "outputs": [],
     },
   },

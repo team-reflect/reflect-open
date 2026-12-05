@@ -10,8 +10,8 @@
 // runs every job. It writes two outputs to GITHUB_OUTPUT, for example:
 //
 //   jobs=["test-node","test-rust"]
-//   matrix={"test-node":[{"name":"default","title":"test-node","runner":"ubuntu-24.04"}],
-//           "test-rust":[{"name":"macOS","title":"test-rust (macOS)","runner":"xcode-27"}],
+//   matrix={"test-node":[{"name":"default","suffix":"","runner":"ubuntu-24.04"}],
+//           "test-rust":[{"name":"macOS","suffix":" (macOS)","runner":"xcode-27"}],
 //           "test-ios":[], ...}
 //
 // and a table to the job summary, with one row per task or skipped job:
@@ -267,15 +267,15 @@ async function plan(): Promise<void> {
     throw new Error('GITHUB_OUTPUT is not set')
   }
   const onlyJobs = (process.env.ONLY_JOBS ?? '').split(/\s+/).filter(Boolean)
-  const isPullRequest =
-    process.env.GITHUB_EVENT_NAME === 'pull_request' &&
-    !(process.env.GITHUB_HEAD_REF ?? '').startsWith('release-please--')
+  const event = process.env.GITHUB_EVENT_NAME
+  const isReleasePlease = (process.env.GITHUB_HEAD_REF ?? '').startsWith('release-please--')
+  const isPullRequest = event === 'pull_request' && !isReleasePlease
   const isDraft = process.env.PR_IS_DRAFT === 'true'
   // In a stack, but neither the lowest unmerged PR nor the top PR
   const isStackMiddle = process.env.PR_IS_STACK_MIDDLE === 'true'
 
   const jobs: string[] = []
-  const matrix: Record<string, { name: string; title: string; runner: string }[]> = {}
+  const matrix: Record<string, { name: string; suffix: string; runner: string }[]> = {}
   mkdirSync(REPORT_DIR, { recursive: true })
   report('| Job | Variant | Task | Hash | Cache |')
   report('| --- | --- | --- | --- | --- |')
@@ -288,7 +288,8 @@ async function plan(): Promise<void> {
       )
     } else if (!isPullRequest) {
       variants = job.variants
-      report(`| ${jobName} | | | | runs every job on \`${process.env.GITHUB_EVENT_NAME}\` |`)
+      const reason = isReleasePlease ? 'a release-please branch' : `\`${event}\``
+      report(`| ${jobName} | | | | runs every job on ${reason} |`)
     } else if (isStackMiddle) {
       report(`| ${jobName} | | | | skipped in the middle of a stack |`)
     } else if (isDraft && job.slow) {
@@ -303,11 +304,11 @@ async function plan(): Promise<void> {
     if (variants.length > 0) {
       jobs.push(jobName)
     }
-    // GitHub appends the matrix values to a job name that has no matrix
-    // expression, so every job is named `${{ matrix.title }}`.
+    // A job is named `<job>${{ matrix.suffix }}`: GitHub appends the matrix
+    // values to a job name that has no matrix expression.
     matrix[jobName] = variants.map(({ name, os }) => ({
       name,
-      title: job.variants.length > 1 ? `${jobName} (${name})` : jobName,
+      suffix: job.variants.length > 1 ? ` (${name})` : '',
       runner: RUNNERS[os],
     }))
   }
@@ -409,6 +410,10 @@ function reportRun(path: string): void {
     report(`| \`${task.taskId}\` | \`${task.hash}\` | ${cache} | ${formatBytes(bytes)} | ${time} |`)
   }
   report('')
+  if (!process.env.TURBO_TOKEN) {
+    report('Remote cache: not set up, so turbo used only the local cache.')
+    return
+  }
   report(
     `Remote cache: ${formatBytes(downloaded)} downloaded, ${formatBytes(uploaded)} written by misses.`,
   )

@@ -20,9 +20,9 @@ permissions:
   id-token: write
 
 env:
-  # A pull request skips a task on a turbo cache hit. Every other event runs
-  # every task and fills the remote cache for the pull requests.
-  TURBO_CACHE: ${{ github.event_name == 'pull_request' && 'local:rw,remote:rw' || 'local:rw,remote:w' }}
+  # A push to master runs every task and fills the remote cache for the other
+  # events, which skip a task on a cache hit.
+  TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
   # Picks the jobs to run, and the variants of each job: see scripts/ci-turbo.ts.
@@ -56,13 +56,13 @@ jobs:
             && github.event.pull_request.stack.position != github.event.pull_request.stack.size }}
         run: node scripts/ci-turbo.ts plan
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   test-node:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
-    name: ${{ matrix.title }}
+    name: test-node${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -81,14 +81,14 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-node "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   test-chromium:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-chromium')
     cache-mode: read
-    name: ${{ matrix.title }}
+    name: test-chromium${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -110,14 +110,14 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-chromium "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   # Waits for test-chromium, so a broken pull request uses no macOS runner.
   test-webkit:
     needs: [plan, test-chromium]
     if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
-    name: ${{ matrix.title }}
+    name: test-webkit${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -139,13 +139,13 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-webkit "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   test-swift:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
-    name: ${{ matrix.title }}
+    name: test-swift${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -164,14 +164,14 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-swift "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   test-ios:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-ios')
     timeout-minutes: 60
-    name: ${{ matrix.title }}
+    name: test-ios${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -234,7 +234,7 @@ jobs:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
         run: node scripts/ci-turbo.ts run test-ios "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
       - name: Save the compilation cache
@@ -258,12 +258,13 @@ jobs:
         with:
           name: test-ios-results
           path: apps/ios/build/test-ios
+          overwrite: true
           retention-days: 7
 
   test-rust:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust')
-    name: ${{ matrix.title }}
+    name: test-rust${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -286,14 +287,14 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-rust "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
   test-android:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
     timeout-minutes: 30
-    name: ${{ matrix.title }}
+    name: test-android${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -318,7 +319,7 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-android "${{ matrix.name }}"
 
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
       - name: Name the APK after the commit

@@ -19,7 +19,6 @@
         "$TURBO_ROOT$/scripts/test-ios.ts",
         "$TURBO_ROOT$/scripts/ios-simulator.ts",
         "$TURBO_ROOT$/scripts/exec.ts",
-        "$TURBO_ROOT$/.github/actions/setup-xcode/action.yml",
       ],
       "passThroughEnv": ["IOS_SIMULATOR_SNAPSHOT", "DEVELOPER_DIR"],
       "outputs": [],

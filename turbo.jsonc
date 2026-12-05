@@ -21,6 +21,9 @@
     "RUSTUP_*",
     "CARGO_*",
   ],
+  // A change to CI runs every task again, so a pull request that changes CI
+  // tests it.
+  "globalDependencies": [".github/workflows/ci.yml", ".github/actions/**"],
   "cacheMaxAge": "7d",
   "cacheMaxSize": "4GB",
   "tasks": {
@@ -89,7 +92,6 @@
         "!**/.build/**",
         ".swift-format",
         "scripts/swift-lint.sh",
-        ".github/actions/setup-xcode/action.yml",
       ],
       "outputs": [],
     },
@@ -182,7 +184,6 @@
         "xtask/**",
         "apps/cli/**",
         "apps/native-host/**",
-        ".github/actions/setup-xcode/action.yml",
       ],
       "env": ["TAURI_CONFIG"],
     },
