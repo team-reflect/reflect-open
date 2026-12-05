@@ -2,7 +2,7 @@
 // only sets up its machine and calls `run`.
 //
 //   node scripts/ci.ts plan
-//   node scripts/ci.ts run <job> [<variant>]
+//   node scripts/ci.ts run <job> <variant>
 //
 // `plan` writes one output per job to GITHUB_OUTPUT: the JSON list of the
 // variants that run, `[]` for none. On a pull request, a variant runs when one
@@ -13,8 +13,8 @@ import process from 'node:process'
 import { exec } from './exec.ts'
 
 interface Variant {
-  // Shown in the job name.
-  name?: string
+  // Unique in the job. Shown in the name of a matrix job.
+  name: string
   // The runner label, for a job whose variants run on different runners.
   runner?: string
   // The `RUNNER_OS` of the runner. `plan` runs on Linux, and some tasks hash
@@ -55,6 +55,7 @@ const JOBS: Record<JOB_NAME, Job> = {
   'test-node': {
     variants: [
       {
+        name: 'default',
         os: 'Linux',
         tasks: [
           '//#typecheck',
@@ -79,13 +80,19 @@ const JOBS: Record<JOB_NAME, Job> = {
   },
   'test-webkit': {
     variants: [
-      { os: 'macOS', env: { REFLECT_TEST_BROWSER: 'webkit' }, tasks: ['//#vitest:browser'] },
+      {
+        name: 'default',
+        os: 'macOS',
+        env: { REFLECT_TEST_BROWSER: 'webkit' },
+        tasks: ['//#vitest:browser'],
+      },
     ],
     slow: true,
   },
   'test-swift': {
     variants: [
       {
+        name: 'default',
         os: 'macOS',
         tasks: [
           '//#lint:swift',
@@ -97,7 +104,7 @@ const JOBS: Record<JOB_NAME, Job> = {
     ],
   },
   'test-ios': {
-    variants: [{ os: 'macOS', tasks: ['@reflect/ios#test'] }],
+    variants: [{ name: 'default', os: 'macOS', tasks: ['@reflect/ios#test'] }],
     slow: true,
   },
   'test-rust': {
@@ -126,6 +133,7 @@ const JOBS: Record<JOB_NAME, Job> = {
   'test-android': {
     variants: [
       {
+        name: 'default',
         os: 'Linux',
         tasks: ['@reflect/android#build', '@reflect/android#check', 'reflect-ffi#lint:android'],
       },
@@ -184,9 +192,7 @@ async function hasMisses(jobName: string, variant: Variant): Promise<boolean> {
   let misses = false
   for (const task of result.tasks) {
     if (tasks.includes(task.taskId)) {
-      console.log(
-        `${jobName} ${variant.name ?? ''} ${task.taskId} ${task.hash} ${task.cache.status}`,
-      )
+      console.log(`${jobName} ${variant.name} ${task.taskId} ${task.hash} ${task.cache.status}`)
       misses ||= task.cache.status === 'MISS'
     }
   }
@@ -226,7 +232,7 @@ async function plan(): Promise<void> {
   }
 }
 
-async function run(jobName: JOB_NAME, variantName: string | undefined): Promise<void> {
+async function run(jobName: JOB_NAME, variantName: string): Promise<void> {
   const job = JOBS[jobName]
   if (!job) {
     throw new Error(`Unknown job: ${jobName}`)
@@ -247,10 +253,10 @@ async function main() {
   const [command, jobName, variantName] = process.argv.slice(2)
   if (command === 'plan') {
     await plan()
-  } else if (command === 'run' && jobName && isJobName(jobName)) {
-    await run(jobName, variantName || undefined)
+  } else if (command === 'run' && jobName && isJobName(jobName) && variantName) {
+    await run(jobName, variantName)
   } else {
-    throw new Error('Usage: node scripts/ci.ts plan | run <job> [<variant>]')
+    throw new Error('Usage: node scripts/ci.ts plan | run <job> <variant>')
   }
 }
 void main()
