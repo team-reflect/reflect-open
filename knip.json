@@ -1,9 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "rules": { "exports": "off", "types": "off" },
-  "ignoreBinaries": ["mise", "swift", "xcodebuild"],
+  "ignoreBinaries": ["mise", "swift"],
   "workspaces": {
     ".": { "entry": ["fixtures/*.mjs"] },
+    "scripts": { "entry": ["test-browser.ts", "check-no-openssl.ts"] },
     "design-system": { "ignore": "./**/*" },
     "apps/ios": {
       "ignore": "Extensions/**",

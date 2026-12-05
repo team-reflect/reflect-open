@@ -1,6 +1,7 @@
 // Runs the tests of the iOS app in apps/ios in a new, slim simulator, so each
 // run starts from an empty device. It prints the time of each step when the
-// step ends.
+// step ends. The `@reflect/ios#test` turbo task runs it after the web app and
+// the Rust core.
 //
 //   pnpm test:ios
 //
@@ -45,14 +46,6 @@ async function main(): Promise<void> {
   rmSync(OUTPUT_DIR, { recursive: true, force: true })
   mkdirSync(OUTPUT_DIR, { recursive: true })
 
-  await step('Build the web app', async () => {
-    await exec('pnpm', ['build:web:ios'])
-  })
-
-  await step('Build the Rust core', async () => {
-    await exec('pnpm', ['build:ffi:iphonesimulator'])
-  })
-
   const projectArgs = [
     '-project',
     'apps/ios/Reflect.xcodeproj',
@@ -82,6 +75,9 @@ async function main(): Promise<void> {
     ...projectArgs,
     '-configuration',
     'Debug-Dev',
+    // The compiler keeps its outputs in DerivedData/CompilationCache.noindex,
+    // which CI restores from its cache.
+    'COMPILATION_CACHE_ENABLE_CACHING=YES',
     '-destination',
     `platform=iOS Simulator,id=${udid}`,
   ]

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:ios": "TAURI_ENV_PLATFORM=ios vite build",
+    "build:android": "TAURI_ENV_PLATFORM=android vite build",
     "preview": "vite preview",
     "gen:licenses": "node scripts/generate-licenses.ts",
     "test:install": "pnpm run test:install:chromium && pnpm run test:install:webkit",

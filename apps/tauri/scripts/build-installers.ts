@@ -9,7 +9,8 @@
 import { readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { log, runWithTempDir } from '../../../scripts/release.ts'
+import { log } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import {
   exportArtifacts,
   getFlavorConfigArgs,

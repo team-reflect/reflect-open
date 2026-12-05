@@ -1,7 +1,9 @@
 #!/bin/bash
 # The "Build Rust core" phase of Reflect.xcodeproj: builds
-# target/apple/ReflectCore.xcframework through scripts/build-ffi.ts for the
-# SDK of the current build. A Debug build uses the dev profile.
+# apps/ios/build/rust/ReflectCore.xcframework through scripts/build-ffi.ts for the
+# SDK of the current build. A Debug build uses the dev profile. A Debug-Dev
+# simulator build runs the `reflect-ffi#build:ios-simulator` turbo task, which
+# restores the xcframework from the turbo cache when the Rust inputs match.
 #
 # The Reflect scheme also runs this script as a build pre-action: Xcode reads
 # the xcframework and its header while it plans the build, before any build
@@ -18,9 +20,12 @@ if [ ! -f apps/ios/.xcode.env.local ]; then
 fi
 source apps/ios/.xcode.env.local
 
-args=(--sdk "${PLATFORM_NAME:?}")
-if [ "${CONFIGURATION:?}" = "Debug-Dev" ]; then
-  args+=(--debug)
+if [ "${CONFIGURATION:?}" = "Debug-Dev" ] && [ "${PLATFORM_NAME:?}" = iphonesimulator ]; then
+  command=(node_modules/.bin/turbo run build:ios-simulator --filter=reflect-ffi)
+elif [ "$CONFIGURATION" = "Debug-Dev" ]; then
+  command=(node scripts/build-ffi.ts --sdk "$PLATFORM_NAME" --debug)
+else
+  command=(node scripts/build-ffi.ts --sdk "$PLATFORM_NAME")
 fi
 
 keep=(
@@ -28,10 +33,11 @@ keep=(
   DEVELOPER_DIR
 )
 # cargo, rustc and rustup settings, mise's `cargo` wrapper (MISE_*), mbx
-# (MBX_*), and sccache with its S3 bucket and GitHub Actions cache.
+# (MBX_*), sccache with its S3 bucket and GitHub Actions cache, and the turbo
+# cache settings (TURBO_*).
 for name in $(compgen -e); do
   case "$name" in
-    CARGO_* | RUSTC_* | RUSTUP_* | MISE_* | MBX_* | SCCACHE_* | AWS_* | ACTIONS_*)
+    CARGO_* | RUSTC_* | RUSTUP_* | MISE_* | MBX_* | SCCACHE_* | AWS_* | ACTIONS_* | TURBO_*)
       keep+=("$name")
       ;;
   esac
@@ -47,4 +53,4 @@ done
 # otherwise leak into the host build scripts that cargo compiles for macOS.
 exec env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" \
   ${env_args[@]+"${env_args[@]}"} \
-  node scripts/build-ffi.ts "${args[@]}"
+  "${command[@]}"

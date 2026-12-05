@@ -5,7 +5,8 @@
 
 import { join } from 'node:path'
 import { exec } from 'tinyexec'
-import { INHERIT, resolveApiKey, runWithTempDir } from '../../../scripts/release.ts'
+import { INHERIT, resolveApiKey } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import { ARCHIVE_PATH, IOS_DIR, IPA_PATH } from './helpers.ts'
 
 async function main(): Promise<void> {

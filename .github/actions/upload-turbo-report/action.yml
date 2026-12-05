@@ -1,0 +1,23 @@
+name: Upload the turbo report
+description: Uploads `.turbo/ci`, the turbo JSON that `scripts/ci-turbo.ts` keeps, with the inputs and the cache result of each task, and links it in the job summary.
+
+runs:
+  using: composite
+  steps:
+    - id: upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: turbo-${{ github.job }}-${{ strategy.job-index }}
+        path: .turbo/ci
+        include-hidden-files: true
+        overwrite: true
+        if-no-files-found: ignore
+        retention-days: 7
+
+    - if: steps.upload.outputs.artifact-url != ''
+      shell: bash
+      env:
+        ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+      run: |
+        echo "Turbo report: $ARTIFACT_URL"
+        echo "[Download the turbo report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"

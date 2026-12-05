@@ -8,7 +8,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { exec } from 'tinyexec'
-import { INHERIT, log, runWithTempDir } from '../../../scripts/release.ts'
+import { INHERIT, log } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 
 /**
  * The updater looks up `<os>-<arch>-<installer>` and then `<os>-<arch>` in the

@@ -7,7 +7,7 @@
 import { copyFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { exec } from 'tinyexec'
-import { runWithTempDir } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import { APP_DIR } from './helpers.ts'
 
 const DOCUMENT_DIR = join(APP_DIR, '..', '..', 'design-system', 'assets', 'app-icons')

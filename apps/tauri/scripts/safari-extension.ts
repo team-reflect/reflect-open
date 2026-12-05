@@ -9,7 +9,8 @@
 import { cpSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { exec } from 'tinyexec'
-import { INHERIT, log, runWithTempDir } from '../../../scripts/release.ts'
+import { INHERIT, log } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import { APP_DIR } from './helpers.ts'
 
 export const REFLECT_TEAM_ID = '789ULN5MZB'

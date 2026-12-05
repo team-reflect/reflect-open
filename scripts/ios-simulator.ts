@@ -60,8 +60,42 @@ async function restartCoreSimulator(): Promise<void> {
 
 interface SimctlDevice {
   udid: string
+  name: string
   isAvailable: boolean
   availabilityError?: string
+}
+
+function isSimctlDevice(value: unknown): value is SimctlDevice {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'udid' in value &&
+    typeof value.udid === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'isAvailable' in value &&
+    typeof value.isAvailable === 'boolean' &&
+    (!('availabilityError' in value) || typeof value.availabilityError === 'string')
+  )
+}
+
+/**
+ * The output of `simctl list devices --json`: the devices of each runtime.
+ */
+export function assertSimctlList(
+  value: unknown,
+): asserts value is { devices: Record<string, SimctlDevice[]> } {
+  if (!!value && typeof value === 'object' && 'devices' in value) {
+    const devices: unknown = value['devices']
+    if (
+      !!devices &&
+      typeof devices === 'object' &&
+      Object.values(devices).every((list) => Array.isArray(list) && list.every(isSimctlDevice))
+    ) {
+      return
+    }
+  }
+  throw new Error('Invalid `simctl list` JSON')
 }
 
 /**
@@ -73,9 +107,9 @@ async function findSimulator(
   const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', '--json'], {
     stdout: 'pipe',
   })
-  const { devices } = JSON.parse(stdout) as {
-    devices: Record<string, SimctlDevice[]>
-  }
+  const list: unknown = JSON.parse(stdout)
+  assertSimctlList(list)
+  const { devices } = list
   for (const [runtime, list] of Object.entries(devices)) {
     const device = list.find((entry) => entry.udid === udid)
     if (device) {

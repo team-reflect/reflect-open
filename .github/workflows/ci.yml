@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: The jobs to run, separated by spaces (for example `test-ios test-swift`). Empty runs every job. Naming one job is the quick way to try it on a branch, without a full run that fills the runner queue.
+        required: false
+        default: ''
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,153 +20,54 @@ permissions:
   id-token: write
 
 env:
-  # On master, run every task instead of skipping it on a turbo cache hit.
-  TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw' || 'local:rw,remote:rw' }}
+  # A push to "master" doesn't read from the turbo remote cache.
+  TURBO_CACHE: ${{ github.event_name == 'push' && 'local:rw,remote:w' || 'local:rw,remote:rw' }}
 
 jobs:
-  classify:
+  # Picks the jobs to run, and the variants of each job.
+  plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
-      test-node: ${{ steps.classify.outputs.test-node }}
-      test-chromium: ${{ steps.classify.outputs.test-chromium }}
-      test-webkit: ${{ steps.classify.outputs.test-webkit }}
-      test-swift: ${{ steps.classify.outputs.test-swift }}
-      test-ios: ${{ steps.classify.outputs.test-ios }}
-      test-rust: ${{ steps.classify.outputs.test-rust }}
-      test-android: ${{ steps.classify.outputs.test-android }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      # The merge commit's first parent is the base branch, so the diff
-      # against it is the change that the PR brings in.
+      # Fetches the base commit too, the first parent of the merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-          filter: blob:none
 
-      - name: Warm up the pnpm store cache
-        uses: ./.github/actions/setup-node
-        if: github.ref == 'refs/heads/master'
+      # On master, this also fills the pnpm store cache.
+      - uses: ./.github/actions/setup-node
 
-      - id: classify
+      - uses: ./.github/actions/setup-rust
+        if: github.event_name == 'pull_request'
+        with:
+          cache-scope: node
+
+      - id: plan
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
+          ONLY_JOBS: ${{ inputs.jobs }}
           PR_IS_DRAFT: ${{ github.event.pull_request.draft == true }}
-          # In a stack, but neither the lowest unmerged PR nor the top PR.
           PR_IS_STACK_MIDDLE: >-
             ${{ github.event.pull_request.stack != null
             && github.event.pull_request.stack.base.ref != github.event.pull_request.base.ref
             && github.event.pull_request.stack.position != github.event.pull_request.stack.size }}
-        run: |
-          set -euo pipefail
+        run: node scripts/ci-turbo.ts plan
 
-          js_files=(
-            '.github/*'
-            'patches/*'
-            'packages/*'
-            'apps/web/*'
-            'crates/index/*'
-            'crates/index-schema/*'
-            'crates/index-wasm/*'
-            '*.ts'
-            '*.tsx'
-            '*.js'
-            '*.mjs'
-            '*.cjs'
-            '*.css'
-            '*.html'
-            'package.json'
-            'pnpm-lock.yaml'
-            'pnpm-workspace.yaml'
-          )
-          rust_files=(
-            '.github/*'
-            '*.rs'
-            '*.toml'
-            'Cargo.lock'
-            '*.sql'
-            'apps/tauri/*.json'
-          )
-          # We don't need to cover every case for Swift and Android, just the most common cases
-          # that would require a Swift build. The CI on master will run all the tests anyway.
-          swift_files=(
-            '.github/*'
-            '*.swift'
-            '.swift-format'
-            'apple/*'
-            'apps/ios/*'
-            'apps/safari-extension/*'
-            'package.json'
-            'scripts/build-ffi.ts'
-            'scripts/ios-simulator.ts'
-            'scripts/test-ios.ts'
-          )
-          android_files=(
-            '.github/*'
-            '*.kts'
-            'apps/android/*'
-            'gradle/*'
-            'gradle.properties'
-            'gradlew'
-            'scripts/build-android-*.sh'
-          )
-
-          changed() {
-            ! git diff --quiet --no-renames HEAD^1 HEAD -- "$@"
-          }
-
-          js=false
-          rust=false
-          swift=false
-          android=false
-          skip_slow=$PR_IS_DRAFT
-
-          if [[ $PR_IS_STACK_MIDDLE == true ]]; then
-            echo "In the middle of a stack: the top PR runs the jobs."
-          elif [[ $EVENT_NAME != pull_request || $HEAD_REF == release-please--* ]]; then
-            js=true
-            rust=true
-            swift=true
-            android=true
-            skip_slow=false
-          else
-            git diff --name-only --no-renames HEAD^1 HEAD
-            if changed "${js_files[@]}"; then
-              js=true
-            fi
-            if changed "${rust_files[@]}"; then
-              rust=true
-            fi
-            if changed "${swift_files[@]}"; then
-              swift=true
-            fi
-            if changed "${android_files[@]}"; then
-              android=true
-            fi
-          fi
-
-          webkit=$js
-          ios=$swift
-          if [[ $skip_slow == true ]]; then
-            webkit=false
-            ios=false
-          fi
-
-          {
-            echo "test-node=$js"
-            echo "test-chromium=$js"
-            echo "test-webkit=$webkit"
-            echo "test-swift=$swift"
-            echo "test-ios=$ios"
-            echo "test-rust=$rust"
-            echo "test-android=$android"
-          } | tee -a "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
   test-node:
-    needs: [classify]
-    if: needs.classify.outputs.test-node == 'true'
-    runs-on: ubuntu-24.04
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-node')
+    name: test-node${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-node'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,69 +79,21 @@ jobs:
         with:
           cache-scope: node
 
-      - name: Typecheck
-        run: pnpm turbo run typecheck --filter=//
+      - run: node scripts/ci-turbo.ts run test-node "${{ matrix.name }}"
 
-      - name: Lint (oxfmt)
-        run: pnpm lint:oxfmt
-
-      - name: Lint (oxlint)
-        run: pnpm lint:oxlint
-
-      - name: Pick the ESLint cache key
-        id: eslint-cache
-        env:
-          HASH: ${{ hashFiles('pnpm-lock.yaml', 'eslint.config.*') }}
-        run: echo "prefix=eslint-$HASH-" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the ESLint cache
-        if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .eslintcache
-          key: ${{ steps.eslint-cache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ steps.eslint-cache.outputs.prefix }}
-
-      - name: Lint (ESLint)
-        run: pnpm lint:eslint
-
-      - name: Save the ESLint cache
-        if: ${{ !cancelled() && hashFiles('.eslintcache') != '' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .eslintcache
-          key: ${{ steps.eslint-cache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Lint (knip)
-        run: pnpm lint:knip
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Test
-        run: pnpm test:node
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
   test-chromium:
-    needs: [classify]
-    if: needs.classify.outputs.test-chromium == 'true'
-    runs-on: ubuntu-24.04
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-chromium')
     cache-mode: read
+    name: test-chromium${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: test-chromium (${{ matrix.shard }}/3)
-    env:
-      REFLECT_TEST_BROWSER: chromium
-      # Chromium on Linux does not promptly free the iframe of a finished
-      # test file (https://issues.chromium.org/issues/530892387), so one
-      # browser process grows by 10 to 30 MB per file and dies near 2.5 GB,
-      # which Vitest reports as "Browser connection was closed". Vitest can
-      # collect garbage after each file, but only when the temp disk has
-      # less free space than this threshold; an unreachable threshold makes
-      # it collect every time (about 60 ms per file).
-      # Vitest reads this variable: https://github.com/vitest-dev/vitest/blob/v5.0.4/packages/vitest/src/node/pools/browser.ts#L773
-      VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB: '100000'
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-chromium'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,24 +108,21 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:chromium
 
-      - name: Build the index wasm
-        run: pnpm build:index-wasm
+      - run: node scripts/ci-turbo.ts run test-chromium "${{ matrix.name }}"
 
-      - name: Test
-        run: pnpm test:browser --shard=${{ matrix.shard }}/3
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
   test-webkit:
-    needs: [classify, test-chromium]
-    if: needs.classify.outputs.test-webkit == 'true'
-    runs-on: xcode-27
-    env:
-      REFLECT_TEST_BROWSER: webkit
-      # Suspected workaround, root cause unknown: WebContent sometimes
-      # segfaults in JavaScriptCore JIT code ("The webkit page crashed") in
-      # Playwright WebKit builds 2359, 2370 and 2378. Full browser test runs
-      # crashed about 1 in 8 times with the JIT and 0 in 15 without it. The
-      # `__XPC_` prefix passes the variable to the WebContent XPC service.
-      __XPC_JSC_useJIT: '0'
+    # Waits for test-chromium, so a broken pull request uses no macOS runner.
+    needs: [plan, test-chromium]
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.plan.outputs.jobs), 'test-webkit') }}
+    name: test-webkit${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-webkit'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -282,50 +137,20 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:webkit
 
-      - name: Build the index wasm
-        run: pnpm build:index-wasm
+      - run: node scripts/ci-turbo.ts run test-webkit "${{ matrix.name }}"
 
-      # WebKit keeps the memory of every finished test file, so each shard
-      # runs in its own Vitest process to restart the browser.
-      - name: Test browser (shard 1/3)
-        run: pnpm test:browser --shard=1/3
-
-      - name: Test browser (shard 2/3)
-        run: pnpm test:browser --shard=2/3
-
-      - name: Test browser (shard 3/3)
-        run: pnpm test:browser --shard=3/3
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
   test-swift:
-    needs: classify
-    if: needs.classify.outputs.test-swift == 'true'
-    runs-on: xcode-27
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-xcode
-
-      - name: Check Swift
-        run: scripts/check-swift.sh
-
-      - uses: ./.github/actions/setup-node
-
-      - name: Test apple/
-        run: pnpm test:swift
-
-      - name: Build apple/ for the iOS Simulator
-        run: pnpm turbo run build:ios-simulator --filter=@reflect/apple
-
-      - name: Build apple/ for iOS devices
-        run: pnpm turbo run build:ios-device --filter=@reflect/apple
-
-  test-ios:
-    needs: [classify, test-swift]
-    if: needs.classify.outputs.test-ios == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 60
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-swift')
+    name: test-swift${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-swift'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -337,40 +162,94 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - name: Pick the simulator cache key
-        id: simulator
+      - run: node scripts/ci-turbo.ts run test-swift "${{ matrix.name }}"
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
+
+  test-ios:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-ios')
+    timeout-minutes: 60
+    name: test-ios${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-ios'] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-xcode
+
+      - uses: ./.github/actions/setup-node
+
+      - uses: ./.github/actions/setup-rust
+
+      # The simulator is not a task output: it lives outside the repo and
+      # depends on the runner image.
+      - name: Pick the simulator key
+        id: simulator-key
         env:
           HASH: ${{ hashFiles('.github/actions/setup-xcode/action.yml', 'mise.toml', 'scripts/ios-simulator.ts') }}
         run: echo "key=ios-simulator-$ImageOS-$ImageVersion-$HASH" >> "$GITHUB_OUTPUT"
 
       - name: Restore the prepared simulator
-        id: restore
+        id: simulator
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.simulator.outputs.key }}
+          key: ${{ steps.simulator-key.outputs.key }}
 
       - name: Prepare the simulator
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.simulator.outputs.cache-hit != 'true'
         run: node scripts/ios-simulator.ts prepare "$RUNNER_TEMP/ios-simulator"
 
       - name: Save the prepared simulator
-        if: steps.restore.outputs.cache-hit != 'true'
+        if: steps.simulator.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ios-simulator
-          key: ${{ steps.simulator.outputs.key }}
+          key: ${{ steps.simulator.outputs.cache-primary-key }}
 
-      - name: Build web
-        run: pnpm build:web:ios
+      # Xcode's own caches. The paths of every runner are the same, so the
+      # compiler reuses the outputs of an earlier run.
+      - name: Restore the Swift packages
+        id: swift-packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/SourcePackages
+          key: ios-swift-packages-${{ hashFiles('apps/ios/Reflect.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
-      - name: Build ffi
-        run: pnpm build:ffi:iphonesimulator
+      - name: Restore the compilation cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
+          restore-keys: ios-compilation-cache-
 
-      - name: Build and run the tests
-        env:
+      - env:
           IOS_SIMULATOR_SNAPSHOT: ${{ runner.temp }}/ios-simulator
-        run: pnpm test:ios
+        run: node scripts/ci-turbo.ts run test-ios "${{ matrix.name }}"
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
+
+      - name: Save the compilation cache
+        if: github.event_name != 'pull_request' && hashFiles('apps/ios/build/DerivedData/CompilationCache.noindex/**') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ github.run_id }}
+
+      - name: Save the Swift packages
+        if: steps.swift-packages.outputs.cache-hit != 'true' && hashFiles('apps/ios/build/DerivedData/SourcePackages/**') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/ios/build/DerivedData/SourcePackages
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
 
       # The result bundle has the screenshots and the steps of each failed test.
       - name: Upload the result bundle and the logs
@@ -379,27 +258,18 @@ jobs:
         with:
           name: test-ios-results
           path: apps/ios/build/test-ios
+          overwrite: true
           retention-days: 7
 
   test-rust:
-    needs: classify
-    if: needs.classify.outputs.test-rust == 'true'
-    name: test-rust (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    # Clippy and the tests never run the desktop sidecars, so drop them from the
-    # Tauri config instead of building them (tauri-build and tauri-codegen merge
-    # this JSON into the config). `pnpm sidecar` still stages them for dev and
-    # release builds.
-    env:
-      TAURI_CONFIG: '{"bundle":{"externalBin":null}}'
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-rust')
+    name: test-rust${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux
-            os: ubuntu-24.04
-          - name: macOS
-            os: xcode-27
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-rust'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -415,43 +285,21 @@ jobs:
 
       - uses: ./.github/actions/setup-node
 
-      # Fails if Cargo.lock is out of date.
-      - name: Check Cargo.lock
-        run: cargo metadata --locked --format-version 1 > /dev/null
+      - run: node scripts/ci-turbo.ts run test-rust "${{ matrix.name }}"
 
-      - name: Test
-        run: pnpm turbo run test --filter=reflect-workspace
-
-      - name: Clippy
-        run: pnpm turbo run lint --filter=reflect-workspace
-
-      # The iOS app links the core crates through `reflect-ffi`.
-      - name: Clippy (iOS simulator)
-        if: matrix.name == 'macOS'
-        run: pnpm turbo run lint:ios --filter=reflect-workspace
-
-      - name: Clippy (wasm)
-        if: matrix.name == 'Linux'
-        run: pnpm turbo run lint:wasm --filter=reflect-workspace
-
-      - name: Format check
-        run: pnpm turbo run format:check --filter=reflect-workspace
-
-      # Fails on a dependency that no code uses, in a member or in the root
-      # `[workspace.dependencies]`.
-      - name: Unused dependencies
-        if: matrix.name == 'Linux'
-        run: cargo shear
-
-      - name: No OpenSSL
-        if: matrix.name == 'Linux'
-        run: node scripts/check-no-openssl.ts
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
   test-android:
-    needs: classify
-    if: needs.classify.outputs.test-android == 'true'
-    runs-on: ubuntu-24.04
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-android')
     timeout-minutes: 30
+    name: test-android${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix)['test-android'] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -464,28 +312,15 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - name: Print the NDK version
-        run: echo "ANDROID_NDK_VERSION=$ANDROID_NDK_VERSION"
-
       - name: Install the NDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Print the Gradle version
-        run: ./gradlew --version
+      - run: node scripts/ci-turbo.ts run test-android "${{ matrix.name }}"
 
-      - name: Build the debug APK
-        run: mise run android:build
-
-      - name: Run clippy on the Android Rust code
-        run: mise x -- cargo ndk -t arm64-v8a clippy --release --locked -p reflect-ffi --lib
-
-      - name: Check the root Gradle scripts with ktfmt
-        run: ./gradlew :ktfmtCheck
-
-      - name: Run ktfmt, detekt, and Android Lint
-        run: ./gradlew :android-app:check
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/upload-turbo-report
 
       - name: Name the APK after the commit
         env:
@@ -513,7 +348,7 @@ jobs:
 
     if: always()
     needs:
-      - classify
+      - plan
       - test-node
       - test-chromium
       - test-swift
@@ -524,7 +359,7 @@ jobs:
       # - test-android
 
     steps:
-      # A skipped job counts as passed: classify skips jobs on purpose.
+      # A skipped job counts as passed: plan skips jobs on purpose.
       - name: Verify that all jobs succeeded
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |

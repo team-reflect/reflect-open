@@ -1,5 +1,5 @@
 // Builds `reflect-ffi` for the iOS device and simulator and packs both static
-// libraries with the C header into target/apple/ReflectCore.xcframework. It
+// libraries with the C header into apps/ios/build/rust/ReflectCore.xcframework. It
 // regenerates the committed header crates/ffi/include/reflect_core.h, so a
 // stale header shows up as a git diff.
 //
@@ -26,7 +26,9 @@ import { exec } from './exec.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT_DIR, 'target')
-const APPLE_DIR = join(TARGET_DIR, 'apple')
+// Outside target/, which mbx links to its own cache directory: turbo restores
+// outputs only inside the repo.
+const APPLE_DIR = join(ROOT_DIR, 'apps', 'ios', 'build', 'rust')
 const INCLUDE_DIR = join(APPLE_DIR, 'include')
 // A subdirectory keeps this `module.modulemap` apart from the ones of other
 // libraries that Xcode copies into the same include directory.

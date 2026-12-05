@@ -1,8 +1,7 @@
 // Release helpers that the desktop (`apps/tauri/scripts`) and iOS
 // (`apps/ios/scripts`) build scripts share.
 
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { exec } from './exec.ts'
 
@@ -16,20 +15,6 @@ const SENTRY_DSN_PATTERN =
 
 export function log(message: string): void {
   console.log(`[release] ${message}`)
-}
-
-/**
- * Calls `action` with a temporary directory and removes the directory afterwards.
- */
-export async function runWithTempDir<Result>(
-  action: (dir: string) => Promise<Result>,
-): Promise<Result> {
-  const dir = mkdtempSync(join(tmpdir(), 'reflect-release-'))
-  try {
-    return await action(dir)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
 }
 
 /**

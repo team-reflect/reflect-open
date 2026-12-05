@@ -1,0 +1,38 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The debug APK, with the arm64 Rust core and the web app.
+    "build": {
+      "outputLogs": "new-only",
+      "dependsOn": ["@reflect/web#build:android", "reflect-ffi#build:android"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/build.gradle.kts",
+        "$TURBO_ROOT$/settings.gradle.kts",
+        "$TURBO_ROOT$/gradle.properties",
+        "$TURBO_ROOT$/gradle/**",
+        "$TURBO_ROOT$/gradlew",
+        "$TURBO_ROOT$/apps/tauri/tauri.conf.json",
+      ],
+      "passThroughEnv": ["JAVA_HOME", "ANDROID_*", "GRADLE_*"],
+      "outputs": ["build/outputs/apk/debug/*.apk"],
+    },
+    // ktfmt, detekt, and Android Lint.
+    "check": {
+      "outputLogs": "new-only",
+      "dependsOn": ["@reflect/web#build:android", "reflect-ffi#build:android"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/build.gradle.kts",
+        "$TURBO_ROOT$/settings.gradle.kts",
+        "$TURBO_ROOT$/gradle.properties",
+        "$TURBO_ROOT$/gradle/**",
+        "$TURBO_ROOT$/gradlew",
+        "$TURBO_ROOT$/apps/tauri/tauri.conf.json",
+      ],
+      "passThroughEnv": ["JAVA_HOME", "ANDROID_*", "GRADLE_*"],
+      "outputs": [],
+    },
+  },
+}

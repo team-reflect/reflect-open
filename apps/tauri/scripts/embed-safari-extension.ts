@@ -21,7 +21,8 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { exec } from 'tinyexec'
 import { z } from 'zod'
-import { INHERIT, log, runWithTempDir } from '../../../scripts/release.ts'
+import { INHERIT, log } from '../../../scripts/release.ts'
+import { runWithTempDir } from '../../../scripts/utils.ts'
 import { APP_DIR } from './helpers.ts'
 import {
   APP_GROUPS_KEY,
