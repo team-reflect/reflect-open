@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { read, run, tryRun } from './exec.ts'
+import { exec } from './exec.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const DERIVED_DATA_DIR = join(tmpdir(), 'reflect-dev-ios', 'DerivedData')
@@ -72,38 +72,25 @@ interface SimctlDevice {
   state: string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+function isSimctlDevice(value: unknown): value is SimctlDevice {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'udid' in value &&
+    typeof value.udid === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'state' in value &&
+    typeof value.state === 'string'
+  )
 }
 
-/**
- * Reads the devices of each runtime from the output of `simctl list devices --json`.
- */
-function parseSimctlDevices(json: string): Record<string, SimctlDevice[]> {
-  const list: unknown = JSON.parse(json)
-  if (!isRecord(list) || !isRecord(list.devices)) {
-    throw new TypeError('`simctl list devices --json` printed no `devices` object')
-  }
-  const devices: Record<string, SimctlDevice[]> = {}
-  for (const [runtime, entries] of Object.entries(list.devices)) {
-    if (!Array.isArray(entries)) {
-      throw new TypeError(`\`simctl list devices --json\` printed no device list for ${runtime}`)
-    }
-    devices[runtime] = entries.map((entry: unknown) => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.udid !== 'string' ||
-        typeof entry.name !== 'string' ||
-        typeof entry.state !== 'string'
-      ) {
-        throw new TypeError(
-          `\`simctl list devices --json\` printed an unknown device in ${runtime}`,
-        )
-      }
-      return { udid: entry.udid, name: entry.name, state: entry.state }
-    })
-  }
-  return devices
+function isSimctlDeviceRecord(value: unknown): value is Record<string, SimctlDevice[]> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every((devices) => Array.isArray(devices) && devices.every(isSimctlDevice))
+  )
 }
 
 /**
@@ -111,9 +98,15 @@ function parseSimctlDevices(json: string): Record<string, SimctlDevice[]> {
  * the one on the newest runtime.
  */
 async function findSimulator(deviceName: string): Promise<string> {
-  const devices = parseSimctlDevices(
-    await read('xcrun', ['simctl', 'list', 'devices', 'available', '--json']),
-  )
+  const { stdout } = await exec('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
+    stdout: 'pipe',
+  })
+  const list: unknown = JSON.parse(stdout)
+  const devices =
+    typeof list === 'object' && list !== null && 'devices' in list ? list.devices : null
+  if (!isSimctlDeviceRecord(devices)) {
+    throw new TypeError('`simctl list devices --json` printed an unknown device list')
+  }
   const available = Object.entries(devices)
     .sort(([runtimeA], [runtimeB]) => runtimeB.localeCompare(runtimeA, 'en', { numeric: true }))
     .flatMap(([, runtimeDevices]) => runtimeDevices)
@@ -138,24 +131,25 @@ async function findSimulator(deviceName: string): Promise<string> {
 async function openSimulatorWindow(simulator: string): Promise<void> {
   // Device Hub replaces Simulator.app in Xcode 27. It opens the window of a
   // device for this URL; `open` fails where no app handles the scheme.
-  if (await tryRun('open', [`devices://device/open?id=${simulator}`])) {
+  const { ok: openedInDeviceHub } = await exec('open', [`devices://device/open?id=${simulator}`], {
+    throwOnError: false,
+  })
+  if (openedInDeviceHub) {
     return
   }
-  const opened = await tryRun('open', [
-    '-b',
-    'com.apple.iphonesimulator',
-    '--args',
-    '-CurrentDeviceUDID',
-    simulator,
-  ])
-  if (!opened) {
+  const { ok: openedInSimulatorApp } = await exec(
+    'open',
+    ['-b', 'com.apple.iphonesimulator', '--args', '-CurrentDeviceUDID', simulator],
+    { throwOnError: false },
+  )
+  if (!openedInSimulatorApp) {
     console.log('[dev-ios] found no app that shows the simulator; it runs without a window')
   }
 }
 
 async function buildAndLaunch(simulator: string, deviceName: string): Promise<void> {
   console.log(`[dev-ios] booting ${deviceName} (${simulator})`)
-  await run('xcrun', ['simctl', 'bootstatus', simulator, '-b'])
+  await exec('xcrun', ['simctl', 'bootstatus', simulator, '-b'])
   await openSimulatorWindow(simulator)
 
   // The app bundles apps/ios/Web (a link to apps/web/dist/ios). The build
@@ -163,7 +157,7 @@ async function buildAndLaunch(simulator: string, deviceName: string): Promise<vo
   mkdirSync(join(ROOT_DIR, 'apps', 'web', 'dist', 'ios'), { recursive: true })
 
   console.log('[dev-ios] building the app')
-  await run('xcodebuild', [
+  await exec('xcodebuild', [
     '-project',
     'apps/ios/Reflect.xcodeproj',
     '-scheme',
@@ -177,10 +171,10 @@ async function buildAndLaunch(simulator: string, deviceName: string): Promise<vo
     'build',
   ])
 
-  await run('xcrun', ['simctl', 'install', simulator, APP_PATH])
+  await exec('xcrun', ['simctl', 'install', simulator, APP_PATH])
   await waitForServer()
   // simctl passes each `SIMCTL_CHILD_*` variable to the app without the prefix.
-  await run('xcrun', ['simctl', 'launch', '--terminate-running-process', simulator, BUNDLE_ID], {
+  await exec('xcrun', ['simctl', 'launch', '--terminate-running-process', simulator, BUNDLE_ID], {
     env: { SIMCTL_CHILD_REFLECT_DEV_URL: DEV_URL },
   })
   console.log(`[dev-ios] the app loads ${DEV_URL}; press Ctrl-C to stop`)

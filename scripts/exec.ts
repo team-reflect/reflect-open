@@ -1,5 +1,4 @@
-// Runs commands for the scripts in this directory, in the repository root.
-// stderr, and stdout for `run`, go straight to the terminal.
+// Runs commands for the scripts in this directory.
 
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -18,73 +17,53 @@ export interface ExecOptions {
    * Variables added to `process.env`.
    */
   env?: Record<string, string>
+  /**
+   * `pipe` collects the output into the result. Default: `inherit`.
+   */
+  stdout?: 'pipe' | 'inherit'
+  /**
+   * `pipe` collects the output into the result. Default: `inherit`.
+   */
+  stderr?: 'pipe' | 'inherit'
+  /**
+   * Default: true.
+   */
+  throwOnError?: boolean
 }
 
-interface Result {
+export interface ExecResult {
+  /**
+   * The trimmed output when `stdout` is `pipe`, else an empty string.
+   */
   stdout: string
+  /**
+   * The trimmed output when `stderr` is `pipe`, else an empty string.
+   */
+  stderr: string
+  /**
+   * Whether the command exited with code 0.
+   */
   ok: boolean
-  status: string
 }
 
-async function start(
+export async function exec(
   command: string,
   args: readonly string[],
-  options: ExecOptions,
-  stdout: 'pipe' | 'inherit',
-): Promise<Result> {
+  options: ExecOptions = {},
+): Promise<ExecResult> {
   const child = spawn(command, args, {
     cwd: options.cwd ?? ROOT_DIR,
     env: { ...process.env, ...options.env },
-    stdio: [stdout === 'pipe' ? 'ignore' : 'inherit', stdout, 'inherit'],
+    stdio: ['inherit', options.stdout ?? 'inherit', options.stderr ?? 'inherit'],
   })
-  const [output, [code, signal]] = await Promise.all([
+  const [stdout, stderr, [code, signal]] = await Promise.all([
     child.stdout ? text(child.stdout) : '',
+    child.stderr ? text(child.stderr) : '',
     once(child, 'close') as Promise<[number | null, NodeJS.Signals | null]>,
   ])
-  return { stdout: output, ok: code === 0, status: signal ?? `code ${code}` }
-}
-
-function fail(command: string, args: readonly string[], result: Result): never {
-  throw new Error(`\`${[command, ...args].join(' ')}\` exited with ${result.status}`)
-}
-
-/**
- * Runs a command and throws when it fails.
- */
-export async function run(
-  command: string,
-  args: readonly string[],
-  options: ExecOptions = {},
-): Promise<void> {
-  const result = await start(command, args, options, 'inherit')
-  if (!result.ok) {
-    fail(command, args, result)
+  const ok = code === 0
+  if (!ok && (options.throwOnError ?? true)) {
+    throw new Error(`\`${[command, ...args].join(' ')}\` exited with ${signal ?? `code ${code}`}`)
   }
-}
-
-/**
- * Runs a command and returns whether it succeeded.
- */
-export async function tryRun(
-  command: string,
-  args: readonly string[],
-  options: ExecOptions = {},
-): Promise<boolean> {
-  const result = await start(command, args, options, 'inherit')
-  return result.ok
-}
-
-/**
- * Runs a command and returns its trimmed stdout. Throws when it fails.
- */
-export async function read(
-  command: string,
-  args: readonly string[],
-  options: ExecOptions = {},
-): Promise<string> {
-  const result = await start(command, args, options, 'pipe')
-  if (!result.ok) {
-    fail(command, args, result)
-  }
-  return result.stdout.trim()
+  return { stdout: stdout.trim(), stderr: stderr.trim(), ok }
 }

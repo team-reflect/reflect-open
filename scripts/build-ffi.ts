@@ -22,7 +22,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { read, run } from './exec.ts'
+import { exec } from './exec.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT_DIR, 'target')
@@ -68,6 +68,14 @@ function stampOf(files: string[]): string {
   return files.map((file) => `${file} ${statSync(file).mtimeMs}`).join('\n')
 }
 
+/**
+ * The developer directory that `xcode-select` selects.
+ */
+async function readSelectedDeveloperDir(): Promise<string> {
+  const { stdout } = await exec('xcode-select', ['--print-path'], { stdout: 'pipe' })
+  return stdout
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: { debug: { type: 'boolean', default: false }, sdk: { type: 'string' } },
@@ -86,8 +94,8 @@ async function main(): Promise<void> {
   }
   // The cc crate reruns every C build script when DEVELOPER_DIR changes. Xcode
   // sets it and a terminal does not, so both get the same value here.
-  const developerDir = process.env.DEVELOPER_DIR ?? (await read('xcode-select', ['--print-path']))
-  await run('cargo', cargoArgs, {
+  const developerDir = process.env.DEVELOPER_DIR ?? (await readSelectedDeveloperDir())
+  await exec('cargo', cargoArgs, {
     env: {
       // Without line tables the app's dSYM cannot symbolicate Rust frames.
       CARGO_PROFILE_RELEASE_DEBUG: 'line-tables-only',
@@ -98,7 +106,7 @@ async function main(): Promise<void> {
     },
   })
 
-  await run('cargo', ['xtask', 'ffi-header'])
+  await exec('cargo', ['xtask', 'ffi-header'])
   const libraryPaths = targets.map((target) => {
     return join(TARGET_DIR, target, profile, 'libreflect_ffi.a')
   })
@@ -129,7 +137,7 @@ async function main(): Promise<void> {
     '-headers',
     INCLUDE_DIR,
   ])
-  await run('xcodebuild', ['-create-xcframework', ...libraries, '-output', XCFRAMEWORK_PATH])
+  await exec('xcodebuild', ['-create-xcframework', ...libraries, '-output', XCFRAMEWORK_PATH])
   writeFileSync(STAMP_PATH, stamp)
   log(`wrote ${XCFRAMEWORK_PATH}`)
 }

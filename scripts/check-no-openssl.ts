@@ -3,7 +3,7 @@
 //
 //   node scripts/check-no-openssl.ts
 
-import { read } from './exec.ts'
+import { exec } from './exec.ts'
 
 const TARGETS = [
   'aarch64-apple-darwin',
@@ -14,19 +14,23 @@ const TARGETS = [
 const FORBIDDEN_CRATES = new Set(['openssl-sys', 'openssl-src', 'libssh2-sys'])
 
 for (const target of TARGETS) {
-  const stdout = await read('cargo', [
-    'tree',
-    '--locked',
-    '--workspace',
-    '--target',
-    target,
-    '--edges',
-    'normal,build',
-    '--prefix',
-    'none',
-    '--format',
-    '{p}',
-  ])
+  const { stdout } = await exec(
+    'cargo',
+    [
+      'tree',
+      '--locked',
+      '--workspace',
+      '--target',
+      target,
+      '--edges',
+      'normal,build',
+      '--prefix',
+      'none',
+      '--format',
+      '{p}',
+    ],
+    { stdout: 'pipe' },
+  )
   const found = new Set(
     stdout
       .split('\n')
