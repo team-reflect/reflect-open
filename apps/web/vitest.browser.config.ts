@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import { playwright } from '@vitest/browser-playwright'
 import { playwrightCommands } from 'vitest-browser-commands'
+import ReverseSequencer from './lab-sequencer.ts'
 import { defineDesktopProject } from './vitest.shared.ts'
 
 const browserName = process.env.REFLECT_TEST_BROWSER === 'webkit' ? 'webkit' : 'chromium'
@@ -14,7 +15,7 @@ export default defineDesktopProject({
   test: {
     name: { label: 'web-browser', color: 'cyan' },
     include: ['src/**/*.test.tsx'],
-    sequence: { groupOrder: browserName === 'chromium' ? 300 : 100 },
+    sequence: { groupOrder: browserName === 'chromium' ? 300 : 100, sequencer: ReverseSequencer },
     setupFiles: ['./src/test-utils/setup-console.ts', './src/test-utils/setup-browser.ts'],
     maxConcurrency: 1,
     browser: {
