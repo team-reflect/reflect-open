@@ -18,6 +18,8 @@ strictPeerDependencies: true
 ignoreWorkspaceRootCheck: true
 
 minimumReleaseAgeExclude:
+  - playwright
+  - playwright-core
   - '@meowdown/*'
   - '@prosekit/*'
   - '@aria-ui/*'

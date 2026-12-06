@@ -305,13 +305,13 @@ importers:
         version: 6.3.0(oxc-transform-react@0.156.0)(vite@8.4.0)
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2)
+        version: 5.1.2(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2)
       oxc-transform-react:
         specifier: ^0.156.0
         version: 0.156.0
       playwright:
-        specifier: ^1.65.0
-        version: 1.65.0
+        specifier: 1.66.0-alpha-2026-12-06
+        version: 1.66.0-alpha-2026-12-06
       shadcn:
         specifier: ^4.23.0
         version: 4.23.0(supports-color@8.1.1)
@@ -332,7 +332,7 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.0)
       vitest-browser-commands:
         specifier: ^0.5.0
-        version: 0.5.0(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2)
+        version: 0.5.0(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2)
       vitest-browser-react:
         specifier: ^2.3.0
         version: 2.3.0(@types/react-dom@19.3.0)(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1)(vitest@5.1.2)
@@ -5073,13 +5073,13 @@ packages:
     resolution: {integrity: sha512-nDywThFk1i4BQK4twPQ6TA4RT8bDY96yeuCVBWL3ePARCiEKDRSrNGbFIgUJpLp+XeIR65v8ra7WuJOFUBtkMA==}
     engines: {node: '>=8'}
 
-  playwright-core@1.65.0:
-    resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
+  playwright-core@1.66.0-alpha-2026-12-06:
+    resolution: {integrity: sha512-SY9Y2iUOL1S3cYZtu5+F52AsL5DqYZjloyrDbAv0xgI/VSnaiWQd3RMKCkPJZg7bxzsW1vId1sLvscvZEQegVw==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.0:
-    resolution: {integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==}
+  playwright@1.66.0-alpha-2026-12-06:
+    resolution: {integrity: sha512-i+jj7j8B4eQMqAMQnUH2nTuNW0a0gQ7sfv4fIt53i5g6JsNF/4lRNmvd6IR1qCh46GVgDbGE7+VVkvwJxVmWSg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8741,11 +8741,11 @@ snapshots:
     optionalDependencies:
       oxc-transform-react: 0.156.0
 
-  '@vitest/browser-playwright@5.1.2(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2)':
+  '@vitest/browser-playwright@5.1.2(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2)':
     dependencies:
       '@vitest/browser': 5.1.2(vite@8.4.0)(vitest@5.1.2)
       '@vitest/mocker': 5.1.2(vite@8.4.0)
-      playwright: 1.65.0
+      playwright: 1.66.0-alpha-2026-12-06
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.0)
     transitivePeerDependencies:
@@ -11255,11 +11255,11 @@ snapshots:
     dependencies:
       find-up: 3.0.0
 
-  playwright-core@1.65.0: {}
+  playwright-core@1.66.0-alpha-2026-12-06: {}
 
-  playwright@1.65.0:
+  playwright@1.66.0-alpha-2026-12-06:
     dependencies:
-      playwright-core: 1.65.0
+      playwright-core: 1.66.0-alpha-2026-12-06
 
   plist@5.1.1:
     dependencies:
@@ -12203,11 +12203,11 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitest-browser-commands@0.5.0(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2):
+  vitest-browser-commands@0.5.0(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2):
     optionalDependencies:
       '@vitest/browser': 5.1.2(vite@8.4.0)(vitest@5.1.2)
-      '@vitest/browser-playwright': 5.1.2(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2)
-      playwright: 1.65.0
+      '@vitest/browser-playwright': 5.1.2(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2)
+      playwright: 1.66.0-alpha-2026-12-06
       vite: 8.4.0(@types/node@24.13.4)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.0)
 
@@ -12246,7 +12246,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       '@types/node': 24.13.4
-      '@vitest/browser-playwright': 5.1.2(playwright@1.65.0)(vite@8.4.0)(vitest@5.1.2)
+      '@vitest/browser-playwright': 5.1.2(playwright@1.66.0-alpha-2026-12-06)(vite@8.4.0)(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
       jsdom: 31.0.1(@noble/hashes@2.4.0)
     transitivePeerDependencies:
