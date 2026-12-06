@@ -23,8 +23,10 @@ runs:
     - name: Set up environment variables
       shell: bash
       run: |
+        echo "FORCE_COLOR=1" >> $GITHUB_ENV
         echo "DO_NOT_TRACK=1" >> $GITHUB_ENV
         echo "NO_UPDATE_NOTIFIER=1" >> $GITHUB_ENV
+        echo "TURBO_LOG_ORDER=stream" >> $GITHUB_ENV
         echo "TURBO_CONCURRENCY=1" >> $GITHUB_ENV
 
     - name: Install pnpm

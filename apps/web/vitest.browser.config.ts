@@ -22,6 +22,7 @@ export default defineDesktopProject({
       // Vitest 5 defaults locators.exact to true; keep v4 substring matching.
       locators: { exact: false },
       viewport: { width: 900, height: 600 },
+      trace: 'on-all-retries',
       provider: playwright({
         contextOptions: {
           reducedMotion: 'reduce',
