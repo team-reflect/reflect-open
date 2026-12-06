@@ -1,6 +1,6 @@
 // Runs the tests of the iOS app in apps/ios in a new, slim simulator, so each
 // run starts from an empty device. It prints the time of each step when the
-// step ends. The `@reflect/ios#test` turbo task runs it after the web app and
+// step ends. The `@reflect/ios#test:ios` turbo task runs it after the web app and
 // the Rust core.
 //
 //   pnpm test:ios

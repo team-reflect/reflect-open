@@ -9,7 +9,7 @@
   // mise's `cargo` wrapper reads MISE_* (for example the trusted config paths
   // that mise-action sets) and the Rust toolchain from RUSTUP_* and CARGO_HOME.
   // mbx reads its settings from MBX_*. Cargo reads CARGO_*, also in a turbo run
-  // inside a task (the Xcode build of `@reflect/ios#test`); a task that depends
+  // inside a task (the Xcode build of `@reflect/ios#test:ios`); a task that depends
   // on one of them lists it in its `env`.
   "globalPassThroughEnv": [
     "CI",
@@ -56,9 +56,22 @@
       "cache": false,
       "persistent": true,
     },
+    "test:node": {
+      "outputLogs": "new-only",
+      "dependsOn": ["^build", "transit"],
+      "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
+      "outputs": [],
+    },
+    "test:browser": {
+      "outputLogs": "new-only",
+      "dependsOn": ["^build", "transit"],
+      "env": ["REFLECT_TEST_BROWSER"],
+      "passThroughEnv": ["DEBUG", "VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB", "__XPC_JSC_useJIT"],
+      "outputs": [],
+    },
 
-    // TypeScript checks and tests (root scripts, whole repo). The inputs skip
-    // only the files that no JavaScript tool reads.
+    // TypeScript checks (root scripts, whole repo). The inputs skip only the
+    // files that no JavaScript tool reads.
     "//#typecheck": {
       "outputLogs": "new-only",
       "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
@@ -94,41 +107,6 @@
         "scripts/swift-lint.sh",
       ],
       "outputs": [],
-    },
-    "//#vitest": {
-      "outputLogs": "new-only",
-      "command": ["vitest", "run"],
-      "dependsOn": ["@reflect/index-wasm#build"],
-      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
-      "env": ["DEBUG", "REFLECT_TEST_BROWSER", "UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
-      "passThroughEnv": ["VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB", "__XPC_JSC_useJIT"],
-    },
-    "//#vitest:node": {
-      "outputLogs": "new-only",
-      "command": ["vitest", "run", "--project", "!*browser*"],
-      "dependsOn": ["@reflect/index-wasm#build"],
-      "inputs": ["$TURBO_DEFAULT$", "!.github/**", "!.claude/**", "!.codex/**", "!docs/**"],
-      "env": ["UPDATE_CHROME_FIXTURES", "UPDATE_PARITY"],
-    },
-    // `scripts/test-browser.ts` reads the browser and the shard from the
-    // environment: arguments after `--` would also reach the wasm build and
-    // change its hash.
-    "//#vitest:browser": {
-      "outputLogs": "new-only",
-      "command": ["node", "scripts/test-browser.ts"],
-      "dependsOn": ["@reflect/index-wasm#build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!.github/**",
-        "!.claude/**",
-        "!.codex/**",
-        "!docs/**",
-        "!apple/**",
-        "!apps/android/**",
-        "!apps/ios/**",
-        "!crates/**",
-      ],
-      "env": ["DEBUG", "REFLECT_TEST_BROWSER", "VITEST_SHARD"],
     },
 
     // Rust checks and tests (the whole Cargo workspace). The workspace is the

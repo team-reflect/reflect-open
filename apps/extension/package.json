@@ -7,6 +7,7 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:safari": "wxt build -b safari --mv3",
+    "test:node": "vitest run",
     "zip": "WXT_STORE_BUILD=true wxt zip",
     "zip:unpacked": "wxt zip",
     "gen:wxt": "wxt prepare"
@@ -23,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@reflect/vitest-config": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
