@@ -9,7 +9,7 @@
     "build:ios": "TAURI_ENV_PLATFORM=ios vite build",
     "build:android": "TAURI_ENV_PLATFORM=android vite build",
     "test:node": "vitest run --config vitest.node.config.ts",
-    "test:browser": "pnpm test:browser:base --shard 1/3 && pnpm test:browser:base --shard 2/3 && pnpm test:browser:base --shard 3/3",
+    "test:browser": "pnpm test:browser:base --reporter=default --reporter=./lab-reporter.ts --maxWorkers=4",
     "test:browser:base": "vitest run --config vitest.browser.config.ts",
     "preview": "vite preview",
     "gen:licenses": "node scripts/generate-licenses.ts",
