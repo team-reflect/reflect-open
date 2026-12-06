@@ -14,12 +14,7 @@ runs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: test-failures-${{ github.job }}-${{ github.run_attempt }}
-        # Each trace zip holds its own copy of the raw Playwright trace files.
-        path: |
-          apps/web/.vitest
-          !apps/web/.vitest/playwright-traces/resources
-          !apps/web/.vitest/playwright-traces/screencast
-          !apps/web/.vitest/playwright-traces/*.network
+        path: apps/web/.vitest
         include-hidden-files: true
         if-no-files-found: ignore
         retention-days: 7
