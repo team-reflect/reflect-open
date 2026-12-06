@@ -34,6 +34,7 @@
     "build": {
       "outputLogs": "new-only",
       "dependsOn": ["^build", "transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx"],
       "env": ["TAURI_ENV_PLATFORM"],
       "outputs": ["dist/**", ".output/**"],
     },
@@ -42,11 +43,13 @@
     "build:ios": {
       "outputLogs": "new-only",
       "dependsOn": ["^build", "transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx"],
       "outputs": ["dist/ios/**"],
     },
     "build:android": {
       "outputLogs": "new-only",
       "dependsOn": ["^build", "transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx"],
       "outputs": ["dist/android/**"],
     },
     "dev": {
