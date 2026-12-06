@@ -120,7 +120,22 @@ jobs:
       - name: Install Playwright
         run: pnpm --filter @reflect/web test:install:webkit
 
+      - name: Start the memory sampler
+        run: |
+          echo "LAB_DIR=$RUNNER_TEMP/lab" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/lab"
+          sysctl hw.memsize hw.ncpu > "$RUNNER_TEMP/lab/host.txt"
+          sw_vers >> "$RUNNER_TEMP/lab/host.txt"
+          LAB_DIR="$RUNNER_TEMP/lab" nohup ./lab/sample-mem.sh 5 > /dev/null 2>&1 &
+
       - run: node scripts/ci-turbo.ts run test-webkit
+
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab
+          path: ${{ runner.temp }}/lab
+          retention-days: 7
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
