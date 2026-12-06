@@ -64,7 +64,7 @@ async function fullSwipeRow(surface: Element): Promise<HTMLElement> {
   await mouse.move(box.right - 20, box.top + 10)
   await mouse.down()
   await mouse.move(box.left + 20, box.top + 10, { steps: 10 })
-  // WebKit fires `scroll` at the next frame, which a fast drag can release before.
+  // Release only after the row has handled the drag.
   await vi.waitFor(() => expect(scroller).toHaveAttribute('data-active'))
   await new Promise((resolve) => requestAnimationFrame(resolve))
   await mouse.up()
