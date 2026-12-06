@@ -95,9 +95,6 @@ const JOBS = {
     tasks: ['@reflect/web#test:browser'],
     env: {
       REFLECT_TEST_BROWSER: 'webkit',
-      // WebContent sometimes segfaults in JIT code ("The webkit page crashed").
-      // The `__XPC_` prefix passes the variable to the WebContent XPC service.
-      __XPC_JSC_useJIT: '0',
     },
     slow: true,
   },
