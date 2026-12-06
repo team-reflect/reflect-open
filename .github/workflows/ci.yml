@@ -98,6 +98,9 @@ jobs:
 
       - run: node scripts/ci-turbo.ts run test-chromium
 
+      - if: failure()
+        uses: ./.github/actions/upload-test-failures
+
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
 
@@ -121,6 +124,9 @@ jobs:
         run: pnpm --filter @reflect/web test:install:webkit
 
       - run: node scripts/ci-turbo.ts run test-webkit
+
+      - if: failure()
+        uses: ./.github/actions/upload-test-failures
 
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/upload-turbo-report
