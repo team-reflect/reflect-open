@@ -64,6 +64,7 @@ async function fullSwipeRow(surface: Element): Promise<HTMLElement> {
   await mouse.move(box.right - 20, box.top + 10)
   await mouse.down()
   await mouse.move(box.left + 20, box.top + 10, { steps: 10 })
+  await vi.waitFor(() => expect(scroller).toHaveAttribute('data-active'))
   await mouse.up()
   return scroller
 }
