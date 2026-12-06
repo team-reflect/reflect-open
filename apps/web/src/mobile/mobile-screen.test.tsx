@@ -1673,6 +1673,37 @@ describe('MobileStack transitions & back pager', () => {
       })
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await waitForCompositorScrollEnd()
+  }
+
+  /**
+   * Waits until the compositor ends the gesture and its snap animation.
+   * Chromium defers snap after layout for the whole page until then, and
+   * unmounting the scroller first keeps it deferred for every later test file:
+   * https://github.com/chromium/chromium/blob/48f0408bfcaedb4ea772cdecfc3f704376a249c3/third_party/blink/renderer/core/frame/local_frame_view.cc#L3165-L3175
+   */
+  async function waitForCompositorScrollEnd(): Promise<void> {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position: fixed; width: 100px; height: 10px; overflow: auto'
+    probe.innerHTML = `
+      <div style="position: relative; width: 250px; height: 10px">
+        <i style="position: absolute; left: 0; width: 1px; scroll-snap-align: start"></i>
+        <i style="position: absolute; left: 150px; width: 1px; scroll-snap-align: start"></i>
+      </div>`
+    document.body.append(probe)
+    try {
+      await waitFor(
+        () => {
+          probe.style.scrollSnapType = 'none'
+          probe.scrollLeft = 90
+          probe.style.scrollSnapType = 'x mandatory'
+          expect(probe.scrollLeft).toBe(150)
+        },
+        { timeout: 5000 },
+      )
+    } finally {
+      probe.remove()
+    }
   }
 
   it.skipIf(server.browser !== 'chromium')(
