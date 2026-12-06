@@ -69,7 +69,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/browser-playwright": "^5.1.2",
     "oxc-transform-react": "^0.156.0",
-    "playwright": "^1.65.0",
+    "playwright": "^1.66.0-alpha-2026-12-04",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.5",
     "tinyexec": "^1.4.0",
