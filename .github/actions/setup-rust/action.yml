@@ -3,10 +3,11 @@ description: Installs mise, the tools in `mise.toml` (Rust and mbx included), an
 
 inputs:
   cache:
-    description: Whether to restore and save the caches.
+    description: |
+      Whether to restore and save the mise caches. Available values: 'ture', 'false', or 'mise-only'.
     required: false
     default: 'true'
-  mbx-cache:
+  mbx-cache: # FIXME: delete mbx-cache and use mise-only
     description: Whether to restore and save the mbx build cache.
     required: false
     default: 'true'
@@ -33,11 +34,8 @@ runs:
     - name: Store rustup inside mise cache
       shell: bash
       run: |
-        if [ "$RUNNER_OS" = Windows ]; then
-          echo "RUSTUP_HOME=$LOCALAPPDATA\\mise\\rustup" >> "$GITHUB_ENV"
-        else
-          echo "RUSTUP_HOME=$HOME/.local/share/mise/rustup" >> "$GITHUB_ENV"
-        fi
+        echo "MISE_DATA_DIR=$RUNNER_TEMP/mise" >> "$GITHUB_ENV"
+        echo "RUSTUP_HOME=$RUNNER_TEMP/mise/rustup" >> "$GITHUB_ENV"
 
     - name: Install mise and tools
       uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
