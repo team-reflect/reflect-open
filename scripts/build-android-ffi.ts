@@ -1,6 +1,6 @@
 // Builds or lints `reflect-ffi` for Android arm64 via `cargo ndk`.
 //
-//   node scripts/build-android-ffi.ts build|lint
+//   pnpm build:android:ffi [build|lint]
 
 import { join } from 'node:path'
 import process from 'node:process'
@@ -16,7 +16,7 @@ const ANDROID_ABI = 'arm64-v8a'
 const ANDROID_PLATFORM = '36'
 
 async function main(): Promise<void> {
-  const mode = process.argv[2]
+  const mode = process.argv[2] ?? 'build'
   if (mode !== 'build' && mode !== 'lint') {
     throw new Error(`expected "build" or "lint", got ${JSON.stringify(mode)}`)
   }

@@ -3,7 +3,7 @@
 // regenerates the committed header crates/ffi/include/reflect_core.h, so a
 // stale header shows up as a git diff.
 //
-//   pnpm build:ffi [--debug] [--sdk <sdk>]
+//   pnpm build:ios:ffi [--debug] [--sdk <sdk>]
 //
 //   --debug   Dev profile
 //   --sdk     Build one slice only: `iphoneos` or `iphonesimulator`

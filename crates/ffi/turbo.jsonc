@@ -30,7 +30,7 @@
     // settings.gradle.kts.
     "build:android": {
       "outputLogs": "new-only",
-      "command": ["node", "../../scripts/build-android-ffi.ts", "build"],
+      "command": ["node", "../../scripts/build-android-ffi.ts"],
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
