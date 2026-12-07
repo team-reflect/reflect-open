@@ -3,21 +3,14 @@ import { useCommandHandler } from './use-commands.ts'
 
 /**
  * Register the web inspector shortcut for the current native window.
- * Plain-browser dev has no native shell, and its own DevTools.
+ * Plain-browser dev has no native shell, and keeps its own DevTools shortcut.
  */
 export function useDevtoolsCommand(): void {
   const { platform } = useCoreServices()
   const app = useAppServices()
 
-  useCommandHandler('dev.toggleDevtools', async () => {
-    if (!platform.isNativeShell) {
-      return
-    }
-    try {
-      await app.window.toggleDevtools()
-    } catch {
-      // FIXME: print log
-      // Best effort: a debug affordance never interrupts the user.
-    }
-  })
+  useCommandHandler(
+    'dev.toggleDevtools',
+    platform.isNativeShell ? () => app.window.toggleDevtools() : undefined,
+  )
 }

@@ -47,16 +47,17 @@ function noteWindow(children: ReactNode): ReactElement {
 }
 
 /**
- * Renders a macOS note window on `NOTE_A`, then navigates it to `NOTE_B`.
+ * Renders a desktop note window on `NOTE_A`, then navigates it to `NOTE_B`.
  */
-async function renderNoteWindowWithHistory() {
+async function renderNoteWindowWithHistory(options?: { isMacosDesktop?: boolean }) {
+  const isMacosDesktop = options?.isMacosDesktop ?? true
   const readSource = (): Promise<string> => Promise.resolve('# A\n')
   const core = createTestCoreServices({
     role: 'note-window',
     database: createTestDatabaseService(),
     platform: createTestPlatformService({
       isNativeShell: true,
-      isMacosDesktop: true,
+      isMacosDesktop,
       isApplePlatform: MOD_KEY.metaKey,
     }),
     noteDocuments: {
@@ -140,7 +141,7 @@ describe('note window commands', () => {
 
     const today = await act(() => press('d'))
 
-    expect(today.defaultPrevented).toBe(false)
+    expect(today.defaultPrevented).toBe(true)
     expect(appServices.window.emitted()).toEqual([])
   })
 
@@ -152,6 +153,17 @@ describe('note window commands', () => {
 
     expect(sidebar.defaultPrevented).toBe(false)
     expect(appServices.window.emitted()).toEqual([])
+  })
+
+  it('hands off sidebar toggle to the main window on non-macOS desktop note windows', async () => {
+    const { appServices } = await renderNoteWindowWithHistory({ isMacosDesktop: false })
+
+    const sidebar = await act(() => press('\\'))
+
+    expect(sidebar.defaultPrevented).toBe(true)
+    expect(appServices.window.emitted()).toEqual([
+      { label: 'main', event: 'reflect://window-command', payload: 'sidebar.toggle' },
+    ])
   })
 
   it('toggles devtools on the note window itself', async () => {

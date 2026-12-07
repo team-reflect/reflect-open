@@ -124,13 +124,21 @@ describe('createWindowService', () => {
   })
 
   it('bootstraps a note window and toggles devtools over IPC', async () => {
-    const { window, ipc } = setup()
+    const { window, ipc, logger } = setup()
     ipc.onCommand('window_bootstrap', () => BOOT)
     ipc.onCommand('toggle_devtools', returnNull)
 
     await expect(window.bootstrap()).resolves.toEqual(BOOT)
     await window.toggleDevtools()
     expect(ipc.calls().map((call) => call.command)).toEqual(['window_bootstrap', 'toggle_devtools'])
+
+    ipc.onCommand('toggle_devtools', () => {
+      throw new Error('inspector unavailable')
+    })
+    await expect(window.toggleDevtools()).resolves.toBeUndefined()
+    expect(logger.getErrors()).toEqual([
+      { message: 'toggling devtools failed:', cause: 'inspector unavailable' },
+    ])
   })
 
   it('delivers navigate requests and drops malformed payloads', async () => {

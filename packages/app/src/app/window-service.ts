@@ -100,7 +100,7 @@ export interface WindowService {
   onCloseRequested(handler: CloseRequestedHandler): Unlisten
   hide(): MaybePromise<void>
   /**
-   * Open or close the native web inspector of this window.
+   * Open or close the native web inspector of this window. Never rejects.
    */
   toggleDevtools(): MaybePromise<void>
 }
@@ -231,7 +231,11 @@ class WindowServiceImpl implements WindowService {
   }
 
   async toggleDevtools(): Promise<void> {
-    await this.#deps.ipc.call('toggle_devtools', {})
+    try {
+      await this.#deps.ipc.call('toggle_devtools', {})
+    } catch (cause) {
+      this.#deps.logger.error('toggling devtools failed:', errorMessage(cause))
+    }
   }
 
   #track(register: () => MaybePromise<Unlisten>, what: string): Unlisten {

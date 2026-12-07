@@ -16,8 +16,9 @@ const NATIVE_MACOS_MENU_COMMAND_IDS = new Set<AppCommandId>([
 ])
 
 /**
- * Run the command that each keydown types, for every command that has a
- * handler in this window. Mount once per window.
+ * Run the command that each keydown types, for every command handled in this
+ * window, and hand off `main-window` commands from secondary windows to `main`.
+ * Mount once per window.
  */
 export function useCommandKeys(): void {
   const { platform } = useCoreServices()
@@ -42,6 +43,8 @@ export function useCommandKeys(): void {
       }
       if (!appWindow.isMainWindow() && APP_COMMANDS[id].target === 'main-window') {
         if (commands.isBlocked(id)) {
+          // Consume the chord so macOS AppKit does not route it to `main`.
+          event.preventDefault()
           return
         }
         void appMenu.handOffToMainWindow(id)
