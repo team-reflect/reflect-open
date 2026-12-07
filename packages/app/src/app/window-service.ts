@@ -47,6 +47,8 @@ export interface WindowHost {
    * The label of the focused webview window, or `null` when none has focus.
    */
   focusedWindowLabel(): MaybePromise<string | null>
+
+  // FIXME: we don't have any type definitions here, for multiple emitTo methods and multiple listen methods. Is possible we give it a proper type definition. Maybe something defined in crates/types/ and can use across the whole app (Rust/TS/Swift).
   emitTo(label: string, event: string, payload: unknown): MaybePromise<void>
   /**
    * Listen for events addressed to this window.
