@@ -10,7 +10,7 @@
     // the C code of the dependencies.
     "build:ios-simulator": {
       "outputLogs": "new-only",
-      "command": ["node", "../../scripts/build-ffi.ts", "--debug", "--sdk", "iphonesimulator"],
+      "command": ["node", "../../scripts/build-ios-ffi.ts", "--debug", "--sdk", "iphonesimulator"],
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -18,7 +18,7 @@
         "$TURBO_ROOT$/.cargo/config.toml",
         "$TURBO_ROOT$/rust-toolchain.toml",
         "$TURBO_ROOT$/mise.toml",
-        "$TURBO_ROOT$/scripts/build-ffi.ts",
+        "$TURBO_ROOT$/scripts/build-ios-ffi.ts",
         "$TURBO_ROOT$/scripts/exec.ts",
         "$TURBO_ROOT$/scripts/rust-targets.ts",
         "$TURBO_ROOT$/xtask/**",

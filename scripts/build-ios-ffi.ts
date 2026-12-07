@@ -47,7 +47,7 @@ const TARGET_BY_SDK: Record<string, string> = {
 }
 
 function log(message: string): void {
-  console.log(`[build-ffi] ${message}`)
+  console.log(`[build-ios-ffi] ${message}`)
 }
 
 /**
