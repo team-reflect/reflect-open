@@ -1439,6 +1439,10 @@ export type Commands = {
     args: Record<string, never>
     result: null
   }
+  focus_main_window: {
+    args: Record<string, never>
+    result: null
+  }
   toggle_devtools: {
     args: Record<string, never>
     result: null

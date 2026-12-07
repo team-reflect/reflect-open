@@ -175,6 +175,15 @@ pub fn reveal_main_window(app: tauri::AppHandle, reveal: State<MainWindowReveal>
     Ok(())
 }
 
+/// Show, unminimize, and focus the main window.
+#[tauri::command(async)]
+pub fn focus_main_window(app: tauri::AppHandle) -> AppResult<()> {
+    if !surface_main_window(&app) {
+        tracing::warn!("focus_main_window skipped: main window does not exist");
+    }
+    Ok(())
+}
+
 /// Reveal a window even if its regular reveal never arrives.
 ///
 /// Windows build hidden and reveal once their content is ready, which trades

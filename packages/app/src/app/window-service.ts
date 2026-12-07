@@ -79,6 +79,10 @@ export interface WindowService {
    */
   revealMainWindow(): MaybePromise<void>
   /**
+   * Show, unminimize, and focus the main window. Never rejects.
+   */
+  focusMainWindow(): MaybePromise<void>
+  /**
    * Adopt the main window's open graph and index sessions in a note window.
    */
   bootstrap(): MaybePromise<WindowBootstrap>
@@ -169,6 +173,18 @@ class WindowServiceImpl implements WindowService {
       await ipc.call('reveal_main_window', {})
     } catch (cause) {
       logger.error('revealing the main window failed:', errorMessage(cause))
+    }
+  }
+
+  async focusMainWindow(): Promise<void> {
+    const { ipc, host, logger } = this.#deps
+    if (!host.multiWindow) {
+      return
+    }
+    try {
+      await ipc.call('focus_main_window', {})
+    } catch (cause) {
+      logger.error('focusing the main window failed:', errorMessage(cause))
     }
   }
 

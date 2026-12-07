@@ -124,6 +124,7 @@ export {
 export {
   APP_COMMANDS,
   type AppCommandId,
+  type AppCommandTarget,
   type Command,
   type CommandDeclaration,
 } from './commands/app-commands.ts'

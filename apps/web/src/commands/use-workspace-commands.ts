@@ -16,6 +16,7 @@ import {
 } from '@/services/services-provider.tsx'
 import { useCommandBlock, useCommandHandler } from './use-commands.ts'
 import { useCommandKeys } from './use-command-keys.ts'
+import { useDevtoolsCommand } from './use-devtools-command.ts'
 import { useNoteCommands } from './use-note-commands.ts'
 
 const NO_COMMANDS: readonly AppCommandId[] = []
@@ -26,15 +27,8 @@ const SHORTCUTS_SHOW: readonly AppCommandId[] = ['shortcuts.show']
  * keyboard. Mount once inside the router and the workspace providers.
  */
 export function useWorkspaceCommands(): void {
-  const {
-    graphSession,
-    noteCreation,
-    indexQuery,
-    settings,
-    semanticSearch,
-    indexLifecycle,
-    platform,
-  } = useCoreServices()
+  const { graphSession, noteCreation, indexQuery, settings, semanticSearch, indexLifecycle } =
+    useCoreServices()
   const app = useAppServices()
   const toastController = useToastController()
   const { route } = useRouterState()
@@ -125,18 +119,7 @@ export function useWorkspaceCommands(): void {
     await semanticSearch.retryFailedModel()
   })
   useCommandHandler('index.rebuild', () => indexLifecycle.rebuildVisibly())
-  // The web inspector ships in every build (see `apps/tauri/src/devtools.rs`).
-  // Plain-browser dev has no native shell, and its own DevTools.
-  useCommandHandler('dev.toggleDevtools', async () => {
-    if (!platform.isNativeShell) {
-      return
-    }
-    try {
-      await app.window.toggleDevtools()
-    } catch {
-      // Best effort: a debug affordance never interrupts the user.
-    }
-  })
+  useDevtoolsCommand()
   useNoteCommands(notePath)
 
   // The palette and the template dialogs are modal: nothing may run behind

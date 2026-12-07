@@ -2,7 +2,7 @@ import type { MaybePromise } from '@reflect/utils'
 import type { IpcBridgeService, LoggerService, PlatformFacts, Unlisten } from '@reflect/core'
 import { MAIN_WINDOW_LABEL, type WindowService } from '../app/window-service.ts'
 import { bindingToAccelerator } from './accelerator.ts'
-import type { AppCommandId } from './app-commands.ts'
+import { APP_COMMANDS, type AppCommandId } from './app-commands.ts'
 import type { CommandService } from './command-service.ts'
 
 /**
@@ -89,18 +89,18 @@ export interface AppMenuHost {
 }
 
 /**
- * The window event that carries a menu command to the webview that runs it.
+ * The window event that carries a command to the webview that runs it.
  */
-const MENU_COMMAND_EVENT = 'reflect://menu-command'
+const WINDOW_COMMAND_EVENT = 'reflect://window-command'
 
 /**
- * The native macOS application menu. Command items take their id, label, and
- * accelerator from the command registry, so the menu matches the bindings.
+ * The native macOS application menu and cross-window command dispatch. Command
+ * items take their id, label, and accelerator from the command registry, so
+ * the menu matches the bindings.
  *
- * The menu is built once at startup, before the UI mounts. An item
- * activation runs its command in the focused webview; a note window hands a
- * command it has no handler for to the main window. A command with no
- * handler anywhere does nothing.
+ * The menu is built once at startup, before the UI mounts. A `main-window`
+ * command runs in and focuses the main window; a `focused-window` command
+ * runs in whichever webview has focus.
  */
 export interface AppMenuService {
   /**
@@ -115,12 +115,17 @@ export interface AppMenuService {
   install(layout: readonly AppSubmenuLayout[]): Promise<void>
   isInstalled(): boolean
   /**
-   * Run a native menu activation in the focused webview. A function property:
+   * Run a native menu activation in the target webview. A function property:
    * menu items hold it as their detached action.
    */
   dispatchCommand: (commandId: string) => void
   /**
-   * Run the menu commands that other webviews send to this one. Call once per
+   * Forward a `main-window` command from a secondary window to the main
+   * window, which focuses itself before running it.
+   */
+  handOffToMainWindow(commandId: AppCommandId): Promise<void>
+  /**
+   * Run the commands that other webviews send to this one. Call once per
    * webview at startup.
    */
   connect(): Unlisten
@@ -190,20 +195,27 @@ class AppMenuServiceImpl implements AppMenuService {
   }
 
   connect(): Unlisten {
-    return this.#deps.window.subscribeWindowEvent(MENU_COMMAND_EVENT, (payload) => {
+    return this.#deps.window.subscribeWindowEvent(WINDOW_COMMAND_EVENT, (payload) => {
       const id = typeof payload === 'string' ? this.#declaredId(payload) : null
       if (id === null) {
         return
       }
-      if (this.#mainWindow || this.#deps.commands.isHandled(id)) {
-        // A block in this window may stop the command; it never moves to main.
-        this.#deps.commands.trigger(id)
+      if (this.#mainWindow) {
+        void this.#runMainCommandFromOtherWindow(id)
         return
       }
-      // App-wide commands (New Note, Settings, ...) have their handlers in the
-      // main window only.
-      void this.#handOffToMainWindow(id)
+      if (APP_COMMANDS[id].target === 'focused-window') {
+        this.#deps.commands.trigger(id)
+      }
     })
+  }
+
+  async handOffToMainWindow(commandId: AppCommandId): Promise<void> {
+    try {
+      await this.#deps.window.emitTo(MAIN_WINDOW_LABEL, WINDOW_COMMAND_EVENT, commandId)
+    } catch (cause) {
+      this.#deps.logger.error('command handoff to the main window failed:', cause)
+    }
   }
 
   async #dispatchToFocusedWindow(commandId: AppCommandId): Promise<void> {
@@ -227,8 +239,14 @@ class AppMenuServiceImpl implements AppMenuService {
       this.#deps.commands.trigger(commandId)
       return
     }
+
+    if (APP_COMMANDS[commandId].target === 'main-window') {
+      await this.#runMainCommandFromOtherWindow(commandId)
+      return
+    }
+
     try {
-      await window.emitTo(focusedLabel, MENU_COMMAND_EVENT, commandId)
+      await window.emitTo(focusedLabel, WINDOW_COMMAND_EVENT, commandId)
     } catch (cause) {
       // Never fall through to the main window: the command belongs to the
       // focused window, even if its event channel just disappeared.
@@ -236,12 +254,14 @@ class AppMenuServiceImpl implements AppMenuService {
     }
   }
 
-  async #handOffToMainWindow(commandId: AppCommandId): Promise<void> {
-    try {
-      await this.#deps.window.emitTo(MAIN_WINDOW_LABEL, MENU_COMMAND_EVENT, commandId)
-    } catch (cause) {
-      this.#deps.logger.error('menu command handoff to the main window failed:', cause)
+  async #runMainCommandFromOtherWindow(commandId: AppCommandId): Promise<void> {
+    if (!this.#deps.commands.isHandled(commandId)) {
+      return
     }
+    // Surface the main window before running the command so navigation or
+    // modal focus (e.g. `focusEditor` on Today) lands in a visible key window.
+    await this.#deps.window.focusMainWindow()
+    this.#deps.commands.trigger(commandId)
   }
 
   /**

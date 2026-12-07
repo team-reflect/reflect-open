@@ -89,7 +89,23 @@ describe('createWindowService', () => {
 
     await expect(window.openNoteWindow('reflect://note/a')).resolves.toBe(false)
     await window.closeSecondaryWindows()
+    await window.focusMainWindow()
     expect(ipc.calls()).toEqual([])
+  })
+
+  it('focuses the main window and logs a failure instead of rejecting', async () => {
+    const { window, ipc, logger } = setup()
+    ipc.onCommand('focus_main_window', returnNull)
+    await window.focusMainWindow()
+    expect(ipc.calls().map((call) => call.command)).toEqual(['focus_main_window'])
+
+    ipc.onCommand('focus_main_window', () => {
+      throw new Error('gone')
+    })
+    await expect(window.focusMainWindow()).resolves.toBeUndefined()
+    expect(logger.getErrors()).toEqual([
+      { message: 'focusing the main window failed:', cause: 'gone' },
+    ])
   })
 
   it('closes note windows and logs a failure instead of rejecting', async () => {

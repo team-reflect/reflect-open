@@ -33,6 +33,7 @@ export interface TestWindowService extends WindowService {
   openedNoteWindows(): readonly string[]
   closeSecondaryWindowsCalls(): number
   revealMainWindowCalls(): number
+  focusMainWindowCalls(): number
   /**
    * The last title set, or `null`.
    */
@@ -53,6 +54,7 @@ export interface TestWindowServiceOptions {
   label?: string | undefined
   bootstrap?: WindowBootstrap | undefined
   openNoteWindow?: (deepLink: string) => MaybePromise<boolean>
+  focusMainWindow?: () => MaybePromise<void>
 }
 
 class TestWindowServiceImpl implements TestWindowService {
@@ -65,6 +67,7 @@ class TestWindowServiceImpl implements TestWindowService {
   readonly #closeHandlers = new Set<CloseRequestedHandler>()
   #closeCalls = 0
   #revealCalls = 0
+  #focusMainCalls = 0
   #currentTitle: string | null = null
   #focused: string | null
   #isHidden = false
@@ -93,6 +96,11 @@ class TestWindowServiceImpl implements TestWindowService {
 
   revealMainWindow(): void {
     this.#revealCalls += 1
+  }
+
+  async focusMainWindow(): Promise<void> {
+    this.#focusMainCalls += 1
+    await this.#options?.focusMainWindow?.()
   }
 
   closeSecondaryWindows(): void {
@@ -156,6 +164,10 @@ class TestWindowServiceImpl implements TestWindowService {
 
   revealMainWindowCalls(): number {
     return this.#revealCalls
+  }
+
+  focusMainWindowCalls(): number {
+    return this.#focusMainCalls
   }
 
   title(): string | null {

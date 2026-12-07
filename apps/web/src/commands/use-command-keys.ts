@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { getIsComposing } from '@meowdown/core'
-import type { AppCommandId } from '@reflect/app'
+import { APP_COMMANDS, type AppCommandId } from '@reflect/app'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 const HISTORY_COMMAND_IDS = new Set<AppCommandId>(['history.back', 'history.forward'])
@@ -21,7 +21,7 @@ const NATIVE_MACOS_MENU_COMMAND_IDS = new Set<AppCommandId>([
  */
 export function useCommandKeys(): void {
   const { platform } = useCoreServices()
-  const { commands, appMenu } = useAppServices()
+  const { commands, appMenu, window: appWindow } = useAppServices()
 
   useEffect(() => {
     // Runs the command of `event`, in the phase that `history` names.
@@ -38,6 +38,15 @@ export function useCommandKeys(): void {
         appMenu.isInstalled() &&
         NATIVE_MACOS_MENU_COMMAND_IDS.has(id)
       ) {
+        return
+      }
+      if (!appWindow.isMainWindow() && APP_COMMANDS[id].target === 'main-window') {
+        if (commands.isBlocked(id)) {
+          return
+        }
+        void appMenu.handOffToMainWindow(id)
+        // Keeps a matching native menu accelerator from firing a second time.
+        event.preventDefault()
         return
       }
       if (commands.trigger(id)) {
@@ -69,5 +78,5 @@ export function useCommandKeys(): void {
     })
     window.addEventListener('keydown', onKeyDown, { signal: controller.signal })
     return () => controller.abort()
-  }, [commands, appMenu, platform])
+  }, [commands, appMenu, appWindow, platform])
 }
