@@ -42,7 +42,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         if: github.event_name == 'pull_request'
         with:
-          mbx-cache: false
+          cache: mise-only
 
       - id: plan
         env:
@@ -146,7 +146,7 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
         with:
-          mbx-cache: false
+          cache: mise-only
 
       - run: node scripts/ci-turbo.ts run test-swift
 

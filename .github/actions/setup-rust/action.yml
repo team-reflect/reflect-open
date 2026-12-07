@@ -3,12 +3,7 @@ description: Installs mise, the tools in `mise.toml` (Rust and mbx included), an
 
 inputs:
   cache:
-    description: |
-      Whether to restore and save the mise caches. Available values: 'ture', 'false', or 'mise-only'.
-    required: false
-    default: 'true'
-  mbx-cache: # FIXME: delete mbx-cache and use mise-only
-    description: Whether to restore and save the mbx build cache.
+    description: Whether to restore and save the caches. Available values are 'true', 'false', or 'mise-only'.
     required: false
     default: 'true'
   cache-scope:
@@ -41,7 +36,7 @@ runs:
       uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       with:
         version: 2026.11.14
-        cache: ${{ inputs.cache }}
+        cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
         cache_key_prefix: mise-v2
 
     - name: Print rustc version
@@ -67,7 +62,7 @@ runs:
     - name: Set up mbx
       uses: jdx/mr-boxington-action@03efec5a4a796908e6d590288858f9781069173b # v1.8.1
       with:
-        backend: ${{ inputs.cache == 'true' && inputs.mbx-cache == 'true' && 'github' || 'local' }}
+        backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
         cache-key: |
