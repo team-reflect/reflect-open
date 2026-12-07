@@ -19,6 +19,9 @@ ignoreWorkspaceRootCheck: true
 
 trustLockfile: true
 
+skills:
+  dirs: []
+
 minimumReleaseAgeExclude:
   - '@meowdown/*'
   - '@prosekit/*'

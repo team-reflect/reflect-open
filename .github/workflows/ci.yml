@@ -276,6 +276,8 @@ jobs:
       - uses: ./.github/actions/setup-xcode
 
       - uses: ./.github/actions/setup-rust
+        with:
+          targets: aarch64-apple-ios-sim
 
       - uses: ./.github/actions/setup-node
 
