@@ -21,7 +21,8 @@ async function focusedLabel(): Promise<string | null> {
   const focused = await Promise.all(
     windows.map(async (window) => {
       try {
-        return (await window.isFocused()) ? window.label : null
+        const isFocused = await window.isFocused()
+        return isFocused ? window.label : null
       } catch {
         // A window can close between enumeration and the focus check.
         return null
