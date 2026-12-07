@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.5](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.4...v0.22.0-beta.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **desktop:** focus main window on cross-window commands ([#2501](https://github.com/team-reflect/reflect-open/issues/2501)) ([53874cb](https://github.com/team-reflect/reflect-open/commit/53874cb7ea3d80f6655230e3ae52d2ffcf5b2276))
+
 ## [0.22.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.3...v0.22.0-beta.4) (2026-12-05)
 
 
