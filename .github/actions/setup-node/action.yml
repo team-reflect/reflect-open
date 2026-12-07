@@ -1,12 +1,6 @@
 name: Set up Node.js and pnpm
 description: Installs Node.js, pnpm, and dependencies.
 
-inputs:
-  cache:
-    description: Whether to use the turbo remote cache.
-    required: false
-    default: 'true'
-
 runs:
   using: composite
   steps:
@@ -33,7 +27,7 @@ runs:
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
         run_install: false
-        # Note we disable caching here because installing dependencies from scratch is faster than restoring the cache.
+        # Note: we disable caching here because installing dependencies from scratch is faster than restoring the cache.
         cache: false
 
     - name: Install dependencies
@@ -56,8 +50,7 @@ runs:
     - name: Set up turborepo remote cache
       uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
       if: >-
-        inputs.cache == 'true'
-        && steps.oidc.outputs.available == 'true'
+        steps.oidc.outputs.available == 'true'
         && github.repository == 'team-reflect/reflect-open'
         && github.event.pull_request.head.repo.fork != true
       with:
