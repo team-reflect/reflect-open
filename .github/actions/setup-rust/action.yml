@@ -62,8 +62,6 @@ runs:
           echo "drive-segment=${GITHUB_WORKSPACE:0:1}/" >> "$GITHUB_OUTPUT"
         fi
 
-    # Uses the mbx that mise installed. A push to master or a workflow_dispatch
-    # saves the cache. https://mr-boxington.jdx.dev/github-action
     - name: Set up mbx
       uses: jdx/mr-boxington-action@03efec5a4a796908e6d590288858f9781069173b # v1.8.1
       with:
