@@ -48,6 +48,7 @@ function setup(options?: {
     commands.handle(id, () => void ran.push(id), handlers.signal)
   }
   const windows = createTestWindowService({
+    // FIXME: why do we need ... here?
     ...(options?.label !== undefined ? { label: options.label } : {}),
     ...(options?.focusMainWindow !== undefined ? { focusMainWindow: options.focusMainWindow } : {}),
   })
