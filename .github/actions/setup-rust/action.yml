@@ -6,6 +6,10 @@ inputs:
     description: Whether to restore and save the caches.
     required: false
     default: 'true'
+  mbx-cache:
+    description: Whether to restore and save the mbx build cache.
+    required: false
+    default: 'true'
   cache-scope:
     description: The name of the mbx cache that this job restores and saves.
     required: false
@@ -65,7 +69,7 @@ runs:
     - name: Set up mbx
       uses: jdx/mr-boxington-action@03efec5a4a796908e6d590288858f9781069173b # v1.8.1
       with:
-        backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
+        backend: ${{ inputs.cache == 'true' && inputs.mbx-cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
         cache-key: |
