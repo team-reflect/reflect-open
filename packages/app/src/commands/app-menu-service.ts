@@ -1,6 +1,10 @@
 import type { MaybePromise } from '@reflect/utils'
 import type { IpcBridgeService, LoggerService, PlatformFacts, Unlisten } from '@reflect/core'
-import { MAIN_WINDOW_LABEL, type WindowService } from '../app/window-service.ts'
+import {
+  MAIN_WINDOW_LABEL,
+  WINDOW_COMMAND_EVENT,
+  type WindowService,
+} from '../app/window-service.ts'
 import { bindingToAccelerator } from './accelerator.ts'
 import { APP_COMMANDS, type AppCommandId } from './app-commands.ts'
 import type { CommandService } from './command-service.ts'
@@ -87,11 +91,6 @@ export interface NativeAppMenu {
 export interface AppMenuHost {
   buildAppMenu(submenus: readonly NativeSubmenu[]): MaybePromise<NativeAppMenu>
 }
-
-/**
- * The window event that carries a command to the webview that runs it.
- */
-const WINDOW_COMMAND_EVENT = 'reflect://window-command'
 
 /**
  * The native macOS application menu and cross-window command dispatch. Command

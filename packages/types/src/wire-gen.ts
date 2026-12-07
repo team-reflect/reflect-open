@@ -2941,6 +2941,22 @@ export type WindowBootstrap = {
 }
 
 /**
+ *  An event addressed to one window (`emit_to` / `listen`). The serde name is
+ *  the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
+ */
+export type WindowEventName =
+  /**  Asks a secondary note window to re-navigate to a `reflect://` link. */
+  | 'window:navigate'
+  /**  Delivers an app command id from one window to another. */
+  | 'window:command'
+
+/**  Maps each [`WindowEventName`] to its payload type in TypeScript. */
+export type WindowEvents = {
+  'window:navigate': string
+  'window:command': string
+}
+
+/**
  * The name of every command that writes the index.
  */
 export type IndexWriteCommand =

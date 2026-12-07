@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use reflect_core::Core;
 use reflect_types::WindowBootstrap;
+use reflect_types::events::WindowEventName;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -64,7 +65,7 @@ pub const NOTE_WINDOW_PREFIX: &str = "note-";
 /// may have navigated elsewhere since it opened, so a focus alone could
 /// surface the wrong note — the payload (the deep link) re-navigates it to the
 /// requested target.
-const WINDOW_NAVIGATE_EVENT: &str = "window:navigate";
+const WINDOW_NAVIGATE_EVENT: &str = WindowEventName::WindowNavigate.as_str();
 
 /// Window properties that survive a desktop restart.
 ///

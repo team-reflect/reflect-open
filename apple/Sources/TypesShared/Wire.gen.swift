@@ -5936,6 +5936,13 @@ public struct WindowBootstrap: Codable, Sendable, Equatable {
     }
 }
 
+/// An event addressed to one window (`emit_to` / `listen`). The serde name is
+/// the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
+public enum WindowEventName: String, Codable, Sendable, Equatable, CaseIterable {
+    case windowNavigate = "window:navigate"
+    case windowCommand = "window:command"
+}
+
 
 /// The capture inbox names and limits.
 public enum CaptureConstants {

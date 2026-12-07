@@ -203,7 +203,7 @@ describe('createWindowService', () => {
         emitTo,
         hide,
         listen: (event, handler): Unlisten => {
-          handlers.set(event, handler)
+          handlers.set(event, (payload) => handler(payload as never))
           return removed
         },
         onCloseRequested: (handler) => {
@@ -214,18 +214,18 @@ describe('createWindowService', () => {
     })
     const received = vi.fn()
 
-    const unlistenEvent = window.subscribeWindowEvent('menu', received)
+    const unlistenEvent = window.subscribeWindowEvent('window:command', received)
     const unlistenClose = window.onCloseRequested(noop)
     await settle()
-    handlers.get('menu')?.('note.find')
-    await window.emitTo('note-2', 'menu', 'note.find')
+    handlers.get('window:command')?.('note.find')
+    await window.emitTo('note-2', 'window:command', 'note.find')
     await window.hide()
     unlistenEvent()
     unlistenClose()
 
     expect(await window.focusedWindowLabel()).toBe('note-2')
     expect(received).toHaveBeenCalledWith('note.find')
-    expect(emitTo).toHaveBeenCalledWith('note-2', 'menu', 'note.find')
+    expect(emitTo).toHaveBeenCalledWith('note-2', 'window:command', 'note.find')
     expect(hide).toHaveBeenCalledOnce()
     expect(closeHandler).not.toBeNull()
     expect(removed).toHaveBeenCalledTimes(2)

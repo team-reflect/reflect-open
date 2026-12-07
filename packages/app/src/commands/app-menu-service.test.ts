@@ -160,7 +160,7 @@ describe('install', () => {
 })
 
 describe('menu command dispatch', () => {
-  const event = 'reflect://window-command'
+  const event = 'window:command' as const
 
   it('sends a focused-window menu action to the focused note window', async () => {
     const { menu, windows, ran } = setup()
@@ -251,7 +251,7 @@ describe('menu command dispatch', () => {
 
     windows.emitWindowEvent(event, 'note.find')
     windows.emitWindowEvent(event, 'nav.today')
-    windows.emitWindowEvent(event, { command: 'note.find' })
+    windows.emitWindowEvent(event, { command: 'note.find' } as unknown as string)
     unlisten()
     windows.emitWindowEvent(event, 'note.find')
 

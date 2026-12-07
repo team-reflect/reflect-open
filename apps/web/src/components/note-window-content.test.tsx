@@ -104,7 +104,7 @@ describe('note window commands', () => {
 
   it('runs the history menu commands routed to the note window', async () => {
     const { result, appServices } = await renderNoteWindowWithHistory()
-    const windowEvent = 'reflect://window-command'
+    const windowEvent = 'window:command' as const
     onTestFinished(appServices.appMenu.connect())
 
     await act(() => appServices.window.emitWindowEvent(windowEvent, 'history.back'))
@@ -116,7 +116,7 @@ describe('note window commands', () => {
 
   it('hands off main-window shortcuts directly to the main window on every desktop platform', async () => {
     const { appServices } = await renderNoteWindowWithHistory()
-    const windowEvent = 'reflect://window-command'
+    const windowEvent = 'window:command' as const
     expect(appServices.appMenu.isInstalled()).toBe(false)
 
     const today = await act(() => press('d'))
@@ -164,7 +164,7 @@ describe('note window commands', () => {
 
     expect(sidebar.defaultPrevented).toBe(true)
     expect(appServices.window.emitted()).toEqual([
-      { label: 'main', event: 'reflect://window-command', payload: 'sidebar.toggle' },
+      { label: 'main', event: 'window:command', payload: 'sidebar.toggle' },
     ])
   })
 
