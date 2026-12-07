@@ -14,6 +14,10 @@ inputs:
     description: Whether mbx caches native links. `auto` caches them on Linux.
     required: false
     default: auto
+  targets:
+    description: Space-separated extra Rust targets to install with `rustup target add`.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -37,7 +41,12 @@ runs:
       with:
         version: 2026.11.14
         cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
-        cache_key_prefix: mise-v2
+        cache_key_prefix: mise-v2-${{ inputs.targets || 'default' }}
+
+    - name: Install extra Rust targets
+      if: inputs.targets != ''
+      shell: bash
+      run: rustup target add ${{ inputs.targets }}
 
     - name: Print rustc version
       shell: bash
