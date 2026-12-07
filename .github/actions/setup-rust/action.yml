@@ -41,7 +41,7 @@ runs:
       with:
         version: 2026.11.14
         cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
-        cache_key_prefix: mise-v2-${{ inputs.targets || 'default' }}
+        cache_key_prefix: mise-v3-${{ inputs.targets || 'default' }}
 
     - name: Install extra Rust targets
       if: inputs.targets != ''
