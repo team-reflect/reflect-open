@@ -16,6 +16,7 @@ export function useDevtoolsCommand(): void {
     try {
       await app.window.toggleDevtools()
     } catch {
+      // FIXME: print log
       // Best effort: a debug affordance never interrupts the user.
     }
   })
