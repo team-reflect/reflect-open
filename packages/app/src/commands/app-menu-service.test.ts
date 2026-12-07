@@ -30,6 +30,7 @@ const LAYOUT: AppSubmenuLayout[] = [
 ]
 
 function setup(options?: {
+  // FIXME: label?: string|undefined
   label?: string
   platform?: TestPlatformOptions
   failPaste?: boolean
