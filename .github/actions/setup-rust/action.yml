@@ -66,7 +66,7 @@ runs:
       # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
       run: |
         if [ "$RUNNER_OS" = Windows ]; then
-          echo "drive-segment=${GITHUB_WORKSPACE:0:1}/" >> "$GITHUB_OUTPUT"
+          echo "drive-segment=${GITHUB_WORKSPACE:0:1}" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Set up mbx
@@ -76,7 +76,7 @@ runs:
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
         cache-key: |
-          mbx-v7/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v7/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
         save-on-workflow-dispatch: true
