@@ -22,7 +22,7 @@ runs:
       shell: bash
       run: echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
 
-    - name: 'FIXME: make a good name here'
+    - name: 'Disable Cargo dev debug info'
       shell: bash
       run: echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
 
@@ -89,7 +89,7 @@ runs:
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
         cache-key: |
-          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
+          mbx-v6/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
+          mbx-v6/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
         save-on-workflow-dispatch: true
