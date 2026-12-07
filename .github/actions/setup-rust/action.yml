@@ -56,10 +56,6 @@ runs:
       shell: bash
       run: echo "MBX_BUILD_SCRIPT_EXECUTION=0" >> "$GITHUB_ENV"
 
-    - name: Keep OUT_DIR in each target directory
-      shell: bash
-      run: echo "MBX_SHARE_OUT_DIR=0" >> "$GITHUB_ENV"
-
     - name: Find the workspace drive
       id: workspace
       shell: bash
