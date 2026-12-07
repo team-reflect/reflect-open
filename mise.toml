@@ -3,7 +3,7 @@
 idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
-mr-boxington = "1.31.0"
+"mr-boxington" = "2.0.1"
 "github:Boshen/cargo-shear" = "1.14.0"
 "github:bbqsrc/cargo-ndk" = "4.1.2"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
