@@ -18,19 +18,30 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Configure cargo
+    - name: Enable colors in Cargo output
+      shell: bash
+      run: echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
+
+    - name: 'FIXME: make a good name here'
+      shell: bash
+      run: echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
+
+    - name: Store rustup inside mise cache
       shell: bash
       run: |
-        echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
-        echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "RUSTUP_HOME=$LOCALAPPDATA\\mise\\rustup" >> "$GITHUB_ENV"
+        else
+          echo "RUSTUP_HOME=$HOME/.local/share/mise/rustup" >> "$GITHUB_ENV"
+        fi
 
-    # Installs the Rust toolchain through rustup, mbx and the other tools, and
-    # puts mise's `cargo` wrapper first on PATH, so `cargo` runs through mbx.
+    # Installs the Rust toolchain through rustup, mbx and the other tools.
     - name: Install mise and tools
       uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       with:
         version: 2026.11.14
         cache: ${{ inputs.cache }}
+        cache_key_prefix: mise-v2
 
     - name: Print rustc version
       shell: bash
