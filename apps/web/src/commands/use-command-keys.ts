@@ -34,6 +34,13 @@ export function useCommandKeys(): void {
       if (id === null || HISTORY_COMMAND_IDS.has(id) !== history) {
         return
       }
+      const isSecondaryMainCommand =
+        !appWindow.isMainWindow() && APP_COMMANDS[id].target === 'main-window'
+      if (isSecondaryMainCommand && commands.isBlocked(id)) {
+        // Consume the chord so macOS AppKit does not route it to `main`.
+        event.preventDefault()
+        return
+      }
       // Only the main window installs the macOS app menu, so `isInstalled()`
       // stays false in note windows even though the app-wide menu is active.
       const nativeMenuActive =
@@ -41,12 +48,7 @@ export function useCommandKeys(): void {
       if (nativeMenuActive && NATIVE_MACOS_MENU_COMMAND_IDS.has(id)) {
         return
       }
-      if (!appWindow.isMainWindow() && APP_COMMANDS[id].target === 'main-window') {
-        if (commands.isBlocked(id)) {
-          // Consume the chord so macOS AppKit does not route it to `main`.
-          event.preventDefault()
-          return
-        }
+      if (isSecondaryMainCommand) {
         void appMenu.handOffToMainWindow(id)
         // Keeps a matching native menu accelerator from firing a second time.
         event.preventDefault()

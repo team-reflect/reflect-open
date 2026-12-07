@@ -140,8 +140,10 @@ describe('note window commands', () => {
     appServices.commands.block([], block.signal)
 
     const today = await act(() => press('d'))
+    const sidebar = await act(() => press('\\'))
 
     expect(today.defaultPrevented).toBe(true)
+    expect(sidebar.defaultPrevented).toBe(true)
     expect(appServices.window.emitted()).toEqual([])
   })
 
