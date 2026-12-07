@@ -23,6 +23,7 @@ import {
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { exec } from './exec.ts'
+import { ensureRustTargets } from './rust-targets.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT_DIR, 'target')
@@ -84,6 +85,7 @@ async function main(): Promise<void> {
   })
   const profile = values.debug ? 'debug' : 'release'
   const targets = selectTargets(values.sdk)
+  await ensureRustTargets(targets)
 
   const cargoArgs = [
     'build',
