@@ -34,6 +34,7 @@ runs:
         else
           echo "RUSTUP_HOME=$HOME/.local/share/mise/rustup" >> "$GITHUB_ENV"
         fi
+        echo "RUSTUP_AUTO_INSTALL=0" >> "$GITHUB_ENV"
 
     # Installs the Rust toolchain through rustup, mbx and the other tools.
     - name: Install mise and tools
@@ -51,27 +52,14 @@ runs:
       shell: bash
       run: command -v cargo
 
-    # mbx replays a cached build-script run, OUT_DIR included. The OUT_DIR of
-    # llama-cpp-sys-2 holds a CMake build directory with absolute paths, so a
-    # replay in another checkout fails.
-    # https://github.com/jdx/mr-boxington/blob/v1.31.0/docs/limits.md#build-script-execution-follows-cargos-freshness-inputs
     - name: Run build scripts without the mbx cache
       shell: bash
       run: echo "MBX_BUILD_SCRIPT_EXECUTION=0" >> "$GITHUB_ENV"
 
-    # mbx moves OUT_DIR to a directory that the clippy and test target
-    # directories share. The CMake cache of llama-cpp-sys-2 records one target
-    # directory, so the second build fails. This keeps Cargo's own OUT_DIR.
-    # https://github.com/jdx/mr-boxington/blob/v1.31.0/docs/limits.md#out-dir-sharing
     - name: Keep OUT_DIR in each target directory
       shell: bash
       run: echo "MBX_SHARE_OUT_DIR=0" >> "$GITHUB_ENV"
 
-    # actions/cache stores the mbx bundle, which is outside the workspace,
-    # relative to the workspace. A bundle saved with the workspace on C:
-    # restores to the wrong drive when the workspace is on D:, so the key
-    # holds the workspace drive on Windows.
-    # https://github.com/actions/toolkit/blob/0c3a9c332b678ff1e776f93d728a4ad279803abe/packages/cache/src/internal/cacheUtils.ts#L56-L58
     - name: Find the workspace drive
       id: workspace
       shell: bash
