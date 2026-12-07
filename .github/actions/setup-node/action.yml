@@ -29,11 +29,16 @@ runs:
         echo "TURBO_LOG_ORDER=stream" >> $GITHUB_ENV
         echo "TURBO_CONCURRENCY=1" >> $GITHUB_ENV
 
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+
     - name: Install pnpm
       uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
       with:
         cache: ${{ inputs.cache }}
         save-cache: ${{ inputs.save-pnpm-cache }}
+        node-version-file: false
         install: false
 
     - name: Install dependencies

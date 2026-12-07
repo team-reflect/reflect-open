@@ -1,6 +1,6 @@
 #!/bin/bash
 # The "Build Rust core" phase of Reflect.xcodeproj: builds
-# apps/ios/build/rust/ReflectCore.xcframework through scripts/build-ffi.ts for the
+# apps/ios/build/rust/ReflectCore.xcframework through scripts/build-ios-ffi.ts for the
 # SDK of the current build. A Debug build uses the dev profile. A Debug-Dev
 # simulator build runs the `reflect-ffi#build:ios-simulator` turbo task, which
 # restores the xcframework from the turbo cache when the Rust inputs match.
@@ -23,9 +23,9 @@ source apps/ios/.xcode.env.local
 if [ "${CONFIGURATION:?}" = "Debug-Dev" ] && [ "${PLATFORM_NAME:?}" = iphonesimulator ]; then
   command=(node_modules/.bin/turbo run build:ios-simulator --filter=reflect-ffi)
 elif [ "$CONFIGURATION" = "Debug-Dev" ]; then
-  command=(node scripts/build-ffi.ts --sdk "$PLATFORM_NAME" --debug)
+  command=(node scripts/build-ios-ffi.ts --sdk "$PLATFORM_NAME" --debug)
 else
-  command=(node scripts/build-ffi.ts --sdk "$PLATFORM_NAME")
+  command=(node scripts/build-ios-ffi.ts --sdk "$PLATFORM_NAME")
 fi
 
 keep=(

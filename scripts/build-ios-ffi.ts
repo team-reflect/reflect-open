@@ -3,7 +3,7 @@
 // regenerates the committed header crates/ffi/include/reflect_core.h, so a
 // stale header shows up as a git diff.
 //
-//   pnpm build:ffi [--debug] [--sdk <sdk>]
+//   pnpm build:ios:ffi [--debug] [--sdk <sdk>]
 //
 //   --debug   Dev profile
 //   --sdk     Build one slice only: `iphoneos` or `iphonesimulator`
@@ -23,6 +23,7 @@ import {
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { exec } from './exec.ts'
+import { ensureRustTargets } from './rust-targets.ts'
 
 const ROOT_DIR = join(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT_DIR, 'target')
@@ -46,7 +47,7 @@ const TARGET_BY_SDK: Record<string, string> = {
 }
 
 function log(message: string): void {
-  console.log(`[build-ffi] ${message}`)
+  console.log(`[build-ios-ffi] ${message}`)
 }
 
 /**
@@ -84,6 +85,7 @@ async function main(): Promise<void> {
   })
   const profile = values.debug ? 'debug' : 'release'
   const targets = selectTargets(values.sdk)
+  await ensureRustTargets(targets)
 
   const cargoArgs = [
     'build',

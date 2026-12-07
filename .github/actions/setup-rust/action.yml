@@ -3,7 +3,7 @@ description: Installs mise, the tools in `mise.toml` (Rust and mbx included), an
 
 inputs:
   cache:
-    description: Whether to restore and save the caches.
+    description: Whether to restore and save the caches. Available values are 'true', 'false', or 'mise-only'.
     required: false
     default: 'true'
   cache-scope:
@@ -14,30 +14,39 @@ inputs:
     description: Whether mbx caches native links. `auto` caches them on Linux.
     required: false
     default: auto
+  targets:
+    description: Space-separated extra Rust targets to install with `rustup target add`.
+    required: false
+    default: ''
 
 runs:
   using: composite
   steps:
-    - name: Configure cargo
+    - name: Enable colors in Cargo output
+      shell: bash
+      run: echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
+
+    - name: 'Disable Cargo dev debug info'
+      shell: bash
+      run: echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
+
+    - name: Store rustup inside mise cache
       shell: bash
       run: |
-        echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
-        echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
+        echo "MISE_DATA_DIR=$RUNNER_TEMP/mise" >> "$GITHUB_ENV"
+        echo "RUSTUP_HOME=$RUNNER_TEMP/mise/rustup" >> "$GITHUB_ENV"
 
-    - name: Configure cache compression
-      shell: bash
-      run: |
-        # actions/cache runs zstd without a level, so zstd reads ZSTD_CLEVEL.
-        # https://github.com/actions/toolkit/blob/0c3a9c332b678ff1e776f93d728a4ad279803abe/packages/cache/src/internal/tar.ts#L239
-        echo "ZSTD_CLEVEL=10" >> "$GITHUB_ENV"
-
-    # Installs the Rust toolchain through rustup, mbx and the other tools, and
-    # puts mise's `cargo` wrapper first on PATH, so `cargo` runs through mbx.
     - name: Install mise and tools
       uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       with:
         version: 2026.11.14
-        cache: ${{ inputs.cache }}
+        cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
+        cache_key_prefix: mise-v3-${{ inputs.targets || 'default' }}
+
+    - name: Install extra Rust targets
+      if: inputs.targets != ''
+      shell: bash
+      run: rustup target add ${{ inputs.targets }}
 
     - name: Print rustc version
       shell: bash
@@ -47,45 +56,27 @@ runs:
       shell: bash
       run: command -v cargo
 
-    # mbx replays a cached build-script run, OUT_DIR included. The OUT_DIR of
-    # llama-cpp-sys-2 holds a CMake build directory with absolute paths, so a
-    # replay in another checkout fails.
-    # https://github.com/jdx/mr-boxington/blob/v1.31.0/docs/limits.md#build-script-execution-follows-cargos-freshness-inputs
     - name: Run build scripts without the mbx cache
       shell: bash
       run: echo "MBX_BUILD_SCRIPT_EXECUTION=0" >> "$GITHUB_ENV"
 
-    # mbx moves OUT_DIR to a directory that the clippy and test target
-    # directories share. The CMake cache of llama-cpp-sys-2 records one target
-    # directory, so the second build fails. This keeps Cargo's own OUT_DIR.
-    # https://github.com/jdx/mr-boxington/blob/v1.31.0/docs/limits.md#out-dir-sharing
-    - name: Keep OUT_DIR in each target directory
-      shell: bash
-      run: echo "MBX_SHARE_OUT_DIR=0" >> "$GITHUB_ENV"
-
-    # actions/cache stores the mbx bundle, which is outside the workspace,
-    # relative to the workspace. A bundle saved with the workspace on C:
-    # restores to the wrong drive when the workspace is on D:, so the key
-    # holds the workspace drive on Windows.
-    # https://github.com/actions/toolkit/blob/0c3a9c332b678ff1e776f93d728a4ad279803abe/packages/cache/src/internal/cacheUtils.ts#L56-L58
     - name: Find the workspace drive
       id: workspace
       shell: bash
+      # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
       run: |
         if [ "$RUNNER_OS" = Windows ]; then
-          echo "drive-segment=${GITHUB_WORKSPACE:0:1}/" >> "$GITHUB_OUTPUT"
+          echo "drive-segment=${GITHUB_WORKSPACE:0:1}" >> "$GITHUB_OUTPUT"
         fi
 
-    # Uses the mbx that mise installed. A push to master or a workflow_dispatch
-    # saves the cache. https://mr-boxington.jdx.dev/github-action
     - name: Set up mbx
-      uses: jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd # v1.7.4
+      uses: jdx/mr-boxington-action@03efec5a4a796908e6d590288858f9781069173b # v1.8.1
       with:
         backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
-        github-cache-mode: objects
+        github-cache-mode: target
         cache-key: |
-          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/${{ hashFiles('Cargo.lock') }}
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v5/${{ runner.os }}/${{ runner.arch }}/${{ steps.workspace.outputs.drive-segment }}${{ inputs.cache-scope }}/
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
         save-on-workflow-dispatch: true

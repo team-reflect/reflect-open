@@ -234,7 +234,7 @@ async function run(jobName: JobName): Promise<void> {
   // pnpm puts node_modules/.bin on PATH for the tasks that run a binary.
   // `--continue` runs every task whose dependencies succeeded, so one failure
   // does not hide the others.
-  const args = ['turbo', 'run', ...job.tasks, '--continue=dependencies-successful', '--summarize']
+  const args = ['turbo', 'run', ...job.tasks, '--summarize']
   const startMs = Date.now()
   const { ok } = await exec('pnpm', args, { env: { ...job.env }, throwOnError: false })
   process.exitCode = ok ? 0 : 1

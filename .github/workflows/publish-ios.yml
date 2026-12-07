@@ -75,6 +75,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache-links: 'false'
+          targets: aarch64-apple-ios
 
       - name: Resolve build number
         id: build_number

@@ -42,7 +42,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         if: github.event_name == 'pull_request'
         with:
-          cache-scope: node
+          cache: mise-only
 
       - id: plan
         env:
@@ -145,6 +145,8 @@ jobs:
       - uses: ./.github/actions/setup-node
 
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: mise-only
 
       - run: node scripts/ci-turbo.ts run test-swift
 
@@ -166,6 +168,8 @@ jobs:
       - uses: ./.github/actions/setup-node
 
       - uses: ./.github/actions/setup-rust
+        with:
+          targets: aarch64-apple-ios-sim
 
       # The simulator is not a task output: it lives outside the repo and
       # depends on the runner image.
@@ -296,6 +300,8 @@ jobs:
       - uses: ./.github/actions/setup-node
 
       - uses: ./.github/actions/setup-rust
+        with:
+          targets: aarch64-linux-android
 
       - name: Install the NDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"'
