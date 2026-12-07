@@ -54,6 +54,7 @@ runs:
     - name: Find the workspace drive
       id: workspace
       shell: bash
+      # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
       run: |
         if [ "$RUNNER_OS" = Windows ]; then
           echo "drive-segment=${GITHUB_WORKSPACE:0:1}/" >> "$GITHUB_OUTPUT"
