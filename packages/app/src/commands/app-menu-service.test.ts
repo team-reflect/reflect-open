@@ -30,12 +30,11 @@ const LAYOUT: AppSubmenuLayout[] = [
 ]
 
 function setup(options?: {
-  // FIXME: label?: string|undefined
-  label?: string
-  platform?: TestPlatformOptions
-  failPaste?: boolean
-  handled?: readonly AppCommandId[]
-  focusMainWindow?: () => Promise<void>
+  label?: string | undefined
+  platform?: TestPlatformOptions | undefined
+  failPaste?: boolean | undefined
+  handled?: readonly AppCommandId[] | undefined
+  focusMainWindow?: (() => Promise<void>) | undefined
 }) {
   const logger = createTestLoggerService()
   const commands = createCommandService({
@@ -49,9 +48,8 @@ function setup(options?: {
     commands.handle(id, () => void ran.push(id), handlers.signal)
   }
   const windows = createTestWindowService({
-    // FIXME: why do we need ... here?
-    ...(options?.label !== undefined ? { label: options.label } : {}),
-    ...(options?.focusMainWindow !== undefined ? { focusMainWindow: options.focusMainWindow } : {}),
+    label: options?.label,
+    focusMainWindow: options?.focusMainWindow,
   })
   const ipc = createTestIpcBridgeService({
     commands: options?.failPaste ? {} : { menu_install_paste_and_match_style: returnNull },

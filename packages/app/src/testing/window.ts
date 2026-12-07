@@ -53,8 +53,8 @@ export interface TestWindowService extends WindowService {
 export interface TestWindowServiceOptions {
   label?: string | undefined
   bootstrap?: WindowBootstrap | undefined
-  openNoteWindow?: (deepLink: string) => MaybePromise<boolean>
-  focusMainWindow?: () => MaybePromise<void>
+  openNoteWindow?: ((deepLink: string) => MaybePromise<boolean>) | undefined
+  focusMainWindow?: (() => MaybePromise<void>) | undefined
 }
 
 class TestWindowServiceImpl implements TestWindowService {
