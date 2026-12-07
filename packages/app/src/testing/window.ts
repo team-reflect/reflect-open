@@ -1,5 +1,5 @@
 import type { MaybePromise } from '@reflect/utils'
-import type { Unlisten, WindowBootstrap } from '@reflect/core'
+import type { Unlisten, WindowBootstrap, WindowEventName, WindowEvents } from '@reflect/core'
 import {
   MAIN_WINDOW_LABEL,
   type CloseRequestedHandler,
@@ -33,6 +33,7 @@ export interface TestWindowService extends WindowService {
   openedNoteWindows(): readonly string[]
   closeSecondaryWindowsCalls(): number
   revealMainWindowCalls(): number
+  focusMainWindowCalls(): number
   /**
    * The last title set, or `null`.
    */
@@ -42,8 +43,8 @@ export interface TestWindowService extends WindowService {
   /**
    * Deliver an event to {@link WindowService.subscribeWindowEvent} listeners.
    */
-  emitWindowEvent(event: string, payload: unknown): void
-  emitted(): readonly { label: string; event: string; payload: unknown }[]
+  emitWindowEvent<E extends WindowEventName>(event: E, payload: WindowEvents[E]): void
+  emitted(): readonly { label: string; event: WindowEventName; payload: unknown }[]
   setFocusedWindowLabel(label: string | null): void
   hidden(): boolean
   devtoolsToggles(): number
@@ -52,19 +53,21 @@ export interface TestWindowService extends WindowService {
 export interface TestWindowServiceOptions {
   label?: string | undefined
   bootstrap?: WindowBootstrap | undefined
-  openNoteWindow?: (deepLink: string) => MaybePromise<boolean>
+  openNoteWindow?: ((deepLink: string) => MaybePromise<boolean>) | undefined
+  focusMainWindow?: (() => MaybePromise<void>) | undefined
 }
 
 class TestWindowServiceImpl implements TestWindowService {
   readonly #options: TestWindowServiceOptions | undefined
   readonly #opened: string[] = []
-  readonly #emittedEvents: { label: string; event: string; payload: unknown }[] = []
+  readonly #emittedEvents: { label: string; event: WindowEventName; payload: unknown }[] = []
   readonly #navigate = new Listeners<[url: string]>()
   readonly #indexCommitted = new Listeners()
-  readonly #windowEvents = new Map<string, Listeners<[payload: unknown]>>()
+  readonly #windowEvents = new Map<WindowEventName, Listeners<[payload: unknown]>>()
   readonly #closeHandlers = new Set<CloseRequestedHandler>()
   #closeCalls = 0
   #revealCalls = 0
+  #focusMainCalls = 0
   #currentTitle: string | null = null
   #focused: string | null
   #isHidden = false
@@ -95,6 +98,11 @@ class TestWindowServiceImpl implements TestWindowService {
     this.#revealCalls += 1
   }
 
+  async focusMainWindow(): Promise<void> {
+    this.#focusMainCalls += 1
+    await this.#options?.focusMainWindow?.()
+  }
+
   closeSecondaryWindows(): void {
     this.#closeCalls += 1
   }
@@ -114,20 +122,25 @@ class TestWindowServiceImpl implements TestWindowService {
     return this.#indexCommitted.add(listener)
   }
 
-  subscribeWindowEvent(event: string, listener: (payload: unknown) => void): Unlisten {
+  subscribeWindowEvent<E extends WindowEventName>(
+    event: E,
+    listener: (payload: WindowEvents[E]) => void,
+  ): Unlisten {
     let listeners = this.#windowEvents.get(event)
     if (listeners === undefined) {
       listeners = new Listeners<[payload: unknown]>()
       this.#windowEvents.set(event, listeners)
     }
-    return listeners.add(listener)
+    return listeners.add((payload) => {
+      listener(payload as WindowEvents[E])
+    })
   }
 
   focusedWindowLabel(): string | null {
     return this.#focused
   }
 
-  emitTo(target: string, event: string, payload: unknown): void {
+  emitTo<E extends WindowEventName>(target: string, event: E, payload: WindowEvents[E]): void {
     this.#emittedEvents.push({ label: target, event, payload })
   }
 
@@ -158,6 +171,10 @@ class TestWindowServiceImpl implements TestWindowService {
     return this.#revealCalls
   }
 
+  focusMainWindowCalls(): number {
+    return this.#focusMainCalls
+  }
+
   title(): string | null {
     return this.#currentTitle
   }
@@ -170,11 +187,11 @@ class TestWindowServiceImpl implements TestWindowService {
     this.#indexCommitted.emit()
   }
 
-  emitWindowEvent(event: string, payload: unknown): void {
+  emitWindowEvent<E extends WindowEventName>(event: E, payload: WindowEvents[E]): void {
     this.#windowEvents.get(event)?.emit(payload)
   }
 
-  emitted(): readonly { label: string; event: string; payload: unknown }[] {
+  emitted(): readonly { label: string; event: WindowEventName; payload: unknown }[] {
     return [...this.#emittedEvents]
   }
 

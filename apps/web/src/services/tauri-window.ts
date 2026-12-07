@@ -2,7 +2,7 @@ import { emitTo } from '@tauri-apps/api/event'
 import { getAllWebviewWindows, getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { MAIN_WINDOW_LABEL, type WindowHost } from '@reflect/app'
-import type { LoggerService, Unlisten } from '@reflect/core'
+import type { LoggerService, Unlisten, WindowEventName, WindowEvents } from '@reflect/core'
 
 type CloseRequestedHandler = Parameters<WindowHost['onCloseRequested']>[0]
 
@@ -21,7 +21,8 @@ async function focusedLabel(): Promise<string | null> {
   const focused = await Promise.all(
     windows.map(async (window) => {
       try {
-        return (await window.isFocused()) ? window.label : null
+        const isFocused = await window.isFocused()
+        return isFocused ? window.label : null
       } catch {
         // A window can close between enumeration and the focus check.
         return null
@@ -51,12 +52,19 @@ class TauriWindowHostImpl implements WindowHost {
     return focusedLabel()
   }
 
-  async emitTo(label: string, event: string, payload: unknown): Promise<void> {
+  async emitTo<E extends WindowEventName>(
+    label: string,
+    event: E,
+    payload: WindowEvents[E],
+  ): Promise<void> {
     await emitTo({ kind: 'WebviewWindow', label }, event, payload)
   }
 
-  async listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten> {
-    return await getCurrentWebviewWindow().listen<unknown>(event, ({ payload }) => {
+  async listen<E extends WindowEventName>(
+    event: E,
+    handler: (payload: WindowEvents[E]) => void,
+  ): Promise<Unlisten> {
+    return await getCurrentWebviewWindow().listen<WindowEvents[E]>(event, ({ payload }) => {
       handler(payload)
     })
   }

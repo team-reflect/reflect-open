@@ -235,6 +235,7 @@ export {
   type GraphImportSummary,
   type WindowBootstrap,
 } from './graph/schemas.ts'
+export { type WindowEventName, type WindowEvents } from '@reflect/types'
 export { type EmbedMediaService } from './embeds/embed-media-service.ts'
 
 export {

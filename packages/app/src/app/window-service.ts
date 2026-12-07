@@ -7,6 +7,8 @@ import {
   type LoggerService,
   type Unlisten,
   type WindowBootstrap,
+  type WindowEventName,
+  type WindowEvents,
 } from '@reflect/core'
 import { z } from 'zod'
 import { noop } from '@ocavue/utils'
@@ -19,7 +21,12 @@ export const MAIN_WINDOW_LABEL = 'main'
 /**
  * The shell's `emit_to` request that a note window re-navigate to a `reflect://` link.
  */
-export const WINDOW_NAVIGATE_EVENT = 'window:navigate'
+export const WINDOW_NAVIGATE_EVENT = 'window:navigate' satisfies WindowEventName
+
+/**
+ * The window event that carries an app command id from one window to another.
+ */
+export const WINDOW_COMMAND_EVENT = 'window:command' satisfies WindowEventName
 
 export interface CloseRequestedEvent {
   /**
@@ -47,11 +54,18 @@ export interface WindowHost {
    * The label of the focused webview window, or `null` when none has focus.
    */
   focusedWindowLabel(): MaybePromise<string | null>
-  emitTo(label: string, event: string, payload: unknown): MaybePromise<void>
+  emitTo<E extends WindowEventName>(
+    label: string,
+    event: E,
+    payload: WindowEvents[E],
+  ): MaybePromise<void>
   /**
    * Listen for events addressed to this window.
    */
-  listen(event: string, handler: (payload: unknown) => void): MaybePromise<Unlisten>
+  listen<E extends WindowEventName>(
+    event: E,
+    handler: (payload: WindowEvents[E]) => void,
+  ): MaybePromise<Unlisten>
   onCloseRequested(handler: CloseRequestedHandler): MaybePromise<Unlisten>
   hide(): MaybePromise<void>
 }
@@ -79,6 +93,10 @@ export interface WindowService {
    */
   revealMainWindow(): MaybePromise<void>
   /**
+   * Show, unminimize, and focus the main window. Never rejects.
+   */
+  focusMainWindow(): MaybePromise<void>
+  /**
    * Adopt the main window's open graph and index sessions in a note window.
    */
   bootstrap(): MaybePromise<WindowBootstrap>
@@ -90,13 +108,20 @@ export interface WindowService {
   /**
    * Listen for an event that another window sent here with {@link emitTo}.
    */
-  subscribeWindowEvent(event: string, listener: (payload: unknown) => void): Unlisten
+  subscribeWindowEvent<E extends WindowEventName>(
+    event: E,
+    listener: (payload: WindowEvents[E]) => void,
+  ): Unlisten
   focusedWindowLabel(): MaybePromise<string | null>
-  emitTo(label: string, event: string, payload: unknown): MaybePromise<void>
+  emitTo<E extends WindowEventName>(
+    label: string,
+    event: E,
+    payload: WindowEvents[E],
+  ): MaybePromise<void>
   onCloseRequested(handler: CloseRequestedHandler): Unlisten
   hide(): MaybePromise<void>
   /**
-   * Open or close the native web inspector of this window.
+   * Open or close the native web inspector of this window. Never rejects.
    */
   toggleDevtools(): MaybePromise<void>
 }
@@ -172,6 +197,18 @@ class WindowServiceImpl implements WindowService {
     }
   }
 
+  async focusMainWindow(): Promise<void> {
+    const { ipc, host, logger } = this.#deps
+    if (!host.multiWindow) {
+      return
+    }
+    try {
+      await ipc.call('focus_main_window', {})
+    } catch (cause) {
+      logger.error('focusing the main window failed:', errorMessage(cause))
+    }
+  }
+
   bootstrap(): Promise<WindowBootstrap> {
     return this.#deps.ipc.call('window_bootstrap', {})
   }
@@ -194,7 +231,10 @@ class WindowServiceImpl implements WindowService {
     })
   }
 
-  subscribeWindowEvent(event: string, listener: (payload: unknown) => void): Unlisten {
+  subscribeWindowEvent<E extends WindowEventName>(
+    event: E,
+    listener: (payload: WindowEvents[E]) => void,
+  ): Unlisten {
     return this.#track(() => this.#deps.host.listen(event, listener), event)
   }
 
@@ -202,7 +242,11 @@ class WindowServiceImpl implements WindowService {
     return this.#deps.host.focusedWindowLabel()
   }
 
-  emitTo(label: string, event: string, payload: unknown): MaybePromise<void> {
+  emitTo<E extends WindowEventName>(
+    label: string,
+    event: E,
+    payload: WindowEvents[E],
+  ): MaybePromise<void> {
     return this.#deps.host.emitTo(label, event, payload)
   }
 
@@ -215,7 +259,11 @@ class WindowServiceImpl implements WindowService {
   }
 
   async toggleDevtools(): Promise<void> {
-    await this.#deps.ipc.call('toggle_devtools', {})
+    try {
+      await this.#deps.ipc.call('toggle_devtools', {})
+    } catch (cause) {
+      this.#deps.logger.error('toggling devtools failed:', errorMessage(cause))
+    }
   }
 
   #track(register: () => MaybePromise<Unlisten>, what: string): Unlisten {
@@ -254,9 +302,12 @@ class SingleWindowHostImpl implements WindowHost {
     return MAIN_WINDOW_LABEL
   }
 
-  emitTo(_label: string, _event: string, _payload: unknown): void {}
+  emitTo<E extends WindowEventName>(_label: string, _event: E, _payload: WindowEvents[E]): void {}
 
-  listen(_event: string, _handler: (payload: unknown) => void): Unlisten {
+  listen<E extends WindowEventName>(
+    _event: E,
+    _handler: (payload: WindowEvents[E]) => void,
+  ): Unlisten {
     return noop
   }
 
