@@ -86,7 +86,7 @@ function press(key: string, options: KeyboardEventInit = {}): KeyboardEvent {
   return event
 }
 
-describe('note window history', () => {
+describe('note window commands', () => {
   it('⌘[ and ⌘] traverse the note window’s own history', async () => {
     const { result } = await renderNoteWindowWithHistory()
 
@@ -141,6 +141,16 @@ describe('note window history', () => {
     const today = await act(() => press('d'))
 
     expect(today.defaultPrevented).toBe(false)
+    expect(appServices.window.emitted()).toEqual([])
+  })
+
+  it('leaves native macOS menu-owned chords to AppKit in a macOS note window', async () => {
+    const { appServices } = await renderNoteWindowWithHistory()
+    expect(appServices.appMenu.isInstalled()).toBe(false)
+
+    const sidebar = await act(() => press('\\'))
+
+    expect(sidebar.defaultPrevented).toBe(false)
     expect(appServices.window.emitted()).toEqual([])
   })
 

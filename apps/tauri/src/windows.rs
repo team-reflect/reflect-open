@@ -227,8 +227,12 @@ fn reveal_note_window<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
 }
 
 fn surface_window<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
-    apply_theme_background(window);
-    if let Err(err) = window.unminimize() {
+    if !window.is_visible().unwrap_or(false) {
+        apply_theme_background(window);
+    }
+    if window.is_minimized().unwrap_or(false)
+        && let Err(err) = window.unminimize()
+    {
         tracing::warn!(error = %err, label = window.label(), "failed to unminimize window");
     }
     if let Err(err) = window.show() {

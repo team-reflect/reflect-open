@@ -33,11 +33,11 @@ export function useCommandKeys(): void {
       if (id === null || HISTORY_COMMAND_IDS.has(id) !== history) {
         return
       }
-      if (
-        platform.isMacosDesktop &&
-        appMenu.isInstalled() &&
-        NATIVE_MACOS_MENU_COMMAND_IDS.has(id)
-      ) {
+      // Only the main window installs the macOS app menu, so `isInstalled()`
+      // stays false in note windows even though the app-wide menu is active.
+      const nativeMenuActive =
+        platform.isMacosDesktop && (!appWindow.isMainWindow() || appMenu.isInstalled())
+      if (nativeMenuActive && NATIVE_MACOS_MENU_COMMAND_IDS.has(id)) {
         return
       }
       if (!appWindow.isMainWindow() && APP_COMMANDS[id].target === 'main-window') {

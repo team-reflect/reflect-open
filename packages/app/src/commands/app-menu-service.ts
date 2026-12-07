@@ -191,7 +191,7 @@ class AppMenuServiceImpl implements AppMenuService {
       this.#deps.commands.trigger(id)
       return
     }
-    void this.#dispatchToFocusedWindow(id)
+    void this.#routeMenuCommand(id)
   }
 
   connect(): Unlisten {
@@ -201,7 +201,9 @@ class AppMenuServiceImpl implements AppMenuService {
         return
       }
       if (this.#mainWindow) {
-        void this.#runMainCommandFromOtherWindow(id)
+        if (APP_COMMANDS[id].target === 'main-window') {
+          void this.#runMainCommandFromOtherWindow(id)
+        }
         return
       }
       if (APP_COMMANDS[id].target === 'focused-window') {
@@ -218,20 +220,13 @@ class AppMenuServiceImpl implements AppMenuService {
     }
   }
 
-  async #dispatchToFocusedWindow(commandId: AppCommandId): Promise<void> {
+  async #routeMenuCommand(commandId: AppCommandId): Promise<void> {
     const { window, logger } = this.#deps
     let focusedLabel: string | null = null
     try {
       focusedLabel = await window.focusedWindowLabel()
     } catch (cause) {
       logger.error('focused window lookup failed:', cause)
-      return
-    }
-
-    if (focusedLabel === null) {
-      // A menu activation can briefly leave macOS without a focused webview.
-      // Never guess `main`: acting on the wrong note is worse than leaving this
-      // one activation inert.
       return
     }
 
@@ -242,6 +237,13 @@ class AppMenuServiceImpl implements AppMenuService {
 
     if (APP_COMMANDS[commandId].target === 'main-window') {
       await this.#runMainCommandFromOtherWindow(commandId)
+      return
+    }
+
+    if (focusedLabel === null) {
+      // A menu activation can briefly leave macOS without a focused webview.
+      // Never guess `main` for a `focused-window` command: acting on the wrong
+      // note is worse than leaving this one activation inert.
       return
     }
 
@@ -260,6 +262,7 @@ class AppMenuServiceImpl implements AppMenuService {
     }
     // Surface the main window before running the command so navigation or
     // modal focus (e.g. `focusEditor` on Today) lands in a visible key window.
+    // If a modal in `main` blocks `trigger`, surfacing still reveals the modal.
     await this.#deps.window.focusMainWindow()
     this.#deps.commands.trigger(commandId)
   }

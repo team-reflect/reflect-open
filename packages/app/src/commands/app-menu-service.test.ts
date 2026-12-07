@@ -205,18 +205,19 @@ describe('menu command dispatch', () => {
     expect(ran).toEqual([])
   })
 
-  it('runs a menu action in the main window when it has focus', async () => {
-    const { menu, windows, ran } = setup()
+  it('runs a menu action in the main window when it has focus without refocusing', async () => {
+    const { menu, windows, ran } = setup({ handled: ['note.find', 'nav.today'] })
 
     menu.dispatchCommand('note.find')
+    menu.dispatchCommand('nav.today')
 
-    await vi.waitFor(() => expect(ran).toEqual(['note.find']))
+    await vi.waitFor(() => expect(ran).toEqual(['note.find', 'nav.today']))
     expect(windows.focusMainWindowCalls()).toBe(0)
     expect(windows.emitted()).toEqual([])
   })
 
-  it('does not guess the main window when no webview is focused', async () => {
-    const { menu, windows, ran } = setup()
+  it('does not guess the main window for focused-window commands when no webview is focused, but surfaces main for main-window commands', async () => {
+    const { menu, windows, ran } = setup({ handled: ['note.find', 'nav.today'] })
     windows.setFocusedWindowLabel(null)
     const focusedWindowLabel = vi.spyOn(windows, 'focusedWindowLabel')
 
@@ -224,8 +225,15 @@ describe('menu command dispatch', () => {
 
     await vi.waitFor(() => expect(focusedWindowLabel).toHaveBeenCalledTimes(1))
     await Promise.resolve()
+    expect(windows.focusMainWindowCalls()).toBe(0)
     expect(windows.emitted()).toEqual([])
     expect(ran).toEqual([])
+
+    menu.dispatchCommand('nav.today')
+
+    await vi.waitFor(() => expect(ran).toEqual(['nav.today']))
+    expect(windows.focusMainWindowCalls()).toBe(1)
+    expect(windows.emitted()).toEqual([])
   })
 
   it('runs in place outside a native shell, and ignores undeclared ids', () => {
@@ -236,7 +244,7 @@ describe('menu command dispatch', () => {
   })
 
   it('runs focused-window commands that arrive in a note webview and ignores main-window ones', () => {
-    const { menu, windows, ran } = setup({ label: 'note-1' })
+    const { menu, windows, ran } = setup({ label: 'note-1', handled: ['note.find', 'nav.today'] })
     const unlisten = menu.connect()
 
     windows.emitWindowEvent(event, 'note.find')
@@ -247,6 +255,28 @@ describe('menu command dispatch', () => {
 
     expect(ran).toEqual(['note.find'])
     expect(windows.emitted()).toEqual([])
+  })
+
+  it('ignores focused-window commands emitted to the main window', async () => {
+    const { menu, windows, ran } = setup({ handled: ['note.find', 'nav.today'] })
+    menu.connect()
+
+    windows.emitWindowEvent(event, 'note.find')
+    await Promise.resolve()
+
+    expect(windows.focusMainWindowCalls()).toBe(0)
+    expect(ran).toEqual([])
+  })
+
+  it('surfaces the main window to reveal a blocking modal when a handed-off command is blocked', async () => {
+    const { menu, commands, windows, ran } = setup({ handled: ['nav.today'] })
+    menu.connect()
+    commands.block([], new AbortController().signal)
+
+    windows.emitWindowEvent(event, 'nav.today')
+
+    await vi.waitFor(() => expect(windows.focusMainWindowCalls()).toBe(1))
+    expect(ran).toEqual([])
   })
 
   it('does not hand an unhandled focused-window command back to the main window', () => {
