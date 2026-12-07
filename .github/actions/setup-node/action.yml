@@ -3,13 +3,9 @@ description: Installs Node.js, pnpm, and dependencies.
 
 inputs:
   cache:
-    description: Whether to use the pnpm store cache and the turbo remote cache.
+    description: Whether to use the turbo remote cache.
     required: false
     default: 'true'
-  save-pnpm-cache:
-    description: Whether to save the pnpm store cache at the end of the job. Defaults to true only on master.
-    required: false
-    default: ${{ github.ref == 'refs/heads/master' }}
 
 runs:
   using: composite
@@ -34,16 +30,16 @@ runs:
         node-version-file: .node-version
 
     - name: Install pnpm
-      uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-      with:
-        cache: ${{ inputs.cache }}
-        save-cache: ${{ inputs.save-pnpm-cache }}
-        node-version-file: false
-        install: false
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     - name: Install dependencies
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: pnpm install --frozen-lockfile --ignore-scripts
+
+    - name: Generate Xcode env
+      if: runner.os == 'macOS'
+      shell: bash
+      run: node scripts/generate-xcode-env.mjs
 
     - name: Check OIDC
       id: oidc
