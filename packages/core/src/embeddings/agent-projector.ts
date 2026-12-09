@@ -31,13 +31,15 @@ const localRead = z.discriminatedUnion('kind', [
 /** Share the desktop's asset folding and chunking without a desktop IPC session. */
 export async function projectAgentBatch(
   input: unknown,
-  readLocal: (path: string) => Promise<LocalNoteRead>,
+  readLocal: (path: string, notePath: string) => Promise<LocalNoteRead>,
 ): Promise<{ version: number; rows: ({ indexed: IndexedNote; chunks: NoteChunk[] } | null)[] }> {
   const notes = diskNotes.parse(input)
-  const assetText = createAssetDescriptionText({ noteFile: { readLocal } })
   const rows = []
   for (const note of notes) {
     const parsed = parseNote({ path: note.path, source: note.source })
+    const assetText = createAssetDescriptionText({
+      noteFile: { readLocal: (path) => readLocal(path, note.path) },
+    })
     const gathered = await assetText.gatherBodies(
       parsed.assets.map((asset) => asset.path),
       0,
@@ -80,8 +82,8 @@ if (import.meta.main) {
     process.stdout.write(`${JSON.stringify(message)}\n`)
   }
   try {
-    const result = await projectAgentBatch(await receive(), async (path) => {
-      send({ kind: 'read', path })
+    const result = await projectAgentBatch(await receive(), async (path, notePath) => {
+      send({ kind: 'read', notePath, path })
       const read = localRead.parse(await receive())
       if (read.kind === 'missing') {
         throw new AppError('notFound', 'No asset description')

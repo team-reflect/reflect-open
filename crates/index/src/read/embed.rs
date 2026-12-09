@@ -1,8 +1,11 @@
 //! Reads of the embedding tables.
 
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, Row};
 use sea_query::extension::sqlite::SqliteBinOper;
 use sea_query::{Expr, ExprTrait, Func, Order, Query, SelectStatement};
+use serde::{Deserialize, Serialize};
 
 use reflect_types::{AppResult, ChunkHash, ChunkHit};
 
@@ -132,9 +135,18 @@ pub(crate) fn semantic_chunks(
     )
 }
 
+/// The inputs that must still match before a headless passage can be served.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmbeddingSource {
+    /// Kept separate so SQL can compare it with the indexed note revision.
+    pub note_hash: String,
+    /// A missing sidecar is tracked too, so its appearance invalidates the revision.
+    pub sidecars: BTreeMap<String, Option<String>>,
+}
+
 /// Rank the best passage per indexed public note for a read-only agent.
 /// Unlike chunk KNN, a long note or private passage cannot use up the limit.
-/// Each hit carries its source hash so the caller can recheck both revision
+/// Each hit carries its source revision so the caller can recheck both revision
 /// and privacy against the note on disk.
 pub fn public_semantic_notes(
     conn: &Connection,
@@ -142,7 +154,7 @@ pub fn public_semantic_notes(
     model_id: &str,
     max_distance: f64,
     limit: u32,
-) -> AppResult<Vec<(ChunkHit, String)>> {
+) -> AppResult<Vec<(ChunkHit, EmbeddingSource)>> {
     let mut stmt = conn.prepare_cached(
         "WITH distances AS MATERIALIZED (
              SELECT c.id, c.note_path AS path,
@@ -150,7 +162,9 @@ pub fn public_semantic_notes(
              FROM embedding_chunks c
              JOIN notes n ON n.path = c.note_path
              JOIN embedding_vectors v ON v.rowid = c.id
-             WHERE n.is_private = 0 AND c.model_id = ?2 AND c.source_hash = n.file_hash
+             WHERE n.is_private = 0 AND c.model_id = ?2
+               AND CASE WHEN json_valid(c.source_hash)
+                        THEN json_extract(c.source_hash, '$.note_hash') END = n.file_hash
          ), ranked AS (
              SELECT *, row_number() OVER (PARTITION BY path ORDER BY distance, id) AS rank
              FROM distances WHERE distance <= ?3
@@ -164,7 +178,17 @@ pub fn public_semantic_notes(
     )?;
     let rows = stmt.query_map(
         rusqlite::params![vector_json(vector), model_id, max_distance, limit],
-        |row| Ok((chunk_hit(row)?, row.get(6)?)),
+        |row| {
+            let source: String = row.get(6)?;
+            let source = serde_json::from_str(&source).map_err(|cause| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    6,
+                    rusqlite::types::Type::Text,
+                    Box::new(cause),
+                )
+            })?;
+            Ok((chunk_hit(row)?, source))
+        },
     )?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }

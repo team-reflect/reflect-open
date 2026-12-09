@@ -100,8 +100,9 @@ serialize it with other writers to the same graph and expose only `search`
 to read-only agents. Model inputs and vectors stay local. Search excludes
 private notes and rechecks the current files before returning hits. A note
 edited since its last hybrid refresh can still match by keyword, but its old
-embedding passages are not returned. Exact
-titles rank first. JSON includes the actual `mode` (`hybrid` or `keyword`) and
+embedding passages are not returned. The same check covers changes to the
+note's attachment descriptions. Exact titles rank first. JSON includes the
+actual `mode` (`hybrid` or `keyword`) and
 `lexical` and `semantic` flags for each result. Search falls back to keywords
 when no usable semantic matches are available, including during an incomplete
 refresh or when local inference fails.

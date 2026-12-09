@@ -27,8 +27,8 @@ agent-hybrid = [
 ]
 
 [dependencies]
-cap-fs-ext = { version = "4.0.3", optional = true }
-cap-std = { version = "4.0.3", optional = true }
+cap-fs-ext = { workspace = true, optional = true }
+cap-std = { workspace = true, optional = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -44,7 +44,7 @@ pulldown-cmark = { workspace = true }
 saphyr = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.6", features = ["fs"], optional = true }
+rustix = { workspace = true, features = ["fs"], optional = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

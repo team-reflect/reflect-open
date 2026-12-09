@@ -14,6 +14,7 @@ use reflect_cli::{
 };
 use reflect_embed::{MODEL_ID, Model};
 use reflect_graph_paths::walk_catalog;
+use reflect_index::read::embed::EmbeddingSource;
 use reflect_index::text::keys::fold_key;
 use reflect_index::{FileIndexConnections, IndexSession, read};
 use reflect_index_schema::{INDEX_FILE, PROJECTION_VERSION_KEY, REFLECT_DIR, register_sqlite_vec};
@@ -101,10 +102,19 @@ struct Projected {
     chunks: Vec<ChunkToEmbed>,
 }
 
+struct SourcedProjection {
+    row: Projected,
+    source: EmbeddingSource,
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ProjectorMessage {
-    Read { path: String },
+    #[serde(rename_all = "camelCase")]
+    Read {
+        note_path: String,
+        path: String,
+    },
     Projection(Projection),
 }
 
@@ -113,7 +123,19 @@ fn project(
     node: &Path,
     projector: &Path,
     inputs: &[DiskInput],
-) -> Result<Projection, AnyError> {
+) -> Result<Vec<Option<SourcedProjection>>, AnyError> {
+    let mut sources: HashMap<_, _> = inputs
+        .iter()
+        .map(|note| {
+            (
+                note.path.as_str(),
+                EmbeddingSource {
+                    note_hash: note.file_hash.clone(),
+                    sidecars: Default::default(),
+                },
+            )
+        })
+        .collect();
     let mut child = Command::new(node)
         .arg(projector)
         .env_remove("NODE_OPTIONS")
@@ -130,11 +152,21 @@ fn project(
         input.flush()?;
         for line in output.lines() {
             match serde_json::from_str(&line?)? {
-                ProjectorMessage::Read { path } => {
+                ProjectorMessage::Read { note_path, path } => {
                     if !path.ends_with(".reflect.md") {
                         return Err("Reflect note projector requested an invalid sidecar".into());
                     }
+                    let source = sources
+                        .get_mut(note_path.as_str())
+                        .ok_or("Reflect note projector requested a sidecar for an unknown note")?;
                     let read = files.read(&path).unwrap_or(LocalRead::Unavailable);
+                    match &read {
+                        LocalRead::Content { content } => {
+                            source.sidecars.insert(path, Some(note_hash(content)))
+                        }
+                        LocalRead::Missing => source.sidecars.insert(path, None),
+                        LocalRead::Unavailable => None,
+                    };
                     serde_json::to_writer(&mut input, &read)?;
                     writeln!(input)?;
                     input.flush()?;
@@ -157,7 +189,25 @@ fn project(
     if projection.version.to_string() != projection_version() {
         return Err("Reflect note projector does not match this binary".into());
     }
-    Ok(projection)
+    projection
+        .rows
+        .into_iter()
+        .zip(inputs)
+        .map(|(row, input)| {
+            row.map(|row| {
+                if row.indexed.path != input.path || row.indexed.file_hash != input.file_hash {
+                    return Err("Reflect note projector returned the wrong input revision".into());
+                }
+                Ok(SourcedProjection {
+                    row,
+                    source: sources
+                        .remove(input.path.as_str())
+                        .expect("unique catalog path"),
+                })
+            })
+            .transpose()
+        })
+        .collect()
 }
 
 fn next_embeddings(
@@ -270,16 +320,15 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
             continue;
         }
         let projection = project(&graph_files, node, projector, &inputs)?;
-        deferred |= projection.rows.iter().any(Option::is_none);
+        deferred |= projection.iter().any(Option::is_none);
         let (notes, chunks): (Vec<_>, Vec<_>) = projection
-            .rows
             .into_iter()
             .flatten()
-            .map(|row| (row.indexed, row.chunks))
+            .map(|SourcedProjection { row, source }| (row.indexed, (row.chunks, source)))
             .unzip();
         notes_seen += notes.len();
         session.apply(generation, &notes).map_err(index_error)?;
-        for (note, chunks) in notes.into_iter().zip(chunks) {
+        for (note, (chunks, source)) in notes.into_iter().zip(chunks) {
             let hashes = session
                 .embedding_chunk_hashes(read_generation, &note.path)
                 .map_err(index_error)?;
@@ -297,7 +346,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
             match next_embeddings(&mut model, model_path, by_hash, chunks) {
                 Ok((rows, encoded)) => {
                     session
-                        .apply_embeddings_for_source(generation, &note.path, &note.file_hash, &rows)
+                        .apply_embeddings_for_source(generation, &note.path, &source, &rows)
                         .map_err(index_error)?;
                     embedded += encoded;
                     reused += rows.len() - encoded;
@@ -422,7 +471,7 @@ fn fuse(lexical: Vec<SearchHit>, semantic: Vec<ChunkHit>, query: &str, hybrid: b
 fn rank_public_hits(
     files: &GraphFiles,
     lexical: Vec<SearchHit>,
-    semantic: Vec<(ChunkHit, String)>,
+    semantic: Vec<(ChunkHit, EmbeddingSource)>,
     query: &str,
     limit: u32,
 ) -> (bool, Vec<Hit>) {
@@ -432,12 +481,23 @@ fn rank_public_hits(
         .collect();
     let semantic: Vec<_> = semantic
         .into_iter()
-        .filter_map(|(hit, hash)| {
+        .filter_map(|(hit, revision)| {
             if hit.is_private {
                 return None;
             }
             let source = public_source(files, &hit.path)?;
-            (note_hash(&source) == hash).then_some(hit)
+            (note_hash(&source) == revision.note_hash
+                && revision
+                    .sidecars
+                    .iter()
+                    .all(|(path, expected)| match files.read(path) {
+                        Ok(LocalRead::Content { content }) => expected
+                            .as_ref()
+                            .is_some_and(|hash| *hash == note_hash(&content)),
+                        Ok(LocalRead::Missing) => expected.is_none(),
+                        _ => false,
+                    }))
+            .then_some(hit)
         })
         .collect();
     let hybrid = !semantic.is_empty();
@@ -739,10 +799,13 @@ mod tests {
                         is_private: true,
                         ..semantic("private.md")
                     },
-                    note_hash("# Now Public\nExcerpt"),
+                    embedding_source("# Now Public\nExcerpt"),
                 ),
-                (semantic("changed.md"), note_hash("# Changed\nExcerpt")),
-                (semantic("public.md"), note_hash("# Public\nExcerpt")),
+                (
+                    semantic("changed.md"),
+                    embedding_source("# Changed\nExcerpt"),
+                ),
+                (semantic("public.md"), embedding_source("# Public\nExcerpt")),
             ],
             "Changed",
             10,
@@ -760,7 +823,10 @@ mod tests {
         let (hybrid, rows) = rank_public_hits(
             &GraphFiles::open(graph.path()).unwrap(),
             vec![lexical("public.md", "Public", "New text")],
-            vec![(semantic("public.md"), note_hash("# Public\nOld text"))],
+            vec![(
+                semantic("public.md"),
+                embedding_source("# Public\nOld text"),
+            )],
             "Public",
             10,
         );
@@ -768,6 +834,46 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert!(rows[0].lexical && !rows[0].semantic);
         assert_eq!(rows[0].snippet, "New text");
+    }
+
+    fn embedding_source(note: &str) -> EmbeddingSource {
+        EmbeddingSource {
+            note_hash: note_hash(note),
+            sidecars: Default::default(),
+        }
+    }
+
+    #[test]
+    fn caption_edits_and_deletion_invalidate_semantic_results_before_refresh() {
+        let graph = tempfile::tempdir().unwrap();
+        let note = "# Note\n![Diagram](diagram.png)";
+        fs::write(graph.path().join("note.md"), note).unwrap();
+        let path = "diagram.png.reflect.md";
+        let sidecar = graph.path().join(path);
+        let files = GraphFiles::open(graph.path()).unwrap();
+        let eligible = |caption: Option<&str>| {
+            let mut source = embedding_source(note);
+            source.sidecars.insert(path.into(), caption.map(note_hash));
+            let (hybrid, rows) = rank_public_hits(
+                &files,
+                vec![lexical("note.md", "Note", "Current note text")],
+                vec![(semantic("note.md"), source)],
+                "Note",
+                10,
+            );
+            assert_eq!(rows.len(), 1);
+            assert!(rows[0].lexical);
+            assert_eq!(rows[0].semantic, hybrid);
+            hybrid
+        };
+        fs::write(&sidecar, "Old caption").unwrap();
+        assert!(eligible(Some("Old caption")));
+        fs::write(&sidecar, "New caption").unwrap();
+        assert!(!eligible(Some("Old caption")));
+        assert!(!eligible(None));
+        fs::remove_file(&sidecar).unwrap();
+        assert!(!eligible(Some("Old caption")));
+        assert!(eligible(None));
     }
 
     #[test]

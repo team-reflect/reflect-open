@@ -16,6 +16,7 @@ use crate::chat_write;
 #[cfg(any(feature = "native", test))]
 use crate::connections::{is_corrupt, reset_corrupt};
 use crate::embed_write;
+use crate::read::embed::EmbeddingSource;
 use crate::scan;
 use crate::visit_write;
 use crate::write;
@@ -467,10 +468,10 @@ impl IndexSession {
         &self,
         generation: u64,
         path: &str,
-        source_hash: &str,
+        source: &EmbeddingSource,
         chunks: &[EmbeddedChunk],
     ) -> AppResult<Applied> {
-        self.apply_embedding_chunks(generation, path, chunks, Some(source_hash))
+        self.apply_embedding_chunks(generation, path, chunks, Some(source))
     }
 
     fn apply_embedding_chunks(
@@ -478,13 +479,13 @@ impl IndexSession {
         generation: u64,
         path: &str,
         chunks: &[EmbeddedChunk],
-        source_hash: Option<&str>,
+        source: Option<&EmbeddingSource>,
     ) -> AppResult<Applied> {
         Self::applied(self.write(generation, |conn| {
             let tx = conn.transaction()?;
             embed_write::apply_chunks(&tx, path, chunks)?;
-            if let Some(source_hash) = source_hash {
-                embed_write::set_source_hash(&tx, path, source_hash)?;
+            if let Some(source) = source {
+                embed_write::set_embedding_source(&tx, path, source)?;
             }
             tx.commit()?;
             Ok(())

@@ -3217,7 +3217,19 @@ fn vector_reads_find_the_nearest_chunks_and_keep_private_notes_out_of_related() 
                 |row| row.get::<_, String>(0),
             )
             .unwrap();
-        crate::embed_write::set_source_hash(&conn, path, &hash).unwrap();
+        crate::embed_write::set_embedding_source(
+            &conn,
+            path,
+            &crate::read::embed::EmbeddingSource {
+                note_hash: hash,
+                sidecars: [(
+                    "assets/figure.png.reflect.md".to_owned(),
+                    Some("caption-hash".to_owned()),
+                )]
+                .into(),
+            },
+        )
+        .unwrap();
     }
     let nearest =
         crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 0.6, 2).unwrap();
@@ -3226,6 +3238,13 @@ fn vector_reads_find_the_nearest_chunks_and_keep_private_notes_out_of_related() 
         crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 1.1, 3).unwrap();
     assert_eq!(nearest.len(), 3);
     assert!(nearest.iter().all(|(hit, _)| !hit.is_private));
+    assert!(nearest.iter().all(|(_, source)| {
+        source
+            .sidecars
+            .get("assets/figure.png.reflect.md")
+            .and_then(Option::as_deref)
+            == Some("caption-hash")
+    }));
     assert_eq!(
         nearest
             .iter()
