@@ -3204,20 +3204,43 @@ fn vector_reads_find_the_nearest_chunks_and_keep_private_notes_out_of_related() 
     assert_eq!(nearest[0].path, "notes/secret.md");
     assert!(nearest[0].is_private);
 
+    for path in [
+        "notes/self.md",
+        "notes/near.md",
+        "notes/other.md",
+        "notes/secret.md",
+    ] {
+        let hash = conn
+            .query_row(
+                "SELECT file_hash FROM notes WHERE path = ?1",
+                [path],
+                |row| row.get::<_, String>(0),
+            )
+            .unwrap();
+        crate::embed_write::set_source_hash(&conn, path, &hash).unwrap();
+    }
     let nearest =
         crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 0.6, 2).unwrap();
     assert!(nearest.is_empty());
     let nearest =
         crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 1.1, 3).unwrap();
     assert_eq!(nearest.len(), 3);
-    assert!(nearest.iter().all(|hit| !hit.is_private));
+    assert!(nearest.iter().all(|(hit, _)| !hit.is_private));
     assert_eq!(
         nearest
             .iter()
-            .filter(|hit| hit.path == "notes/self.md")
+            .filter(|(hit, _)| hit.path == "notes/self.md")
             .count(),
         1
     );
+
+    let mut edited = note("notes/self.md", "New title", vec![]);
+    edited.file_hash = "different desktop revision".into();
+    apply_note(&conn, &edited).unwrap();
+    let nearest =
+        crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 1.1, 3).unwrap();
+    assert_eq!(nearest.len(), 2);
+    assert!(nearest.iter().all(|(hit, _)| hit.path != "notes/self.md"));
 
     let mut flags = privacy(
         &conn,

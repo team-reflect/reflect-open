@@ -134,14 +134,15 @@ pub(crate) fn semantic_chunks(
 
 /// Rank the best passage per indexed public note for a read-only agent.
 /// Unlike chunk KNN, a long note or private passage cannot use up the limit.
-/// The caller must still recheck each hit's privacy against the note on disk.
+/// Each hit carries its source hash so the caller can recheck both revision
+/// and privacy against the note on disk.
 pub fn public_semantic_notes(
     conn: &Connection,
     vector: &[f32],
     model_id: &str,
     max_distance: f64,
     limit: u32,
-) -> AppResult<Vec<ChunkHit>> {
+) -> AppResult<Vec<(ChunkHit, String)>> {
     let mut stmt = conn.prepare_cached(
         "WITH distances AS MATERIALIZED (
              SELECT c.id, c.note_path AS path,
@@ -149,12 +150,12 @@ pub fn public_semantic_notes(
              FROM embedding_chunks c
              JOIN notes n ON n.path = c.note_path
              JOIN embedding_vectors v ON v.rowid = c.id
-             WHERE n.is_private = 0 AND c.model_id = ?2
+             WHERE n.is_private = 0 AND c.model_id = ?2 AND c.source_hash = n.file_hash
          ), ranked AS (
              SELECT *, row_number() OVER (PARTITION BY path ORDER BY distance, id) AS rank
              FROM distances WHERE distance <= ?3
          )
-         SELECT r.path, n.title, c.heading, c.text, n.is_private, r.distance
+         SELECT r.path, n.title, c.heading, c.text, n.is_private, r.distance, c.source_hash
          FROM ranked r
          JOIN embedding_chunks c ON c.id = r.id
          JOIN notes n ON n.path = r.path
@@ -163,7 +164,7 @@ pub fn public_semantic_notes(
     )?;
     let rows = stmt.query_map(
         rusqlite::params![vector_json(vector), model_id, max_distance, limit],
-        chunk_hit,
+        |row| Ok((chunk_hit(row)?, row.get(6)?)),
     )?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }

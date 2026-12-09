@@ -1,10 +1,9 @@
-import { lstatSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
 import type { IndexedNote } from '@reflect/types'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
-import { isSafeVisibleGraphPath, isTemplatePath } from '../graph/paths.ts'
+import type { LocalNoteRead } from '../graph/note-file-service.ts'
+import { isTemplatePath } from '../graph/paths.ts'
 import {
   createAssetDescriptionText,
   MAX_ASSET_TEXT_CHARS,
@@ -23,52 +22,19 @@ const diskNotes = z.array(
   }),
 )
 
-function localFile(path: string): ReturnType<typeof lstatSync> | undefined {
-  try {
-    return lstatSync(path)
-  } catch (cause) {
-    if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT') {
-      return undefined
-    }
-    throw cause
-  }
-}
+const localRead = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('content'), content: z.string() }),
+  z.object({ kind: z.literal('missing') }),
+  z.object({ kind: z.literal('unavailable') }),
+])
 
 /** Share the desktop's asset folding and chunking without a desktop IPC session. */
 export async function projectAgentBatch(
-  root: string,
   input: unknown,
+  readLocal: (path: string) => Promise<LocalNoteRead>,
 ): Promise<{ version: number; rows: ({ indexed: IndexedNote; chunks: NoteChunk[] } | null)[] }> {
   const notes = diskNotes.parse(input)
-  const assetText = createAssetDescriptionText({
-    noteFile: {
-      async readLocal(path) {
-        if (!isSafeVisibleGraphPath(path)) {
-          return { kind: 'evicted' }
-        }
-        let absolute = root
-        for (const part of path.split('/')) {
-          absolute = join(absolute, part)
-          if (localFile(absolute)?.isSymbolicLink()) {
-            return { kind: 'evicted' }
-          }
-        }
-        const stat = localFile(absolute)
-        if (!stat?.isFile()) {
-          const placeholder = join(dirname(absolute), `.${basename(absolute)}.icloud`)
-          if (localFile(placeholder)?.isFile()) {
-            return { kind: 'evicted' }
-          }
-          throw new AppError('notFound', 'No asset description')
-        }
-        // On Darwin, avoid hydrating nonempty files with no locally allocated blocks.
-        if (process.platform === 'darwin' && stat.size > 0 && stat.blocks === 0) {
-          return { kind: 'evicted' }
-        }
-        return { kind: 'content', content: await readFile(absolute, 'utf8') }
-      },
-    },
-  })
+  const assetText = createAssetDescriptionText({ noteFile: { readLocal } })
   const rows = []
   for (const note of notes) {
     const parsed = parseNote({ path: note.path, source: note.source })
@@ -101,9 +67,29 @@ export async function projectAgentBatch(
 }
 
 if (import.meta.main) {
-  process.stdout.write(
-    JSON.stringify(
-      await projectAgentBatch(process.argv[2] ?? '', JSON.parse(readFileSync(0, 'utf8'))),
-    ),
-  )
+  const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  const lines = input[Symbol.asyncIterator]()
+  const receive = async (): Promise<unknown> => {
+    const line = await lines.next()
+    if (line.done) {
+      throw new Error('Unexpected end of projector input')
+    }
+    return JSON.parse(line.value)
+  }
+  const send = (message: unknown): void => {
+    process.stdout.write(`${JSON.stringify(message)}\n`)
+  }
+  try {
+    const result = await projectAgentBatch(await receive(), async (path) => {
+      send({ kind: 'read', path })
+      const read = localRead.parse(await receive())
+      if (read.kind === 'missing') {
+        throw new AppError('notFound', 'No asset description')
+      }
+      return read.kind === 'unavailable' ? { kind: 'evicted' } : read
+    })
+    send({ kind: 'projection', ...result })
+  } finally {
+    input.close()
+  }
 }

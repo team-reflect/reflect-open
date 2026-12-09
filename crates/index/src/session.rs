@@ -458,9 +458,34 @@ impl IndexSession {
         path: &str,
         chunks: &[EmbeddedChunk],
     ) -> AppResult<Applied> {
+        self.apply_embedding_chunks(generation, path, chunks, None)
+    }
+
+    /// Record which file revision headless chunks came from, so an independent
+    /// writer can update text without implicitly certifying old passages.
+    pub fn apply_embeddings_for_source(
+        &self,
+        generation: u64,
+        path: &str,
+        source_hash: &str,
+        chunks: &[EmbeddedChunk],
+    ) -> AppResult<Applied> {
+        self.apply_embedding_chunks(generation, path, chunks, Some(source_hash))
+    }
+
+    fn apply_embedding_chunks(
+        &self,
+        generation: u64,
+        path: &str,
+        chunks: &[EmbeddedChunk],
+        source_hash: Option<&str>,
+    ) -> AppResult<Applied> {
         Self::applied(self.write(generation, |conn| {
             let tx = conn.transaction()?;
             embed_write::apply_chunks(&tx, path, chunks)?;
+            if let Some(source_hash) = source_hash {
+                embed_write::set_source_hash(&tx, path, source_hash)?;
+            }
             tx.commit()?;
             Ok(())
         }))

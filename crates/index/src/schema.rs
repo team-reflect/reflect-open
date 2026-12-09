@@ -79,6 +79,7 @@ pub(crate) enum EmbeddingChunks {
     Text,
     ContentHash,
     ModelId,
+    SourceHash,
 }
 
 /// A `vec0` table. `Distance` and `K` are its hidden query columns.

@@ -104,6 +104,16 @@ impl Staleness {
 /// Compare the indexed rows against the files on disk. Only files whose mtime
 /// diverges are hashed, so the check stays cheap on large graphs.
 pub fn detect_staleness(conn: &Connection, root: &Path) -> Result<Staleness, CliError> {
+    detect_staleness_with(conn, root, |path| read_note_text(&root.join(path)).ok())
+}
+
+/// Let headless callers compare file facts without reopening paths outside
+/// their graph directory handle.
+pub fn detect_staleness_with(
+    conn: &Connection,
+    root: &Path,
+    read: impl Fn(&str) -> Option<String>,
+) -> Result<Staleness, CliError> {
     let mut indexed = reflect_index::read::notes::stored_file_facts(conn)
         .map_err(|err| CliError::runtime(err.message()))?;
 
@@ -120,9 +130,9 @@ pub fn detect_staleness(conn: &Connection, root: &Path) -> Result<Staleness, Cli
                     continue;
                 }
                 if note.mtime_ms as i64 != mtime {
-                    let changed = match read_note_text(&root.join(&note.rel_path)) {
-                        Ok(content) => reflect_utils::note_hash(&content) != file_hash,
-                        Err(_) => true,
+                    let changed = match read(&note.rel_path) {
+                        Some(content) => reflect_utils::note_hash(&content) != file_hash,
+                        None => true,
                     };
                     if changed {
                         staleness.changed += 1;

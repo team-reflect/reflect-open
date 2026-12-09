@@ -1,14 +1,15 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fs;
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use clap::{Parser, Subcommand};
 use reflect_cli::{
     error::CliError,
-    index::{IndexOpen, detect_staleness, open_read_only},
-    note_file::{parse_note_meta, read_note, read_note_text, subject_display_title},
+    index::{IndexOpen, detect_staleness_with, open_read_only},
+    note_file::{parse_note_meta, subject_display_title},
     search::{SearchHit, search_index},
 };
 use reflect_embed::{MODEL_ID, Model};
@@ -19,6 +20,10 @@ use reflect_index_schema::{INDEX_FILE, PROJECTION_VERSION_KEY, REFLECT_DIR, regi
 use reflect_types::{AppError, ChunkHit, ChunkToEmbed, EmbeddedChunk, IndexedNote};
 use reflect_utils::note_hash;
 use serde::{Deserialize, Serialize};
+
+#[path = "../agent_files.rs"]
+mod agent_files;
+use agent_files::{GraphFiles, LocalRead};
 
 type AnyError = Box<dyn std::error::Error>;
 const REFRESH_PENDING: &str = "agent_embedding_refresh_pending";
@@ -96,27 +101,56 @@ struct Projected {
     chunks: Vec<ChunkToEmbed>,
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum ProjectorMessage {
+    Read { path: String },
+    Projection(Projection),
+}
+
 fn project(
-    root: &Path,
+    files: &GraphFiles,
     node: &Path,
     projector: &Path,
     inputs: &[DiskInput],
 ) -> Result<Projection, AnyError> {
     let mut child = Command::new(node)
         .arg(projector)
-        .arg(root)
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let wrote = serde_json::to_writer(child.stdin.take().unwrap(), inputs);
-    let result = child.wait_with_output()?;
-    if !result.status.success() || wrote.is_err() {
+    let result = (|| -> Result<Projection, AnyError> {
+        let mut input = BufWriter::new(child.stdin.take().unwrap());
+        let output = BufReader::new(child.stdout.take().unwrap());
+        serde_json::to_writer(&mut input, inputs)?;
+        writeln!(input)?;
+        input.flush()?;
+        for line in output.lines() {
+            match serde_json::from_str(&line?)? {
+                ProjectorMessage::Read { path } => {
+                    if !path.ends_with(".reflect.md") {
+                        return Err("Reflect note projector requested an invalid sidecar".into());
+                    }
+                    let read = files.read(&path).unwrap_or(LocalRead::Unavailable);
+                    serde_json::to_writer(&mut input, &read)?;
+                    writeln!(input)?;
+                    input.flush()?;
+                }
+                ProjectorMessage::Projection(projection) => return Ok(projection),
+            }
+        }
+        Err("Reflect note projector did not return a projection".into())
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+    }
+    if !child.wait()?.success() {
         return Err("Reflect note projection failed".into());
     }
-    let projection: Projection = serde_json::from_slice(&result.stdout)?;
+    let projection = result?;
     if projection.rows.len() != inputs.len() {
         return Err("Reflect note projection returned the wrong row count".into());
     }
@@ -191,6 +225,7 @@ fn check_index_paths(root: &Path) -> std::io::Result<()> {
 fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Result<(), AnyError> {
     let root = root.canonicalize()?;
     check_index_paths(&root)?;
+    let graph_files = GraphFiles::open(&root)?;
     let catalog = walk_catalog(&root);
     let session = IndexSession::new();
     let generation = session
@@ -218,7 +253,10 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
                 deferred = true;
                 continue;
             }
-            let source = read_note_text(&root.join(&path))?;
+            let Ok(LocalRead::Content { content: source }) = graph_files.read(&path) else {
+                deferred = true;
+                continue;
+            };
             bytes = bytes.saturating_add(source.len());
             inputs.push(DiskInput {
                 public_on_disk: !parse_note_meta(&path, &source).private,
@@ -231,7 +269,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
         if inputs.is_empty() {
             continue;
         }
-        let projection = project(&root, node, projector, &inputs)?;
+        let projection = project(&graph_files, node, projector, &inputs)?;
         deferred |= projection.rows.iter().any(Option::is_none);
         let (notes, chunks): (Vec<_>, Vec<_>) = projection
             .rows
@@ -259,7 +297,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
             match next_embeddings(&mut model, model_path, by_hash, chunks) {
                 Ok((rows, encoded)) => {
                     session
-                        .apply_embeddings(generation, &note.path, &rows)
+                        .apply_embeddings_for_source(generation, &note.path, &note.file_hash, &rows)
                         .map_err(index_error)?;
                     embedded += encoded;
                     reused += rows.len() - encoded;
@@ -382,34 +420,58 @@ fn fuse(lexical: Vec<SearchHit>, semantic: Vec<ChunkHit>, query: &str, hybrid: b
 }
 
 fn rank_public_hits(
-    root: &Path,
+    files: &GraphFiles,
     lexical: Vec<SearchHit>,
-    semantic: Vec<ChunkHit>,
+    semantic: Vec<(ChunkHit, String)>,
     query: &str,
     limit: u32,
 ) -> (bool, Vec<Hit>) {
     let lexical = lexical
         .into_iter()
-        .filter(|hit| read_note(root, &hit.path).is_ok())
+        .filter(|hit| public_source(files, &hit.path).is_some())
         .collect();
     let semantic: Vec<_> = semantic
         .into_iter()
-        .filter(|hit| !hit.is_private && read_note(root, &hit.path).is_ok())
+        .filter_map(|(hit, hash)| {
+            if hit.is_private {
+                return None;
+            }
+            let source = public_source(files, &hit.path)?;
+            (note_hash(&source) == hash).then_some(hit)
+        })
         .collect();
     let hybrid = !semantic.is_empty();
     let results = fuse(lexical, semantic, query, hybrid)
         .into_iter()
-        .filter(|hit| read_note(root, &hit.path).is_ok())
+        .filter(|hit| public_source(files, &hit.path).is_some())
         .take(limit as usize)
         .collect();
     (hybrid, results)
 }
 
-fn index_is_stale(conn: &rusqlite::Connection, root: &Path) -> Result<bool, CliError> {
+fn public_source(files: &GraphFiles, path: &str) -> Option<String> {
+    if !reflect_graph_paths::is_note(path) {
+        return None;
+    }
+    let LocalRead::Content { content } = files.read(path).ok()? else {
+        return None;
+    };
+    (!parse_note_meta(path, &content).private).then_some(content)
+}
+
+fn index_is_stale(
+    conn: &rusqlite::Connection,
+    root: &Path,
+    files: &GraphFiles,
+) -> Result<bool, CliError> {
     let meta = |key| read::meta(conn, key).map_err(|error| CliError::runtime(error.message()));
     Ok(meta(REFRESH_PENDING)?.as_deref() == Some("1")
         || meta(PROJECTION_VERSION_KEY)?.as_deref() != Some(projection_version())
-        || detect_staleness(conn, root)?.is_stale())
+        || detect_staleness_with(conn, root, |path| match files.read(path).ok()? {
+            LocalRead::Content { content } => Some(content),
+            _ => None,
+        })?
+        .is_stale())
 }
 
 fn search(
@@ -430,10 +492,11 @@ fn search(
         IndexOpen::Unusable(message) => return Err(CliError::NoIndex(message)),
     };
     let mut conn = opened.conn;
+    let files = GraphFiles::open(root).map_err(|error| CliError::runtime(error.to_string()))?;
     let tx = conn
         .transaction()
         .map_err(|error| CliError::runtime(error.to_string()))?;
-    let stale = index_is_stale(&tx, root)?;
+    let stale = index_is_stale(&tx, root, &files)?;
     if stale {
         eprintln!("reflect: the index may be stale; {REFRESH_HELP}");
     }
@@ -458,7 +521,7 @@ fn search(
         Vec::new()
     };
     drop(tx);
-    let (hybrid, results) = rank_public_hits(root, lexical, semantic, query, limit);
+    let (hybrid, results) = rank_public_hits(&files, lexical, semantic, query, limit);
     let output = SearchOutput {
         query,
         stale,
@@ -559,18 +622,19 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let session = IndexSession::new();
         let generation = session.open(root.path(), &FileIndexConnections).unwrap();
+        let files = GraphFiles::open(root.path()).unwrap();
         let IndexOpen::Opened(index) = open_read_only(root.path()) else {
             panic!("expected an index");
         };
-        assert!(index_is_stale(&index.conn, root.path()).unwrap());
+        assert!(index_is_stale(&index.conn, root.path(), &files).unwrap());
         session
             .set_meta(generation, PROJECTION_VERSION_KEY, projection_version())
             .unwrap();
-        assert!(!index_is_stale(&index.conn, root.path()).unwrap());
+        assert!(!index_is_stale(&index.conn, root.path(), &files).unwrap());
         session.set_meta(generation, REFRESH_PENDING, "1").unwrap();
-        assert!(index_is_stale(&index.conn, root.path()).unwrap());
+        assert!(index_is_stale(&index.conn, root.path(), &files).unwrap());
         session.set_meta(generation, REFRESH_PENDING, "0").unwrap();
-        assert!(!index_is_stale(&index.conn, root.path()).unwrap());
+        assert!(!index_is_stale(&index.conn, root.path(), &files).unwrap());
     }
 
     fn lexical(path: &str, title: &str, snippet: &str) -> SearchHit {
@@ -664,18 +728,21 @@ mod tests {
             std::fs::write(graph.path().join(path), content).unwrap();
         }
         let (hybrid, rows) = rank_public_hits(
-            graph.path(),
+            &GraphFiles::open(graph.path()).unwrap(),
             vec![
                 lexical("changed.md", "Changed", "old lexical excerpt"),
                 lexical("public.md", "Public", "public excerpt"),
             ],
             vec![
-                ChunkHit {
-                    is_private: true,
-                    ..semantic("private.md")
-                },
-                semantic("changed.md"),
-                semantic("public.md"),
+                (
+                    ChunkHit {
+                        is_private: true,
+                        ..semantic("private.md")
+                    },
+                    note_hash("# Now Public\nExcerpt"),
+                ),
+                (semantic("changed.md"), note_hash("# Changed\nExcerpt")),
+                (semantic("public.md"), note_hash("# Public\nExcerpt")),
             ],
             "Changed",
             10,
@@ -684,6 +751,23 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].path, "public.md");
         assert!(rows[0].lexical && rows[0].semantic);
+    }
+
+    #[test]
+    fn changed_file_keeps_lexical_match_without_the_old_passage() {
+        let graph = tempfile::tempdir().unwrap();
+        fs::write(graph.path().join("public.md"), "# Public\nNew text").unwrap();
+        let (hybrid, rows) = rank_public_hits(
+            &GraphFiles::open(graph.path()).unwrap(),
+            vec![lexical("public.md", "Public", "New text")],
+            vec![(semantic("public.md"), note_hash("# Public\nOld text"))],
+            "Public",
+            10,
+        );
+        assert!(!hybrid);
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].lexical && !rows[0].semantic);
+        assert_eq!(rows[0].snippet, "New text");
     }
 
     #[test]

@@ -176,6 +176,20 @@ pub(super) fn apply_chunks(
     Ok(())
 }
 
+/// Certify only the current headless projection, in the same transaction as
+/// its chunk replacement. Reused vectors keep their content hashes.
+pub(super) fn set_source_hash(conn: &Connection, path: &str, source_hash: &str) -> AppResult<()> {
+    sql::execute(
+        conn,
+        Query::update()
+            .table(EmbeddingChunks::Table)
+            .value(EmbeddingChunks::SourceHash, source_hash)
+            .and_where(Expr::col(EmbeddingChunks::NotePath).eq(path))
+            .and_where(Expr::col(EmbeddingChunks::SourceHash).is_not(Expr::val(source_hash))),
+    )?;
+    Ok(())
+}
+
 /// Drop every chunk + vector belonging to `note_path` (note deletion).
 pub(super) fn remove_chunks(conn: &Connection, note_path: &str) -> AppResult<()> {
     let chunk_ids = Query::select()
