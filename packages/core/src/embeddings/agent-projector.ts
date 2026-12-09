@@ -44,13 +44,13 @@ export async function projectAgentBatch(
     noteFile: {
       async readLocal(path) {
         if (!isSafeVisibleGraphPath(path)) {
-          throw new AppError('traversal', 'Invalid asset description path')
+          return { kind: 'evicted' }
         }
         let absolute = root
         for (const part of path.split('/')) {
           absolute = join(absolute, part)
           if (localFile(absolute)?.isSymbolicLink()) {
-            throw new AppError('traversal', 'Symlinked asset description path')
+            return { kind: 'evicted' }
           }
         }
         const stat = localFile(absolute)

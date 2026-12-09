@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
@@ -14,7 +15,7 @@ use reflect_embed::{MODEL_ID, Model};
 use reflect_graph_paths::walk_catalog;
 use reflect_index::text::keys::fold_key;
 use reflect_index::{FileIndexConnections, IndexSession, read};
-use reflect_index_schema::{PROJECTION_VERSION_KEY, register_sqlite_vec};
+use reflect_index_schema::{INDEX_FILE, PROJECTION_VERSION_KEY, REFLECT_DIR, register_sqlite_vec};
 use reflect_types::{AppError, ChunkHit, ChunkToEmbed, EmbeddedChunk, IndexedNote};
 use reflect_utils::note_hash;
 use serde::{Deserialize, Serialize};
@@ -159,8 +160,37 @@ fn next_embeddings(
     Ok((rows, encoded))
 }
 
+fn check_index_paths(root: &Path) -> std::io::Result<()> {
+    let directory = root.join(REFLECT_DIR);
+    match fs::symlink_metadata(&directory) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => {
+            return Err(std::io::Error::other(
+                "index directory must not be redirected",
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
+    for name in [
+        INDEX_FILE,
+        "index.sqlite-wal",
+        "index.sqlite-shm",
+        "index.sqlite-journal",
+    ] {
+        match fs::symlink_metadata(directory.join(name)) {
+            Ok(meta) if meta.is_file() => {}
+            Ok(_) => return Err(std::io::Error::other("index files must not be redirected")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
 fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Result<(), AnyError> {
     let root = root.canonicalize()?;
+    check_index_paths(&root)?;
     let catalog = walk_catalog(&root);
     let session = IndexSession::new();
     let generation = session
@@ -174,6 +204,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
         .set_meta(generation, REFRESH_PENDING, "1")
         .map_err(index_error)?;
     let mut model = None;
+    let mut deferred = false;
     let (mut notes_seen, mut embedded, mut reused, mut failed) = (0, 0, 0, 0);
     let mut files = catalog.notes.into_iter().peekable();
     while files.peek().is_some() {
@@ -184,6 +215,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
             let path = file.path;
             orphaned.remove(&path);
             if file.placeholder {
+                deferred = true;
                 continue;
             }
             let source = read_note_text(&root.join(&path))?;
@@ -200,6 +232,7 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
             continue;
         }
         let projection = project(&root, node, projector, &inputs)?;
+        deferred |= projection.rows.iter().any(Option::is_none);
         let (notes, chunks): (Vec<_>, Vec<_>) = projection
             .rows
             .into_iter()
@@ -246,12 +279,16 @@ fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Res
         for orphan in orphaned.keys() {
             session.remove(generation, orphan).map_err(index_error)?;
         }
-        session
-            .set_meta(generation, PROJECTION_VERSION_KEY, projection_version())
-            .map_err(index_error)?;
-        session
-            .set_meta(generation, REFRESH_PENDING, "0")
-            .map_err(index_error)?;
+        if !deferred {
+            session
+                .set_meta(generation, PROJECTION_VERSION_KEY, projection_version())
+                .map_err(index_error)?;
+        }
+        if failed == 0 {
+            session
+                .set_meta(generation, REFRESH_PENDING, "0")
+                .map_err(index_error)?;
+        }
     }
     eprintln!(
         "Reflect agent index: notes={notes_seen} embedded_chunks={embedded} reused_chunks={reused} notes_without_embeddings_due_to_error={failed}"
@@ -488,6 +525,34 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn refresh_refuses_redirected_index_paths() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let directory = root.path().join(REFLECT_DIR);
+        let missing = root.path().join("unused");
+        symlink(outside.path(), &directory).unwrap();
+        assert!(
+            refresh(root.path(), &missing, &missing, &missing)
+                .unwrap_err()
+                .to_string()
+                .contains("must not be redirected")
+        );
+        fs::remove_file(&directory).unwrap();
+        fs::create_dir(&directory).unwrap();
+        symlink(outside.path().join(INDEX_FILE), directory.join(INDEX_FILE)).unwrap();
+        assert!(
+            refresh(root.path(), &missing, &missing, &missing)
+                .unwrap_err()
+                .to_string()
+                .contains("must not be redirected")
+        );
+        assert!(!outside.path().join(INDEX_FILE).exists());
+    }
 
     #[test]
     fn incompatible_projection_and_interrupted_refresh_are_stale() {
