@@ -11,6 +11,14 @@ publish.workspace = true
 name = "reflect"
 path = "src/main.rs"
 
+[[bin]]
+name = "reflect-agent-hybrid"
+path = "src/bin/reflect-agent-hybrid.rs"
+required-features = ["agent-hybrid"]
+
+[features]
+agent-hybrid = ["dep:reflect-embed", "reflect-index/native", "reflect-index-schema/default"]
+
 [dependencies]
 rusqlite = { workspace = true }
 serde = { workspace = true }
@@ -20,6 +28,7 @@ reflect-index-schema = { workspace = true }
 reflect-types = { workspace = true }
 reflect-graph-paths = { workspace = true }
 reflect-utils = { workspace = true }
+reflect-embed = { workspace = true, optional = true }
 clap = { workspace = true, features = ["derive"] }
 jiff = { workspace = true, features = ["default"] }
 pulldown-cmark = { workspace = true }

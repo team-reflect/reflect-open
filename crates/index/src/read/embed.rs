@@ -120,7 +120,7 @@ pub(crate) fn related_chunks(
 
 /// The nearest chunks to `vector`, nearest first, at most `candidates`.
 /// Private notes are included: the caller decides what leaves the device.
-pub(crate) fn semantic_chunks(
+pub fn semantic_chunks(
     conn: &Connection,
     vector: &[f32],
     candidates: u32,

@@ -5,6 +5,7 @@
   "workspaces": {
     ".": { "entry": ["fixtures/*.mjs"] },
     "scripts": { "entry": ["check-no-openssl.ts"] },
+    "packages/core": { "entry": ["src/embeddings/agent-projector.ts"] },
     "design-system": { "ignore": "./**/*" },
     "apps/ios": {
       "ignore": "Extensions/**",

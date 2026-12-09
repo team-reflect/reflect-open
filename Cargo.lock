@@ -4348,6 +4348,7 @@ dependencies = [
  "clap",
  "jiff 1.0.2",
  "pulldown-cmark",
+ "reflect-embed",
  "reflect-graph-paths",
  "reflect-index",
  "reflect-index-schema",

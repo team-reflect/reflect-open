@@ -11,7 +11,7 @@ pub(crate) mod assets;
 pub(crate) mod backlinks;
 pub(crate) mod chat;
 pub(crate) mod daily;
-pub(crate) mod embed;
+pub mod embed;
 pub(crate) mod lists;
 pub(crate) mod meta;
 pub mod notes;
