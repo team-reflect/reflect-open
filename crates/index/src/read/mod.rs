@@ -15,6 +15,7 @@ pub(crate) mod daily;
 pub mod embed;
 pub(crate) mod lists;
 pub(crate) mod meta;
+pub use meta::meta;
 pub mod notes;
 pub mod search;
 pub(crate) mod stats;

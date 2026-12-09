@@ -61,6 +61,8 @@ pub struct FileCatalog {
     /// unreadable metadata, symlinks, and default-pruned trees. Surfaced so
     /// "why isn't my file showing up" is always diagnosable.
     pub skipped: u32,
+    /// Enumeration or metadata failed, so a missing path is not proof of deletion.
+    pub incomplete: bool,
 }
 
 /// Recursively list every eligible note and supported attachment under `root`.
@@ -109,6 +111,7 @@ pub fn walk_catalog(root: &Path) -> FileCatalog {
     for result in builder.build() {
         let Ok(entry) = result else {
             skipped.fetch_add(1, Ordering::Relaxed);
+            catalog.incomplete = true;
             continue;
         };
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -142,6 +145,7 @@ pub fn walk_catalog(root: &Path) -> FileCatalog {
         };
         let Ok(meta) = entry.metadata() else {
             skipped.fetch_add(1, Ordering::Relaxed);
+            catalog.incomplete = true;
             continue;
         };
         let file = FileEntry {

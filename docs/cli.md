@@ -74,7 +74,7 @@ ranked full-text search. It is opt-in at build time and is not bundled with
 the desktop app. The standard `reflect search` command stays keyword-only.
 
 From the workspace root after installing dependencies, build the binary and
-bundle its note projector:
+bundle its note projector (Node 22.18 or later):
 
 ```sh
 cargo build --locked --release -p reflect-cli --features agent-hybrid --bin reflect-agent-hybrid
@@ -100,8 +100,9 @@ serialize it with other writers to the same graph and expose only `search`
 to read-only agents. Model inputs and vectors stay local. Search excludes
 private notes and rechecks the current files before returning hits. Exact
 titles rank first. JSON includes the actual `mode` (`hybrid` or `keyword`) and
-`lexical` and `semantic` flags for each result. A stale index, missing vectors,
-or failed local inference falls back to keyword search.
+`lexical` and `semantic` flags for each result. Search falls back to keywords
+when no usable semantic matches are available, including during an incomplete
+refresh or when local inference fails.
 
 ## Development notes
 

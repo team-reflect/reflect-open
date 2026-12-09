@@ -1,6 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
-use std::io::Write;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
@@ -8,18 +7,40 @@ use clap::{Parser, Subcommand};
 use reflect_cli::{
     error::CliError,
     index::{IndexOpen, detect_staleness, open_read_only},
-    note_file::{parse_note_meta, read_note, read_note_text, subject_display_title, walk_notes},
+    note_file::{parse_note_meta, read_note, read_note_text, subject_display_title},
     search::{SearchHit, search_index},
 };
 use reflect_embed::{MODEL_ID, Model};
+use reflect_graph_paths::walk_catalog;
 use reflect_index::text::keys::fold_key;
 use reflect_index::{FileIndexConnections, IndexSession, read};
 use reflect_index_schema::{PROJECTION_VERSION_KEY, register_sqlite_vec};
 use reflect_types::{AppError, ChunkHit, ChunkToEmbed, EmbeddedChunk, IndexedNote};
-use reflect_utils::sha256_hex;
+use reflect_utils::note_hash;
 use serde::{Deserialize, Serialize};
 
 type AnyError = Box<dyn std::error::Error>;
+const REFRESH_PENDING: &str = "agent_embedding_refresh_pending";
+const PROJECT_BATCH_BYTES: usize = 1024 * 1024;
+const PROJECT_BATCH_NOTES: usize = 32;
+const MAX_COSINE_DISTANCE: f64 = 0.6;
+const REFRESH_HELP: &str =
+    "run reflect-agent-hybrid refresh with the model, Node, and projector (see docs/cli.md)";
+
+fn projection_version() -> &'static str {
+    include_str!("../../../../packages/core/src/indexing/indexed-note.ts")
+        .lines()
+        .find_map(|line| line.strip_prefix("export const PROJECTION_VERSION = "))
+        .expect("the TypeScript projector declares its version")
+}
+
+fn load_model(path: &Path) -> Result<Model, String> {
+    if reflect_embed::supported() {
+        Model::load(path)
+    } else {
+        Err("local embedding model is unsupported".into())
+    }
+}
 
 fn index_error(error: AppError) -> String {
     error.message().to_owned()
@@ -65,7 +86,7 @@ struct DiskInput {
 #[derive(Deserialize)]
 struct Projection {
     version: u32,
-    rows: Vec<Projected>,
+    rows: Vec<Option<Projected>>,
 }
 
 #[derive(Deserialize)]
@@ -78,37 +99,18 @@ fn project(
     root: &Path,
     node: &Path,
     projector: &Path,
-) -> Result<(Projection, HashSet<String>), AnyError> {
-    let mut inputs = Vec::new();
-    let mut present = HashSet::new();
-    for file in walk_notes(root) {
-        let path = file.rel_path;
-        present.insert(path.clone());
-        if file.placeholder {
-            continue;
-        }
-        let source = read_note_text(&root.join(&path))?;
-        inputs.push(DiskInput {
-            public_on_disk: !parse_note_meta(&path, &source).private,
-            file_hash: sha256_hex(source.as_bytes()),
-            source,
-            path,
-            mtime: file.mtime_ms,
-        });
-    }
+    inputs: &[DiskInput],
+) -> Result<Projection, AnyError> {
     let mut child = Command::new(node)
         .arg(projector)
+        .arg(root)
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let wrote = child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(&serde_json::to_vec(&inputs)?);
+    let wrote = serde_json::to_writer(child.stdin.take().unwrap(), inputs);
     let result = child.wait_with_output()?;
     if !result.status.success() || wrote.is_err() {
         return Err("Reflect note projection failed".into());
@@ -117,7 +119,10 @@ fn project(
     if projection.rows.len() != inputs.len() {
         return Err("Reflect note projection returned the wrong row count".into());
     }
-    Ok((projection, present))
+    if projection.version.to_string() != projection_version() {
+        return Err("Reflect note projector does not match this binary".into());
+    }
+    Ok(projection)
 }
 
 fn next_embeddings(
@@ -134,7 +139,7 @@ fn next_embeddings(
             *count -= 1;
             None
         } else {
-            let ready = model.get_or_insert_with(|| Model::load(model_path));
+            let ready = model.get_or_insert_with(|| load_model(model_path));
             let model = ready
                 .as_mut()
                 .map_err(|_| "local embedding model unavailable")?;
@@ -155,69 +160,98 @@ fn next_embeddings(
 }
 
 fn refresh(root: &Path, model_path: &Path, node: &Path, projector: &Path) -> Result<(), AnyError> {
-    let (projection, present) = project(root, node, projector)?;
+    let root = root.canonicalize()?;
+    let catalog = walk_catalog(&root);
     let session = IndexSession::new();
     let generation = session
-        .open(root, &FileIndexConnections)
+        .open(&root, &FileIndexConnections)
         .map_err(index_error)?;
     let read_generation = session.read_generation().map_err(index_error)?;
-    let known = session
+    let mut orphaned = session
         .read(read_generation, read::notes::stored_file_facts)
         .map_err(index_error)?;
-    let notes_seen = projection.rows.len();
-    let (notes, chunks): (Vec<_>, Vec<_>) = projection
-        .rows
-        .into_iter()
-        .map(|p| (p.indexed, p.chunks))
-        .unzip();
-    // Reapply the inexpensive text projection as a batch; unlike a clear,
-    // IndexSession::apply preserves existing vectors for subsequent diffing.
-    session.apply(generation, &notes).map_err(index_error)?;
-    for orphan in known.keys().filter(|path| !present.contains(*path)) {
-        session.remove(generation, orphan).map_err(index_error)?;
-    }
     session
-        .set_meta(
-            generation,
-            PROJECTION_VERSION_KEY,
-            &projection.version.to_string(),
-        )
+        .set_meta(generation, REFRESH_PENDING, "1")
         .map_err(index_error)?;
-
     let mut model = None;
-    let (mut embedded, mut reused, mut failed) = (0, 0, 0);
-    for (note, chunks) in notes.into_iter().zip(chunks) {
-        let hashes = session
-            .embedding_chunk_hashes(read_generation, &note.path)
-            .map_err(index_error)?;
-        let replace_model = hashes.iter().any(|c| c.model_id != MODEL_ID);
-        let mut by_hash = HashMap::new();
-        if replace_model {
-            session
-                .apply_embeddings(generation, &note.path, &[])
-                .map_err(index_error)?;
-        } else {
-            for chunk in hashes {
-                *by_hash.entry(chunk.content_hash).or_default() += 1;
+    let (mut notes_seen, mut embedded, mut reused, mut failed) = (0, 0, 0, 0);
+    let mut files = catalog.notes.into_iter().peekable();
+    while files.peek().is_some() {
+        let mut inputs = Vec::new();
+        let mut bytes: usize = 0;
+        while inputs.len() < PROJECT_BATCH_NOTES && bytes < PROJECT_BATCH_BYTES {
+            let Some(file) = files.next() else { break };
+            let path = file.path;
+            orphaned.remove(&path);
+            if file.placeholder {
+                continue;
             }
+            let source = read_note_text(&root.join(&path))?;
+            bytes = bytes.saturating_add(source.len());
+            inputs.push(DiskInput {
+                public_on_disk: !parse_note_meta(&path, &source).private,
+                file_hash: note_hash(&source),
+                source,
+                path,
+                mtime: file.modified_ms,
+            });
         }
-        match next_embeddings(&mut model, model_path, by_hash, chunks) {
-            Ok((rows, encoded)) => {
-                session
-                    .apply_embeddings(generation, &note.path, &rows)
-                    .map_err(index_error)?;
-                embedded += encoded;
-                reused += rows.len() - encoded;
-            }
-            Err(_) => {
-                // Text is already committed. Never present an old passage
-                // as a semantic match after the new embedding failed.
+        if inputs.is_empty() {
+            continue;
+        }
+        let projection = project(&root, node, projector, &inputs)?;
+        let (notes, chunks): (Vec<_>, Vec<_>) = projection
+            .rows
+            .into_iter()
+            .flatten()
+            .map(|row| (row.indexed, row.chunks))
+            .unzip();
+        notes_seen += notes.len();
+        session.apply(generation, &notes).map_err(index_error)?;
+        for (note, chunks) in notes.into_iter().zip(chunks) {
+            let hashes = session
+                .embedding_chunk_hashes(read_generation, &note.path)
+                .map_err(index_error)?;
+            let replace_model = hashes.iter().any(|c| c.model_id != MODEL_ID);
+            let mut by_hash = HashMap::new();
+            if replace_model {
                 session
                     .apply_embeddings(generation, &note.path, &[])
                     .map_err(index_error)?;
-                failed += 1;
+            } else {
+                for chunk in hashes {
+                    *by_hash.entry(chunk.content_hash).or_default() += 1;
+                }
+            }
+            match next_embeddings(&mut model, model_path, by_hash, chunks) {
+                Ok((rows, encoded)) => {
+                    session
+                        .apply_embeddings(generation, &note.path, &rows)
+                        .map_err(index_error)?;
+                    embedded += encoded;
+                    reused += rows.len() - encoded;
+                }
+                Err(_) => {
+                    // Text is already committed. Never present an old passage
+                    // as a semantic match after the new embedding failed.
+                    session
+                        .apply_embeddings(generation, &note.path, &[])
+                        .map_err(index_error)?;
+                    failed += 1;
+                }
             }
         }
+    }
+    if !catalog.incomplete {
+        for orphan in orphaned.keys() {
+            session.remove(generation, orphan).map_err(index_error)?;
+        }
+        session
+            .set_meta(generation, PROJECTION_VERSION_KEY, projection_version())
+            .map_err(index_error)?;
+        session
+            .set_meta(generation, REFRESH_PENDING, "0")
+            .map_err(index_error)?;
     }
     eprintln!(
         "Reflect agent index: notes={notes_seen} embedded_chunks={embedded} reused_chunks={reused} notes_without_embeddings_due_to_error={failed}"
@@ -334,6 +368,13 @@ fn rank_public_hits(
     (hybrid, results)
 }
 
+fn index_is_stale(conn: &rusqlite::Connection, root: &Path) -> Result<bool, CliError> {
+    let meta = |key| read::meta(conn, key).map_err(|error| CliError::runtime(error.message()));
+    Ok(meta(REFRESH_PENDING)?.as_deref() == Some("1")
+        || meta(PROJECTION_VERSION_KEY)?.as_deref() != Some(projection_version())
+        || detect_staleness(conn, root)?.is_stale())
+}
+
 fn search(
     root: &Path,
     model_path: &Path,
@@ -345,28 +386,41 @@ fn search(
     let opened = match open_read_only(root) {
         IndexOpen::Opened(index) => index,
         IndexOpen::Missing => {
-            return Err(CliError::NoIndex(
-                "no search index; run reflect-notes refresh".to_owned(),
-            ));
+            return Err(CliError::NoIndex(format!(
+                "no search index; {REFRESH_HELP}"
+            )));
         }
         IndexOpen::Unusable(message) => return Err(CliError::NoIndex(message)),
     };
-    let conn = opened.conn;
-    let stale = detect_staleness(&conn, root)?.is_stale();
+    let mut conn = opened.conn;
+    let tx = conn
+        .transaction()
+        .map_err(|error| CliError::runtime(error.to_string()))?;
+    let stale = index_is_stale(&tx, root)?;
     if stale {
-        eprintln!("reflect: the index may be stale; run reflect-notes refresh");
+        eprintln!("reflect: the index may be stale; {REFRESH_HELP}");
     }
     let candidates = limit.saturating_mul(4).max(40);
-    let lexical = search_index(&conn, query, candidates as usize)?;
+    let lexical = search_index(&tx, query, candidates as usize)?;
     let semantic = if vec_available && !stale && !query.trim().is_empty() && limit > 0 {
-        Model::load(model_path)
+        load_model(model_path)
             .and_then(|mut model| model.embed_query(query))
             .ok()
-            .and_then(|vector| read::embed::semantic_chunks(&conn, &vector, candidates).ok())
+            .and_then(|vector| {
+                read::embed::public_semantic_notes(
+                    &tx,
+                    &vector,
+                    MODEL_ID,
+                    MAX_COSINE_DISTANCE,
+                    candidates,
+                )
+                .ok()
+            })
             .unwrap_or_default()
     } else {
         Vec::new()
     };
+    drop(tx);
     let (hybrid, results) = rank_public_hits(root, lexical, semantic, query, limit);
     let output = SearchOutput {
         query,
@@ -402,6 +456,12 @@ fn search(
 }
 
 fn main() -> ExitCode {
+    #[cfg(target_os = "macos")]
+    // SAFETY: no other thread runs yet. Like the desktop app, disable Metal
+    // residency to avoid an exit-time abort from process-lifetime weights.
+    unsafe {
+        std::env::set_var("GGML_METAL_NO_RESIDENCY", "1");
+    }
     let cli = Cli::parse();
     match cli.command {
         Mode::Refresh { projector, node } => {
@@ -428,6 +488,25 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incompatible_projection_and_interrupted_refresh_are_stale() {
+        let root = tempfile::tempdir().unwrap();
+        let session = IndexSession::new();
+        let generation = session.open(root.path(), &FileIndexConnections).unwrap();
+        let IndexOpen::Opened(index) = open_read_only(root.path()) else {
+            panic!("expected an index");
+        };
+        assert!(index_is_stale(&index.conn, root.path()).unwrap());
+        session
+            .set_meta(generation, PROJECTION_VERSION_KEY, projection_version())
+            .unwrap();
+        assert!(!index_is_stale(&index.conn, root.path()).unwrap());
+        session.set_meta(generation, REFRESH_PENDING, "1").unwrap();
+        assert!(index_is_stale(&index.conn, root.path()).unwrap());
+        session.set_meta(generation, REFRESH_PENDING, "0").unwrap();
+        assert!(!index_is_stale(&index.conn, root.path()).unwrap());
+    }
 
     fn lexical(path: &str, title: &str, snippet: &str) -> SearchHit {
         SearchHit {

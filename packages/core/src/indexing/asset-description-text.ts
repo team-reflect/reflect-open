@@ -49,7 +49,7 @@ export interface AssetDescriptionGather {
 }
 
 export interface AssetDescriptionTextDeps {
-  readonly noteFile: NoteFileService
+  readonly noteFile: Pick<NoteFileService, 'readLocal'>
 }
 
 /**

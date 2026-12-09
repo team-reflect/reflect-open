@@ -118,12 +118,9 @@ pub(crate) fn related_chunks(
         .collect()
 }
 
-/// Retrieve up to `candidates` nearest chunks without an index writer session,
-/// so headless search can use a read-only connection.
-///
-/// Private notes are included for on-device callers. Callers exposing search
-/// to agents must filter them and recheck privacy against the current files.
-pub fn semantic_chunks(
+/// The nearest chunks to `vector`, nearest first, at most `candidates`.
+/// Private notes are included: the caller decides what leaves the device.
+pub(crate) fn semantic_chunks(
     conn: &Connection,
     vector: &[f32],
     candidates: u32,
@@ -133,4 +130,40 @@ pub fn semantic_chunks(
         &nearest_chunks(vector_json(vector), candidates),
         chunk_hit,
     )
+}
+
+/// Rank the best passage per indexed public note for a read-only agent.
+/// Unlike chunk KNN, a long note or private passage cannot use up the limit.
+/// The caller must still recheck each hit's privacy against the note on disk.
+pub fn public_semantic_notes(
+    conn: &Connection,
+    vector: &[f32],
+    model_id: &str,
+    max_distance: f64,
+    limit: u32,
+) -> AppResult<Vec<ChunkHit>> {
+    let mut stmt = conn.prepare_cached(
+        "WITH distances AS MATERIALIZED (
+             SELECT c.id, c.note_path AS path,
+                    vec_distance_cosine(v.embedding, ?1) AS distance
+             FROM embedding_chunks c
+             JOIN notes n ON n.path = c.note_path
+             JOIN embedding_vectors v ON v.rowid = c.id
+             WHERE n.is_private = 0 AND c.model_id = ?2
+         ), ranked AS (
+             SELECT *, row_number() OVER (PARTITION BY path ORDER BY distance, id) AS rank
+             FROM distances WHERE distance <= ?3
+         )
+         SELECT r.path, n.title, c.heading, c.text, n.is_private, r.distance
+         FROM ranked r
+         JOIN embedding_chunks c ON c.id = r.id
+         JOIN notes n ON n.path = r.path
+         WHERE r.rank = 1
+         ORDER BY r.distance, r.path LIMIT ?4",
+    )?;
+    let rows = stmt.query_map(
+        rusqlite::params![vector_json(vector), model_id, max_distance, limit],
+        chunk_hit,
+    )?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }

@@ -3204,6 +3204,21 @@ fn vector_reads_find_the_nearest_chunks_and_keep_private_notes_out_of_related() 
     assert_eq!(nearest[0].path, "notes/secret.md");
     assert!(nearest[0].is_private);
 
+    let nearest =
+        crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 0.6, 2).unwrap();
+    assert!(nearest.is_empty());
+    let nearest =
+        crate::read::embed::public_semantic_notes(&conn, &far, "test-model", 1.1, 3).unwrap();
+    assert_eq!(nearest.len(), 3);
+    assert!(nearest.iter().all(|hit| !hit.is_private));
+    assert_eq!(
+        nearest
+            .iter()
+            .filter(|hit| hit.path == "notes/self.md")
+            .count(),
+        1
+    );
+
     let mut flags = privacy(
         &conn,
         &["notes/secret.md".to_string(), "notes/near.md".to_string()],

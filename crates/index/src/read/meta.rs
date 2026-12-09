@@ -8,7 +8,8 @@ use reflect_types::AppResult;
 use crate::schema::IndexMeta;
 use crate::sql;
 
-pub(crate) fn meta(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+/// Read compatibility markers on the same connection as the rows they describe.
+pub fn meta(conn: &Connection, key: &str) -> AppResult<Option<String>> {
     sql::query_optional(
         conn,
         Query::select()
