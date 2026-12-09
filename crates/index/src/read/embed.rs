@@ -118,8 +118,11 @@ pub(crate) fn related_chunks(
         .collect()
 }
 
-/// The nearest chunks to `vector`, nearest first, at most `candidates`.
-/// Private notes are included: the caller decides what leaves the device.
+/// Retrieve up to `candidates` nearest chunks without an index writer session,
+/// so headless search can use a read-only connection.
+///
+/// Private notes are included for on-device callers. Callers exposing search
+/// to agents must filter them and recheck privacy against the current files.
 pub fn semantic_chunks(
     conn: &Connection,
     vector: &[f32],

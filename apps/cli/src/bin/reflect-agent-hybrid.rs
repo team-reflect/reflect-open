@@ -310,6 +310,30 @@ fn fuse(lexical: Vec<SearchHit>, semantic: Vec<ChunkHit>, query: &str, hybrid: b
     hits
 }
 
+fn rank_public_hits(
+    root: &Path,
+    lexical: Vec<SearchHit>,
+    semantic: Vec<ChunkHit>,
+    query: &str,
+    limit: u32,
+) -> (bool, Vec<Hit>) {
+    let lexical = lexical
+        .into_iter()
+        .filter(|hit| read_note(root, &hit.path).is_ok())
+        .collect();
+    let semantic: Vec<_> = semantic
+        .into_iter()
+        .filter(|hit| !hit.is_private && read_note(root, &hit.path).is_ok())
+        .collect();
+    let hybrid = !semantic.is_empty();
+    let results = fuse(lexical, semantic, query, hybrid)
+        .into_iter()
+        .filter(|hit| read_note(root, &hit.path).is_ok())
+        .take(limit as usize)
+        .collect();
+    (hybrid, results)
+}
+
 fn search(
     root: &Path,
     model_path: &Path,
@@ -333,28 +357,17 @@ fn search(
         eprintln!("reflect: the index may be stale; run reflect-notes refresh");
     }
     let candidates = limit.saturating_mul(4).max(40);
-    let lexical: Vec<_> = search_index(&conn, query, candidates as usize)?
-        .into_iter()
-        .filter(|hit| read_note(root, &hit.path).is_ok())
-        .collect();
+    let lexical = search_index(&conn, query, candidates as usize)?;
     let semantic = if vec_available && !stale && !query.trim().is_empty() && limit > 0 {
         Model::load(model_path)
             .and_then(|mut model| model.embed_query(query))
             .ok()
             .and_then(|vector| read::embed::semantic_chunks(&conn, &vector, candidates).ok())
             .unwrap_or_default()
-            .into_iter()
-            .filter(|hit| !hit.is_private && read_note(root, &hit.path).is_ok())
-            .collect::<Vec<_>>()
     } else {
         Vec::new()
     };
-    let hybrid = !semantic.is_empty();
-    let results = fuse(lexical, semantic, query, hybrid)
-        .into_iter()
-        .filter(|hit| read_note(root, &hit.path).is_ok())
-        .take(limit as usize)
-        .collect();
+    let (hybrid, results) = rank_public_hits(root, lexical, semantic, query, limit);
     let output = SearchOutput {
         query,
         stale,
@@ -494,6 +507,39 @@ mod tests {
         assert_eq!(rows[0].path, "first.md");
         assert_eq!(rows[0].score, -1.0);
         assert!(rows[0].lexical && !rows[0].semantic);
+    }
+
+    #[test]
+    fn search_excludes_indexed_private_passages_and_rechecks_both_arms_on_disk() {
+        let graph = tempfile::tempdir().unwrap();
+        for (path, content) in [
+            ("public.md", "# Public\nExcerpt"),
+            ("private.md", "# Now Public\nExcerpt"),
+            ("changed.md", "---\nprivate: true\n---\n# Changed\nExcerpt"),
+        ] {
+            std::fs::write(graph.path().join(path), content).unwrap();
+        }
+        let (hybrid, rows) = rank_public_hits(
+            graph.path(),
+            vec![
+                lexical("changed.md", "Changed", "old lexical excerpt"),
+                lexical("public.md", "Public", "public excerpt"),
+            ],
+            vec![
+                ChunkHit {
+                    is_private: true,
+                    ..semantic("private.md")
+                },
+                semantic("changed.md"),
+                semantic("public.md"),
+            ],
+            "Changed",
+            10,
+        );
+        assert!(hybrid);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].path, "public.md");
+        assert!(rows[0].lexical && rows[0].semantic);
     }
 
     #[test]
