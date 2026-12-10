@@ -5,6 +5,7 @@
   "windows": ["main", "note-*"],
   "permissions": [
     "core:default",
+    "core:app:allow-set-app-theme",
     "core:window:allow-start-dragging",
     "core:window:allow-destroy",
     "core:window:allow-hide",
