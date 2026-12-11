@@ -176,7 +176,7 @@ impl From<rusqlite::Error> for AppError {
             message: err.to_string(),
             git_code: None,
             sqlite_code: match &err {
-                rusqlite::Error::SqliteFailure(failure, _) => Some(failure.extended_code),
+                rusqlite::Error::SqliteFailure(failure, _) => Some(failure.extended_code.get()),
                 _ => None,
             },
         }

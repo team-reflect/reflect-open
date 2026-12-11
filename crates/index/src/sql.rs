@@ -1,6 +1,6 @@
 //! Runs sea-query statements on a rusqlite connection.
 
-use rusqlite::types::{ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params_from_iter};
 use sea_query::{
     Expr, Func, Iden, IntoIden, Query, QueryStatementWriter, SelectStatement, SqliteQueryBuilder,
@@ -23,7 +23,7 @@ pub(crate) fn lit(value: impl Into<Value>) -> Expr {
 pub(crate) struct Param(Value);
 
 impl ToSql for Param {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+    fn to_sql(&self, assign: Assign) -> rusqlite::Result<()> {
         fn integer(value: Option<impl Into<i64>>) -> ValueRef<'static> {
             value.map_or(ValueRef::Null, |value| ValueRef::Integer(value.into()))
         }
@@ -50,7 +50,7 @@ impl ToSql for Param {
                 .as_deref()
                 .map_or(ValueRef::Null, |value| ValueRef::Text(value.as_bytes())),
             Value::Bytes(value) => value.as_deref().map_or(ValueRef::Null, ValueRef::Blob),
-            Value::Char(Some(value)) => return Ok(ToSqlOutput::from(value.to_string())),
+            Value::Char(Some(value)) => return assign.assign_transient_text(value.to_string()),
             Value::Char(None) => ValueRef::Null,
             Value::Enum(value) => {
                 return Err(rusqlite::Error::ToSqlConversionFailure(
@@ -58,7 +58,7 @@ impl ToSql for Param {
                 ));
             }
         };
-        Ok(ToSqlOutput::Borrowed(value))
+        value.to_sql(assign)
     }
 }
 
