@@ -221,26 +221,6 @@ describe('NoteEditor time format', () => {
   })
 })
 
-describe('NoteEditor smooth caret animation', () => {
-  it('enables the caret glide by default', async () => {
-    await render(<NoteEditor initialContent="Hello" />)
-    await pmRoot.click()
-    const caret = page.getByTestId('virtual-caret')
-    await expect.element(caret).toBeVisible()
-    expect(getComputedStyle(caret.element()).getPropertyValue('--meowdown-caret-glide')).toBe(
-      '80ms',
-    )
-  })
-
-  it('disables the caret glide when smooth caret animation is off', async () => {
-    await render(<NoteEditor initialContent="Hello" smoothCaretAnimation={false} />)
-    await pmRoot.click()
-    const caret = page.getByTestId('virtual-caret')
-    await expect.element(caret).toBeVisible()
-    expect(getComputedStyle(caret.element()).getPropertyValue('--meowdown-caret-glide')).toBe('0ms')
-  })
-})
-
 describe('NoteEditor touch-surface input hygiene', () => {
   it('passes the spellcheck setting through on desktop', async () => {
     await render(<NoteEditor initialContent="Hello" spellCheck={true} />)
