@@ -37,6 +37,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'Settings now shows your version and lets you check for and install updates.',
       platforms: ['windows', 'linux'],
     },
+    {
+      id: 'windows-title-bar-theme',
+      title: 'Title bar theme',
+      body: 'The window title bar now follows your Reflect theme.',
+      platforms: ['windows'],
+    },
   ],
   '0.21.0': [
     {
