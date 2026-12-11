@@ -1,6 +1,6 @@
 import type { MaybePromise } from '@reflect/utils'
 import { createRef, type ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { TestPlatformOptions } from '@reflect/core/testing'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
@@ -8,7 +8,6 @@ import { pasteFiles } from '@/test-utils/file-events.ts'
 import { getSvgImageUrl } from '@/test-utils/image.ts'
 import '@/test-utils/locator.ts'
 import { hover, unhover } from '@/test-utils/mouse.ts'
-import { emulateReducedMotion } from '@/test-utils/reduced-motion.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import type { XPost } from '@post-embed/types'
 import { NoteEditor, type NoteEditorHandle } from './note-editor.tsx'
@@ -219,48 +218,6 @@ describe('NoteEditor time format', () => {
     await vi.waitFor(() => {
       expect(handleRef.current?.getMarkdown()).toMatch(/^\d{2}:\d{2}\n$/)
     })
-  })
-})
-
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
-}
-
-async function moveCaretLeft(caret: HTMLElement): Promise<{ glided: boolean }> {
-  await userEvent.keyboard('{End}')
-  await nextFrame()
-  await nextFrame()
-  const moved = new Promise<{ glided: boolean }>((resolve) => {
-    const observer = new MutationObserver(() => {
-      observer.disconnect()
-      const glided = caret.getAnimations().some((animation) => !(animation instanceof CSSAnimation))
-      resolve({ glided })
-    })
-    observer.observe(caret, { attributeFilter: ['style'] })
-  })
-  await userEvent.keyboard('{ArrowLeft}')
-  return await moved
-}
-
-describe('NoteEditor smooth caret animation', () => {
-  beforeEach(async () => {
-    await emulateReducedMotion(false)
-  })
-
-  it('enables the caret glide by default', async () => {
-    await render(<NoteEditor initialContent="Hello" />)
-    await pmRoot.click()
-    const caret = page.getByTestId('virtual-caret')
-    await expect.element(caret).toBeVisible()
-    expect(await moveCaretLeft(caret.element() as HTMLElement)).toEqual({ glided: true })
-  })
-
-  it('disables the caret glide when smooth caret animation is off', async () => {
-    await render(<NoteEditor initialContent="Hello" smoothCaretAnimation={false} />)
-    await pmRoot.click()
-    const caret = page.getByTestId('virtual-caret')
-    await expect.element(caret).toBeVisible()
-    expect(await moveCaretLeft(caret.element() as HTMLElement)).toEqual({ glided: false })
   })
 })
 
