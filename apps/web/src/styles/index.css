@@ -539,21 +539,6 @@ html:root {
   width: auto;
   border-radius: var(--radius-sm, 0.25rem);
 }
-.reflect-hover-preview-body {
-  overflow: hidden;
-}
-@supports (line-clamp: auto) {
-  .reflect-hover-preview-body {
-    line-clamp: auto;
-  }
-}
-@supports not (line-clamp: auto) {
-  .reflect-hover-preview-body {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 10;
-  }
-}
 
 /* Loading placeholders hold their space silently and fade in only for a slow
    wait, so fast loads show no flicker. Opacity only, so a placeholder keeps

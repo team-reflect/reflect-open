@@ -18,34 +18,12 @@ interface WikiLinkHoverPreviewProps {
   resolveWikiEmbed?: WikiEmbedResolver
 }
 
-// Fits inside Meowdown's `max-height: 12rem` (192 px) hover card after `py-3` (24 px).
+// Meowdown's `12rem` hover card minus the `py-3` around this body.
 const PREVIEW_BODY_MAX_HEIGHT_PX = 168
-// Space reserved for the static `…` indicator row (`mt-1` + `text-xs leading-none`).
-const MORE_INDICATOR_HEIGHT_PX = 16
 
-function supportsAutoLineClamp(): boolean {
-  return (
-    typeof CSS !== 'undefined' &&
-    typeof CSS.supports === 'function' &&
-    CSS.supports('line-clamp', 'auto')
-  )
-}
-
-interface ClipMeasurement {
-  readonly clipHeightPx: number | null
-  readonly overflowing: boolean
-}
-
-function measureSnappedClipHeight(
-  container: HTMLElement,
-  maxHeightPx: number,
-  alreadyTruncated: boolean,
-): ClipMeasurement {
-  const overflowing = container.scrollHeight > maxHeightPx + 1
-  const budgetPx =
-    overflowing || alreadyTruncated ? maxHeightPx - MORE_INDICATOR_HEIGHT_PX : maxHeightPx
-  if (container.scrollHeight <= budgetPx + 1) {
-    return { clipHeightPx: null, overflowing }
+function measureSnappedClipHeight(container: HTMLElement): number | null {
+  if (container.scrollHeight <= PREVIEW_BODY_MAX_HEIGHT_PX + 1) {
+    return null
   }
 
   const containerTop = container.getBoundingClientRect().top
@@ -56,7 +34,7 @@ function measureSnappedClipHeight(
     if (rect.width <= 0 || rect.height <= 0) return
     const top = rect.top - containerTop
     const bottom = rect.bottom - containerTop
-    if (bottom <= budgetPx + 0.5) {
+    if (bottom <= PREVIEW_BODY_MAX_HEIGHT_PX + 0.5) {
       if (bottom > lastCompleteBottom) lastCompleteBottom = bottom
     } else if (top < firstOverflowTop) {
       firstOverflowTop = top
@@ -80,65 +58,40 @@ function measureSnappedClipHeight(
     recordBox(element.getBoundingClientRect())
   }
 
-  if (lastCompleteBottom > 0) {
-    const safeCeiling = firstOverflowTop < Infinity ? Math.floor(firstOverflowTop) : budgetPx
-    const snapped = Math.min(Math.ceil(lastCompleteBottom), safeCeiling)
-    if (snapped > 0) {
-      return { clipHeightPx: snapped, overflowing: true }
-    }
-  }
-
-  return { clipHeightPx: budgetPx, overflowing: true }
+  const snapped = Math.min(Math.ceil(lastCompleteBottom), Math.floor(firstOverflowTop))
+  return snapped > 0 ? snapped : PREVIEW_BODY_MAX_HEIGHT_PX
 }
 
 /**
- * Snap the fallback clip box to the bottom of the last fully visible line when
- * standard `line-clamp: auto` is unavailable.
+ * Snap the clip box to the bottom of the last fully visible line, so the
+ * card's bottom edge never cuts through text.
  */
-function useLineSnappedClip(
-  enabled: boolean,
-  truncated: boolean,
-): {
+function useLineSnappedClip(): {
   setBody: (node: HTMLDivElement | null) => void
   clipHeightPx: number | null
-  overflowing: boolean
 } {
   const [body, setBody] = useState<HTMLDivElement | null>(null)
-  const [measurement, setMeasurement] = useState<ClipMeasurement>({
-    clipHeightPx: null,
-    overflowing: false,
-  })
+  const [clipHeightPx, setClipHeightPx] = useState<number | null>(null)
 
   useLayoutEffect(() => {
-    if (!enabled || body === null) {
+    if (body === null) {
       return
     }
 
     const update = (): void => {
-      const next = measureSnappedClipHeight(body, PREVIEW_BODY_MAX_HEIGHT_PX, truncated)
-      setMeasurement((current) => {
-        return current.clipHeightPx === next.clipHeightPx &&
-          current.overflowing === next.overflowing
-          ? current
-          : next
-      })
+      setClipHeightPx(measureSnappedClipHeight(body))
     }
 
     update()
-    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(update)
     observer.observe(body)
     for (const child of body.children) {
       observer.observe(child)
     }
     return () => observer.disconnect()
-  }, [body, enabled, truncated])
+  }, [body])
 
-  return {
-    setBody,
-    clipHeightPx: enabled ? measurement.clipHeightPx : null,
-    overflowing: enabled ? measurement.overflowing : false,
-  }
+  return { setBody, clipHeightPx }
 }
 
 /**
@@ -156,19 +109,8 @@ export function WikiLinkHoverPreview({
 }: WikiLinkHoverPreviewProps): ReactElement {
   const dailyDate = dateFromDailyPath(path)
   const empty = markdown.trim().length === 0
-  const { content, truncated } = useMemo(
-    () => (empty ? { content: '', truncated: false } : truncatePreviewMarkdown(markdown)),
-    [empty, markdown],
-  )
-  const autoLineClamp = supportsAutoLineClamp()
-  const { setBody, clipHeightPx, overflowing } = useLineSnappedClip(
-    !autoLineClamp && !empty,
-    truncated,
-  )
-  const showMore = !autoLineClamp && (truncated || overflowing)
-  const bodyMaxHeightPx =
-    clipHeightPx ??
-    (showMore ? PREVIEW_BODY_MAX_HEIGHT_PX - MORE_INDICATOR_HEIGHT_PX : PREVIEW_BODY_MAX_HEIGHT_PX)
+  const content = useMemo(() => truncatePreviewMarkdown(markdown), [markdown])
+  const { setBody, clipHeightPx } = useLineSnappedClip()
 
   return (
     <div
@@ -177,9 +119,9 @@ export function WikiLinkHoverPreview({
     >
       <div
         ref={setBody}
-        className="reflect-hover-preview-body"
+        className="overflow-hidden"
         data-testid="wiki-link-hover-preview-body"
-        style={{ maxHeight: `${bodyMaxHeightPx}px` }}
+        style={{ maxHeight: `${clipHeightPx ?? PREVIEW_BODY_MAX_HEIGHT_PX}px` }}
       >
         {dailyDate !== null ? (
           <div className="reflect-daily-subject mb-1">{formatDayLabel(dailyDate, dateFormat)}</div>
@@ -197,14 +139,6 @@ export function WikiLinkHoverPreview({
           />
         )}
       </div>
-      {showMore ? (
-        <div
-          className="mt-1 text-xs leading-none text-text-muted"
-          data-testid="wiki-link-hover-preview-more"
-        >
-          …
-        </div>
-      ) : null}
     </div>
   )
 }

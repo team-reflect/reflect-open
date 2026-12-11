@@ -56,20 +56,4 @@ describe('WikiLinkHoverPreview', () => {
       textNode = walker.nextNode()
     }
   })
-
-  it('omits the overflow indicator for short notes', async () => {
-    await renderInApp(
-      <div className="w-80 rounded-xl border border-border bg-popover shadow-md">
-        <WikiLinkHoverPreview
-          path="notes/short.md"
-          markdown={'# Short\n\nJust one line.'}
-          dateFormat="mdy"
-          resolveImageUrl={resolveImageUrl}
-        />
-      </div>,
-    )
-
-    await expect.element(page.getByTestId('wiki-link-hover-preview')).toBeVisible()
-    await expect.element(page.getByTestId('wiki-link-hover-preview-more')).not.toBeInTheDocument()
-  })
 })

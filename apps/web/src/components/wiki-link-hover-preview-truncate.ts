@@ -3,20 +3,15 @@ import { parseMarkdownAst, serializeMarkdownAst } from '@meowdown/markdown'
 const MAX_PREVIEW_BLOCKS = 8
 const MAX_PREVIEW_CHARS = 900
 
-export interface TruncatedPreviewMarkdown {
-  readonly content: string
-  readonly truncated: boolean
-}
-
 /**
  * Cap a note body to a bounded prefix of top-level Markdown blocks before
  * mounting `<MarkdownPreview>` inside a hover card. Short notes pass through
  * verbatim without re-serialization.
  */
-export function truncatePreviewMarkdown(markdown: string): TruncatedPreviewMarkdown {
+export function truncatePreviewMarkdown(markdown: string): string {
   const document = parseMarkdownAst(markdown)
   if (document.children.length === 0) {
-    return { content: markdown, truncated: false }
+    return markdown
   }
 
   let charCount = 0
@@ -31,12 +26,11 @@ export function truncatePreviewMarkdown(markdown: string): TruncatedPreviewMarkd
   }
 
   if (keptCount >= document.children.length) {
-    return { content: markdown, truncated: false }
+    return markdown
   }
 
-  const content = serializeMarkdownAst({
+  return serializeMarkdownAst({
     ...document,
     children: document.children.slice(0, keptCount),
   })
-  return { content, truncated: true }
 }
