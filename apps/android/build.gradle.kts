@@ -50,6 +50,8 @@ android {
     }
     lint {
         warningsAsErrors = true
+        // Keep builds reproducible when upstream packages publish newer versions.
+        disable += setOf("GradleDependency", "NewerVersionAvailable")
     }
 }
 
