@@ -5480,15 +5480,6 @@
       ]
     },
     {
-      "name": "rusqlite_migration",
-      "ecosystem": "cargo",
-      "license": "Apache-2.0",
-      "url": "https://github.com/cljoly/rusqlite_migration",
-      "texts": [
-        "wnT4"
-      ]
-    },
-    {
       "name": "rust-ini",
       "ecosystem": "cargo",
       "license": "MIT",

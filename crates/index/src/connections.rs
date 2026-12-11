@@ -74,8 +74,3 @@ pub(crate) fn migrate(conn: &mut Connection) -> AppResult<()> {
 pub(crate) fn migrate_to(conn: &mut Connection, version: usize) -> AppResult<()> {
     reflect_index_schema::migrate_to(conn, version).map_err(AppError::from)
 }
-
-#[cfg(test)]
-pub(crate) fn validate_migrations() -> AppResult<()> {
-    reflect_index_schema::validate().map_err(AppError::from)
-}
