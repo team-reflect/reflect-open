@@ -46,7 +46,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'icloud-keep-downloaded',
       title: 'iCloud download hint',
-      body: 'If a note stays in iCloud and blocks Git sync, Settings asks you to turn on Keep Downloaded.',
+      body: 'If notes keep waiting to download from iCloud, Settings asks you to turn on Keep Downloaded.',
       platforms: ['darwin', 'ios'],
     },
     {
@@ -58,7 +58,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'back-restores-cursor',
       title: 'Back keeps your cursor',
-      body: 'Back and Forward now put the cursor where you left it in the note.',
+      body: 'Going Back or Forward to a note now puts the cursor where you left it.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
