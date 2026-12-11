@@ -1,6 +1,6 @@
 import { setTheme } from '@tauri-apps/api/app'
 import type { ThemeService } from '@reflect/app'
-import type { LoggerService, ThemePreference } from '@reflect/core'
+import type { LoggerService, ThemePreference, Unlisten } from '@reflect/core'
 
 /**
  * Mirrors the theme preference into the Tauri app theme, so native chrome (the
@@ -9,20 +9,22 @@ import type { LoggerService, ThemePreference } from '@reflect/core'
  * `prefers-color-scheme`, so passing the resolved theme would lock the system
  * color scheme to it.
  */
-export function syncTauriNativeTheme(theme: ThemeService, logger: LoggerService): void {
+export function syncTauriNativeTheme(theme: ThemeService, logger: LoggerService): Unlisten {
   let applied: ThemePreference | undefined
-  const apply = async (): Promise<void> => {
+  const apply = (): void => {
     const { preference, settled } = theme.get()
     if (!settled || preference === applied) {
       return
     }
     applied = preference
-    try {
-      await setTheme(preference === 'system' ? null : preference)
-    } catch (cause) {
+    void setTheme(preference === 'system' ? null : preference).catch((cause: unknown) => {
+      if (applied === preference) {
+        applied = undefined
+      }
       logger.error('failed to set the native theme', cause)
-    }
+    })
   }
-  theme.subscribe(() => void apply())
-  void apply()
+  const unlisten = theme.subscribe(apply)
+  apply()
+  return unlisten
 }
