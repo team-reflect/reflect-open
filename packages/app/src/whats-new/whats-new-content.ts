@@ -43,6 +43,36 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'The window title bar now follows your Reflect theme.',
       platforms: ['windows'],
     },
+    {
+      id: 'icloud-keep-downloaded',
+      title: 'iCloud download hint',
+      body: 'If a note stays in iCloud and blocks Git sync, Settings asks you to turn on Keep Downloaded.',
+      platforms: ['darwin', 'ios'],
+    },
+    {
+      id: 'system-ssh',
+      title: 'SSH Git remotes',
+      body: 'SSH remotes now use your system SSH, so your SSH config, agent, and hardware keys work.',
+      platforms: ['darwin', 'linux'],
+    },
+    {
+      id: 'back-restores-cursor',
+      title: 'Back keeps your cursor',
+      body: 'Back and Forward now put the cursor where you left it in the note.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
+      id: 'title-cursor-on-open',
+      title: 'Cursor in the title',
+      body: 'Fixed a bug where an opened note put the cursor at the start of its title, so Enter split the title.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
+      id: 'note-window-shortcuts',
+      title: 'Shortcuts in note windows',
+      body: 'Fixed a bug where app shortcuts in a note window did nothing or left the main window in the background.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.21.0': [
     {
