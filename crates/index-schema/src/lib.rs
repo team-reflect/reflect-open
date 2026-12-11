@@ -480,13 +480,18 @@ mod schema {
         }
 
         #[test]
-        fn latest_schema_version_matches_migrations() {
+        fn a_failed_migration_rolls_back() {
             let mut conn = open_in_memory().unwrap();
             migrate(&mut conn).unwrap();
-            let version: i64 = conn
-                .query_row("PRAGMA user_version", [], |row| row.get(0))
-                .unwrap();
-            assert_eq!(version, crate::LATEST_SCHEMA_VERSION as i64);
+            let older = crate::LATEST_SCHEMA_VERSION - 2;
+            set_user_version(&conn, older);
+            set_min_compatible(&conn, 1);
+
+            let error = migrate(&mut conn).unwrap_err();
+
+            assert!(matches!(error, SchemaError::Sqlite(_)), "{error}");
+            assert_eq!(crate::read_user_version(&conn).unwrap(), older);
+            assert_eq!(crate::read_min_compatible_schema(&conn).unwrap(), Some(1));
         }
     }
 }
