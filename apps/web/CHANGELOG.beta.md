@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.6](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.5...v0.22.0-beta.6) (2026-12-11)
+
+
+### Bug Fixes
+
+* **desktop:** sync the native theme with the app theme ([#2506](https://github.com/team-reflect/reflect-open/issues/2506)) ([330fe52](https://github.com/team-reflect/reflect-open/commit/330fe5267d8fdbb63a6d7eb103dbced223f317c4))
+
 ## [0.22.0-beta.5](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.4...v0.22.0-beta.5) (2026-12-07)
 
 
