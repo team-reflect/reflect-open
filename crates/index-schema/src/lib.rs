@@ -137,6 +137,8 @@ mod schema {
         include_str!("../migrations/0025_embedding_gemma.sql"),
     ];
 
+    const _: () = assert!(MIGRATIONS.len() == crate::LATEST_SCHEMA_VERSION);
+
     /// Runs the migrations from `user_version` up to `target` in one
     /// transaction. It also writes the stamp, so it commits with the new
     /// `user_version`.
@@ -275,7 +277,7 @@ mod schema {
         Ok(conn)
     }
 
-    /// Migrates to the latest schema; each migration stamps
+    /// Migrates to the latest schema; a migration run stamps
     /// [`MIN_COMPATIBLE_SCHEMA_VERSION`]. A newer index is never written: it is
     /// used unchanged when its stamp allows this app, else [`SchemaError::TooNew`].
     ///
@@ -368,23 +370,9 @@ mod schema {
         Ok(conn)
     }
 
-    /// Check the migration set itself (each `up` parses and applies in order).
-    pub fn validate() -> Result<(), SchemaError> {
-        // Validation replays the migrations on its own connection; vec0 must be
-        // registered first (the auto-extension is process-global but not innate
-        // — without this the check is order-dependent on who registers first).
-        register_sqlite_vec()?;
-        migrate(&mut Connection::open_in_memory()?)
-    }
-
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn migrations_are_valid() {
-            validate().unwrap();
-        }
 
         #[test]
         fn a_quoted_name_that_is_no_column_is_an_error() {
@@ -504,8 +492,6 @@ mod schema {
 }
 
 #[cfg(feature = "vec")]
-pub use schema::{
-    SchemaError, migrate, migrate_to, open_in_memory, register_sqlite_vec, reset, validate,
-};
+pub use schema::{SchemaError, migrate, migrate_to, open_in_memory, register_sqlite_vec, reset};
 #[cfg(all(feature = "vec", not(target_family = "wasm")))]
 pub use schema::{open_index_at, open_index_read_only_at};

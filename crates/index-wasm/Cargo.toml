@@ -23,4 +23,3 @@ console_error_panic_hook = { workspace = true }
 js-sys = { workspace = true }
 rusqlite = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen = { workspace = true }
-

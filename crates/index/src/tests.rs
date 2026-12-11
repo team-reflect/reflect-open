@@ -14,7 +14,7 @@ use sea_query::{QueryStatementWriter, SqliteQueryBuilder};
 use serde_json::Value;
 
 use super::chat_write::{delete_conversation, save_message};
-use super::connections::{migrate, migrate_to, open_in_memory, open_index_at, validate_migrations};
+use super::connections::{migrate, migrate_to, open_in_memory, open_index_at};
 use super::embed_write::{apply_chunks, remove_chunks};
 use super::query::run_query;
 use super::read::assets::note_paths;
@@ -182,8 +182,6 @@ fn task(index: i64, markdown: &str, checked: bool) -> IndexedTask {
 
 #[test]
 fn migrations_are_valid_and_idempotent() {
-    // Guards every migration's SQL.
-    validate_migrations().expect("migration set is valid");
     let mut conn = migrated();
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
