@@ -9,10 +9,6 @@ export function syncTauriNativeTheme(theme: ThemeService, logger: LoggerService)
   let applied: ThemePreference | undefined
 
   const update = async (value: ThemePreference): Promise<void> => {
-    if (applied == value) {
-      return
-    }
-
     applied = value
     try {
       await setTheme(value === 'system' ? null : value)
@@ -26,7 +22,7 @@ export function syncTauriNativeTheme(theme: ThemeService, logger: LoggerService)
 
   const apply = (): void => {
     const { preference, settled } = theme.get()
-    if (!settled) {
+    if (!settled || applied === preference) {
       return
     }
     void update(preference)
