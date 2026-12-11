@@ -93,6 +93,6 @@ appServices.exceptionTelemetry.install()
 installUncaughtErrorLogging(window, logger)
 installQueryInvalidation(coreServices, appServices)
 void coreServices.contacts.refresh()
-if (hostKind === 'tauri') {
+if (hostKind === 'tauri' && role === 'main') {
   syncTauriNativeTheme(appServices.theme, logger)
 }
