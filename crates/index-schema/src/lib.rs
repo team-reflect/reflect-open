@@ -482,16 +482,24 @@ mod schema {
         #[test]
         fn a_failed_migration_rolls_back() {
             let mut conn = open_in_memory().unwrap();
-            migrate(&mut conn).unwrap();
             let older = crate::LATEST_SCHEMA_VERSION - 2;
-            set_user_version(&conn, older);
+            migrate_to(&mut conn, older).unwrap();
             set_min_compatible(&conn, 1);
+            conn.execute_batch("DROP TABLE embedding_vectors").unwrap();
 
             let error = migrate(&mut conn).unwrap_err();
 
             assert!(matches!(error, SchemaError::Sqlite(_)), "{error}");
             assert_eq!(crate::read_user_version(&conn).unwrap(), older);
             assert_eq!(crate::read_min_compatible_schema(&conn).unwrap(), Some(1));
+            let note_visits: i64 = conn
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE name = 'note_visits'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(note_visits, 0);
         }
     }
 }
