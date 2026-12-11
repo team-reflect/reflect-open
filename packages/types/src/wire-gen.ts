@@ -1439,6 +1439,10 @@ export type Commands = {
     args: Record<string, never>
     result: null
   }
+  focus_main_window: {
+    args: Record<string, never>
+    result: null
+  }
   toggle_devtools: {
     args: Record<string, never>
     result: null
@@ -2934,6 +2938,22 @@ export type WindowBootstrap = {
    *  a reload (the router simply stays where the reloaded window was).
    */
   initialDeepLink: string | null
+}
+
+/**
+ *  An event addressed to one window (`emit_to` / `listen`). The serde name is
+ *  the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
+ */
+export type WindowEventName =
+  /**  Asks a secondary note window to re-navigate to a `reflect://` link. */
+  | 'window:navigate'
+  /**  Delivers an app command id from one window to another. */
+  | 'window:command'
+
+/**  Maps each [`WindowEventName`] to its payload type in TypeScript. */
+export type WindowEvents = {
+  'window:navigate': string
+  'window:command': string
 }
 
 /**

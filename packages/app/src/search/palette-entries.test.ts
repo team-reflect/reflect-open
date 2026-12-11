@@ -15,8 +15,8 @@ function hit(
   return { path, title, snippet, dailyDate }
 }
 const COMMANDS: Command[] = [
-  { id: 'nav.today', title: 'Go to Today', keywords: ['daily'] },
-  { id: 'theme.toggle', title: 'Toggle Theme', keywords: ['dark'] },
+  { id: 'nav.today', title: 'Go to Today', target: 'main-window', keywords: ['daily'] },
+  { id: 'theme.toggle', title: 'Toggle Theme', target: 'main-window', keywords: ['dark'] },
 ]
 
 function sections(

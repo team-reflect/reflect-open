@@ -179,6 +179,7 @@ macro_rules! commands {
                 windows::window_bootstrap() -> WindowBootstrap,
                 windows::close_note_windows() -> (),
                 windows::reveal_main_window() -> (),
+                windows::focus_main_window() -> (),
                 devtools::toggle_devtools() -> (),
                 logging::reveal_logs() -> (),
                 calendar::calendar_authorization_status() -> CalendarAuthorizationStatus,

@@ -38,6 +38,10 @@ export interface CommandService {
   handle(id: AppCommandId, handler: CommandHandler, signal: AbortSignal): void
   isHandled(id: AppCommandId): boolean
   /**
+   * True while the latest active {@link block} stops `id`.
+   */
+  isBlocked(id: AppCommandId): boolean
+  /**
    * Run the handler of `id`, if any. Blocks do not apply: a caller that runs
    * a command directly (a button, the palette) owns that decision.
    */
@@ -183,13 +187,17 @@ class CommandServiceImpl implements CommandService {
     return this.#handlers.has(id)
   }
 
+  isBlocked(id: AppCommandId): boolean {
+    const block = this.#blocks.at(-1)
+    return block !== undefined && !block.includes(id)
+  }
+
   async run(id: AppCommandId): Promise<void> {
     await this.#handlers.get(id)?.()
   }
 
   trigger(id: AppCommandId): boolean {
-    const block = this.#blocks.at(-1)
-    if (block !== undefined && !block.includes(id)) {
+    if (this.isBlocked(id)) {
       return false
     }
     if (!this.#handlers.has(id)) {
