@@ -62,6 +62,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
+      id: 'gpt-6-3-astra',
+      title: 'New AI models',
+      body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'title-cursor-on-open',
       title: 'Cursor in the title',
       body: 'Fixed a bug where an opened note put the cursor at the start of its title, so Enter split the title.',
