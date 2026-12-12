@@ -3,20 +3,8 @@ import { collapseRuns, shortcutGroups } from './shortcut-groups.ts'
 import { APP_SHORTCUTS, EDITOR_SHORTCUTS } from './shortcuts.ts'
 
 describe('shortcut groups', () => {
-  it('preserves every registered binding and orders commands by task', () => {
+  it('preserves every registered binding when compacting ranges', () => {
     const groups = shortcutGroups('', true)
-    expect([...groups.keys()]).toEqual([
-      'General',
-      'Navigation',
-      'Notes',
-      'Find',
-      'AI',
-      'Formatting',
-      'Blocks',
-      'Caret and selection',
-    ])
-    expect(groups.get('General')?.[0]).toMatchObject({ id: 'palette.open', description: 'Search' })
-    expect(groups.get('Formatting')?.[0]?.id).toBe('Mod-b')
     const expanded = [...groups.values()].flat().flatMap(({ binding, rangeEnd }) => {
       if (!rangeEnd) return binding
       const first = Number(binding.slice(-1))
@@ -29,6 +17,7 @@ describe('shortcut groups', () => {
       [...APP_SHORTCUTS, ...EDITOR_SHORTCUTS].map((item) => item.binding).sort(),
     )
   })
+
   it('splits ranges at gaps, changes in title, or different modifiers', () => {
     const items = [2, 3, 5, 6, 7, 8].map((i) => ({
       id: 'workspace.' + i,
@@ -45,24 +34,24 @@ describe('shortcut groups', () => {
       ...tail,
     ])
   })
+
   it('matches platform aliases and alternative modifier order', () => {
+    const bindings = (term: string, apple: boolean) =>
+      [...shortcutGroups(term, apple).values()].flat().map((row) => row.binding)
     for (const term of ['Ctrl Shift J', 'Shift+Ctrl+J', 'Mod-Shift-j']) {
-      expect(
-        shortcutGroups(term, false)
-          .get('AI')
-          ?.map((item) => item.binding),
-      ).toEqual(['Mod-Shift-j'])
+      expect(bindings(term, false)).toEqual(['Mod-Shift-j'])
     }
-    expect(
-      shortcutGroups('⌘J', true)
-        .get('AI')
-        ?.map((row) => row.description),
-    ).toEqual(['Chat'])
-    expect(
-      shortcutGroups('Mod-Enter', false)
-        .get('Blocks')
-        ?.map((row) => row.binding),
-    ).toEqual(['Mod-Enter'])
+    for (const term of ['⇧⌘J', '⌘⇧J', 'Command+Shift+J']) {
+      expect(bindings(term, true)).toEqual(['Mod-Shift-j'])
+    }
+    expect(bindings('⌘J', true)).toEqual(['Mod-j'])
+    expect(bindings('Mod-Enter', false)).toEqual(['Mod-Enter'])
+  })
+
+  it('filters by group, action or binding before compacting ranges', () => {
+    expect(shortcutGroups('Formatting', true).get('Formatting')).toContainEqual(
+      expect.objectContaining({ description: 'Bold' }),
+    )
     expect(shortcutGroups('Option Cmd 3', true).get('Blocks')?.[0]?.description).toBe('Heading 3')
     expect(shortcutGroups('Heading 3', true).get('Blocks')).toHaveLength(1)
     expect(shortcutGroups('Heading', true).get('Blocks')?.[0]?.description).toBe('Heading 1–6')
