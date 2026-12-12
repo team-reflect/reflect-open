@@ -136,6 +136,21 @@ async function renderPalette(query: string, handlers?: Partial<Record<AppCommand
 }
 
 describe('CommandPalette', () => {
+  it('paints above an editor popup layer', async () => {
+    const popup = document.createElement('div')
+    popup.className = 'fixed top-1/2 left-1/2 z-50 size-4'
+    document.body.prepend(popup)
+    try {
+      const { view } = await renderPalette('')
+      const overlay = view.getByTestId('palette-overlay').element()
+      const rect = popup.getBoundingClientRect()
+      const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+      expect(overlay.contains(top)).toBe(true)
+    } finally {
+      popup.remove()
+    }
+  })
+
   it('never shows "No results" while the recall feed is still loading', async () => {
     const pending = Promise.withResolvers<never[]>()
     suggestWikiTargets.mockReturnValue(pending.promise)
