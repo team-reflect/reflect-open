@@ -4,13 +4,15 @@ import { formatBinding, normalizeBinding } from './keybindings.ts'
 describe('formatBinding', () => {
   it('renders Apple modifier symbols', () => {
     expect(formatBinding('Mod-d', true)).toEqual(['⌘', 'D'])
-    expect(formatBinding('Mod-Shift-p', true)).toEqual(['⌘', '⇧', 'P'])
+    expect(formatBinding('Mod-Shift-p', true)).toEqual(['⇧', '⌘', 'P'])
+    expect(formatBinding('Mod-Alt-1', true)).toEqual(['⌥', '⌘', '1'])
     expect(formatBinding('Ctrl-Alt-x', true)).toEqual(['⌃', '⌥', 'X'])
   })
 
   it('renders generic modifier words elsewhere', () => {
     expect(formatBinding('Mod-d', false)).toEqual(['Ctrl', 'D'])
     expect(formatBinding('Mod-Shift-p', false)).toEqual(['Ctrl', 'Shift', 'P'])
+    expect(formatBinding('Alt-Mod-l', false)).toEqual(['Ctrl', 'Alt', 'L'])
   })
 
   it('treats a trailing dash as the literal "-" key, not a separator', () => {

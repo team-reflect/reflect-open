@@ -59,8 +59,8 @@ describe('ShortcutsDialog', () => {
       throw new Error('AI menu shortcut row was not rendered')
     }
     expect([...row.querySelectorAll('kbd')].map((keycap) => keycap.textContent)).toEqual([
-      '⌘',
       '⇧',
+      '⌘',
       'J',
     ])
   })
@@ -73,17 +73,26 @@ describe('ShortcutsDialog', () => {
     expect(dialog.querySelector('.overflow-y-auto')).toBeTruthy()
   })
 
-  it('uses extra desktop width for additional shortcut columns', async () => {
+  it('collapses numbered runs into one row', async () => {
+    await renderDialog(true)
+    await openDialog()
+    const row = page.getByText('Switch to Graph 1–9').element().closest('li')
+    expect([...row!.querySelectorAll('kbd')].map((keycap) => keycap.textContent)).toEqual([
+      '⌘',
+      '1–9',
+    ])
+    expect(page.getByText('Switch to Graph 2').query()).toBeNull()
+  })
+
+  it('filters rows and groups by the query', async () => {
     await renderDialog()
-    const dialog = await openDialog()
-    expect(dialog.className).toContain('lg:max-w-5xl')
-    expect(dialog.className).toContain('xl:max-w-6xl')
-    const editorList = page
-      .getByRole('heading', { name: 'Editor' })
-      .element()
-      .parentElement?.querySelector('ul')
-    expect(editorList?.className).toContain('lg:columns-2')
-    expect(editorList?.className).toContain('xl:columns-3')
+    await openDialog()
+    await userEvent.fill(page.getByRole('textbox', { name: 'Filter shortcuts' }), 'heading')
+    await expect.element(page.getByText('Heading 1–6')).toBeInTheDocument()
+    expect(page.getByText('Bold').query()).toBeNull()
+
+    await userEvent.fill(page.getByRole('textbox', { name: 'Filter shortcuts' }), 'zzz')
+    await expect.element(page.getByText('No shortcuts match “zzz”.')).toBeInTheDocument()
   })
 
   it('closes on Escape', async () => {

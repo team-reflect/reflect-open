@@ -59,23 +59,35 @@ export function normalizeBinding(binding: string, apple: boolean): string {
 }
 
 /**
- * Split a binding into display labels, one per key, modifiers first.
- * A trailing `-` is the literal `-` key (`Mod--`), not a separator.
+ * Display order of modifiers: ⌃⌥⇧⌘ on Apple (as in macOS menus), Ctrl Alt
+ * Shift elsewhere (as in Windows menus).
+ */
+const APPLE_MODIFIER_ORDER = ['ctrl', 'alt', 'shift', 'mod', 'meta']
+const GENERIC_MODIFIER_ORDER = ['mod', 'ctrl', 'meta', 'alt', 'shift']
+
+/**
+ * Split a binding into display labels, one per key, modifiers first in the
+ * platform's order. A trailing `-` is the literal `-` key (`Mod--`), not a
+ * separator.
  */
 export function formatBinding(binding: string, apple: boolean): string[] {
   const modifiers = apple ? APPLE_MODIFIERS : GENERIC_MODIFIERS
+  const order = apple ? APPLE_MODIFIER_ORDER : GENERIC_MODIFIER_ORDER
   const parts = binding.endsWith('-')
     ? [...binding.slice(0, -1).split('-').filter(Boolean), '-']
     : binding.split('-')
+  const key = parts.pop()!
+  const lower = key.toLowerCase()
+  const rank = (part: string) => order.indexOf(part.toLowerCase())
+  const labels = parts
+    .toSorted((a, b) => rank(a) - rank(b))
+    .map((part) => {
+      const lowerPart = part.toLowerCase()
+      return Object.hasOwn(modifiers, lowerPart) ? modifiers[lowerPart]! : part
+    })
 
-  return parts.map((part, index) => {
-    const lower = part.toLowerCase()
-    if (index < parts.length - 1 && Object.hasOwn(modifiers, lower)) {
-      return modifiers[lower]!
-    }
-    if (Object.hasOwn(KEY_SYMBOLS, lower)) {
-      return KEY_SYMBOLS[lower]!
-    }
-    return part.length === 1 ? part.toUpperCase() : part
-  })
+  if (Object.hasOwn(KEY_SYMBOLS, lower)) {
+    return [...labels, KEY_SYMBOLS[lower]!]
+  }
+  return [...labels, key.length === 1 ? key.toUpperCase() : key]
 }
