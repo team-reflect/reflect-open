@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.22.0...v0.23.0-beta.1) (2026-12-12)
+
+
+### Features
+
+* add new AI models ([#2518](https://github.com/team-reflect/reflect-open/issues/2518)) ([612f98e](https://github.com/team-reflect/reflect-open/commit/612f98eaad5e49bbc35cb90b4fcb4b29965e8104))
+
 ## [0.22.0-beta.7](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.6...v0.22.0-beta.7) (2026-12-12)
 
 
