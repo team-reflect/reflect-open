@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import type { ImageUrlResolver, WikiEmbedResolver } from '@meowdown/core'
 import { MarkdownPreview } from '@/editor/markdown-preview.tsx'
 import { dateFromDailyPath, type DateFormat, formatDayLabel } from '@reflect/core'
+import { noop } from '@ocavue/utils'
 
 interface WikiLinkHoverPreviewProps {
   path: string
@@ -15,6 +16,54 @@ interface WikiLinkHoverPreviewProps {
    * Classify the note's `![[embeds]]`, resolved from its own folder.
    */
   resolveWikiEmbed?: WikiEmbedResolver
+}
+
+/**
+ * Shrink `body` so that it ends above the first text line that crosses its bottom edge.
+ */
+function snapToLine(body: HTMLElement, content: HTMLElement): void {
+  body.style.maxHeight = ''
+  const limitPx = body.clientHeight
+  if (content.offsetHeight <= limitPx) {
+    return
+  }
+
+  const bodyRect = body.getBoundingClientRect()
+  const scale = bodyRect.width / body.offsetWidth
+  const edgePx = bodyRect.top + limitPx * scale
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  let clipPx = edgePx
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    range.selectNodeContents(node)
+    let below = false
+    for (const rect of range.getClientRects()) {
+      if (rect.height === 0) {
+        continue
+      }
+      if (rect.top >= edgePx) {
+        below = true
+      } else if (rect.bottom > edgePx && node.parentElement !== null) {
+        const lineHeightPx = parseFloat(getComputedStyle(node.parentElement).lineHeight) * scale
+        const leadingPx = lineHeightPx - rect.height
+        clipPx = Math.min(clipPx, leadingPx > 0 ? rect.top - leadingPx / 2 : rect.top)
+      }
+    }
+    if (below) {
+      break
+    }
+  }
+  body.style.maxHeight = `${Math.floor((clipPx - bodyRect.top) / scale)}px`
+}
+
+function observeLineSnap(body: HTMLDivElement): () => void {
+  const content = body.firstElementChild
+  if (!(content instanceof HTMLElement)) {
+    return noop
+  }
+  const observer = new ResizeObserver(() => snapToLine(body, content))
+  observer.observe(content)
+  return () => observer.disconnect()
 }
 
 /**
@@ -35,25 +84,33 @@ export function WikiLinkHoverPreview({
 
   return (
     <div
-      className="reflect-hover-preview max-h-48 overflow-hidden px-3.5 py-3 text-xs text-popover-foreground"
+      className="reflect-hover-preview px-3.5 py-3 text-xs text-popover-foreground"
       data-testid="wiki-link-hover-preview"
     >
-      <div>
-        {dailyDate !== null ? (
-          <div className="reflect-daily-subject mb-1">{formatDayLabel(dailyDate, dateFormat)}</div>
-        ) : null}
-        {empty ? (
-          <p className="text-text-muted italic">Empty note</p>
-        ) : (
-          <MarkdownPreview
-            content={markdown}
-            sourcePath={path}
-            resolveImageUrl={resolveImageUrl}
-            resolveWikiEmbed={resolveWikiEmbed}
-            interactive={false}
-            className="text-xs leading-relaxed"
-          />
-        )}
+      <div
+        ref={observeLineSnap}
+        className="max-h-41.5 overflow-hidden"
+        data-testid="wiki-link-hover-preview-body"
+      >
+        <div>
+          {dailyDate !== null ? (
+            <div className="reflect-daily-subject mb-1">
+              {formatDayLabel(dailyDate, dateFormat)}
+            </div>
+          ) : null}
+          {empty ? (
+            <p className="text-text-muted italic">Empty note</p>
+          ) : (
+            <MarkdownPreview
+              content={markdown}
+              sourcePath={path}
+              resolveImageUrl={resolveImageUrl}
+              resolveWikiEmbed={resolveWikiEmbed}
+              interactive={false}
+              className="text-xs leading-relaxed"
+            />
+          )}
+        </div>
       </div>
     </div>
   )
