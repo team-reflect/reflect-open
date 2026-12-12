@@ -61,6 +61,13 @@ type OpenAIModelId = KnownId<Parameters<OpenAIProvider>[0]>
 // https://developers.openai.com/api/docs/models/all
 // https://github.com/vercel/ai/blob/ai@7.0.173/packages/openai/src/openai-model-catalog.ts#L128
 const OPENAI_MODELS: NonEmptyArray<AiModelOption<OpenAIModelId>> = [
+  {
+    // @ts-expect-error Pending release of vercel/ai#26146
+    id: 'gpt-6.3-astra',
+    label: 'GPT-6.3 Astra',
+    contextWindow: 1_000_000,
+  },
+  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', contextWindow: 1_000_000 },
   { id: 'gpt-6-astra', label: 'GPT-6 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', contextWindow: 1_000_000 },
   { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', contextWindow: 1_000_000 },
@@ -91,6 +98,7 @@ const ANTHROPIC_MODELS: NonEmptyArray<AiModelOption<AnthropicModelId>> = [
 // https://github.com/vercel/ai/blob/ai@7.0.173/packages/google/src/google-model-catalog.ts#L112
 const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-pro-latest', label: 'Gemini Pro Latest', contextWindow: 1_000_000 },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', contextWindow: 1_000_000 },
   { id: 'gemini-4-argon', label: 'Gemini 4 Argon', contextWindow: 1_000_000 },
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', contextWindow: 1_000_000 },
@@ -140,6 +148,9 @@ export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProvider
         label: 'Claude Sonnet Latest',
         contextWindow: 1_000_000,
       },
+      { id: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra', contextWindow: 1_000_000 },
+      { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol', contextWindow: 1_000_000 },
+      { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6-astra', label: 'GPT-6 Astra', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6.1-sol', label: 'GPT-6.1 Sol', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', contextWindow: 1_000_000 },

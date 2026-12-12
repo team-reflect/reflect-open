@@ -17,6 +17,8 @@ describe('AI_PROVIDERS', () => {
       {
         id: 'openai',
         models: [
+          'gpt-6.3-astra',
+          'gpt-6.2-sol',
           'gpt-6-astra',
           'gpt-6.1-sol',
           'gpt-6.1-terra',
@@ -48,6 +50,7 @@ describe('AI_PROVIDERS', () => {
         id: 'google',
         models: [
           'gemini-pro-latest',
+          'gemini-4-neon',
           'gemini-4-hydrogen',
           'gemini-4-argon',
           'gemini-4-carbon',
@@ -65,6 +68,9 @@ describe('AI_PROVIDERS', () => {
           'openrouter/auto',
           '~openai/gpt-sol-latest',
           '~anthropic/claude-sonnet-latest',
+          'openai/gpt-6.3-astra',
+          'openai/gpt-6.2-sol',
+          'google/gemini-4-neon',
           'openai/gpt-6-astra',
           'openai/gpt-6.1-sol',
           'openai/gpt-6-luna',
