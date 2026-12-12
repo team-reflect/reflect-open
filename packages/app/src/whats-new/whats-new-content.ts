@@ -24,6 +24,14 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
+  '0.23.0': [
+    {
+      id: 'gpt-6-3-astra',
+      title: 'New AI models',
+      body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
+      platforms: ALL_PLATFORMS,
+    },
+  ],
   '0.22.0': [
     {
       id: 'background-updates',
@@ -60,12 +68,6 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       title: 'Back keeps your cursor',
       body: 'Going Back or Forward to a note now puts the cursor where you left it.',
       platforms: ['darwin', 'windows', 'linux'],
-    },
-    {
-      id: 'gpt-6-3-astra',
-      title: 'New AI models',
-      body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
-      platforms: ALL_PLATFORMS,
     },
     {
       id: 'title-cursor-on-open',
