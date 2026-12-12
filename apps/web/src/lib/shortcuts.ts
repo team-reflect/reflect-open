@@ -3,6 +3,7 @@ import { isNotNullish } from '@ocavue/utils'
 import { APP_COMMANDS, type AppCommand, type AppCommandId, type KeymapService } from '@reflect/app'
 
 export interface Shortcut {
+  // FIXME: let's just add an `id` field to this interface. this ensure that we don't need to write (Shortcut & { id: AppCommandId }) anymore
   binding: string
   description: string
 }
