@@ -1,8 +1,15 @@
 import { useRef, useState, type ReactElement } from 'react'
 import { ShortcutList } from '@/components/shortcut-list.tsx'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog.tsx'
 import { Input } from '@/components/ui/input.tsx'
-import { Search } from 'lucide-react'
+import { Search, XIcon } from 'lucide-react'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 
 /**
@@ -32,11 +39,12 @@ export function ShortcutsDialog(): ReactElement {
       <DialogContent
         aria-describedby={undefined}
         initialFocus={searchRef}
+        showCloseButton={false}
         className="top-1/10 flex max-h-4/5 translate-y-0 flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-5xl"
       >
-        <DialogHeader className="shrink-0 border-b px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:pr-12 lg:pl-6">
-          <DialogTitle className="py-2">Keyboard shortcuts</DialogTitle>
-          <div className="relative sm:w-72">
+        <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-x-3 border-b px-5 py-3 sm:flex-nowrap lg:px-6">
+          <DialogTitle className="mr-auto py-2">Keyboard shortcuts</DialogTitle>
+          <div className="relative order-last w-full sm:order-none sm:w-72">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted"
               aria-hidden
@@ -55,6 +63,10 @@ export function ShortcutsDialog(): ReactElement {
               spellCheck={false}
             />
           </div>
+          <DialogClose render={<Button variant="ghost" size="icon-sm" />}>
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogClose>
         </DialogHeader>
         <div
           ref={listRef}

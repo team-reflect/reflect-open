@@ -46,8 +46,8 @@ function groupShortcuts() {
     Formatting: editing('Mod-b', 'Mod-i', 'Mod-e', 'Mod-Shift-x', 'Mod-Shift-h', 'Mod-Shift-k'),
     Blocks: editing(
       ...[...editor.keys()].filter((key) => /^Mod-Alt-\d$/.test(key)).sort(),
-      'Mod-Shift-8',
       'Mod-Shift-7',
+      'Mod-Shift-8',
       'Mod-Shift-9',
       'Mod-Enter',
       'Mod-Shift-Enter',
