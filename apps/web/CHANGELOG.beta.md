@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0-beta.7](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.6...v0.22.0-beta.7) (2026-12-12)
+
+
+### Bug Fixes
+
+* keep editor popups below the command palette ([#2515](https://github.com/team-reflect/reflect-open/issues/2515)) ([ed03d78](https://github.com/team-reflect/reflect-open/commit/ed03d78c93c52901adc1745bf4ae9b710991f12a))
+
 ## [0.22.0-beta.6](https://github.com/team-reflect/reflect-open/compare/v0.22.0-beta.5...v0.22.0-beta.6) (2026-12-11)
 
 
