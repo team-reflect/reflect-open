@@ -59,8 +59,8 @@ describe('ShortcutsDialog', () => {
       throw new Error('AI menu shortcut row was not rendered')
     }
     expect([...row.querySelectorAll('kbd')].map((keycap) => keycap.textContent)).toEqual([
-      '⌘',
       '⇧',
+      '⌘',
       'J',
     ])
   })
@@ -70,8 +70,8 @@ describe('ShortcutsDialog', () => {
     await openDialog()
     const search = page.getByRole('textbox', { name: 'Search shortcuts' })
     await expect.element(search).toHaveFocus()
-    await expect.element(page.getByText('1–9')).toBeInTheDocument()
-    await expect.element(page.getByText('1–6')).toBeInTheDocument()
+    await expect.element(page.getByText('Switch to Graph 1–9')).toBeInTheDocument()
+    await expect.element(page.getByText('Heading 1–6')).toBeInTheDocument()
     for (const [term, description] of [
       ['graph 7', 'Switch to Graph 7'],
       ['Heading 3', 'Heading 3'],
@@ -82,12 +82,43 @@ describe('ShortcutsDialog', () => {
       expect(page.locate('li').elements()).toHaveLength(1)
     }
     await search.fill('no such command')
-    await expect.element(page.getByText('No matching shortcuts')).toBeInTheDocument()
+    await expect
+      .element(page.getByText('No shortcuts match “no such command”.'))
+      .toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
     await openDialog()
     await expect.element(search).toHaveValue('')
     await expect.element(page.getByText('Bold')).toBeInTheDocument()
+  })
+
+  it('keeps search and short results stable across different groups', async () => {
+    await renderDialog(true)
+    const dialog = await openDialog()
+    const search = page.getByRole('textbox')
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+    const top = search.element().getBoundingClientRect().top
+    await search.fill('AI')
+    expect(page.locate('li').elements()).toHaveLength(3)
+    const height = dialog.getBoundingClientRect().height
+    for (const term of [
+      '⇧⌘J',
+      '⌘⇧J',
+      'Cmd Shift J',
+      'Command+Shift+J',
+      'Bold',
+      'no such command',
+    ]) {
+      await search.fill(term)
+      if (term.includes('J')) {
+        await expect
+          .element(page.getByText('Open the AI menu on the selection'))
+          .toBeInTheDocument()
+        expect(page.locate('li').elements()).toHaveLength(1)
+      }
+      expect(search.element().getBoundingClientRect().top).toBeCloseTo(top, 0)
+      expect(dialog.getBoundingClientRect().height).toBeCloseTo(height, 0)
+    }
   })
 
   it('wraps long descriptions and scrolls vertically in a narrow window', async () => {

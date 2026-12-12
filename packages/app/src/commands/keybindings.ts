@@ -58,6 +58,9 @@ export function normalizeBinding(binding: string, apple: boolean): string {
   ].join('-')
 }
 
+const APPLE_ORDER = ['ctrl', 'alt', 'shift', 'mod', 'meta']
+const GENERIC_ORDER = ['mod', 'ctrl', 'meta', 'alt', 'shift']
+
 /**
  * Split a binding into display labels, one per key, modifiers first.
  * A trailing `-` is the literal `-` key (`Mod--`), not a separator.
@@ -68,6 +71,10 @@ export function formatBinding(binding: string, apple: boolean): string[] {
     ? [...binding.slice(0, -1).split('-').filter(Boolean), '-']
     : binding.split('-')
 
+  const order = apple ? APPLE_ORDER : GENERIC_ORDER
+  const key = parts.pop()!
+  parts.sort((a, b) => order.indexOf(a.toLowerCase()) - order.indexOf(b.toLowerCase()))
+  parts.push(key)
   return parts.map((part, index) => {
     const lower = part.toLowerCase()
     if (index < parts.length - 1 && Object.hasOwn(modifiers, lower)) {

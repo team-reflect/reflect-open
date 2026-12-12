@@ -66,7 +66,7 @@ describe('createKeymapService', () => {
   })
 
   it('formats one label with the platform symbols', () => {
-    expect(setup().formatLabel('Mod-Shift-p')).toBe('⌘⇧P')
+    expect(setup().formatLabel('Mod-Shift-p')).toBe('⇧⌘P')
     expect(setup({ isApplePlatform: false }).formatLabel('Mod-Shift-p')).toBe('Ctrl+Shift+P')
   })
 })

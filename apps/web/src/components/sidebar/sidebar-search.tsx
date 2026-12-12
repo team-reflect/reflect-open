@@ -21,7 +21,7 @@ export function SidebarSearch({ onOpen }: { onOpen: () => void }): ReactElement 
         <SearchIcon />
       </span>
       <span className="w-0 flex-1 truncate text-left">Search anything...</span>
-      <ShortcutKeys binding={PALETTE_BINDING} ghost />
+      <ShortcutKeys binding={PALETTE_BINDING} variant="ghost" />
     </button>
   )
 }

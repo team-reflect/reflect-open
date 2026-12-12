@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactElement } from 'react'
 import { ShortcutList } from '@/components/shortcut-list.tsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
+import { Input } from '@/components/ui/input.tsx'
 import { Search } from 'lucide-react'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 
@@ -10,6 +11,7 @@ import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
  * the bindings fire from, so the sheet can never advertise a dead shortcut.
  */
 export function ShortcutsDialog(): ReactElement {
+  const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const { open, closeShortcuts } = useShortcuts()
@@ -29,16 +31,22 @@ export function ShortcutsDialog(): ReactElement {
       {/* No description: the title + lists are the whole content. */}
       <DialogContent
         aria-describedby={undefined}
-        className="top-[max(1rem,calc(50dvh-27rem))] max-h-[min(54rem,calc(100dvh-2rem))] translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 shadow-xl sm:[&>[data-slot=dialog-close]]:top-3.5 sm:max-w-[min(62rem,calc(100%-2rem))]"
+        initialFocus={searchRef}
+        viewportClassName="fixed inset-4 z-50 m-auto max-h-216 max-w-5xl"
+        className="flex flex-col gap-0 overflow-hidden p-0 shadow-xl"
       >
-        <DialogHeader className="flex-col border-b px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:pr-14 lg:pl-7">
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <label className="flex items-center gap-2 rounded-lg border bg-surface-sunken px-2.5 py-1.5 text-text-secondary focus-within:border-accent sm:w-60">
-            <Search size={15} aria-hidden />
-            <input
+        <DialogHeader className="shrink-0 border-b px-5 py-2 sm:flex-row sm:items-center sm:justify-between sm:pr-12 lg:pl-6">
+          <DialogTitle className="py-2">Keyboard shortcuts</DialogTitle>
+          <div className="relative sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted"
+              aria-hidden
+            />
+            <Input
+              ref={searchRef}
               aria-label="Search shortcuts"
               placeholder="Search shortcuts"
-              className="min-w-0 flex-1 text-[13px] text-text outline-none"
+              className="pl-8"
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value)
@@ -47,14 +55,14 @@ export function ShortcutsDialog(): ReactElement {
               autoComplete="off"
               spellCheck={false}
             />
-          </label>
+          </div>
         </DialogHeader>
         <div
           ref={listRef}
           role="region"
           aria-label="Shortcut list"
           tabIndex={0}
-          className="min-h-0 min-w-0 overflow-y-auto"
+          className="min-h-0 min-w-0 scroll-fade-y scroll-fade-4 overflow-y-auto"
         >
           <ShortcutList query={query} />
         </div>

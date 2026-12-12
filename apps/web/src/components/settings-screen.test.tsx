@@ -779,7 +779,7 @@ describe('SettingsScreen', () => {
     await expect.element(dialog.getByText('Toggle Sidebar')).toBeInTheDocument()
     await expect.element(dialog.getByText('Go to Today')).toBeInTheDocument()
     await expect.element(dialog.getByText('Bold')).toBeInTheDocument()
-    await expect.element(dialog.getByText('1–6')).toBeInTheDocument()
+    await expect.element(dialog.getByText('Heading 1–6')).toBeInTheDocument()
     await expect.element(dialog.getByText('Open the AI menu on the selection')).toBeInTheDocument()
   })
 
