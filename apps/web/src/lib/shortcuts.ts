@@ -12,9 +12,11 @@ export interface Shortcut {
  * the ⌘/ cheat-sheet and the Keyboard settings section can't drift from the
  * bindings that actually fire.
  */
-export const APP_SHORTCUTS: Shortcut[] = Object.values(APP_COMMANDS)
-  .map((command: CommandDeclaration) => {
-    return command.keybinding ? { binding: command.keybinding, description: command.title } : null
+export const APP_SHORTCUTS: (Shortcut & { id: string })[] = Object.entries(APP_COMMANDS)
+  .map(([id, command]: [string, CommandDeclaration]) => {
+    return command.keybinding
+      ? { id, binding: command.keybinding, description: command.title }
+      : null
   })
   .filter(isNotNullish)
 

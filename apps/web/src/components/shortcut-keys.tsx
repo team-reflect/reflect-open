@@ -13,18 +13,38 @@ interface ShortcutKeysProps {
    * Render as borderless inline text instead of a keycap pill.
    */
   ghost?: boolean
+  separate?: boolean
+  rangeEnd?: number | undefined
   className?: string
 }
 
-/**
- * Renders a registry binding with all keys grouped inside a single bordered
- * pill (⌘D on Apple, Ctrl D elsewhere), not one keycap per key. The display
- * half of the central keymap registry: every surface that hints a shortcut
- * goes through this so bindings read the same way.
- */
-export function ShortcutKeys({ binding, ghost, className }: ShortcutKeysProps): ReactElement {
+export function ShortcutKeys({
+  binding,
+  ghost,
+  separate,
+  rangeEnd,
+  className,
+}: ShortcutKeysProps): ReactElement {
   const { platform } = useCoreServices()
   const keys = useMemo(() => formatBinding(binding, platform.isApplePlatform), [binding, platform])
+  if (separate) {
+    return (
+      <span
+        aria-hidden
+        className={cn('flex shrink-0 items-center gap-1 text-xs text-text-secondary', className)}
+      >
+        {keys.map((key, index) => (
+          <kbd
+            key={index}
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-surface-sunken px-1 font-shortcut font-medium ring-1 ring-border ring-inset"
+          >
+            {key}
+            {rangeEnd && index === keys.length - 1 && '–' + rangeEnd}
+          </kbd>
+        ))}
+      </span>
+    )
+  }
   if (ghost) {
     return (
       <span aria-hidden className={cn('shrink-0 font-shortcut text-2xs uppercase', className)}>

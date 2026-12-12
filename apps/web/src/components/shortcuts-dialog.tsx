@@ -1,7 +1,7 @@
-import type { ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import { ShortcutList } from '@/components/shortcut-list.tsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
-import { APP_SHORTCUTS, EDITOR_SHORTCUTS } from '@/lib/shortcuts.ts'
+import { Search } from 'lucide-react'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 
 /**
@@ -10,11 +10,16 @@ import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
  * the bindings fire from, so the sheet can never advertise a dead shortcut.
  */
 export function ShortcutsDialog(): ReactElement {
+  const listRef = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
   const { open, closeShortcuts } = useShortcuts()
 
   return (
     <Dialog
       open={open}
+      onOpenChangeComplete={(shown) => {
+        if (!shown) setQuery('')
+      }}
       onOpenChange={(next) => {
         if (!next) {
           closeShortcuts()
@@ -24,20 +29,34 @@ export function ShortcutsDialog(): ReactElement {
       {/* No description: the title + lists are the whole content. */}
       <DialogContent
         aria-describedby={undefined}
-        className="grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-3xl lg:max-w-5xl xl:max-w-6xl"
+        className="top-[max(1rem,calc(50dvh-27rem))] max-h-[min(54rem,calc(100dvh-2rem))] translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 shadow-xl sm:[&>[data-slot=dialog-close]]:top-3.5 sm:max-w-[min(62rem,calc(100%-2rem))]"
       >
-        <DialogHeader className="pr-8">
+        <DialogHeader className="flex-col border-b px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:pr-14 lg:pl-7">
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-        </DialogHeader>
-        <div className="min-h-0 overflow-y-auto pr-1">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)] xl:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
-            <ShortcutList heading="App" shortcuts={APP_SHORTCUTS} />
-            <ShortcutList
-              heading="Editor"
-              shortcuts={EDITOR_SHORTCUTS}
-              listClassName="lg:columns-2 xl:columns-3 lg:gap-8"
+          <label className="flex items-center gap-2 rounded-lg border bg-surface-sunken px-2.5 py-1.5 text-text-secondary focus-within:border-accent sm:w-60">
+            <Search size={15} aria-hidden />
+            <input
+              aria-label="Search shortcuts"
+              placeholder="Search shortcuts"
+              className="min-w-0 flex-1 text-[13px] text-text outline-none"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                listRef.current?.scrollTo(0, 0)
+              }}
+              autoComplete="off"
+              spellCheck={false}
             />
-          </div>
+          </label>
+        </DialogHeader>
+        <div
+          ref={listRef}
+          role="region"
+          aria-label="Shortcut list"
+          tabIndex={0}
+          className="min-h-0 min-w-0 overflow-y-auto"
+        >
+          <ShortcutList query={query} />
         </div>
       </DialogContent>
     </Dialog>

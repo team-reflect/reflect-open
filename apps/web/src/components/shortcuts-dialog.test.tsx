@@ -65,25 +65,64 @@ describe('ShortcutsDialog', () => {
     ])
   })
 
-  it('keeps the sheet within the viewport and scrolls the shortcut rows', async () => {
+  it('filters individual bindings before compacting ranges and resets on close', async () => {
     await renderDialog()
-    const dialog = await openDialog()
-    expect(dialog.className).toContain('max-h-[calc(100dvh-2rem)]')
-    expect(dialog.className).toContain('overflow-hidden')
-    expect(dialog.querySelector('.overflow-y-auto')).toBeTruthy()
+    await openDialog()
+    const search = page.getByRole('textbox', { name: 'Search shortcuts' })
+    await expect.element(search).toHaveFocus()
+    await expect.element(page.getByText('1–9')).toBeInTheDocument()
+    await expect.element(page.getByText('1–6')).toBeInTheDocument()
+    for (const [term, description] of [
+      ['graph 7', 'Switch to Graph 7'],
+      ['Heading 3', 'Heading 3'],
+      ['Ctrl+Shift+J', 'Open the AI menu on the selection'],
+    ] as const) {
+      await search.fill(term)
+      await expect.element(page.getByText(description)).toBeInTheDocument()
+      expect(page.locate('li').elements()).toHaveLength(1)
+    }
+    await search.fill('no such command')
+    await expect.element(page.getByText('No matching shortcuts')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await openDialog()
+    await expect.element(search).toHaveValue('')
+    await expect.element(page.getByText('Bold')).toBeInTheDocument()
   })
 
-  it('uses extra desktop width for additional shortcut columns', async () => {
-    await renderDialog()
-    const dialog = await openDialog()
-    expect(dialog.className).toContain('lg:max-w-5xl')
-    expect(dialog.className).toContain('xl:max-w-6xl')
-    const editorList = page
-      .getByRole('heading', { name: 'Editor' })
-      .element()
-      .parentElement?.querySelector('ul')
-    expect(editorList?.className).toContain('lg:columns-2')
-    expect(editorList?.className).toContain('xl:columns-3')
+  it('wraps long descriptions and scrolls vertically in a narrow window', async () => {
+    await page.viewport(390, 720)
+    try {
+      await renderDialog()
+      const dialog = await openDialog()
+      const list = page.getByRole('region', { name: 'Shortcut list' }).element()
+      expect(dialog.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight)
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+      expect(list.scrollWidth).toBe(list.clientWidth)
+      list.scrollTop = list.scrollHeight
+      expect(list.scrollTop).toBeGreaterThan(0)
+      await page.getByRole('textbox').fill('bold')
+      expect(list.scrollTop).toBe(0)
+    } finally {
+      await page.viewport(900, 600)
+    }
+  })
+
+  it('fits both columns on a large desktop without cutting off labels', async () => {
+    await page.viewport(1440, 900)
+    try {
+      await renderDialog()
+      const dialog = await openDialog()
+      await document.fonts.ready
+      const list = page.getByRole('region', { name: 'Shortcut list' }).element()
+      expect(list.scrollHeight).toBe(list.clientHeight)
+      expect(list.scrollWidth).toBe(list.clientWidth)
+      for (const label of dialog.querySelectorAll('li > span:first-child')) {
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1)
+      }
+    } finally {
+      await page.viewport(900, 600)
+    }
   })
 
   it('closes on Escape', async () => {

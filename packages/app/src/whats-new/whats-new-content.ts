@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'search-keyboard-shortcuts',
+      title: 'Search keyboard shortcuts',
+      body: 'Browse shortcuts by category or search by action or key combination.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.22.0': [
     {
