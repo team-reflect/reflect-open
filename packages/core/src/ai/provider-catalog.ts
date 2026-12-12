@@ -59,9 +59,17 @@ type GoogleModelId = KnownId<Parameters<GoogleProvider>[0]>
 type OpenAIModelId = KnownId<Parameters<OpenAIProvider>[0]>
 
 // https://developers.openai.com/api/docs/models/all
-// https://github.com/vercel/ai/blob/ai@7.0.173/packages/openai/src/openai-model-catalog.ts#L128
+// https://github.com/vercel/ai/blob/@ai-sdk/openai@4.0.133/packages/openai/src/openai-model-catalog.ts#L181
 const OPENAI_MODELS: NonEmptyArray<AiModelOption<OpenAIModelId>> = [
+  {
+    // @ts-expect-error Remove when @ai-sdk/openai lists GPT-6.3 Astra.
+    id: 'gpt-6.3-astra',
+    label: 'GPT-6.3 Astra',
+    contextWindow: 1_000_000,
+  },
+  { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6-astra', label: 'GPT-6 Astra', contextWindow: 1_000_000 },
+  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', contextWindow: 1_000_000 },
   { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', contextWindow: 1_000_000 },
   { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', contextWindow: 1_000_000 },
   { id: 'gpt-6-luna', label: 'GPT-6 Luna', contextWindow: 1_000_000 },
@@ -88,9 +96,10 @@ const ANTHROPIC_MODELS: NonEmptyArray<AiModelOption<AnthropicModelId>> = [
   { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', contextWindow: 200_000 },
 ]
 
-// https://github.com/vercel/ai/blob/ai@7.0.173/packages/google/src/google-model-catalog.ts#L112
+// https://github.com/vercel/ai/blob/@ai-sdk/google@4.0.138/packages/google/src/google-model-catalog.ts#L370
 const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-pro-latest', label: 'Gemini Pro Latest', contextWindow: 1_000_000 },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', contextWindow: 1_000_000 },
   { id: 'gemini-4-argon', label: 'Gemini 4 Argon', contextWindow: 1_000_000 },
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', contextWindow: 1_000_000 },
@@ -140,10 +149,14 @@ export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProvider
         label: 'Claude Sonnet Latest',
         contextWindow: 1_000_000,
       },
+      { id: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra', contextWindow: 1_000_000 },
+      { id: 'openai/gpt-6.2-astra', label: 'GPT-6.2 Astra', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6-astra', label: 'GPT-6 Astra', contextWindow: 1_000_000 },
+      { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6.1-sol', label: 'GPT-6.1 Sol', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', contextWindow: 1_000_000 },
       { id: 'openai/gpt-5.6-sol', label: 'GPT-5.6 Sol', contextWindow: 1_000_000 },
+      { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
     ],
   },
   {

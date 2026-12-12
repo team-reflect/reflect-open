@@ -1,9 +1,0 @@
-{
-  "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
-  "tasks": {
-    "test:node": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/package.json"],
-    },
-  },
-}

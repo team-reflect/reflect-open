@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiProviderConfig } from '@reflect/core'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AiProviderActionsDrawer } from './ai-provider-actions-drawer.tsx'
@@ -17,18 +17,12 @@ const onRemove = vi.fn<(id: string) => Promise<void>>()
 const onOpenChange = vi.fn<(open: boolean) => void>()
 const onReconnect = vi.fn<(id: string, forceConsent: boolean) => void>()
 
-// The sheet has no scrolling body, so it needs a phone-tall window to show every row.
-beforeEach(async () => {
-  await page.viewport(390, 844)
+beforeEach(() => {
   onMakeDefault.mockReset()
   onSetDefaultModel.mockReset()
   onRemove.mockReset().mockResolvedValue(undefined)
   onOpenChange.mockReset()
   onReconnect.mockReset()
-})
-
-afterEach(async () => {
-  await page.viewport(900, 600)
 })
 
 async function renderSheet(isDefault = false, provider: AiProviderConfig = PROVIDER) {
