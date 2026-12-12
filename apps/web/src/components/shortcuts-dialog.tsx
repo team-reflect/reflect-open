@@ -63,7 +63,7 @@ export function ShortcutsDialog(): ReactElement {
               spellCheck={false}
             />
           </div>
-          <DialogClose render={<Button variant="ghost" size="icon-sm" />}>
+          <DialogClose render={<Button variant="ghost" size="icon" className="-mr-2 lg:-mr-3" />}>
             <XIcon />
             <span className="sr-only">Close</span>
           </DialogClose>
