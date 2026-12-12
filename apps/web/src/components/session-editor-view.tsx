@@ -258,6 +258,7 @@ export function SessionEditorView({
         onWikilinkSearch={onWikilinkSearch}
         onTagSearch={onTagSearch}
         onSelectionMenuSearch={aiMenu.onSelectionMenuSearch}
+        selectionMenuAffordance={aiMenu.selectionMenuAffordance}
         pendingReplacementActions={aiMenu.pendingReplacementActions}
         onPendingReplacementResolve={aiMenu.onPendingReplacementResolve}
         onSlashMenuSearch={onSlashMenuSearch}

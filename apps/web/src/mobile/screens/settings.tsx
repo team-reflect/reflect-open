@@ -71,6 +71,7 @@ import {
   useDateFormat,
   useEditorBulletAfterHeading,
   useEditorDefaultBullet,
+  useEditorSelectionAiButton,
   useEditorSmoothCaretAnimation,
   useEditorTextSize,
   useQuickNoteParent,
@@ -233,6 +234,7 @@ export function MobileSettings(): ReactElement {
   const editorSmoothCaretAnimation = useEditorSmoothCaretAnimation()
   const editorDefaultBullet = useEditorDefaultBullet()
   const editorBulletAfterHeading = useEditorBulletAfterHeading()
+  const editorSelectionAiButton = useEditorSelectionAiButton()
   const chatSystemPrompt = useChatSystemPrompt()
   const transcriptionFormat = useTranscriptionFormat()
   const transcriptionPrompt = useTranscriptionPrompt()
@@ -433,6 +435,13 @@ export function MobileSettings(): ReactElement {
               checked={editorBulletAfterHeading}
               onCheckedChange={(editorBulletAfterHeading) => {
                 settingsService.update({ editorBulletAfterHeading })
+              }}
+            />
+            <SettingsSwitchRow
+              label="AI button on selection"
+              checked={editorSelectionAiButton}
+              onCheckedChange={(editorSelectionAiButton) => {
+                settingsService.update({ editorSelectionAiButton })
               }}
             />
           </SettingsGroup>

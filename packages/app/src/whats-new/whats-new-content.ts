@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'selection-ai-button-setting',
+      title: 'AI button on selection',
+      body: 'The AI button next to selected text now shows only once an AI provider is set up, and you can turn it off in Settings.',
+      platforms: ALL_PLATFORMS,
+    },
   ],
   '0.22.0': [
     {
