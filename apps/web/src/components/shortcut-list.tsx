@@ -41,9 +41,9 @@ function ShortcutSection({ title, rows }: { title: ShortcutGroup; rows: Shortcut
         {title}
       </h3>
       <ul>
-        {rows.map(({ description, binding, rangeEnd }) => (
+        {rows.map(({ id, description, binding, rangeEnd }) => (
           <li
-            key={binding}
+            key={id}
             className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-0.5 text-sm leading-5 text-text hover:bg-surface-hover"
           >
             <span className="min-w-0 py-0.5 text-pretty wrap-break-word">{description}</span>

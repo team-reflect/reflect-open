@@ -6,7 +6,7 @@ export type ShortcutRow = Shortcut & { rangeEnd?: number }
 
 function groupShortcuts() {
   const app = new Map(APP_SHORTCUTS.map((item) => [item.id, item]))
-  const editor = new Map(EDITOR_SHORTCUTS.map((item) => [item.binding, item]))
+  const editor = new Map(EDITOR_SHORTCUTS.map((item) => [item.id, item]))
   function take<Key extends string>(map: Map<Key, Shortcut>, keys: Key[]) {
     const items: Shortcut[] = []
     for (const key of keys) {

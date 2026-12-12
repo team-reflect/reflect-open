@@ -15,7 +15,8 @@ describe('shortcut groups', () => {
       'Blocks',
       'Caret and selection',
     ])
-    expect(groups.get('General')?.[0]?.description).toBe('Search')
+    expect(groups.get('General')?.[0]).toMatchObject({ id: 'palette.open', description: 'Search' })
+    expect(groups.get('Formatting')?.[0]?.id).toBe('Mod-b')
     const expanded = [...groups.values()].flat().flatMap(({ binding, rangeEnd }) => {
       if (!rangeEnd) return binding
       const first = Number(binding.slice(-1))
@@ -30,16 +31,17 @@ describe('shortcut groups', () => {
   })
   it('splits ranges at gaps, changes in title, or different modifiers', () => {
     const items = [2, 3, 5, 6, 7, 8].map((i) => ({
+      id: 'workspace.' + i,
       binding: 'Mod-' + i,
       description: 'Workspace ' + i,
     }))
     const tail = [
-      { binding: 'Alt-9', description: 'Workspace 9' },
-      { binding: 'Mod-9', description: 'Graph 9' },
+      { id: 'workspace.alt9', binding: 'Alt-9', description: 'Workspace 9' },
+      { id: 'graph.9', binding: 'Mod-9', description: 'Graph 9' },
     ]
     expect(collapseRuns([...items, ...tail])).toEqual([
-      { binding: 'Mod-2', description: 'Workspace 2–3', rangeEnd: 3 },
-      { binding: 'Mod-5', description: 'Workspace 5–8', rangeEnd: 8 },
+      { id: 'workspace.2', binding: 'Mod-2', description: 'Workspace 2–3', rangeEnd: 3 },
+      { id: 'workspace.5', binding: 'Mod-5', description: 'Workspace 5–8', rangeEnd: 8 },
       ...tail,
     ])
   })
