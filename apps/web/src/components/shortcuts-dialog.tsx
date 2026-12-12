@@ -40,7 +40,7 @@ export function ShortcutsDialog(): ReactElement {
         aria-describedby={undefined}
         initialFocus={searchRef}
         showCloseButton={false}
-        className="top-1/10 flex max-h-4/5 translate-y-0 flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-5xl"
+        className="inset-x-4 top-1/10 mx-auto flex max-h-4/5 w-auto translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 shadow-xl sm:inset-x-6 sm:max-w-5xl"
       >
         <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-x-3 border-b px-5 py-3 sm:flex-nowrap lg:px-6">
           <DialogTitle className="mr-auto py-2">Keyboard shortcuts</DialogTitle>

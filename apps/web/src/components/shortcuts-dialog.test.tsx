@@ -56,7 +56,10 @@ describe('ShortcutsDialog', () => {
     const dialog = await openDialog()
     await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
     const search = page.getByRole('textbox')
-    expect(dialog.getBoundingClientRect().top).toBeCloseTo(window.innerHeight / 10, 0)
+    const bounds = dialog.getBoundingClientRect()
+    expect(bounds.top).toBeCloseTo(window.innerHeight / 10, 0)
+    expect(bounds.left).toBeGreaterThan(0)
+    expect(bounds.left).toBeCloseTo(window.innerWidth - bounds.right, 0)
     const top = search.element().getBoundingClientRect().top
     await search.fill('Cmd Shift J')
     await expect.element(page.getByText('Open the AI menu on the selection')).toBeInTheDocument()
