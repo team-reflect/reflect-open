@@ -18,7 +18,7 @@ import {
   type UpdatedPreset,
   type WikiSuggestion,
 } from '@reflect/core'
-import type { Command } from '../commands/app-commands.ts'
+import type { AppCommand } from '../commands/app-commands.ts'
 import type { CommandService } from '../commands/command-service.ts'
 import { ALL_NOTES_SEARCH_LIMIT, searchPlanFor } from './all-notes-filters.ts'
 import { buildPaletteSections, type PaletteHit, type PaletteSections } from './palette-entries.ts'
@@ -76,7 +76,7 @@ export interface PaletteSearchService {
   /**
    * Merge the data with every handled command into the palette's sections.
    */
-  sections(input: PaletteSectionsInput): PaletteSections<Command>
+  sections(input: PaletteSectionsInput): PaletteSections<AppCommand>
   /**
    * Resolve a relative updated-at preset of the mobile All tab against the clock.
    */
@@ -180,7 +180,7 @@ class PaletteSearchServiceImpl implements PaletteSearchService {
     })
   }
 
-  sections(input: PaletteSectionsInput): PaletteSections<Command> {
+  sections(input: PaletteSectionsInput): PaletteSections<AppCommand> {
     const { commands } = this.#deps
     // A command without a handler in this window does nothing, so the
     // palette leaves it out.

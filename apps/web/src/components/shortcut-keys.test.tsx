@@ -27,7 +27,7 @@ describe('ShortcutKeys', () => {
     const view = await renderInApp(<ShortcutKeys binding="Mod-Shift-Enter" />, {
       platform: { isApplePlatform: true },
     })
-    expect(keycapLabels(view.container)).toEqual(['⌘', '⇧', '↩'])
+    expect(keycapLabels(view.container)).toEqual(['⇧', '⌘', '↩'])
     await view.unmount()
   })
 
@@ -42,7 +42,7 @@ describe('ShortcutKeys', () => {
   })
 
   it('ghost mode renders the keys as plain joined text, not keycaps', async () => {
-    const view = await renderInApp(<ShortcutKeys binding="Mod-k" ghost />, {
+    const view = await renderInApp(<ShortcutKeys binding="Mod-k" variant="ghost" />, {
       platform: { isApplePlatform: true },
     })
     expect(keycapLabels(view.container)).toEqual([])

@@ -6,7 +6,7 @@ import { Kbd } from '@/components/kbd.tsx'
 import { ShortcutKeys } from '@/components/shortcut-keys.tsx'
 import { useNoteLinkNavigation } from '@/hooks/use-note-link-navigation.ts'
 import { displayNoteTitle, parseHighlights, formatDayLabel, type DateFormat } from '@reflect/core'
-import { APP_COMMANDS, type Command, routeForPath, type NoteEntry } from '@reflect/app'
+import { APP_COMMANDS, type AppCommand, routeForPath, type NoteEntry } from '@reflect/app'
 import { cn } from '@/lib/utils.ts'
 import { useChatActions, useChatProviders } from '@/providers/chat-provider.tsx'
 import { useDateFormat } from '@/providers/settings-provider.tsx'
@@ -35,7 +35,7 @@ const ASK_GROUP = 'Ask'
 
 type PaletteItem =
   | { kind: 'note'; entry: NoteEntry }
-  | { kind: 'command'; command: Command }
+  | { kind: 'command'; command: AppCommand }
   | { kind: 'ask'; question: string }
 
 interface PaletteGroup {
