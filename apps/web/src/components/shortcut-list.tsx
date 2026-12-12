@@ -36,7 +36,7 @@ function ShortcutSection({ title, rows }: { title: ShortcutGroup; rows: Shortcut
   const Icon = icons[title]
   return (
     <section>
-      <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold text-text-secondary">
+      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
         <Icon aria-hidden className="size-4 text-text-muted" />
         {title}
       </h3>
@@ -44,7 +44,7 @@ function ShortcutSection({ title, rows }: { title: ShortcutGroup; rows: Shortcut
         {rows.map(({ id, description, binding, rangeEnd }) => (
           <li
             key={id}
-            className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-0.5 text-sm leading-5 text-text hover:bg-surface-hover"
+            className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-1 text-sm leading-5 text-text hover:bg-surface-hover"
           >
             <span className="min-w-0 py-0.5 text-pretty wrap-break-word">{description}</span>
             <span className="sr-only">
@@ -84,9 +84,9 @@ export function ShortcutList({ query }: { query: string }) {
         )}
       </p>
       {count > 0 && (
-        <div className={term ? 'mx-auto min-h-48 max-w-xl' : 'grid sm:grid-cols-2 sm:divide-x'}>
+        <div className={term ? 'mx-auto min-h-48 max-w-xl' : 'grid gap-y-5 md:grid-cols-2 md:divide-x'}>
           {sections.map((column) => (
-            <div key={column[0]} className="min-w-0 space-y-2 px-4 py-3 lg:px-6">
+            <div key={column[0]} className="min-w-0 space-y-5 px-5 first:pt-5 last:pb-5 md:py-5 lg:px-6">
               {column.map((title) => {
                 const rows = groups.get(title)
                 return rows && <ShortcutSection key={title} title={title} rows={rows} />

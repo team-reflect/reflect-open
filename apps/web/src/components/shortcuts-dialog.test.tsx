@@ -150,7 +150,7 @@ describe('ShortcutsDialog', () => {
       expect(dialog.getBoundingClientRect().height).toBeCloseTo(720, 0)
       const list = page.getByRole('region', { name: 'Shortcut list' }).element()
       expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
-      await page.viewport(1440, 1080)
+      await page.viewport(1440, 1350)
       expect(list.scrollHeight).toBe(list.clientHeight)
       expect(list.scrollWidth).toBe(list.clientWidth)
       for (const label of dialog.querySelectorAll('li > span:first-child')) {
