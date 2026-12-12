@@ -52,6 +52,7 @@ export type AppCommandTarget = 'main-window' | 'focused-window'
  * How the palette, the native menu, and the keybindings present a command.
  */
 export interface CommandDeclaration {
+  // FIXME: delete CommandDeclaration, see below
   /**
    * Palette display title.
    */
@@ -70,6 +71,7 @@ export interface CommandDeclaration {
   readonly keybinding?: string | undefined
 }
 
+// FIXME: rename "Command" to "AppCommand"
 export interface Command extends CommandDeclaration {
   /**
    * Stable id, e.g. `nav.today`.
@@ -84,6 +86,9 @@ const graphSwitchKeywords = ['graph', 'workspace', 'switch', 'recent'] as const
  */
 export const APP_COMMANDS = {
   'graph.switch1': {
+    // FIXME 1: add id: 'graph.switch1' here so that APP_COMMANDS's value is Command instead of CommandDeclaration
+    // FIXME 2: add a app-commands.test.ts to ensure that the object key and object value id are the same for all commands
+    // FIXME 3 : since APP_COMMANDS value is Command now, we don't need to export CommandDeclaration anymore. Just delete type CommandDeclaration and merge it into Command interface
     title: 'Switch to Graph 1',
     target: 'main-window',
     keywords: graphSwitchKeywords,
