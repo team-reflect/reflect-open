@@ -36,8 +36,7 @@ describe('shortcut groups', () => {
   })
 
   it('matches platform aliases and alternative modifier order', () => {
-    const bindings = (term: string, apple: boolean) =>
-      [...shortcutGroups(term, apple).values()].flat().map((row) => row.binding)
+    const bindings = (term: string, apple: boolean) => { return [...shortcutGroups(term, apple).values()].flat().map((row) => row.binding) }
     for (const term of ['Ctrl Shift J', 'Shift+Ctrl+J', 'Mod-Shift-j']) {
       expect(bindings(term, false)).toEqual(['Mod-Shift-j'])
     }

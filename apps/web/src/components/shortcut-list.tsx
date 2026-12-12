@@ -84,9 +84,14 @@ export function ShortcutList({ query }: { query: string }) {
         )}
       </p>
       {count > 0 && (
-        <div className={term ? 'mx-auto min-h-48 max-w-xl' : 'grid gap-y-5 md:grid-cols-2 md:divide-x'}>
+        <div
+          className={term ? 'mx-auto min-h-48 max-w-xl' : 'grid gap-y-5 md:grid-cols-2 md:divide-x'}
+        >
           {sections.map((column) => (
-            <div key={column[0]} className="min-w-0 space-y-5 px-5 first:pt-5 last:pb-5 md:py-5 lg:px-6">
+            <div
+              key={column[0]}
+              className="min-w-0 space-y-5 px-5 first:pt-5 last:pb-5 md:py-5 lg:px-6"
+            >
               {column.map((title) => {
                 const rows = groups.get(title)
                 return rows && <ShortcutSection key={title} title={title} rows={rows} />
