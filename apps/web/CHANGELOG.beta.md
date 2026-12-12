@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.1...v0.23.0-beta.2) (2026-12-12)
+
+
+### Features
+
+* add a setting to hide the AI button on selection ([#2522](https://github.com/team-reflect/reflect-open/issues/2522)) ([1714f5c](https://github.com/team-reflect/reflect-open/commit/1714f5c37dde45c59dd47eb87af987e1d28beed8))
+* group and search keyboard shortcuts ([#2525](https://github.com/team-reflect/reflect-open/issues/2525)) ([64fa654](https://github.com/team-reflect/reflect-open/commit/64fa65420dfc8e81b0401a7bc874e74e69a5a096))
+
 ## [0.23.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.22.0...v0.23.0-beta.1) (2026-12-12)
 
 
