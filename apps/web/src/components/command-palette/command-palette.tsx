@@ -131,7 +131,7 @@ export function CommandPalette(): ReactElement | null {
   return (
     // The overlay is ours (no portal): click-outside closes, Esc closes below.
     <div
-      className="fixed inset-0 z-40 flex items-start justify-center bg-black/20 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[12vh]"
       onPointerDown={closePalette}
       data-testid="palette-overlay"
     >
