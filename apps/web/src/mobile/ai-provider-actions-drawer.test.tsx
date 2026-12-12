@@ -17,7 +17,6 @@ const onRemove = vi.fn<(id: string) => Promise<void>>()
 const onOpenChange = vi.fn<(open: boolean) => void>()
 const onReconnect = vi.fn<(id: string, forceConsent: boolean) => void>()
 
-// The sheet has no scrolling body, so it needs a phone-tall window to show every row.
 beforeEach(async () => {
   await page.viewport(390, 844)
   onMakeDefault.mockReset()
@@ -73,6 +72,7 @@ describe('AiProviderActionsDrawer', () => {
   })
 
   it('removes the provider and closes once the removal lands', async () => {
+    await page.viewport(375, 667)
     await renderSheet()
 
     await page.getByRole('button', { name: 'Remove provider' }).click()

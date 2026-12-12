@@ -8,7 +8,7 @@ import {
   providerModels,
   type AiProviderConfig,
 } from '@reflect/core'
-import { Drawer, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
+import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from '@/mobile/settings-list.tsx'
 import { chatGptReconnectAction, chatGptStatusMessage } from '@/lib/chatgpt-status.ts'
@@ -99,7 +99,7 @@ export function AiProviderActionsDrawer({
         {provider !== null && providerInfo !== null ? (
           <>
             <DrawerTitle>{title}</DrawerTitle>
-            <div className="flex flex-col gap-6 px-4 pb-8 pt-4">
+            <DrawerBody className="gap-6 px-4">
               {chatGptMessage !== null ? (
                 <p className="text-sm text-destructive">{chatGptMessage}</p>
               ) : null}
@@ -146,7 +146,7 @@ export function AiProviderActionsDrawer({
                   onPress={() => void remove(provider.id)}
                 />
               </SettingsGroup>
-            </div>
+            </DrawerBody>
           </>
         ) : null}
       </DrawerContent>
