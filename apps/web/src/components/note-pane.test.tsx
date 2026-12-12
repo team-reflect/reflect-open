@@ -210,6 +210,38 @@ describe('NotePane', () => {
     })
   })
 
+  it('shows the selection AI button only when it is on and a provider is set up', async () => {
+    const { core } = await renderPane({
+      files: { 'notes/alpha.md': note('Alpha') },
+      path: 'notes/alpha.md',
+    })
+    await expect.element(page.getByText('Alpha body')).toBeVisible()
+    await core.aiProviderConfig.add({
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      apiKey: 'sk-ant-test-1234',
+      isDefault: true,
+    })
+    const button = page.getByTestId('selection-menu-affordance')
+    await editor().click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+    await expect.element(button).toBeVisible()
+
+    await act(() => core.settings.update({ editorSelectionAiButton: false }))
+    await expect.element(button).not.toBeInTheDocument()
+    await userEvent.keyboard('{ControlOrMeta>}{Shift>}j{/Shift}{/ControlOrMeta}')
+    await userEvent.keyboard('Summarise')
+    await expect.element(page.getByText('Run as a prompt')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+
+    await act(() => core.settings.update({ editorSelectionAiButton: true }))
+    await editor().click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+    await expect.element(button).toBeVisible()
+    await act(() => core.aiProviderConfig.remove(core.aiProviderConfig.defaultProvider()?.id ?? ''))
+    await expect.element(button).not.toBeInTheDocument()
+  })
+
   describe('hidden pane', () => {
     it('keeps the undo history while it is hidden', async () => {
       const { hide } = await renderPane({

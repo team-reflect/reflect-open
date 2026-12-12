@@ -32,6 +32,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ALL_PLATFORMS,
     },
     {
+      id: 'selection-ai-button-setting',
+      title: 'AI button on selection',
+      body: 'The AI button next to selected text now shows only once an AI provider is set up, and you can turn it off in Settings.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'search-keyboard-shortcuts',
       title: 'Search keyboard shortcuts',
       body: 'Browse shortcuts by category or search by action or key combination.',

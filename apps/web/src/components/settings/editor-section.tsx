@@ -1,16 +1,19 @@
 import type { ReactElement } from 'react'
 import type { EditorMarkdownSyntax, EditorTextSize } from '@reflect/core'
+import { AI_MENU_BINDING } from '@/editor/keymap.ts'
 import { cn } from '@/lib/utils.ts'
 import {
   useEditorBulletAfterHeading,
   useEditorDefaultBullet,
   useEditorFullWidth,
   useEditorMarkdownSyntax,
+  useEditorSelectionAiButton,
   useEditorSmoothCaretAnimation,
   useEditorSpellCheck,
   useEditorTextSize,
   useSettingsService,
 } from '@/providers/settings-provider.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { KeyboardShortcutsField } from './keyboard-shortcuts-field.tsx'
 import { SettingsOptionCard } from './option-card.tsx'
@@ -73,7 +76,9 @@ export function EditorSection(): ReactElement {
   const editorDefaultBullet = useEditorDefaultBullet()
   const editorBulletAfterHeading = useEditorBulletAfterHeading()
   const editorSmoothCaretAnimation = useEditorSmoothCaretAnimation()
+  const editorSelectionAiButton = useEditorSelectionAiButton()
   const settingsService = useSettingsService()
+  const { keymap } = useAppServices()
 
   return (
     <SettingsSection id="editor">
@@ -192,6 +197,15 @@ export function EditorSection(): ReactElement {
         checked={editorSmoothCaretAnimation}
         onCheckedChange={(checked) => {
           return settingsService.update({ editorSmoothCaretAnimation: checked })
+        }}
+      />
+
+      <SettingsSwitchField
+        legend="AI button on selection"
+        description={`Show an AI button next to selected text once an AI provider is set up. ${keymap.formatLabel(AI_MENU_BINDING)} opens the AI menu either way.`}
+        checked={editorSelectionAiButton}
+        onCheckedChange={(checked) => {
+          return settingsService.update({ editorSelectionAiButton: checked })
         }}
       />
 
