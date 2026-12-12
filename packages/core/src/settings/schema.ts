@@ -56,6 +56,12 @@ export const editorBulletAfterHeadingSchema = z.boolean().catch(true)
 export const editorSmoothCaretAnimationSchema = z.boolean().catch(true)
 
 /**
+ * Whether selecting text shows the floating AI button. The keyboard shortcut
+ * opens the AI menu either way.
+ */
+export const editorSelectionAiButtonSchema = z.boolean().catch(true)
+
+/**
  * The editor's reading text size, in design-system steps around the prose
  * size. Display-only: it scales the editor body through the
  * `--editor-font-size` CSS variable on the document root.
@@ -502,6 +508,7 @@ export const settingsSchema = z.looseObject({
   editorDefaultBullet: editorDefaultBulletSchema,
   editorBulletAfterHeading: editorBulletAfterHeadingSchema,
   editorSmoothCaretAnimation: editorSmoothCaretAnimationSchema,
+  editorSelectionAiButton: editorSelectionAiButtonSchema,
   editorTextSize: editorTextSizeSchema,
   editorFullWidth: editorFullWidthSchema,
   sidebarWidth: sidebarWidthSchema,
