@@ -1,6 +1,6 @@
 import { EDITOR_BINDING_DESCRIPTIONS } from '@/editor/keymap.ts'
 import { isNotNullish } from '@ocavue/utils'
-import { APP_COMMANDS, type CommandDeclaration, type KeymapService } from '@reflect/app'
+import { APP_COMMANDS, type AppCommand, type AppCommandId, type KeymapService } from '@reflect/app'
 
 export interface Shortcut {
   binding: string
@@ -12,11 +12,9 @@ export interface Shortcut {
  * the ⌘/ cheat-sheet and the Keyboard settings section can't drift from the
  * bindings that actually fire.
  */
-export const APP_SHORTCUTS: (Shortcut & { id: string })[] = Object.entries(APP_COMMANDS)
-  .map(([id, command]: [string, CommandDeclaration]) => {
-    return command.keybinding
-      ? { id, binding: command.keybinding, description: command.title }
-      : null
+export const APP_SHORTCUTS: (Shortcut & { id: AppCommandId })[] = Object.values(APP_COMMANDS)
+  .map(({ id, keybinding, title }: AppCommand) => {
+    return keybinding ? { id, binding: keybinding, description: title } : null
   })
   .filter(isNotNullish)
 

@@ -123,10 +123,9 @@ export {
 } from './daily/week-window.ts'
 export {
   APP_COMMANDS,
+  type AppCommand,
   type AppCommandId,
   type AppCommandTarget,
-  type Command,
-  type CommandDeclaration,
 } from './commands/app-commands.ts'
 export { installAppMenu } from './commands/app-menu.ts'
 export { attachFilesToNote } from './commands/attach-files.ts'
