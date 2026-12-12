@@ -145,7 +145,12 @@ describe('ShortcutsDialog', () => {
       await renderDialog()
       const dialog = await openDialog()
       await document.fonts.ready
+      await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+      expect(dialog.getBoundingClientRect().top).toBeCloseTo(90, 0)
+      expect(dialog.getBoundingClientRect().height).toBeCloseTo(720, 0)
       const list = page.getByRole('region', { name: 'Shortcut list' }).element()
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+      await page.viewport(1440, 1080)
       expect(list.scrollHeight).toBe(list.clientHeight)
       expect(list.scrollWidth).toBe(list.clientWidth)
       for (const label of dialog.querySelectorAll('li > span:first-child')) {

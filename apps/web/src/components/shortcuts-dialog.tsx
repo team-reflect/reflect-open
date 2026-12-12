@@ -32,8 +32,7 @@ export function ShortcutsDialog(): ReactElement {
       <DialogContent
         aria-describedby={undefined}
         initialFocus={searchRef}
-        viewportClassName="fixed inset-4 z-50 m-auto max-h-216 max-w-5xl"
-        className="flex flex-col gap-0 overflow-hidden p-0 shadow-xl"
+        className="top-1/10 flex max-h-4/5 translate-y-0 flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-5xl"
       >
         <DialogHeader className="shrink-0 border-b px-5 py-2 sm:flex-row sm:items-center sm:justify-between sm:pr-12 lg:pl-6">
           <DialogTitle className="py-2">Keyboard shortcuts</DialogTitle>
