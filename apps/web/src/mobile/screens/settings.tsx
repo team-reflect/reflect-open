@@ -438,7 +438,7 @@ export function MobileSettings(): ReactElement {
               }}
             />
             <SettingsSwitchRow
-              label="Selection AI button"
+              label="AI button on selection"
               checked={editorSelectionAiButton}
               onCheckedChange={(editorSelectionAiButton) => {
                 settingsService.update({ editorSelectionAiButton })

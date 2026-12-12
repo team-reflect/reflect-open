@@ -201,7 +201,7 @@ export function EditorSection(): ReactElement {
       />
 
       <SettingsSwitchField
-        legend="Selection AI button"
+        legend="AI button on selection"
         description={`Show an AI button next to selected text once an AI provider is set up. ${keymap.formatLabel(AI_MENU_BINDING)} opens the AI menu either way.`}
         checked={editorSelectionAiButton}
         onCheckedChange={(checked) => {

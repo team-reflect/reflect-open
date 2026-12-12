@@ -365,9 +365,9 @@ describe('SettingsScreen', () => {
     })
   })
 
-  it('turns the selection AI button off and persists the preference', async () => {
+  it('turns off the AI button on selection and persists the preference', async () => {
     await renderScreen()
-    const toggle = page.getByRole('switch', { name: /selection ai button/i })
+    const toggle = page.getByRole('switch', { name: /ai button on selection/i })
     await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
 
     await toggle.click()

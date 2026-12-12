@@ -243,7 +243,7 @@ describe('MobileSettings', () => {
     await user.click(page.getByRole('switch', { name: 'Bullet after a heading' }))
     await expectSettings(view, { editorBulletAfterHeading: false })
 
-    await user.click(page.getByRole('switch', { name: 'Selection AI button' }))
+    await user.click(page.getByRole('switch', { name: 'AI button on selection' }))
     await expectSettings(view, { editorSelectionAiButton: false })
   })
 
