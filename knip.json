@@ -5,6 +5,7 @@
   "workspaces": {
     ".": { "entry": ["fixtures/*.mjs"] },
     "scripts": { "entry": ["check-no-openssl.ts"] },
+    "apps/web": { "entry": ["e2e/portal-windows/*.mjs"] },
     "design-system": { "ignore": "./**/*" },
     "apps/ios": {
       "ignore": "Extensions/**",
