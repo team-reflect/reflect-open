@@ -183,7 +183,7 @@ fn attach_tags(conn: &Connection, hits: &mut [SearchHitRow]) -> AppResult<()> {
 /// The notes that match the free text and the filters of `request`, ranked:
 /// exact, prefix and all-terms title matches lead, then the title-boosted
 /// bm25 rank, pins, recency and the path. Text with no search term matches
-/// nothing.
+/// nothing. The hits carry no tags: [`search`] fills them.
 pub fn search_ranked(
     conn: &Connection,
     request: &SearchRequest,
