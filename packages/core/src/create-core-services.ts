@@ -435,7 +435,7 @@ export interface CoreServices {
    */
   readonly backlinks: BacklinkService
   /**
-   * The palette's full-text search with filters.
+   * Full-text search over the notes, with filters.
    */
   readonly search: SearchService
   /**

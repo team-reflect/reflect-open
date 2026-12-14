@@ -1,5 +1,4 @@
 import {
-  dateFromDailyPath,
   displayNoteTitle,
   updatedPresetFilter,
   type ClockService,
@@ -12,19 +11,20 @@ import {
   type UpdatedPreset,
 } from '@reflect/core'
 import { ALL_NOTES_SEARCH_LIMIT, searchPlanFor } from './all-notes-filters.ts'
+import { paletteHitFor } from './palette-entries.ts'
 
 /**
- * The data layer of the All Notes screens.
+ * The All Notes list: the recall feed and the search of a composed query.
  */
 export interface AllNotesSearchService {
   /**
    * The All Notes rows for a composed query, run per `searchPlanFor`. With
    * `hybrid`, plain text blends semantic hits; a filtered query and the
-   * no-text list stay on the filtered search.
+   * no-text list stay on the filtered search. A blended row has no tags.
    */
   search(parsed: ParsedSearchQuery, options: { hybrid: boolean }): Promise<FilteredSearchHit[]>
   /**
-   * Resolve a relative updated-at preset of the mobile All tab against the clock.
+   * Resolve a relative updated-at preset against the clock.
    */
   updatedPresetFilter(preset: UpdatedPreset): UpdatedFilter
 }
@@ -68,11 +68,8 @@ class AllNotesSearchServiceImpl implements AllNotesSearchService {
       }
       return [
         {
-          path: hit.path,
-          title: hit.title,
+          ...paletteHitFor(hit),
           highlightedTitle: displayNoteTitle(hit.title),
-          dailyDate: dateFromDailyPath(hit.path),
-          snippet: hit.snippet === '' ? null : hit.snippet,
           preview: '',
           mtime: fileFacts.mtime,
           isPinned: pinnedPaths.has(hit.path),

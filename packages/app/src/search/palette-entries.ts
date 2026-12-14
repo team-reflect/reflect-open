@@ -2,8 +2,10 @@ import type { AppCommand } from '../commands/app-commands.ts'
 import {
   aliasHint,
   dailyPath,
+  dateFromDailyPath,
   parseSearchQuery,
   type FilteredSearchHit,
+  type RetrievalHit,
   type WikiSuggestion,
 } from '@reflect/core'
 
@@ -12,6 +14,20 @@ import {
  * not fabricate list-only fields (preview, mtime) it has no values for.
  */
 export type PaletteHit = Pick<FilteredSearchHit, 'path' | 'title' | 'dailyDate' | 'snippet'>
+
+/**
+ * A retrieval hit in the shape of a search hit. Semantic chunk text rides in
+ * the snippet slot, and the path gives the daily date that retrieval hits do
+ * not carry.
+ */
+export function paletteHitFor(hit: RetrievalHit): PaletteHit {
+  return {
+    path: hit.path,
+    title: hit.title,
+    dailyDate: dateFromDailyPath(hit.path),
+    snippet: hit.snippet === '' ? null : hit.snippet,
+  }
+}
 
 /**
  * Assembly of the palette's sections (Plan 08): merges title suggestions,

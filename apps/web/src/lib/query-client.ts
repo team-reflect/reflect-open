@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 
 type GraphRoot = string | undefined
-type PaletteSearchMode = 'hybrid' | 'lexical'
+type SearchMode = 'hybrid' | 'lexical'
 
 /**
  * The single source of truth for every TanStack Query cache identity.
@@ -12,7 +12,7 @@ export const queryKeys = {
     graph(root: GraphRoot) {
       return [...this.all, root] as const
     },
-    allNotesSearch<TSearch>(root: GraphRoot, mode: PaletteSearchMode, search: TSearch) {
+    allNotesSearch<TSearch>(root: GraphRoot, mode: SearchMode, search: TSearch) {
       return [...this.graph(root), 'all-notes', mode, search] as const
     },
     allNotesTags(root: GraphRoot) {
@@ -38,7 +38,7 @@ export const queryKeys = {
         options.currentNote,
       ] as const
     },
-    paletteSearch(root: GraphRoot, mode: PaletteSearchMode, text: string) {
+    paletteSearch(root: GraphRoot, mode: SearchMode, text: string) {
       return [...this.graph(root), 'palette-search', mode, text] as const
     },
     notePreview(root: GraphRoot, path: string) {

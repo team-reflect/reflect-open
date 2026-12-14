@@ -11,11 +11,10 @@ import type { RetrievalService, RetrieveOptions } from '../../embeddings/retriev
 import type { AssetPrivacyService } from '../../assets/asset-privacy-service.ts'
 import type { NoteFileService } from '../../graph/note-file-service.ts'
 import type { AssetReferences } from '../../indexing/asset-refs.ts'
-import { literalSearchQuery } from '../../indexing/filter-query.ts'
+import { tagSearchQuery } from '../../indexing/filter-query.ts'
 import type { FilteredSearchHit, SearchService } from '../../indexing/search-service.ts'
 import type { DailyNotesRange } from '../../daily/daily-note-service.ts'
-import { isTagName } from '../../markdown/extract.ts'
-import { foldTag } from '../../markdown/index.ts'
+import { foldTag, isTagName } from '../../markdown/index.ts'
 import type {
   CloudNoteListing,
   CloudSearchHit,
@@ -248,11 +247,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
           if (tag != null && !isTagName(tag)) {
             return { ok: false, tag, error: INVALID_TAG_ERROR }
           }
-          const query = literalSearchQuery('')
-          if (tag != null) {
-            query.filters.tags.push(foldTag(tag))
-            query.filtered = true
-          }
+          const query = tagSearchQuery(tag == null ? [] : [foldTag(tag)])
           const hits = await search.searchWithFilters(query, {
             limit: limit ?? DEFAULT_RECENT_LIMIT,
             notesOnly: true,

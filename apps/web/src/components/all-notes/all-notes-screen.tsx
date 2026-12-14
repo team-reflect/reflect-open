@@ -124,7 +124,11 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   const openTrashConfirm = useCallback(() => {
     requestTrash(trashableSelectedPaths, true)
   }, [requestTrash, trashableSelectedPaths])
-  const closeTrashConfirm = useCallback(() => setPendingTrash(null), [])
+  const closeTrashConfirm = useCallback((open: boolean) => {
+    if (!open) {
+      setPendingTrash(null)
+    }
+  }, [])
   const { clear: clearSelection, getSelected } = selection
   const onTrashed = useCallback(() => {
     if (pendingTrash?.inSelection ?? false) {

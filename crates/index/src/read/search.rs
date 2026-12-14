@@ -119,7 +119,7 @@ fn recall_hit(row: &Row<'_>) -> rusqlite::Result<SearchHitRow> {
     })
 }
 
-/// How the ranked search differs between its callers.
+/// The options of the ranked search.
 #[derive(Clone, Copy, Debug)]
 pub struct RankedOptions {
     /// The most tokens of a body snippet.
@@ -140,23 +140,20 @@ pub struct RankedHit {
 /// Without free text the result is a recall feed: pins first when asked, then
 /// newest first. With free text it is ranked, see [`search_ranked`].
 pub(crate) fn search(conn: &Connection, request: &SearchRequest) -> AppResult<Vec<SearchHitRow>> {
-    let mut hits: Vec<SearchHitRow> = if build_fts_match(&request.text).is_none() {
-        sql::query(conn, &recall_query(request), recall_hit)?
-    } else {
+    if build_fts_match(&request.text).is_some() {
         let options = RankedOptions { snippet_tokens: 10 };
-        search_ranked(conn, request, options)?
-            .into_iter()
-            .map(|ranked| ranked.hit)
-            .collect()
-    };
+        let ranked = search_ranked(conn, request, options)?;
+        return Ok(ranked.into_iter().map(|ranked| ranked.hit).collect());
+    }
+    let mut hits: Vec<SearchHitRow> = sql::query(conn, &recall_query(request), recall_hit)?;
     if request.include_tags {
-        attach_tags(conn, &mut hits)?;
+        attach_tags(conn, hits.iter_mut().collect())?;
     }
     Ok(hits)
 }
 
 /// Fills the `tags` of each hit, in display casing and folded-key order.
-fn attach_tags(conn: &Connection, hits: &mut [SearchHitRow]) -> AppResult<()> {
+fn attach_tags(conn: &Connection, hits: Vec<&mut SearchHitRow>) -> AppResult<()> {
     if hits.is_empty() {
         return Ok(());
     }
@@ -183,7 +180,7 @@ fn attach_tags(conn: &Connection, hits: &mut [SearchHitRow]) -> AppResult<()> {
 /// The notes that match the free text and the filters of `request`, ranked:
 /// exact, prefix and all-terms title matches lead, then the title-boosted
 /// bm25 rank, pins, recency and the path. Text with no search term matches
-/// nothing. The hits carry no tags: `search` fills them.
+/// nothing.
 pub fn search_ranked(
     conn: &Connection,
     request: &SearchRequest,
@@ -192,7 +189,8 @@ pub fn search_ranked(
     let Some(fts_match) = build_fts_match(&request.text) else {
         return Ok(Vec::new());
     };
-    sql::query(conn, &ranked_query(request, fts_match, options), |row| {
+    let query = ranked_query(request, fts_match, options);
+    let mut ranked: Vec<RankedHit> = sql::query(conn, &query, |row| {
         Ok(RankedHit {
             hit: SearchHitRow {
                 fts_highlighted_title: row.get(7)?,
@@ -201,7 +199,14 @@ pub fn search_ranked(
             },
             score: row.get(9)?,
         })
-    })
+    })?;
+    if request.include_tags {
+        attach_tags(
+            conn,
+            ranked.iter_mut().map(|ranked| &mut ranked.hit).collect(),
+        )?;
+    }
+    Ok(ranked)
 }
 
 /// The lexical hits of `fts_match`: the path, the marked title and snippet,

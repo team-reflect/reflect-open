@@ -1,10 +1,8 @@
 import {
-  dateFromDailyPath,
   parseSearchQuery,
   wikiLinkTargetForTitle,
   type DateSuggestionContext,
   type IndexQueryService,
-  type RetrievalHit,
   type RetrievalService,
   type SearchService,
   type SuggestionService,
@@ -12,7 +10,12 @@ import {
 } from '@reflect/core'
 import type { AppCommand } from '../commands/app-commands.ts'
 import type { CommandService } from '../commands/command-service.ts'
-import { buildPaletteSections, type PaletteHit, type PaletteSections } from './palette-entries.ts'
+import {
+  buildPaletteSections,
+  paletteHitFor,
+  type PaletteHit,
+  type PaletteSections,
+} from './palette-entries.ts'
 
 export interface PaletteSectionsInput {
   query: string
@@ -127,20 +130,6 @@ class PaletteSearchServiceImpl implements PaletteSearchService {
     // palette leaves it out.
     const handled = commands.list().filter((command) => commands.isHandled(command.id))
     return buildPaletteSections({ ...input, commands: handled })
-  }
-}
-
-/**
- * A retrieval hit in the shape of a search hit. Semantic chunk text rides in
- * the snippet slot, and the path gives the daily date that retrieval hits do
- * not carry.
- */
-function paletteHitFor(hit: RetrievalHit): PaletteHit {
-  return {
-    path: hit.path,
-    title: hit.title,
-    dailyDate: dateFromDailyPath(hit.path),
-    snippet: hit.snippet === '' ? null : hit.snippet,
   }
 }
 

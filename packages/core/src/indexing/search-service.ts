@@ -7,7 +7,7 @@ import { highlightTitle } from './title-highlight.ts'
 import type { WikiResolverService } from './wiki-resolver-service.ts'
 
 /**
- * The one palette search (Plan 08), run in Rust (`crates/index/src/read/search.rs`).
+ * The one note search (Plan 08), run in Rust (`crates/index/src/read/search.rs`).
  * Filter tokens become predicates on `notes`; free text constrains and ranks
  * through FTS plus folded title recall. Title recall matches each term at a
  * title word start, except terms in unsegmented scripts such as Japanese: FTS5's
@@ -41,7 +41,7 @@ export interface FilteredSearchHit {
   isPrivate: boolean
   /**
    * The display casing of each tag, ordered by tag key. Empty unless
-   * `includeTags` asks for tags. A hybrid hit has none.
+   * `includeTags` asks for tags.
    */
   tags: string[]
 }
@@ -78,7 +78,7 @@ export interface SearchServiceDeps {
 }
 
 /**
- * The palette's full-text search with filters.
+ * Full-text search over the notes, with filters.
  */
 export interface SearchService {
   searchWithFilters(
