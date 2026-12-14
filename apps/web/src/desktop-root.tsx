@@ -1,4 +1,5 @@
 import { useEffect, type ReactElement } from 'react'
+import { PortalContainerProvider } from '@base-ui/react/portal-container'
 import { App } from '@/app.tsx'
 import { AppErrorBoundary } from '@/components/app-error-boundary.tsx'
 import { OperationToasts } from '@/components/operation-toasts.ts'
@@ -11,6 +12,7 @@ import { GraphProvider } from '@/providers/graph-provider.tsx'
 import { SidebarWidthEffect } from '@/providers/sidebar-width.tsx'
 import { UpdateProvider } from '@/providers/update-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
+import { useActiveWindow } from '@/windows/active-window.ts'
 
 /**
  * The desktop surface tree: auto-update checks, the titlebar drag region, and
@@ -41,10 +43,23 @@ export function DesktopRoot(): ReactElement {
             <App />
             <OutdatedWebEngineBanner />
             <OperationToasts />
-            <Toaster />
+            <ActiveWindowToaster />
           </TooltipProvider>
         </GraphProvider>
       </UpdateProvider>
     </AppErrorBoundary>
+  )
+}
+
+/**
+ * Toasts show in the window that last took focus, so a note window's action
+ * reports where the user is.
+ */
+function ActiveWindowToaster(): ReactElement {
+  const activeWindow = useActiveWindow()
+  return (
+    <PortalContainerProvider value={activeWindow.document.body}>
+      <Toaster />
+    </PortalContainerProvider>
   )
 }

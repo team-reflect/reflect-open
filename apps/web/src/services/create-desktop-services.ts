@@ -26,6 +26,7 @@ import {
 } from '@/lib/exception-telemetry.ts'
 import { createAndroidHttpService } from '@/services/android-http.ts'
 import { createNavigatorClipboardService } from '@/services/browser-clipboard.ts'
+import { getActiveWindow } from '@/windows/active-window.ts'
 import { createBrowserDialogService } from '@/services/browser-dialog.ts'
 import { createBrowserOpenerTransport } from '@/services/browser-opener.ts'
 import { createBrowserImageCodec } from '@/services/browser-image-codec.ts'
@@ -152,7 +153,7 @@ export function createDesktopHost(
     windows: portalWindows ?? createSingleWindowsHost(createDomWindowHost()),
     lifecycle,
     operations: createOperationsService({ clock }),
-    clipboard: createNavigatorClipboardService(),
+    clipboard: createNavigatorClipboardService(getActiveWindow),
   }
   const exceptionTelemetry = createExceptionTelemetry({
     dsn: buildExceptionTelemetryDsn(),
