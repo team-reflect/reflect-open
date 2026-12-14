@@ -39,8 +39,8 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     },
     {
       id: 'all-notes-date-order',
-      title: 'All Notes by date',
-      body: 'Pinned notes are in the new Pinned tab. Settings can list them first again.',
+      title: 'List pinned notes first',
+      body: 'A new setting lets you choose whether pinned notes come first in All Notes.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
