@@ -43,7 +43,7 @@ export function noteWindowCascadeOffset(openCount: number): number {
  * The `window.open` features of a note window. Without `position`, the host
  * places the window itself.
  */
-export function noteWindowFeatures(position?: { left: number; top: number } | undefined): string {
+export function noteWindowFeatures(position?: { left: number; top: number }): string {
   const features = ['popup', `width=${NOTE_WINDOW_WIDTH_PX}`, `height=${NOTE_WINDOW_HEIGHT_PX}`]
   if (position !== undefined) {
     features.push(`left=${position.left}`, `top=${position.top}`)
