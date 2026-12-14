@@ -52,7 +52,7 @@
     "postinstall": "simple-git-hooks"
   },
   "devDependencies": {
-    "@ocavue/eslint-config": "^4.27.0",
+    "@ocavue/eslint-config": "^4.27.1",
     "@ocavue/tsconfig": "^0.7.1",
     "@reflect/vitest-config": "workspace:*",
     "@types/node": "^24.0.0",
