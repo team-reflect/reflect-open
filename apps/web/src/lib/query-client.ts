@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 
 type GraphRoot = string | undefined
-type PaletteSearchMode = 'hybrid' | 'lexical'
+type SearchMode = 'hybrid' | 'lexical'
 
 /**
  * The single source of truth for every TanStack Query cache identity.
@@ -12,11 +12,8 @@ export const queryKeys = {
     graph(root: GraphRoot) {
       return [...this.all, root] as const
     },
-    allNotes(root: GraphRoot) {
-      return [...this.graph(root), 'all-notes'] as const
-    },
-    allNotesWithTag(root: GraphRoot, foldedTag: string | null) {
-      return [...this.allNotes(root), 'tag', foldedTag] as const
+    allNotesSearch<TSearch>(root: GraphRoot, mode: SearchMode, search: TSearch) {
+      return [...this.graph(root), 'all-notes', mode, search] as const
     },
     allNotesTags(root: GraphRoot) {
       return [...this.graph(root), 'all-notes-tags'] as const
@@ -41,7 +38,7 @@ export const queryKeys = {
         options.currentNote,
       ] as const
     },
-    paletteSearch(root: GraphRoot, mode: PaletteSearchMode, text: string) {
+    paletteSearch(root: GraphRoot, mode: SearchMode, text: string) {
       return [...this.graph(root), 'palette-search', mode, text] as const
     },
     notePreview(root: GraphRoot, path: string) {
@@ -70,12 +67,6 @@ export const queryKeys = {
     },
     dailyEmpty(root: GraphRoot, path: string) {
       return [...this.graph(root), 'daily-empty', path] as const
-    },
-    mobileAllNotes(root: GraphRoot) {
-      return [...this.graph(root), 'mobile-all-notes'] as const
-    },
-    mobileAllNotesWithSearch<TSearch>(root: GraphRoot, mode: PaletteSearchMode, search: TSearch) {
-      return [...this.mobileAllNotes(root), mode, search] as const
     },
     mobileNotePicker(root: GraphRoot, text: string) {
       return [...this.graph(root), 'mobile-note-picker', text] as const

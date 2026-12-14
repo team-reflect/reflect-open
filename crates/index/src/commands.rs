@@ -7,10 +7,9 @@ use rusqlite::Connection;
 use reflect_types::{
     AppError, AppResult, Backlink, BacklinkPage, BacklinkSourceCursor, ChatConversation,
     ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, IndexCommit, IndexTouch,
-    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NoteListEntry, NotePrivacy, NoteRow,
-    PinnedNoteRow, RecentNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry,
-    VisitedNote, WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate,
-    WikiWinningAlias,
+    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NotePrivacy, NoteRow, PinnedNoteRow,
+    SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote, WikiCandidates,
+    WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
 };
 
 use reflect_types::events::IndexCommitted;
@@ -219,23 +218,14 @@ impl<'a> IndexCommands<'a> {
         self.read(read::notes::embeddable_notes)
     }
 
-    /// The All Notes list: every note, or the notes and dailies with a tag.
-    fn index_list_notes(&self, tag_key: Option<String>) -> AppResult<Vec<NoteListEntry>> {
-        self.read(|conn| read::lists::list_notes(conn, tag_key.as_deref()))
-    }
-
-    /// The most recently changed non-private notes.
-    fn index_recent_notes(
-        &self,
-        limit: u32,
-        tag_key: Option<String>,
-    ) -> AppResult<Vec<RecentNoteRow>> {
-        self.read(|conn| read::lists::recent_notes(conn, limit, tag_key.as_deref()))
+    /// The number of non-daily notes.
+    fn index_note_count(&self) -> AppResult<u32> {
+        self.read(read::stats::note_count)
     }
 
     /// The tag facets over non-daily notes, by tag key.
     fn index_note_tags(&self) -> AppResult<Vec<TagFacet>> {
-        self.read(read::lists::note_tags)
+        self.read(read::tags::note_tags)
     }
 
     /// The tasks of every note but templates: all, or only the open or the

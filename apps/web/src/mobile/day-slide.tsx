@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils.ts'
 import { IncomingBacklinks } from '@/mobile/incoming-backlinks.tsx'
 import { MOBILE_CONTENT_GUTTER } from '@/mobile/mobile-content-gutter.ts'
 import { useScrollRestore } from '@/mobile/use-scroll-restore.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 interface DaySlideProps {
   /**
@@ -61,7 +61,7 @@ export function DaySlide({
   focusRequested,
   onFocusConsumed,
 }: DaySlideProps): ReactElement {
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   // A slide that mounts off screen renders its note in a later, low-priority
   // render, so the selected day's editor is the first one.
   const contentMounted = useDeferredValue(true, selected)

@@ -2,7 +2,7 @@ import type { ConfirmOptions } from '@reflect/app'
 import type { EmbeddingProgress, EmbedStatus } from '@reflect/core'
 import { useEmbedStatus } from '@/lib/use-embed-status.ts'
 import { useStore } from '@/lib/use-store.ts'
-import { useSemanticSearchEnabled, useSettingsService } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 export const SEMANTIC_SEARCH_DESCRIPTION =
@@ -100,7 +100,7 @@ export function semanticSearchStatusLabel(phase: SemanticSearchPhase): string {
  * indexing pass, as one phase with its actions.
  */
 export function useSemanticSearchControls(): SemanticSearchControls {
-  const enabled = useSemanticSearchEnabled()
+  const enabled = useSetting('semanticSearchEnabled')
   const settingsService = useSettingsService()
   const status = useEmbedStatus()
   const { semanticSearch } = useCoreServices()

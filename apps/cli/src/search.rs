@@ -41,12 +41,10 @@ pub fn search_index(
         text: query.to_owned(),
         title_key: fold_key(query),
         limit: Some(u32::try_from(limit).unwrap_or(u32::MAX)),
+        exclude_private: true,
         ..SearchRequest::default()
     };
-    let options = RankedOptions {
-        exclude_private: true,
-        snippet_tokens: 12,
-    };
+    let options = RankedOptions { snippet_tokens: 12 };
     let hits =
         search_ranked(conn, &request, options).map_err(|err| CliError::runtime(err.message()))?;
     Ok(hits

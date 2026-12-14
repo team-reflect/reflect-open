@@ -7,21 +7,17 @@ import {
   createTestSettingsService,
 } from '@reflect/core/testing'
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
-import {
-  useEditorFullWidth,
-  useEditorMarkdownSyntax,
-  useEditorTextSize,
-} from './settings-provider.tsx'
+import { useSetting } from './settings-provider.tsx'
 
-describe('settings field hooks', () => {
-  it('render the settings of the app services and follow updates', async () => {
+describe('useSetting', () => {
+  it('renders the settings of the app services and follows updates', async () => {
     const settings = createTestSettingsService({ editorMarkdownSyntax: 'show' })
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
     const { result } = await renderHookInApp(
       () => {
-        const editorMarkdownSyntax = useEditorMarkdownSyntax()
-        const editorFullWidth = useEditorFullWidth()
-        const editorTextSize = useEditorTextSize()
+        const editorMarkdownSyntax = useSetting('editorMarkdownSyntax')
+        const editorFullWidth = useSetting('editorFullWidth')
+        const editorTextSize = useSetting('editorTextSize')
         return { editorMarkdownSyntax, editorFullWidth, editorTextSize }
       },
       { core },
@@ -50,7 +46,7 @@ describe('settings field hooks', () => {
   it('loads once in StrictMode', async () => {
     const settings = createTestSettingsService()
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
-    await renderHookInApp(() => useEditorFullWidth(), {
+    await renderHookInApp(() => useSetting('editorFullWidth'), {
       core,
       wrapper: (children: ReactNode) => <StrictMode>{children}</StrictMode>,
     })
@@ -60,9 +56,7 @@ describe('settings field hooks', () => {
     const loads = settings.ipc.calls().filter(({ command }) => command === 'settings_load')
     expect(loads).toHaveLength(1)
   })
-})
 
-describe('useEditorFullWidth', () => {
   it('re-renders only when its field changes', async () => {
     const settings = createTestSettingsService()
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
@@ -70,7 +64,7 @@ describe('useEditorFullWidth', () => {
     const { result } = await renderHookInApp(
       () => {
         renders += 1
-        return useEditorFullWidth()
+        return useSetting('editorFullWidth')
       },
       { core },
     )

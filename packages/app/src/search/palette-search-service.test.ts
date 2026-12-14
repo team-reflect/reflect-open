@@ -1,16 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { APP_COMMANDS } from '../commands/app-commands.ts'
 import {
   createSearchService,
   createSuggestionService,
   createWikiResolverService,
-  parseSearchQuery,
   type FilteredSearchHit,
   type ParsedSearchQuery,
   type RetrieveOptions,
 } from '@reflect/core'
 import {
-  createTestClockService,
   createTestCoreServices,
   createTestDatabaseService,
   createTestLoggerService,
@@ -19,11 +17,8 @@ import {
   seedNotes,
 } from '@reflect/core/testing'
 import { createCommandService } from '../commands/command-service.ts'
-import { ALL_NOTES_SEARCH_LIMIT } from './all-notes-filters.ts'
 import { createPaletteSearchService } from './palette-search-service.ts'
 import { noop } from '@ocavue/utils'
-
-const NOON_JUNE_9 = new Date(2026, 5, 9, 12).getTime()
 
 function lexicalHit(path: string, title: string): FilteredSearchHit {
   return {
@@ -35,6 +30,8 @@ function lexicalHit(path: string, title: string): FilteredSearchHit {
     preview: '',
     mtime: 0,
     isPinned: false,
+    isPrivate: false,
+    tags: [],
   }
 }
 
@@ -76,8 +73,6 @@ function setup() {
     retrieval,
     indexQuery: createTestCoreServices({ database }).indexQuery,
     commands,
-    clock: createTestClockService({ now: NOON_JUNE_9 }),
-    noteList: { listVisitedNotes: () => Promise.resolve([]) },
   })
   return { service, searches, retrieval, commands }
 }
@@ -104,8 +99,6 @@ describe('PaletteSearchService', () => {
         platform: createTestPlatformService(),
         logger: createTestLoggerService(),
       }),
-      clock: createTestClockService(),
-      noteList: { listVisitedNotes: () => Promise.resolve([]) },
     })
 
     const suggestions = await service.suggestTitles(
@@ -128,6 +121,11 @@ describe('PaletteSearchService', () => {
       { path: 'notes/b.md', markdown: '# B\n' },
       { path: 'notes/c.md', markdown: '# C\n' },
     ])
+    const { indexQuery } = createTestCoreServices({ database })
+    vi.spyOn(indexQuery, 'listVisitedNotes').mockResolvedValue([
+      { path: 'notes/a.md', title: 'A' },
+      { path: 'notes/b.md', title: 'B' },
+    ])
     const service = createPaletteSearchService({
       suggestions: createSuggestionService({ database }),
       search: createSearchService({
@@ -135,20 +133,11 @@ describe('PaletteSearchService', () => {
         wikiResolver: createWikiResolverService({ database }),
       }),
       retrieval: createTestRetrievalService(),
-      indexQuery: createTestCoreServices({ database }).indexQuery,
+      indexQuery,
       commands: createCommandService({
         platform: createTestPlatformService(),
         logger: createTestLoggerService(),
       }),
-      clock: createTestClockService(),
-      noteList: {
-        listVisitedNotes: () => {
-          return Promise.resolve([
-            { path: 'notes/a.md', title: 'A' },
-            { path: 'notes/b.md', title: 'B' },
-          ])
-        },
-      },
     })
 
     const suggestions = await service.suggestTitles(
@@ -194,96 +183,6 @@ describe('PaletteSearchService', () => {
     expect(retrieval.retrieveCalls()).toEqual([])
   })
 
-  it('adapts hybrid hits to All tab rows with their file time and pin', async () => {
-    const database = createTestDatabaseService()
-    seedNotes(database, [
-      { path: 'notes/rust.md', markdown: '---\npinned: true\n---\n# Rust Notes\n', mtime: 5 },
-      { path: 'daily/2026-06-08.md', markdown: 'Ferris\n', mtime: 7 },
-    ])
-    const retrieval = createTestRetrievalService({
-      retrieve: () => [
-        {
-          path: 'notes/rust.md',
-          title: 'Rust Notes',
-          score: 0.9,
-          snippet: 'borrow checker notes',
-          heading: null,
-          isPrivate: false,
-        },
-        {
-          path: 'daily/2026-06-08.md',
-          title: '2026-06-08',
-          score: 0.5,
-          snippet: '',
-          heading: null,
-          isPrivate: false,
-        },
-        {
-          path: 'notes/gone.md',
-          title: 'Gone',
-          score: 0.4,
-          snippet: 'removed since',
-          heading: null,
-          isPrivate: false,
-        },
-      ],
-    })
-    const service = createPaletteSearchService({
-      suggestions: createSuggestionService({ database }),
-      search: createSearchService({
-        database,
-        wikiResolver: createWikiResolverService({ database }),
-      }),
-      retrieval,
-      indexQuery: createTestCoreServices({ database }).indexQuery,
-      commands: createCommandService({
-        platform: createTestPlatformService(),
-        logger: createTestLoggerService(),
-      }),
-      clock: createTestClockService(),
-      noteList: { listVisitedNotes: () => Promise.resolve([]) },
-    })
-
-    await expect(
-      service.searchAllNotes(parseSearchQuery('rust'), { hybrid: true }),
-    ).resolves.toEqual([
-      {
-        path: 'notes/rust.md',
-        title: 'Rust Notes',
-        highlightedTitle: 'Rust Notes',
-        dailyDate: null,
-        snippet: 'borrow checker notes',
-        preview: '',
-        mtime: 5,
-        isPinned: true,
-      },
-      {
-        path: 'daily/2026-06-08.md',
-        title: '2026-06-08',
-        highlightedTitle: '2026-06-08',
-        dailyDate: '2026-06-08',
-        snippet: null,
-        preview: '',
-        mtime: 7,
-        isPinned: false,
-      },
-    ])
-    const options: RetrieveOptions = { mode: 'hybrid', limit: ALL_NOTES_SEARCH_LIMIT }
-    expect(retrieval.retrieveCalls()).toEqual([{ query: 'rust', options }])
-    database.close()
-  })
-
-  it('keeps the All tab list and filtered queries on the filtered search', async () => {
-    const { service, searches, retrieval } = setup()
-    await service.searchAllNotes(parseSearchQuery(''), { hybrid: true })
-    await service.searchAllNotes(parseSearchQuery('rust is:pinned'), { hybrid: true })
-    expect(searches).toMatchObject([
-      { text: '', filtered: false },
-      { text: 'rust', filtered: true },
-    ])
-    expect(retrieval.retrieveCalls()).toEqual([])
-  })
-
   it('merges the data with the commands that have a handler', () => {
     const { service, commands } = setup()
     const toggleTheme = APP_COMMANDS['theme.toggle']
@@ -313,19 +212,5 @@ describe('PaletteSearchService', () => {
     })
     expect(commandsOnly.commandsOnly).toBe(true)
     expect(commandsOnly.commands.map((command) => command.id)).toEqual(['nav.today'])
-  })
-
-  it('resolves an updated-at preset against the clock', () => {
-    const { service } = setup()
-    expect(service.updatedPresetFilter('today')).toEqual({
-      label: 'Today',
-      afterMs: new Date(2026, 5, 9).getTime(),
-      beforeMs: null,
-    })
-    expect(service.updatedPresetFilter('week')).toEqual({
-      label: 'Last 7 days',
-      afterMs: new Date(2026, 5, 3).getTime(),
-      beforeMs: null,
-    })
   })
 })

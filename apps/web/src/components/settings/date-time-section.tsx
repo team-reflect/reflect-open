@@ -16,12 +16,7 @@ import {
   DATE_FORMATS,
   formatFullDate,
 } from '@reflect/core'
-import {
-  useDateFormat,
-  useSettingsService,
-  useTimeFormat,
-  useWeekStartDay,
-} from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { SettingsSection } from './section.tsx'
 
@@ -55,9 +50,9 @@ const WEEK_START_OPTIONS: WeekStartOption[] = [
  * timestamps or daily-note keys.
  */
 export function DateTimeSection(): ReactElement {
-  const dateFormat = useDateFormat()
-  const weekStartDay = useWeekStartDay()
-  const timeFormat = useTimeFormat()
+  const dateFormat = useSetting('dateFormat')
+  const weekStartDay = useSetting('weekStartDay')
+  const timeFormat = useSetting('timeFormat')
   const settingsService = useSettingsService()
   const [today] = useState(() => new Date())
 

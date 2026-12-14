@@ -157,20 +157,24 @@ export function buildAllNotesSearch(
   return merged
 }
 
-/**
- * The row budget of Reflect Classic's list search.
- */
 export const ALL_NOTES_SEARCH_LIMIT = 50
 
 /**
- * How the All tab runs a composed query: free text is a ranked, capped
- * search. Without text the query is the list itself: uncapped (the screen
- * virtualizes), notes-only (dailies live in the stream), and pinned first.
+ * How All Notes runs a composed query: free text is a ranked, capped search.
+ * Without text the query is the list itself: uncapped (the screen
+ * virtualizes), pinned first, with each note's tags. Without a tag filter it
+ * holds only the non-daily notes; a tag filter also lists the daily notes
+ * that carry the tag.
  */
 export function searchPlanFor(parsed: ParsedSearchQuery): FilteredSearchOptions {
   return parsed.text !== ''
     ? { limit: ALL_NOTES_SEARCH_LIMIT }
-    : { limit: null, pinnedFirst: true, notesOnly: true }
+    : {
+        limit: null,
+        pinnedFirst: true,
+        notesOnly: parsed.filters.tags.length === 0,
+        includeTags: true,
+      }
 }
 
 /**

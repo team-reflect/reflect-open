@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { useAutoInstallUpdates, useSettingsService } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
 
@@ -9,7 +9,7 @@ export function AutoInstallUpdatesField(): ReactElement | null {
   useEffect(() => {
     void Promise.resolve(update.canInstallSilently()).then(setCanInstallSilently)
   }, [update])
-  const autoInstallUpdates = useAutoInstallUpdates()
+  const autoInstallUpdates = useSetting('autoInstallUpdates')
   const settingsService = useSettingsService()
   if (!canInstallSilently) {
     return null

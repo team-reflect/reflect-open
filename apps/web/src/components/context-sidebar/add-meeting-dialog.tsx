@@ -21,7 +21,7 @@ import {
   type MeetingAttendee,
   formatTimeOfDay,
 } from '@reflect/core'
-import { useContactsEnabled, useTimeFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { AttendeeCombobox } from './attendee-combobox.tsx'
 
@@ -51,8 +51,8 @@ export function AddMeetingDialog({ date, event, onClose }: AddMeetingDialogProps
   const [name, setName] = useState(event.title)
   const [attendees, setAttendees] = useState<MeetingAttendee[]>(() => defaultAttendees(event))
   const [createNote, setCreateNote] = useState(event.recurring)
-  const contactsEnabled = useContactsEnabled()
-  const timeFormat = useTimeFormat()
+  const contactsEnabled = useSetting('contactsEnabled')
+  const timeFormat = useSetting('timeFormat')
 
   // Upgrade the prefilled chips once attendee resolution answers: an invite
   // email an existing note owns swaps the calendar's spelling for the note
