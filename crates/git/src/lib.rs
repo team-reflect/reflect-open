@@ -107,6 +107,10 @@ pub unsafe fn register_transports() -> Result<(), String> {
     static REGISTERED: OnceLock<Result<(), String>> = OnceLock::new();
     let registered = REGISTERED.get_or_init(|| {
         // An installed provider stays.
+        #[expect(
+            deprecated,
+            reason = "TODO: remove ring. rustls deprecated the ring provider for lacking post-quantum key exchange https://github.com/rustls/rustls/pull/3487"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let tls = TlsConfig::builder()
             .root_certs(RootCerts::PlatformVerifier)

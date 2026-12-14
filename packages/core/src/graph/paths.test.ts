@@ -34,6 +34,11 @@ const classificationFixtures = fixtureSchema.parse(
   ),
 )
 
+const KELVIN_SIGN = '\u{212A}'
+const CAPITAL_I_WITH_DOT = '\u{130}'
+const E_ACUTE = '\u{E9}'
+const COMBINING_ACUTE = '\u{301}'
+
 describe('graph paths', () => {
   it('builds daily-note paths from ISO dates', () => {
     expect(dailyPath('2026-06-09')).toBe('daily/2026-06-09.md')
@@ -90,7 +95,7 @@ describe('graph paths', () => {
     expect(isAttachmentPath('tools/binary.exe')).toBe(false)
     // ASCII-only folding: KELVIN SIGN lowercases to "k" in Unicode but the
     // Rust side never folds beyond ASCII, so both sides must reject it.
-    expect(isAttachmentPath('Media/clip.m\u{212A}v')).toBe(false)
+    expect(isAttachmentPath(`Media/clip.m${KELVIN_SIGN}v`)).toBe(false)
   })
 
   it('rejects hidden, traversal, absolute, and non-normalized paths', () => {
@@ -136,11 +141,11 @@ describe('foldGraphPath', () => {
     // ASCII fold lowers it). This is safe because every comparand passes
     // through this same fold. Characters NFC leaves alone are never folded
     // toLowerCase-style.
-    expect(foldGraphPath('\u{212A}.md')).toBe('k.md')
-    expect(foldGraphPath('\u{130}.md')).toBe('\u{130}.md')
+    expect(foldGraphPath(`${KELVIN_SIGN}.md`)).toBe('k.md')
+    expect(foldGraphPath(`${CAPITAL_I_WITH_DOT}.md`)).toBe(`${CAPITAL_I_WITH_DOT}.md`)
   })
 
   it('normalizes NFD to NFC before folding', () => {
-    expect(foldGraphPath('Cafe\u{301}.md')).toBe('caf\u{E9}.md')
+    expect(foldGraphPath(`Cafe${COMBINING_ACUTE}.md`)).toBe(`caf${E_ACUTE}.md`)
   })
 })

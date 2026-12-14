@@ -6,6 +6,7 @@ import {
   type TestNote,
 } from '../testing/database.ts'
 import { parseSearchQuery } from './filter-query.ts'
+import { markHighlight } from './search.ts'
 import { createSearchService, type SearchService } from './search-service.ts'
 import { createWikiResolverService } from './wiki-resolver-service.ts'
 
@@ -127,12 +128,12 @@ describe('searchWithFilters', () => {
     ])
     expect(hits[0]).toMatchObject({
       title: 'Quokka',
-      highlightedTitle: '\u{1}Quokka\u{2}',
+      highlightedTitle: markHighlight('Quokka'),
       preview: 'Quokka facts.',
       isPinned: false,
     })
     expect(hits[2]!.highlightedTitle).toBe('Animals')
-    expect(hits[2]!.snippet).toContain('\u{1}quokka\u{2}')
+    expect(hits[2]!.snippet).toContain(markHighlight('quokka'))
   })
 
   it('breaks ties between equal title matches by pinning, then recency', async () => {
@@ -172,7 +173,7 @@ describe('searchWithFilters', () => {
 
     expect(hit).toMatchObject({
       title: 'Tim MacCaw // Dad',
-      highlightedTitle: '\u{1}Tim\u{2} MacCaw',
+      highlightedTitle: `${markHighlight('Tim')} MacCaw`,
     })
   })
 
@@ -191,7 +192,7 @@ describe('searchWithFilters', () => {
 
     const [hit] = await search.searchWithFilters(parseSearchQuery('cafe'))
 
-    expect(hit).toMatchObject({ title: 'Café // Alias', highlightedTitle: '\u{1}Café\u{2}' })
+    expect(hit).toMatchObject({ title: 'Café // Alias', highlightedTitle: markHighlight('Café') })
   })
 
   it('folds the exact-title key the way titles were indexed', async () => {

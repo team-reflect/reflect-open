@@ -4,10 +4,10 @@ idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
 mr-boxington = "2.0.1"
-"github:Boshen/cargo-shear" = "1.14.0"
+"github:Boshen/cargo-shear" = "1.14.1"
 "github:bbqsrc/cargo-ndk" = "4.1.2"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
-"github:MobAI-App/simslim" = { version = "0.15.0", os = ["macos"] }
+"github:MobAI-App/simslim" = { version = "0.16.0", os = ["macos"] }
 
 [env]
 # The Android SDK for Gradle. CI and other setups keep their own `ANDROID_HOME`.
@@ -26,7 +26,7 @@ env = { MBX_CARGO_SHIM_MODE = "1" }
 [tasks.gradle]
 description = "Run Gradle, e.g. `mise run gradle :android-app:assembleDebug`"
 dir = "{{cwd}}"
-tools.gradle = "9.9.3"
+tools.gradle = "9.9.4"
 run = "gradle"
 
 [tasks."gradle:verification"]

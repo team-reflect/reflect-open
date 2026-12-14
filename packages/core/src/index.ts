@@ -453,6 +453,7 @@ export {
   CLAIM_TIER,
   encodeTaskBreadcrumbs,
   aliasHint,
+  markHighlight,
   parseHighlights,
   parseSearchQuery,
   type ParsedSearchQuery,

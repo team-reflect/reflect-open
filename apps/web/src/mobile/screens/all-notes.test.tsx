@@ -4,7 +4,12 @@ import { noop } from '@ocavue/utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { EMPTY_ALL_NOTES_FILTERS, type Route } from '@reflect/app'
-import type { EmbedStatus, FilteredSearchHit, SearchService } from '@reflect/core'
+import {
+  markHighlight,
+  type EmbedStatus,
+  type FilteredSearchHit,
+  type SearchService,
+} from '@reflect/core'
 import {
   TEST_EMBED_MODEL,
   createTestCoreServices,
@@ -34,7 +39,7 @@ function hit(overrides: Partial<FilteredSearchHit>): FilteredSearchHit {
 describe('rowForHit', () => {
   it('renders an FTS snippet as highlighted segments', () => {
     // \u0001/\u0002 are the index's highlight markers (core's search.ts).
-    const row = rowForHit(hit({ snippet: 'a \u{1}match\u{2} here' }), 'mdy')
+    const row = rowForHit(hit({ snippet: `a ${markHighlight('match')} here` }), 'mdy')
     expect(row.snippet).toEqual([
       { text: 'a ', highlighted: false },
       { text: 'match', highlighted: true },
@@ -53,7 +58,7 @@ describe('rowForHit', () => {
 
   it('highlights free-text matches in the note title', () => {
     const row = rowForHit(
-      hit({ title: 'Tim MacCaw', highlightedTitle: '\u{1}Tim Mac\u{2}Caw' }),
+      hit({ title: 'Tim MacCaw', highlightedTitle: `${markHighlight('Tim Mac')}Caw` }),
       'mdy',
     )
     expect(row.titleSegments).toEqual([
@@ -64,7 +69,7 @@ describe('rowForHit', () => {
 
   it('uses the index title markers for tokenizer-normalized matches', () => {
     const row = rowForHit(
-      hit({ title: 'Café Alpha', highlightedTitle: '\u{1}Café\u{2} Alpha' }),
+      hit({ title: 'Café Alpha', highlightedTitle: `${markHighlight('Café')} Alpha` }),
       'mdy',
     )
     expect(row.titleSegments).toEqual([
@@ -89,7 +94,7 @@ describe('rowForHit', () => {
     const daily = hit({
       path: 'daily/2026-08-15.md',
       title: '2026-08-15',
-      highlightedTitle: '\u{1}2026\u{2}-08-15',
+      highlightedTitle: `${markHighlight('2026')}-08-15`,
       dailyDate: '2026-08-15',
     })
     expect(rowForHit(daily, 'mdy').titleSegments).toEqual([

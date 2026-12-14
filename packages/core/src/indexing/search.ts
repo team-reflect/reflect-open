@@ -10,6 +10,10 @@
 export const HIGHLIGHT_START = '\u{1}'
 export const HIGHLIGHT_END = '\u{2}'
 
+export function markHighlight(text: string): string {
+  return `${HIGHLIGHT_START}${text}${HIGHLIGHT_END}`
+}
+
 /**
  * One run of display text, highlighted or plain.
  */

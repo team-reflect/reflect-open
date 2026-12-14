@@ -1,5 +1,5 @@
 import { foldKey } from '../markdown/index.ts'
-import { HIGHLIGHT_END, HIGHLIGHT_START, parseHighlights } from './search.ts'
+import { markHighlight, parseHighlights } from './search.ts'
 import { titleRecallTerms } from './search-query.ts'
 
 interface TextRange {
@@ -124,7 +124,7 @@ function markRanges(title: string, ranges: TextRange[]): string {
   let previousEnd = 0
   for (const range of mergeRanges(ranges)) {
     marked += title.slice(previousEnd, range.start)
-    marked += `${HIGHLIGHT_START}${title.slice(range.start, range.end)}${HIGHLIGHT_END}`
+    marked += markHighlight(title.slice(range.start, range.end))
     previousEnd = range.end
   }
   return marked + title.slice(previousEnd)
