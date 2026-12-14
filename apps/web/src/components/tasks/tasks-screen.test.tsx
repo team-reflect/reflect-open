@@ -1,4 +1,3 @@
-import { createTestWindowService, type TestWindowService } from '@reflect/app/testing'
 import { sleep } from '@ocavue/utils'
 import { userEvent, type Locator } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
@@ -141,11 +140,11 @@ function renderScreen() {
     </>,
     {
       core,
-      appServices: { window: noteWindows },
       graph: { root: '/g', name: 'g', generation: 1 },
       settings: { dateFormat: 'mdy' },
     },
   ).then((view) => {
+    openedWindows = () => view.appServices.noteWindows.get().map((window) => window.deepLink)
     const find = async (locator: Locator): Promise<Element> => {
       await expect.element(locator).toBeInTheDocument()
       return locator.element()
@@ -189,12 +188,14 @@ let storage: TestCoreServices['storage']
 let operations: TestCoreServices['progress']
 
 let core: TestCoreServices
-let noteWindows: TestWindowService
+/**
+ * The deep links of the note windows the last render opened.
+ */
+let openedWindows: () => readonly string[] = () => []
 
 beforeEach(() => {
   // A fresh app per test, so its task service's recently-completed set starts empty.
   core = createTestCoreServices({ database: createTestDatabaseService() })
-  noteWindows = createTestWindowService()
   operations = core.progress
   storage = core.storage
   core.clock.setNow(new Date(2026, 5, 14, 12, 0, 0).getTime())
@@ -418,7 +419,7 @@ describe('TasksScreen', () => {
     })
 
     await waitFor(() => {
-      expect(noteWindows.openedNoteWindows()).toEqual([
+      expect(openedWindows()).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/p.md',
@@ -442,7 +443,7 @@ describe('TasksScreen', () => {
     })
 
     await waitFor(() => {
-      expect(noteWindows.openedNoteWindows()).toEqual([
+      expect(openedWindows()).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/p.md',
@@ -771,7 +772,7 @@ describe('TasksScreen', () => {
       fireEvent.click(view.getByRole('button', { name: 'third' }), MOD_KEY)
     })
     expect([pressed('first'), pressed('second'), pressed('third')]).toEqual([true, false, true])
-    expect(noteWindows.openedNoteWindows()).toEqual([])
+    expect(openedWindows()).toEqual([])
 
     // Shift-click from the anchor (third) back to first selects the whole range.
     await act(() => {

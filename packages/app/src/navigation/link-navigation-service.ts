@@ -1,6 +1,5 @@
 import {
   type LoggerService,
-  type PlatformFacts,
   type AttachmentService,
   errorMessage,
   type GraphSessionService,
@@ -79,27 +78,24 @@ export interface LinkNavigationService {
    */
   beginIntent(): () => boolean
   /**
-   * Open `route` in a secondary note window. Resolves false, never throws,
-   * when this surface can't (no shell, mobile, a route the deep-link grammar
-   * doesn't name, or a failed command), so a modifier click can fall back to
-   * in-place navigation.
+   * Open `route` in a note window. False when this surface can't (no note windows, or a route the deep-link grammar doesn't
+   * name), so a modifier click can fall back to in-place navigation.
    */
-  openRouteInNewWindow(route: Route): Promise<boolean>
+  openRouteInNewWindow(route: Route): boolean
   /**
    * Open an in-note `reflect://` link in a secondary window. Only links that
    * address something (navigate, openNote) qualify. Capture links (append,
-   * task) are writes, not places. Same false-not-throw contract as
+   * task) are writes, not places. False as for
    * {@link openRouteInNewWindow}.
    */
-  openDeepLinkInNewWindow(href: string): Promise<boolean>
+  openDeepLinkInNewWindow(href: string): boolean
   /**
    * Apply the app-wide note-link convention: `openInNewWindow` (decided at
    * the UI boundary from a ⌘/Ctrl click or a spare-`mod` keyboard follow)
    * opens the note in a secondary window; otherwise navigate in place.
    *
-   * A native open can be declined (browser/mobile) or fail. In that case the
-   * activation falls back to ordinary in-window navigation, unless its
-   * intent went stale while the open was in flight.
+   * Where note windows are unavailable (mobile), the activation navigates in
+   * place.
    */
   openNoteLink: (
     options: { target: NoteRoute; openInNewWindow: boolean },
@@ -150,8 +146,8 @@ export interface LinkNavigationService {
   /**
    * Follow an in-app `reflect://` link, applying the note-link modifier
    * convention to address-like links while leaving capture links as writes
-   * in this window. A failed window open falls back only while the host's
-   * intent is still current.
+   * in this window. Where note windows are unavailable, the link navigates
+   * this window.
    */
   followDeepLink: (
     options: { href: string; openInNewWindow: boolean },
@@ -173,8 +169,15 @@ export interface LinkNavigationServiceDeps {
    * The read-only index resolver, for a surface with no writable graph.
    */
   readonly wikiResolver: WikiResolverService
+  /**
+   * The window whose links this service follows.
+   */
   readonly window: WindowService
-  readonly platform: PlatformFacts
+  /**
+   * `NoteWindowsService.open`: opens `deepLink` in a note window, never in
+   * the window `from`. False when the host has no note windows.
+   */
+  readonly noteWindows: { open(deepLink: string, from: string): boolean }
   readonly opener: OpenerService
   readonly deepLinkRouter: DeepLinkRouter
   readonly navigation: NavigationService
@@ -202,26 +205,14 @@ class LinkNavigationServiceImpl implements LinkNavigationService {
     }
   }
 
-  async openRouteInNewWindow(route: Route): Promise<boolean> {
-    if (!this.#canOpenWindows()) {
-      return false
-    }
+  openRouteInNewWindow(route: Route): boolean {
     const link = deepLinkForRoute(route)
-    if (link === null) {
-      return false
-    }
-    return await this.#deps.window.openNoteWindow(link)
+    return link !== null && this.#openWindow(link)
   }
 
-  async openDeepLinkInNewWindow(href: string): Promise<boolean> {
-    if (!this.#canOpenWindows()) {
-      return false
-    }
+  openDeepLinkInNewWindow(href: string): boolean {
     const link = parseDeepLink(href)
-    if (link === null || link.kind === 'capture') {
-      return false
-    }
-    return await this.#deps.window.openNoteWindow(href)
+    return link !== null && link.kind !== 'capture' && this.#openWindow(href)
   }
 
   openNoteLink(
@@ -229,24 +220,11 @@ class LinkNavigationServiceImpl implements LinkNavigationService {
     host: LinkNavigationHost,
   ): void {
     const { target, openInNewWindow } = options
-    const isStale = host.beginIntent()
-    if (!openInNewWindow) {
-      host.navigate(target)
+    host.beginIntent()
+    if (openInNewWindow && this.openRouteInNewWindow(target)) {
       return
     }
-
-    void (async () => {
-      let opened = false
-      try {
-        opened = await this.openRouteInNewWindow(target)
-      } catch {
-        // Treat a native open failure like a declined open and fall back below.
-      }
-      if (opened || isStale()) {
-        return
-      }
-      host.navigate(target)
-    })()
+    host.navigate(target)
   }
 
   followWikiLink(
@@ -378,24 +356,11 @@ class LinkNavigationServiceImpl implements LinkNavigationService {
       return
     }
 
-    const isStale = host.beginIntent()
-    if (!openInNewWindow) {
-      deepLinkRouter.dispatch(href)
+    host.beginIntent()
+    if (openInNewWindow && this.openDeepLinkInNewWindow(href)) {
       return
     }
-
-    void (async () => {
-      let opened = false
-      try {
-        opened = await this.openDeepLinkInNewWindow(href)
-      } catch {
-        // Treat a native open failure like a declined open and fall back below.
-      }
-      if (opened || isStale()) {
-        return
-      }
-      deepLinkRouter.dispatch(href)
-    })()
+    deepLinkRouter.dispatch(href)
   }
 
   reportAmbiguousNoteTitle(operationLabel: string, title: string): void {
@@ -413,9 +378,9 @@ class LinkNavigationServiceImpl implements LinkNavigationService {
     return this.#deps.graphSession.get().session?.generation ?? null
   }
 
-  #canOpenWindows(): boolean {
-    const { platform } = this.#deps
-    return platform.isNativeShell && !platform.surface.mobileApp
+  #openWindow(deepLink: string): boolean {
+    const { noteWindows, window } = this.#deps
+    return noteWindows.open(deepLink, window.label)
   }
 
   #followMarkdownNoteLinkAt(

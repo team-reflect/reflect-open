@@ -205,13 +205,20 @@ export {
   type Section,
 } from './navigation/route.ts'
 export {
-  createWindowService,
-  createSingleWindowHost,
+  createInertWindowHost,
+  createSingleWindowsHost,
   MAIN_WINDOW_LABEL,
+  type CloseRequestedEvent,
   type CloseRequestedHandler,
   type WindowHost,
   type WindowService,
+  type WindowsHost,
 } from './app/window-service.ts'
+export {
+  type NoteWindow,
+  type NoteWindowsService,
+  type WindowScopedServices,
+} from './app/note-windows-service.ts'
 export {
   type ConfirmOptions,
   type DialogFilter,

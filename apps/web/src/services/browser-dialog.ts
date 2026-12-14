@@ -2,6 +2,12 @@ import type { ConfirmOptions, DialogService } from '@reflect/app'
 import { buttonVariants } from '@/components/ui/button.tsx'
 
 class BrowserDialogServiceImpl implements DialogService {
+  readonly #realm: () => Window
+
+  constructor(realm: () => Window) {
+    this.#realm = realm
+  }
+
   pickFiles(): readonly string[] | null {
     return null
   }
@@ -11,6 +17,7 @@ class BrowserDialogServiceImpl implements DialogService {
   }
 
   confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
+    const { document } = this.#realm()
     const dialog = document.createElement('dialog')
     dialog.setAttribute('closedby', 'any')
     dialog.setAttribute('aria-label', title)
@@ -25,11 +32,11 @@ class BrowserDialogServiceImpl implements DialogService {
     const form = document.createElement('form')
     form.method = 'dialog'
     form.className = 'mt-4 flex flex-col gap-2'
-    const cancelButton = createButton(cancel, 'cancel', 'outline')
+    const cancelButton = createButton(document, cancel, 'cancel', 'outline')
     // Enter never confirms a destructive action, as on iOS.
     cancelButton.autofocus = destructive
     form.append(
-      createButton(confirm, 'confirm', destructive ? 'destructive' : 'default'),
+      createButton(document, confirm, 'confirm', destructive ? 'destructive' : 'default'),
       cancelButton,
     )
     dialog.append(heading, text, form)
@@ -49,6 +56,7 @@ class BrowserDialogServiceImpl implements DialogService {
 }
 
 function createButton(
+  document: Document,
   label: string,
   value: string,
   variant: 'default' | 'destructive' | 'outline',
@@ -62,8 +70,8 @@ function createButton(
 
 /**
  * Plain-browser dev has no native open panel, so every picker reads as a
- * cancel. Alerts are modal `<dialog>` elements.
+ * cancel. Alerts are modal `<dialog>` elements in the document of `realm`.
  */
-export function createBrowserDialogService(): DialogService {
-  return new BrowserDialogServiceImpl()
+export function createBrowserDialogService(realm: () => Window = () => window): DialogService {
+  return new BrowserDialogServiceImpl(realm)
 }

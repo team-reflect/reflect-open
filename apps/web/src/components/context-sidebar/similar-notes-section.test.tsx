@@ -1,5 +1,3 @@
-import type { MaybePromise } from '@reflect/utils'
-import { createTestWindowService } from '@reflect/app/testing'
 import { userEvent } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RetrievalService } from '@reflect/core'
@@ -17,7 +15,6 @@ import { SimilarNotesSection } from './similar-notes-section.tsx'
 import { sleep } from '@ocavue/utils'
 
 const relatedNotes = vi.fn<RetrievalService['relatedNotes']>()
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
 let semanticSearchEnabled: boolean
 
 function RouteProbe(): ReactNode {
@@ -38,7 +35,6 @@ async function renderSimilar(path: string, probe: boolean = true) {
     </>,
     {
       core,
-      appServices: { window: createTestWindowService({ openNoteWindow }) },
       graph: { root: '/g', name: 'g' },
       settings: { semanticSearchEnabled },
     },
@@ -48,7 +44,6 @@ async function renderSimilar(path: string, probe: boolean = true) {
 beforeEach(() => {
   semanticSearchEnabled = true
   relatedNotes.mockReset().mockResolvedValue([])
-  openNoteWindow.mockReset().mockResolvedValue(true)
 })
 
 describe('SimilarNotesSection', () => {
@@ -158,12 +153,12 @@ describe('SimilarNotesSection', () => {
     await view.getByRole('button', { name: 'Gardening' }).click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith(
+      expect(view.appServices.noteWindows.get().map((window) => window.deepLink)).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/gardening.md',
         }),
-      )
+      ])
     })
     await expect.element(view.getByTestId('route')).toMatchTextContent('"kind":"today"')
   })

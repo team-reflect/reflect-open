@@ -9,12 +9,8 @@ function AppVersion() {
 }
 
 function GraphRoot() {
-  const { session, role } = useGraphServices()
-  return (
-    <p>
-      {role} {session.root}
-    </p>
-  )
+  const { session } = useGraphServices()
+  return <p>graph {session.root}</p>
 }
 
 describe('services providers', () => {
@@ -26,7 +22,7 @@ describe('services providers', () => {
 
   it('gives components the graph services', async () => {
     const screen = await renderInApp(<GraphRoot />, { route: null })
-    await expect.element(screen.getByText('main /graphs/test')).toBeVisible()
+    await expect.element(screen.getByText('graph /graphs/test')).toBeVisible()
   })
 
   it('throws outside the providers', async () => {

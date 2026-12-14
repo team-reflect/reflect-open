@@ -1,4 +1,3 @@
-import type { AppServices } from '@reflect/app'
 import type { CoreServices, Unlisten } from '@reflect/core'
 import {
   dropIcloudStatusQuery,
@@ -17,7 +16,7 @@ import {
  * archived X posts after a capture pass, the chat history after a saved turn,
  * and what the app holds per graph when graphs change.
  */
-export function installQueryInvalidation(core: CoreServices, { window }: AppServices): Unlisten {
+export function installQueryInvalidation(core: CoreServices): Unlisten {
   const unlisteners = [
     core.capture.onXPostsWritten(invalidateXPostQueries),
     core.assetDescription.onDescriptionsIndexed(invalidateIndexQueries),
@@ -47,11 +46,6 @@ export function installQueryInvalidation(core: CoreServices, { window }: AppServ
     // refetch the iCloud listing.
     core.graphSession.onGraphDeleted(dropIcloudStatusQuery),
   ]
-  if (!window.isMainWindow()) {
-    // A note window runs no indexer: the `index:committed` broadcast of the
-    // main window's index writer keeps its index-backed queries fresh.
-    unlisteners.push(window.subscribeIndexCommitted(throttledInvalidateIndexQueries))
-  }
   return () => {
     for (const unlisten of unlisteners) {
       unlisten()

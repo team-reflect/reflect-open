@@ -64,9 +64,8 @@ export function whileActive(active: Store<boolean>, open: () => () => void): Unl
 }
 
 /**
- * The graph-scoped services of `session`. Every window runs the chat session
- * and the attachment catalog watch. Only the main window runs the backup, the
- * iCloud conflict sweeps and stall check (iCloud roots), the capture drain, and asset
+ * The graph-scoped services of `session`: the backup, the iCloud conflict
+ * sweeps and stall check (iCloud roots), the capture drain, and asset
  * descriptions (desktop, while `describeAssets` is on). The iCloud download
  * refresh runs while the mobile graph is stored in iCloud.
  */
@@ -75,18 +74,17 @@ export function createAppGraphServices(
   deps: GraphServicesDeps,
   { platform, settings, mobileOnboarding }: AppGraphServicesDeps,
 ): GraphServices {
-  const main = session.role === 'main'
   const mobile = isMobilePlatform(platform.appPlatform) || platform.surface.mobileApp
   const services = createGraphServices(session, deps, {
-    gitSync: main,
-    icloudSync: main && isICloudRoot(session.root),
-    capture: main,
+    gitSync: true,
+    icloudSync: isICloudRoot(session.root),
+    capture: true,
     assetDescription: false,
     icloudDownload: false,
     metadataWatch: platform.surface.mobileApp,
   })
   const disposers: Unlisten[] = []
-  if (main && !mobile) {
+  if (!mobile) {
     disposers.push(
       whileActive(deriveStore(settings, selectDescribeAssets), () => {
         return openGraphLifecycle(session, deps, 'assetDescription')

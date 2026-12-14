@@ -17,15 +17,11 @@ import { useCoreServices } from '@/services/services-provider.tsx'
  * the graph chooser/workspace app, none of which exist on mobile.
  */
 export function DesktopRoot(): ReactElement {
-  const { noteMove, platform, logger, deepLinkIntake } = useCoreServices()
+  const { platform, logger, deepLinkIntake } = useCoreServices()
   useSuppressDefaultContextMenu()
   // Deep-link intake starts with the surface, not the workspace: a
   // `reflect://` URL that launched the app (or arrived on the graph chooser)
   // buffers in `intake.ts` until a graph opens. Browser dev has no plugin.
-  // A note window's intake has no OS source: the plugin's event stream reaches
-  // every webview, and only the main window navigates on OS-delivered URLs.
-  // In-note `reflect://` clicks still navigate, because the intake and the
-  // handler are per-webview state.
   useEffect(() => {
     if (!platform.isNativeShell) {
       return
@@ -34,13 +30,6 @@ export function DesktopRoot(): ReactElement {
       logger.error('deep link listener failed to start:', cause)
     })
   }, [deepLinkIntake, platform, logger])
-
-  // Renames commit in whichever window drove them and broadcast on
-  // `note:moved`. Every window follows, so its open sessions and router
-  // history drop the dead path. The echo in the origin window is idempotent:
-  // the session no longer matches `from`, and re-routing an absent entry is a
-  // no-op.
-  useEffect(() => noteMove.followNativeMoves(), [noteMove])
 
   return (
     <AppErrorBoundary>
@@ -51,7 +40,6 @@ export function DesktopRoot(): ReactElement {
             <WindowDragRegion />
             <App />
             <OutdatedWebEngineBanner />
-            {/* Per window: each webview has its own operations store. */}
             <OperationToasts />
             <Toaster />
           </TooltipProvider>

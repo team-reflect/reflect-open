@@ -1,5 +1,4 @@
 import type { PinnedNoteRow } from '@reflect/types'
-import type { MaybePromise } from '@reflect/utils'
 import type { ReactNode } from 'react'
 import { page, userEvent } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
@@ -19,7 +18,6 @@ import {
 } from '@reflect/app'
 import {
   createTestOperationsService,
-  createTestWindowService,
   type TestOpenerService,
   type TestOperationsService,
   createTestAppServices,
@@ -50,7 +48,6 @@ const OPENAI: AiProviderConfig = {
 // What the app's fakes answer; each test sets them before `renderSidebar`.
 const getPinnedNotes = vi.fn<() => Promise<PinnedNoteRow[]>>()
 const commitNoteFrontmatter = vi.fn<NoteDocumentService['commitFrontmatter']>()
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
 let aiProviders: AiProviderConfig[]
 
 // The services of the rendered app; set by `renderSidebar`.
@@ -73,7 +70,6 @@ let updateSettingsWith: MockInstance<SettingsService['updateWith']>
 beforeEach(() => {
   getPinnedNotes.mockReset().mockResolvedValue([])
   commitNoteFrontmatter.mockReset().mockResolvedValue(undefined)
-  openNoteWindow.mockReset().mockResolvedValue(true)
   aiProviders = [OPENAI]
 })
 
@@ -102,9 +98,7 @@ async function renderSidebar(initialRoute?: Route) {
     },
     gitSync: createTestGitSyncService({ state: { phase: 'disconnected' } }),
   })
-  const appLayer = createTestAppServices(core, {
-    window: createTestWindowService({ openNoteWindow }),
-  })
+  const appLayer = createTestAppServices(core)
   // The commands the sidebar ran, in order. The main window's own handlers
   // are tested with `useWorkspaceCommands`.
   const ran: string[] = []
@@ -145,7 +139,14 @@ async function renderSidebar(initialRoute?: Route) {
       </div>
     ),
   })
-  return { view, ran, core, navigation: appLayer.navigation, contextMenu: appLayer.contextMenu }
+  return {
+    view,
+    ran,
+    core,
+    navigation: appLayer.navigation,
+    contextMenu: appLayer.contextMenu,
+    noteWindows: appLayer.noteWindows,
+  }
 }
 
 describe('Sidebar', () => {
@@ -249,20 +250,19 @@ describe('Sidebar', () => {
     getPinnedNotes.mockResolvedValue([
       { path: 'notes/roadmap.md', title: 'Roadmap', dailyDate: null, pinnedOrder: null },
     ])
-    const { view } = await renderSidebar()
+    const { view, noteWindows } = await renderSidebar()
     const roadmap = view.getByRole('button', { name: 'Roadmap' })
 
     await roadmap.click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith(
+      expect(noteWindows.get().map((window) => window.deepLink)).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/roadmap.md',
         }),
-      )
+      ])
     })
-    expect(openNoteWindow).toHaveBeenCalledTimes(1)
     await expect.element(roadmap).not.toHaveAttribute('aria-current')
   })
 

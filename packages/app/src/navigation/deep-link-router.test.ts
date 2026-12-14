@@ -9,7 +9,11 @@ import {
   createTestLoggerService,
   createTestProgressPort,
 } from '@reflect/core/testing'
-import { createDeepLinkRouter, type DeepLinkSession } from './deep-link-router.ts'
+import {
+  createDeepLinkRouter,
+  createWindowDeepLinkIntake,
+  type DeepLinkSession,
+} from './deep-link-router.ts'
 import type { Route } from './route.ts'
 import { returnFalse } from '@ocavue/utils'
 
@@ -253,13 +257,36 @@ describe('DeepLinkRouter.serve', () => {
   })
 })
 
-describe('the initial-route slot', () => {
-  it('holds the seeded route for the workspace mount', () => {
-    const { service } = setup()
-    expect(service.getInitialWindowRoute()).toBeNull()
-    service.setInitialWindowRoute({ kind: 'note', path: 'notes/foo.md' })
-    expect(service.getInitialWindowRoute()).toEqual({ kind: 'note', path: 'notes/foo.md' })
-    // Idempotent reads: StrictMode double-invokes initializers.
-    expect(service.getInitialWindowRoute()).toEqual({ kind: 'note', path: 'notes/foo.md' })
+describe('a note window intake', () => {
+  it('serves its own links, and those dispatched before it served, apart from the shared intake', async () => {
+    const { intake, logger, graphSession, navigate, search } = setup()
+    const windowRouter = createDeepLinkRouter({
+      intake: createWindowDeepLinkIntake(intake),
+      logger,
+      graphSession,
+    })
+    const mainNavigate = vi.fn<(route: Route) => void>()
+    const session = (go: (route: Route) => void): DeepLinkSession => ({
+      navigate: go,
+      search,
+      beginNavigationIntent: () => returnFalse,
+    })
+    const stopMain = createDeepLinkRouter({ intake, logger, graphSession }).serve(
+      session(mainNavigate),
+    )
+
+    windowRouter.dispatch('reflect://daily/2026-07-01')
+    const stop = windowRouter.serve(session(navigate))
+    windowRouter.dispatch('reflect://tasks')
+
+    await vi.waitFor(() => {
+      expect(navigate.mock.calls).toEqual([
+        [{ kind: 'daily', date: '2026-07-01' }],
+        [{ kind: 'tasks' }],
+      ])
+    })
+    expect(mainNavigate).not.toHaveBeenCalled()
+    stop()
+    stopMain()
   })
 })

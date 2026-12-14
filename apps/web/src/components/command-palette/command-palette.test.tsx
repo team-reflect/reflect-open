@@ -1,6 +1,5 @@
-import type { MaybePromise } from '@reflect/utils'
 import { APP_COMMANDS, deepLinkForRoute, formatBinding, type AppCommandId } from '@reflect/app'
-import { createTestWindowService, createTestAppServices } from '@reflect/app/testing'
+import { createTestAppServices, createTestWindowsHost } from '@reflect/app/testing'
 import { userEvent } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
@@ -33,9 +32,9 @@ const suggestWikiTargets = vi.fn<SuggestionService['suggestWikiTargets']>()
 const searchWithFilters = vi.fn<SearchService['searchWithFilters']>()
 const retrieve = vi.fn<RetrievalService['retrieve']>()
 /**
- * Receives the `reflect://` link of every note window a test opens.
+ * Whether the host opens note windows.
  */
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
+let multiWindow = true
 // The model is absent by default: the palette is the lexical surface only.
 // The gating tests flip both halves of the hybrid opt-in.
 let embedReady = false
@@ -52,7 +51,7 @@ beforeEach(() => {
   suggestWikiTargets.mockReset().mockResolvedValue([])
   searchWithFilters.mockReset().mockResolvedValue([])
   retrieve.mockReset().mockResolvedValue([])
-  openNoteWindow.mockReset().mockResolvedValue(true)
+  multiWindow = true
 })
 
 /**
@@ -115,7 +114,7 @@ async function renderPalette(query: string, handlers?: Partial<Record<AppCommand
     noteFile: createTestNoteFileService({ files }),
   })
   const appLayer = createTestAppServices(core, {
-    window: createTestWindowService({ openNoteWindow }),
+    windowsHost: createTestWindowsHost({ multiWindow }),
   })
   const commandHandlers = new AbortController()
   for (const { id } of Object.values(APP_COMMANDS)) {
@@ -230,13 +229,13 @@ describe('CommandPalette', () => {
         dailyDate: null,
       }),
     ])
-    const { view } = await renderPalette('rust')
+    const { view, appLayer } = await renderPalette('rust')
     await expect.element(view.getByText('Rust Notes')).toBeInTheDocument()
     expect(view.getByText('rust', { exact: true }).element().tagName).toBe('MARK')
 
     await userEvent.keyboard('{Enter}')
     await expect.element(view.getByTestId('route')).toMatchTextContent('notes/rust.md')
-    expect(openNoteWindow).not.toHaveBeenCalled()
+    expect(appLayer.noteWindows.get()).toEqual([])
     expect(view.getByTestId('palette-overlay').query()).toBeNull()
   })
 
@@ -245,31 +244,27 @@ describe('CommandPalette', () => {
     searchWithFilters.mockResolvedValue([
       hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
     ])
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const { view } = await renderPalette('rust')
+    const { view, appLayer } = await renderPalette('rust')
     const result = view.getByText('Rust Notes')
 
     await result.click({ modifiers: ['ControlOrMeta'] })
 
     expect(view.getByTestId('palette-overlay').query()).toBeNull()
-    expect(openNoteWindow).toHaveBeenCalledTimes(1)
-    expect(openNoteWindow).toHaveBeenCalledWith(
+    expect(appLayer.noteWindows.get().map((window) => window.deepLink)).toEqual([
       deepLinkForRoute({
         kind: 'note',
         path: 'notes/rust.md',
       }),
-    )
+    ])
     expect(view.getByTestId('route').element().textContent).toBe(JSON.stringify({ kind: 'today' }))
-    pendingOpen.resolve(true)
   })
 
-  it('falls back in-window after a declined modifier-click even though the palette closed', async () => {
+  it('opens in place without note windows after a modifier-click, even though the palette closed', async () => {
     suggestWikiTargets.mockResolvedValue([])
     searchWithFilters.mockResolvedValue([
       hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
     ])
-    openNoteWindow.mockResolvedValue(false)
+    multiWindow = false
     const { view } = await renderPalette('rust')
     const result = view.getByText('Rust Notes')
 
@@ -284,28 +279,27 @@ describe('CommandPalette', () => {
     searchWithFilters.mockResolvedValue([
       hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
     ])
-    const { view } = await renderPalette('rust')
+    const { view, appLayer } = await renderPalette('rust')
     await expect.element(view.getByText('Rust Notes')).toBeInTheDocument()
 
     await userEvent.keyboard('{ControlOrMeta>}{Enter}{/ControlOrMeta}')
 
     expect(view.getByTestId('palette-overlay').query()).toBeNull()
-    expect(openNoteWindow).toHaveBeenCalledTimes(1)
-    expect(openNoteWindow).toHaveBeenCalledWith(
+    expect(appLayer.noteWindows.get().map((window) => window.deepLink)).toEqual([
       deepLinkForRoute({
         kind: 'note',
         path: 'notes/rust.md',
       }),
-    )
+    ])
     expect(view.getByTestId('route').element().textContent).toBe(JSON.stringify({ kind: 'today' }))
   })
 
-  it('falls back in-window after a declined Mod+Enter', async () => {
+  it('opens in place without note windows after Mod+Enter', async () => {
     suggestWikiTargets.mockResolvedValue([])
     searchWithFilters.mockResolvedValue([
       hit({ path: 'notes/rust.md', title: 'Rust Notes', snippet: null, dailyDate: null }),
     ])
-    openNoteWindow.mockResolvedValue(false)
+    multiWindow = false
     const { view } = await renderPalette('rust')
     await expect.element(view.getByText('Rust Notes')).toBeInTheDocument()
 

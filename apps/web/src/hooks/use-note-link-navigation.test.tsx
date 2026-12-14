@@ -1,25 +1,17 @@
-import type { MaybePromise } from '@reflect/utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ReactElement } from 'react'
 import { isModEvent } from '@meowdown/core'
-import { createTestWindowService } from '@reflect/app/testing'
+import { createTestWindowsHost } from '@reflect/app/testing'
 import { createTestDatabaseService, createTestCoreServices } from '@reflect/core/testing'
-import { useRouterState, useRouterActions } from '@/routing/router.tsx'
+import { useRouterState } from '@/routing/router.tsx'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { useNoteLinkNavigation } from './use-note-link-navigation.ts'
-import { sleep, noop } from '@ocavue/utils'
-
-// Receives the `reflect://` link of every note window a test opens.
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
-
-beforeEach(() => {
-  openNoteWindow.mockReset().mockResolvedValue(true)
-})
 
 const ALPHA_LINK = 'reflect://note/notes%2Falpha.md'
 
-function Links({ scopeKey }: { readonly scopeKey: string | undefined }): ReactElement {
-  const openNoteLink = useNoteLinkNavigation(scopeKey)
+function Harness(): ReactElement {
+  const openNoteLink = useNoteLinkNavigation()
+  const { route } = useRouterState()
   return (
     <>
       <button
@@ -33,58 +25,19 @@ function Links({ scopeKey }: { readonly scopeKey: string | undefined }): ReactEl
       >
         Alpha
       </button>
-      <button
-        type="button"
-        onClick={(event) => {
-          openNoteLink({
-            target: { kind: 'note', path: 'notes/bravo.md' },
-            openInNewWindow: isModEvent(event),
-          })
-        }}
-      >
-        Bravo
-      </button>
-    </>
-  )
-}
-
-function RouteProbe(): ReactElement {
-  const { route } = useRouterState()
-  return <output data-testid="route">{JSON.stringify(route)}</output>
-}
-
-function ReopenCurrentRoute(): ReactElement {
-  const { navigate } = useRouterActions()
-  return (
-    <button type="button" onClick={() => navigate({ kind: 'allNotes', tag: null })}>
-      Reopen current route
-    </button>
-  )
-}
-
-interface HarnessProps {
-  readonly scopeKey?: string
-  readonly visible?: boolean
-}
-
-function Harness({ scopeKey, visible = true }: HarnessProps): ReactElement {
-  return (
-    <>
-      {visible ? <Links scopeKey={scopeKey} /> : null}
-      <ReopenCurrentRoute />
-      <RouteProbe />
+      <output data-testid="route">{JSON.stringify(route)}</output>
     </>
   )
 }
 
 /**
- * Render `ui` on the All Notes route of an app whose note windows go to `openNoteWindow`.
+ * Render the harness on the All Notes route.
  */
-async function mount(ui: ReactElement) {
+async function mount(options?: { multiWindow?: boolean }) {
   const core = createTestCoreServices({ database: createTestDatabaseService() })
-  return await renderInApp(ui, {
+  return await renderInApp(<Harness />, {
     core,
-    appServices: { window: createTestWindowService({ openNoteWindow }) },
+    appServices: { windowsHost: createTestWindowsHost({ multiWindow: options?.multiWindow }) },
     route: { kind: 'allNotes', tag: null },
   })
 }
@@ -93,127 +46,34 @@ function route(view: Awaited<ReturnType<typeof mount>>): unknown {
   return JSON.parse(view.getByTestId('route').element().textContent ?? 'null')
 }
 
-/**
- * Lets a settled fallback promise run its continuation (and any React flush it would cause).
- */
-async function settle(): Promise<void> {
-  await sleep(50)
+function openedWindows(view: Awaited<ReturnType<typeof mount>>): readonly string[] {
+  return view.appServices.noteWindows.get().map((window) => window.deepLink)
 }
 
 describe('useNoteLinkNavigation', () => {
   it('navigates a plain click in the current window', async () => {
-    const view = await mount(<Harness />)
+    const view = await mount()
 
     await view.getByRole('button', { name: 'Alpha' }).click()
 
     await expect.poll(() => route(view)).toEqual({ kind: 'note', path: 'notes/alpha.md' })
-    expect(openNoteWindow).not.toHaveBeenCalled()
+    expect(openedWindows(view)).toEqual([])
   })
 
-  it('opens a modifier-click in a secondary window without navigating', async () => {
-    const view = await mount(<Harness />)
+  it('opens a modifier-click in a note window without navigating', async () => {
+    const view = await mount()
 
     await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
 
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledWith(ALPHA_LINK))
+    expect(openedWindows(view)).toEqual([ALPHA_LINK])
     expect(route(view)).toEqual({ kind: 'allNotes', tag: null })
   })
 
-  it('falls back to current-window navigation when a secondary window is declined', async () => {
-    openNoteWindow.mockResolvedValue(false)
-    const view = await mount(<Harness />)
+  it('navigates a modifier-click in place where note windows do not open', async () => {
+    const view = await mount({ multiWindow: false })
 
     await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
 
     await expect.poll(() => route(view)).toEqual({ kind: 'note', path: 'notes/alpha.md' })
-  })
-
-  it('falls back to current-window navigation when a secondary window open rejects', async () => {
-    openNoteWindow.mockRejectedValue(new Error('window creation failed'))
-    const view = await mount(<Harness />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-
-    await expect.poll(() => route(view)).toEqual({ kind: 'note', path: 'notes/alpha.md' })
-  })
-
-  it('does not let an older failed open override a newer note-link intent', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const view = await mount(<Harness />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.getByRole('button', { name: 'Bravo' }).click()
-    await expect.poll(() => route(view)).toEqual({ kind: 'note', path: 'notes/bravo.md' })
-
-    pendingOpen.resolve(false)
-    await settle()
-
-    expect(route(view)).toEqual({ kind: 'note', path: 'notes/bravo.md' })
-  })
-
-  it('does not let an older rejected open override a newer note-link intent', async () => {
-    let rejectOpen: (cause: Error) => void = noop
-    openNoteWindow
-      .mockImplementationOnce(() => {
-        return new Promise((_resolve, reject) => {
-          rejectOpen = reject
-        })
-      })
-      .mockResolvedValueOnce(true)
-    const view = await mount(<Harness />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.getByRole('button', { name: 'Bravo' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(2))
-
-    rejectOpen(new Error('window creation failed'))
-    await settle()
-
-    expect(route(view)).toEqual({ kind: 'allNotes', tag: null })
-  })
-
-  it('does not fall back after another control re-navigates to the same route', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const view = await mount(<Harness />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.getByRole('button', { name: 'Reopen current route' }).click()
-    pendingOpen.resolve(false)
-    await settle()
-
-    expect(route(view)).toEqual({ kind: 'allNotes', tag: null })
-  })
-
-  it('does not fall back after the host surface changes scope', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const view = await mount(<Harness scopeKey="2026-07-10" />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.rerender(<Harness scopeKey="2026-07-11" />)
-    pendingOpen.resolve(false)
-    await settle()
-
-    expect(route(view)).toEqual({ kind: 'allNotes', tag: null })
-  })
-
-  it('does not navigate after the link host unmounts', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const view = await mount(<Harness />)
-
-    await view.getByRole('button', { name: 'Alpha' }).click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.rerender(<Harness visible={false} />)
-    pendingOpen.resolve(false)
-    await settle()
-
-    expect(route(view)).toEqual({ kind: 'allNotes', tag: null })
   })
 })

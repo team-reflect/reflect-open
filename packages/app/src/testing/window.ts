@@ -1,217 +1,133 @@
 import type { MaybePromise } from '@reflect/utils'
-import type { Unlisten, WindowBootstrap, WindowEventName, WindowEvents } from '@reflect/core'
+import type { Unlisten } from '@reflect/core'
 import {
   MAIN_WINDOW_LABEL,
   type CloseRequestedHandler,
-  type WindowService,
+  type WindowHost,
+  type WindowsHost,
 } from '../app/window-service.ts'
 
-type Listener<Args extends unknown[] = []> = (...args: Args) => void
-
-class Listeners<Args extends unknown[] = []> {
-  readonly #listeners = new Set<Listener<Args>>()
-
-  add(listener: Listener<Args>): Unlisten {
-    // Wrapped for identity, so one function added twice detaches independently.
-    const deliver: Listener<Args> = (...args) => {
-      listener(...args)
-    }
-    this.#listeners.add(deliver)
-    return () => {
-      this.#listeners.delete(deliver)
-    }
-  }
-
-  emit(...args: Args): void {
-    for (const listener of this.#listeners) {
-      listener(...args)
-    }
-  }
-}
-
-export interface TestWindowService extends WindowService {
-  openedNoteWindows(): readonly string[]
-  closeSecondaryWindowsCalls(): number
-  revealMainWindowCalls(): number
-  focusMainWindowCalls(): number
+/**
+ * What a {@link TestWindowsHost} recorded for one window.
+ */
+export interface TestWindowRecord {
   /**
    * The last title set, or `null`.
    */
-  title(): string | null
-  emitNavigate(url: string): void
-  emitIndexCommitted(): void
+  readonly title: string | null
+  readonly reveals: number
+  readonly focuses: number
+  readonly hidden: boolean
+  readonly destroyed: boolean
+  readonly prints: number
+  readonly devtoolsToggles: number
+  readonly drags: number
+}
+
+export interface TestWindowsHost extends WindowsHost {
   /**
-   * Deliver an event to {@link WindowService.subscribeWindowEvent} listeners.
+   * The calls recorded for `label`.
    */
-  emitWindowEvent<E extends WindowEventName>(event: E, payload: WindowEvents[E]): void
-  emitted(): readonly { label: string; event: WindowEventName; payload: unknown }[]
+  record(label: string): TestWindowRecord
+  /**
+   * Ask the close-requested handlers of `label`. Resolves whether one kept it open.
+   */
+  requestClose(label: string): Promise<boolean>
   setFocusedWindowLabel(label: string | null): void
-  hidden(): boolean
-  devtoolsToggles(): number
 }
 
-export interface TestWindowServiceOptions {
-  label?: string | undefined
-  bootstrap?: WindowBootstrap | undefined
-  openNoteWindow?: ((deepLink: string) => MaybePromise<boolean>) | undefined
-  focusMainWindow?: (() => MaybePromise<void>) | undefined
+export interface TestWindowsHostOptions {
+  /**
+   * Defaults to true.
+   */
+  multiWindow?: boolean | undefined
+  focus?: ((label: string) => MaybePromise<void>) | undefined
 }
 
-class TestWindowServiceImpl implements TestWindowService {
-  readonly #options: TestWindowServiceOptions | undefined
-  readonly #opened: string[] = []
-  readonly #emittedEvents: { label: string; event: WindowEventName; payload: unknown }[] = []
-  readonly #navigate = new Listeners<[url: string]>()
-  readonly #indexCommitted = new Listeners()
-  readonly #windowEvents = new Map<WindowEventName, Listeners<[payload: unknown]>>()
-  readonly #closeHandlers = new Set<CloseRequestedHandler>()
-  #closeCalls = 0
-  #revealCalls = 0
-  #focusMainCalls = 0
-  #currentTitle: string | null = null
-  #focused: string | null
-  #isHidden = false
-  #toggles = 0
+const EMPTY_RECORD: TestWindowRecord = {
+  title: null,
+  reveals: 0,
+  focuses: 0,
+  hidden: false,
+  destroyed: false,
+  prints: 0,
+  devtoolsToggles: 0,
+  drags: 0,
+}
 
-  readonly label: string
+class TestWindowsHostImpl implements TestWindowsHost {
+  readonly multiWindow: boolean
+  readonly #options: TestWindowsHostOptions | undefined
+  readonly #records = new Map<string, TestWindowRecord>()
+  readonly #closeHandlers = new Map<string, Set<CloseRequestedHandler>>()
+  #focused: string | null = MAIN_WINDOW_LABEL
 
-  constructor(options: TestWindowServiceOptions | undefined) {
+  constructor(options: TestWindowsHostOptions | undefined) {
     this.#options = options
-    this.label = options?.label ?? MAIN_WINDOW_LABEL
-    this.#focused = this.label
+    this.multiWindow = options?.multiWindow ?? true
   }
 
-  isMainWindow(): boolean {
-    return this.label === MAIN_WINDOW_LABEL
-  }
-
-  setTitle(title: string): void {
-    this.#currentTitle = title
-  }
-
-  async openNoteWindow(deepLink: string): Promise<boolean> {
-    this.#opened.push(deepLink)
-    return (await this.#options?.openNoteWindow?.(deepLink)) ?? true
-  }
-
-  revealMainWindow(): void {
-    this.#revealCalls += 1
-  }
-
-  async focusMainWindow(): Promise<void> {
-    this.#focusMainCalls += 1
-    await this.#options?.focusMainWindow?.()
-  }
-
-  closeSecondaryWindows(): void {
-    this.#closeCalls += 1
-  }
-
-  bootstrap(): Promise<WindowBootstrap> {
-    if (this.#options?.bootstrap === undefined) {
-      return Promise.reject(new Error('test window: no bootstrap configured'))
+  window(label: string): WindowHost {
+    const update = (change: (record: TestWindowRecord) => Partial<TestWindowRecord>): void => {
+      const record = this.record(label)
+      this.#records.set(label, { ...record, ...change(record) })
     }
-    return Promise.resolve(this.#options.bootstrap)
-  }
-
-  subscribeNavigate(listener: (url: string) => void): Unlisten {
-    return this.#navigate.add(listener)
-  }
-
-  subscribeIndexCommitted(listener: () => void): Unlisten {
-    return this.#indexCommitted.add(listener)
-  }
-
-  subscribeWindowEvent<E extends WindowEventName>(
-    event: E,
-    listener: (payload: WindowEvents[E]) => void,
-  ): Unlisten {
-    let listeners = this.#windowEvents.get(event)
-    if (listeners === undefined) {
-      listeners = new Listeners<[payload: unknown]>()
-      this.#windowEvents.set(event, listeners)
+    return {
+      label,
+      setTitle: (title) => update(() => ({ title })),
+      onCloseRequested: (handler): Unlisten => {
+        let handlers = this.#closeHandlers.get(label)
+        if (handlers === undefined) {
+          handlers = new Set()
+          this.#closeHandlers.set(label, handlers)
+        }
+        handlers.add(handler)
+        return () => {
+          handlers.delete(handler)
+        }
+      },
+      hide: () => update(() => ({ hidden: true })),
+      reveal: () => update((record) => ({ reveals: record.reveals + 1 })),
+      focus: async () => {
+        update((record) => ({ focuses: record.focuses + 1 }))
+        await this.#options?.focus?.(label)
+      },
+      destroy: () => update(() => ({ destroyed: true })),
+      startDragging: () => update((record) => ({ drags: record.drags + 1 })),
+      print: () => update((record) => ({ prints: record.prints + 1 })),
+      toggleDevtools: () => update((record) => ({ devtoolsToggles: record.devtoolsToggles + 1 })),
     }
-    return listeners.add((payload) => {
-      listener(payload as WindowEvents[E])
-    })
   }
 
   focusedWindowLabel(): string | null {
     return this.#focused
   }
 
-  emitTo<E extends WindowEventName>(target: string, event: E, payload: WindowEvents[E]): void {
-    this.#emittedEvents.push({ label: target, event, payload })
+  record(label: string): TestWindowRecord {
+    return this.#records.get(label) ?? EMPTY_RECORD
   }
 
-  onCloseRequested(handler: CloseRequestedHandler): Unlisten {
-    this.#closeHandlers.add(handler)
-    return () => {
-      this.#closeHandlers.delete(handler)
+  async requestClose(label: string): Promise<boolean> {
+    let prevented = false
+    const event = {
+      preventDefault: () => {
+        prevented = true
+      },
     }
-  }
-
-  hide(): void {
-    this.#isHidden = true
-  }
-
-  toggleDevtools(): void {
-    this.#toggles += 1
-  }
-
-  openedNoteWindows(): readonly string[] {
-    return [...this.#opened]
-  }
-
-  closeSecondaryWindowsCalls(): number {
-    return this.#closeCalls
-  }
-
-  revealMainWindowCalls(): number {
-    return this.#revealCalls
-  }
-
-  focusMainWindowCalls(): number {
-    return this.#focusMainCalls
-  }
-
-  title(): string | null {
-    return this.#currentTitle
-  }
-
-  emitNavigate(url: string): void {
-    this.#navigate.emit(url)
-  }
-
-  emitIndexCommitted(): void {
-    this.#indexCommitted.emit()
-  }
-
-  emitWindowEvent<E extends WindowEventName>(event: E, payload: WindowEvents[E]): void {
-    this.#windowEvents.get(event)?.emit(payload)
-  }
-
-  emitted(): readonly { label: string; event: WindowEventName; payload: unknown }[] {
-    return [...this.#emittedEvents]
+    for (const handler of this.#closeHandlers.get(label) ?? []) {
+      await handler(event)
+    }
+    return prevented
   }
 
   setFocusedWindowLabel(label: string | null): void {
     this.#focused = label
   }
-
-  hidden(): boolean {
-    return this.#isHidden
-  }
-
-  devtoolsToggles(): number {
-    return this.#toggles
-  }
 }
 
 /**
- * An in-memory {@link WindowService}. `openNoteWindow` answers `true` unless
- * `options.openNoteWindow` says otherwise.
+ * In-memory native windows that record every call, by window label.
  */
-export function createTestWindowService(options?: TestWindowServiceOptions): TestWindowService {
-  return new TestWindowServiceImpl(options)
+export function createTestWindowsHost(options?: TestWindowsHostOptions): TestWindowsHost {
+  return new TestWindowsHostImpl(options)
 }

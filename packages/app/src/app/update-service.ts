@@ -11,7 +11,6 @@ import {
   type Unlisten,
 } from '@reflect/core'
 import type { AppLifecycleService } from './lifecycle-service.ts'
-import type { WindowService } from './window-service.ts'
 import { noop } from '@ocavue/utils'
 
 /**
@@ -99,7 +98,7 @@ export interface UpdateService extends Store<UpdateState> {
    */
   canInstallSilently(): MaybePromise<boolean>
   /**
-   * Begin auto-checking in the main window: once now, then on an interval.
+   * Begin auto-checking: once now, then on an interval.
    */
   start(): void
   /**
@@ -134,7 +133,6 @@ export interface UpdateServiceDeps {
   readonly clock: ClockService
   readonly logger: LoggerService
   readonly platform: PlatformFacts
-  readonly window: WindowService
   readonly settings: SettingsService
   readonly lifecycle: Pick<AppLifecycleService, 'flushWindows'>
 }
@@ -166,13 +164,10 @@ class UpdateServiceImpl implements UpdateService {
   #timer: TimerHandle | null = null
   #removeSettingsListener: Unlisten | null = null
 
-  readonly #mainWindow: boolean
-
   readonly supported: boolean
 
   constructor(deps: UpdateServiceDeps & { readonly updater: UpdaterAdapter }) {
     this.#deps = deps
-    this.#mainWindow = deps.window.isMainWindow()
     this.supported = deps.platform.isNativeShell && !isMobilePlatform(deps.platform.appPlatform)
   }
 
@@ -185,7 +180,7 @@ class UpdateServiceImpl implements UpdateService {
   }
 
   start(): void {
-    if (!this.supported || !this.#mainWindow || this.#timer !== null) {
+    if (!this.supported || this.#timer !== null) {
       return
     }
     void this.#runCheck(true)

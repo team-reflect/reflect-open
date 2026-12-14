@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createTestAppServices,
-  createTestWindowService,
-  type TestWindowService,
-} from '@reflect/app/testing'
-import {
   createTestDatabaseService,
   createTestCoreServices,
   createTestCaptureService,
@@ -32,10 +27,10 @@ const post: XPost = {
 
 let services: TestCoreServices | null = null
 
-function installApp(core: TestCoreServices, window: TestWindowService = createTestWindowService()) {
+function installApp(core: TestCoreServices) {
   services = core
-  const stop = installQueryInvalidation(core, createTestAppServices(core, { window }))
-  return { core, window, stop }
+  const stop = installQueryInvalidation(core)
+  return { core, stop }
 }
 
 function install(capture: ReturnType<typeof createTestCaptureService>): () => void {
@@ -179,25 +174,5 @@ describe('installQueryInvalidation for the index and the graph', () => {
     await core.graphSession.close()
     expect(queryClient.getQueriesData({ queryKey: queryKeys.xPost.all })).toEqual([])
     stop()
-  })
-
-  it('follows the index writes of the main window in a note window only', () => {
-    // The throttle may hold the call until its window ends.
-    vi.useFakeTimers()
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
-    const main = installApp(createTestCoreServices({ database: createTestDatabaseService() }))
-    main.window.emitIndexCommitted()
-    expect(invalidate).not.toHaveBeenCalled()
-    main.stop()
-    main.core.database.close()
-
-    const note = installApp(
-      createTestCoreServices({ database: createTestDatabaseService(), role: 'note-window' }),
-      createTestWindowService({ label: 'note-1' }),
-    )
-    note.window.emitIndexCommitted()
-    vi.advanceTimersByTime(3_000)
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.index.all })
-    note.stop()
   })
 })

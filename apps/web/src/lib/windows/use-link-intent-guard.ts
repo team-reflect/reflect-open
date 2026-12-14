@@ -7,9 +7,8 @@ import { useAppServices } from '@/services/services-provider.tsx'
 export type BeginLinkIntent = () => () => boolean
 
 /**
- * The staleness guard for a deferred link action, such as a declined
- * new-window open falling back in-window or a wiki resolution navigating after
- * its index round trip. An activation is stale once its host component
+ * The staleness guard for a deferred link action, such as a wiki resolution
+ * navigating after its index round trip. An activation is stale once its host component
  * unmounted or the service's intent probe says so.
  *
  * Callers begin the intent synchronously in the activation handler — even for

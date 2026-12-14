@@ -25,10 +25,12 @@ function setup(indexOpen = true) {
   ])
   const navigation = createTestNavigationService()
   const graphSession = createTestGraphSessionService()
-  graphSession.adopt(
-    { root: '/graph', name: 'graph', generation: 1 },
-    indexOpen ? database.generation() : null,
-  )
+  graphSession.setGraph({
+    root: '/graph',
+    name: 'graph',
+    generation: 1,
+    indexGeneration: indexOpen ? database.generation() : null,
+  })
   const ipc = createTestIpcBridgeService({
     commands: {
       note_visit_record: (args) => {
@@ -95,7 +97,12 @@ describe('NoteVisitService', () => {
     const { navigation, graphSession, service, recorded } = setup(false)
     service.track()
     navigation.navigate({ kind: 'note', path: 'notes/a.md' })
-    graphSession.adopt({ root: '/other', name: 'other', generation: 2 }, database.generation())
+    graphSession.setGraph({
+      root: '/other',
+      name: 'other',
+      generation: 2,
+      indexGeneration: database.generation(),
+    })
     expect(recorded()).toEqual([])
   })
 

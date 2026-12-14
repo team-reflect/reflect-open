@@ -23,7 +23,7 @@ interface SimilarNotesSectionProps {
  * optional feature is unavailable, not that the index is broken.
  */
 export function SimilarNotesSection({ path }: SimilarNotesSectionProps): ReactElement | null {
-  const navigateNoteLink = useNoteLinkNavigation(path)
+  const navigateNoteLink = useNoteLinkNavigation()
   const related = useSimilarNotes(path)
   const noteLabel = useNoteLabel()
   if (related.length === 0) {

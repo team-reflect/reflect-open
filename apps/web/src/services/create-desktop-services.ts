@@ -1,9 +1,9 @@
 import {
   createLifecycleService,
   createOperationsService,
-  createSingleWindowHost,
-  createWindowService,
+  createSingleWindowsHost,
   type AppHost,
+  type DialogService,
 } from '@reflect/app'
 import {
   createBrowserHttpService,
@@ -12,7 +12,6 @@ import {
   reachWebStorage,
   type ClockService,
   type CoreAdapters,
-  type GraphRole,
   type IpcBridge,
   type IpcBridgeService,
   type LoggerService,
@@ -41,7 +40,9 @@ import { createTauriHttpService } from '@/services/tauri-http.ts'
 import { createTauriOpenerTransport } from '@/services/tauri-opener.ts'
 import { createTauriPathTransport } from '@/services/tauri-path.ts'
 import { createTauriUpdaterAdapter } from '@/services/tauri-updater.ts'
-import { createTauriWindowHost } from '@/services/tauri-window.ts'
+import { createBrowserWindowsHost, createDomWindowHost } from '@/services/browser-windows.ts'
+import { createTauriWindowsHost } from '@/services/tauri-windows.ts'
+import type { PortalWindowsHost } from '@/windows/portal-windows-host.ts'
 import { createSwiftDeepLinkSource } from '@/services/swift-deep-link.ts'
 import { createSwiftHttpService } from '@/services/swift-http.ts'
 import { createSwiftNativeChromeHost } from '@/services/swift-native-chrome.ts'
@@ -64,8 +65,7 @@ export function createDesktopAdapters(
   facts: PlatformFacts,
   hostKind: HostKind,
   { ipc, transport, logger, clock }: DesktopPrimitives,
-  role: GraphRole,
-): Omit<CoreAdapters, 'ipc' | 'activity' | 'progress' | 'role' | 'createGraphServices'> {
+): Omit<CoreAdapters, 'ipc' | 'activity' | 'progress' | 'createGraphServices'> {
   const common = {
     platform: facts,
     clock,
@@ -83,8 +83,7 @@ export function createDesktopAdapters(
         http: createTauriHttpService(),
         path: createTauriPathTransport(),
         convertFileSrc,
-        // The OS delivers deep links to every webview; only the main window takes them.
-        deepLink: role === 'main' ? createTauriDeepLinkSource() : createNoDeepLinkSource(),
+        deepLink: createTauriDeepLinkSource(),
       }
     case 'swift':
       return {
@@ -112,16 +111,40 @@ export function createDesktopAdapters(
   }
 }
 
+/**
+ * The windows of a host that opens note windows, or `null` on mobile.
+ */
+export function createPortalWindowsHost(
+  facts: PlatformFacts,
+  hostKind: HostKind,
+  { ipc }: DesktopPrimitives,
+): PortalWindowsHost | null {
+  if (facts.appPlatform !== 'desktop' || facts.surface.mobileApp) {
+    return null
+  }
+  switch (hostKind) {
+    case 'tauri':
+      return createTauriWindowsHost({ ipc })
+    case 'browser':
+      return createBrowserWindowsHost()
+    case 'swift':
+    case 'android':
+      return null
+  }
+}
+
 export function createDesktopHost(
   facts: PlatformFacts,
   hostKind: HostKind,
   { ipc, clock, logger }: DesktopPrimitives,
+  portalWindows: PortalWindowsHost | null,
 ): AppHost {
   const lifecycle = createLifecycleService({ ipc, dom: createDomLifecycleAdapter(), clock, logger })
-  const windowHost =
-    hostKind === 'tauri' ? createTauriWindowHost({ logger }) : createSingleWindowHost()
+  const browserDialog = (label: string): DialogService => {
+    return createBrowserDialogService(() => portalWindows?.realm(label) ?? window)
+  }
   const common = {
-    window: createWindowService({ ipc, host: windowHost, logger }),
+    windows: portalWindows ?? createSingleWindowsHost(createDomWindowHost()),
     lifecycle,
     operations: createOperationsService({ clock }),
     clipboard: createNavigatorClipboardService(),
@@ -133,11 +156,12 @@ export function createDesktopHost(
     sdk: sentryExceptionTelemetrySdk,
     logger,
   })
+  const swiftDialog = createSwiftDialogService(ipc)
   switch (hostKind) {
     case 'tauri':
       return {
         ...common,
-        dialog: createTauriDialogService(),
+        dialog: (windowLabel: string) => createTauriDialogService({ ipc, windowLabel }),
         opener: createTauriOpenerTransport(),
         exceptionTelemetry,
         updater: createTauriUpdaterAdapter(facts),
@@ -147,7 +171,7 @@ export function createDesktopHost(
     case 'swift':
       return {
         ...common,
-        dialog: createSwiftDialogService(ipc),
+        dialog: () => swiftDialog,
         opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
         nativeChrome: createSwiftNativeChromeHost(window),
@@ -155,7 +179,7 @@ export function createDesktopHost(
     case 'android':
       return {
         ...common,
-        dialog: createBrowserDialogService(),
+        dialog: browserDialog,
         opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
         contextMenu: createBrowserContextMenuService(),
@@ -163,7 +187,7 @@ export function createDesktopHost(
     case 'browser':
       return {
         ...common,
-        dialog: createBrowserDialogService(),
+        dialog: browserDialog,
         opener: createBrowserOpenerTransport(),
         exceptionTelemetry,
         contextMenu: createBrowserContextMenuService(),

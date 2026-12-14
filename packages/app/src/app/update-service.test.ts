@@ -15,7 +15,6 @@ import {
   type TestUpdaterAdapter,
   type TestUpdaterOptions,
 } from '../testing/update.ts'
-import { createTestWindowService } from '../testing/window.ts'
 import { createUpdateService, type UpdateService } from './update-service.ts'
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000
@@ -35,7 +34,6 @@ function setup(
   options?: TestUpdaterOptions,
   extra?: {
     platform?: TestPlatformOptions
-    windowLabel?: string
     autoInstallUpdates?: boolean
   },
 ): Setup {
@@ -51,9 +49,6 @@ function setup(
     clock,
     logger,
     platform: createTestPlatformService(extra?.platform),
-    window: createTestWindowService(
-      extra?.windowLabel === undefined ? undefined : { label: extra.windowLabel },
-    ),
     settings,
     lifecycle,
   })
@@ -83,16 +78,11 @@ describe('createUpdateService', () => {
     expect(updater.calls).toEqual([])
   })
 
-  it('does not auto-check where updates are unsupported or outside the main window', async () => {
+  it('does not auto-check where updates are unsupported', async () => {
     const unsupported = setup(undefined, { platform: { isNativeShell: false } })
     unsupported.service.start()
     await unsupported.clock.advance(SIX_HOURS_MS)
     expect(unsupported.updater.calls).toEqual([])
-
-    const secondary = setup(undefined, { windowLabel: 'note-1' })
-    secondary.service.start()
-    await secondary.clock.advance(SIX_HOURS_MS)
-    expect(secondary.updater.calls).toEqual([])
   })
 
   it('auto-check finds an update and lands on available', async () => {
@@ -481,7 +471,6 @@ describe('createUpdateService without an updater', () => {
       clock: createTestClockService(),
       logger: createTestLoggerService(),
       platform: createTestPlatformService({ isNativeShell: true }),
-      window: createTestWindowService(),
       settings: createTestSettingsService(),
       lifecycle: createTestLifecycleService(),
     })

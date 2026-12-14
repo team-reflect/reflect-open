@@ -55,7 +55,11 @@ import {
   createCalendarEventsService,
   type CalendarEventsService,
 } from './calendar/calendar-events-service.ts'
-import { createDeepLinkRouter, type DeepLinkRouter } from './navigation/deep-link-router.ts'
+import {
+  createDeepLinkRouter,
+  createWindowDeepLinkIntake,
+  type DeepLinkRouter,
+} from './navigation/deep-link-router.ts'
 import type { OperationsService } from './app/operations-service.ts'
 import {
   createLinkNavigationService,
@@ -65,7 +69,17 @@ import { createNavigationService, type NavigationService } from './navigation/na
 import { createNoteVisitService, type NoteVisitService } from './navigation/note-visit-service.ts'
 import type { AppLifecycleService } from './app/lifecycle-service.ts'
 import { createQuitPolicyService, type QuitPolicyService } from './app/quit-policy-service.ts'
-import type { WindowService } from './app/window-service.ts'
+import {
+  createWindowService,
+  MAIN_WINDOW_LABEL,
+  type WindowService,
+  type WindowsHost,
+} from './app/window-service.ts'
+import {
+  createNoteWindowsService,
+  type NoteWindowsService,
+  type WindowScopedServices,
+} from './app/note-windows-service.ts'
 import type { DialogService } from './app/dialog-service.ts'
 import {
   createSystemPreferencesService,
@@ -82,15 +96,14 @@ import { WHATS_NEW } from './whats-new/whats-new-content.ts'
 import { createWhatsNewService, type WhatsNewService } from './whats-new/whats-new-service.ts'
 
 /**
- * What the host supplies to the app layer: the native primitives of one
- * webview.
+ * What the host supplies to the app layer: the native primitives of the app.
  */
 export interface AppHost {
+  readonly windows: WindowsHost
   /**
-   * The window service the host built before the core services, which read its role.
+   * The dialogs attached to the window `windowLabel`.
    */
-  readonly window: WindowService
-  readonly dialog: DialogService
+  readonly dialog: (windowLabel: string) => DialogService
   /**
    * The media queries behind the reduced-motion and color-scheme signals;
    * defaults to the global `matchMedia`.
@@ -127,10 +140,13 @@ export interface AppHost {
 }
 
 /**
- * The app-layer services of one webview, built over the core services.
+ * The app-layer services of one window, built over the core services. The
+ * {@link WindowScopedServices} differ per window; every other service is
+ * shared.
  */
 export interface AppServices {
   readonly window: WindowService
+  readonly noteWindows: NoteWindowsService
   readonly dialog: DialogService
   readonly systemPreferences: SystemPreferencesService
   readonly graphBoot: GraphBootService
@@ -152,9 +168,6 @@ export interface AppServices {
   readonly share: ShareService
   readonly autocompleteSuggestions: AutocompleteSuggestionService
   readonly calendarEvents: CalendarEventsService
-  /**
-   * The webview's navigation history; a note window has its own webview, hence its own.
-   */
   readonly navigation: NavigationService
   readonly noteVisits: NoteVisitService
   readonly deepLinkRouter: DeepLinkRouter
@@ -166,30 +179,69 @@ export interface AppServices {
 }
 
 /**
- * Build the app layer once per webview.
+ * Build the app layer once, as the services of the main window.
  */
 export function createAppServices(core: CoreServices, host: AppHost): AppServices {
   const systemPreferences = createSystemPreferencesService({ media: host.media })
-  const commands = createCommandService({
-    platform: core.platform,
-    logger: core.logger,
-  })
   const keymap = createKeymapService({ platform: core.platform })
+  const opener = createOpenerService({ transport: host.opener, logger: core.logger })
+  const createWindowScopedServices = (
+    label: string,
+    noteWindows: NoteWindowsService,
+  ): WindowScopedServices => {
+    const window = createWindowService({ windows: host.windows, label, logger: core.logger })
+    const navigation = createNavigationService()
+    const deepLinkRouter = createDeepLinkRouter({
+      intake:
+        label === MAIN_WINDOW_LABEL
+          ? core.deepLinkIntake
+          : createWindowDeepLinkIntake(core.deepLinkIntake),
+      logger: core.logger,
+      graphSession: core.graphSession,
+    })
+    return {
+      window,
+      dialog: host.dialog(label),
+      navigation,
+      noteVisits: createNoteVisitService({
+        navigation,
+        graphSession: core.graphSession,
+        ipc: core.ipc,
+        clock: core.clock,
+        logger: core.logger,
+      }),
+      commands: createCommandService({ platform: core.platform, logger: core.logger }),
+      deepLinkRouter,
+      linkNavigation: createLinkNavigationService({
+        noteLinkResolver: core.noteLinkResolver,
+        noteCreation: core.noteCreation,
+        wikiResolver: core.wikiResolver,
+        window,
+        noteWindows,
+        opener,
+        deepLinkRouter,
+        navigation,
+        attachments: core.attachments,
+        operations: host.operations,
+        logger: core.logger,
+        graphSession: core.graphSession,
+      }),
+    }
+  }
+  const noteWindows = createNoteWindowsService({
+    windows: host.windows,
+    enabled: !isMobilePlatform(core.platform.appPlatform) && !core.platform.surface.mobileApp,
+    createWindowServices: createWindowScopedServices,
+  })
+  const { window, dialog, navigation, noteVisits, commands, deepLinkRouter, linkNavigation } =
+    noteWindows.main
   const appMenu = createAppMenuService({
-    commands,
-    window: host.window,
+    noteWindows,
+    windows: host.windows,
     platform: core.platform,
     ipc: core.ipc,
     logger: core.logger,
     host: host.appMenuHost,
-  })
-  const navigation = createNavigationService()
-  const noteVisits = createNoteVisitService({
-    navigation,
-    graphSession: core.graphSession,
-    ipc: core.ipc,
-    clock: core.clock,
-    logger: core.logger,
   })
   const paletteSearch = createPaletteSearchService({
     suggestions: core.suggestions,
@@ -204,37 +256,18 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     indexQuery: core.indexQuery,
     clock: core.clock,
   })
-  const opener = createOpenerService({ transport: host.opener, logger: core.logger })
-  const deepLinkRouter = createDeepLinkRouter({
-    intake: core.deepLinkIntake,
-    logger: core.logger,
-    graphSession: core.graphSession,
-  })
-  const linkNavigation = createLinkNavigationService({
-    noteLinkResolver: core.noteLinkResolver,
-    noteCreation: core.noteCreation,
-    wikiResolver: core.wikiResolver,
-    window: host.window,
-    platform: core.platform,
-    opener,
-    deepLinkRouter,
-    navigation,
-    attachments: core.attachments,
-    operations: host.operations,
-    logger: core.logger,
-    graphSession: core.graphSession,
-  })
   return {
-    window: host.window,
-    dialog: host.dialog,
+    window,
+    noteWindows,
+    dialog,
     systemPreferences,
     graphBoot: createGraphBootService({
       graphSession: core.graphSession,
-      window: host.window,
-      dialog: host.dialog,
+      window,
+      noteWindows,
+      dialog,
       path: core.path,
       platform: core.platform,
-      deepLinkRouter,
       logger: core.logger,
     }),
     mobileOnboarding: createMobileOnboardingService({
@@ -265,7 +298,6 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
       clock: core.clock,
       logger: core.logger,
       platform: core.platform,
-      window: host.window,
       settings: core.settings,
       lifecycle: host.lifecycle,
     }),
@@ -298,14 +330,13 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     lifecycle: host.lifecycle,
     quitPolicy: createQuitPolicyService({
       lifecycle: host.lifecycle,
-      window: host.window,
+      window,
       platform: core.platform,
       persistenceFlush: core.persistenceFlush,
     }),
     whatsNew: createWhatsNewService({
       storage: core.storage,
       platform: core.platform,
-      window: host.window,
       graphSession: core.graphSession,
       blocked: whatsNewBlocked(core),
       content: WHATS_NEW,

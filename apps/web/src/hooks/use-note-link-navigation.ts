@@ -19,20 +19,12 @@ export type NoteLinkNavigation = (options: { target: NoteRoute; openInNewWindow:
 /**
  * Apply the app-wide note-link convention: `openInNewWindow` (from a
  * ⌘/Ctrl click or a spare-`mod` keyboard follow) opens the note in a
- * secondary window; otherwise navigate in place.
- *
- * A native open can be declined (browser/mobile) or fail. In that case the
- * click falls back to ordinary in-window navigation, unless the shared link
- * intent went stale (`useLinkIntentGuard`) or the host surface changed
- * scope while the open was in flight.
- *
- * @param scopeKey surface-local navigation state that also invalidates a
- *   pending fallback (for example, the daily stream's focused date, which
- *   can change without a router navigation).
+ * note window; otherwise, or where note windows do not open, navigate in
+ * place.
  */
-export function useNoteLinkNavigation(scopeKey?: string | number | null): NoteLinkNavigation {
+export function useNoteLinkNavigation(): NoteLinkNavigation {
   const { linkNavigation } = useAppServices()
-  const host = useLinkNavigationHost(scopeKey)
+  const host = useLinkNavigationHost()
 
   return useCallback(
     (options) => {

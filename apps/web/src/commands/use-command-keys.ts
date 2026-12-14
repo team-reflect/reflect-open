@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { getIsComposing } from '@meowdown/core'
 import { APP_COMMANDS, type AppCommandId } from '@reflect/app'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 
 const HISTORY_COMMAND_IDS = new Set<AppCommandId>(['history.back', 'history.forward'])
 
@@ -16,13 +17,14 @@ const NATIVE_MACOS_MENU_COMMAND_IDS = new Set<AppCommandId>([
 ])
 
 /**
- * Run the command that each keydown types, for every command handled in this
- * window, and hand off `main-window` commands from secondary windows to `main`.
- * Mount once per window.
+ * Run the command that each keydown types in this window, for every command
+ * handled in it. From a note window, a `main-window` command runs in the
+ * main window. Mount once per window.
  */
 export function useCommandKeys(): void {
   const { platform } = useCoreServices()
   const { commands, appMenu, window: appWindow } = useAppServices()
+  const ownerWindow = useOwnerWindow()
 
   useEffect(() => {
     // Runs the command of `event`, in the phase that `history` names.
@@ -41,15 +43,12 @@ export function useCommandKeys(): void {
         event.preventDefault()
         return
       }
-      // Only the main window installs the macOS app menu, so `isInstalled()`
-      // stays false in note windows even though the app-wide menu is active.
-      const nativeMenuActive =
-        platform.isMacosDesktop && (!appWindow.isMainWindow() || appMenu.isInstalled())
+      const nativeMenuActive = platform.isMacosDesktop && appMenu.isInstalled()
       if (nativeMenuActive && NATIVE_MACOS_MENU_COMMAND_IDS.has(id)) {
         return
       }
       if (isSecondaryMainCommand) {
-        void appMenu.handOffToMainWindow(id)
+        void appMenu.runInMainWindow(id)
         // Keeps a matching native menu accelerator from firing a second time.
         event.preventDefault()
         return
@@ -77,11 +76,11 @@ export function useCommandKeys(): void {
     }
 
     const controller = new AbortController()
-    window.addEventListener('keydown', onKeyDownCapture, {
+    ownerWindow.addEventListener('keydown', onKeyDownCapture, {
       capture: true,
       signal: controller.signal,
     })
-    window.addEventListener('keydown', onKeyDown, { signal: controller.signal })
+    ownerWindow.addEventListener('keydown', onKeyDown, { signal: controller.signal })
     return () => controller.abort()
-  }, [commands, appMenu, appWindow, platform])
+  }, [commands, appMenu, appWindow, platform, ownerWindow])
 }

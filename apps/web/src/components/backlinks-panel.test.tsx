@@ -1,5 +1,3 @@
-import type { MaybePromise } from '@reflect/utils'
-import { createTestWindowService } from '@reflect/app/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   BacklinkContext,
@@ -20,7 +18,6 @@ import { deepLinkForRoute } from '@reflect/app'
 const getBacklinksWithContext = vi.fn<BacklinkService['getBacklinksWithContext']>()
 const resolveOrCreateNoteWithTitle = vi.fn<NoteCreationService['resolveOrCreateNoteWithTitle']>()
 const resolveMarkdownHref = vi.fn<NoteLinkResolverService['resolveMarkdownHref']>()
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
 
 function wrapBacklinkContexts(contexts: BacklinkContext[]): BacklinkContextPage {
   return { contexts, nextCursor: null, indexedLinkCount: contexts.length }
@@ -53,7 +50,6 @@ function RouteProbe(): ReactNode {
 function renderInGraph(ui: ReactNode) {
   return renderInApp(ui, {
     core,
-    appServices: { window: createTestWindowService({ openNoteWindow }) },
     graph: { root: '/g', name: 'g', generation: 1 },
   })
 }
@@ -71,7 +67,6 @@ beforeEach(() => {
   getBacklinksWithContext.mockReset()
   resolveOrCreateNoteWithTitle.mockReset()
   resolveMarkdownHref.mockReset()
-  openNoteWindow.mockReset().mockResolvedValue(true)
   core = createCore()
 })
 
@@ -248,12 +243,12 @@ describe('BacklinksPanel', () => {
     await view.getByText('Meeting Notes').click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith(
+      expect(view.appServices.noteWindows.get().map((window) => window.deepLink)).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/meeting.md',
         }),
-      )
+      ])
     })
     await expect.element(view.getByTestId('route')).toMatchTextContent('"today"')
     await view.unmount()

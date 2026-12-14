@@ -1,13 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createPathService,
   createPosixPathTransport,
   type RecentGraph,
-  type WindowBootstrap,
   AppError,
 } from '@reflect/core'
 import {
-  createTestDeepLinkIntakeService,
   createTestFileChangeService,
   createTestGraphSessionService,
   createTestIndexLifecycleService,
@@ -18,24 +16,15 @@ import {
   createTestPlatformService,
   type TestPlatformOptions,
 } from '@reflect/core/testing'
-import { createDeepLinkRouter } from '../navigation/deep-link-router.ts'
-import type { Route } from '../navigation/route.ts'
+import { createWindowService } from '../app/window-service.ts'
 import { createTestDialogService } from '../testing/dialog.ts'
-import { createTestWindowService } from '../testing/window.ts'
+import { createTestWindowsHost } from '../testing/window.ts'
 import { createGraphBootService } from './graph-boot-service.ts'
 import { returnNull } from '@ocavue/utils'
-
-const BOOT: WindowBootstrap = {
-  graph: { root: '/g', name: 'g', generation: 3 },
-  indexGeneration: 5,
-  initialDeepLink: 'reflect://note/notes%2Ffoo.md',
-}
 
 interface SetupOptions {
   recents?: RecentGraph[]
   platform?: TestPlatformOptions
-  windowLabel?: string | undefined
-  bootstrap?: WindowBootstrap | undefined
   /**
    * Hold every `graph_open` until `resolveOpen(root)`.
    */
@@ -44,7 +33,7 @@ interface SetupOptions {
 
 /**
  * The boot flows over a real graph session whose bridge keeps recents and
- * counts graph generations, a test window, and a recording deep-link router.
+ * counts graph generations, a test main window, and counted note-window closes.
  */
 function setup(options?: SetupOptions) {
   let recents = [...(options?.recents ?? [])]
@@ -91,51 +80,40 @@ function setup(options?: SetupOptions) {
       subscribe: (listener) => session.subscribe(listener),
     },
   })
-  const window = createTestWindowService({
-    label: options?.windowLabel,
-    bootstrap: options?.bootstrap,
-  })
+  const windows = createTestWindowsHost()
+  const window = createWindowService({ windows, label: 'main', logger })
+  let noteWindowCloses = 0
+  const noteWindows = {
+    closeAll: () => {
+      noteWindowCloses += 1
+    },
+  }
   const session = createTestGraphSessionService({
     ipc,
     indexLifecycle,
     indexStore,
     noteFile,
     fileChanges,
-    role: window.isMainWindow() ? 'main' : 'note-window',
     logger,
   })
   const dialog = createTestDialogService()
-  const routes: Route[] = []
-  const dispatched: string[] = []
-  const deepLinkRouter = createDeepLinkRouter({
-    intake: createTestDeepLinkIntakeService(),
-    logger,
-    graphSession: session,
-  })
-  vi.spyOn(deepLinkRouter, 'setInitialWindowRoute').mockImplementation((route) => {
-    routes.push(route)
-  })
-  vi.spyOn(deepLinkRouter, 'dispatch').mockImplementation((url) => {
-    dispatched.push(url)
-  })
   const boot = createGraphBootService({
     graphSession: session,
     window,
+    noteWindows,
     dialog,
     path: createPathService({ transport: createPosixPathTransport('/Users/me') }),
     platform: createTestPlatformService(options?.platform),
-    deepLinkRouter,
     logger,
   })
   return {
     boot,
     session,
-    window,
+    reveals: () => windows.record('main').reveals,
+    noteWindowCloses: () => noteWindowCloses,
     dialog,
     logger,
     failures,
-    routes,
-    dispatched,
     commands: () => ipc.calls().map((call) => call.command),
     hasPendingOpen: (root: string) => pendingOpens.has(root),
     resolveOpen: (root: string) => {
@@ -167,7 +145,7 @@ describe('GraphBootService desktop boot', () => {
     })
   })
 
-  it('reopens the most recent graph and seeds no window route', async () => {
+  it('reopens the most recent graph', async () => {
     const recents = [
       { root: '/known', name: 'known', openedMs: 2 },
       { root: '/older', name: 'older', openedMs: 1 },
@@ -179,7 +157,6 @@ describe('GraphBootService desktop boot', () => {
       indexGeneration: 1,
       recents,
     })
-    expect(context.routes).toEqual([])
   })
 
   it('reveals the window once the most recent graph is ready', async () => {
@@ -189,16 +166,16 @@ describe('GraphBootService desktop boot', () => {
     })
     context.boot.boot()
     await expect.poll(() => context.hasPendingOpen('/known')).toBe(true)
-    expect(context.window.revealMainWindowCalls()).toBe(0)
+    expect(context.reveals()).toBe(0)
     context.resolveOpen('/known')
-    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
+    await expect.poll(() => context.reveals()).toBe(1)
     expect(context.session.get().status).toBe('ready')
   })
 
   it('reveals the window on the chooser when there are no recents', async () => {
     const context = setup()
     context.boot.boot()
-    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
+    await expect.poll(() => context.reveals()).toBe(1)
     expect(context.session.get().status).toBe('choosing')
   })
 
@@ -208,7 +185,7 @@ describe('GraphBootService desktop boot', () => {
     context.boot.boot()
     await expect.poll(() => context.session.get().status).toBe('choosing')
     expect(context.session.get().error).toMatch(/recents are corrupt/)
-    await expect.poll(() => context.window.revealMainWindowCalls()).toBe(1)
+    await expect.poll(() => context.reveals()).toBe(1)
   })
 
   it('opens nothing when the boot was stopped before the recents arrived', async () => {
@@ -219,7 +196,7 @@ describe('GraphBootService desktop boot', () => {
     await Promise.resolve()
     expect(context.session.get().status).toBe('loading')
     expect(context.commands()).not.toContain('graph_open')
-    expect(context.window.revealMainWindowCalls()).toBe(0)
+    expect(context.reveals()).toBe(0)
   })
 
   it('waits for the host on mobile', async () => {
@@ -234,107 +211,18 @@ describe('GraphBootService desktop boot', () => {
   })
 })
 
-describe('GraphBootService note-window boot', () => {
-  function bootNoteWindow(bootstrap?: WindowBootstrap) {
-    const context = setup({
-      windowLabel: 'note-1',
-      bootstrap,
-    })
-    return { ...context, stop: context.boot.boot() }
-  }
-
-  it('adopts the open sessions and seeds the router from a path-shaped link', async () => {
-    const context = bootNoteWindow(BOOT)
-    await expect.poll(() => context.session.get().status).toBe('ready')
-    expect(context.session.get()).toMatchObject({
-      graph: BOOT.graph,
-      indexGeneration: 5,
-      session: { root: '/g', generation: 3, indexGeneration: 5, role: 'note-window' },
-    })
-    expect(context.commands()).toEqual([])
-    // ⌘-click links resolve synchronously: the route slot is seeded and the
-    // intake is bypassed, so the window never flashes today's daily note.
-    expect(context.routes).toEqual([{ kind: 'note', path: 'notes/foo.md' }])
-    expect(context.dispatched).toEqual([])
-    // A repeat ⌘-click on its target re-navigates the window.
-    context.window.emitNavigate('reflect://note/notes%2Fbar.md')
-    expect(context.dispatched).toEqual(['reflect://note/notes%2Fbar.md'])
-  })
-
-  it('falls back to the intake for a target only the index can answer', async () => {
-    const context = bootNoteWindow({ ...BOOT, initialDeepLink: 'reflect://note/Meeting%20Notes' })
-    await expect.poll(() => context.session.get().status).toBe('ready')
-    expect(context.routes).toEqual([])
-    expect(context.dispatched).toEqual(['reflect://note/Meeting%20Notes'])
-  })
-
-  it('skips the deep-link dispatch when none is pending (a reload)', async () => {
-    const context = bootNoteWindow({ ...BOOT, initialDeepLink: null })
-    await expect.poll(() => context.session.get().status).toBe('ready')
-    expect(context.routes).toEqual([])
-    expect(context.dispatched).toEqual([])
-  })
-
-  it('acts on the drained deep link but adopts nothing once stopped', async () => {
-    const context = bootNoteWindow(BOOT)
-    context.stop()
-    await expect.poll(() => context.routes).toHaveLength(1)
-    expect(context.session.get().status).toBe('loading')
-    context.window.emitNavigate('reflect://note/notes%2Fbar.md')
-    expect(context.dispatched).toEqual([])
-  })
-
-  it('parks the window on a failed bootstrap', async () => {
-    const context = bootNoteWindow()
-    await expect.poll(() => context.session.get().status).toBe('choosing')
-    expect(context.session.get().error).toContain('no bootstrap configured')
-    expect(context.session.get().graph).toBeNull()
-  })
-
-  it('stops following navigation requests when stopped', async () => {
-    const context = bootNoteWindow(BOOT)
-    await expect.poll(() => context.session.get().status).toBe('ready')
-    context.stop()
-    context.window.emitNavigate('reflect://note/notes%2Fbar.md')
-    expect(context.dispatched).toEqual([])
-  })
-
-  it('refuses graph switches', async () => {
-    const context = bootNoteWindow(BOOT)
-    await expect.poll(() => context.session.get().status).toBe('ready')
-
-    await expect(context.boot.openRecent('/other')).resolves.toBe(false)
-    await context.boot.chooseGraph()
-
-    expect(context.session.get().graph).toEqual(BOOT.graph)
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(0)
-    expect(context.logger.getWarnings().map((entry) => entry.message)).toEqual([
-      'opening a graph is only available from the main window',
-      'switching graphs is only available from the main window',
-    ])
-  })
-})
-
 describe('GraphBootService note windows', () => {
   const recents = [{ root: '/known', name: 'known', openedMs: 1 }]
 
   it('closes note windows BEFORE the backend open bumps the session', async () => {
-    // Note windows adopted the outgoing session; their close-requested
-    // flushes must land against its still-valid generation, so the close
-    // precedes graph_open (bump-first would reject the saves).
+    // Their editors unmount, and their last edits land, against the
+    // outgoing session's still-valid generation.
     const context = await bootDesktop({ holdOpens: true })
     const opened = context.boot.openRecent('/a')
     await expect.poll(() => context.hasPendingOpen('/a')).toBe(true)
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(1)
+    expect(context.noteWindowCloses()).toBe(1)
     context.resolveOpen('/a')
     await opened
-  })
-
-  it('leaves note windows alone on mobile', async () => {
-    const context = setup({ platform: { appPlatform: 'ios' } })
-    await expect(context.boot.openRecent('/a')).resolves.toBe(true)
-    await context.boot.chooseGraph()
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(0)
   })
 
   it('closes them before forgetting the open graph, and only then', async () => {
@@ -342,13 +230,13 @@ describe('GraphBootService note windows', () => {
       recents: [...recents, { root: '/older', name: 'older', openedMs: 0 }],
     })
     // The boot open closed them once.
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(1)
+    expect(context.noteWindowCloses()).toBe(1)
 
     await context.boot.forgetRecent('/older')
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(1)
+    expect(context.noteWindowCloses()).toBe(1)
 
     await context.boot.forgetRecent('/known')
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(2)
+    expect(context.noteWindowCloses()).toBe(2)
     expect(context.session.get()).toMatchObject({ status: 'choosing', graph: null })
   })
 
@@ -356,7 +244,7 @@ describe('GraphBootService note windows', () => {
     const context = await bootDesktop({ recents })
     await context.boot.deleteGraph()
     expect(context.commands()).toContain('graph_delete')
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(2)
+    expect(context.noteWindowCloses()).toBe(2)
     expect(context.session.get()).toMatchObject({ status: 'choosing', graph: null })
   })
 
@@ -371,7 +259,7 @@ describe('GraphBootService note windows', () => {
       indexGeneration: null,
       recents,
     })
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(2)
+    expect(context.noteWindowCloses()).toBe(2)
     expect(context.dialog.calls()).toEqual([])
   })
 })
@@ -393,7 +281,7 @@ describe('GraphBootService folder picker', () => {
       },
     ])
     expect(context.session.get()).toMatchObject({ status: 'ready', graph: { root: '/fresh' } })
-    expect(context.window.closeSecondaryWindowsCalls()).toBe(1)
+    expect(context.noteWindowCloses()).toBe(1)
   })
 
   it('suggests no folder once a graph is known', async () => {

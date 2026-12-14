@@ -11,7 +11,6 @@ import {
   type Unlisten,
 } from '@reflect/core'
 import { z } from 'zod'
-import type { WindowService } from '../app/window-service.ts'
 import type { WhatsNewItem } from './whats-new-content.ts'
 
 /**
@@ -25,7 +24,6 @@ export const WHATS_NEW_SEEN_STORAGE_KEY = 'reflect.whats-new.seen'
 export const WHATS_NEW_OVERRIDE_STORAGE_KEY = 'reflect.whats-new.override'
 
 export interface WhatsNewInputs {
-  readonly isMainWindow: boolean
   readonly isDev: boolean
   readonly items: readonly WhatsNewItem[]
   /**
@@ -75,7 +73,7 @@ const PHASES: Record<WhatsNewDecision, WhatsNewPhase> = {
 }
 
 export function decideWhatsNew(inputs: WhatsNewInputs): WhatsNewDecision {
-  if (!inputs.isMainWindow || !inputs.graphOpened || inputs.blocked) {
+  if (!inputs.graphOpened || inputs.blocked) {
     return 'wait'
   }
   if (inputs.override) {
@@ -143,7 +141,6 @@ export interface WhatsNewService {
 export interface WhatsNewServiceDeps {
   readonly storage: StorageService
   readonly platform: PlatformFacts
-  readonly window: WindowService
   readonly graphSession: GraphSessionService
   /**
    * Whether something with priority, like the paywall, holds What's New back.
@@ -169,8 +166,7 @@ class WhatsNewServiceImpl implements WhatsNewService {
 
   constructor(deps: WhatsNewServiceDeps) {
     this.#deps = deps
-    const { storage, platform, window, blocked, content, offerFirst } = deps
-    const isMainWindow = window.isMainWindow()
+    const { storage, platform, blocked, content, offerFirst } = deps
     const versionItems = content[marketingVersion(platform.appVersion)] ?? []
     this.#versionIds = versionItems.map((item) => item.id)
     const platformItems = versionItems.filter((item) => {
@@ -190,7 +186,6 @@ class WhatsNewServiceImpl implements WhatsNewService {
       [this.#seen, this.override, blocked, this.#graphOpened, this.#accepted],
       (seen, override, blockedValue, graphOpened, accepted) => {
         return decideWhatsNew({
-          isMainWindow,
           isDev: platform.isDev,
           items,
           seen,

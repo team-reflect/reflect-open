@@ -24,8 +24,8 @@ export function useNoteCommands(path: string | null): void {
     'note.openInNewWindow',
     path === null
       ? undefined
-      : async () => {
-          await app.linkNavigation.openRouteInNewWindow(routeForPath(path))
+      : () => {
+          app.linkNavigation.openRouteInNewWindow(routeForPath(path))
         },
   )
   // `togglePinned` updates the shared note rows before the file write, so

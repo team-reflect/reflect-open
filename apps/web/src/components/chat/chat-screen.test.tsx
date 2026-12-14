@@ -1,4 +1,3 @@
-import { createTestWindowService, type TestWindowService } from '@reflect/app/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createRef, useLayoutEffect, type ReactElement, type RefObject } from 'react'
@@ -54,7 +53,10 @@ const GRAPH_CONTEXT: CloudGraphContext = {
 
 let chatEngine: TestChatEngineService
 let chatGraphContext: TestChatGraphContextService
-let noteWindows: TestWindowService
+/**
+ * The deep links of the note windows the last render opened.
+ */
+let openedWindows: () => readonly string[] = () => []
 
 beforeEach(() => {
   settingsState.models = []
@@ -143,8 +145,7 @@ async function renderChat() {
   })
   // The cited `[[Atlas]]` links resolve through the index.
   seedNotes(core.database, [{ path: 'notes/atlas.md', markdown: '# Atlas\n' }])
-  noteWindows = createTestWindowService()
-  return await renderInApp(
+  const view = await renderInApp(
     <>
       <ChatScreen />
       <SendProbe />
@@ -152,7 +153,6 @@ async function renderChat() {
     </>,
     {
       core,
-      appServices: { window: noteWindows },
       graph: GRAPH,
       settings: {
         aiProviders: settingsState.models,
@@ -161,6 +161,8 @@ async function renderChat() {
       },
     },
   )
+  openedWindows = () => view.appServices.noteWindows.get().map((window) => window.deepLink)
+  return view
 }
 
 describe('ChatScreen', () => {
@@ -287,7 +289,7 @@ describe('ChatScreen', () => {
       .click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(noteWindows.openedNoteWindows()).toEqual([
+      expect(openedWindows()).toEqual([
         deepLinkForRoute({ kind: 'note', path: 'notes/atlas.md' }),
         deepLinkForRoute({ kind: 'note', path: 'notes/brief.md' }),
       ])
@@ -329,7 +331,7 @@ describe('ChatScreen', () => {
     await view.getByTestId('wikilink').click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(noteWindows.openedNoteWindows()).toContain(
+      expect(openedWindows()).toContain(
         deepLinkForRoute({
           kind: 'note',
           path: 'notes/atlas.md',

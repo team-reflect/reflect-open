@@ -45,7 +45,7 @@ const HEADER_BUTTON_CLASS =
  */
 export function DayCalendar({ selectedDate, today }: DayCalendarProps): ReactElement {
   const { navigate } = useRouterActions()
-  const navigateNoteLink = useNoteLinkNavigation(selectedDate)
+  const navigateNoteLink = useNoteLinkNavigation()
   const graph = useGraphInfo()
   const { dailyNotes } = useCoreServices()
   const dateFormat = useSetting('dateFormat')

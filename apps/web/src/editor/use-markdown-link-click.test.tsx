@@ -1,4 +1,3 @@
-import type { MaybePromise } from '@reflect/utils'
 import type { ReactNode } from 'react'
 import { act } from '@/test-utils/act.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +6,6 @@ import type { LinkClickHandler } from '@meowdown/core'
 import {
   createTestAppServices,
   createTestOpenerService,
-  createTestWindowService,
   type TestOpenerService,
 } from '@reflect/app/testing'
 import {
@@ -24,7 +22,10 @@ import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
 const dispatchDeepLink = vi.fn<(url: string) => void>()
 const resolveMarkdownHref = vi.fn()
 // Receives the `reflect://` link of every note window a test opens.
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
+/**
+ * The deep links of the note windows the last mount opened.
+ */
+let openedWindows: () => readonly string[] = () => []
 
 function RouteProbe(): ReactNode {
   const { route } = useRouterState()
@@ -42,7 +43,7 @@ async function mount(sourcePath: string | null): Promise<void> {
     attachments,
     graphSession,
   })
-  const linkNavigation = createTestAppServices(
+  const app = createTestAppServices(
     createTestCoreServices({
       database: createTestDatabaseService(),
       graphSession,
@@ -50,7 +51,6 @@ async function mount(sourcePath: string | null): Promise<void> {
       attachments,
     }),
     {
-      window: createTestWindowService({ openNoteWindow }),
       opener,
       deepLinkRouter: Object.assign(
         createTestAppServices(createTestCoreServices({ database: createTestDatabaseService() }))
@@ -60,7 +60,9 @@ async function mount(sourcePath: string | null): Promise<void> {
         },
       ),
     },
-  ).linkNavigation
+  )
+  const { linkNavigation } = app
+  openedWindows = () => app.noteWindows.get().map((window) => window.deepLink)
   const { result } = await renderHookInApp(() => useMarkdownLinkClick(sourcePath), {
     core,
     appServices: { linkNavigation },
@@ -88,7 +90,6 @@ beforeEach(async () => {
   vi.clearAllMocks()
   opener = createTestOpenerService()
   attachments = createTestAttachmentService()
-  openNoteWindow.mockResolvedValue(true)
   resolveMarkdownHref.mockResolvedValue({ kind: 'missing' })
   await mount('projects/TASKS.md')
 })
@@ -111,7 +112,7 @@ describe('useMarkdownLinkClick', () => {
   it('⌘-clicks a rendered reflect:// link into a secondary window', async () => {
     await click('reflect://note/abc123', true)
 
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledWith('reflect://note/abc123'))
+    expect(openedWindows()).toEqual(['reflect://note/abc123'])
     expect(dispatchDeepLink).not.toHaveBeenCalled()
   })
 

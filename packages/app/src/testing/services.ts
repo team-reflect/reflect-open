@@ -1,4 +1,4 @@
-import type { CoreServices, GraphRole } from '@reflect/core'
+import type { CoreServices } from '@reflect/core'
 import type { TestActivityPort } from '@reflect/core/testing'
 import type { OperationsService } from '../app/operations-service.ts'
 import { createThemeService } from '../settings/theme-service.ts'
@@ -7,7 +7,7 @@ import {
   createTestMobileOnboardingService,
   type TestMobileOnboardingService,
 } from './mobile-onboarding.ts'
-import { createTestWindowService, type TestWindowService } from './window.ts'
+import { createTestWindowsHost, type TestWindowsHost } from './window.ts'
 import { createAppServices, type AppHost, type AppServices } from '../create-app-services.ts'
 import { createTestClipboardService, type TestClipboardService } from './clipboard.ts'
 import { createTestAppMenuHost } from './app-menu.ts'
@@ -34,13 +34,15 @@ export type TestAppServices = Omit<
   | 'clipboard'
   | 'opener'
   | 'lifecycle'
-  | 'window'
   | 'dialog'
   | 'mobileOnboarding'
   | 'systemPreferences'
   | 'contextMenu'
 > & {
-  readonly window: TestWindowService
+  /**
+   * The native windows under {@link AppServices.window} and the note windows.
+   */
+  readonly windowsHost: TestWindowsHost
   readonly dialog: TestDialogService
   readonly systemPreferences: TestSystemPreferencesService
   readonly mobileOnboarding: TestMobileOnboardingService
@@ -56,9 +58,10 @@ export type TestAppServices = Omit<
 
  */
 export function createTestAppHost(overrides: Partial<AppHost> = {}): AppHost {
+  const dialog = createTestDialogService()
   return {
-    window: createTestWindowService(),
-    dialog: createTestDialogService(),
+    windows: createTestWindowsHost(),
+    dialog: () => dialog,
     lifecycle: createTestLifecycleService(),
     operations: createTestOperationsService(),
     clipboard: createTestClipboardService(),
@@ -70,21 +73,18 @@ export function createTestAppHost(overrides: Partial<AppHost> = {}): AppHost {
 /**
  * The app layer over test core services. `core` is the core services a test built
  * (and observes), shared with the app layer; their `progress` port, when
- * there is one, is the app's operations list, and their `role` picks the
- * default test window (`note-1` for a note window). `overrides` replace fields
- * of the result and reach the app services built over them.
+ * there is one, is the app's operations list. `windowsHost` defaults to a
+ * host with note windows. `overrides` replace fields of the result and reach
+ * the app services built over them.
  */
 export function createTestAppServices(
   core: CoreServices & {
     readonly progress?: OperationsService
-    readonly role?: GraphRole
   },
-  overrides: Partial<AppServices> = {},
+  overrides: Partial<AppServices> & { readonly windowsHost?: TestWindowsHost } = {},
 ): TestAppServices {
   const operations = overrides.operations ?? core.progress ?? createTestOperationsService()
-  const window =
-    overrides.window ??
-    createTestWindowService(core.role === 'note-window' ? { label: 'note-1' } : undefined)
+  const windowsHost = overrides.windowsHost ?? createTestWindowsHost()
   const dialog = overrides.dialog ?? createTestDialogService()
   const systemPreferences = overrides.systemPreferences ?? createTestSystemPreferencesService()
   const clipboard = overrides.clipboard ?? createTestClipboardService()
@@ -95,7 +95,13 @@ export function createTestAppServices(
   const lifecycle = overrides.lifecycle ?? createTestLifecycleService({ activity })
   const contextMenu = overrides.contextMenu ?? createTestContextMenuService()
   const app = createAppServices(core, {
-    ...createTestAppHost({ window, dialog, operations, clipboard, lifecycle }),
+    ...createTestAppHost({
+      windows: windowsHost,
+      dialog: () => dialog,
+      operations,
+      clipboard,
+      lifecycle,
+    }),
     updater: createTestUpdaterAdapter(),
     appMenuHost: createTestAppMenuHost(),
     contextMenu,
@@ -128,8 +134,8 @@ export function createTestAppServices(
       noteLinkResolver: core.noteLinkResolver,
       noteCreation: core.noteCreation,
       wikiResolver: core.wikiResolver,
-      window,
-      platform: core.platform,
+      window: overrides.window ?? app.window,
+      noteWindows: app.noteWindows,
       opener,
       deepLinkRouter,
       navigation,
@@ -146,7 +152,7 @@ export function createTestAppServices(
       systemPreferences,
     }),
     ...overrides,
-    window,
+    windowsHost,
     dialog,
     systemPreferences,
     mobileOnboarding,

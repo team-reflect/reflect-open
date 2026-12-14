@@ -189,7 +189,7 @@ const pinOrderRows: SeedNote[] = [
 ]
 
 function openedNoteWindows(view: Awaited<ReturnType<typeof renderScreen>>): readonly string[] {
-  return view.appServices.window.openedNoteWindows()
+  return view.appServices.noteWindows.get().map((window) => window.deepLink)
 }
 
 describe('AllNotesScreen', () => {

@@ -12,14 +12,14 @@ describe('useNoteWindowTitle', () => {
         initialProps: { title: 'Meeting Notes' },
       },
     )
-    expect(view.appServices.window.title()).toBe('Meeting Notes')
+    expect(view.appServices.windowsHost.record('main').title).toBe('Meeting Notes')
 
     await view.rerender({ title: 'Renamed Notes' })
-    expect(view.appServices.window.title()).toBe('Renamed Notes')
+    expect(view.appServices.windowsHost.record('main').title).toBe('Renamed Notes')
   })
 
   it('falls back to the app name while the title is unknown', async () => {
     const { appServices } = await renderHookInApp(() => useNoteWindowTitle(null))
-    expect(appServices.window.title()).toBe('Reflect')
+    expect(appServices.windowsHost.record('main').title).toBe('Reflect')
   })
 })

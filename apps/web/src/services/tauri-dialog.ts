@@ -1,57 +1,60 @@
-import { ask, open } from '@tauri-apps/plugin-dialog'
-import type { ConfirmOptions, DialogService, PickFilesOptions } from '@reflect/app'
+import type {
+  ConfirmOptions,
+  DialogService,
+  PickFilesOptions,
+  PickFolderOptions,
+} from '@reflect/app'
+import type { IpcBridgeService } from '@reflect/core'
+
+export interface TauriDialogServiceDeps {
+  readonly ipc: IpcBridgeService
+  /**
+   * The window the dialogs attach to.
+   */
+  readonly windowLabel: string
+}
 
 class TauriDialogServiceImpl implements DialogService {
-  async pickFiles({
-    multiple,
-    title,
-    filters,
-  }: PickFilesOptions): Promise<readonly string[] | null> {
-    const picked = await open({
-      multiple,
-      directory: false,
-      title,
-      ...(filters === undefined
-        ? {}
-        : {
-            filters: filters.map((filter) => ({
-              name: filter.name,
-              extensions: [...filter.extensions],
-            })),
-          }),
-    })
-    if (picked === null) {
-      return null
-    }
-    return Array.isArray(picked) ? picked : [picked]
+  readonly #deps: TauriDialogServiceDeps
+
+  constructor(deps: TauriDialogServiceDeps) {
+    this.#deps = deps
   }
 
-  async pickFolder({
-    title,
-    defaultPath,
-  }: Parameters<DialogService['pickFolder']>[0]): Promise<string | null> {
-    const picked = await open({
-      directory: true,
-      multiple: false,
+  pickFiles({ multiple, title, filters }: PickFilesOptions): Promise<readonly string[] | null> {
+    const { ipc, windowLabel } = this.#deps
+    return ipc.call('dialog_pick_files', {
+      windowLabel,
       title,
-      ...(defaultPath === undefined ? {} : { defaultPath }),
+      multiple,
+      filters: (filters ?? []).map((filter) => ({
+        name: filter.name,
+        extensions: [...filter.extensions],
+      })),
     })
-    return typeof picked === 'string' ? picked : null
+  }
+
+  pickFolder({ title, defaultPath }: PickFolderOptions): Promise<string | null> {
+    const { ipc, windowLabel } = this.#deps
+    return ipc.call('dialog_pick_folder', { windowLabel, title, defaultPath: defaultPath ?? null })
   }
 
   confirm({ title, message, confirm, cancel, destructive }: ConfirmOptions): Promise<boolean> {
-    return ask(message, {
+    const { ipc, windowLabel } = this.#deps
+    return ipc.call('dialog_ask', {
+      windowLabel,
       title,
+      message,
       okLabel: confirm,
       cancelLabel: cancel,
-      kind: destructive ? 'warning' : 'info',
+      destructive,
     })
   }
 }
 
 /**
- * Native open panels and alerts through `@tauri-apps/plugin-dialog`.
+ * Native open panels and alerts, attached to one window.
  */
-export function createTauriDialogService(): DialogService {
-  return new TauriDialogServiceImpl()
+export function createTauriDialogService(deps: TauriDialogServiceDeps): DialogService {
+  return new TauriDialogServiceImpl(deps)
 }

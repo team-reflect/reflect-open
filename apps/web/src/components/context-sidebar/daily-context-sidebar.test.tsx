@@ -1,12 +1,10 @@
 import type { NoteRow } from '@reflect/types'
-import { type MaybePromise, getYearMonth } from '@reflect/utils'
+import { getYearMonth } from '@reflect/utils'
 import { type DailyNoteService, type RetrievalService, formatDayLabel } from '@reflect/core'
 import { deepLinkForRoute, formatMonthLabel } from '@reflect/app'
-import { createTestWindowService } from '@reflect/app/testing'
 import { page, userEvent } from 'vitest/browser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { act } from '@/test-utils/act.ts'
 import {
   createTestDatabaseService,
   createTestCoreServices,
@@ -26,7 +24,6 @@ import { sleep } from '@ocavue/utils'
 // What the app's fakes answer; each test sets them before `renderSidebar`.
 const dailyDatesInRange = vi.fn<DailyNoteService['dailyDatesInRange']>()
 const relatedNotes = vi.fn<RetrievalService['relatedNotes']>()
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
 let noteRowAnswer: NoteRow | null
 let dailySource: string
 
@@ -65,7 +62,6 @@ function createCore(storage: TestStorageService = createTestStorageService()) {
 async function renderSidebar(date: string, core = createCore()) {
   return await renderInApp(sidebar(date), {
     core,
-    appServices: { window: createTestWindowService({ openNoteWindow }) },
     graph: { root: '/g', name: 'g' },
     settings: { semanticSearchEnabled: true, dateFormat: 'mdy', weekStartDay: 'monday' },
   })
@@ -86,7 +82,6 @@ function noteRow(overrides: Partial<NoteRow> = {}): NoteRow {
 beforeEach(() => {
   dailyDatesInRange.mockReset().mockResolvedValue([])
   relatedNotes.mockReset().mockResolvedValue([])
-  openNoteWindow.mockReset().mockResolvedValue(true)
   noteRowAnswer = null
   dailySource = '- daily entry\n'
 })
@@ -113,39 +108,19 @@ describe('DailyContextSidebar calendar', () => {
   })
 
   it('modifier-click opens a day in a new window without moving the current window', async () => {
-    await renderSidebar('2026-06-09')
+    const view = await renderSidebar('2026-06-09')
     const day = page.getByRole('button', { name: formatDayLabel('2026-06-18', 'mdy') })
 
     fireEvent.click(day, { metaKey: true, ctrlKey: true })
 
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith(
+      expect(view.appServices.noteWindows.get().map((window) => window.deepLink)).toEqual([
         deepLinkForRoute({
           kind: 'daily',
           date: '2026-06-18',
         }),
-      )
+      ])
     })
-    expect(openNoteWindow).toHaveBeenCalledTimes(1)
-    await expect
-      .element(page.getByTestId('route'))
-      .toMatchTextContent(JSON.stringify({ kind: 'today' }))
-  })
-
-  it('does not fall back after the calendar scope moves to another selected day', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    openNoteWindow.mockReturnValue(pendingOpen.promise)
-    const view = await renderSidebar('2026-06-09')
-    const day = page.getByRole('button', { name: formatDayLabel('2026-06-18', 'mdy') })
-
-    fireEvent.click(day, { metaKey: true, ctrlKey: true })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
-    await view.rerender(sidebar('2026-06-10'))
-
-    await act(() => {
-      pendingOpen.resolve(false)
-    })
-
     await expect
       .element(page.getByTestId('route'))
       .toMatchTextContent(JSON.stringify({ kind: 'today' }))

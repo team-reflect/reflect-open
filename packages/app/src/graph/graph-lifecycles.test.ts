@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createGraphSession,
-  WritableStore,
-  type GraphRole,
-  type GraphServicesDeps,
-} from '@reflect/core'
+import { createGraphSession, WritableStore, type GraphServicesDeps } from '@reflect/core'
 import {
   createTestDatabaseService,
   createTestCoreServices,
@@ -62,7 +57,7 @@ function graphDeps(core: TestCoreServices): GraphServicesDeps {
   }
 }
 
-function setup(options?: { role?: GraphRole; root?: string; platform?: TestPlatformOptions }) {
+function setup(options?: { root?: string; platform?: TestPlatformOptions }) {
   const core = createTestCoreServices({ database: createTestDatabaseService() })
   const sessions = trackAssetDescriptionSessions(core.assetDescription)
   const platform = createTestPlatformService(options?.platform)
@@ -74,7 +69,6 @@ function setup(options?: { role?: GraphRole; root?: string; platform?: TestPlatf
       name: 'g',
       generation: 3,
       indexGeneration: 5,
-      role: options?.role ?? 'main',
     },
     controller.signal,
   )
@@ -90,20 +84,12 @@ function setup(options?: { role?: GraphRole; root?: string; platform?: TestPlatf
 }
 
 describe('createAppGraphServices', () => {
-  it('runs every lifecycle of a desktop main window', () => {
+  it('runs every lifecycle on desktop', () => {
     const context = setup()
-    expect(context.graph).toMatchObject({ session: context.session, role: 'main' })
+    expect(context.graph).toMatchObject({ session: context.session })
     expect(context.graph.gitSync).not.toBeNull()
     expect(context.core.capture.sessions()).toHaveLength(1)
     expect(context.sessions()).toHaveLength(1)
-  })
-
-  it('runs only the chat session and the catalog watch in a note window', () => {
-    const context = setup({ role: 'note-window', root: ICLOUD_ROOT })
-    expect(context.graph.gitSync).toBeNull()
-    expect(context.core.capture.sessions()).toEqual([])
-    expect(context.sessions()).toEqual([])
-    expect(context.core.attachments.watchers()).toBe(1)
   })
 
   it('opens and disposes the asset description session as `describeAssets` flips', () => {

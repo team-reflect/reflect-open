@@ -41,9 +41,10 @@ export {
   type TestNavigationServiceOptions,
 } from './navigation.ts'
 export {
-  createTestWindowService,
-  type TestWindowService,
-  type TestWindowServiceOptions,
+  createTestWindowsHost,
+  type TestWindowRecord,
+  type TestWindowsHost,
+  type TestWindowsHostOptions,
 } from './window.ts'
 export { createTestDialogService, type DialogCall, type TestDialogService } from './dialog.ts'
 export {

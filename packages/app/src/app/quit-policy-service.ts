@@ -29,6 +29,9 @@ export interface QuitPolicyService {
 
 export interface QuitPolicyServiceDeps {
   readonly lifecycle: AppLifecycleService
+  /**
+   * The main window.
+   */
   readonly window: WindowService
   readonly platform: PlatformFacts
   readonly persistenceFlush: PersistenceFlushService
@@ -36,11 +39,9 @@ export interface QuitPolicyServiceDeps {
 
 class QuitPolicyServiceImpl implements QuitPolicyService {
   readonly #deps: QuitPolicyServiceDeps
-  readonly #mainWindow: boolean
 
   constructor(deps: QuitPolicyServiceDeps) {
     this.#deps = deps
-    this.#mainWindow = deps.window.isMainWindow()
   }
 
   installDesktopQuitPolicy(): Unlisten {
@@ -49,7 +50,7 @@ class QuitPolicyServiceImpl implements QuitPolicyService {
       return noop
     }
     const removeClose = window.onCloseRequested(async (event) => {
-      const shouldHide = platform.isMacosDesktop && this.#mainWindow
+      const shouldHide = platform.isMacosDesktop
       if (shouldHide) {
         // Before any await: AppKit otherwise destroys the last window and the app exits.
         event.preventDefault()

@@ -1,4 +1,3 @@
-import type { MaybePromise } from '@reflect/utils'
 import { describe, expect, it, vi } from 'vitest'
 import {
   type NoteCreationService,
@@ -14,13 +13,12 @@ import {
   createTestNoteCreationService,
   createTestNoteFileService,
   createTestNoteLinkResolverService,
-  createTestPlatformService,
   type TestOpenGraph,
-  type TestPlatformOptions,
   createTestDeepLinkIntakeService,
 } from '@reflect/core/testing'
 import { createTestOpenerService } from '../testing/opener.ts'
-import { createTestWindowService } from '../testing/window.ts'
+import { createWindowService } from '../app/window-service.ts'
+import { createTestWindowsHost } from '../testing/window.ts'
 import { createTestOperationsService } from '../testing/operations.ts'
 import { createTestNavigationService } from '../testing/navigation.ts'
 import { createDeepLinkRouter } from './deep-link-router.ts'
@@ -32,7 +30,7 @@ import {
   type LinkNavigationService,
 } from './link-navigation-service.ts'
 import type { Route } from './route.ts'
-import { sleep, returnFalse } from '@ocavue/utils'
+import { sleep } from '@ocavue/utils'
 
 function AMBIGUOUS_MESSAGE(title: string): string {
   return `Couldn’t safely choose one note matching “${title}”. Rename conflicting notes or wait for unavailable notes to become available, then try again.`
@@ -45,8 +43,10 @@ function UNAVAILABLE_MESSAGE(name: string): string {
 function setup(options?: {
   files?: Readonly<Record<string, string>>
   evicted?: readonly string[]
-  platform?: TestPlatformOptions
-  openNoteWindow?: (deepLink: string) => MaybePromise<boolean>
+  /**
+   * Whether note windows open. Defaults to true.
+   */
+  noteWindows?: boolean
   noteLinkResolver?: NoteLinkResolverService
   resolveOrCreateNoteWithTitle?: NoteCreationService['resolveOrCreateNoteWithTitle']
   resolveWikiTarget?: WikiResolverService['resolveWikiTarget']
@@ -58,14 +58,23 @@ function setup(options?: {
   })
   const noteLinkResolver = createTestNoteLinkResolverService({ noteFile })
   const noteCreation = createTestNoteCreationService({ noteFile, noteLinkResolver })
-  const window = createTestWindowService(
-    options?.openNoteWindow === undefined ? {} : { openNoteWindow: options.openNoteWindow },
-  )
+  const logger = createTestLoggerService()
+  const window = createWindowService({ windows: createTestWindowsHost(), label: 'main', logger })
+  const openedWindows: string[] = []
+  const noteWindows = {
+    open: (deepLink: string, from: string) => {
+      expect(from).toBe('main')
+      if (options?.noteWindows === false) {
+        return false
+      }
+      openedWindows.push(deepLink)
+      return true
+    },
+  }
   const opener = createTestOpenerService()
   const deepLinkIntake = createTestDeepLinkIntakeService()
   const attachments = createTestAttachmentService()
   const operations = createTestOperationsService()
-  const logger = createTestLoggerService()
   const navigation = createTestNavigationService()
   const graphSession = createTestGraphSessionService({
     graph: options?.graph === undefined ? { generation: 7 } : options.graph,
@@ -84,7 +93,7 @@ function setup(options?: {
     noteCreation,
     wikiResolver,
     window,
-    platform: createTestPlatformService(options?.platform),
+    noteWindows,
     opener,
     deepLinkRouter: createDeepLinkRouter({ intake: deepLinkIntake, logger, graphSession }),
     navigation,
@@ -100,7 +109,7 @@ function setup(options?: {
     noteFile,
     noteLinkResolver,
     noteCreation,
-    window,
+    opened: () => [...openedWindows],
     opener,
     deepLinkIntake,
     attachments,
@@ -169,149 +178,65 @@ describe('intent token', () => {
 })
 
 describe('openRouteInNewWindow', () => {
-  it('opens the route’s deep link', async () => {
-    const { linkNavigation, window } = setup()
-    await expect(
-      linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' }),
-    ).resolves.toBe(true)
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/notes%2Ffoo.md'])
+  it('opens the route’s deep link', () => {
+    const { linkNavigation, opened } = setup()
+    expect(linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' })).toBe(true)
+    expect(opened()).toEqual(['reflect://note/notes%2Ffoo.md'])
   })
 
-  it('declines routes the deep-link grammar does not name', async () => {
-    const { linkNavigation, window } = setup()
-    await expect(
-      linkNavigation.openRouteInNewWindow({ kind: 'allNotes', tag: null }),
-    ).resolves.toBe(false)
-    expect(window.openedNoteWindows()).toEqual([])
+  it('declines routes the deep-link grammar does not name', () => {
+    const { linkNavigation, opened } = setup()
+    expect(linkNavigation.openRouteInNewWindow({ kind: 'allNotes', tag: null })).toBe(false)
+    expect(opened()).toEqual([])
   })
 
-  it('declines without a native shell and on mobile', async () => {
-    const browser = setup({ platform: { isNativeShell: false } })
-    await expect(
-      browser.linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' }),
-    ).resolves.toBe(false)
-    const mobile = setup({ platform: { surface: { mobileApp: true } } })
-    await expect(
-      mobile.linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' }),
-    ).resolves.toBe(false)
-    expect(browser.window.openedNoteWindows()).toEqual([])
-    expect(mobile.window.openedNoteWindows()).toEqual([])
-  })
-
-  it('answers false when the window does not open', async () => {
-    const { linkNavigation } = setup({ openNoteWindow: returnFalse })
-    await expect(
-      linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' }),
-    ).resolves.toBe(false)
+  it('answers false where note windows do not open', () => {
+    const { linkNavigation } = setup({ noteWindows: false })
+    expect(linkNavigation.openRouteInNewWindow({ kind: 'note', path: 'notes/foo.md' })).toBe(false)
   })
 })
 
 describe('openDeepLinkInNewWindow', () => {
-  it('opens addressing links verbatim', async () => {
-    const { linkNavigation, window } = setup()
-    await expect(
-      linkNavigation.openDeepLinkInNewWindow('reflect://note/Some%20Note'),
-    ).resolves.toBe(true)
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/Some%20Note'])
+  it('opens addressing links verbatim', () => {
+    const { linkNavigation, opened } = setup()
+    expect(linkNavigation.openDeepLinkInNewWindow('reflect://note/Some%20Note')).toBe(true)
+    expect(opened()).toEqual(['reflect://note/Some%20Note'])
   })
 
-  it('declines capture links — they are writes, not places', async () => {
-    const { linkNavigation, window } = setup()
-    await expect(linkNavigation.openDeepLinkInNewWindow('reflect://append?text=hi')).resolves.toBe(
-      false,
-    )
-    expect(window.openedNoteWindows()).toEqual([])
+  it('declines capture links — they are writes, not places', () => {
+    const { linkNavigation, opened } = setup()
+    expect(linkNavigation.openDeepLinkInNewWindow('reflect://append?text=hi')).toBe(false)
+    expect(opened()).toEqual([])
   })
 
-  it('declines malformed links', async () => {
-    const { linkNavigation, window } = setup()
-    await expect(linkNavigation.openDeepLinkInNewWindow('reflect://nonsense/x')).resolves.toBe(
-      false,
-    )
-    expect(window.openedNoteWindows()).toEqual([])
-  })
-
-  it('declines without a native shell and on mobile', async () => {
-    const browser = setup({ platform: { isNativeShell: false } })
-    await expect(browser.linkNavigation.openDeepLinkInNewWindow('reflect://note/x')).resolves.toBe(
-      false,
-    )
-    const mobile = setup({ platform: { surface: { mobileApp: true } } })
-    await expect(mobile.linkNavigation.openDeepLinkInNewWindow('reflect://note/x')).resolves.toBe(
-      false,
-    )
+  it('declines malformed links', () => {
+    const { linkNavigation, opened } = setup()
+    expect(linkNavigation.openDeepLinkInNewWindow('reflect://nonsense/x')).toBe(false)
+    expect(opened()).toEqual([])
   })
 })
 
 describe('openNoteLink', () => {
   const alpha: Route = { kind: 'note', path: 'notes/alpha.md' }
-  const bravo: Route = { kind: 'note', path: 'notes/bravo.md' }
 
   it('navigates a plain activation in the current window', () => {
-    const { linkNavigation, host, window } = setup()
+    const { linkNavigation, host, opened } = setup()
     linkNavigation.openNoteLink({ target: alpha, openInNewWindow: false }, host)
     expect(host.routes()).toEqual([alpha])
-    expect(window.openedNoteWindows()).toEqual([])
+    expect(opened()).toEqual([])
   })
 
-  it('opens a new-window request in a secondary window without navigating', async () => {
-    const { linkNavigation, host, window } = setup()
+  it('opens a new-window request in a note window without navigating', () => {
+    const { linkNavigation, host, opened } = setup()
     linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/notes%2Falpha.md'])
+    expect(opened()).toEqual(['reflect://note/notes%2Falpha.md'])
     expect(host.routes()).toEqual([])
   })
 
-  it('falls back to current-window navigation when a secondary window is declined', async () => {
-    const { linkNavigation, host } = setup({ openNoteWindow: returnFalse })
+  it('navigates in place where note windows do not open', () => {
+    const { linkNavigation, host } = setup({ noteWindows: false })
     linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    await settle()
     expect(host.routes()).toEqual([alpha])
-  })
-
-  it('falls back to current-window navigation when a secondary window open rejects', async () => {
-    const { linkNavigation, host } = setup({
-      openNoteWindow: () => Promise.reject(new Error('window creation failed')),
-    })
-    linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    await settle()
-    expect(host.routes()).toEqual([alpha])
-  })
-
-  it('does not let an older failed open override a newer note-link intent', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    const { linkNavigation, host } = setup({ openNoteWindow: () => pendingOpen.promise })
-    linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    linkNavigation.openNoteLink({ target: bravo, openInNewWindow: false }, host)
-    pendingOpen.resolve(false)
-    await settle()
-    expect(host.routes()).toEqual([bravo])
-  })
-
-  it('does not let an older rejected open override a newer note-link intent', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    let opens = 0
-    const { linkNavigation, host } = setup({
-      openNoteWindow: () => {
-        opens += 1
-        return opens === 1 ? pendingOpen.promise : true
-      },
-    })
-    linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    linkNavigation.openNoteLink({ target: bravo, openInNewWindow: true }, host)
-    pendingOpen.reject(new Error('window creation failed'))
-    await settle()
-    expect(host.routes()).toEqual([])
-  })
-
-  it('does not fall back after the host goes stale', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    const { linkNavigation, host } = setup({ openNoteWindow: () => pendingOpen.promise })
-    linkNavigation.openNoteLink({ target: alpha, openInNewWindow: true }, host)
-    host.leave()
-    pendingOpen.resolve(false)
-    await settle()
-    expect(host.routes()).toEqual([])
   })
 })
 
@@ -464,26 +389,26 @@ describe('followWikiLink', () => {
   })
 
   it('opens the resolved note in a new window instead of navigating', async () => {
-    const { linkNavigation, host, window } = setup({ files: { 'notes/target.md': '# Target' } })
+    const { linkNavigation, host, opened } = setup({ files: { 'notes/target.md': '# Target' } })
     linkNavigation.followWikiLink({ target: 'Target', openInNewWindow: true }, host)
     await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/notes%2Ftarget.md'])
+    expect(opened()).toEqual(['reflect://note/notes%2Ftarget.md'])
     expect(host.routes()).toEqual([])
   })
 
   it('still creates an unresolved title, then opens the new window', async () => {
-    const { linkNavigation, host, window, noteCreation } = setup()
+    const { linkNavigation, host, opened, noteCreation } = setup()
     linkNavigation.followWikiLink({ target: 'Brand New', openInNewWindow: true }, host)
     await settle()
     expect(noteCreation.created()).toEqual(['notes/brand-new.md'])
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/notes%2Fbrand-new.md'])
+    expect(opened()).toEqual(['reflect://note/notes%2Fbrand-new.md'])
     expect(host.routes()).toEqual([])
   })
 
-  it('falls back to in-window navigation when the new window is declined', async () => {
+  it('navigates in place where note windows do not open', async () => {
     const { linkNavigation, host } = setup({
       files: { 'notes/target.md': '# Target' },
-      openNoteWindow: returnFalse,
+      noteWindows: false,
     })
     linkNavigation.followWikiLink({ target: 'Target', openInNewWindow: true }, host)
     await settle()
@@ -595,7 +520,7 @@ describe('followMarkdownNoteLink', () => {
   })
 
   it('opens the resolved note in a new window on request', async () => {
-    const { linkNavigation, host, window } = setup({ files })
+    const { linkNavigation, host, opened } = setup({ files })
     linkNavigation.followMarkdownNoteLink(
       {
         href: './roadmap/plan.md',
@@ -605,7 +530,7 @@ describe('followMarkdownNoteLink', () => {
       host,
     )
     await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/projects%2Froadmap%2Fplan.md'])
+    expect(opened()).toEqual(['reflect://note/projects%2Froadmap%2Fplan.md'])
     expect(host.routes()).toEqual([])
   })
 
@@ -702,95 +627,31 @@ describe('followMarkdownNoteLink', () => {
 
 describe('followDeepLink', () => {
   it('dispatches a plain activation in this window', () => {
-    const { linkNavigation, host, deepLinkIntake, window } = setup()
+    const { linkNavigation, host, deepLinkIntake, opened } = setup()
     linkNavigation.followDeepLink({ href: 'reflect://note/abc', openInNewWindow: false }, host)
     expect(deepLinkIntake.dispatched()).toEqual(['reflect://note/abc'])
-    expect(window.openedNoteWindows()).toEqual([])
+    expect(opened()).toEqual([])
   })
 
-  it('opens a new-window request in a secondary window without dispatching', async () => {
-    const { linkNavigation, host, deepLinkIntake, window } = setup()
+  it('opens a new-window request in a note window without dispatching', () => {
+    const { linkNavigation, host, deepLinkIntake, opened } = setup()
     linkNavigation.followDeepLink({ href: 'reflect://note/abc', openInNewWindow: true }, host)
-    await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/abc'])
+    expect(opened()).toEqual(['reflect://note/abc'])
     expect(deepLinkIntake.dispatched()).toEqual([])
   })
 
-  it('falls back to in-window dispatch when the window open is declined', async () => {
-    const { linkNavigation, host, deepLinkIntake } = setup({ openNoteWindow: returnFalse })
+  it('dispatches in this window where note windows do not open', () => {
+    const { linkNavigation, host, deepLinkIntake } = setup({ noteWindows: false })
     linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-    await settle()
     expect(deepLinkIntake.dispatched()).toEqual(['reflect://note/older'])
   })
 
-  it('falls back to in-window dispatch when the window open rejects', async () => {
-    const { linkNavigation, host, deepLinkIntake } = setup({
-      openNoteWindow: () => Promise.reject(new Error('window creation failed')),
-    })
-    linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-    await settle()
-    expect(deepLinkIntake.dispatched()).toEqual(['reflect://note/older'])
-  })
-
-  it('drops a failed fallback after the host went stale', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    const { linkNavigation, host, deepLinkIntake } = setup({
-      openNoteWindow: () => pendingOpen.promise,
-    })
-    linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-    host.leave()
-    pendingOpen.resolve(false)
-    await settle()
-    expect(deepLinkIntake.dispatched()).toEqual([])
-  })
-
-  it('drops a failed fallback after a newer note-link intent', async () => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    let opens = 0
-    const { linkNavigation, host, deepLinkIntake } = setup({
-      openNoteWindow: () => {
-        opens += 1
-        return opens === 1 ? pendingOpen.promise : true
-      },
-    })
-    linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-    linkNavigation.openNoteLink(
-      { target: { kind: 'note', path: 'notes/newer-link.md' }, openInNewWindow: true },
-      host,
-    )
-    pendingOpen.resolve(false)
-    await settle()
-    expect(deepLinkIntake.dispatched()).toEqual([])
-  })
-
-  it.each([
-    'reflect://append?text=captured',
-    'reflect://task?text=captured',
-    'reflect://edit-notes?content=invalid',
-  ])('does not cancel a pending failed fallback for non-address URL %s', async (url) => {
-    const pendingOpen = Promise.withResolvers<boolean>()
-    const { linkNavigation, host, deepLinkIntake, window } = setup({
-      openNoteWindow: () => pendingOpen.promise,
-    })
-    linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-    linkNavigation.followDeepLink({ href: url, openInNewWindow: true }, host)
-    pendingOpen.resolve(false)
-    await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/older'])
-    expect(deepLinkIntake.dispatched()).toEqual([url, 'reflect://note/older'])
-  })
-
-  it.each(['reflect://today', 'reflect://note/newer'])(
-    'cancels a pending failed fallback for newer address URL %s',
-    async (url) => {
-      const pendingOpen = Promise.withResolvers<boolean>()
-      const { linkNavigation, host, deepLinkIntake } = setup({
-        openNoteWindow: () => pendingOpen.promise,
-      })
-      linkNavigation.followDeepLink({ href: 'reflect://note/older', openInNewWindow: true }, host)
-      linkNavigation.followDeepLink({ href: url, openInNewWindow: false }, host)
-      pendingOpen.resolve(false)
-      await settle()
+  it.each(['reflect://append?text=captured', 'reflect://task?text=captured'])(
+    'writes capture link %s in this window even on a new-window request',
+    (url) => {
+      const { linkNavigation, host, deepLinkIntake, opened } = setup()
+      linkNavigation.followDeepLink({ href: url, openInNewWindow: true }, host)
+      expect(opened()).toEqual([])
       expect(deepLinkIntake.dispatched()).toEqual([url])
     },
   )
@@ -819,13 +680,13 @@ describe('followMarkdownLink', () => {
   })
 
   it('opens a reflect:// link in a secondary window on request', async () => {
-    const { linkNavigation, host, window, deepLinkIntake } = setup()
+    const { linkNavigation, host, opened, deepLinkIntake } = setup()
     linkNavigation.followMarkdownLink(
       { href: 'reflect://note/abc123', openInNewWindow: true, ...source },
       host,
     )
     await settle()
-    expect(window.openedNoteWindows()).toEqual(['reflect://note/abc123'])
+    expect(opened()).toEqual(['reflect://note/abc123'])
     expect(deepLinkIntake.dispatched()).toEqual([])
   })
 

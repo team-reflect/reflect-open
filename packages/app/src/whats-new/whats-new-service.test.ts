@@ -5,7 +5,6 @@ import {
   createTestPlatformService,
   createTestStorageService,
 } from '@reflect/core/testing'
-import { createTestWindowService } from '../testing/window.ts'
 import type { WhatsNewItem } from './whats-new-content.ts'
 import {
   createWhatsNewService,
@@ -29,7 +28,6 @@ const CONTENT: Readonly<Record<string, readonly WhatsNewItem[]>> = {
 }
 
 const INPUTS: WhatsNewInputs = {
-  isMainWindow: true,
   isDev: false,
   items: [ITEM_2],
   seen: false,
@@ -49,12 +47,8 @@ describe('decideWhatsNew', () => {
     expect(decide({})).toBe('show')
   })
 
-  it('waits outside the main window, until a graph opens, and while blocked, even with the override', () => {
-    const cases: Partial<WhatsNewInputs>[] = [
-      { isMainWindow: false },
-      { graphOpened: false },
-      { blocked: true },
-    ]
+  it('waits until a graph opens, and while blocked, even with the override', () => {
+    const cases: Partial<WhatsNewInputs>[] = [{ graphOpened: false }, { blocked: true }]
     for (const inputs of cases) {
       expect(decide(inputs)).toBe('wait')
       expect(decide({ ...inputs, override: true })).toBe('wait')
@@ -102,7 +96,6 @@ function setup(options: SetupOptions = {}) {
       appVersion: options.version ?? '0.19.1',
       isDev: false,
     }),
-    window: createTestWindowService(),
     graphSession,
     blocked: new WritableStore(false),
     content: CONTENT,

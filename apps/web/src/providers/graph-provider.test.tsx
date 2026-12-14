@@ -182,12 +182,8 @@ describe('GraphProvider', () => {
 
   it('provides the open session’s graph services', async () => {
     function SessionRoot() {
-      const { session, role } = useGraphServices()
-      return (
-        <p>
-          {role} {session.root}
-        </p>
-      )
+      const { session } = useGraphServices()
+      return <p>graph {session.root}</p>
     }
     function Probe() {
       const status = useGraphStatus()
@@ -210,7 +206,7 @@ describe('GraphProvider', () => {
 
     await screen.getByRole('button', { name: 'Open' }).click()
 
-    await expect.element(screen.getByText('main /a')).toBeVisible()
+    await expect.element(screen.getByText('graph /a')).toBeVisible()
     expect(core.graphSession.get().session?.signal.aborted).toBe(false)
   })
 

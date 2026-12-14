@@ -10,8 +10,8 @@ import {
   type TestPlatformOptions,
 } from '@reflect/core/testing'
 import { createTestLifecycleService, type TestLifecycleService } from '../testing/lifecycle.ts'
-import { createTestWindowService } from '../testing/window.ts'
-import type { WindowService } from './window-service.ts'
+import { createTestWindowsHost } from '../testing/window.ts'
+import { createWindowService, type WindowService } from './window-service.ts'
 import type { AppLifecycleService } from './lifecycle-service.ts'
 import { createQuitPolicyService, type QuitPolicyService } from './quit-policy-service.ts'
 import { noop, sleep, returnNull } from '@ocavue/utils'
@@ -88,7 +88,6 @@ const disposers: Unlisten[] = []
 
 function setup(options?: {
   platform?: TestPlatformOptions
-  windowLabel?: string
   hidden?: boolean
   failHide?: boolean
   lifecycle?: (
@@ -112,9 +111,11 @@ function setup(options?: {
   const closeHandlers = new Set<CloseRequestedHandler>()
   let hides = 0
   const window = Object.assign(
-    createTestWindowService(
-      options?.windowLabel === undefined ? undefined : { label: options.windowLabel },
-    ),
+    createWindowService({
+      windows: createTestWindowsHost(),
+      label: 'main',
+      logger: createTestLoggerService(),
+    }),
     {
       onCloseRequested(handler: CloseRequestedHandler): Unlisten {
         closeHandlers.add(handler)
@@ -288,20 +289,6 @@ describe('installDesktopQuitPolicy', () => {
     await close.completed
     expect(window.hideCalls()).toBe(0)
     expect(gitSync.calls()).toBe(1)
-  })
-
-  it('allows secondary windows to close normally', async () => {
-    const { service, documents, gitSync, window, requestClose } = setup({
-      windowLabel: 'note-1',
-    })
-    install(service.installDesktopQuitPolicy())
-
-    const close = requestClose()
-    expect(close.prevented()).toBe(false)
-    await close.completed
-    expect(documents.calls()).toBe(1)
-    expect(gitSync.calls()).toBe(1)
-    expect(window.hideCalls()).toBe(0)
   })
 
   it('starts every flush on unload without waiting for any', async () => {

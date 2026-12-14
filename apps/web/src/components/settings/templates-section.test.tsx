@@ -1,8 +1,6 @@
-import type { MaybePromise } from '@reflect/utils'
 import { page, userEvent } from 'vitest/browser'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createTestWindowService } from '@reflect/app/testing'
 import { createTestDatabaseService, createTestCoreServices } from '@reflect/core/testing'
 import { deepLinkForRoute } from '@reflect/app'
 import { NoteTemplatesProvider } from '@/providers/note-templates-provider.tsx'
@@ -10,7 +8,8 @@ import { useRouterState } from '@/routing/router.tsx'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { TemplatesSection } from './templates-section.tsx'
 
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
+// The deep links of the note windows the last render opened.
+let openedWindows: () => readonly string[] = () => []
 
 function RouteProbe(): ReactElement {
   const { route } = useRouterState()
@@ -26,25 +25,21 @@ async function renderSection(): Promise<ReturnType<typeof createTestCoreServices
   vi.spyOn(core.indexQuery, 'listTemplates').mockResolvedValue([
     { path: 'templates/weekly-review.md', title: 'Weekly review', mtime: 1 },
   ])
-  await renderInApp(
+  const view = await renderInApp(
     <>
       <TemplatesSection />
       <RouteProbe />
     </>,
     {
       core,
-      appServices: { window: createTestWindowService({ openNoteWindow }) },
       graph: { root: '/g', name: 'g' },
       route: { kind: 'settings', page: 'main' },
       wrapper: (children) => <NoteTemplatesProvider>{children}</NoteTemplatesProvider>,
     },
   )
+  openedWindows = () => view.appServices.noteWindows.get().map((window) => window.deepLink)
   return core
 }
-
-beforeEach(() => {
-  openNoteWindow.mockReset().mockResolvedValue(true)
-})
 
 describe('TemplatesSection note links', () => {
   it('opens a template in the current window on a plain click', async () => {
@@ -55,7 +50,7 @@ describe('TemplatesSection note links', () => {
     await expect
       .element(page.getByTestId('route'))
       .toMatchTextContent('note:templates/weekly-review.md')
-    expect(openNoteWindow).not.toHaveBeenCalled()
+    expect(openedWindows()).toEqual([])
   })
 
   it('opens a ⌘-clicked template in a new window with its explicit note route', async () => {
@@ -64,12 +59,12 @@ describe('TemplatesSection note links', () => {
     await page.getByText('templates/weekly-review.md').click({ modifiers: ['ControlOrMeta'] })
 
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith(
+      expect(openedWindows()).toEqual([
         deepLinkForRoute({
           kind: 'note',
           path: 'templates/weekly-review.md',
         }),
-      )
+      ])
     })
     expect(page.getByTestId('route').element().textContent).toBe('settings')
   })

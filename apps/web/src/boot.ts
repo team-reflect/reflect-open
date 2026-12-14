@@ -1,7 +1,11 @@
 import { installQueryInvalidation } from '@/lib/query-invalidation.ts'
 import { installUncaughtErrorLogging } from '@/lib/uncaught-errors.ts'
 import { createAndroidIpcTransport } from '@/services/android-ipc.ts'
-import { createDesktopAdapters, createDesktopHost } from '@/services/create-desktop-services.ts'
+import {
+  createDesktopAdapters,
+  createDesktopHost,
+  createPortalWindowsHost,
+} from '@/services/create-desktop-services.ts'
 import { createDeferredIpcTransport } from '@/services/deferred-ipc.ts'
 import { detectHostKind, detectPlatformFacts } from '@/services/detect-platform.ts'
 import { installHostEvents } from '@/services/swift-events.ts'
@@ -60,19 +64,22 @@ const clock = createSystemClock()
 const ipc = createIpcBridgeService({ transport, logger })
 
 const primitives = { ipc, transport, clock, logger }
-const host = createDesktopHost(facts, hostKind, primitives)
-const role = host.window.isMainWindow() ? 'main' : 'note-window'
-
-const adapters = createDesktopAdapters(facts, hostKind, primitives, role)
 
 /**
- * The app-scoped services of this webview.
+ * The note windows of the desktop app, or `null` on mobile.
+ */
+export const portalWindows = createPortalWindowsHost(facts, hostKind, primitives)
+const host = createDesktopHost(facts, hostKind, primitives, portalWindows)
+
+const adapters = createDesktopAdapters(facts, hostKind, primitives)
+
+/**
+ * The app-scoped services.
  */
 export const coreServices = createCoreServices({
   ...adapters,
   convertFileSrc: pendingDevIpc?.convertFileSrc ?? adapters.convertFileSrc,
   ipc,
-  role,
   activity: host.lifecycle,
   progress: host.operations,
   // Called when a graph opens, after both layers below exist.
@@ -91,8 +98,8 @@ export const appServices = createAppServices(coreServices, host)
 // exists while the rest of the app's modules evaluate.
 appServices.exceptionTelemetry.install()
 installUncaughtErrorLogging(window, logger)
-installQueryInvalidation(coreServices, appServices)
+installQueryInvalidation(coreServices)
 void coreServices.contacts.refresh()
-if (hostKind === 'tauri' && role === 'main') {
+if (hostKind === 'tauri') {
   syncTauriNativeTheme(appServices.theme, logger)
 }

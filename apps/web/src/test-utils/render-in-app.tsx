@@ -7,6 +7,7 @@ import {
   createTestOperationsService,
   createTestAppServices,
   type TestAppServices,
+  type TestWindowsHost,
 } from '@reflect/app/testing'
 import type {
   CoreServices,
@@ -90,8 +91,9 @@ export interface RenderInAppOptions {
   /**
    * Replaces fields of the app layer built over `core`, e.g. `{ update }` or a whole
    * `createTestAppServices(core)` a test must share with the render.
+   * `windowsHost` replaces the native windows, e.g. one without note windows.
    */
-  appServices?: Partial<AppServices> | undefined
+  appServices?: (Partial<AppServices> & { readonly windowsHost?: TestWindowsHost }) | undefined
   /**
    * Wraps `ui` inside every provider, for providers this helper does not mount.
    */

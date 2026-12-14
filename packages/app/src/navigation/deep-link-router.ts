@@ -44,8 +44,12 @@ export interface DeepLinkSession {
 }
 
 /**
- * Turns the URLs of the deep-link intake into navigations of the open graph
- * session, and holds a note window's first route.
+ * The part of the deep-link intake a {@link DeepLinkRouter} uses.
+ */
+export type DeepLinkIntake = Pick<DeepLinkIntakeService, 'dispatch' | 'onUrl' | 'resolve'>
+
+/**
+ * Turns the URLs of the deep-link intake into navigations of one window.
  */
 export interface DeepLinkRouter {
   /**
@@ -66,31 +70,16 @@ export interface DeepLinkRouter {
    * resolution that outlives it is dropped.
    */
   serve(session: DeepLinkSession): Unlisten
-  /**
-   * Record a note window's first route, derived from its initial deep link
-   * before the router mounts, so the first workspace render shows the linked
-   * note instead of today's daily note while the async intake resolves.
-
-   */
-  setInitialWindowRoute(route: Route): void
-  /**
-   * The derived first route, or null (main window, reload, unresolvable
-   * link). Plain slot, not consume-once: a webview boots once, and idempotent
-   * reads survive StrictMode's double-invoked initializers.
-   */
-  getInitialWindowRoute(): Route | null
 }
 
 export interface DeepLinkRouterDeps {
-  readonly intake: DeepLinkIntakeService
+  readonly intake: DeepLinkIntake
   readonly logger: LoggerService
   readonly graphSession: GraphSessionService
 }
 
 class DeepLinkRouterImpl implements DeepLinkRouter {
   readonly #deps: DeepLinkRouterDeps
-  #initialRoute: Route | null = null
-
   constructor(deps: DeepLinkRouterDeps) {
     this.#deps = deps
   }
@@ -122,14 +111,6 @@ class DeepLinkRouterImpl implements DeepLinkRouter {
     })
   }
 
-  setInitialWindowRoute(route: Route): void {
-    this.#initialRoute = route
-  }
-
-  getInitialWindowRoute(): Route | null {
-    return this.#initialRoute
-  }
-
   async #handleIn(url: string, io: DeepLinkIo, session: GraphSession | null): Promise<void> {
     // A place link navigates synchronously, with no round-trip through the intake.
     const link = parseDeepLink(url)
@@ -154,4 +135,50 @@ class DeepLinkRouterImpl implements DeepLinkRouter {
 
 export function createDeepLinkRouter(deps: DeepLinkRouterDeps): DeepLinkRouter {
   return new DeepLinkRouterImpl(deps)
+}
+
+class WindowDeepLinkIntakeImpl implements DeepLinkIntake {
+  readonly #shared: DeepLinkIntake
+  readonly #pending: string[] = []
+  readonly #listeners = new Set<(url: string) => void>()
+
+  constructor(shared: DeepLinkIntake) {
+    this.#shared = shared
+  }
+
+  dispatch(url: string): void {
+    if (this.#listeners.size === 0) {
+      this.#pending.push(url)
+      return
+    }
+    for (const listener of this.#listeners) {
+      listener(url)
+    }
+  }
+
+  onUrl(listener: (url: string) => void): Unlisten {
+    const deliver = (url: string): void => {
+      listener(url)
+    }
+    this.#listeners.add(deliver)
+    for (const url of this.#pending.splice(0)) {
+      deliver(url)
+    }
+    return () => {
+      this.#listeners.delete(deliver)
+    }
+  }
+
+  resolve(...args: Parameters<DeepLinkIntake['resolve']>): ReturnType<DeepLinkIntake['resolve']> {
+    return this.#shared.resolve(...args)
+  }
+}
+
+/**
+ * The intake of a note window: the links dispatched in the window reach only
+ * the window, and resolve through the `shared` intake. The first listener
+ * receives the links dispatched before it.
+ */
+export function createWindowDeepLinkIntake(shared: DeepLinkIntake): DeepLinkIntake {
+  return new WindowDeepLinkIntakeImpl(shared)
 }

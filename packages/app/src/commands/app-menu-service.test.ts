@@ -6,9 +6,11 @@ import {
   type TestPlatformOptions,
 } from '@reflect/core/testing'
 import { createTestAppMenuHost } from '../testing/app-menu.ts'
-import { createTestWindowService } from '../testing/window.ts'
+import type { NoteWindowsService, WindowScopedServices } from '../app/note-windows-service.ts'
+import { createWindowService } from '../app/window-service.ts'
+import { createTestWindowsHost } from '../testing/window.ts'
 import type { AppCommandId } from './app-commands.ts'
-import { createCommandService } from './command-service.ts'
+import { createCommandService, type CommandService } from './command-service.ts'
 import {
   createAppMenuService,
   type AppSubmenuLayout,
@@ -30,41 +32,51 @@ const LAYOUT: AppSubmenuLayout[] = [
 ]
 
 function setup(options?: {
-  label?: string | undefined
   platform?: TestPlatformOptions | undefined
   failPaste?: boolean | undefined
   handled?: readonly AppCommandId[] | undefined
-  focusMainWindow?: (() => Promise<void>) | undefined
+  noteHandled?: readonly AppCommandId[] | undefined
+  focus?: ((label: string) => Promise<void>) | undefined
 }) {
   const logger = createTestLoggerService()
-  const commands = createCommandService({
-    platform: createTestPlatformService(),
-    logger: createTestLoggerService(),
-  })
-  // The commands that ran in this webview, in order.
+  // The commands that ran, as `label:id`, in order.
   const ran: string[] = []
   const handlers = new AbortController()
-  for (const id of options?.handled ?? ['sidebar.toggle', 'theme.toggle', 'note.find']) {
-    commands.handle(id, () => void ran.push(id), handlers.signal)
+  const windows = createTestWindowsHost({ focus: options?.focus })
+  const scoped = (label: string, handled: readonly AppCommandId[]) => {
+    const commands = createCommandService({
+      platform: createTestPlatformService(),
+      logger: createTestLoggerService(),
+    })
+    for (const id of handled) {
+      commands.handle(id, () => void ran.push(`${label}:${id}`), handlers.signal)
+    }
+    return {
+      commands,
+      window: createWindowService({ windows, label, logger }),
+    } as Pick<WindowScopedServices, 'commands' | 'window'> as WindowScopedServices
   }
-  const windows = createTestWindowService({
-    label: options?.label,
-    focusMainWindow: options?.focusMainWindow,
-  })
+  const main = scoped('main', options?.handled ?? ['sidebar.toggle', 'theme.toggle', 'note.find'])
+  const note = scoped('note-1', options?.noteHandled ?? ['note.find', 'history.back'])
+  const noteWindows: Pick<NoteWindowsService, 'main' | 'servicesFor'> = {
+    main,
+    servicesFor: (label) => (label === 'main' ? main : label === 'note-1' ? note : null),
+  }
   const ipc = createTestIpcBridgeService({
     commands: options?.failPaste ? {} : { menu_install_paste_and_match_style: returnNull },
     logger,
   })
   const host = createTestAppMenuHost()
   const menu = createAppMenuService({
-    commands,
-    window: windows,
+    noteWindows,
+    windows,
     platform: createTestPlatformService(options?.platform),
     ipc,
     logger,
     host,
   })
-  return { menu, host, commands, windows, ipc, logger, ran }
+  const commands: CommandService = main.commands
+  return { menu, host, commands, noteCommands: note.commands, windows, ipc, logger, ran }
 }
 
 describe('install', () => {
@@ -123,16 +135,6 @@ describe('install', () => {
     ])
   })
 
-  it('leaves the main window’s app-wide menu intact when a note window boots', async () => {
-    const { menu, host, ipc } = setup({ label: 'note-1' })
-
-    await menu.install(LAYOUT)
-
-    expect(host.calls).toEqual([])
-    expect(ipc.calls()).toEqual([])
-    expect(menu.isInstalled()).toBe(false)
-  })
-
   it('installs nothing off the macOS desktop', async () => {
     const { menu, host } = setup({ platform: { isMacosDesktop: false } })
 
@@ -158,37 +160,31 @@ describe('install', () => {
 })
 
 describe('menu command dispatch', () => {
-  const event = 'window:command' as const
-
-  it('sends a focused-window menu action to the focused note window', async () => {
+  it('runs a focused-window menu action in the focused note window', async () => {
     const { menu, windows, ran } = setup()
     windows.setFocusedWindowLabel('note-1')
 
     menu.dispatchCommand('note.find')
 
-    await vi.waitFor(() => {
-      expect(windows.emitted()).toEqual([{ label: 'note-1', event, payload: 'note.find' }])
-    })
-    expect(windows.focusMainWindowCalls()).toBe(0)
-    expect(ran).toEqual([])
+    await vi.waitFor(() => expect(ran).toEqual(['note-1:note.find']))
+    expect(windows.record('main').focuses).toBe(0)
   })
 
   it('focuses the main window before running a main-window menu action from a note window', async () => {
     const focus = Promise.withResolvers<void>()
     const { menu, windows, ran } = setup({
       handled: ['nav.today'],
-      focusMainWindow: () => focus.promise,
+      focus: () => focus.promise,
     })
     windows.setFocusedWindowLabel('note-1')
 
     menu.dispatchCommand('nav.today')
 
-    await vi.waitFor(() => expect(windows.focusMainWindowCalls()).toBe(1))
+    await vi.waitFor(() => expect(windows.record('main').focuses).toBe(1))
     expect(ran).toEqual([])
-    expect(windows.emitted()).toEqual([])
 
     focus.resolve()
-    await vi.waitFor(() => expect(ran).toEqual(['nav.today']))
+    await vi.waitFor(() => expect(ran).toEqual(['main:nav.today']))
   })
 
   it('skips focusing the main window when a main-window menu action has no handler', async () => {
@@ -200,8 +196,7 @@ describe('menu command dispatch', () => {
 
     await vi.waitFor(() => expect(focusedWindowLabel).toHaveBeenCalledTimes(1))
     await Promise.resolve()
-    expect(windows.focusMainWindowCalls()).toBe(0)
-    expect(windows.emitted()).toEqual([])
+    expect(windows.record('main').focuses).toBe(0)
     expect(ran).toEqual([])
   })
 
@@ -211,12 +206,11 @@ describe('menu command dispatch', () => {
     menu.dispatchCommand('note.find')
     menu.dispatchCommand('nav.today')
 
-    await vi.waitFor(() => expect(ran).toEqual(['note.find', 'nav.today']))
-    expect(windows.focusMainWindowCalls()).toBe(0)
-    expect(windows.emitted()).toEqual([])
+    await vi.waitFor(() => expect(ran).toEqual(['main:note.find', 'main:nav.today']))
+    expect(windows.record('main').focuses).toBe(0)
   })
 
-  it('does not guess the main window for focused-window commands when no webview is focused, but surfaces main for main-window commands', async () => {
+  it('does not guess the main window for focused-window commands when no window is focused, but surfaces main for main-window commands', async () => {
     const { menu, windows, ran } = setup({ handled: ['note.find', 'nav.today'] })
     windows.setFocusedWindowLabel(null)
     const focusedWindowLabel = vi.spyOn(windows, 'focusedWindowLabel')
@@ -225,116 +219,51 @@ describe('menu command dispatch', () => {
 
     await vi.waitFor(() => expect(focusedWindowLabel).toHaveBeenCalledTimes(1))
     await Promise.resolve()
-    expect(windows.focusMainWindowCalls()).toBe(0)
-    expect(windows.emitted()).toEqual([])
     expect(ran).toEqual([])
 
     menu.dispatchCommand('nav.today')
 
-    await vi.waitFor(() => expect(ran).toEqual(['nav.today']))
-    expect(windows.focusMainWindowCalls()).toBe(1)
-    expect(windows.emitted()).toEqual([])
+    await vi.waitFor(() => expect(ran).toEqual(['main:nav.today']))
+    expect(windows.record('main').focuses).toBe(1)
   })
 
   it('runs in place outside a native shell, and ignores undeclared ids', () => {
     const { menu, ran } = setup({ platform: { isNativeShell: false } })
     menu.dispatchCommand('note.find')
     menu.dispatchCommand('no.such.command')
-    expect(ran).toEqual(['note.find'])
+    expect(ran).toEqual(['main:note.find'])
   })
 
-  it('runs focused-window commands that arrive in a note webview and ignores main-window ones', () => {
-    const { menu, windows, ran } = setup({ label: 'note-1', handled: ['note.find', 'nav.today'] })
-    const unlisten = menu.connect()
+  it('keeps a focused-window command that the note window cannot run out of the main window', async () => {
+    const { menu, windows, noteCommands, ran } = setup({ noteHandled: ['history.back'] })
+    windows.setFocusedWindowLabel('note-1')
+    noteCommands.block([], new AbortController().signal)
+    const focusedWindowLabel = vi.spyOn(windows, 'focusedWindowLabel')
 
-    windows.emitWindowEvent(event, 'note.find')
-    windows.emitWindowEvent(event, 'nav.today')
-    windows.emitWindowEvent(event, { command: 'note.find' } as unknown as string)
-    unlisten()
-    windows.emitWindowEvent(event, 'note.find')
-
-    expect(ran).toEqual(['note.find'])
-    expect(windows.emitted()).toEqual([])
-  })
-
-  it('ignores focused-window commands emitted to the main window', async () => {
-    const { menu, windows, ran } = setup({ handled: ['note.find', 'nav.today'] })
-    menu.connect()
-
-    windows.emitWindowEvent(event, 'note.find')
+    menu.dispatchCommand('history.back')
+    menu.dispatchCommand('note.find')
+    await vi.waitFor(() => expect(focusedWindowLabel).toHaveBeenCalledTimes(2))
     await Promise.resolve()
 
-    expect(windows.focusMainWindowCalls()).toBe(0)
     expect(ran).toEqual([])
   })
 
-  it('surfaces the main window to reveal a blocking modal when a handed-off command is blocked', async () => {
+  it('surfaces the main window to reveal a blocking modal when the command is blocked', async () => {
     const { menu, commands, windows, ran } = setup({ handled: ['nav.today'] })
-    menu.connect()
     commands.block([], new AbortController().signal)
 
-    windows.emitWindowEvent(event, 'nav.today')
+    await menu.runInMainWindow('nav.today')
 
-    await vi.waitFor(() => expect(windows.focusMainWindowCalls()).toBe(1))
+    expect(windows.record('main').focuses).toBe(1)
     expect(ran).toEqual([])
-  })
-
-  it('does not hand an unhandled focused-window command back to the main window', () => {
-    const { menu, windows, ran } = setup({ label: 'note-1', handled: ['history.back'] })
-    menu.connect()
-
-    windows.emitWindowEvent(event, 'history.back')
-    windows.emitWindowEvent(event, 'note.find')
-
-    expect(ran).toEqual(['history.back'])
-    expect(windows.emitted()).toEqual([])
-  })
-
-  it('focuses the main window before running a handed-off command', async () => {
-    const focus = Promise.withResolvers<void>()
-    const { menu, windows, ran } = setup({
-      handled: ['nav.today'],
-      focusMainWindow: () => focus.promise,
-    })
-    menu.connect()
-
-    windows.emitWindowEvent(event, 'nav.today')
-
-    await vi.waitFor(() => expect(windows.focusMainWindowCalls()).toBe(1))
-    expect(ran).toEqual([])
-
-    focus.resolve()
-    await vi.waitFor(() => expect(ran).toEqual(['nav.today']))
-  })
-
-  it('forwards main-window commands directly to the main window on handoff', async () => {
-    const { menu, windows } = setup({ label: 'note-1' })
-
-    await menu.handOffToMainWindow('nav.today')
-
-    expect(windows.emitted()).toEqual([{ label: 'main', event, payload: 'nav.today' }])
-  })
-
-  it('keeps a blocked command in the note window', () => {
-    const { menu, commands, windows, ran } = setup({ label: 'note-1', handled: ['history.back'] })
-    menu.connect()
-    commands.block([], new AbortController().signal)
-
-    windows.emitWindowEvent(event, 'history.back')
-
-    expect(ran).toEqual([])
-    expect(windows.emitted()).toEqual([])
   })
 
   it('drops a command that the main window has no handler for', async () => {
     const { menu, windows, ran } = setup({ handled: [] })
-    menu.connect()
 
-    windows.emitWindowEvent(event, 'note.new')
-    await Promise.resolve()
+    await menu.runInMainWindow('note.new')
 
-    expect(windows.focusMainWindowCalls()).toBe(0)
+    expect(windows.record('main').focuses).toBe(0)
     expect(ran).toEqual([])
-    expect(windows.emitted()).toEqual([])
   })
 })

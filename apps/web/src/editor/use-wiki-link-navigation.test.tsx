@@ -2,8 +2,8 @@ import { type RouterNavigate, useRouterState, useRouterActions } from '@/routing
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import {
   createTestAppServices,
+  createTestWindowsHost,
   createTestOperationsService,
-  createTestWindowService,
   type TestOperationsService,
 } from '@reflect/app/testing'
 import {
@@ -13,7 +13,6 @@ import {
   createTestLoggerService,
   type TestOpenGraph,
 } from '@reflect/core/testing'
-import type { MaybePromise } from '@reflect/utils'
 import { createRef, useLayoutEffect, type ReactNode, type RefObject } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWikiLinkNavigation, type WikiLinkNavigation } from './use-wiki-link-navigation.ts'
@@ -23,7 +22,14 @@ const resolveWikiTarget = vi.fn()
 const resolveExistingWikiTarget = vi.fn()
 const resolveOrCreateNoteWithTitle = vi.fn()
 // Receives the `reflect://` link of every note window a test opens.
-const openNoteWindow = vi.fn<(deepLink: string) => MaybePromise<boolean>>()
+/**
+ * Whether the host opens note windows.
+ */
+let multiWindow = true
+/**
+ * The deep links of the note windows the last render opened.
+ */
+let openedWindows: () => readonly string[] = () => []
 const logger = createTestLoggerService()
 
 const lastHandlerRef: RefObject<WikiLinkNavigation | null> = createRef()
@@ -70,7 +76,7 @@ function renderWithLinkNavigation(ui: ReactNode, graph?: TestOpenGraph | null) {
     progress: operations,
     graphSession,
   })
-  const linkNavigation = createTestAppServices(
+  const app = createTestAppServices(
     createTestCoreServices({
       database: createTestDatabaseService(),
       graphSession,
@@ -83,11 +89,12 @@ function renderWithLinkNavigation(ui: ReactNode, graph?: TestOpenGraph | null) {
       progress: operations,
       logger,
     }),
-    { window: createTestWindowService({ openNoteWindow }) },
-  ).linkNavigation
+    { windowsHost: createTestWindowsHost({ multiWindow }) },
+  )
+  openedWindows = () => app.noteWindows.get().map((window) => window.deepLink)
   return renderInApp(ui, {
     core,
-    appServices: { linkNavigation },
+    appServices: { linkNavigation: app.linkNavigation },
     graph,
   })
 }
@@ -110,7 +117,7 @@ let operations: TestOperationsService
 
 beforeEach(() => {
   operations = createTestOperationsService()
-  openNoteWindow.mockReset().mockResolvedValue(true)
+  multiWindow = true
   resolveWikiTarget.mockReset()
   resolveExistingWikiTarget.mockReset()
   resolveOrCreateNoteWithTitle.mockReset()
@@ -274,7 +281,7 @@ describe('useWikiLinkNavigation', () => {
     const view = await renderHost()
     lastHandlerRef.current?.({ target: 'Target', openInNewWindow: true })
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith('reflect://note/notes%2Ftarget.md')
+      expect(openedWindows()).toEqual(['reflect://note/notes%2Ftarget.md'])
     })
     expect(currentRoute(view)).toContain('"today"') // this window stays put
   })
@@ -287,7 +294,7 @@ describe('useWikiLinkNavigation', () => {
     const view = await renderHost({ graph: { generation: 7 } })
     lastHandlerRef.current?.({ target: 'Brand New', openInNewWindow: true })
     await vi.waitFor(() => {
-      expect(openNoteWindow).toHaveBeenCalledWith('reflect://note/notes%2Fcreated.md')
+      expect(openedWindows()).toEqual(['reflect://note/notes%2Fcreated.md'])
     })
     expect(resolveOrCreateNoteWithTitle).toHaveBeenCalledWith('Brand New', 7)
     expect(currentRoute(view)).toContain('"today"')
@@ -351,12 +358,12 @@ describe('useWikiLinkNavigation', () => {
     })
   })
 
-  it('a declined new-window open falls back to in-window navigation', async () => {
+  it('an `openInNewWindow` request navigates in place without note windows', async () => {
     resolveOrCreateNoteWithTitle.mockResolvedValue({
       kind: 'resolved',
       path: 'notes/target.md',
     })
-    openNoteWindow.mockResolvedValue(false)
+    multiWindow = false
     const view = await renderHost()
     lastHandlerRef.current?.({ target: 'Target', openInNewWindow: true })
     await vi.waitFor(() => expect(currentRoute(view)).toContain('notes/target.md'))
