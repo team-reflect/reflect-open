@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ContactMatch } from '@reflect/core'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import { useContactsEnabled } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { useContactsCanLookup } from './use-contacts-state.ts'
 
@@ -21,7 +21,7 @@ import { useContactsCanLookup } from './use-contacts-state.ts'
  */
 export function useSuggestedContact(path: string): ContactMatch | null {
   const graph = useGraphInfo()
-  const contactsEnabled = useContactsEnabled()
+  const contactsEnabled = useSetting('contactsEnabled')
   // Re-render when the contacts gate changes; `showsSuggestionFor` reads it.
   useContactsCanLookup()
   const { contactSuggestions } = useCoreServices()

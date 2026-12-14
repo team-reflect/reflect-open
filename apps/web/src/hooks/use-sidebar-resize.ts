@@ -13,11 +13,7 @@ import {
   type SidebarWidthRange,
 } from '@reflect/core'
 import { getIsComposing } from '@meowdown/core'
-import {
-  useContextSidebarWidth,
-  useSettingsService,
-  useSidebarWidth,
-} from '@/providers/settings-provider.tsx'
+import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
 
 /**
  * How far one arrow-key press moves the divider, in CSS pixels.
@@ -199,8 +195,8 @@ export interface SidebarResize {
 export function useSidebarResize(panel: ResizableSidebarPanel): SidebarResize {
   const { side, settingsKey, cssVariable, range, otherAsideLabel } = PANEL_SPECS[panel]
   const settingsService = useSettingsService()
-  const sidebarWidth = useSidebarWidth()
-  const contextSidebarWidth = useContextSidebarWidth()
+  const sidebarWidth = useSetting('sidebarWidth')
+  const contextSidebarWidth = useSetting('contextSidebarWidth')
   const settingsWidth = settingsKey === 'sidebarWidth' ? sidebarWidth : contextSidebarWidth
   const dragRef = useRef<DragState | null>(null)
   const [dragWidth, setDragWidth] = useState<number | null>(null)

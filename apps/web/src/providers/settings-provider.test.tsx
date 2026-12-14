@@ -7,11 +7,7 @@ import {
   createTestSettingsService,
 } from '@reflect/core/testing'
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
-import {
-  useEditorFullWidth,
-  useEditorMarkdownSyntax,
-  useEditorTextSize,
-} from './settings-provider.tsx'
+import { useSetting } from './settings-provider.tsx'
 
 describe('settings field hooks', () => {
   it('render the settings of the app services and follow updates', async () => {
@@ -19,9 +15,9 @@ describe('settings field hooks', () => {
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
     const { result } = await renderHookInApp(
       () => ({
-        editorMarkdownSyntax: useEditorMarkdownSyntax(),
-        editorFullWidth: useEditorFullWidth(),
-        editorTextSize: useEditorTextSize(),
+        editorMarkdownSyntax: useSetting('editorMarkdownSyntax'),
+        editorFullWidth: useSetting('editorFullWidth'),
+        editorTextSize: useSetting('editorTextSize'),
       }),
       { core },
     )
@@ -49,7 +45,7 @@ describe('settings field hooks', () => {
   it('loads once in StrictMode', async () => {
     const settings = createTestSettingsService()
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
-    await renderHookInApp(() => useEditorFullWidth(), {
+    await renderHookInApp(() => useSetting('editorFullWidth'), {
       core,
       wrapper: (children: ReactNode) => <StrictMode>{children}</StrictMode>,
     })
@@ -61,7 +57,7 @@ describe('settings field hooks', () => {
   })
 })
 
-describe('useEditorFullWidth', () => {
+describe('useSetting', () => {
   it('re-renders only when its field changes', async () => {
     const settings = createTestSettingsService()
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
@@ -69,7 +65,7 @@ describe('useEditorFullWidth', () => {
     const { result } = await renderHookInApp(
       () => {
         renders += 1
-        return useEditorFullWidth()
+        return useSetting('editorFullWidth')
       },
       { core },
     )

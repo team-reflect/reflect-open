@@ -1,6 +1,6 @@
 import { contactsCanLookup, type ContactsState } from '@reflect/core'
 import { useStore, useSelector } from '@/lib/use-store.ts'
-import { useContactsEnabled } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
@@ -21,7 +21,7 @@ function selectContactsReadable(state: ContactsState): boolean {
  */
 export function useContactsCanLookup(): boolean {
   const { contacts } = useCoreServices()
-  const contactsEnabled = useContactsEnabled()
+  const contactsEnabled = useSetting('contactsEnabled')
   const readable = useSelector(contacts, selectContactsReadable)
   return contactsEnabled && readable
 }

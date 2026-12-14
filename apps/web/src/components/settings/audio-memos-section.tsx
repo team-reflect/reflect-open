@@ -1,10 +1,6 @@
 import type { ReactElement } from 'react'
 import { TRANSCRIPTION_PROMPT_MAX_LENGTH, normalizeTranscriptionPrompt } from '@reflect/core'
-import {
-  useSettingsService,
-  useTranscriptionFormat,
-  useTranscriptionPrompt,
-} from '@/providers/settings-provider.tsx'
+import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
 import { FailedTranscriptionsField } from './failed-transcriptions-field.tsx'
 import { SettingsSection } from './section.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
@@ -14,8 +10,8 @@ import { SettingsTextareaField } from './textarea-field.tsx'
  * Preferences for recording enrichment after the raw audio is safely stored.
  */
 export function AudioMemosSection(): ReactElement {
-  const transcriptionFormat = useTranscriptionFormat()
-  const transcriptionPrompt = useTranscriptionPrompt()
+  const transcriptionFormat = useSetting('transcriptionFormat')
+  const transcriptionPrompt = useSetting('transcriptionPrompt')
   const settingsService = useSettingsService()
 
   return (

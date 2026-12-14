@@ -8,7 +8,7 @@ import { useNoteWindowTitle } from '@/hooks/use-note-window-title.ts'
 import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToday } from '@/lib/use-today.ts'
 import { dailyPath, displayNoteTitle, formatDayLabel } from '@reflect/core'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useRouterState } from '@/routing/router.tsx'
 
 /**
@@ -24,7 +24,7 @@ import { useRouterState } from '@/routing/router.tsx'
 export function NoteWindowContent(): ReactElement {
   useNoteWindowCommands()
   const { route } = useRouterState()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const today = useToday()
   const dailyDate = route.kind === 'daily' ? route.date : route.kind === 'today' ? today : null
 

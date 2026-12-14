@@ -5,7 +5,7 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import { useNoteLinkNavigation } from '@/hooks/use-note-link-navigation.ts'
 import { useRouterActions } from '@/routing/router.tsx'
 import { isModEvent } from '@meowdown/core'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
 import {
   isTagName,
@@ -96,7 +96,7 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   }
   const pending = isToolPending(part)
   const noteLabel = useNoteLabel()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const call = part.call
 
   if (call.tool === 'search') {

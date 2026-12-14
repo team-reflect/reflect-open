@@ -11,7 +11,7 @@ import {
   neighborDate,
 } from '@reflect/app'
 import { cn } from '@/lib/utils.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useToday } from '@/lib/use-today.ts'
 import { useSetFocusedDailyDate } from '@/providers/focused-daily-provider.tsx'
 import { useScreenEntry, useScreenScroll } from '@/routing/router.tsx'
@@ -63,7 +63,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
   const [scrollIndex, setScrollIndex] = useState<number>(dayWindow.anchorIndex)
   const [focusIndex, setFocusIndex] = useState<number>(dayWindow.anchorIndex)
   const targetDate = target.kind === 'today' ? today : target.date
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
 
   // targetDate is read at arrival time, not reacted to. On the `today` route
   // it follows this component's live clock (the value that paints the today

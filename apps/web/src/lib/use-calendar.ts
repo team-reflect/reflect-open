@@ -9,7 +9,7 @@ import {
 import { showsDayEvents } from '@reflect/app'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useStore } from '@/lib/use-store.ts'
-import { useCalendarEnabled, useCalendarIds } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 /**
@@ -73,8 +73,8 @@ export function useCalendars(enabled: boolean): CalendarsResult {
  * subscription (below) invalidates on real changes.
  */
 export function useDayEvents(date: string): CalendarEvent[] {
-  const calendarEnabled = useCalendarEnabled()
-  const calendarIds = useCalendarIds()
+  const calendarEnabled = useSetting('calendarEnabled')
+  const calendarIds = useSetting('calendarIds')
   const { calendarEvents } = useAppServices()
   const available = useCalendarAvailable()
   const enabled = showsDayEvents({ calendarEnabled, calendarIds }) && available

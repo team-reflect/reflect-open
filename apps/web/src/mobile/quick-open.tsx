@@ -6,7 +6,7 @@ import { usePaletteResults } from '@/components/command-palette/use-palette-resu
 import { useStore } from '@/lib/use-store.ts'
 import { useAllSearch } from '@/mobile/all-search.tsx'
 import { MobileAskRow } from '@/mobile/ask-row.tsx'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useRouterActions } from '@/routing/router.tsx'
 
 /**
@@ -31,7 +31,7 @@ function QuickOpenPanel(): ReactElement {
   const { sections } = usePaletteResults(true, query)
   const { navigate, selectSection } = useRouterActions()
   const [, setAllQuery] = useAllSearch()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   // `>` lists desktop commands, which run with a desktop context only.
   const notes = sections.commandsOnly ? [] : sections.notes
   const question = query.trim()

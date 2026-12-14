@@ -11,11 +11,7 @@ import {
 import { Switch } from '@/components/ui/switch.tsx'
 import { useAsyncAction } from '@/hooks/use-async-action.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import {
-  useAiProvidersSetting,
-  useDescribeAssets,
-  useSettingsService,
-} from '@/providers/settings-provider.tsx'
+import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 import { SettingsField } from './field.tsx'
 
@@ -28,8 +24,8 @@ import { SettingsField } from './field.tsx'
  */
 export function DescribeAssetsField(): ReactElement {
   const graph = useGraphInfo()
-  const aiProviders = useAiProvidersSetting()
-  const describeAssets = useDescribeAssets()
+  const aiProviders = useSetting('aiProviders')
+  const describeAssets = useSetting('describeAssets')
   const settingsService = useSettingsService()
   const { assetDescription } = useCoreServices()
   const [confirming, setConfirming] = useState(false)

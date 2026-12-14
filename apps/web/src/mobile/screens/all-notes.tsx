@@ -29,7 +29,7 @@ import { MobileTopBarScrollableRow } from '@/mobile/top-bar.tsx'
 import { useArrivalFocus } from '@/mobile/use-arrival-focus.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
-import { useDateFormat, useSemanticSearchEnabled } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
 
@@ -107,7 +107,7 @@ export function MobileAllNotes({
   const graph = useGraphInfo()
   const { noteList, noteCreation } = useCoreServices()
   const { paletteSearch } = useAppServices()
-  const semanticSearchEnabled = useSemanticSearchEnabled()
+  const semanticSearchEnabled = useSetting('semanticSearchEnabled')
   const embed = useEmbedStatus()
   const { canBack } = useScreenEntry()
   const { navigate, back } = useRouterActions()
@@ -119,7 +119,7 @@ export function MobileAllNotes({
   useArrivalFocus(searchInputRef)
   const chat = useChatButton()
 
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   // Defer the query the index sees (desktop's search debounce): fast typing
   // coalesces while the input stays live, and a seeded query (a `search`
   // history entry) catches up within a frame instead of a fixed delay.

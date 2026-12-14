@@ -3,7 +3,7 @@ import { memo, type MouseEvent, type ReactElement } from 'react'
 import { formatRecencyLabel } from '@reflect/core'
 import { cn } from '@/lib/utils.ts'
 import type { ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
-import { useDateFormat, useTimeFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
 
 /**
@@ -42,8 +42,8 @@ export const AllNotesRow = memo(function AllNotesRow({
   onToggle,
   onOpen,
 }: AllNotesRowProps): ReactElement {
-  const dateFormat = useDateFormat()
-  const timeFormat = useTimeFormat()
+  const dateFormat = useSetting('dateFormat')
+  const timeFormat = useSetting('timeFormat')
   const noteLabel = useNoteLabel()
   return (
     <div

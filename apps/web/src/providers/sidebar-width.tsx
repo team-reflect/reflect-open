@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { activeSidebarWidthDrags, effectiveSidebarWidths } from '@/hooks/use-sidebar-resize.ts'
-import { useContextSidebarWidth, useSidebarWidth } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 /**
  * Applies the sidebar widths to the document root as `--sidebar-width` and
@@ -17,8 +17,8 @@ import { useContextSidebarWidth, useSidebarWidth } from '@/providers/settings-pr
  * under the pointer.
  */
 export function SidebarWidthEffect(): ReactElement | null {
-  const sidebarWidth = useSidebarWidth()
-  const contextSidebarWidth = useContextSidebarWidth()
+  const sidebarWidth = useSetting('sidebarWidth')
+  const contextSidebarWidth = useSetting('contextSidebarWidth')
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
 
   useEffect(() => {

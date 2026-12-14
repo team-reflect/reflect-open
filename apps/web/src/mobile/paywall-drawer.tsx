@@ -28,7 +28,7 @@ import {
   useClassicSignIn,
 } from '@/mobile/use-classic-access.ts'
 import { useIapRestoreRedeem } from '@/mobile/use-iap-restore-redeem.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 type PurchasePlan = 'monthly' | 'yearly'
@@ -281,7 +281,7 @@ const TITLE_CLASS = 'px-0 pt-0 text-2xl leading-tight font-semibold tracking-tig
 function SkippableHeader({ onLater }: { onLater: () => void }): ReactElement {
   const { installClock } = useMobileServices()
   const { clock } = useCoreServices()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const { firstLaunchAt } = useStore(installClock)
   // 0 when the first launch is unknown, or when Debug simulates the skippable
   // phase on an older install. Both leave out the countdown.

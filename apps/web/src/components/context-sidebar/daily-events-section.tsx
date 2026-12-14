@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react'
 import { Plus } from 'lucide-react'
 import { type CalendarEvent, formatTimeOfDay } from '@reflect/core'
 import { useCalendarChangeInvalidation, useDayEvents } from '@/lib/use-calendar.ts'
-import { useCalendarEnabled, useTimeFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { AddMeetingDialog } from './add-meeting-dialog.tsx'
 import { SidebarSection } from './sidebar-section.tsx'
 
@@ -22,8 +22,8 @@ interface DailyEventsSectionProps {
  * events, an empty box would just advertise an absent feature.
  */
 export function DailyEventsSection({ date }: DailyEventsSectionProps): ReactElement | null {
-  const calendarEnabled = useCalendarEnabled()
-  const timeFormat = useTimeFormat()
+  const calendarEnabled = useSetting('calendarEnabled')
+  const timeFormat = useSetting('timeFormat')
   useCalendarChangeInvalidation(calendarEnabled)
   const events = useDayEvents(date)
   const [pendingEvent, setPendingEvent] = useState<CalendarEvent | null>(null)

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { GraphColor } from '@reflect/core'
-import { useGraphColorsSetting, useSettingsService } from '@/providers/settings-provider.tsx'
+import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
 
 interface GraphColorsValue {
   /**
@@ -20,7 +20,7 @@ interface GraphColorsValue {
  */
 export function useGraphColors(): GraphColorsValue {
   const settingsService = useSettingsService()
-  const colors = useGraphColorsSetting()
+  const colors = useSetting('graphColors')
 
   const colorFor = useCallback((root: string) => colors[root], [colors])
 
