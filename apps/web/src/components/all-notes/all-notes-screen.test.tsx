@@ -355,12 +355,10 @@ describe('AllNotesScreen', () => {
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     })
     client.setQueryData(
-      queryKeys.index.allNotesSearch(
-        '/g',
-        'lexical',
-        buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, null),
-        false,
-      ),
+      queryKeys.index.allNotesSearch('/g', buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, null), {
+        hybrid: false,
+        pinnedFirst: false,
+      }),
       [
         {
           path: 'notes/health.md',

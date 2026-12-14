@@ -28,7 +28,7 @@ import {
 } from '@reflect/app'
 import { useRouterActions } from '@/routing/router.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
-import { useAllNotesPinnedFirst } from '@/providers/settings-provider.tsx'
+import { useAllNotesPinnedFirst } from '@/hooks/use-all-notes-pinned-first.ts'
 import { AllNotesTabs } from './all-notes-tabs.tsx'
 import { AllNotesTable, scrollRowIntoView } from './all-notes-table.tsx'
 import { AllNotesTrashDialog } from './all-notes-trash-dialog.tsx'
@@ -51,7 +51,7 @@ interface AllNotesScreenProps {
  * act on the selection. Trash goes to the OS trash, after a confirm.
  *
  * Owns its scroll container (the daily stream's shape, not `ScrollRestored`'s)
- * so the header and filter bar stay put while the virtualized table scrolls,
+ * so the header and tab bar stay put while the virtualized table scrolls,
  * wired to the router's per-entry scroll memory by hand.
  */
 export function AllNotesScreen({ tab }: AllNotesScreenProps): ReactElement {
@@ -73,9 +73,10 @@ export function AllNotesScreen({ tab }: AllNotesScreenProps): ReactElement {
     () => buildAllNotesSearch('', { ...EMPTY_ALL_NOTES_FILTERS, pinned: pinnedOnly }, tag),
     [pinnedOnly, tag],
   )
+  const searchOptions = { hybrid: false, pinnedFirst }
   const { data: indexedNotes, isPlaceholderData } = useQuery({
-    queryKey: queryKeys.index.allNotesSearch(graph?.root, 'lexical', parsed, pinnedFirst),
-    queryFn: () => allNotesSearch.search(parsed, { hybrid: false, pinnedFirst }),
+    queryKey: queryKeys.index.allNotesSearch(graph?.root, parsed, searchOptions),
+    queryFn: () => allNotesSearch.search(parsed, searchOptions),
     enabled,
     // The last loaded list while a filter switch loads the next, so the table
     // doesn't flash empty.

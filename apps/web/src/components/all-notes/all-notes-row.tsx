@@ -32,9 +32,6 @@ interface AllNotesRowProps {
    */
   onToggle: (path: string, event: Pick<MouseEvent, 'shiftKey'>) => void
   onOpen: (path: string, event?: ModClickEvent) => void
-  /**
-   * Whether a pinned note shows the pin icon.
-   */
   showPinIcon: boolean
   dateFormat: DateFormat
   timeFormat: TimeFormat

@@ -66,11 +66,8 @@ import {
   formatFullDate,
 } from '@reflect/core'
 import { getMobileSyncStatus, remoteLabel, type MobileSyncDetail } from '@reflect/app'
-import {
-  useAllNotesPinnedFirst,
-  useSetting,
-  useSettingsService,
-} from '@/providers/settings-provider.tsx'
+import { useAllNotesPinnedFirst } from '@/hooks/use-all-notes-pinned-first.ts'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { CountdownText } from '@/components/countdown-text.tsx'
 import { useGitSyncActions, useGitSyncState } from '@/providers/sync-provider.tsx'
 import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
@@ -230,7 +227,7 @@ export function MobileSettings(): ReactElement {
   const editorDefaultBullet = useSetting('editorDefaultBullet')
   const editorBulletAfterHeading = useSetting('editorBulletAfterHeading')
   const editorSelectionAiButton = useSetting('editorSelectionAiButton')
-  const allNotesPinnedFirst = useAllNotesPinnedFirst()
+  const pinnedFirst = useAllNotesPinnedFirst()
   const chatSystemPrompt = useSetting('chatSystemPrompt')
   const transcriptionFormat = useSetting('transcriptionFormat')
   const transcriptionPrompt = useSetting('transcriptionPrompt')
@@ -445,7 +442,7 @@ export function MobileSettings(): ReactElement {
           <SettingsGroup header="All notes">
             <SettingsSwitchRow
               label="List pinned notes first"
-              checked={allNotesPinnedFirst}
+              checked={pinnedFirst}
               onCheckedChange={(checked) => {
                 settingsService.update({ allNotesPinnedFirst: checked ? 'on' : 'off' })
               }}

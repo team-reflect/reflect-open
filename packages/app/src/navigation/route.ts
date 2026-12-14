@@ -21,8 +21,7 @@ export const routeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('today') }),
   z.object({ kind: z.literal('daily'), date: z.string() }),
   z.object({ kind: z.literal('note'), path: z.string() }),
-  // `pinned` (desktop's Pinned tab) is set only when on, so the default
-  // route keeps its two fields.
+  // `pinned` is absent when off.
   z.object({
     kind: z.literal('allNotes'),
     tag: z.string().nullable(),
@@ -42,7 +41,7 @@ export const routeSchema = z.discriminatedUnion('kind', [
 export type Route = z.infer<typeof routeSchema>
 
 /**
- * The tab of the desktop All Notes screen that an `allNotes` route shows.
+ * The tab that an `allNotes` route shows.
  */
 export type AllNotesTab =
   | { kind: 'all'; tag?: undefined }
@@ -59,7 +58,7 @@ export function allNotesTabForRoute(route: RouteOf<'allNotes'>): AllNotesTab {
   return route.pinned === true ? { kind: 'pinned' } : { kind: 'all' }
 }
 
-export function routeForAllNotesTab(tab: AllNotesTab): Route {
+export function routeForAllNotesTab(tab: AllNotesTab): RouteOf<'allNotes'> {
   return tab.kind === 'pinned'
     ? { kind: 'allNotes', tag: null, pinned: true }
     : { kind: 'allNotes', tag: tab.tag ?? null }

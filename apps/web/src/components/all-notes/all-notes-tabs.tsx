@@ -37,8 +37,9 @@ export function AllNotesTabs({ active, facets, onSelect }: AllNotesTabsProps): R
     }
   }
 
-  const activeKey = active.tag === undefined ? null : foldTag(active.tag)
-  const customTag = activeKey !== null && !filterTagKeys.has(activeKey) ? active.tag : null
+  const activeTag = active.tag ?? null
+  const activeKey = activeTag === null ? null : foldTag(activeTag)
+  const customTag = activeKey !== null && !filterTagKeys.has(activeKey) ? activeTag : null
   const customFacets = facets.filter((facet) => !filterTagKeys.has(foldTag(facet.tag)))
 
   return (
@@ -67,7 +68,7 @@ export function AllNotesTabs({ active, facets, onSelect }: AllNotesTabsProps): R
       ))}
       <CustomFilterMenu
         facets={customFacets}
-        activeTag={customTag ?? null}
+        activeTag={customTag}
         onSelect={(tag) => onSelect({ kind: 'tag', tag })}
       />
     </div>

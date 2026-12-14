@@ -176,9 +176,8 @@ export const allNotesFilterTagsSchema = z.array(z.string()).catch(['book', 'link
 export type AllNotesFilterTags = z.infer<typeof allNotesFilterTagsSchema>
 
 /**
- * Whether All Notes lists pinned notes before the others. `auto` follows the
- * platform, as Reflect Classic did: pinned first on mobile, by date only on
- * desktop, where the sidebar already lists them.
+ * Whether All Notes lists pinned notes before the others. `auto` lists them
+ * first on mobile only.
  */
 export const allNotesPinnedFirstSchema = z.enum(['auto', 'on', 'off']).catch('auto')
 

@@ -40,9 +40,6 @@ interface AllNotesTableProps {
    * What the table says when it has no rows.
    */
   emptyMessage: string
-  /**
-   * Whether pinned rows show the pin icon.
-   */
   showPinIcon: boolean
   /**
    * The shared row selection (click/keyboard); rows read their selected state from it.
