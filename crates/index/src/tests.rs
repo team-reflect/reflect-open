@@ -2800,6 +2800,7 @@ fn recall_feed_orders_filters_and_attaches_tags() {
     });
     assert_eq!(all[0].tags, ["alpha", "Zeta"]);
     assert_eq!(all[3].tags, Vec::<String>::new());
+    assert!(all[1].is_private && !all[0].is_private);
     assert_eq!(
         paths(all),
         [
@@ -2816,18 +2817,37 @@ fn recall_feed_orders_filters_and_attaches_tags() {
     });
     assert!(untagged.iter().all(|hit| hit.tags.is_empty()));
     // A tag also lists the daily notes that carry it.
+    let tagged = feed(SearchRequest {
+        tag_keys: vec!["alpha".to_string()],
+        pinned_first: true,
+        include_tags: true,
+        ..SearchRequest::default()
+    });
+    assert_eq!(tagged[3].tags, ["Alpha"]);
     assert_eq!(
-        paths(feed(SearchRequest {
-            tag_keys: vec!["alpha".to_string()],
-            pinned_first: true,
-            ..SearchRequest::default()
-        })),
+        paths(tagged),
         [
             "notes/pinned.md",
             "notes/secret.md",
             "notes/newer.md",
             "daily/2026-01-02.md"
         ]
+    );
+    let ranked = feed(SearchRequest {
+        include_tags: true,
+        ..text_search("pinned")
+    });
+    assert_eq!(ranked[0].tags, ["alpha", "Zeta"]);
+    assert_eq!(paths(ranked), ["notes/pinned.md"]);
+    // A private note takes no place in the limit.
+    assert_eq!(
+        paths(feed(SearchRequest {
+            notes_only: true,
+            exclude_private: true,
+            limit: Some(1),
+            ..SearchRequest::default()
+        })),
+        ["notes/newer.md"]
     );
     assert_eq!(
         paths(feed(SearchRequest {
