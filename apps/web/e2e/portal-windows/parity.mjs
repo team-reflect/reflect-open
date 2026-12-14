@@ -205,6 +205,26 @@ const STEPS = [
     },
   ],
   [
+    'blocks main commands while the main palette is open, not window commands',
+    async ({ page }) => {
+      const popup = await openNoteWindow(page, 'Sarah Chen')
+      await editorOf(popup).click()
+      await popup.keyboard.press('ControlOrMeta+k')
+      const palette = page.getByRole('dialog').first()
+      await palette.waitFor()
+      const allNotes = page.getByLabel('Filter notes')
+      await popup.keyboard.press('ControlOrMeta+Shift+a')
+      await popup.keyboard.press('ControlOrMeta+f')
+      await popup.getByPlaceholder('Find in note…').waitFor()
+      assert((await allNotes.count()) === 0, 'the palette blocks All notes')
+      await page.keyboard.press('Escape')
+      await palette.waitFor({ state: 'hidden' })
+      await editorOf(popup).click()
+      await popup.keyboard.press('ControlOrMeta+Shift+a')
+      await allNotes.first().waitFor()
+    },
+  ],
+  [
     'follows the theme of the main window',
     async ({ page }) => {
       const popup = await openNoteWindow(page, 'Sarah Chen')

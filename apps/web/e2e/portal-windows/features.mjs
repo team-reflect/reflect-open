@@ -288,6 +288,61 @@ const STEPS = [
     },
   ],
   [
+    'keeps the native context menu for text only',
+    async ({ page }) => {
+      const popup = await openNoteWindow(page, 'Sarah Chen')
+      const prevented = (selector) => {
+        return popup.evaluate((target) => {
+          const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+          document.querySelector(target).dispatchEvent(event)
+          return event.defaultPrevented
+        }, selector)
+      }
+      assert((await prevented('.ProseMirror p')) === false, 'editor text keeps the menu')
+      assert((await prevented('#root > div')) === true, 'window chrome suppresses it')
+    },
+  ],
+  [
+    'restores the scroll position on history back',
+    async ({ page }) => {
+      const popup = await openNoteWindow(page, 'Sarah Chen')
+      await editorOf(popup).getByText('Prefers async updates').click()
+      await pressLineEnd(popup)
+      const filler = Array.from({ length: 80 }, (_, index) => `\n- filler line ${index}`).join('')
+      await popup.keyboard.insertText(filler)
+      await popup.keyboard.press('Enter')
+      await popup.keyboard.type('[[Reflect Open')
+      await popup
+        .getByRole('option', { name: /Reflect Open/ })
+        .first()
+        .waitFor({ timeout: 10_000 })
+      await popup.keyboard.press('Enter')
+      const link = editorOf(popup)
+        .getByTestId('wikilink')
+        .filter({ hasText: 'Reflect Open' })
+        .last()
+      await link.scrollIntoViewIfNeeded()
+      const scrollTop = () => {
+        return popup.evaluate(() => {
+          const element = document.querySelector('.ProseMirror.reflect-note-surface')
+          for (let node = element; node; node = node.parentElement) {
+            if (node.scrollTop > 0) {
+              return node.scrollTop
+            }
+          }
+          return 0
+        })
+      }
+      const before = await scrollTop()
+      assert(before > 200, `scrolled down: ${before}`)
+      await link.click()
+      await waitUntil(async () => (await popup.title()) === 'Reflect Open', 'navigated')
+      await popup.keyboard.press('ControlOrMeta+[')
+      await waitUntil(async () => (await popup.title()) === 'Sarah Chen', 'back')
+      await waitUntil(async () => Math.abs((await scrollTop()) - before) < 40, 'scroll restored')
+    },
+  ],
+  [
     'leaves no portal state after every window closes',
     async ({ page, context }) => {
       const first = await openNoteWindow(page, 'Sarah Chen')
