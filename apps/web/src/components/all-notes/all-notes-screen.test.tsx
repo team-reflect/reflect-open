@@ -225,6 +225,39 @@ describe('AllNotesScreen', () => {
     await view.unmount()
   })
 
+  it('reorders the list when the setting changes', async () => {
+    const view = await renderScreen({ notes: pinOrderRows })
+    await expect.element(view.getByRole('button', { name: 'Fresh' })).toBeInTheDocument()
+    expect(rowPaths(view)).toEqual(['notes/fresh.md', 'notes/old-pin.md'])
+
+    view.core.settings.update({ allNotesPinnedFirst: 'on' })
+
+    await vi.waitFor(() => expect(rowPaths(view)).toEqual(['notes/old-pin.md', 'notes/fresh.md']))
+    await view.unmount()
+  })
+
+  it('lists a pinned daily note on the Pinned tab only', async () => {
+    const view = await renderScreen({
+      notes: [
+        { path: 'notes/fresh.md', title: 'Fresh', mtime: HEALTH_MTIME, preview: '' },
+        {
+          path: 'daily/2026-06-09.md',
+          title: '2026-06-09',
+          mtime: TOKYO_MTIME,
+          preview: '',
+          pinned: true,
+        },
+      ],
+    })
+    await expect.element(view.getByRole('button', { name: 'Fresh' })).toBeInTheDocument()
+    expect(rowPaths(view)).toEqual(['notes/fresh.md'])
+
+    await view.getByRole('button', { name: 'Pinned', exact: true }).click()
+
+    await vi.waitFor(() => expect(rowPaths(view)).toEqual(['daily/2026-06-09.md']))
+    await view.unmount()
+  })
+
   it('filters to the pinned notes through the route', async () => {
     const view = await renderScreen({ notes: pinOrderRows })
     await expect.element(view.getByText('Fresh')).toBeInTheDocument()
@@ -316,7 +349,7 @@ describe('AllNotesScreen', () => {
     await view.unmount()
   })
 
-  it('renders pinned tags from settings as tabs and filters through the route', async () => {
+  it('renders filter tags from settings as tabs and filters through the route', async () => {
     const view = await renderScreen()
     await expect.element(view.getByText('Health Stacked')).toBeInTheDocument()
 
@@ -406,7 +439,7 @@ describe('AllNotesScreen', () => {
     await view.unmount()
   })
 
-  it('offers unpinned tags in the Custom combobox and shows the chosen one', async () => {
+  it('offers the other tags in the Custom combobox and shows the chosen one', async () => {
     const view = await renderScreen()
 
     // `book` is pinned, so the combobox offers only `travel` (with its count).

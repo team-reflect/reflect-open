@@ -230,6 +230,17 @@ describe('MobileSettings', () => {
     await expectSettings(view, { timeFormat: '24h' })
   })
 
+  it('shows the pin order that auto resolves to, and writes the choice', async () => {
+    const view = await mount({ ios: true })
+    const toggle = page.getByRole('switch', { name: 'List pinned notes first' })
+
+    await expect.element(toggle).toBeChecked()
+    await userEvent.click(toggle)
+
+    await expectSettings(view, { allNotesPinnedFirst: 'off' })
+    await expect.element(toggle).not.toBeChecked()
+  })
+
   it('toggles the editor switches', async () => {
     const user = userEvent
     const view = await mount()
