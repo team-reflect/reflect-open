@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestNoteSession, createTestNoteSessionService } from '../testing/documents.ts'
 import { createTestIndexStoreService } from '../testing/index-store.ts'
-import { createTestIpcBridgeService } from '../testing/ipc.ts'
 import { createTestLoggerService } from '../testing/logger.ts'
-import { createNoteMoveService, NOTE_MOVED_EVENT } from './note-move-service.ts'
+import { createNoteMoveService } from './note-move-service.ts'
 import type { NoteSession } from './note-session-types.ts'
 
 /**
@@ -13,7 +12,6 @@ import type { NoteSession } from './note-session-types.ts'
  */
 
 function setup(options?: { sessions?: readonly NoteSession[]; moveError?: Error }) {
-  const ipc = createTestIpcBridgeService()
   const indexStore = createTestIndexStoreService({
     fail: (call) => (call.method === 'moveIndexed' ? options?.moveError : undefined),
   })
@@ -22,12 +20,12 @@ function setup(options?: { sessions?: readonly NoteSession[]; moveError?: Error 
     noteSessions.register({ session })
   }
   const logger = createTestLoggerService()
-  const noteMove = createNoteMoveService({ ipc, indexStore, noteSessions, logger })
+  const noteMove = createNoteMoveService({ indexStore, noteSessions, logger })
   const moves: Array<[string, string]> = []
   noteMove.onMoved((from, to) => {
     moves.push([from, to])
   })
-  return { ipc, indexStore, noteSessions, logger, noteMove, moves }
+  return { indexStore, noteSessions, logger, noteMove, moves }
 }
 
 describe('moveNote', () => {
@@ -135,36 +133,5 @@ describe('onMoved', () => {
 
     expect(heard).toEqual([['notes/a.md', 'notes/b.md']])
     expect(logger.getErrors()).toEqual([{ message: 'note-moved listener failed:', cause: failure }])
-  })
-})
-
-describe('followNativeMoves', () => {
-  it('follows each `note:moved` broadcast until unlistened', async () => {
-    const session = createTestNoteSession({ path: 'notes/a.md' })
-    const { noteMove, ipc, noteSessions, moves } = setup({ sessions: [session] })
-
-    const unlisten = noteMove.followNativeMoves()
-    await Promise.resolve()
-    ipc.emit(NOTE_MOVED_EVENT, { from: 'notes/a.md', to: 'notes/b.md' })
-
-    expect(session.path).toBe('notes/b.md')
-    expect(noteSessions.existingSessionFor('notes/b.md')).toBe(session)
-    expect(moves).toEqual([['notes/a.md', 'notes/b.md']])
-
-    unlisten()
-    ipc.emit(NOTE_MOVED_EVENT, { from: 'notes/b.md', to: 'notes/c.md' })
-    expect(moves).toEqual([['notes/a.md', 'notes/b.md']])
-  })
-
-  it('logs a payload that is not a move and follows nothing', () => {
-    const { noteMove, ipc, logger, moves } = setup()
-
-    noteMove.followNativeMoves()
-    ipc.emit(NOTE_MOVED_EVENT, { from: 'notes/a.md' })
-
-    expect(moves).toEqual([])
-    expect(logger.getErrors().map((entry) => entry.message)).toEqual([
-      'invalid note:moved payload:',
-    ])
   })
 })

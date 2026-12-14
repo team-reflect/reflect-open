@@ -1,17 +1,7 @@
-import type { EventName } from '@reflect/types'
-import { z } from 'zod'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { IndexStoreService } from '../indexing/index-store-service.ts'
-import { listenNow, type IpcBridgeService } from '../ipc/ipc-service.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { NoteSessionService } from './note-session-types.ts'
-
-/**
- * Event name the Rust move commands emit after their rows commit.
- */
-export const NOTE_MOVED_EVENT = 'note:moved' satisfies EventName
-
-const noteMovedSchema = z.object({ from: z.string(), to: z.string() })
 
 /**
  * Hears a landed note move (graph-relative `from` → `to` paths).
@@ -19,7 +9,6 @@ const noteMovedSchema = z.object({ from: z.string(), to: z.string() })
 export type NoteMovedListener = (from: string, to: string) => void
 
 export interface NoteMoveServiceDeps {
-  readonly ipc: IpcBridgeService
   readonly indexStore: IndexStoreService
   readonly noteSessions: NoteSessionService
   readonly logger: LoggerService
@@ -54,14 +43,6 @@ export interface NoteMoveService {
    */
   followHealedMove(from: string, to: string): void
   onMoved(listener: NoteMovedListener): Unlisten
-  /**
-   * Follow the Rust-side "note rows moved" broadcast (`note:moved`), emitted
-   * after a rename lands (`note_move_indexed`) or an external move is healed
-   * by id (`index_move`), with {@link NoteMoveService.followHealedMove}, so a
-   * secondary window with the note open retargets its session too. The origin
-   * window also followed in-process; the echo is idempotent.
-   */
-  followNativeMoves(): Unlisten
 }
 
 class NoteMoveServiceImpl implements NoteMoveService {
@@ -101,27 +82,6 @@ class NoteMoveServiceImpl implements NoteMoveService {
     return () => {
       this.#listeners.delete(listener)
     }
-  }
-
-  followNativeMoves(): Unlisten {
-    const { ipc, logger } = this.#deps
-    return listenNow(
-      () => {
-        return ipc.listen(NOTE_MOVED_EVENT, (payload) => {
-          const parsed = noteMovedSchema.safeParse(payload)
-          if (parsed.success) {
-            this.followHealedMove(parsed.data.from, parsed.data.to)
-          } else {
-            // Logged as an error: a dropped move leaves an open editor writing
-            // to a dead path.
-            logger.error('invalid note:moved payload:', parsed.error)
-          }
-        })
-      },
-      (cause) => {
-        logger.warn(`failed to listen for "${NOTE_MOVED_EVENT}"`, cause)
-      },
-    )
   }
 
   /**

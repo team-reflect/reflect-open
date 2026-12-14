@@ -24,7 +24,6 @@ import { WritableStore } from '../store.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import { createTestLoggerService } from './logger.ts'
 import { createTestIndexStoreService } from './index-store.ts'
-import { createTestIpcBridgeService } from './ipc.ts'
 import { createLinkedDailyNoteService } from '../documents/linked-daily-note-service.ts'
 import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import { createTestDatabaseService } from './database.ts'
@@ -268,10 +267,6 @@ class TestNoteMoveServiceImpl implements TestNoteMoveService {
     return this.#inner.onMoved(listener)
   }
 
-  followNativeMoves(): Unlisten {
-    return this.#inner.followNativeMoves()
-  }
-
   moved(): ReadonlyArray<readonly [from: string, to: string]> {
     return [...this.#moves]
   }
@@ -392,7 +387,6 @@ export function createTestNoteMoveService(
 ): TestNoteMoveService {
   return new TestNoteMoveServiceImpl(
     createNoteMoveService({
-      ipc: options?.ipc ?? createTestIpcBridgeService(),
       indexStore: options?.indexStore ?? createTestIndexStoreService(),
       noteSessions: options?.noteSessions ?? createTestNoteSessionService(),
       logger: options?.logger ?? createTestLoggerService(),

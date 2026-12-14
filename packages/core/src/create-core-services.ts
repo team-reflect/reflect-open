@@ -998,7 +998,7 @@ export function composeCoreServices(
   })
   const path = create.path({ transport: adapters.path })
   const mobileStorage = create.mobileStorage({ ipc })
-  const noteMove = create.noteMove({ ipc, indexStore, noteSessions, logger })
+  const noteMove = create.noteMove({ indexStore, noteSessions, logger })
   const captureInbox = create.captureInbox({ ipc })
   const webFetch = create.webFetch({ ipc })
   const pageDescriber = create.pageDescriber({ languageModel, logger })
