@@ -1,0 +1,29 @@
+diff --git a/dist/index.js b/dist/index.js
+index 90dc6de9d0a10ede8b259deae1d5fd817ba9f6af..cfd93f8643afaf1d785c38e550066591e8878610 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -361,16 +361,15 @@ function cleanEventListener(type) {
+ 	}
+ }
+ function useGlobalEventListener(host, type, listener) {
+-	const eventListener = listener;
+ 	return onMount(host, () => {
+-		const listeners = eventListenerMap.get(type);
+-		if (listeners.size === 0) addEventListener(type);
+-		listeners.increment(eventListener);
+-		return () => {
+-			if (listeners.get(eventListener) <= 1) listeners.delete(eventListener);
+-			else listeners.decrement(eventListener);
+-			if (listeners.size === 0) cleanEventListener(type);
+-		};
++		const target = host.ownerDocument.defaultView ?? window;
++		const abortController = new AbortController();
++		target.addEventListener(type, listener, {
++			capture: true,
++			passive: true,
++			signal: abortController.signal
++		});
++		return () => abortController.abort();
+ 	});
+ }
+ //#endregion

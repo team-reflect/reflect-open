@@ -183,6 +183,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@aria-ui/utils@0.1.8': 2240d6e5d209eeed7a7d4edb89eaa024901becacd8f4ae09e7367997c66ffda0
   '@base-ui/react@1.9.0': 612348ab9c334d8f0180eecc311564e8616c40ee5e87c3a8c980301e17b2de67
   mdast-util-gfm-autolink-literal@2.0.1: 1fd87652bc23282c7da331ac55c7aeabaf443ec44cc29811ca31a38f471671d2
 
@@ -6355,12 +6356,12 @@ snapshots:
   '@aria-ui/elements@0.2.0':
     dependencies:
       '@aria-ui/core': 0.2.1
-      '@aria-ui/utils': 0.1.8
+      '@aria-ui/utils': 0.1.8(patch_hash=2240d6e5d209eeed7a7d4edb89eaa024901becacd8f4ae09e7367997c66ffda0)
       '@floating-ui/dom': 1.8.0
       '@zag-js/dismissable': 1.47.0
       '@zag-js/dom-query': 1.47.0
 
-  '@aria-ui/utils@0.1.8':
+  '@aria-ui/utils@0.1.8(patch_hash=2240d6e5d209eeed7a7d4edb89eaa024901becacd8f4ae09e7367997c66ffda0)':
     dependencies:
       '@aria-ui/core': 0.2.1
       '@zag-js/dom-query': 1.47.0
@@ -7910,7 +7911,7 @@ snapshots:
     dependencies:
       '@aria-ui/core': 0.2.1
       '@aria-ui/elements': 0.2.0
-      '@aria-ui/utils': 0.1.8
+      '@aria-ui/utils': 0.1.8(patch_hash=2240d6e5d209eeed7a7d4edb89eaa024901becacd8f4ae09e7367997c66ffda0)
       '@floating-ui/dom': 1.8.0
       '@ocavue/utils': 1.13.0
       '@prosekit/core': 0.13.8(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.13.0)
