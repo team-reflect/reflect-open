@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.2...v0.23.0-beta.3) (2026-12-14)
+
+
+### Features
+
+* add pin order setting ([#2528](https://github.com/team-reflect/reflect-open/issues/2528)) ([3d06263](https://github.com/team-reflect/reflect-open/commit/3d06263d1b1c9c487601595d32701aed40172fd2))
+
 ## [0.23.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.1...v0.23.0-beta.2) (2026-12-12)
 
 
