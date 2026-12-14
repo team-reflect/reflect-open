@@ -17,12 +17,7 @@ import { useTagNavigation } from '@/editor/use-tag-navigation.ts'
 import { useMarkdownLinkClick } from '@/editor/use-markdown-link-click.ts'
 import { useWikiLinkNavigation } from '@/editor/use-wiki-link-navigation.ts'
 import { useTaskDraft } from '@/lib/tasks/use-task-draft.ts'
-import {
-  useEditorMarkdownSyntax,
-  useEditorSmoothCaretAnimation,
-  useEditorSpellCheck,
-  useTimeFormat,
-} from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 /**
  * A keyboard move between task rows: −1 up, +1 down; `span` extends the range (Shift).
@@ -125,10 +120,10 @@ function createTaskKeymap(
  * the task or the editor goes away.
  */
 export function TaskEditor({ task, ...handlers }: TaskEditorProps): ReactElement {
-  const timeFormat = useTimeFormat()
-  const editorMarkdownSyntax = useEditorMarkdownSyntax()
-  const editorSpellCheck = useEditorSpellCheck()
-  const editorSmoothCaretAnimation = useEditorSmoothCaretAnimation()
+  const timeFormat = useSetting('timeFormat')
+  const editorMarkdownSyntax = useSetting('editorMarkdownSyntax')
+  const editorSpellCheck = useSetting('editorSpellCheck')
+  const editorSmoothCaretAnimation = useSetting('editorSmoothCaretAnimation')
   const navigate = useWikiLinkNavigation()
   const onLinkClick = useMarkdownLinkClick(null)
   const onTagClick = useTagNavigation()

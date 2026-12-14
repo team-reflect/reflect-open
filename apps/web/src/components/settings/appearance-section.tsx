@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { ThemePreference } from '@reflect/core'
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils.ts'
-import { useThemeSetting } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { SettingsOptionCard } from './option-card.tsx'
@@ -21,7 +21,7 @@ const THEME_OPTIONS: ThemeOption[] = [
 ]
 
 export function AppearanceSection(): ReactElement {
-  const theme = useThemeSetting()
+  const theme = useSetting('theme')
   const { theme: themeService } = useAppServices()
 
   return (

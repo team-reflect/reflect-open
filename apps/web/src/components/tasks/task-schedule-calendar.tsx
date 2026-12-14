@@ -5,7 +5,7 @@ import { addMonthsToYearMonth, getYearMonth } from '@reflect/utils'
 import { formatDayLabel } from '@reflect/core'
 import { buildMonthGrid, formatMonthLabel, getWeekdayLabels } from '@reflect/app'
 import { cn } from '@/lib/utils.ts'
-import { useDateFormat, useWeekStartDay } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 interface TaskScheduleCalendarProps {
   /**
@@ -42,8 +42,8 @@ export function TaskScheduleCalendar({
   onSchedule,
   children,
 }: TaskScheduleCalendarProps): ReactElement {
-  const dateFormat = useDateFormat()
-  const weekStartDay = useWeekStartDay()
+  const dateFormat = useSetting('dateFormat')
+  const weekStartDay = useSetting('weekStartDay')
   const [month, setMonth] = useState(() => getYearMonth(today))
   // Re-anchor to today's month each time the popover opens, without an effect.
   const [wasOpen, setWasOpen] = useState(open)

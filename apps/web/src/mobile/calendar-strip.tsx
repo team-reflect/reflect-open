@@ -11,7 +11,7 @@ import { useWeekStrip } from '@/mobile/use-week-strip.ts'
 import { WeekRow } from '@/mobile/week-row.tsx'
 import { useStore } from '@/lib/use-store.ts'
 import { sidebarVisible, useGraphMenu } from '@/mobile/sidebar.ts'
-import { useWeekStartDay } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useRouterActions } from '@/routing/router.tsx'
 
 interface CalendarStripProps {
@@ -50,7 +50,7 @@ export function CalendarStrip({
   plus,
 }: CalendarStripProps): ReactElement {
   const { haptics } = useMobileServices()
-  const weekStartDay = useWeekStartDay()
+  const weekStartDay = useSetting('weekStartDay')
   const { navigate } = useRouterActions()
   const { scrollerRef, weekWindow, displayedWeekStart, showWeekOf } = useWeekStrip(
     date,

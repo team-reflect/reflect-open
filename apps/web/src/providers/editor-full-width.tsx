@@ -1,5 +1,5 @@
 import { useEffect, type ReactElement } from 'react'
-import { useEditorFullWidth } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 /**
  * Applies the desktop note-width preference to every note surface.
@@ -9,7 +9,7 @@ import { useEditorFullWidth } from '@/providers/settings-provider.tsx'
  * mobile-specific gutter is unchanged.
  */
 export function EditorFullWidthEffect(): ReactElement | null {
-  const fullWidth = useEditorFullWidth()
+  const fullWidth = useSetting('editorFullWidth')
 
   useEffect(() => {
     const root = document.documentElement

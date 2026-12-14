@@ -8,7 +8,7 @@ import {
   useClassicAccess,
   useClassicSignOut,
 } from '@/mobile/use-classic-access.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
 /**
@@ -45,7 +45,7 @@ export function useSubscriptionControls(): SubscriptionControls {
   const classicAccess = useClassicAccess()
   const classicSignOut = useClassicSignOut()
   const { opener } = useAppServices()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const [, setPaywallRequested] = usePaywallRequested()
   const iap = useIapRestoreRedeem()
 

@@ -6,7 +6,7 @@ import { splitFrontmatter, formatDayLabel } from '@reflect/core'
 import type { NoteEntry } from '@reflect/app'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
@@ -24,7 +24,7 @@ interface NotePreviewProps {
 
 export function NotePreview({ entry }: NotePreviewProps): ReactElement {
   const graph = useGraphInfo()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const { noteDocuments } = useCoreServices()
   const { resolveImageUrl, resolveWikiEmbed } = useNoteAttachments(entry.path)
   const { data, isError } = useQuery({

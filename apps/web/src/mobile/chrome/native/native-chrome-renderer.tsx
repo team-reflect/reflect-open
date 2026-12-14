@@ -41,7 +41,7 @@ import {
   type NativeSidebarState,
 } from '@/mobile/chrome/native/protocol.ts'
 import { sidebarVisible, useSidebar } from '@/mobile/sidebar.ts'
-import { useThemeSetting } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useRouterActions, useRouterState, useScreenEntry } from '@/routing/router.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 
@@ -249,7 +249,7 @@ function NativeShellBars({ tab, keyboardVisible, onSelectTab }: ShellBarsProps):
   const modal = useStore(renderer.modal)
   const fullscreen = useStore(renderer.fullscreen)
   const toolbar = useFormattingToolbar()
-  const theme = useThemeSetting()
+  const theme = useSetting('theme')
   const { nativeChrome } = useAppServices()
   const toasts = useToastController()
   const sidebar = useSidebar()
@@ -367,7 +367,7 @@ function NativeShellBars({ tab, keyboardVisible, onSelectTab }: ShellBarsProps):
  * it shows no native bars.
  */
 function NativeNoChrome(): null {
-  const theme = useThemeSetting()
+  const theme = useSetting('theme')
   const { nativeChrome } = useAppServices()
   useEffect(() => {
     nativeChrome.postState(buildNoChromeState(theme))

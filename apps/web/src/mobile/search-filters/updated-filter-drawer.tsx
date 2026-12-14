@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { useFrozen } from '@/lib/use-frozen.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { UPDATED_PRESETS, type UpdatedFilter } from '@reflect/core'
 import { updatedRangeFilter } from '@reflect/app'
@@ -26,7 +26,7 @@ export function UpdatedFilterDrawer({
   current,
   onApply,
 }: UpdatedFilterDrawerProps): ReactElement {
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const { paletteSearch } = useAppServices()
   const [fromIso, setFromIso] = useState('')
   const [toIso, setToIso] = useState('')

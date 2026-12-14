@@ -26,7 +26,7 @@ import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { useAiPrompts } from '@/hooks/use-ai-prompts.ts'
 import { useAiProviders } from '@/hooks/use-ai-providers.ts'
 import { useRouterActions } from '@/routing/router.tsx'
-import { useEditorSelectionAiButton } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
@@ -103,7 +103,7 @@ export function useEditorAiMenu({
 }: EditorAiMenuOptions): EditorAiMenuValue {
   const toastController = useToastController()
   const { providers } = useAiProviders()
-  const editorSelectionAiButton = useEditorSelectionAiButton()
+  const editorSelectionAiButton = useSetting('editorSelectionAiButton')
   const { selectionTransform } = useCoreServices()
   const { prompts } = useAiPrompts()
   const { navigate } = useRouterActions()

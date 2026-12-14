@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 import type { ClassicSignIn } from '@/mobile/use-classic-access.ts'
 import { type DateFormat, formatFullDate } from '@reflect/core'
 import { useCoreServices } from '@/services/services-provider.tsx'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 type StepState = 'done' | 'active' | 'pending' | 'failed'
 
@@ -95,7 +95,7 @@ function StepIcon({ state }: { state: StepState }): ReactElement {
  */
 export function ClassicSignInProgress({ signIn }: { signIn: ClassicSignIn }): ReactElement | null {
   const { classicAccess: classic, logger } = useCoreServices()
-  const screen = screenFor(signIn, useDateFormat())
+  const screen = screenFor(signIn, useSetting('dateFormat'))
   if (screen === null) return null
   const { mutation } = signIn
 

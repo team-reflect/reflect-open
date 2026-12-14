@@ -20,7 +20,7 @@ import {
   useCalendarChangeInvalidation,
   useCalendars,
 } from '@/lib/use-calendar.ts'
-import { useCalendarEnabled, useCalendarIds } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
 
@@ -37,8 +37,8 @@ const ACTION_BUTTON_CLASS =
  * elsewhere.
  */
 export function CalendarIntegrationField(): ReactElement | null {
-  const calendarEnabled = useCalendarEnabled()
-  const calendarIds = useCalendarIds()
+  const calendarEnabled = useSetting('calendarEnabled')
+  const calendarIds = useSetting('calendarIds')
   const queryClient = useQueryClient()
   const { opener, calendarEvents } = useAppServices()
   const status = useCalendarAuthorization(calendarEnabled)

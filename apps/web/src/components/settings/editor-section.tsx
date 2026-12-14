@@ -2,17 +2,7 @@ import type { ReactElement } from 'react'
 import type { EditorMarkdownSyntax, EditorTextSize } from '@reflect/core'
 import { AI_MENU_BINDING } from '@/editor/keymap.ts'
 import { cn } from '@/lib/utils.ts'
-import {
-  useEditorBulletAfterHeading,
-  useEditorDefaultBullet,
-  useEditorFullWidth,
-  useEditorMarkdownSyntax,
-  useEditorSelectionAiButton,
-  useEditorSmoothCaretAnimation,
-  useEditorSpellCheck,
-  useEditorTextSize,
-  useSettingsService,
-} from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { KeyboardShortcutsField } from './keyboard-shortcuts-field.tsx'
@@ -69,14 +59,14 @@ const TEXT_SIZE_OPTIONS: TextSizeOption[] = [
 ]
 
 export function EditorSection(): ReactElement {
-  const editorMarkdownSyntax = useEditorMarkdownSyntax()
-  const editorTextSize = useEditorTextSize()
-  const editorFullWidth = useEditorFullWidth()
-  const editorSpellCheck = useEditorSpellCheck()
-  const editorDefaultBullet = useEditorDefaultBullet()
-  const editorBulletAfterHeading = useEditorBulletAfterHeading()
-  const editorSmoothCaretAnimation = useEditorSmoothCaretAnimation()
-  const editorSelectionAiButton = useEditorSelectionAiButton()
+  const editorMarkdownSyntax = useSetting('editorMarkdownSyntax')
+  const editorTextSize = useSetting('editorTextSize')
+  const editorFullWidth = useSetting('editorFullWidth')
+  const editorSpellCheck = useSetting('editorSpellCheck')
+  const editorDefaultBullet = useSetting('editorDefaultBullet')
+  const editorBulletAfterHeading = useSetting('editorBulletAfterHeading')
+  const editorSmoothCaretAnimation = useSetting('editorSmoothCaretAnimation')
+  const editorSelectionAiButton = useSetting('editorSelectionAiButton')
   const settingsService = useSettingsService()
   const { keymap } = useAppServices()
 

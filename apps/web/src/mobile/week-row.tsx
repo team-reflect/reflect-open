@@ -4,7 +4,7 @@ import { formatDayLabel } from '@reflect/core'
 import { cn } from '@/lib/utils.ts'
 import { hapticImpactLight } from '@/mobile/haptics.ts'
 import { useMobileServices } from '@/mobile/mobile-services.ts'
-import { useDateFormat } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 interface WeekRowProps {
   /**
@@ -40,7 +40,7 @@ function WeekRowComponent({
   onSelect,
 }: WeekRowProps): ReactElement {
   const { haptics } = useMobileServices()
-  const dateFormat = useDateFormat()
+  const dateFormat = useSetting('dateFormat')
   const days = Array.from({ length: 7 }, (_, index) => addDaysToIsoDate(weekStart, index))
   const selectedIndex = selectedDay ? days.indexOf(selectedDay) : -1
   return (

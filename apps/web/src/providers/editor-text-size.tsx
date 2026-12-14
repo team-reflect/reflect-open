@@ -1,5 +1,5 @@
 import { useEffect, type ReactElement } from 'react'
-import { useEditorTextSize } from '@/providers/settings-provider.tsx'
+import { useSetting } from '@/providers/settings-provider.tsx'
 
 /**
  * Mirrors the `editorTextSize` setting onto `[data-editor-text-size]` on
@@ -7,7 +7,7 @@ import { useEditorTextSize } from '@/providers/settings-provider.tsx'
  * variable.
  */
 export function EditorTextSizeEffect(): ReactElement | null {
-  const textSize = useEditorTextSize()
+  const textSize = useSetting('editorTextSize')
 
   useEffect(() => {
     document.documentElement.setAttribute('data-editor-text-size', textSize)
