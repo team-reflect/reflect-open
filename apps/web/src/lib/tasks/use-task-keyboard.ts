@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { previousTaskKey, todaysDailyTarget, type OpenTask, type TaskCommands } from '@reflect/core'
 import { getIsComposing, isModEvent } from '@meowdown/core'
 import type { TaskSelection } from '@/lib/tasks/use-task-selection.ts'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 import { noop } from '@ocavue/utils'
 
 export interface TaskKeyboardOptions {
@@ -242,9 +243,11 @@ export function useTaskKeyboard({
     }
   })
 
+  const ownerWindow = useOwnerWindow()
   useEffect(() => {
     const listener = (event: KeyboardEvent): void => handlerRef.current(event)
-    document.addEventListener('keydown', listener)
-    return () => document.removeEventListener('keydown', listener)
-  }, [])
+    const ownerDocument = ownerWindow.document
+    ownerDocument.addEventListener('keydown', listener)
+    return () => ownerDocument.removeEventListener('keydown', listener)
+  }, [ownerWindow])
 }

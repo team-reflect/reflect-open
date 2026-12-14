@@ -303,6 +303,25 @@ const STEPS = [
     },
   ],
   [
+    'runs the Tasks keyboard shortcuts in the window that shows Tasks',
+    async ({ page }) => {
+      const popup = await openNoteWindow(page, 'Sarah Chen')
+      await newLine(popup)
+      await popup.keyboard.type('[Tasks](reflect://tasks) ')
+      const link = popup.locator('a.md-link', { hasText: 'Tasks' })
+      await link.waitFor()
+      await link.click()
+      await popup
+        .getByRole('button', { name: /filter/i })
+        .first()
+        .waitFor({ timeout: 10_000 })
+      await popup.locator('body').click({ position: { x: 4, y: 200 } })
+      await popup.keyboard.press('ControlOrMeta+Shift+e')
+      await popup.getByRole('menu').waitFor({ timeout: 5000 })
+      assert((await page.getByRole('menu').count()) === 0, 'main shows no menu')
+    },
+  ],
+  [
     'restores the scroll position on history back',
     async ({ page }) => {
       const popup = await openNoteWindow(page, 'Sarah Chen')

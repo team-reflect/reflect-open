@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { isModEvent } from '@meowdown/core'
 import type { ListSelection } from '@/lib/selection/use-list-selection.ts'
 import type { ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 import { noop } from '@ocavue/utils'
 
 export interface AllNotesKeyboardOptions {
@@ -128,9 +129,11 @@ export function useAllNotesKeyboard({
     }
   })
 
+  const ownerWindow = useOwnerWindow()
   useEffect(() => {
     const listener = (event: KeyboardEvent): void => handlerRef.current(event)
-    document.addEventListener('keydown', listener)
-    return () => document.removeEventListener('keydown', listener)
-  }, [])
+    const ownerDocument = ownerWindow.document
+    ownerDocument.addEventListener('keydown', listener)
+    return () => ownerDocument.removeEventListener('keydown', listener)
+  }, [ownerWindow])
 }
