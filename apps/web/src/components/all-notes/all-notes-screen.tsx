@@ -7,8 +7,9 @@ import {
   type MouseEvent,
   type ReactElement,
 } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { canTrashNote, foldTag } from '@reflect/core'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import type { VirtualizerHandle } from 'virtua'
+import { canTrashNote } from '@reflect/core'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
 import { useNoteLinkNavigation, type ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
@@ -16,15 +17,13 @@ import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useOpenNoteMenu } from '@/lib/notes/use-open-note-menu.ts'
 import { useListSelection } from '@/lib/selection/use-list-selection.ts'
-import { useFrozen } from '@/lib/use-frozen.ts'
 import { useScrollRestoration } from '@/lib/use-scroll-restoration.ts'
-import { useScrollToIndexBridge } from '@/lib/use-scroll-to-index-bridge.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import { routeForPath } from '@reflect/app'
+import { buildAllNotesSearch, EMPTY_ALL_NOTES_FILTERS, routeForPath } from '@reflect/app'
 import { useRouterActions } from '@/routing/router.tsx'
-import { useCoreServices } from '@/services/services-provider.tsx'
+import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 import { AllNotesFilters } from './all-notes-filters.tsx'
-import { AllNotesTable } from './all-notes-table.tsx'
+import { AllNotesTable, scrollRowIntoView } from './all-notes-table.tsx'
 import { AllNotesTrashDialog } from './all-notes-trash-dialog.tsx'
 import { NewNoteButton } from './new-note-button.tsx'
 import { useAllNotesKeyboard } from './use-all-notes-keyboard.ts'
@@ -53,7 +52,8 @@ interface AllNotesScreenProps {
  */
 export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   const graph = useGraphInfo()
-  const { noteList } = useCoreServices()
+  const { indexQuery } = useCoreServices()
+  const { allNotesSearch } = useAppServices()
   const { navigate } = useRouterActions()
   const navigateNoteLink = useNoteLinkNavigation()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -62,23 +62,28 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
 
   const enabled = graph !== null
 
-  const { data: indexedNotes } = useQuery({
-    queryKey: queryKeys.index.allNotesWithTag(graph?.root, tag === null ? null : foldTag(tag)),
-    queryFn: () => noteList.listNotes({ tag }),
+  const parsed = useMemo(() => buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, tag), [tag])
+  const { data: indexedNotes, isPlaceholderData } = useQuery({
+    queryKey: queryKeys.index.allNotesSearch(graph?.root, 'lexical', parsed),
+    queryFn: () => allNotesSearch.search(parsed, { hybrid: false }),
     enabled,
+    // The last loaded list while a filter switch loads the next, so the table
+    // doesn't flash empty.
+    placeholderData: keepPreviousData,
   })
-  // Unfiltered, the list holds every note that can be trashed.
-  const liveNotes = useNoteRows(indexedNotes, { complete: tag === null })
+  // Unfiltered, the list holds every note that can be trashed; a held
+  // previous list may not.
+  const notes = useNoteRows(indexedNotes, {
+    complete: tag === null && !isPlaceholderData,
+  })
   const { data: facets } = useQuery({
     queryKey: queryKeys.index.allNotesTags(graph?.root),
-    queryFn: () => noteList.listNoteTags(),
+    queryFn: () => indexQuery.listNoteTags(),
     enabled,
   })
 
-  const ready = liveNotes !== undefined
-  // The last loaded list while a tag switch loads the next, so the table
-  // doesn't flash empty. The scroll restore still waits for the live list.
-  const notes = useFrozen(!ready, liveNotes)
+  // The scroll restore waits for the live list.
+  const ready = !isPlaceholderData && notes !== undefined
   const { onScroll } = useScrollRestoration(scrollRef, ready)
 
   // Render order, flat.
@@ -119,11 +124,7 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   const openTrashConfirm = useCallback(() => {
     requestTrash(trashableSelectedPaths, true)
   }, [requestTrash, trashableSelectedPaths])
-  const closeTrashConfirm = useCallback((open: boolean) => {
-    if (!open) {
-      setPendingTrash(null)
-    }
-  }, [])
+  const closeTrashConfirm = useCallback(() => setPendingTrash(null), [])
   const { clear: clearSelection, getSelected } = selection
   const onTrashed = useCallback(() => {
     if (pendingTrash?.inSelection ?? false) {
@@ -156,9 +157,11 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
     [notes, getSelected, openNoteMenu, requestTrash],
   )
 
-  // The table owns the virtualizer; the bridge lets the keyboard nav pull an
-  // off-screen (unmounted) row into view through the virtualizer's scrollToIndex.
-  const { scrollToIndex, registerScrollToIndex } = useScrollToIndexBridge()
+  const virtualizerRef = useRef<VirtualizerHandle>(null)
+  const scrollToIndex = useCallback(
+    (index: number) => scrollRowIntoView(virtualizerRef.current, index),
+    [],
+  )
 
   useAllNotesKeyboard({
     selection,
@@ -216,10 +219,10 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
       >
         <AllNotesTable
           notes={notes}
-          tag={tag}
+          emptyMessage={tag === null ? 'No notes yet.' : `No notes tagged #${tag}.`}
           selection={selection}
           onOpen={openNote}
-          registerScrollToIndex={registerScrollToIndex}
+          virtualizerRef={virtualizerRef}
         />
       </div>
 

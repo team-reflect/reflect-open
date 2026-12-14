@@ -23,7 +23,6 @@ export {
 export { type DailyNotesRange } from '../daily/daily-note-service.ts'
 export { type WikiLinkSuggestionResult } from './queries-shared.ts'
 
-export { type NoteListOptions, type RecentNotesOptions } from './note-list-service.ts'
 export {
   aliasHint,
   rankWikiSuggestions,

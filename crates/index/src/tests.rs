@@ -25,9 +25,6 @@ use super::read::chat::{conversations, messages};
 use super::read::daily::{dates_in_range, notes_in_range};
 use super::read::embed::chunk_hashes;
 use super::read::embed::{related_chunks, semantic_chunks};
-use super::read::lists::{
-    list_notes, list_notes_query, list_tags_query, note_tags, recent_notes, recent_notes_query,
-};
 use super::read::meta::meta;
 use super::read::notes::privacy;
 use super::read::notes::{
@@ -36,10 +33,12 @@ use super::read::notes::{
 };
 use super::read::search::{RankedOptions, ranked_query, ranked_query_plan, recall_query, search};
 use super::read::stats::graph_stats;
+use super::read::stats::note_count as count_notes;
 use super::read::suggest::{
     key_winners, tags as suggest_tags, tags_query, title_candidates_query, wiki_candidates,
     winning_aliases,
 };
+use super::read::tags::note_tags;
 use super::read::tasks::tasks;
 use super::read::visits::visited_notes;
 use super::read::wiki::{
@@ -50,7 +49,7 @@ use super::text::fts::build_fts_match;
 use super::visit_write::record;
 use super::write::{apply_note, claim_tier, clear_index, move_note, touch_note};
 use super::{Applied, FileIndexConnections, IndexConnections, IndexSession};
-use reflect_types::{BacklinkSourceCursor, SearchRequest};
+use reflect_types::{BacklinkSourceCursor, SearchHitRow, SearchRequest};
 
 fn migrated() -> Connection {
     // Registers sqlite-vec before migrating: the 0002 migration creates a
@@ -2768,7 +2767,7 @@ fn owner_reads_find_notes_by_asset_and_by_person_email() {
 }
 
 #[test]
-fn note_lists_order_pins_first_and_attach_tags() {
+fn recall_feed_orders_filters_and_attaches_tags() {
     let conn = migrated();
     let mut old_pinned = tagged_note("notes/pinned.md", "Pinned", &["Zeta", "alpha"]);
     old_pinned.is_pinned = true;
@@ -2789,16 +2788,20 @@ fn note_lists_order_pins_first_and_attach_tags() {
     for indexed in [&old_pinned, &newer, &older, &secret, &daily] {
         apply_note(&conn, indexed).unwrap();
     }
-    let paths = |tag: Option<&str>| -> Vec<String> {
-        list_notes(&conn, tag)
-            .unwrap()
-            .into_iter()
-            .map(|entry| entry.path)
-            .collect()
-    };
+    let feed = |request: SearchRequest| -> Vec<SearchHitRow> { search(&conn, &request).unwrap() };
+    let paths =
+        |hits: Vec<SearchHitRow>| -> Vec<String> { hits.into_iter().map(|hit| hit.path).collect() };
 
+    let all = feed(SearchRequest {
+        notes_only: true,
+        pinned_first: true,
+        include_tags: true,
+        ..SearchRequest::default()
+    });
+    assert_eq!(all[0].tags, ["alpha", "Zeta"]);
+    assert_eq!(all[3].tags, Vec::<String>::new());
     assert_eq!(
-        paths(None),
+        paths(all),
         [
             "notes/pinned.md",
             "notes/secret.md",
@@ -2806,9 +2809,19 @@ fn note_lists_order_pins_first_and_attach_tags() {
             "notes/older.md"
         ]
     );
+    // Without `include_tags` the hits carry no tags.
+    let untagged = feed(SearchRequest {
+        notes_only: true,
+        ..SearchRequest::default()
+    });
+    assert!(untagged.iter().all(|hit| hit.tags.is_empty()));
     // A tag also lists the daily notes that carry it.
     assert_eq!(
-        paths(Some("alpha")),
+        paths(feed(SearchRequest {
+            tag_keys: vec!["alpha".to_string()],
+            pinned_first: true,
+            ..SearchRequest::default()
+        })),
         [
             "notes/pinned.md",
             "notes/secret.md",
@@ -2816,24 +2829,17 @@ fn note_lists_order_pins_first_and_attach_tags() {
             "daily/2026-01-02.md"
         ]
     );
-    assert_eq!(paths(Some("nothing")), Vec::<String>::new());
-    let all = list_notes(&conn, None).unwrap();
-    assert!(all[0].is_pinned);
-    assert_eq!(all[0].tags, ["alpha", "Zeta"]);
-    assert_eq!(all[3].tags, Vec::<String>::new());
-
-    let recent = |limit, tag: Option<&str>| -> Vec<String> {
-        recent_notes(&conn, limit, tag)
-            .unwrap()
-            .into_iter()
-            .map(|row| row.path)
-            .collect()
-    };
-    assert_eq!(recent(2, None), ["notes/newer.md", "notes/older.md"]);
     assert_eq!(
-        recent(5, Some("alpha")),
+        paths(feed(SearchRequest {
+            tag_keys: vec!["alpha".to_string()],
+            notes_only: true,
+            exclude_private: true,
+            limit: Some(5),
+            ..SearchRequest::default()
+        })),
         ["notes/newer.md", "notes/pinned.md"]
     );
+    assert_eq!(count_notes(&conn).unwrap(), 4);
 
     let facets: Vec<(String, u32)> = note_tags(&conn)
         .unwrap()
@@ -3429,96 +3435,6 @@ fn layout_breaks_at_clauses_outside_strings() {
     );
 }
 
-#[test]
-fn list_notes_sql_lists_every_note() {
-    check_sql(
-        &list_notes_query(None),
-        expect![[r#"
-            SELECT "notes"."path", "notes"."title", "notes"."mtime", "notes"."preview", "notes"."is_pinned"
-              FROM "notes"
-              WHERE "notes"."kind" = 'note'
-              ORDER BY "notes"."is_pinned" DESC, "notes"."pinned_order" IS NULL ASC, "notes"."pinned_order" ASC, "notes"."mtime" DESC, "notes"."path" ASC
-            []"#]],
-    );
-}
-
-#[test]
-fn list_notes_sql_lists_the_notes_of_a_tag() {
-    check_sql(
-        &list_notes_query(Some("a")),
-        expect![[r#"
-            SELECT DISTINCT "notes"."path", "notes"."title", "notes"."mtime", "notes"."preview", "notes"."is_pinned", "notes"."pinned_order"
-              FROM "tags"
-              INNER JOIN "notes" ON "notes"."path" = "tags"."note_path"
-              WHERE "tags"."tag_key" = ?
-              AND "notes"."kind" IN ('note', 'daily')
-              ORDER BY "notes"."is_pinned" DESC, "notes"."pinned_order" IS NULL ASC, "notes"."pinned_order" ASC, "notes"."mtime" DESC, "notes"."path" ASC
-            [String(Some("a"))]"#]],
-    );
-}
-
-#[test]
-fn list_tags_sql_reads_the_tags_of_every_note() {
-    check_sql(
-        &list_tags_query(None),
-        expect![[r#"
-            SELECT "tags"."note_path", "tags"."tag"
-              FROM "tags"
-              INNER JOIN "notes" ON "notes"."path" = "tags"."note_path"
-              WHERE "notes"."kind" = 'note'
-              ORDER BY "tags"."tag_key" ASC
-            []"#]],
-    );
-}
-
-#[test]
-fn list_tags_sql_reads_the_tags_of_the_notes_of_a_tag() {
-    check_sql(
-        &list_tags_query(Some("a")),
-        expect![[r#"
-            SELECT DISTINCT "tags"."note_path", "tags"."tag"
-              FROM "tags"
-              INNER JOIN "notes" ON "notes"."path" = "tags"."note_path"
-              INNER JOIN "tags" AS "filter_tags" ON "filter_tags"."note_path" = "notes"."path"
-              WHERE "filter_tags"."tag_key" = ?
-              AND "notes"."kind" IN ('note', 'daily')
-              ORDER BY "tags"."tag_key" ASC
-            [String(Some("a"))]"#]],
-    );
-}
-
-#[test]
-fn recent_notes_sql_lists_every_note() {
-    check_sql(
-        &recent_notes_query(5, None),
-        expect![[r#"
-            SELECT "notes"."path", "notes"."title", "notes"."preview", "notes"."mtime", "notes"."is_private"
-              FROM "notes"
-              WHERE "notes"."kind" = 'note'
-              AND "notes"."is_private" = 0
-              ORDER BY "notes"."mtime" DESC, "notes"."path" ASC
-              LIMIT ?
-            [BigUnsigned(Some(5))]"#]],
-    );
-}
-
-#[test]
-fn recent_notes_sql_lists_the_notes_of_a_tag() {
-    check_sql(
-        &recent_notes_query(5, Some("a")),
-        expect![[r#"
-            SELECT DISTINCT "notes"."path", "notes"."title", "notes"."preview", "notes"."mtime", "notes"."is_private"
-              FROM "tags"
-              INNER JOIN "notes" ON "notes"."path" = "tags"."note_path"
-              WHERE "tags"."tag_key" = ?
-              AND "notes"."kind" = 'note'
-              AND "notes"."is_private" = 0
-              ORDER BY "notes"."mtime" DESC, "notes"."path" ASC
-              LIMIT ?
-            [String(Some("a")), BigUnsigned(Some(5))]"#]],
-    );
-}
-
 fn cursor() -> BacklinkSourceCursor {
     BacklinkSourceCursor {
         recency_ms: 100,
@@ -3712,7 +3628,7 @@ fn recall_sql_lists_every_note() {
     check_sql(
         &recall_query(&SearchRequest::default()),
         expect![[r#"
-            SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned"
+            SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."is_private"
               FROM "notes"
               WHERE "notes"."kind" <> 'template'
               ORDER BY "notes"."mtime" DESC, "notes"."path" ASC
@@ -3729,7 +3645,7 @@ fn recall_sql_lists_daily_notes() {
     check_sql(
         &recall_query(&request),
         expect![[r#"
-            SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned"
+            SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."is_private"
               FROM "notes"
               WHERE "notes"."kind" <> 'template'
               AND "notes"."daily_date" IS NOT NULL
@@ -3743,7 +3659,7 @@ fn recall_sql_applies_every_filter() {
     check_sql(
         &recall_query(&filtered_search("")),
         expect![[r#"
-            SELECT DISTINCT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned"
+            SELECT DISTINCT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."is_private"
               FROM "tags"
               INNER JOIN "notes" ON "notes"."path" = "tags"."note_path"
               WHERE "tags"."tag_key" = ?
@@ -3770,11 +3686,8 @@ fn recall_sql_applies_every_filter() {
     );
 }
 
-fn ranked_sql(request: &SearchRequest, exclude_private: bool, expected: Expect) {
-    let options = RankedOptions {
-        exclude_private,
-        snippet_tokens: 10,
-    };
+fn ranked_sql(request: &SearchRequest, expected: Expect) {
+    let options = RankedOptions { snippet_tokens: 10 };
     let fts_match = build_fts_match(&request.text).unwrap();
     check_sql(&ranked_query(request, fts_match, options), expected);
 }
@@ -3783,18 +3696,17 @@ fn ranked_sql(request: &SearchRequest, exclude_private: bool, expected: Expect) 
 fn ranked_sql_matches_text() {
     ranked_sql(
         &text_search("car trip"),
-        false,
         expect![[r#"
             WITH "lexical" AS  MATERIALIZED (SELECT "search_fts"."path" AS "path", highlight("search_fts", 1, ?, ?) AS "fts_highlighted_title", snippet("search_fts", 2, ?, ?, '…', 10) AS "snippet", bm25("search_fts", 0, 10, 1) AS "rank"
                 FROM "search_fts"
                 WHERE "search_fts" MATCH ?)
-              SELECT "fn"."path", "fn"."title", "fn"."daily_date", "fn"."preview", "fn"."mtime", "fn"."is_pinned", "lexical"."fts_highlighted_title", "lexical"."snippet", (CASE
+              SELECT "fn"."path", "fn"."title", "fn"."daily_date", "fn"."preview", "fn"."mtime", "fn"."is_pinned", "fn"."is_private", "lexical"."fts_highlighted_title", "lexical"."snippet", (CASE
                 WHEN (instr(COALESCE("lexical"."snippet", ''), ?) > 0
                   OR (NOT (instr(' ' || "fn"."title_key", ?) > 0
                       AND instr(' ' || "fn"."title_key", ?) > 0)))
                 THEN COALESCE("lexical"."rank", 0)
                 ELSE 0 END) AS "score"
-              FROM (SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."title_key"
+              FROM (SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."is_private", "notes"."title_key"
                 FROM "notes"
                 WHERE "notes"."kind" <> 'template') AS "fn"
               LEFT JOIN "lexical" ON "lexical"."path" = "fn"."path"
@@ -3817,22 +3729,23 @@ fn ranked_sql_matches_text() {
 #[test]
 fn ranked_sql_applies_every_filter_and_skips_private_notes() {
     ranked_sql(
-        &filtered_search("car trip"),
-        true,
+        &SearchRequest {
+            exclude_private: true,
+            ..filtered_search("car trip")
+        },
         expect![[r#"
             WITH "lexical" AS  MATERIALIZED (SELECT "search_fts"."path" AS "path", highlight("search_fts", 1, ?, ?) AS "fts_highlighted_title", snippet("search_fts", 2, ?, ?, '…', 10) AS "snippet", bm25("search_fts", 0, 10, 1) AS "rank"
                 FROM "search_fts"
                 WHERE "search_fts" MATCH ?)
-              SELECT "fn"."path", "fn"."title", "fn"."daily_date", "fn"."preview", "fn"."mtime", "fn"."is_pinned", "lexical"."fts_highlighted_title", "lexical"."snippet", (CASE
+              SELECT "fn"."path", "fn"."title", "fn"."daily_date", "fn"."preview", "fn"."mtime", "fn"."is_pinned", "fn"."is_private", "lexical"."fts_highlighted_title", "lexical"."snippet", (CASE
                 WHEN (instr(COALESCE("lexical"."snippet", ''), ?) > 0
                   OR (NOT (instr(' ' || "fn"."title_key", ?) > 0
                       AND instr(' ' || "fn"."title_key", ?) > 0)))
                 THEN COALESCE("lexical"."rank", 0)
                 ELSE 0 END) AS "score"
-              FROM (SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."title_key"
+              FROM (SELECT "notes"."path", "notes"."title", "notes"."daily_date", "notes"."preview", "notes"."mtime", "notes"."is_pinned", "notes"."is_private", "notes"."title_key"
                 FROM "notes"
                 WHERE "notes"."kind" <> 'template'
-                AND "notes"."is_private" = 0
                 AND EXISTS(SELECT 1
                   FROM "tags" AS "filter_tags"
                   WHERE "filter_tags"."note_path" = "notes"."path"
@@ -3843,6 +3756,7 @@ fn ranked_sql_applies_every_filter_and_skips_private_notes() {
                   AND "filter_tags"."tag_key" = ?)
                 AND "notes"."kind" = 'note'
                 AND "notes"."is_pinned" = 1
+                AND "notes"."is_private" = 0
                 AND EXISTS(SELECT 1
                   FROM "backlinks"
                   WHERE "backlinks"."source_path" = "notes"."path"

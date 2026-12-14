@@ -23,6 +23,10 @@ import {
   type ContextMenuService,
 } from './commands/context-menu-service.ts'
 import {
+  createAllNotesSearchService,
+  type AllNotesSearchService,
+} from './search/all-notes-search-service.ts'
+import {
   createPaletteSearchService,
   type PaletteSearchService,
 } from './search/palette-search-service.ts'
@@ -138,6 +142,7 @@ export interface AppServices {
   readonly appMenu: AppMenuService
   readonly contextMenu: ContextMenuService
   readonly paletteSearch: PaletteSearchService
+  readonly allNotesSearch: AllNotesSearchService
   readonly exceptionTelemetry: ExceptionTelemetryService
   readonly theme: ThemeService
   readonly update: UpdateService
@@ -192,8 +197,12 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     retrieval: core.retrieval,
     indexQuery: core.indexQuery,
     commands,
+  })
+  const allNotesSearch = createAllNotesSearchService({
+    search: core.search,
+    retrieval: core.retrieval,
+    indexQuery: core.indexQuery,
     clock: core.clock,
-    noteList: core.noteList,
   })
   const opener = createOpenerService({ transport: host.opener, logger: core.logger })
   const deepLinkRouter = createDeepLinkRouter({
@@ -244,6 +253,7 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     appMenu,
     contextMenu: host.contextMenu ?? createUnsupportedContextMenuService(),
     paletteSearch,
+    allNotesSearch,
     exceptionTelemetry: host.exceptionTelemetry ?? createDisabledExceptionTelemetry(),
     theme: createThemeService({
       settings: core.settings,

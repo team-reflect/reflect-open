@@ -7,13 +7,19 @@ import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi, type MockInstance } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { ReactElement } from 'react'
-import { buildIndexedNote, parseNote, type NoteFileService, type Settings } from '@reflect/core'
+import {
+  buildIndexedNote,
+  parseNote,
+  type FilteredSearchHit,
+  type NoteFileService,
+  type Settings,
+} from '@reflect/core'
 import { queryKeys } from '@/lib/query-client.ts'
 import { useRouterState, useRouterActions } from '@/routing/router.tsx'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AllNotesScreen } from './all-notes-screen.tsx'
-import { deepLinkForRoute } from '@reflect/app'
+import { buildAllNotesSearch, deepLinkForRoute, EMPTY_ALL_NOTES_FILTERS } from '@reflect/app'
 
 /**
  * The All Notes screen over the real query layer and a seeded test index:
@@ -131,7 +137,7 @@ async function renderScreen(options: RenderScreenOptions = {}) {
   }
   // The facet counts are scripted: the fixture pins `book` although no listed
   // note carries it, so the Custom menu has a pinned facet to leave out.
-  vi.spyOn(core.noteList, 'listNoteTags').mockResolvedValue(facetRows)
+  vi.spyOn(core.indexQuery, 'listNoteTags').mockResolvedValue(facetRows)
   deleteNote = vi.spyOn(core.noteFile, 'delete')
   return await renderInApp(
     <>
@@ -289,24 +295,39 @@ describe('AllNotesScreen', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     })
-    client.setQueryData(queryKeys.index.allNotesWithTag('/g', null), [
-      {
-        path: 'notes/health.md',
-        title: 'Health Stacked',
-        snippet: 'Shop your health goals.',
-        tags: ['link'],
-        mtime: HEALTH_MTIME,
-        isPinned: false,
-      },
-      {
-        path: 'notes/tokyo.md',
-        title: 'Tokyo Gâteau',
-        snippet: 'Dandelion chocolate.',
-        tags: ['link'],
-        mtime: TOKYO_MTIME,
-        isPinned: false,
-      },
-    ])
+    client.setQueryData(
+      queryKeys.index.allNotesSearch(
+        '/g',
+        'lexical',
+        buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, null),
+      ),
+      [
+        {
+          path: 'notes/health.md',
+          title: 'Health Stacked',
+          highlightedTitle: 'Health Stacked',
+          dailyDate: null,
+          snippet: null,
+          preview: 'Shop your health goals.',
+          tags: ['link'],
+          mtime: HEALTH_MTIME,
+          isPinned: false,
+          isPrivate: false,
+        } satisfies FilteredSearchHit,
+        {
+          path: 'notes/tokyo.md',
+          title: 'Tokyo Gâteau',
+          highlightedTitle: 'Tokyo Gâteau',
+          dailyDate: null,
+          snippet: null,
+          preview: 'Dandelion chocolate.',
+          tags: ['link'],
+          mtime: TOKYO_MTIME,
+          isPinned: false,
+          isPrivate: false,
+        } satisfies FilteredSearchHit,
+      ],
+    )
     client.setQueryData(queryKeys.index.allNotesTags('/g'), facetRows)
 
     const view = await renderScreen({ notes: [], queryClient: client })

@@ -85,10 +85,10 @@ interface MobileAllNotesProps {
 /**
  * The All tab (Plan 19, Reflect Classic parity): a virtualized fixed-row note
  * list with an embedded search bar and AND-composed filter badges. Everything
- * is one search path ({@link buildAllNotesSearch} to `searchAllNotes`): the
- * plain list is the empty query's recall feed (notes only, pinned first,
- * uncapped), badges and typed tokens narrow it, and free text switches to
- * ranked FTS, blended with semantic hits when the model is ready. A trailing
+ * is one search path ({@link buildAllNotesSearch} to `allNotesSearch.search`): the
+ * plain list is the empty query's recall feed (per `searchPlanFor`), badges
+ * and typed tokens narrow it, and free text switches to ranked FTS, blended
+ * with semantic hits when the model is ready. A trailing
  * `#…` token switches the bar into tag matching: suggestions replace the badge
  * row until the tag is picked or the token completed. The route's tag rides
  * along as a badge with a back affordance.
@@ -105,8 +105,8 @@ export function MobileAllNotes({
   onFiltersChange,
 }: MobileAllNotesProps): ReactElement {
   const graph = useGraphInfo()
-  const { noteList, noteCreation } = useCoreServices()
-  const { paletteSearch } = useAppServices()
+  const { indexQuery, noteCreation } = useCoreServices()
+  const { allNotesSearch } = useAppServices()
   const semanticSearchEnabled = useSetting('semanticSearchEnabled')
   const embed = useEmbedStatus()
   const { canBack } = useScreenEntry()
@@ -132,18 +132,14 @@ export function MobileAllNotes({
 
   const { data: facets } = useQuery({
     queryKey: queryKeys.index.allNotesTags(graph?.root),
-    queryFn: () => noteList.listNoteTags(),
+    queryFn: () => indexQuery.listNoteTags(),
     enabled,
   })
   const hybrid =
     semanticSearchEnabled && embed.status === 'ready' && !parsed.filtered && parsed.text !== ''
   const { data: indexedHits, isPlaceholderData } = useQuery({
-    queryKey: queryKeys.index.mobileAllNotesWithSearch(
-      graph?.root,
-      hybrid ? 'hybrid' : 'lexical',
-      parsed,
-    ),
-    queryFn: () => paletteSearch.searchAllNotes(parsed, { hybrid }),
+    queryKey: queryKeys.index.allNotesSearch(graph?.root, hybrid ? 'hybrid' : 'lexical', parsed),
+    queryFn: () => allNotesSearch.search(parsed, { hybrid }),
     enabled,
     // Typing re-keys the query as the deferred value settles; holding the
     // previous rows avoids a blank flash between keystrokes.

@@ -38,6 +38,12 @@ export interface FilteredSearchHit {
    */
   mtime: number
   isPinned: boolean
+  isPrivate: boolean
+  /**
+   * The display casing of each tag, ordered by tag key. Empty unless
+   * `includeTags` asks for tags. A hybrid hit has none.
+   */
+  tags: string[]
 }
 
 export interface FilteredSearchOptions {
@@ -56,6 +62,14 @@ export interface FilteredSearchOptions {
    * filter wins over this.
    */
   notesOnly?: boolean
+  /**
+   * Leave private notes out.
+   */
+  excludePrivate?: boolean
+  /**
+   * Fill each hit's `tags`.
+   */
+  includeTags?: boolean
 }
 
 export interface SearchServiceDeps {
@@ -121,6 +135,8 @@ class SearchServiceImpl implements SearchService {
         updatedAfterMs: filters.updatedAfterMs,
         updatedBeforeMs: filters.updatedBeforeMs,
         pinnedFirst: options.pinnedFirst === true,
+        excludePrivate: options.excludePrivate === true,
+        includeTags: options.includeTags === true,
         limit,
       },
     })

@@ -9,7 +9,7 @@ use reflect_types::{
     WikiWinningAlias,
 };
 
-use super::lists::{tag_facet, tag_facets};
+use super::tags::{tag_facet, tag_facets};
 use crate::schema::{Aliases, Links, NoteClaims, NoteKeys, Notes, SearchFts, Tags};
 use crate::sql::{self, lit};
 use crate::text::fts::build_fts_title_prefix_match;

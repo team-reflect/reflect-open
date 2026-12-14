@@ -210,7 +210,13 @@ export function MobileSettings(): ReactElement {
   const isIos = platform === 'ios'
   const subscriptionControls = useSubscriptionControls()
   const { opener, review } = useAppServices()
-  const { githubAuth, platform: platformService, noteList, logger, diagnostics } = useCoreServices()
+  const {
+    githubAuth,
+    platform: platformService,
+    indexQuery,
+    logger,
+    diagnostics,
+  } = useCoreServices()
   const theme = useSetting('theme')
   const editorTextSize = useSetting('editorTextSize')
   const selectedDateFormat = useSetting('dateFormat')
@@ -277,9 +283,9 @@ export function MobileSettings(): ReactElement {
     managedProvider !== null && managedProvider.id === defaultProvider?.id,
   )
 
-  const { data: notes } = useQuery({
+  const { data: noteCount } = useQuery({
     queryKey: queryKeys.index.mobileNoteCount(graph?.root),
-    queryFn: () => noteList.listNotes(),
+    queryFn: () => indexQuery.countNotes(),
     enabled: graph !== null,
   })
 
@@ -637,7 +643,7 @@ export function MobileSettings(): ReactElement {
             <SettingsValueRow label="Version" value={versionLabel} onPress={versionTap} />
             <SettingsValueRow
               label="Notes"
-              value={notes === undefined ? '…' : String(notes.length)}
+              value={noteCount === undefined ? '…' : String(noteCount)}
             />
             <SettingsNavRow
               label="Open Source Licenses"

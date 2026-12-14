@@ -32,6 +32,8 @@ function hit(overrides: Partial<FilteredSearchHit>): FilteredSearchHit {
     preview: '',
     mtime: 0,
     isPinned: false,
+    isPrivate: false,
+    tags: [],
     ...overrides,
   }
 }

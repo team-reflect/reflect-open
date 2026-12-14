@@ -52,6 +52,8 @@ describe('searchWithFilters', () => {
         preview: 'Weekly agenda. #work',
         mtime: 2000,
         isPinned: false,
+        isPrivate: false,
+        tags: [],
       },
     ])
   })
@@ -107,6 +109,8 @@ describe('searchWithFilters', () => {
         preview: 'Standup notes. #work',
         mtime: startOfLocalDay('2026-01-02'),
         isPinned: true,
+        isPrivate: false,
+        tags: [],
       },
     ])
   })
@@ -339,5 +343,29 @@ describe('searchWithFilters', () => {
     await expect(searchPaths(notes, 'is:daily', { limit: null, notesOnly: true })).resolves.toEqual(
       ['daily/2026-01-01.md'],
     )
+  })
+
+  it('leaves private notes out with excludePrivate', async () => {
+    const notes: TestNote[] = [
+      { path: 'notes/open.md', markdown: '# Open\n', mtime: 1 },
+      { path: 'notes/secret.md', markdown: '---\nprivate: true\n---\n# Secret\n', mtime: 2 },
+    ]
+
+    await expect(searchPaths(notes, '', { excludePrivate: true })).resolves.toEqual([
+      'notes/open.md',
+    ])
+  })
+
+  it('fills the tags of each hit in tag-key order with includeTags', async () => {
+    const notes: TestNote[] = [
+      { path: 'notes/tagged.md', markdown: '# Tagged\n#Zeta #alpha\n', mtime: 2 },
+      { path: 'notes/plain.md', markdown: '# Plain\n', mtime: 1 },
+    ]
+    const { search } = setup(notes)
+
+    const withTags = await search.searchWithFilters(parseSearchQuery(''), { includeTags: true })
+    expect(withTags.map((hit) => hit.tags)).toEqual([['alpha', 'Zeta'], []])
+    const withoutTags = await search.searchWithFilters(parseSearchQuery(''))
+    expect(withoutTags.map((hit) => hit.tags)).toEqual([[], []])
   })
 })
