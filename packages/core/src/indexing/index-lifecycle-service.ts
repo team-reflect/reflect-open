@@ -1,6 +1,6 @@
 import type { NoteRead } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
-import type { GraphRole, GraphSession } from '../graph/graph-session.ts'
+import type { GraphSession } from '../graph/graph-session.ts'
 import { isNotePath } from '../graph/paths.ts'
 import type { PlatformFacts } from '../ports/platform-facts.ts'
 import { isMobilePlatform } from '../ports/platform-facts.ts'
@@ -171,7 +171,7 @@ export interface IndexLifecycleService {
    */
   setSuspendGuard(shouldSuspend: (() => boolean) | null): void
   /**
-   * Mobile main window: keep index writes off while the app is hidden, and
+   * Mobile: keep index writes off while the app is hidden, and
    * recover what was missed on the way back. The returned function stops it.
    */
   followActivity(): Unlisten
@@ -288,7 +288,6 @@ export interface IndexLifecycleDeps extends IndexingDeps {
   readonly graphSession: Store<{ readonly session: GraphSession | null }>
   readonly activity: ActivityPort
   readonly platform: PlatformFacts
-  readonly role: GraphRole
 }
 
 class IndexLifecycleServiceImpl implements IndexLifecycleService {
@@ -539,8 +538,8 @@ class IndexLifecycleServiceImpl implements IndexLifecycleService {
   }
 
   followActivity(): Unlisten {
-    const { graphSession, activity, platform, role } = this.#deps
-    if (!isMobilePlatform(platform.appPlatform) || role !== 'main') {
+    const { graphSession, activity, platform } = this.#deps
+    if (!isMobilePlatform(platform.appPlatform)) {
       return noop
     }
     // The lifecycle events perform the active teardown; this dynamic guard

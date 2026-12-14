@@ -1,11 +1,6 @@
 import { AppError } from '../errors.ts'
 
 /**
- * The main window owns the graph; a note window adopts the main window's sessions.
- */
-export type GraphRole = 'main' | 'note-window'
-
-/**
  * One open graph: its identity, both session generations, and its lifetime.
  */
 export interface GraphSession {
@@ -25,7 +20,6 @@ export interface GraphSession {
    * The index session generation from `index_open`; null when the index failed to open.
    */
   readonly indexGeneration: number | null
-  readonly role: GraphRole
   /**
    * Aborts when the graph closes or another graph replaces it.
    */
@@ -33,11 +27,10 @@ export interface GraphSession {
 }
 
 /**
- * A {@link GraphSession} over `fields`. Without `role`, the session is the
- * main window's. Without `signal`, the session never aborts.
+ * A {@link GraphSession} over `fields`. Without `signal`, the session never aborts.
  */
 export function createGraphSession(
-  fields: Omit<GraphSession, 'signal' | 'role'> & { readonly role?: GraphRole },
+  fields: Omit<GraphSession, 'signal'>,
   signal?: AbortSignal,
 ): GraphSession {
   return {
@@ -45,7 +38,6 @@ export function createGraphSession(
     name: fields.name,
     generation: fields.generation,
     indexGeneration: fields.indexGeneration,
-    role: fields.role ?? 'main',
     signal: signal ?? new AbortController().signal,
   }
 }

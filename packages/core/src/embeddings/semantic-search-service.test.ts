@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createGraphSession, type GraphRole } from '../graph/graph-session.ts'
+import { createGraphSession } from '../graph/graph-session.ts'
 import {
   TEST_EMBED_MODEL,
   createTestActivityPort,
@@ -36,7 +36,6 @@ async function setup(options?: {
   enabled?: boolean
   status?: EmbedStatus
   legacyOptIn?: string
-  role?: GraphRole
   failClear?: boolean
   backfill?: () => Promise<EmbeddingBackfillResult>
   relatedNotes?: (path: string, limit?: number) => RetrievalHit[]
@@ -115,7 +114,6 @@ async function setup(options?: {
     retrieval,
     settings,
     storage,
-    role: options?.role ?? 'main',
     indexLifecycle,
     graphSession,
     activity,
@@ -419,18 +417,6 @@ describe('start', () => {
 
     expect(runtime.unloadCalls()).toBe(0)
     expect(runtime.get()).toEqual(READY)
-    stop()
-  })
-
-  it('does nothing in a secondary note window', async () => {
-    const { semanticSearch, runtime, embeddingIndex } = await setup({ role: 'note-window' })
-
-    const stop = semanticSearch.start()
-    await vi.waitFor(() => expect(runtime.get()).toEqual(READY))
-    await flush()
-
-    expect(runtime.ensureCalls()).toBe(0)
-    expect(embeddingIndex.follows()).toEqual([])
     stop()
   })
 

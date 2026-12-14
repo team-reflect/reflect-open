@@ -13,11 +13,7 @@ import type { TranscriptEnrichmentService } from '../ai/transcript-enrichment-se
 import type { TranscriptionService } from '../ai/transcription-service.ts'
 import type { BackgroundReconcilerFactory } from '../reconcile/background-reconciler.ts'
 import type { ClockService } from '../ports/clock-service.ts'
-import {
-  requireGraphSession,
-  type GraphRole,
-  type GraphSessionSource,
-} from '../graph/graph-session.ts'
+import { requireGraphSession, type GraphSessionSource } from '../graph/graph-session.ts'
 import type { ActivityPort } from '../ports/activity-port.ts'
 import type { ProgressPort } from '../ports/progress-port.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
@@ -273,7 +269,6 @@ export interface AudioMemoServiceDeps {
   readonly progress: ProgressPort
   readonly clock: ClockService
   readonly platform: PlatformFacts
-  readonly role: GraphRole
   readonly graphSession: GraphSessionSource
   readonly logger: LoggerService
 }
@@ -285,12 +280,9 @@ export interface AudioMemoServiceDeps {
  */
 export interface AudioMemoService {
   /**
-   * Open the capture queue and, in the main window, the transcription
-   * lifecycle of the open graph's session; throws when no graph is open.
-   * Everything the pipeline writes is pinned to that session. Two lifecycles
-   * would double-transcribe (and double-bill) the same memos, so a note window
-   * gets the queue only: the main window transcribes its memo when the
-   * watcher reports it.
+   * Open the capture queue and the transcription lifecycle of the open
+   * graph's session; throws when no graph is open. Everything the pipeline
+   * writes is pinned to that session.
    */
   openPipeline(options: AudioMemoPipelineOptions): AudioMemoPipeline
   /**
@@ -336,9 +328,9 @@ interface AudioMemoPipelineDeps {
   readonly noteFile: NoteFileService
   readonly assetStore: AssetStoreService
   /**
-   * The transcription lifecycle of the open graph's session, or `null` outside the main window.
+   * The transcription lifecycle of the open graph's session.
    */
-  readonly reconciler: AudioMemoTranscriptionSession | null
+  readonly reconciler: AudioMemoTranscriptionSession
   readonly capturePartAt: (
     input: CaptureAudioMemoPartInput,
     generation: number,
@@ -833,11 +825,9 @@ class AudioMemoServiceImpl implements AudioMemoService {
    * The transcription lifecycle of the pipeline opened last.
    */
   #lifecycle: AudioMemoTranscriptionSession | null = null
-  readonly #mainWindow: boolean
 
   constructor(deps: AudioMemoServiceDeps) {
     this.#deps = deps
-    this.#mainWindow = deps.role === 'main'
     this.#transcriptions = createAudioMemoTranscriptionService({
       noteFile: deps.noteFile,
       noteDocuments: deps.noteDocuments,
@@ -859,7 +849,8 @@ class AudioMemoServiceImpl implements AudioMemoService {
   openPipeline(options: AudioMemoPipelineOptions): AudioMemoPipeline {
     const { aiProviderConfig, progress, logger, noteFile, assetStore, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
-    this.#lifecycle = this.#mainWindow ? this.#transcriptions.openSession({ generation }) : null
+    const lifecycle = this.#transcriptions.openSession({ generation })
+    this.#lifecycle = lifecycle
     return new AudioMemoPipelineImpl(
       {
         aiProviderConfig,
@@ -867,7 +858,7 @@ class AudioMemoServiceImpl implements AudioMemoService {
         logger,
         noteFile,
         assetStore,
-        reconciler: this.#lifecycle,
+        reconciler: lifecycle,
         capturePartAt: (input, at) => this.#capturePartAt(input, at),
       },
       generation,

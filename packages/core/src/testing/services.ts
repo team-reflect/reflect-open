@@ -1,4 +1,4 @@
-import type { GraphRole, GraphSession } from '../graph/graph-session.ts'
+import type { GraphSession } from '../graph/graph-session.ts'
 import {
   composeCoreServices,
   type CoreAdapters,
@@ -102,23 +102,19 @@ import {
  */
 export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServices> & {
   /**
-   * The git sync service of every main-window graph session.
+   * The git sync service of every graph session.
    */
   readonly gitSync?: GitSyncService
   /**
-   * The GitHub connector of every main-window graph session.
+   * The GitHub connector of every graph session.
    */
   readonly githubConnector?: GithubConnector
   /**
-   * The host connector of every main-window graph session.
+   * The host connector of every graph session.
    */
   readonly gitHostConnector?: GitHostConnector
   readonly activity?: ActivityPort
   readonly progress?: ProgressPort
-  /**
-   * Which window the services run in; defaults to the main window.
-   */
-  readonly role?: GraphRole
   /**
    * Builds the graph-scoped services of each session; defaults to
    * {@link createGraphServices} with the lifecycles of {@link testGraphLifecycles}.
@@ -128,18 +124,17 @@ export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServic
 }
 
 /**
- * The lifecycles a test session runs: the main window runs git sync, the
- * capture drain, the iCloud conflict sweeps of an iCloud root and, off
- * mobile, the asset descriptions. No session refreshes iCloud downloads.
+ * The lifecycles a test session runs: git sync, the capture drain, the
+ * iCloud conflict sweeps of an iCloud root and, off mobile, the asset
+ * descriptions. No session refreshes iCloud downloads.
  */
 function testGraphLifecycles(session: GraphSession, platform: PlatformFacts): GraphLifecycleFlags {
-  const main = session.role === 'main'
   const mobile = isMobilePlatform(platform.appPlatform) || platform.surface.mobileApp
   return {
-    gitSync: main,
-    icloudSync: main && isICloudRoot(session.root),
-    capture: main,
-    assetDescription: main && !mobile,
+    gitSync: true,
+    icloudSync: isICloudRoot(session.root),
+    capture: true,
+    assetDescription: !mobile,
     icloudDownload: false,
     metadataWatch: platform.surface.mobileApp,
   }
@@ -263,7 +258,6 @@ export type TestCoreServices = Override<
       readonly ipc: TestIpcBridgeService
       readonly mobile: TestMobileServices
       readonly platform: TestPlatformService
-      readonly role: GraphRole
     }
 >
 
@@ -275,7 +269,6 @@ const TEST_ADAPTER_KEYS = new Set([
   'githubConnector',
   'gitHostConnector',
   'progress',
-  'role',
   'createGraphServices',
 ])
 
@@ -295,7 +288,6 @@ export function createTestCoreServices<
   const adapters: CoreAdapters = {
     ipc: edge.ipc ?? createTestIpcBridgeService({ logger: edge.logger }),
     platform,
-    role: edge.role ?? 'main',
     progress: edge.progress,
     http: edge.http,
     storage: { local: null, session: null },
@@ -331,6 +323,5 @@ export function createTestCoreServices<
     ...internal,
     activity: adapters.activity,
     progress: edge.progress,
-    role: adapters.role,
   } as TestCoreServices & Overrides
 }

@@ -1,5 +1,5 @@
 import { isDeepEqual } from '@ocavue/utils'
-import { createGraphSession, type GraphRole, type GraphSession } from './graph-session.ts'
+import { createGraphSession, type GraphSession } from './graph-session.ts'
 import type { IdService } from '../ports/id-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { NoteMoveService } from '../documents/note-move-service.ts'
@@ -55,7 +55,7 @@ export interface GraphSessionState<Services = unknown> {
 }
 
 /**
- * The active graph of this webview: its identity, both session generations,
+ * The active graph: its identity, both session generations,
  * the open, create, close, forget and delete flows, and the recents list.
  * Members are function properties so surfaces can pass them around unbound.
  */
@@ -73,8 +73,7 @@ export interface GraphSessionService<Services = unknown> extends Store<
    */
   loadRecents(options?: { surfaceErrors?: boolean }): Promise<RecentGraph[]>
   /**
-   * Open a graph by its root path. Resolves true only when it reached 'ready';
-   * false outside the main window.
+   * Open a graph by its root path. Resolves true only when it reached 'ready'.
    */
   openRecent(root: string): Promise<boolean>
   /**
@@ -87,11 +86,6 @@ export interface GraphSessionService<Services = unknown> extends Store<
    */
   close(): Promise<void>
   /**
-   * Commit the session that a note window adopted from the main window,
-   * without opening anything.
-   */
-  adopt(info: GraphInfo, indexGeneration: number | null): void
-  /**
    * Drop a graph from the recents list.
    */
   forgetRecent(root: string): Promise<void>
@@ -103,7 +97,7 @@ export interface GraphSessionService<Services = unknown> extends Store<
   deleteGraph(): Promise<void>
   /**
    * Re-run the open graph's background index reconcile. No-op while no index
-   * is open and outside the main window.
+   * is open.
    */
   refreshIndex(): void
   /**
@@ -133,10 +127,6 @@ export interface GraphSessionServiceDeps<Services = unknown> {
   readonly noteFile: NoteFileService
   readonly id: IdService
   readonly fileChanges: FileChangeService
-  /**
-   * Only the main window opens, creates, deletes, and indexes graphs.
-   */
-  readonly role: GraphRole
   readonly mobileStorage: MobileStorageService
   readonly noteRows: NoteRowService
   readonly noteSessions: NoteSessionService
@@ -250,7 +240,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
         name: graph.name,
         generation: graph.generation,
         indexGeneration,
-        role: this.#deps.role,
       },
       controller.signal,
     )
@@ -288,19 +277,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     }
   }
 
-  /**
-   * Guard for graph-session mutations only the main window may run: opening,
-   * switching, or deleting a graph re-roots the shared Rust `GraphState` under
-   * every window at once.
-   */
-  #requireMainRole(action: string): boolean {
-    if (this.#deps.role === 'main') {
-      return true
-    }
-    this.#deps.logger.warn(`${action} is only available from the main window`)
-    return false
-  }
-
   async loadRecents(options?: { surfaceErrors?: boolean }): Promise<RecentGraph[]> {
     try {
       const list = await this.#deps.ipc.call('recent_graphs', {})
@@ -318,9 +294,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   openRecent(root: string): Promise<boolean> {
-    if (!this.#requireMainRole('opening a graph')) {
-      return Promise.resolve(false)
-    }
     const seq = this.#supersede()
     this.#setState({ status: 'opening', error: null, services: null })
     const run = async (): Promise<boolean> => {
@@ -395,12 +368,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   async createGraphAt(root: string): Promise<boolean> {
-    // Guarded BEFORE the create: graph_create activates the shared Rust
-    // session, so off-main it would re-root every window even though the
-    // openRecent below refuses.
-    if (!this.#requireMainRole('creating a graph')) {
-      return false
-    }
     try {
       await this.#deps.mobileStorage.createGraph(root)
     } catch (err) {
@@ -438,9 +405,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   async deleteGraph(): Promise<void> {
-    if (this.#deps.role !== 'main') {
-      throw new Error('Deleting a graph is only available from the main window.')
-    }
     const { graph } = this.#state.get()
     if (graph === null) {
       return
@@ -475,8 +439,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
 
   refreshIndex(): void {
     const { session } = this.#state.get()
-    // Off-main, a refresh would start a second concurrent index writer.
-    if (session === null || session.indexGeneration === null || this.#deps.role !== 'main') {
+    if (session === null || session.indexGeneration === null) {
       return
     }
     // The index lifecycle coalesces stacked triggers (resume + poll-end +
@@ -490,10 +453,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
 
   reportError(error: string): void {
     this.#setState({ error })
-  }
-
-  adopt(info: GraphInfo, indexGeneration: number | null): void {
-    this.#commitReady(info, indexGeneration)
   }
 
   attach(): Unlisten {

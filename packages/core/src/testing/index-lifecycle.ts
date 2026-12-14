@@ -1,7 +1,7 @@
 import type { NoteRead } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import type { ClockService } from '../ports/clock-service.ts'
-import type { GraphRole, GraphSession } from '../graph/graph-session.ts'
+import type { GraphSession } from '../graph/graph-session.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { PlatformFacts } from '../ports/platform-facts.ts'
 import type { ActivityPort } from '../ports/activity-port.ts'
@@ -66,7 +66,6 @@ export interface TestIndexLifecycleServiceOptions {
    * Defaults to desktop, where the lifecycle never follows the activity.
    */
   platform?: PlatformFacts
-  role?: GraphRole
 }
 
 export interface TestIndexLifecycleService extends IndexLifecycleService {
@@ -261,7 +260,6 @@ export function createTestIndexLifecycleService(
     graphSession,
     activity: options?.activity ?? createTestActivityPort(),
     platform: options?.platform ?? createTestPlatformService(),
-    role: options?.role ?? 'main',
   })
   return new TestIndexLifecycleServiceImpl(inner, graphSession)
 }

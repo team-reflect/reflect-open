@@ -1,4 +1,4 @@
-import type { GraphRole, GraphSession } from './graph/graph-session.ts'
+import type { GraphSession } from './graph/graph-session.ts'
 import { createAiCredentialService, type AiCredentialService } from './ai/ai-credential-service.ts'
 import {
   createAiKeyValidationService,
@@ -560,10 +560,6 @@ export interface CoreAdapters {
    */
   readonly platform: PlatformFacts
   /**
-   * Which window this webview is: only the main window opens graphs and runs their indexer.
-   */
-  readonly role: GraphRole
-  /**
    * Where business code reports visible background work.
    */
   readonly progress: ProgressPort
@@ -1031,7 +1027,6 @@ export function composeCoreServices(
     graphSession: lateGraphSession,
     activity,
     platform,
-    role: adapters.role,
   })
   const noteDocuments = create.noteDocuments({
     noteSessions,
@@ -1053,7 +1048,6 @@ export function composeCoreServices(
     noteFile,
     id,
     fileChanges,
-    role: adapters.role,
     mobileStorage,
     noteRows,
     noteSessions,
@@ -1134,7 +1128,6 @@ export function composeCoreServices(
     progress,
     clock,
     platform,
-    role: adapters.role,
     graphSession,
     logger,
   })
@@ -1341,7 +1334,6 @@ export function composeCoreServices(
       retrieval,
       settings,
       storage,
-      role: adapters.role,
       indexLifecycle,
       graphSession,
       activity,

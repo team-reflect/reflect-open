@@ -153,7 +153,7 @@ export {
   type OperationOptions,
   type ProgressPort,
 } from './ports/progress-port.ts'
-export { createGraphSession, type GraphRole, type GraphSession } from './graph/graph-session.ts'
+export { createGraphSession, type GraphSession } from './graph/graph-session.ts'
 export {
   createCoreServices,
   type CoreAdapters,

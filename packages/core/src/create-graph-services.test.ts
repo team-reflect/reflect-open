@@ -17,12 +17,11 @@ import {
   type GraphServiceFactories,
   type GraphServicesDeps,
 } from './create-graph-services.ts'
-import { createGraphSession, type GraphRole } from './graph/graph-session.ts'
+import { createGraphSession } from './graph/graph-session.ts'
 
 const ICLOUD_ROOT = '/Users/me/Library/Mobile Documents/iCloud~reflect/Documents/notes'
 
 interface SetupOptions {
-  role?: GraphRole
   root?: string
   indexGeneration?: number | null
   lifecycles?: Partial<GraphLifecycleFlags>
@@ -104,7 +103,6 @@ function setup(options?: SetupOptions) {
       name: 'g',
       generation: 3,
       indexGeneration: options?.indexGeneration === undefined ? 5 : options.indexGeneration,
-      role: options?.role ?? 'main',
     },
     controller.signal,
   )
@@ -180,9 +178,9 @@ function setup(options?: SetupOptions) {
 }
 
 describe('createGraphServices', () => {
-  it('holds the session and its role', () => {
-    const { session, graph } = setup({ role: 'note-window', lifecycles: NO_LIFECYCLES })
-    expect(graph).toMatchObject({ session, role: 'note-window' })
+  it('holds the session', () => {
+    const { session, graph } = setup({ lifecycles: NO_LIFECYCLES })
+    expect(graph).toMatchObject({ session })
   })
 
   it('starts every lifecycle it is given over the session generations', async () => {

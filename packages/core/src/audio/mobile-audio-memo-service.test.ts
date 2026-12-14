@@ -141,7 +141,6 @@ async function setup(options?: SetupOptions) {
     progress,
     clock,
     platform,
-    role: 'main',
     graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
     logger,
   })

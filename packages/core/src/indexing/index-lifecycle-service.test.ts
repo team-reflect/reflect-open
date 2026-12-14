@@ -1,7 +1,7 @@
 import { sha256HexSync } from '@reflect/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
-import { createGraphSession, type GraphRole, type GraphSession } from '../graph/graph-session.ts'
+import { createGraphSession, type GraphSession } from '../graph/graph-session.ts'
 import { parseNote } from '../markdown/index.ts'
 import type { AppPlatform } from '../ports/platform-facts.ts'
 import { createTestXArchiveService } from '../testing/capture.ts'
@@ -79,7 +79,6 @@ function setup(options?: {
   onWatchStart?: () => void
   onRead?: () => void
   appPlatform?: AppPlatform
-  role?: GraphRole
   hidden?: boolean
 }) {
   const database = createTestDatabaseService()
@@ -156,7 +155,6 @@ function setup(options?: {
     },
     activity,
     platform: createTestPlatformService({ appPlatform: options?.appPlatform ?? 'desktop' }),
-    role: options?.role ?? 'main',
   })
   const progress: IndexLifecycleProgress[] = []
   const applied: IndexAppliedEvent[] = []
@@ -1227,11 +1225,8 @@ describe('followActivity', () => {
     expect(context.passes()).toBe(1)
   })
 
-  it.each([
-    { appPlatform: 'desktop', role: 'main' },
-    { appPlatform: 'ios', role: 'note-window' },
-  ] as const)('never suspends on $appPlatform in the $role window', async (options) => {
-    const context = setup({ ...options, hidden: true })
+  it('never suspends on desktop', async () => {
+    const context = setup({ appPlatform: 'desktop', hidden: true })
     context.index.followActivity()
     context.index.sync(sessionAt(7))
     await expect.poll(() => context.passes()).toBe(1)

@@ -28,7 +28,7 @@ import {
   type ICloudStallServiceDeps,
 } from './sync/icloud-stall-service.ts'
 import { createICloudSyncService, type ICloudSyncServiceDeps } from './sync/icloud-sync-service.ts'
-import type { GraphRole, GraphSession } from './graph/graph-session.ts'
+import type { GraphSession } from './graph/graph-session.ts'
 
 export interface GraphServicesDeps {
   readonly gitSync: GitSyncServiceDeps
@@ -92,7 +92,6 @@ export type GraphServiceFactories = typeof graphServiceFactories
  */
 export interface GraphServices {
   readonly session: GraphSession
-  readonly role: GraphRole
   readonly chat: ChatSession
   readonly gitSync: GitSyncService | null
   /**
@@ -219,7 +218,6 @@ export function createGraphServices(
 
   return {
     session,
-    role: session.role,
     chat,
     gitSync,
     githubConnector,

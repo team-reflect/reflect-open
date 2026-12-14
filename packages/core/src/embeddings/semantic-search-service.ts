@@ -1,4 +1,3 @@
-import type { GraphRole } from '../graph/graph-session.ts'
 import type { ActivityPort } from '../ports/activity-port.ts'
 import type { NetworkService } from '../ipc/network-service.ts'
 import type { ScreenService } from '../ipc/screen-service.ts'
@@ -60,9 +59,7 @@ export interface SemanticSearchService {
    *
    * Backfill and follow work need the runtime `ready` *and* the setting on:
    * disabling pauses embedding work at once (the loaded model idles), and
-   * re-enabling catches up through the follow's backfill. Main window only:
-   * every window sees the same watcher stream, so a second one would
-   * duplicate every write.
+   * re-enabling catches up through the follow's backfill.
    *
    * With `unloadWhenHidden`, a hidden app counts as disabled, and it unloads
    * a `ready` model: iOS does not let a background app use the GPU, and a
@@ -125,7 +122,6 @@ export interface SemanticSearchServiceDeps {
   readonly retrieval: RetrievalService
   readonly settings: SettingsService
   readonly storage: StorageService
-  readonly role: GraphRole
   readonly indexLifecycle: IndexLifecycleService
   readonly graphSession: SemanticSearchGraphSource
   readonly activity: ActivityPort
@@ -145,7 +141,6 @@ function selectSemanticSearchEnabled(settings: Settings): boolean {
 class SemanticSearchServiceImpl implements SemanticSearchService {
   readonly #deps: SemanticSearchServiceDeps
   readonly #stopFollowingRebuilds: () => void
-  readonly #mainWindow: boolean
   readonly #progress = new WritableStore<EmbeddingProgress | null>(null)
   readonly progress: Store<EmbeddingProgress | null> = this.#progress
   readonly #waitingForNetwork = new WritableStore(false)
@@ -154,7 +149,6 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
 
   constructor(deps: SemanticSearchServiceDeps) {
     this.#deps = deps
-    this.#mainWindow = deps.role === 'main'
     const { embeddingRuntime, embeddingIndex, indexLifecycle, screen } = deps
     this.#stopFollowingRebuilds = indexLifecycle.onReconciled(
       async ({ generation, fileGeneration, source }) => {
@@ -218,7 +212,7 @@ class SemanticSearchServiceImpl implements SemanticSearchService {
         return
       }
       const hidden = this.#deps.unloadWhenHidden && activity.isHidden()
-      const enabled = settings.get().semanticSearchEnabled && this.#mainWindow && !hidden
+      const enabled = settings.get().semanticSearchEnabled && !hidden
       const status = embeddingRuntime.get()
 
       const nextLoadGate = `${enabled} ${hidden} ${status.status} ${network.expensive.get()} ${this.#expensiveAllowed.get()}`

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
-import type { GraphRole } from '../graph/graph-session.ts'
 import { audioMemoIdentity, audioMemoPartPath } from './audio-memo.ts'
 import type { AiProvidersState } from '../ai/provider-config.ts'
 import { AUDIO_MEMOS_DIR } from '../graph/paths.ts'
@@ -71,7 +70,6 @@ interface SetupOptions {
   providers?: AiProvidersState
   supported?: boolean
   surfaceHidden?: boolean
-  role?: GraphRole
   isMacosDesktop?: boolean
 }
 
@@ -124,7 +122,6 @@ async function setup(options?: SetupOptions) {
     progress,
     clock: createTestClockService({ now: RECORDED_AT.getTime() }),
     platform: createTestPlatformService({ isMacosDesktop: options?.isMacosDesktop ?? true }),
-    role: options?.role ?? 'main',
     graphSession,
     logger,
   })
@@ -212,24 +209,6 @@ describe('AudioMemoService.openPipeline', () => {
 
     expect(assetStore.uploads()).toEqual([{ kind: 'path', path: FINAL_PATH, generation: 3 }])
     pipeline.dispose()
-  })
-
-  it('a note window gets the capture queue but no transcription lifecycle', async () => {
-    const { service, assetStore, passes } = await setup({ role: 'note-window' })
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
-    await flush()
-
-    pipeline.enqueue({
-      audio: RECORDING.audio,
-      mimeType: 'audio/mp4',
-      recordedAt: RECORDED_AT,
-      segment: { part: 1, end: true },
-    })
-    await flush()
-
-    expect(assetStore.uploads()).toEqual([{ kind: 'path', path: FINAL_PATH, generation: 3 }])
-    expect(passes()).toBe(0)
-    expect(pipeline.get().transcribing).toBe(false)
   })
 
   it('a failing post-capture cleanup is logged, never parked', async () => {

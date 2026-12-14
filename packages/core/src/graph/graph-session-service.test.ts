@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
 import { deriveStore } from '../store.ts'
-import type { GraphRole, GraphSession } from './graph-session.ts'
+import type { GraphSession } from './graph-session.ts'
 import { createNoteRowService } from '../documents/note-row-service.ts'
 import { createTestNoteSessionService, createTestNoteMoveService } from '../testing/documents.ts'
 import { createTestGraphSessionService } from '../testing/graph-session.ts'
@@ -15,9 +15,7 @@ import { createTestMobileStorageService } from '../testing/mobile-storage.ts'
 import { createTestICloudNativeService } from '../testing/sync.ts'
 import type { GraphReleaseReason, GraphSessionState } from './graph-session-service.ts'
 import { WELCOME_NOTE_PATH, WELCOME_SEEDED_META_KEY } from './onboarding.ts'
-import type { GraphInfo, RecentGraph } from './schemas.ts'
-
-const ADOPTED: GraphInfo = { root: '/g', name: 'g', generation: 3 }
+import type { RecentGraph } from './schemas.ts'
 
 interface SetupOptions {
   recents?: RecentGraph[]
@@ -26,7 +24,6 @@ interface SetupOptions {
    */
   files?: Record<string, string>
   meta?: Record<string, string>
-  role?: GraphRole
   /**
    * Hold every `graph_open` until `resolveOpen(root)`.
    */
@@ -112,7 +109,7 @@ function setup(options?: SetupOptions) {
   const icloudNative = createTestICloudNativeService()
   const reloads: number[] = []
   const healedMoves: [string, string][] = []
-  const built: { session: GraphSession; role: GraphRole; services: { id: number } }[] = []
+  const built: { session: GraphSession; services: { id: number } }[] = []
   const noteSessions = createTestNoteSessionService()
   vi.spyOn(noteSessions, 'invalidateAll').mockImplementation(() => {
     reloads.push(reloads.length + 1)
@@ -127,7 +124,6 @@ function setup(options?: SetupOptions) {
     indexStore,
     noteFile,
     fileChanges,
-    role: options?.role ?? 'main',
     mobileStorage,
     noteRows,
     noteSessions,
@@ -136,7 +132,7 @@ function setup(options?: SetupOptions) {
     logger,
     createServices: (opened) => {
       const services = { id: built.length + 1 }
-      built.push({ session: opened, role: opened.role, services })
+      built.push({ session: opened, services })
       if (options?.createServicesFails ?? false) {
         throw new Error('services are broken')
       }
@@ -209,48 +205,6 @@ async function settleIndex(context: { indexLifecycle: { settled: () => Promise<v
   await Promise.resolve()
   await context.indexLifecycle.settled()
 }
-
-describe('GraphSessionService note window', () => {
-  it('adopts the main window’s sessions without opening anything', () => {
-    const context = setup({ role: 'note-window' })
-    context.session.adopt(ADOPTED, 5)
-
-    const state = context.session.get()
-    expect(state.status).toBe('ready')
-    expect(state.graph).toEqual(ADOPTED)
-    expect(state.indexGeneration).toBe(5)
-    expect(state.session).toMatchObject({
-      root: '/g',
-      name: 'g',
-      generation: 3,
-      indexGeneration: 5,
-      role: 'note-window',
-    })
-    expect(context.commands()).toEqual([])
-    expect(context.indexCalls()).toEqual([])
-  })
-
-  it('refuses graph mutations', async () => {
-    const context = setup({ role: 'note-window' })
-    context.session.adopt(ADOPTED, 5)
-
-    await expect(context.session.openRecent('/other')).resolves.toBe(false)
-    await expect(context.session.createGraphAt('/new')).resolves.toBe(false)
-    await expect(context.session.deleteGraph()).rejects.toThrow(
-      /only available from the main window/,
-    )
-    context.session.refreshIndex()
-
-    expect(context.session.get().graph).toEqual(ADOPTED)
-    expect(context.commands()).toEqual([])
-    expect(context.mobileStorage.createdGraphs()).toEqual([])
-    expect(context.indexCalls()).toEqual([])
-    expect(context.logger.getWarnings().map((entry) => entry.message)).toEqual([
-      'opening a graph is only available from the main window',
-      'creating a graph is only available from the main window',
-    ])
-  })
-})
 
 /**
  * The open-ordering guards: overlapping opens are serialized against the
@@ -573,7 +527,7 @@ describe('GraphSessionService graph services', () => {
     const context = await start()
     await context.session.openRecent('/a')
     const first = context.session.get()
-    expect(context.built.map(({ role }) => role)).toEqual(['main'])
+    expect(context.built).toHaveLength(1)
     expect(context.built[0]?.session).toBe(first.session)
     expect(first.services).toBe(context.built[0]?.services)
 
@@ -588,22 +542,11 @@ describe('GraphSessionService graph services', () => {
     expect(context.session.get().services).toBeNull()
   })
 
-  it('builds note-window services for an adopted session', () => {
-    const context = setup({ role: 'note-window' })
-    context.session.adopt(ADOPTED, 5)
-    expect(context.session.get().services).toEqual({ id: 1 })
-    expect(context.built.map(({ role, session }) => [role, session.indexGeneration])).toEqual([
-      ['note-window', 5],
-    ])
-  })
-
   it('builds services for a graph whose index failed to open', async () => {
     const context = await start({ indexOpenFails: true })
     await context.session.openRecent('/a')
     expect(context.session.get()).toMatchObject({ status: 'ready', services: { id: 1 } })
-    expect(context.built.map(({ role, session }) => [role, session.indexGeneration])).toEqual([
-      ['main', null],
-    ])
+    expect(context.built.map(({ session }) => session.indexGeneration)).toEqual([null])
   })
 })
 

@@ -24,7 +24,6 @@ function requiredAdapters(): CoreAdapters {
   return {
     ipc,
     platform: createTestPlatformService(),
-    role: 'main',
     progress: createTestProgressPort(),
     http: createTestHttpService(),
     storage: { local: null, session: null },

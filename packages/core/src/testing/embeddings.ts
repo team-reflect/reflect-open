@@ -8,7 +8,6 @@ import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 import type { StorageService } from '../ports/storage-service.ts'
-import type { GraphRole } from '../graph/graph-session.ts'
 import {
   createEmbeddingIndexService,
   type EmbedNoteOptions,
@@ -462,7 +461,6 @@ export interface TestSemanticSearchServiceOptions {
   retrieval?: RetrievalService
   settings?: SettingsService
   storage?: StorageService
-  role?: GraphRole
   indexLifecycle?: IndexLifecycleService
   graphSession?: SemanticSearchGraphSource
   activity?: ActivityPort
@@ -550,7 +548,6 @@ export function createTestSemanticSearchService(
       retrieval: options?.retrieval ?? createTestRetrievalService(),
       settings: options?.settings ?? createTestSettingsService(),
       storage: options?.storage ?? createTestStorageService(),
-      role: options?.role ?? 'main',
       indexLifecycle,
       graphSession:
         options?.graphSession ?? createTestGraphSessionService({ indexLifecycle, logger }),

@@ -1,4 +1,4 @@
-import { createGraphSession, type GraphRole } from '../graph/graph-session.ts'
+import { createGraphSession } from '../graph/graph-session.ts'
 import { createNoteRowService } from '../documents/note-row-service.ts'
 import {
   createGraphSessionService,
@@ -9,7 +9,7 @@ import {
 } from '../graph/graph-session-service.ts'
 import { combineStores, WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
-import type { GraphInfo, RecentGraph } from '../graph/schemas.ts'
+import type { RecentGraph } from '../graph/schemas.ts'
 import { createTestFileChangeService } from './file-change.ts'
 import { createTestNoteMoveService, createTestNoteSessionService } from './documents.ts'
 import { createTestNoteFileService } from './graph.ts'
@@ -70,7 +70,6 @@ export interface TestGraphSessionService<Services = unknown> extends GraphSessio
 
 function graphPatch(
   graph: TestOpenGraph | null,
-  role: GraphRole,
   signal: AbortSignal,
 ): Partial<GraphSessionState<never>> {
   if (graph === null) {
@@ -94,7 +93,7 @@ function graphPatch(
     graph: info,
     indexGeneration,
     error: null,
-    session: createGraphSession({ ...info, indexGeneration, role }, signal),
+    session: createGraphSession({ ...info, indexGeneration }, signal),
     services: null,
   }
 }
@@ -105,7 +104,6 @@ function baseName(path: string): string {
 
 class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<Services> {
   readonly #inner: GraphSessionService<Services>
-  readonly #role: GraphRole
   readonly #createServices: GraphSessionServiceDeps<Services>['createServices']
   // Ends the session of the last `setGraph`.
   #seeded = new AbortController()
@@ -115,14 +113,12 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
   constructor(
     inner: GraphSessionService<Services>,
     options: {
-      readonly role: GraphRole
       readonly createServices: GraphSessionServiceDeps<Services>['createServices']
       readonly graph: TestOpenGraph | null | undefined
       readonly state: Partial<GraphSessionState<Services>> | undefined
     },
   ) {
     this.#inner = inner
-    this.#role = options.role
     this.#createServices = options.createServices
     this.#overlay = new WritableStore({
       ...(options.graph === undefined ? {} : this.#seedGraph(options.graph)),
@@ -156,10 +152,6 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
 
   close(): Promise<void> {
     return this.#inner.close()
-  }
-
-  adopt(info: GraphInfo, indexGeneration: number | null): void {
-    this.#inner.adopt(info, indexGeneration)
   }
 
   forgetRecent(root: string): Promise<void> {
@@ -201,11 +193,7 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
   #seedGraph(graph: TestOpenGraph | null): Partial<GraphSessionState<Services>> {
     this.#seeded.abort()
     this.#seeded = new AbortController()
-    const patch: Partial<GraphSessionState<Services>> = graphPatch(
-      graph,
-      this.#role,
-      this.#seeded.signal,
-    )
+    const patch: Partial<GraphSessionState<Services>> = graphPatch(graph, this.#seeded.signal)
     const session = patch.session ?? null
     const createServices = this.#createServices
     if (session === null || createServices === undefined) {
@@ -246,7 +234,6 @@ export function createTestGraphSessionService<Services = never>(
   const noteFile = options?.noteFile ?? createTestNoteFileService()
   const fileChanges = createTestFileChangeService()
   const logger = options?.logger ?? createTestLoggerService()
-  const role = options?.role ?? 'main'
   const createServices = options?.createServices
   const noteSessions = options?.noteSessions ?? createTestNoteSessionService()
   const inner: GraphSessionService<Services> = createGraphSessionService<Services>({
@@ -263,7 +250,6 @@ export function createTestGraphSessionService<Services = never>(
     noteFile,
     id: options?.id ?? createTestIdService(),
     fileChanges: options?.fileChanges ?? fileChanges,
-    role,
     mobileStorage: options?.mobileStorage ?? createTestMobileStorageService(),
     noteRows:
       options?.noteRows ??
@@ -282,7 +268,6 @@ export function createTestGraphSessionService<Services = never>(
   const testService: TestGraphSessionService<Services> = new TestGraphSessionServiceImpl<Services>(
     inner,
     {
-      role,
       createServices,
       graph: options?.graph,
       state: options?.state,
