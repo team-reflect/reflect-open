@@ -1,4 +1,9 @@
-import { countPortalWindows, getRealmShimStats, installRealmShim } from './realm-shim.ts'
+import {
+  countPortalWindows,
+  getRealmShimStats,
+  installRealmShim,
+  isDocumentVisible,
+} from './realm-shim.ts'
 
 declare global {
   interface Window {
@@ -17,7 +22,7 @@ if (
   import.meta.env.TAURI_ENV_PLATFORM !== 'ios' &&
   import.meta.env.TAURI_ENV_PLATFORM !== 'android'
 ) {
-  installRealmShim(window)
+  installRealmShim(window, isDocumentVisible)
   window.__realmShimStats = getRealmShimStats
   window.__realmShimPortals = countPortalWindows
 }

@@ -280,7 +280,10 @@ interface Scheduled {
  */
 export type VisibilityPredicate = (realm: Window) => boolean
 
-function isVisible(realm: Window): boolean {
+/**
+ * Whether `realm` is open and its document is visible.
+ */
+export function isDocumentVisible(realm: Window): boolean {
   return !realm.closed && realm.document.visibilityState === 'visible'
 }
 
@@ -442,9 +445,10 @@ let scheduler: RealmScheduler | null = null
 
 /**
  * Install the shim on `host`, the main window. Call it before any library
- * caches the scheduling functions.
+ * caches the scheduling functions. Scheduling runs on the first window that
+ * `isVisible` accepts: `host`, else a portal window.
  */
-export function installRealmShim(host: HostWindow): void {
+export function installRealmShim(host: HostWindow, isVisible: VisibilityPredicate): void {
   patchInstanceof(host)
   const routed = new RealmScheduler(host, isVisible)
   scheduler = routed
