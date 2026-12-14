@@ -18,8 +18,8 @@ export function createTauriIpcTransport(): IpcBridge {
     invokeBinary: (command, body, headers) => invoke(command, body, { headers }),
     listen: async (event, handler) => {
       // Listen on this window's label, not Tauri's default `Any` target. An
-      // `Any` listener skips the `emit_to` filter, so a `window:navigate` for one
-      // note window would reach every window. A label target still receives
+      // `Any` listener skips the `emit_to` filter, so an event for one window
+      // would reach every window. A label target still receives
       // `app.emit` broadcasts (tauri 2.11.5, @tauri-apps/api 2.11.1):
       // https://github.com/tauri-apps/tauri/blob/6f6ab1207bb3923c2721fbc67d2fdb1c8deb0c7a/packages/api/src/event.ts#L120-L123
       // https://github.com/team-reflect/reflect-open/blob/bce502838c62a2b540a0847e86b155913a30c51d/apps/desktop/src-tauri/src/windows.rs#L319
