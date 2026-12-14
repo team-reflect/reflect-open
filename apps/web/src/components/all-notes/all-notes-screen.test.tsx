@@ -487,9 +487,9 @@ describe('AllNotesScreen — selection and bulk trash', () => {
     expect(probedRoute(view)).toEqual({ kind: 'allNotes', tag: null })
     const trashButton = view.getByRole('button', { name: /Trash \(1\)/ })
     await expect.element(trashButton).toBeInTheDocument()
-    expect(
-      view.getByRole('group', { name: 'Filter by tag' }).element().previousElementSibling,
-    ).toBe(trashButton.element())
+    expect(view.getByRole('group', { name: 'Filter notes' }).element().previousElementSibling).toBe(
+      trashButton.element(),
+    )
 
     await view.getByText('Dandelion chocolate.').click({ modifiers: ['ControlOrMeta'] })
     await expect.element(view.getByRole('button', { name: /Trash \(2\)/ })).toBeInTheDocument()

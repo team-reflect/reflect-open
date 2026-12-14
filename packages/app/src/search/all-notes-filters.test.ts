@@ -125,10 +125,10 @@ describe('searchPlanFor', () => {
     })
   })
 
-  it('treats a badge-only query as a list, not a search', () => {
+  it('treats a badge-only query as a list that also holds the pinned daily notes', () => {
     const filters = filtersWith({ pinned: true })
     const plan = searchPlanFor(buildAllNotesSearch('', filters, null), true)
-    expect(plan).toEqual({ limit: null, pinnedFirst: true, notesOnly: true, includeTags: true })
+    expect(plan).toEqual({ limit: null, pinnedFirst: true, notesOnly: false, includeTags: true })
   })
 
   it('treats a pending #tag token as no text (it is a suggestion, not a search)', () => {

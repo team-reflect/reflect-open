@@ -44,7 +44,7 @@ export function AllNotesTabs({ active, facets, onSelect }: AllNotesTabsProps): R
   return (
     <div
       role="group"
-      aria-label="Filter by tag"
+      aria-label="Filter notes"
       className="flex items-stretch divide-x divide-border overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
     >
       <FilterTab

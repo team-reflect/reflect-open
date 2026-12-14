@@ -45,7 +45,7 @@ interface AllNotesScreenProps {
  * newest first (pinned first when the setting asks), filterable by pin or
  * tag. The active filter lives on the route so back/forward and "open a note,
  * come back" keep it. Daily notes are deliberately absent from the unfiltered
- * view, but appear when they match the active tag.
+ * view, but appear when they are pinned (Pinned tab) or match the active tag.
  *
  * Rows are multi-selectable (Reflect Classic parity), and keyboard shortcuts
  * act on the selection. Trash goes to the OS trash, after a confirm.
