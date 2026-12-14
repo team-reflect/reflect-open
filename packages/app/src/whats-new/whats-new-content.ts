@@ -40,7 +40,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'all-notes-date-order',
       title: 'All Notes by date',
-      body: 'All Notes now lists notes by date, as in Reflect Classic. Your pinned notes are in the new Pinned tab. To list them first again, turn on “List pinned notes first” in Settings.',
+      body: 'Pinned notes are in the new Pinned tab. Settings can list them first again.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
