@@ -123,36 +123,6 @@ pub struct ChunkHash {
     pub model_id: String,
 }
 
-/// One row of the All Notes list.
-#[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub struct NoteListEntry {
-    pub path: String,
-    pub title: String,
-    /// The indexed row preview; may be empty.
-    pub snippet: String,
-    /// The display casing of each tag, ordered by tag key.
-    pub tags: Vec<String>,
-    /// File modification time (epoch ms).
-    pub mtime: i64,
-    pub is_pinned: bool,
-}
-
-/// One recently changed note.
-#[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub struct RecentNoteRow {
-    pub path: String,
-    pub title: String,
-    /// The indexed row preview; may be empty.
-    pub preview: String,
-    /// File modification time (epoch ms).
-    pub mtime: i64,
-    pub is_private: bool,
-}
-
 /// One note this device opened, for the palette's Recent list.
 #[derive(Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "codegen", derive(specta::Type))]
@@ -384,6 +354,10 @@ pub struct SearchRequest {
     pub updated_before_ms: Option<f64>,
     /// Lists pinned notes first when there is no free text.
     pub pinned_first: bool,
+    /// Leaves private notes out.
+    pub exclude_private: bool,
+    /// Fills each hit's `tags`.
+    pub include_tags: bool,
     /// The most hits to return; `None` returns all.
     pub limit: Option<u32>,
 }
@@ -401,8 +375,12 @@ pub struct SearchHitRow {
     /// File modification time (epoch ms).
     pub mtime: i64,
     pub is_pinned: bool,
+    pub is_private: bool,
     /// The title with FTS5 highlight markers, when the search index matched.
     pub fts_highlighted_title: Option<String>,
     /// The FTS5 body snippet, when the search index matched.
     pub snippet: Option<String>,
+    /// The display casing of each tag, ordered by tag key. Empty unless the
+    /// request asks for tags.
+    pub tags: Vec<String>,
 }

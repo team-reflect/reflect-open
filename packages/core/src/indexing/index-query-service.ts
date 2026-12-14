@@ -1,4 +1,4 @@
-import type { NoteRow, PinnedNoteRow, TemplateEntry } from '@reflect/types'
+import type { NoteRow, PinnedNoteRow, TagFacet, TemplateEntry, VisitedNote } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import { isIsoDate } from '@reflect/utils'
 import { dailyPath } from '../graph/paths.ts'
@@ -24,7 +24,7 @@ export interface IndexQueryServiceDeps {
 }
 
 /**
- * Row lookups over the index's `notes` and `aliases` tables.
+ * Row lookups and listings over the index: notes, aliases, tags and visits.
  */
 export interface IndexQueryService {
   getNote(path: string): Promise<NoteRow | undefined>
@@ -46,6 +46,22 @@ export interface IndexQueryService {
    * number of paths.
    */
   getIndexedFileFactsByPath(paths: string[]): Promise<Map<string, IndexedFileFacts>>
+  /**
+   * Every tag carried by at least one non-daily note, with how many such notes
+   * carry it, alphabetical. Grouped on the stored `tag_key`, matching the tag
+   * filter (and the `#tag` search token): `#Book` and `#book` are one facet,
+   * displayed with one deterministic casing.
+   */
+  listNoteTags(): Promise<TagFacet[]>
+  /**
+   * The notes this device opened, most recent first, at most `limit`. Daily
+   * notes and templates are left out.
+   */
+  listVisitedNotes(limit: number): Promise<VisitedNote[]>
+  /**
+   * The number of non-daily notes.
+   */
+  countNotes(): Promise<number>
   /**
    * Frontmatter `id`s of the given indexed paths. A path with no row is
    * absent; a row without an id maps to `null`. One query takes any number of
@@ -101,6 +117,18 @@ class IndexQueryServiceImpl implements IndexQueryService {
   async getIndexedFileFactsByPath(paths: string[]): Promise<Map<string, IndexedFileFacts>> {
     const rows = await this.#deps.database.read('index_file_facts', { paths })
     return new Map(rows.map(({ path, fileHash, mtime }) => [path, { fileHash, mtime }]))
+  }
+
+  async listNoteTags(): Promise<TagFacet[]> {
+    return await this.#deps.database.read('index_note_tags', {})
+  }
+
+  async listVisitedNotes(limit: number): Promise<VisitedNote[]> {
+    return await this.#deps.database.read('index_visited_notes', { limit })
+  }
+
+  async countNotes(): Promise<number> {
+    return await this.#deps.database.read('index_note_count', {})
   }
 
   async getNoteIdsByPath(paths: string[]): Promise<Map<string, string | null>> {

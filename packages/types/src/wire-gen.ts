@@ -1234,18 +1234,9 @@ export type Commands = {
     args: Record<string, never>
     result: EmbeddableNote[]
   }
-  index_list_notes: {
-    args: {
-      tagKey: string | null
-    }
-    result: NoteListEntry[]
-  }
-  index_recent_notes: {
-    args: {
-      limit: number
-      tagKey: string | null
-    }
-    result: RecentNoteRow[]
+  index_note_count: {
+    args: Record<string, never>
+    result: number
   }
   index_note_tags: {
     args: Record<string, never>
@@ -2257,19 +2248,6 @@ export type NoteId = {
 /**  What a note file is, from its path. */
 export type NoteKind = 'daily' | 'note' | 'template'
 
-/**  One row of the All Notes list. */
-export type NoteListEntry = {
-  path: string
-  title: string
-  /**  The indexed row preview; may be empty. */
-  snippet: string
-  /**  The display casing of each tag, ordered by tag key. */
-  tags: string[]
-  /**  File modification time (epoch ms). */
-  mtime: number
-  isPinned: boolean
-}
-
 /**
  *  One user-initiated move, with the folded addressing for both directions:
  *  the destination's for the forward row move, the source's for the
@@ -2423,17 +2401,6 @@ export type RecentGraph = {
   root: string
   name: string
   openedMs: number
-}
-
-/**  One recently changed note. */
-export type RecentNoteRow = {
-  path: string
-  title: string
-  /**  The indexed row preview; may be empty. */
-  preview: string
-  /**  File modification time (epoch ms). */
-  mtime: number
-  isPrivate: boolean
 }
 
 /**  The reconcile delta: what changed on disk relative to the index. */
@@ -2600,10 +2567,16 @@ export type SearchHitRow = {
   /**  File modification time (epoch ms). */
   mtime: number
   isPinned: boolean
+  isPrivate: boolean
   /**  The title with FTS5 highlight markers, when the search index matched. */
   ftsHighlightedTitle: string | null
   /**  The FTS5 body snippet, when the search index matched. */
   snippet: string | null
+  /**
+   *  The display casing of each tag, ordered by tag key. Empty unless the
+   *  request asks for tags.
+   */
+  tags: string[]
 }
 
 /**  One search over the notes: free text plus filters. */
@@ -2630,6 +2603,10 @@ export type SearchRequest = {
   updatedBeforeMs: number | null
   /**  Lists pinned notes first when there is no free text. */
   pinnedFirst: boolean
+  /**  Leaves private notes out. */
+  excludePrivate: boolean
+  /**  Fills each hit's `tags`. */
+  includeTags: boolean
   /**  The most hits to return; `None` returns all. */
   limit: number | null
 }
@@ -2989,8 +2966,7 @@ export type IndexReadCommand =
   | 'index_asset_owners'
   | 'index_person_owners'
   | 'index_embeddable_notes'
-  | 'index_list_notes'
-  | 'index_recent_notes'
+  | 'index_note_count'
   | 'index_note_tags'
   | 'index_tasks'
   | 'index_resolve_wiki'

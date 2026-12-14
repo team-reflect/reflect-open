@@ -77,6 +77,13 @@ const EMPTY_FILTERS: SearchFilters = {
 }
 
 /**
+ * A query with no text for the notes that carry every tag in `tagKeys`.
+ */
+export function tagSearchQuery(tagKeys: string[]): ParsedSearchQuery {
+  return { text: '', filters: { ...EMPTY_FILTERS, tags: tagKeys }, filtered: tagKeys.length > 0 }
+}
+
+/**
  * Wrap raw text as a parsed query with no filters, without parsing it. Palette
  * tokens like `is:daily` inside literal text stay search terms.
  */

@@ -155,3 +155,34 @@ describe('listTemplates', () => {
     ])
   })
 })
+
+describe('listNoteTags', () => {
+  it('groups tags on the stored key over non-daily notes, alphabetical', async () => {
+    const database = seeded([
+      { path: 'notes/health.md', markdown: '# Health\n#link #Health\n' },
+      { path: 'notes/older.md', markdown: '# Older\n#book\n' },
+      { path: 'notes/secret.md', markdown: '---\nprivate: true\n---\n# Secret\n#book\n' },
+      { path: 'daily/2026-06-09.md', markdown: 'Read a #Book.\n' },
+      { path: 'templates/reading.md', markdown: '# Reading\n#book\n' },
+    ])
+
+    await expect(createIndexQueryService({ database }).listNoteTags()).resolves.toEqual([
+      { tag: 'book', count: 2 },
+      { tag: 'Health', count: 1 },
+      { tag: 'link', count: 1 },
+    ])
+  })
+})
+
+describe('countNotes', () => {
+  it('counts the non-daily notes, private ones included', async () => {
+    const database = seeded([
+      { path: 'notes/open.md', markdown: '# Open\n' },
+      { path: 'notes/secret.md', markdown: '---\nprivate: true\n---\n# Secret\n' },
+      { path: 'daily/2026-06-09.md', markdown: 'Day\n' },
+      { path: 'templates/reading.md', markdown: '# Reading\n' },
+    ])
+
+    await expect(createIndexQueryService({ database }).countNotes()).resolves.toBe(2)
+  })
+})

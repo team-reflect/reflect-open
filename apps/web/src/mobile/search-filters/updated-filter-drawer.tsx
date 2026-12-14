@@ -27,7 +27,7 @@ export function UpdatedFilterDrawer({
   onApply,
 }: UpdatedFilterDrawerProps): ReactElement {
   const dateFormat = useSetting('dateFormat')
-  const { paletteSearch } = useAppServices()
+  const { allNotesSearch } = useAppServices()
   const [fromIso, setFromIso] = useState('')
   const [toIso, setToIso] = useState('')
   // The last open range and filter, so the exit animation keeps its content.
@@ -61,7 +61,7 @@ export function UpdatedFilterDrawer({
               <button
                 key={preset}
                 type="button"
-                onClick={() => apply(paletteSearch.updatedPresetFilter(preset))}
+                onClick={() => apply(allNotesSearch.updatedPresetFilter(preset))}
                 className="flex h-12 w-full items-center border-b border-border text-left text-base"
               >
                 <span className="min-w-0 flex-1">{label}</span>

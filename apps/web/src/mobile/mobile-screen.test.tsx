@@ -1004,6 +1004,8 @@ describe('MobileShell', () => {
         preview: '',
         mtime: 0,
         isPinned: false,
+        isPrivate: false,
+        tags: [],
       })),
     )
     const view = await mount({ kind: 'allNotes', tag: null })

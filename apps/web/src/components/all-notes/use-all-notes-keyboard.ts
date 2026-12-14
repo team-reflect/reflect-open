@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { isModEvent } from '@meowdown/core'
 import type { ListSelection } from '@/lib/selection/use-list-selection.ts'
 import type { ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
@@ -57,6 +57,10 @@ export function useAllNotesKeyboard({
   scrollToIndex,
 }: AllNotesKeyboardOptions): void {
   const handlerRef = useRef<(event: KeyboardEvent) => void>(noop)
+  const indexByPath = useMemo(
+    () => new Map(orderedPaths.map((path, index) => [path, index])),
+    [orderedPaths],
+  )
   useEffect(() => {
     handlerRef.current = (event) => {
       // Respect anything a focused widget already handled (e.g. the combobox's
@@ -81,29 +85,18 @@ export function useAllNotesKeyboard({
         return
       }
       const mod = isModEvent(event)
-      const scrollActiveIntoView = (): void => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        if (event.shiftKey) {
+          selection.extend(delta)
+        } else {
+          selection.move(delta)
+        }
         const key = selection.activeKey()
         if (key !== null) {
-          scrollToIndex(orderedPaths.indexOf(key))
+          scrollToIndex(indexByPath.get(key) ?? -1)
         }
-      }
-
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          selection.extend(1)
-        } else {
-          selection.move(1)
-        }
-        scrollActiveIntoView()
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          selection.extend(-1)
-        } else {
-          selection.move(-1)
-        }
-        scrollActiveIntoView()
       } else if (mod && (event.key === 'a' || event.key === 'A')) {
         event.preventDefault()
         selection.selectAll()

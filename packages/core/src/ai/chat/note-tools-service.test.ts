@@ -1,11 +1,12 @@
-import type { DailyNoteRow, RecentNoteRow } from '@reflect/types'
+import type { DailyNoteRow } from '@reflect/types'
 import { createTestGraphSessionService } from '../../testing/graph-session.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../../errors.ts'
 import type { ToolExecutionOptions } from '@reflect/modules/ai'
 import type { RetrievalHit, RetrieveOptions } from '../../embeddings/retrieval-service.ts'
 import type { DailyNotesRange } from '../../daily/daily-note-service.ts'
-import { createNoteListService, type RecentNotesOptions } from '../../indexing/note-list-service.ts'
+import type { ParsedSearchQuery } from '../../indexing/filter-query.ts'
+import type { FilteredSearchHit, FilteredSearchOptions } from '../../indexing/search-service.ts'
 import {
   ASSET_UNAVAILABLE_ERROR,
   MAX_ASSET_DESCRIPTION_CHARS,
@@ -18,7 +19,6 @@ import { MAX_NOTE_CONTENT_CHARS, type ReadNoteResult, type ReadNotesOutput } fro
 import { createAssetPrivacyService } from '../../assets/asset-privacy-service.ts'
 import { createPrivacyService } from '../../privacy/privacy-service.ts'
 import {
-  createTestDatabaseService,
   createTestNoteFileService,
   createTestRetrievalService,
   createTestXArchiveService,
@@ -39,12 +39,20 @@ import {
 interface ToolEffects {
   retrieveFn?: (query: string, options?: RetrieveOptions) => Promise<RetrievalHit[]>
   readNoteFn?: (path: string) => Promise<string>
-  listRecentNotesFn?: (options: RecentNotesOptions) => Promise<RecentNoteRow[]>
+  searchFn?: (
+    parsed: ParsedSearchQuery,
+    options?: FilteredSearchOptions,
+  ) => Promise<FilteredSearchHit[]>
   listDailyNotesFn?: (range: DailyNotesRange) => Promise<DailyNoteRow[]>
   assetReferencingNotePathsFn?: (assetPath: string, owners?: readonly string[]) => Promise<string[]>
   xArchiveOwners?: Readonly<Record<string, readonly string[]>>
   semanticSearchEnabled?: boolean
 }
+
+/**
+ * One `list_recent_notes` query: the tag keys and the search options.
+ */
+type RecentQuery = FilteredSearchOptions & { tags: string[] }
 
 /**
  * The tool set of a `NoteToolsService` over `effects`, with the real privacy gate.
@@ -61,10 +69,6 @@ function buildNoteTools(effects: ToolEffects = {}): NoteTools {
   vi.spyOn(retrieval, 'retrieve').mockImplementation(
     effects.retrieveFn ?? (() => Promise.resolve([])),
   )
-  const noteList = createNoteListService({ database: createTestDatabaseService() })
-  vi.spyOn(noteList, 'listRecentNotes').mockImplementation(
-    effects.listRecentNotesFn ?? (() => Promise.resolve([])),
-  )
   const assetReferences = {
     notePaths: effects.assetReferencingNotePathsFn ?? (() => Promise.resolve([])),
   }
@@ -74,7 +78,7 @@ function buildNoteTools(effects: ToolEffects = {}): NoteTools {
   return createNoteToolsService({
     retrieval,
     noteFile,
-    noteList,
+    search: { searchWithFilters: effects.searchFn ?? (() => Promise.resolve([])) },
     dailyNotes: { listDailyNotes: effects.listDailyNotesFn ?? (() => []) },
     assetReferences,
     assetPrivacy: createAssetPrivacyService({ noteFile, xArchive, assetReferences }),
@@ -110,13 +114,18 @@ function hit(overrides: Partial<RetrievalHit>): RetrievalHit {
   }
 }
 
-function recentRow(overrides: Partial<RecentNoteRow>): RecentNoteRow {
+function recentHit(overrides: Partial<FilteredSearchHit>): FilteredSearchHit {
   return {
     path: 'notes/public.md',
     title: 'Public note',
+    highlightedTitle: 'Public note',
+    dailyDate: null,
+    snippet: null,
     preview: 'a public preview',
     mtime: 1_750_000_000_000,
+    isPinned: false,
     isPrivate: false,
+    tags: [],
     ...overrides,
   }
 }
@@ -549,46 +558,46 @@ describe('read_assets', () => {
 
 describe('list_recent_notes', () => {
   it('queries with the default limit and no tag', async () => {
-    const seen: RecentNotesOptions[] = []
+    const seen: RecentQuery[] = []
     const tools = buildNoteTools({
-      listRecentNotesFn: (options) => {
-        seen.push(options)
+      searchFn: (parsed, options) => {
+        seen.push({ tags: parsed.filters.tags, ...options })
         return Promise.resolve([])
       },
     })
     await runRecents(tools, {})
-    expect(seen).toEqual([{ limit: 10, tag: null }])
+    expect(seen).toEqual([{ tags: [], limit: 10, notesOnly: true, excludePrivate: true }])
   })
 
   it('passes an explicit limit and tag through', async () => {
-    const seen: RecentNotesOptions[] = []
+    const seen: RecentQuery[] = []
     const tools = buildNoteTools({
-      listRecentNotesFn: (options) => {
-        seen.push(options)
+      searchFn: (parsed, options) => {
+        seen.push({ tags: parsed.filters.tags, ...options })
         return Promise.resolve([])
       },
     })
-    await runRecents(tools, { limit: 3, tag: 'book' })
-    expect(seen).toEqual([{ limit: 3, tag: 'book' }])
+    await runRecents(tools, { limit: 3, tag: 'Book' })
+    expect(seen).toEqual([{ tags: ['book'], limit: 3, notesOnly: true, excludePrivate: true }])
   })
 
   it('treats an explicit null tag as no filter', async () => {
-    const seen: RecentNotesOptions[] = []
+    const seen: RecentQuery[] = []
     const tools = buildNoteTools({
-      listRecentNotesFn: (options) => {
-        seen.push(options)
+      searchFn: (parsed, options) => {
+        seen.push({ tags: parsed.filters.tags, ...options })
         return Promise.resolve([])
       },
     })
     await runRecents(tools, { tag: null })
-    expect(seen).toEqual([{ limit: 10, tag: null }])
+    expect(seen).toEqual([{ tags: [], limit: 10, notesOnly: true, excludePrivate: true }])
   })
 
   it('refuses a non-tag filter without querying, pointing at the no-tag call', async () => {
-    const seen: RecentNotesOptions[] = []
+    const seen: RecentQuery[] = []
     const tools = buildNoteTools({
-      listRecentNotesFn: (options) => {
-        seen.push(options)
+      searchFn: (parsed, options) => {
+        seen.push({ tags: parsed.filters.tags, ...options })
         return Promise.resolve([])
       },
     })
@@ -606,7 +615,7 @@ describe('list_recent_notes', () => {
   it('maps rows onto listings: preview as snippet, ISO modifiedAt, no daily date', async () => {
     const mtime = 1_750_000_000_000
     const tools = buildNoteTools({
-      listRecentNotesFn: () => Promise.resolve([recentRow({ mtime })]),
+      searchFn: () => Promise.resolve([recentHit({ mtime })]),
       readNoteFn: () => Promise.resolve('a public body\n'),
     })
     const output = await runRecents(tools, {})
@@ -624,30 +633,10 @@ describe('list_recent_notes', () => {
     ])
   })
 
-  it('drops an indexed-private row entirely — not even the title goes out', async () => {
-    const tools = buildNoteTools({
-      listRecentNotesFn: () => {
-        return Promise.resolve([
-          recentRow({}),
-          recentRow({ path: PRIVATE_PATH, title: PRIVATE_TITLE, isPrivate: true }),
-        ])
-      },
-      readNoteFn: () => Promise.resolve('a public body\n'),
-    })
-    const output = await runRecents(tools, {})
-    const payload = JSON.stringify(output)
-    expect(payload).not.toContain(PRIVATE_TITLE)
-    expect(payload).not.toContain(PRIVATE_PATH)
-    if (!output.ok) {
-      expect.unreachable('expected a listing')
-    }
-    expect(output.notes).toHaveLength(1)
-  })
-
   it('drops a row whose live frontmatter turned private before reindex (TOCTOU)', async () => {
     const tools = buildNoteTools({
-      listRecentNotesFn: () => {
-        return Promise.resolve([recentRow({ path: PRIVATE_PATH, title: PRIVATE_TITLE })])
+      searchFn: () => {
+        return Promise.resolve([recentHit({ path: PRIVATE_PATH, title: PRIVATE_TITLE })])
       },
       readNoteFn: () => Promise.resolve('---\nprivate: true\n---\n# Diary\n'),
     })
@@ -661,7 +650,7 @@ describe('list_recent_notes', () => {
 
   it('fails closed: an unreadable row is dropped, not sent', async () => {
     const tools = buildNoteTools({
-      listRecentNotesFn: () => Promise.resolve([recentRow({})]),
+      searchFn: () => Promise.resolve([recentHit({})]),
       readNoteFn: () => Promise.reject(new AppError('io', 'disk error')),
     })
     const output = await runRecents(tools, {})

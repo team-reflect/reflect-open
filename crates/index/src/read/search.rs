@@ -1,6 +1,8 @@
 //! Search over the notes: a filtered recall feed without free text, a ranked
 //! lexical search with it.
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, Row};
 use sea_query::extension::sqlite::SqliteBinOper;
 use sea_query::{
@@ -10,7 +12,7 @@ use sea_query::{
 
 use reflect_types::{AppResult, SearchHitRow, SearchRequest};
 
-use super::lists::{FILTER_TAGS, from_tags_join_notes, order_pinned_first, order_recent};
+use super::tags::from_tags_join_notes;
 use crate::schema::{Backlinks, Notes, SearchFts, Tags};
 use crate::sql::{self, lit};
 use crate::text::fts::{
@@ -18,14 +20,18 @@ use crate::text::fts::{
 };
 
 /// The columns of a hit, in the order `recall_hit` reads them.
-const HIT_COLUMNS: [Notes; 6] = [
+const HIT_COLUMNS: [Notes; 7] = [
     Notes::Path,
     Notes::Title,
     Notes::DailyDate,
     Notes::Preview,
     Notes::Mtime,
     Notes::IsPinned,
+    Notes::IsPrivate,
 ];
+
+/// The alias of `tags` in a tag filter.
+const FILTER_TAGS: &str = "filter_tags";
 
 /// The alias of the lexical hits.
 const LEXICAL: &str = "lexical";
@@ -61,6 +67,9 @@ fn filters(request: &SearchRequest, tag_keys: &[String]) -> Condition {
     }
     if request.pinned_only {
         filters = filters.add(Expr::col((Notes::Table, Notes::IsPinned)).eq(lit(1)));
+    }
+    if request.exclude_private {
+        filters = filters.add(Expr::col((Notes::Table, Notes::IsPrivate)).eq(lit(0)));
     }
     if let Some(target) = &request.links_to_path {
         filters = filters.add(Expr::exists(
@@ -103,16 +112,16 @@ fn recall_hit(row: &Row<'_>) -> rusqlite::Result<SearchHitRow> {
         preview: row.get(3)?,
         mtime: row.get(4)?,
         is_pinned: row.get(5)?,
+        is_private: row.get(6)?,
         fts_highlighted_title: None,
         snippet: None,
+        tags: Vec::new(),
     })
 }
 
-/// How the ranked search differs between its callers.
+/// The options of the ranked search.
 #[derive(Clone, Copy, Debug)]
 pub struct RankedOptions {
-    /// Leaves private notes out.
-    pub exclude_private: bool,
     /// The most tokens of a body snippet.
     pub snippet_tokens: u8,
 }
@@ -131,17 +140,41 @@ pub struct RankedHit {
 /// Without free text the result is a recall feed: pins first when asked, then
 /// newest first. With free text it is ranked, see [`search_ranked`].
 pub(crate) fn search(conn: &Connection, request: &SearchRequest) -> AppResult<Vec<SearchHitRow>> {
-    if build_fts_match(&request.text).is_none() {
-        return sql::query(conn, &recall_query(request), recall_hit);
+    if build_fts_match(&request.text).is_some() {
+        let options = RankedOptions { snippet_tokens: 10 };
+        let ranked = search_ranked(conn, request, options)?;
+        return Ok(ranked.into_iter().map(|ranked| ranked.hit).collect());
     }
-    let options = RankedOptions {
-        exclude_private: false,
-        snippet_tokens: 10,
-    };
-    Ok(search_ranked(conn, request, options)?
-        .into_iter()
-        .map(|ranked| ranked.hit)
-        .collect())
+    let mut hits: Vec<SearchHitRow> = sql::query(conn, &recall_query(request), recall_hit)?;
+    if request.include_tags {
+        attach_tags(conn, hits.iter_mut().collect())?;
+    }
+    Ok(hits)
+}
+
+/// Fills the `tags` of each hit, in display casing and folded-key order.
+fn attach_tags(conn: &Connection, hits: Vec<&mut SearchHitRow>) -> AppResult<()> {
+    if hits.is_empty() {
+        return Ok(());
+    }
+    let paths: Vec<String> = hits.iter().map(|hit| hit.path.clone()).collect();
+    let rows: Vec<(String, String)> = sql::query(
+        conn,
+        Query::select()
+            .columns([Tags::NotePath, Tags::Tag])
+            .from(Tags::Table)
+            .and_where(Expr::col(Tags::NotePath).in_subquery(sql::json_values(&paths)?))
+            .order_by(Tags::TagKey, Order::Asc),
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let mut tags_by_path: HashMap<String, Vec<String>> = HashMap::new();
+    for (path, tag) in rows {
+        tags_by_path.entry(path).or_default().push(tag);
+    }
+    for hit in hits {
+        hit.tags = tags_by_path.remove(&hit.path).unwrap_or_default();
+    }
+    Ok(())
 }
 
 /// The notes that match the free text and the filters of `request`, ranked:
@@ -156,16 +189,24 @@ pub fn search_ranked(
     let Some(fts_match) = build_fts_match(&request.text) else {
         return Ok(Vec::new());
     };
-    sql::query(conn, &ranked_query(request, fts_match, options), |row| {
+    let query = ranked_query(request, fts_match, options);
+    let mut ranked: Vec<RankedHit> = sql::query(conn, &query, |row| {
         Ok(RankedHit {
             hit: SearchHitRow {
-                fts_highlighted_title: row.get(6)?,
-                snippet: row.get(7)?,
+                fts_highlighted_title: row.get(7)?,
+                snippet: row.get(8)?,
                 ..recall_hit(row)?
             },
-            score: row.get(8)?,
+            score: row.get(9)?,
         })
-    })
+    })?;
+    if request.include_tags {
+        attach_tags(
+            conn,
+            ranked.iter_mut().map(|ranked| &mut ranked.hit).collect(),
+        )?;
+    }
+    Ok(ranked)
 }
 
 /// The lexical hits of `fts_match`: the path, the marked title and snippet,
@@ -247,9 +288,6 @@ pub(crate) fn ranked_query(
         .column((Notes::Table, Notes::TitleKey))
         .from(Notes::Table)
         .and_where(Expr::col((Notes::Table, Notes::Kind)).ne(lit("template")));
-    if options.exclude_private {
-        filtered.and_where(Expr::col((Notes::Table, Notes::IsPrivate)).eq(lit(0)));
-    }
     filtered.cond_where(filters(request, &request.tag_keys));
 
     // A title-only hit that title recall admits keeps score 0. A title that
@@ -297,6 +335,26 @@ pub(crate) fn ranked_query(
     query.with(Query::with().cte(lexical).to_owned())
 }
 
+/// The recall-feed order: pins first (an explicit order before unordered
+/// pins), then recency, with the path as the stable tiebreak.
+fn order_pinned_first(query: &mut SelectStatement) {
+    query
+        .order_by((Notes::Table, Notes::IsPinned), Order::Desc)
+        .order_by_expr(
+            Expr::col((Notes::Table, Notes::PinnedOrder)).is_null(),
+            Order::Asc,
+        )
+        .order_by((Notes::Table, Notes::PinnedOrder), Order::Asc);
+    order_recent(query);
+}
+
+/// The recall-feed order without pins: recency, then the path.
+fn order_recent(query: &mut SelectStatement) {
+    query
+        .order_by((Notes::Table, Notes::Mtime), Order::Desc)
+        .order_by((Notes::Table, Notes::Path), Order::Asc);
+}
+
 /// The recall feed of a search without free text: the notes that pass the
 /// filters of `request`, pins first when asked, then newest first.
 pub(crate) fn recall_query(request: &SearchRequest) -> SelectStatement {
@@ -337,10 +395,7 @@ pub(crate) fn ranked_query_plan(
     request: &SearchRequest,
 ) -> AppResult<Vec<String>> {
     let fts_match = build_fts_match(&request.text).unwrap_or_default();
-    let options = RankedOptions {
-        exclude_private: false,
-        snippet_tokens: 10,
-    };
+    let options = RankedOptions { snippet_tokens: 10 };
     let (sql, params) = sql::build(&ranked_query(request, fts_match, options));
     let plan = conn
         .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))?
