@@ -8,7 +8,6 @@ export type {
   GraphInfo,
   NoteCreateOutcome,
   RecentGraph,
-  WindowBootstrap,
 } from '@reflect/types'
 
 /**
