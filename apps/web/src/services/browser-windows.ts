@@ -2,6 +2,7 @@ import { MAIN_WINDOW_LABEL, type CloseRequestedHandler, type WindowHost } from '
 import type { Unlisten } from '@reflect/core'
 import { noop } from '@ocavue/utils'
 import {
+  noteWindowCascadeOffset,
   noteWindowFeatures,
   portalUrl,
   type PortalWindowsHost,
@@ -70,10 +71,11 @@ class BrowserWindowsHostImpl implements PortalWindowsHost {
   }
 
   open(label: string): Window | null {
+    const offset = noteWindowCascadeOffset(this.#openCount())
     const popup = window.open(
       portalUrl(label),
       label,
-      noteWindowFeatures(window, this.#openCount()),
+      noteWindowFeatures({ left: window.screenX + offset, top: window.screenY + offset }),
     )
     if (popup !== null) {
       this.#popups.set(label, popup)

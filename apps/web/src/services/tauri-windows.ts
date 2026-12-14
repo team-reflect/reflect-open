@@ -1,9 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
+import { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { getAllWebviewWindows } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow, Window } from '@tauri-apps/api/window'
 import { MAIN_WINDOW_LABEL, type CloseRequestedHandler, type WindowHost } from '@reflect/app'
 import type { IpcBridgeService, Unlisten } from '@reflect/core'
 import {
+  noteWindowCascadeOffset,
   noteWindowFeatures,
   portalUrl,
   type PortalWindowsHost,
@@ -75,10 +77,12 @@ class TauriMainWindowHostImpl implements WindowHost {
 class TauriNoteWindowHostImpl implements WindowHost {
   readonly label: string
   readonly #ipc: IpcBridgeService
+  readonly #takeCascadeOffset: () => number | undefined
 
-  constructor(label: string, ipc: IpcBridgeService) {
+  constructor(label: string, ipc: IpcBridgeService, takeCascadeOffset: () => number | undefined) {
     this.label = label
     this.#ipc = ipc
+    this.#takeCascadeOffset = takeCascadeOffset
   }
 
   async setTitle(title: string): Promise<void> {
@@ -99,8 +103,19 @@ class TauriNoteWindowHostImpl implements WindowHost {
 
   async reveal(): Promise<void> {
     const window = await this.#window()
-    await window?.show()
-    await window?.setFocus()
+    if (window === null) {
+      return
+    }
+    const offset = this.#takeCascadeOffset()
+    if (offset !== undefined) {
+      const main = getCurrentWindow()
+      const [origin, scale] = await Promise.all([main.outerPosition(), main.scaleFactor()])
+      await window.setPosition(
+        new PhysicalPosition(origin.x + offset * scale, origin.y + offset * scale),
+      )
+    }
+    await window.show()
+    await window.setFocus()
   }
 
   async focus(): Promise<void> {
@@ -140,6 +155,7 @@ class TauriWindowsHostImpl implements PortalWindowsHost {
   readonly #deps: TauriWindowsHostDeps
   readonly #main: WindowHost
   readonly #popups = new Map<string, globalThis.Window>()
+  readonly #cascadeOffsets = new Map<string, number>()
 
   constructor(deps: TauriWindowsHostDeps) {
     this.#deps = deps
@@ -147,13 +163,11 @@ class TauriWindowsHostImpl implements PortalWindowsHost {
   }
 
   open(label: string): globalThis.Window | null {
-    const popup = window.open(
-      portalUrl(label),
-      '_blank',
-      noteWindowFeatures(window, this.#openCount()),
-    )
+    const offset = noteWindowCascadeOffset(this.#openCount())
+    const popup = window.open(portalUrl(label), '_blank', noteWindowFeatures())
     if (popup !== null) {
       this.#popups.set(label, popup)
+      this.#cascadeOffsets.set(label, offset)
     }
     return popup
   }
@@ -177,7 +191,11 @@ class TauriWindowsHostImpl implements PortalWindowsHost {
   window(label: string): WindowHost {
     return label === MAIN_WINDOW_LABEL
       ? this.#main
-      : new TauriNoteWindowHostImpl(label, this.#deps.ipc)
+      : new TauriNoteWindowHostImpl(label, this.#deps.ipc, () => {
+          const offset = this.#cascadeOffsets.get(label)
+          this.#cascadeOffsets.delete(label)
+          return offset
+        })
   }
 
   focusedWindowLabel(): Promise<string | null> {

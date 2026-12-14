@@ -32,16 +32,21 @@ const CASCADE_STEP_PX = 48
 const CASCADE_STEPS = 10
 
 /**
- * The `window.open` features of a note window: cascaded down and right from
- * the main window by the number of open note windows.
+ * How far a note window sits down and right of the main window, by the
+ * number of note windows already open.
  */
-export function noteWindowFeatures(main: Window, openCount: number): string {
-  const offset = CASCADE_STEP_PX * ((openCount % CASCADE_STEPS) + 1)
-  return [
-    'popup',
-    `width=${NOTE_WINDOW_WIDTH_PX}`,
-    `height=${NOTE_WINDOW_HEIGHT_PX}`,
-    `left=${main.screenX + offset}`,
-    `top=${main.screenY + offset}`,
-  ].join(',')
+export function noteWindowCascadeOffset(openCount: number): number {
+  return CASCADE_STEP_PX * ((openCount % CASCADE_STEPS) + 1)
+}
+
+/**
+ * The `window.open` features of a note window. Without `position`, the host
+ * places the window itself.
+ */
+export function noteWindowFeatures(position?: { left: number; top: number } | undefined): string {
+  const features = ['popup', `width=${NOTE_WINDOW_WIDTH_PX}`, `height=${NOTE_WINDOW_HEIGHT_PX}`]
+  if (position !== undefined) {
+    features.push(`left=${position.left}`, `top=${position.top}`)
+  }
+  return features.join(',')
 }
