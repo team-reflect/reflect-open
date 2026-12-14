@@ -977,13 +977,6 @@
       "texts": []
     },
     {
-      "name": "@tauri-apps/plugin-dialog",
-      "ecosystem": "npm",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/tauri-apps/plugins-workspace#readme",
-      "texts": []
-    },
-    {
       "name": "@tauri-apps/plugin-http",
       "ecosystem": "npm",
       "license": "MIT OR Apache-2.0",

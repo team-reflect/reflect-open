@@ -405,9 +405,6 @@ importers:
       '@tauri-apps/plugin-deep-link':
         specifier: ^2.6.3
         version: 2.6.3
-      '@tauri-apps/plugin-dialog':
-        specifier: ^2.9.0
-        version: 2.9.0
       '@tauri-apps/plugin-http':
         specifier: ^2.10.0
         version: 2.10.0
@@ -2660,9 +2657,6 @@ packages:
 
   '@tauri-apps/plugin-deep-link@2.6.3':
     resolution: {integrity: sha512-L+fjyGe5RPBtfh3VUSl1HslC0/xW7frDvdsZk37d9UdqOpKwD9P0PmblSk7Q/WCiAEHZ9J9Pn7VyiecBBdiy/A==}
-
-  '@tauri-apps/plugin-dialog@2.9.0':
-    resolution: {integrity: sha512-2IMHbcnBGurmEEe88uPd3/okUZdL9RgAkQem7N1lNWDnegsnQufHyeu79sIm+A20GeN34jZlxj5KEckAQIWk6w==}
 
   '@tauri-apps/plugin-http@2.10.0':
     resolution: {integrity: sha512-lC6LnFUwwfbxKX6Hd+T0AlCozvHdchuleB9Nze/hhtH9ByUplAK/1rgOvxGtbc7yeCaOD8hq9YsdPKItTZJo9g==}
@@ -8285,10 +8279,6 @@ snapshots:
       '@tauri-apps/cli-win32-x64-msvc': 2.13.1
 
   '@tauri-apps/plugin-deep-link@2.6.3':
-    dependencies:
-      '@tauri-apps/api': 2.13.0
-
-  '@tauri-apps/plugin-dialog@2.9.0':
     dependencies:
       '@tauri-apps/api': 2.13.0
 
