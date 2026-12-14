@@ -61,7 +61,7 @@ const NoteFindTargetContext = createContext<FindTarget | null>(null)
 const NoteFindReportContext = createContext<(path: string, status: SearchStatus) => void>(noop)
 
 /**
- * One note-local Find session for the current webview window.
+ * One note-local Find session for the window it renders in.
  */
 export function NoteFindProvider({ children }: { children: ReactNode }): ReactElement {
   const { route, arrivalSeq } = useRouterState()

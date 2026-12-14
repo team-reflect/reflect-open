@@ -96,7 +96,7 @@ export interface AppMenuHost {
  *
  * The menu is built once at startup, before the UI mounts. A `main-window`
  * command runs in and focuses the main window; a `focused-window` command
- * runs in whichever webview has focus.
+ * runs in whichever window has focus.
  */
 export interface AppMenuService {
   /**
@@ -215,7 +215,7 @@ class AppMenuServiceImpl implements AppMenuService {
     }
 
     if (focusedLabel === null) {
-      // A menu activation can briefly leave macOS without a focused webview.
+      // A menu activation can briefly leave macOS without a focused window.
       // Never guess `main` for a `focused-window` command: acting on the wrong
       // note is worse than leaving this one activation inert.
       return
