@@ -59,14 +59,9 @@ type GoogleModelId = KnownId<Parameters<GoogleProvider>[0]>
 type OpenAIModelId = KnownId<Parameters<OpenAIProvider>[0]>
 
 // https://developers.openai.com/api/docs/models/all
-// https://github.com/vercel/ai/blob/@ai-sdk/openai@4.0.133/packages/openai/src/openai-model-catalog.ts#L181
+// https://github.com/vercel/ai/blob/@ai-sdk/openai@4.0.134/packages/openai/src/openai-model-catalog.ts#L194
 const OPENAI_MODELS: NonEmptyArray<AiModelOption<OpenAIModelId>> = [
-  {
-    // @ts-expect-error Remove when @ai-sdk/openai lists GPT-6.3 Astra.
-    id: 'gpt-6.3-astra',
-    label: 'GPT-6.3 Astra',
-    contextWindow: 1_000_000,
-  },
+  { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6-astra', label: 'GPT-6 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', contextWindow: 1_000_000 },

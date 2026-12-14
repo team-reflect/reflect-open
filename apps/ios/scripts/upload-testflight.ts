@@ -28,11 +28,14 @@ async function main(): Promise<void> {
     // The build is on TestFlight. Symbols are a nice-to-have on top: Sentry's
     // processing queue can stall past the wait, and the dSYMs stay in the
     // workflow's xcarchive artifact either way.
-    const sentryCli = join(IOS_DIR, 'node_modules', '.bin', 'sentry-cli')
+    const sentry = join(IOS_DIR, 'node_modules', '.bin', 'sentry')
     const project = ['--org', 'reflect-64', '--project', 'reflect-open']
-    const dsyms = ['--type', 'dsym', '--no-sources', '--wait-for', '60', ARCHIVE_PATH]
+    const dsyms = ['--type', 'dsym', '--no-sources', '--wait=60', ARCHIVE_PATH]
     try {
-      await exec(sentryCli, ['debug-files', 'upload', ...project, ...dsyms], INHERIT)
+      await exec(sentry, ['debug-files', 'upload', ...project, ...dsyms], {
+        ...INHERIT,
+        nodeOptions: { ...INHERIT.nodeOptions, env: { SENTRY_CLI_NO_TELEMETRY: '1' } },
+      })
     } catch (error) {
       console.warn(`::warning::Sentry dSYM upload failed; the build is on TestFlight: ${error}`)
     }

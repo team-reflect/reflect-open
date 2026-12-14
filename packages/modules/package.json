@@ -12,11 +12,11 @@
     "./ai-sdk/openai-compatible": "./src/ai-sdk/openai-compatible.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.119",
-    "@ai-sdk/google": "^4.0.138",
-    "@ai-sdk/openai": "^4.0.133",
-    "@ai-sdk/openai-compatible": "^3.0.104",
-    "ai": "^7.1.4"
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/openai-compatible": "^3.0.105",
+    "ai": "^7.1.5"
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",

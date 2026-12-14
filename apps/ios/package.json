@@ -12,8 +12,8 @@
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
-    "@sentry/cli": "^3.8.2",
     "@types/node": "^24.0.0",
+    "sentry": "^4.0.0",
     "tinyexec": "^1.4.0"
   }
 }

@@ -8,7 +8,7 @@
     "design-system": { "ignore": "./**/*" },
     "apps/ios": {
       "ignore": "Extensions/**",
-      "ignoreDependencies": ["@sentry/cli"]
+      "ignoreDependencies": ["sentry"]
     }
   }
 }

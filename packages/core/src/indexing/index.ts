@@ -35,7 +35,13 @@ export {
 } from './suggest.ts'
 export type { DateSuggestion, DateSuggestionContext } from './date-suggestion-types.ts'
 export { generateDateSuggestions } from './date-suggestions.ts'
-export { parseHighlights, HIGHLIGHT_START, HIGHLIGHT_END, type HighlightSegment } from './search.ts'
+export {
+  markHighlight,
+  parseHighlights,
+  HIGHLIGHT_START,
+  HIGHLIGHT_END,
+  type HighlightSegment,
+} from './search.ts'
 export { previewSnippet } from './snippet.ts'
 export {
   blockContextAt,

@@ -19,7 +19,7 @@
       "kind": "remote",
       "repository": "https://github.com/getsentry/sentry-apple-binaries",
       "version": {
-        "version": "9.31.0",
+        "version": "9.37.0",
       },
     },
   ],

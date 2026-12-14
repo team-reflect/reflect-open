@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { markdownNoteReference, noteBasenameKey, wikiNoteReference } from './note-reference.ts'
 
+const E_ACUTE = '\u{E9}'
+const COMBINING_ACUTE = '\u{301}'
+
 describe('wikiNoteReference', () => {
   it('reads a bare target as a folded name key', () => {
     expect(wikiNoteReference('  Weekly Plan  ')).toEqual({ kind: 'key', key: 'weekly plan' })
@@ -177,7 +180,7 @@ describe('noteBasenameKey', () => {
   it('folds the filename stem', () => {
     expect(noteBasenameKey('Projects/Weekly Plan.md')).toBe('weekly plan')
     // NFD filename (as macOS reports it), NFC key: the fold normalizes.
-    expect(noteBasenameKey('Cafe\u{301}.md')).toBe('caf\u{E9}')
-    expect(noteBasenameKey('Caf\u{E9}.md')).toBe('caf\u{E9}')
+    expect(noteBasenameKey(`Cafe${COMBINING_ACUTE}.md`)).toBe(`caf${E_ACUTE}`)
+    expect(noteBasenameKey(`Caf${E_ACUTE}.md`)).toBe(`caf${E_ACUTE}`)
   })
 })

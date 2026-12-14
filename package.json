@@ -52,15 +52,15 @@
     "postinstall": "simple-git-hooks"
   },
   "devDependencies": {
-    "@ocavue/eslint-config": "^4.26.0",
+    "@ocavue/eslint-config": "^4.27.0",
     "@ocavue/tsconfig": "^0.7.1",
     "@reflect/vitest-config": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-google-translate": "^1.1.0",
-    "knip": "^6.48.0",
+    "knip": "^6.50.0",
     "nano-staged": "^1.0.2",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.95.0",
     "simple-git-hooks": "^2.14.0",
     "turbo": "^2.11.13",
