@@ -106,7 +106,7 @@ describe('install', () => {
       throw new Error('expected a command item')
     }
     sidebarToggle.action('sidebar.toggle')
-    expect(ran).toEqual(['sidebar.toggle'])
+    expect(ran).toEqual(['main:sidebar.toggle'])
     expect(menu.isInstalled()).toBe(true)
   })
 

@@ -26,8 +26,8 @@ const NO_GIT_SYNC: Store<GitSyncState> = {
 }
 
 /**
- * The git sync state of the open graph's `GitSyncService`. A note window runs
- * none: its state stays 'loading' (the note window edits, main syncs).
+ * The git sync state of the open graph's `GitSyncService`, or 'loading' where
+ * the graph runs none.
  */
 export function useGitSyncStore(): Store<GitSyncState> {
   return useMaybeGraphServices()?.gitSync ?? NO_GIT_SYNC

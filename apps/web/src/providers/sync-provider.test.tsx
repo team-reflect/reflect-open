@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
-import { createTestDatabaseService, createTestCoreServices } from '@reflect/core/testing'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { useGitSyncActions, useGitSyncState } from './sync-provider.tsx'
 
@@ -32,12 +31,8 @@ describe('useGitSyncState', () => {
     expect(gitSync?.calls()).toEqual([{ method: 'start' }, { method: 'syncNow' }])
   })
 
-  it('reads loading where the graph runs no backup', async () => {
-    const core = createTestCoreServices({
-      database: createTestDatabaseService(),
-      role: 'note-window',
-    })
-    await renderInApp(<Probe />, { core })
+  it('reads loading where no graph is open', async () => {
+    await renderInApp(<Probe />, { graph: null })
 
     await expect.element(page.getByRole('button', { name: 'loading' })).toBeInTheDocument()
   })

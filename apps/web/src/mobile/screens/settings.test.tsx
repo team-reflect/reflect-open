@@ -45,9 +45,9 @@ interface MountOptions {
    */
   storageKind?: 'icloud' | 'local'
   /**
-   * The git sync state. `null` runs no sync lifecycle.
+   * The git sync state.
    */
-  gitSync?: GitSyncState | null
+  gitSync?: GitSyncState
   /**
    * Whether the device is signed in to GitHub. Signed in by default.
    */
@@ -97,8 +97,6 @@ async function mount(options?: MountOptions) {
     database: createTestDatabaseService(),
     gitSync,
     gitHostConnector,
-    // A note window's graph runs no sync lifecycle.
-    role: options?.gitSync === null ? 'note-window' : 'main',
     platform: createTestPlatformService({
       ...(options?.ios ? MOBILE_PLATFORM : {}),
       appVersion: '1.2.3-beta.4',
@@ -805,16 +803,6 @@ describe('MobileSettings', () => {
       .element(page.getByRole('button', { name: 'Connect a repository' }))
       .not.toBeInTheDocument()
     await expect.element(page.getByText('Git repository')).not.toBeInTheDocument()
-  })
-
-  it('degrades to the local groups where no sync lifecycle is mounted', async () => {
-    await mount({ gitSync: null })
-
-    await expect.element(page.getByText('Field Notes')).toBeVisible()
-    await expect.element(page.getByText('1.2.3')).toBeVisible()
-    await expect.element(page.getByText('2', { exact: true })).toBeVisible() // the note count
-    await expect.element(page.getByText('Up to date')).not.toBeInTheDocument()
-    await expect.element(page.getByRole('button', { name: 'Stop syncing' })).not.toBeInTheDocument()
   })
 })
 
