@@ -78,11 +78,18 @@ class TauriNoteWindowHostImpl implements WindowHost {
   readonly label: string
   readonly #ipc: IpcBridgeService
   readonly #takeCascadeOffset: () => number | undefined
+  readonly #forget: () => void
 
-  constructor(label: string, ipc: IpcBridgeService, takeCascadeOffset: () => number | undefined) {
+  constructor(
+    label: string,
+    ipc: IpcBridgeService,
+    takeCascadeOffset: () => number | undefined,
+    forget: () => void,
+  ) {
     this.label = label
     this.#ipc = ipc
     this.#takeCascadeOffset = takeCascadeOffset
+    this.#forget = forget
   }
 
   async setTitle(title: string): Promise<void> {
@@ -126,6 +133,7 @@ class TauriNoteWindowHostImpl implements WindowHost {
   }
 
   async destroy(): Promise<void> {
+    this.#forget()
     await (await this.#window())?.destroy()
   }
 
@@ -191,11 +199,19 @@ class TauriWindowsHostImpl implements PortalWindowsHost {
   window(label: string): WindowHost {
     return label === MAIN_WINDOW_LABEL
       ? this.#main
-      : new TauriNoteWindowHostImpl(label, this.#deps.ipc, () => {
-          const offset = this.#cascadeOffsets.get(label)
-          this.#cascadeOffsets.delete(label)
-          return offset
-        })
+      : new TauriNoteWindowHostImpl(
+          label,
+          this.#deps.ipc,
+          () => {
+            const offset = this.#cascadeOffsets.get(label)
+            this.#cascadeOffsets.delete(label)
+            return offset
+          },
+          () => {
+            this.#popups.delete(label)
+            this.#cascadeOffsets.delete(label)
+          },
+        )
   }
 
   focusedWindowLabel(): Promise<string | null> {

@@ -11,10 +11,12 @@ import {
 class DomWindowHostImpl implements WindowHost {
   readonly label: string
   readonly #realm: () => Window | null
+  readonly #forget: () => void
 
-  constructor(label: string, realm: () => Window | null) {
+  constructor(label: string, realm: () => Window | null, forget: () => void) {
     this.label = label
     this.#realm = realm
+    this.#forget = forget
   }
 
   setTitle(title: string): void {
@@ -49,6 +51,7 @@ class DomWindowHostImpl implements WindowHost {
   destroy(): void {
     if (this.label !== MAIN_WINDOW_LABEL) {
       this.#realm()?.close()
+      this.#forget()
     }
   }
 
@@ -67,7 +70,7 @@ class BrowserWindowsHostImpl implements PortalWindowsHost {
   readonly #main: WindowHost
 
   constructor() {
-    this.#main = new DomWindowHostImpl(MAIN_WINDOW_LABEL, () => window)
+    this.#main = new DomWindowHostImpl(MAIN_WINDOW_LABEL, () => window, noop)
   }
 
   open(label: string): Window | null {
@@ -102,7 +105,11 @@ class BrowserWindowsHostImpl implements PortalWindowsHost {
   window(label: string): WindowHost {
     return label === MAIN_WINDOW_LABEL
       ? this.#main
-      : new DomWindowHostImpl(label, () => this.realm(label))
+      : new DomWindowHostImpl(
+          label,
+          () => this.realm(label),
+          () => this.#popups.delete(label),
+        )
   }
 
   focusedWindowLabel(): string | null {
@@ -129,5 +136,5 @@ export function createBrowserWindowsHost(): PortalWindowsHost {
  * The page's own window, with no note windows: a mobile webview.
  */
 export function createDomWindowHost(): WindowHost {
-  return new DomWindowHostImpl(MAIN_WINDOW_LABEL, () => window)
+  return new DomWindowHostImpl(MAIN_WINDOW_LABEL, () => window, noop)
 }
