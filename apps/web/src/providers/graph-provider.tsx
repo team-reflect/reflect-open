@@ -139,7 +139,8 @@ export function useGraphActions(): GraphContextValue {
 }
 
 function useGraphSelector<T>(selector: (state: State) => T): T {
-  return useSelector(useCoreServices().graphSession, selector)
+  const { graphSession } = useCoreServices()
+  return useSelector(graphSession, selector)
 }
 
 export function useGraphStatus(): GraphStatus {
@@ -155,7 +156,8 @@ export function useIndexGeneration(): number | null {
 }
 
 export function useGraphIndexing(): boolean {
-  return useSelector(useCoreServices().indexLifecycle.progress, selectReconciling)
+  const { indexLifecycle } = useCoreServices()
+  return useSelector(indexLifecycle.progress, selectReconciling)
 }
 
 export function useGraphError(): string | null {

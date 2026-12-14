@@ -118,15 +118,23 @@ async function shortcutsHook() {
   return await renderHookInApp(
     () => {
       useWorkspaceCommands()
+      const setFocusedDailyDate = useSetFocusedDailyDate()
+      const routerState = useRouterState()
+      const screenScroll = useScreenScroll()
+      const routerActions = useRouterActions()
+      const palette = usePalette()
+      const noteFind = useNoteFind()
+      const shortcuts = useShortcuts()
+      const sidebar = useSidebar()
       return {
-        setFocusedDailyDate: useSetFocusedDailyDate(),
-        routerState: useRouterState(),
-        screenScroll: useScreenScroll(),
-        routerActions: useRouterActions(),
-        palette: usePalette(),
-        noteFind: useNoteFind(),
-        shortcuts: useShortcuts(),
-        sidebar: useSidebar(),
+        setFocusedDailyDate,
+        routerState,
+        screenScroll,
+        routerActions,
+        palette,
+        noteFind,
+        shortcuts,
+        sidebar,
       }
     },
     {

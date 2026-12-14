@@ -48,7 +48,8 @@ function pendingNotesLine(count: number): string {
 export function IcloudSettingsField(): ReactElement | null {
   const graph = useGraphInfo()
   const { openRecent } = useGraphActions()
-  const gitSyncConnected = useSelector(useGitSyncStore(), selectGitSyncConnected)
+  const gitSyncStore = useGitSyncStore()
+  const gitSyncConnected = useSelector(gitSyncStore, selectGitSyncConnected)
   const { disconnectGraph } = useGitSyncActions()
   const { icloudMigration: migration, icloudNative, platform, logger } = useCoreServices()
   const { opener } = useAppServices()

@@ -18,11 +18,12 @@ describe('settings field hooks', () => {
     const settings = createTestSettingsService({ editorMarkdownSyntax: 'show' })
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
     const { result } = await renderHookInApp(
-      () => ({
-        editorMarkdownSyntax: useEditorMarkdownSyntax(),
-        editorFullWidth: useEditorFullWidth(),
-        editorTextSize: useEditorTextSize(),
-      }),
+      () => {
+        const editorMarkdownSyntax = useEditorMarkdownSyntax()
+        const editorFullWidth = useEditorFullWidth()
+        const editorTextSize = useEditorTextSize()
+        return { editorMarkdownSyntax, editorFullWidth, editorTextSize }
+      },
       { core },
     )
 

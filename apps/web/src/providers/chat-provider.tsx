@@ -94,7 +94,8 @@ export function useChatActions(): ChatActions {
 }
 
 export function useChatTurns(): ChatTurn[] {
-  return useSelector(useChat(), selectTurns)
+  const session = useChat()
+  return useSelector(session, selectTurns)
 }
 
 /**
@@ -102,36 +103,42 @@ export function useChatTurns(): ChatTurn[] {
  * does not re-render on every streamed delta.
  */
 export function useHasChatTurns(): boolean {
-  return useSelector(useChat(), selectHasTurns)
+  const session = useChat()
+  return useSelector(session, selectHasTurns)
 }
 
 export function useChatDraft(): string {
-  return useSelector(useChat(), selectDraft)
+  const session = useChat()
+  return useSelector(session, selectDraft)
 }
 
 /**
  * The images queued for the next message.
  */
 export function useChatAttachments(): ChatAttachment[] {
-  return useSelector(useChat(), selectAttachments)
+  const session = useChat()
+  return useSelector(session, selectAttachments)
 }
 
 export function useChatStatus(): ChatStatus {
-  return useSelector(useChat(), selectStatus)
+  const session = useChat()
+  return useSelector(session, selectStatus)
 }
 
 /**
  * The configured provider entries (empty means the add-a-provider call to action).
  */
 export function useChatProviders(): ChatModels['providers'] {
-  return useSelector(useChat(), selectProviders)
+  const session = useChat()
+  return useSelector(session, selectProviders)
 }
 
 /**
  * The model the next message is sent with.
  */
 export function useChatActiveModel(): ChatModels['activeModel'] {
-  return useSelector(useChat(), selectActiveModel)
+  const session = useChat()
+  return useSelector(session, selectActiveModel)
 }
 
 export function useChatModels(): ChatModels {
@@ -146,7 +153,8 @@ export function useChatModels(): ChatModels {
  * The id of the persisted conversation the transcript belongs to.
  */
 export function useActiveConversationId(): string {
-  return useSelector(useChat(), selectActiveConversationId)
+  const session = useChat()
+  return useSelector(session, selectActiveConversationId)
 }
 
 /**

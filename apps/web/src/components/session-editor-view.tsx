@@ -132,7 +132,8 @@ export function SessionEditorView({
   const editorRef = useRef<NoteEditorHandle | null>(null)
   // Template rows read the editor at select time, so a late resolve after the
   // unmount inserts nowhere rather than somewhere stale.
-  const onSlashMenuSearch = useTemplateSlashItems(useCallback(() => editorRef.current, []))
+  const getEditor = useCallback(() => editorRef.current, [])
+  const onSlashMenuSearch = useTemplateSlashItems(getEditor)
   const aiMenu = useEditorAiMenu({ path, isPrivate, editorRef })
 
   const { saveSelection, loadSelection } = useScreenSelection()

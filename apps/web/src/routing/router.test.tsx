@@ -20,11 +20,12 @@ function routerHook(
   core: TestCoreServices = createTestCoreServices({ database: createTestDatabaseService() }),
 ) {
   return renderHookInApp(
-    () => ({
-      state: useRouterState(),
-      handlers: useScreenScroll(),
-      actions: useRouterActions(),
-    }),
+    () => {
+      const state = useRouterState()
+      const handlers = useScreenScroll()
+      const actions = useRouterActions()
+      return { state, handlers, actions }
+    },
     {
       core,
       route: initialRoute,

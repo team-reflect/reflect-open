@@ -29,7 +29,8 @@ export function SidebarPinned(): ReactElement | null {
   const noteLabel = useNoteLabel()
   const { route } = useRouterState()
   const [activePath, setActivePath] = useState<string | null>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 4 } })
+  const sensors = useSensors(pointerSensor)
   const activeNote =
     activePath === null ? undefined : pinned.find((note) => note.path === activePath)
   const handleDragStart = useCallback((event: DragStartEvent): void => {

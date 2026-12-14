@@ -432,6 +432,7 @@ export default defineESLintConfig(
       'architecture/maybe-promise': 'error',
       'architecture/no-commented-out-code': 'error',
       'architecture/todo-issue-link': 'error',
+      'ocavue/react-one-hook-per-statement': 'warn',
       'no-restricted-syntax': ['error', DIRECTIVE_SELECTOR],
       '@eslint-community/eslint-comments/require-description': 'error',
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
