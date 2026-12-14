@@ -3,6 +3,7 @@ import {
   createOperationsService,
   createSingleWindowsHost,
   type AppHost,
+  type ContextMenuService,
   type DialogService,
 } from '@reflect/app'
 import {
@@ -140,8 +141,12 @@ export function createDesktopHost(
   portalWindows: PortalWindowsHost | null,
 ): AppHost {
   const lifecycle = createLifecycleService({ ipc, dom: createDomLifecycleAdapter(), clock, logger })
+  const realm = (label: string): Window => portalWindows?.realm(label) ?? window
   const browserDialog = (label: string): DialogService => {
-    return createBrowserDialogService(() => portalWindows?.realm(label) ?? window)
+    return createBrowserDialogService(() => realm(label))
+  }
+  const browserContextMenu = (label: string): ContextMenuService => {
+    return createBrowserContextMenuService(() => realm(label))
   }
   const common = {
     windows: portalWindows ?? createSingleWindowsHost(createDomWindowHost()),
@@ -166,7 +171,7 @@ export function createDesktopHost(
         exceptionTelemetry,
         updater: createTauriUpdaterAdapter(facts),
         appMenuHost: createTauriAppMenuHost(),
-        contextMenu: createTauriContextMenuService(),
+        contextMenu: (windowLabel: string) => createTauriContextMenuService(windowLabel),
       }
     case 'swift':
       return {
@@ -182,7 +187,7 @@ export function createDesktopHost(
         dialog: browserDialog,
         opener: createHostOpenerTransport(ipc),
         exceptionTelemetry,
-        contextMenu: createBrowserContextMenuService(),
+        contextMenu: browserContextMenu,
       }
     case 'browser':
       return {
@@ -190,7 +195,7 @@ export function createDesktopHost(
         dialog: browserDialog,
         opener: createBrowserOpenerTransport(),
         exceptionTelemetry,
-        contextMenu: createBrowserContextMenuService(),
+        contextMenu: browserContextMenu,
       }
   }
 }

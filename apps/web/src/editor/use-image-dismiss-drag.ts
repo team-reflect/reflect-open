@@ -343,8 +343,9 @@ export function useImageDismissDrag({
 
       if (step === 'started') {
         const rect = event.currentTarget.getBoundingClientRect()
-        const width = rect.width || window.innerWidth
-        const height = rect.height || window.innerHeight
+        const view = event.currentTarget.ownerDocument.defaultView ?? window
+        const width = rect.width || view.innerWidth
+        const height = rect.height || view.innerHeight
         velocity.reset(0)
         // Rebase on the activation point so the image picks up from rest
         // instead of jumping by the activation distance.

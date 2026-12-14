@@ -108,6 +108,11 @@ function isDomInterface(host: HostWindow, name: string): boolean {
  */
 function patchInstanceof(host: HostWindow): void {
   for (const name of Object.getOwnPropertyNames(host)) {
+    // Interface names are capitalized. Reading some other globals logs a
+    // deprecation warning (WebKit's `styleMedia`).
+    if (!/^[A-Z]/.test(name)) {
+      continue
+    }
     const ctor: unknown = Reflect.get(host, name)
     if (!isFunction(ctor) || !isDomInterface(host, name)) {
       continue

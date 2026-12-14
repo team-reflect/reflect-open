@@ -344,7 +344,7 @@ describe('workspace commands', () => {
     const findNext = vi.fn()
     const findPrevious = vi.fn()
     const handle = findHandle(findNext, findPrevious)
-    registerNoteEditorHandle(opened.path, handle)
+    registerNoteEditorHandle(window, opened.path, handle)
 
     expect(result.current.noteFind.open).toBe(false)
     await act(() => press('f'))
@@ -355,7 +355,7 @@ describe('workspace commands', () => {
 
     await act(() => press('g', { shiftKey: true }))
     expect(findPrevious).toHaveBeenCalledTimes(1)
-    unregisterNoteEditorHandle(opened.path, handle)
+    unregisterNoteEditorHandle(window, opened.path, handle)
   })
 
   it(String.raw`⌘\ toggles the sidebar in both directions`, async () => {

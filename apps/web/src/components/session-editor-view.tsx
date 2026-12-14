@@ -5,6 +5,7 @@ import type { SelectionHint } from '@meowdown/react'
 import { NoteSaveAlerts } from '@/components/note-save-alerts.tsx'
 import { SuggestedContactCard } from '@/components/suggested-contact-card.tsx'
 import { EditorAiKeymap } from '@/editor/ai-menu/editor-ai-keymap.tsx'
+import { EditorFocusListener } from '@/editor/editor-focus-listener.tsx'
 import { useEditorAiMenu } from '@/editor/ai-menu/use-editor-ai-menu.tsx'
 import { editorBodyWithDefaultBullet } from '@/editor/default-bullet.ts'
 import {
@@ -27,6 +28,7 @@ import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useNoteSearchQuery, useNoteSearchReport } from '@/providers/note-find-provider.tsx'
 import { useSetting } from '@/providers/settings-provider.tsx'
 import { useCoreServices } from '@/services/services-provider.tsx'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 
 interface SessionEditorViewProps {
   /**
@@ -88,6 +90,7 @@ export function SessionEditorView({
   const editorDefaultBullet = useSetting('editorDefaultBullet')
   const editorBulletAfterHeading = useSetting('editorBulletAfterHeading')
   const { platform, linkPreview } = useCoreServices()
+  const ownerWindow = useOwnerWindow()
 
   const {
     resolveImageUrl,
@@ -142,7 +145,16 @@ export function SessionEditorView({
     (handle: NoteEditorHandle) => {
       const detachEditor = session.attachEditor(handle, editorRevisionRef.current)
       editorRef.current = handle
-      registerNoteEditorHandle(path, handle)
+      // Commands insert through the registry, maybe into an editor that is
+      // behind another window's editor of this note: it catches up first.
+      const registered: NoteEditorHandle = {
+        ...handle,
+        insertMarkdown: (markdown) => {
+          session.syncEditor(handle)
+          handle.insertMarkdown(markdown)
+        },
+      }
+      registerNoteEditorHandle(ownerWindow, path, registered)
       if (dailyDate !== undefined) {
         registerHandle?.(dailyDate, handle)
       }
@@ -168,7 +180,7 @@ export function SessionEditorView({
         detachEditor()
         editorRevisionRef.current = session.editorRevision()
         editorRef.current = null
-        unregisterNoteEditorHandle(path, handle)
+        unregisterNoteEditorHandle(ownerWindow, path, registered)
         if (dailyDate !== undefined) {
           registerHandle?.(dailyDate, null)
         }
@@ -176,6 +188,7 @@ export function SessionEditorView({
     },
     [
       session,
+      ownerWindow,
       path,
       dailyDate,
       registerHandle,
@@ -190,6 +203,13 @@ export function SessionEditorView({
     const handle = editorRef.current
     if (handle !== null) {
       session.editorChanged(handle)
+    }
+  }, [session])
+  // Another window's editor of this note may have typed since this one did.
+  const onEditorFocus = useCallback(() => {
+    const handle = editorRef.current
+    if (handle !== null) {
+      session.syncEditor(handle)
     }
   }, [session])
 
@@ -267,6 +287,7 @@ export function SessionEditorView({
         onExitBoundary={handleExitBoundary}
       >
         <EditorAiKeymap onTrigger={aiMenu.openMenu} />
+        <EditorFocusListener onFocus={onEditorFocus} />
       </NoteEditor>
     </>
   )

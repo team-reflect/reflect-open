@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react'
-import { useCoreServices } from '@/services/services-provider.tsx'
+import type { MouseEvent, ReactElement } from 'react'
+import { MAIN_WINDOW_LABEL } from '@reflect/app'
+import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
 
 /**
  * Invisible strip standing in for the macOS title bar when it is overlaid
@@ -13,11 +14,23 @@ import { useCoreServices } from '@/services/services-provider.tsx'
  * z-index the app's controls win by tree order, while same-z overlays mounted
  * later (the command palette) still cover those controls. Renders nothing
  * outside the macOS desktop webview, where the native title bar exists.
+ *
+ * A note window's document is the main window's portal: its strip starts the
+ * drag of its own window by label.
  */
 export function WindowDragRegion(): ReactElement | null {
   const { platform } = useCoreServices()
+  const { window: appWindow } = useAppServices()
   if (!platform.hasMacosTitleBarOverlay) {
     return null
   }
-  return <div aria-hidden data-tauri-drag-region className="fixed inset-x-0 top-0 z-40 h-7" />
+  if (appWindow.label === MAIN_WINDOW_LABEL) {
+    return <div aria-hidden data-tauri-drag-region className="fixed inset-x-0 top-0 z-40 h-7" />
+  }
+  const startDragging = (event: MouseEvent): void => {
+    if (event.button === 0 && event.detail === 1) {
+      void appWindow.startDragging()
+    }
+  }
+  return <div aria-hidden onMouseDown={startDragging} className="fixed inset-x-0 top-0 z-40 h-7" />
 }

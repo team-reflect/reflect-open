@@ -10,6 +10,7 @@ import type {
   IndexLifecycleProgress,
   RecentGraph,
 } from '@reflect/core'
+import { useFlushOnBlur } from '@/hooks/use-flush-on-blur.ts'
 import { useSelector } from '@/lib/use-store.ts'
 import {
   GraphServicesProvider,
@@ -83,7 +84,7 @@ export function GraphProvider({
   children: ReactNode
   platform?: AppPlatform | undefined
 }) {
-  const { graphSession: session, noteSessions } = useCoreServices()
+  const { graphSession: session } = useCoreServices()
   const { graphBoot, mobileOnboarding, whatsNew } = useAppServices()
   const services = useSelector(session, selectServices)
 
@@ -92,23 +93,14 @@ export function GraphProvider({
   useEffect(() => whatsNew.start(), [whatsNew])
 
   // Desktop main-window boot reopens the most recent graph or shows the
-  // chooser; a secondary note window adopts the main window's graph. Mobile
-  // opens through the onboarding service below.
+  // chooser. Mobile opens through the onboarding service below.
   useEffect(() => graphBoot.boot(), [graphBoot])
 
   // The mobile bootstrap and onboarding open and park through the session.
   // Inert on desktop.
   useEffect(() => mobileOnboarding.boot(), [mobileOnboarding])
 
-  // Losing window focus is a settle point: every open note flushes, then its
-  // pending title rename fires.
-  useEffect(() => {
-    const controller = new AbortController()
-    window.addEventListener('blur', () => void noteSessions.flushAll(), {
-      signal: controller.signal,
-    })
-    return () => controller.abort()
-  }, [noteSessions])
+  useFlushOnBlur()
 
   const value = useMemo<GraphContextValue>(
     () => ({

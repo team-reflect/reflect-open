@@ -7,6 +7,8 @@ import {
   Submenu,
   type PredefinedMenuItemOptions,
 } from '@tauri-apps/api/menu'
+import { Window } from '@tauri-apps/api/window'
+import { MAIN_WINDOW_LABEL } from '@reflect/app'
 
 type MenuEntry = MenuItem | CheckMenuItem | Submenu | PredefinedMenuItemOptions
 
@@ -49,9 +51,10 @@ async function buildContextMenuEntry<Id extends string>(
 }
 
 /**
- * Context menus through Tauri's menu API, for the native shell only.
+ * Context menus through Tauri's menu API, for the native shell only. They
+ * open at the cursor in the window `windowLabel`.
  */
-export function createTauriContextMenuService(): ContextMenuService {
+export function createTauriContextMenuService(windowLabel: string): ContextMenuService {
   // The pick arrives after `popup()` resolves, so the previous menu is closed when the next one opens.
   let resources: Resource[] = []
   let latestPopup: Promise<void> = Promise.resolve()
@@ -71,7 +74,8 @@ export function createTauriContextMenuService(): ContextMenuService {
       ),
     })
     built.push(menu)
-    await menu.popup()
+    const target = windowLabel === MAIN_WINDOW_LABEL ? null : await Window.getByLabel(windowLabel)
+    await menu.popup(undefined, target ?? undefined)
   }
 
   return {

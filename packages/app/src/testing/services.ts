@@ -104,7 +104,7 @@ export function createTestAppServices(
     }),
     updater: createTestUpdaterAdapter(),
     appMenuHost: createTestAppMenuHost(),
-    contextMenu,
+    contextMenu: () => contextMenu,
   })
   const deepLinkRouter = overrides.deepLinkRouter ?? app.deepLinkRouter
   const mobileOnboarding =

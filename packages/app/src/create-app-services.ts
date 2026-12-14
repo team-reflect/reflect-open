@@ -129,9 +129,10 @@ export interface AppHost {
    */
   readonly appMenuHost?: AppMenuHost
   /**
-   * Without one, opening a context menu rejects.
+   * The context menus of the window `windowLabel`. Without them, opening a
+   * context menu rejects.
    */
-  readonly contextMenu?: ContextMenuService
+  readonly contextMenu?: ((windowLabel: string) => ContextMenuService) | undefined
   /**
    * The shell that draws the mobile chrome natively; without one, the web
    * draws it.
@@ -202,6 +203,7 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     return {
       window,
       dialog: host.dialog(label),
+      contextMenu: host.contextMenu?.(label) ?? createUnsupportedContextMenuService(),
       navigation,
       noteVisits: createNoteVisitService({
         navigation,
@@ -233,8 +235,16 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     enabled: !isMobilePlatform(core.platform.appPlatform) && !core.platform.surface.mobileApp,
     createWindowServices: createWindowScopedServices,
   })
-  const { window, dialog, navigation, noteVisits, commands, deepLinkRouter, linkNavigation } =
-    noteWindows.main
+  const {
+    window,
+    dialog,
+    contextMenu,
+    navigation,
+    noteVisits,
+    commands,
+    deepLinkRouter,
+    linkNavigation,
+  } = noteWindows.main
   const appMenu = createAppMenuService({
     noteWindows,
     windows: host.windows,
@@ -284,7 +294,7 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     commands,
     keymap,
     appMenu,
-    contextMenu: host.contextMenu ?? createUnsupportedContextMenuService(),
+    contextMenu,
     paletteSearch,
     allNotesSearch,
     exceptionTelemetry: host.exceptionTelemetry ?? createDisabledExceptionTelemetry(),

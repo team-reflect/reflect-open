@@ -8,6 +8,7 @@ import {
 import { noteEditorHandleFor } from '@/editor/editor-handle-registry.ts'
 import { printNote } from '@/lib/print-note.ts'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 import { useCommandHandler } from './use-commands.ts'
 
 /**
@@ -17,6 +18,7 @@ import { useCommandHandler } from './use-commands.ts'
 export function useNoteCommands(path: string | null): void {
   const services = useCoreServices()
   const app = useAppServices()
+  const ownerWindow = useOwnerWindow()
 
   // Converting the path back to a route also canonicalizes Today to a dated
   // daily link, so every way of opening the day dedupes to the same window.
@@ -56,7 +58,11 @@ export function useNoteCommands(path: string | null): void {
     'note.attachFile',
     path === null
       ? undefined
-      : () => attachFilesToNote(services, app.dialog, () => noteEditorHandleFor(path)),
+      : () => {
+          return attachFilesToNote(services, app.dialog, () => {
+            return noteEditorHandleFor(ownerWindow, path)
+          })
+        },
   )
   // Id-shaped, so the link survives renames; the first copy mints the
   // frontmatter id.
@@ -75,7 +81,7 @@ export function useNoteCommands(path: string | null): void {
     path === null
       ? undefined
       : () => {
-          printNote(path)
+          printNote(ownerWindow.document, path, () => void app.window.print())
         },
   )
 }

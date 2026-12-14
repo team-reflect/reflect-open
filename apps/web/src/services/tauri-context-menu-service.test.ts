@@ -31,7 +31,7 @@ describe('createTauriContextMenuService', () => {
       },
     ]
 
-    await createTauriContextMenuService().open({ items, onSelect })
+    await createTauriContextMenuService('main').open({ items, onSelect })
 
     const action = expect.any(Function) as () => void
     expect(menuNew).toHaveBeenLastCalledWith({
@@ -57,7 +57,7 @@ describe('createTauriContextMenuService', () => {
   })
 
   it('closes the previous context menu when the next one opens', async () => {
-    const service = createTauriContextMenuService()
+    const service = createTauriContextMenuService('main')
     const options = {
       items: [{ type: 'action', id: 'unpin', title: 'Unpin Note' }] satisfies ContextMenuItem[],
       onSelect: vi.fn(),
@@ -72,7 +72,7 @@ describe('createTauriContextMenuService', () => {
   })
 
   it('closes a menu that was still building when the next one opened', async () => {
-    const service = createTauriContextMenuService()
+    const service = createTauriContextMenuService('main')
 
     await Promise.all([
       service.open({ items: [{ type: 'action', id: 'first', title: 'First' }], onSelect: vi.fn() }),

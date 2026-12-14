@@ -94,7 +94,7 @@ export function GraphFooter({ graph }: GraphFooterProps): ReactElement {
   const [appsOpen, setAppsOpen] = useState(false)
   const graphTriggerRef = useRef<HTMLButtonElement>(null)
   const { logger, platform } = useCoreServices()
-  const { opener, window: appWindow, commands } = useAppServices()
+  const { opener, commands } = useAppServices()
   const recents = useGraphRecents()
   const indexing = useGraphIndexing()
   const { openRecent, chooseGraph } = useGraphActions()
@@ -163,13 +163,10 @@ export function GraphFooter({ graph }: GraphFooterProps): ReactElement {
             <LocateFixed aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0" />
             <span className="min-w-0 flex-1 truncate">{formatRevealLabel(platform, 'Graph')}</span>
           </DropdownMenuItem>
-          {/* Graph switching re-roots every window; note windows hide it. */}
-          {appWindow.isMainWindow() ? (
-            <DropdownMenuItem onClick={() => void chooseGraph()} className={MENU_ITEM_CLASS}>
-              <FolderOpen aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">Open Another Graph…</span>
-            </DropdownMenuItem>
-          ) : null}
+          <DropdownMenuItem onClick={() => void chooseGraph()} className={MENU_ITEM_CLASS}>
+            <FolderOpen aria-hidden strokeWidth={1.75} className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">Open Another Graph…</span>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => commands.run('settings.open')}

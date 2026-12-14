@@ -1,5 +1,6 @@
 import { WritableStore, type Store } from '@reflect/core'
 import type { CommandService } from '../commands/command-service.ts'
+import type { ContextMenuService } from '../commands/context-menu-service.ts'
 import type { DialogService } from './dialog-service.ts'
 import { initialRouteForDeepLink } from '../navigation/deep-link-route.ts'
 import type { DeepLinkRouter } from '../navigation/deep-link-router.ts'
@@ -15,6 +16,7 @@ import { MAIN_WINDOW_LABEL, type WindowService, type WindowsHost } from './windo
 export interface WindowScopedServices {
   readonly window: WindowService
   readonly dialog: DialogService
+  readonly contextMenu: ContextMenuService
   readonly navigation: NavigationService
   readonly noteVisits: NoteVisitService
   readonly commands: CommandService

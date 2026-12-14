@@ -3,8 +3,11 @@ import { useNoteWindowCommands } from '@/commands/use-note-window-commands.ts'
 import { NoteFindBar } from '@/components/note-find-bar.tsx'
 import { RouteContent } from '@/components/route-content.tsx'
 import { SingleNoteView } from '@/components/single-note-view.tsx'
+import { WindowDragRegion } from '@/components/window-drag-region.tsx'
 import { useNoteRowState } from '@/hooks/use-note-row.ts'
+import { useFlushOnBlur } from '@/hooks/use-flush-on-blur.ts'
 import { useNoteWindowTitle } from '@/hooks/use-note-window-title.ts'
+import { useSuppressDefaultContextMenu } from '@/hooks/use-suppress-default-context-menu.ts'
 import { useFrozen } from '@/lib/use-frozen.ts'
 import { useToday } from '@/lib/use-today.ts'
 import { dailyPath, displayNoteTitle, formatDayLabel } from '@reflect/core'
@@ -23,6 +26,8 @@ import { useRouterState } from '@/routing/router.tsx'
  */
 export function NoteWindowContent(): ReactElement {
   useNoteWindowCommands()
+  useSuppressDefaultContextMenu()
+  useFlushOnBlur()
   const { route } = useRouterState()
   const dateFormat = useSetting('dateFormat')
   const today = useToday()
@@ -46,6 +51,7 @@ export function NoteWindowContent(): ReactElement {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-surface-canvas text-text">
+      <WindowDragRegion />
       {dailyDate !== null ? (
         <SingleNoteView
           path={dailyPath(dailyDate)}

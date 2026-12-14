@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react'
 import { noop } from '@ocavue/utils'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 
 const NO_MATCHES: SearchStatus = { total: 0, active: 0 }
 
@@ -67,6 +68,7 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
   const today = useToday()
   const focusedDailyDate = useFocusedDailyDate()
   const notePath = focusedNotePathForRoute(route, today, focusedDailyDate)
+  const ownerWindow = useOwnerWindow()
 
   const [session, setSession] = useState<{ path: string; arrival: number } | null>(null)
   const [query, setQuery] = useState('')
@@ -96,11 +98,14 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
     [arrivalSeq],
   )
 
-  const stepIn = useCallback((path: string, step: 1 | -1): void => {
-    const handle = noteEditorHandleFor(path)
-    if (step > 0) handle?.findNext()
-    else handle?.findPrevious()
-  }, [])
+  const stepIn = useCallback(
+    (path: string, step: 1 | -1): void => {
+      const handle = noteEditorHandleFor(ownerWindow, path)
+      if (step > 0) handle?.findNext()
+      else handle?.findPrevious()
+    },
+    [ownerWindow],
+  )
 
   const move = useCallback(
     (step: 1 | -1): void => {
@@ -126,12 +131,12 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
 
   const close = useCallback(
     (restoreFocus: boolean): void => {
-      const handle = target === null ? null : noteEditorHandleFor(target)
+      const handle = target === null ? null : noteEditorHandleFor(ownerWindow, target)
       setSession(null)
       setStatus(NO_MATCHES)
       if (restoreFocus) handle?.focus()
     },
-    [target],
+    [ownerWindow, target],
   )
 
   const next = useCallback((): void => move(1), [move])
@@ -156,9 +161,10 @@ export function NoteFindProvider({ children }: { children: ReactNode }): ReactEl
       }
       close(false)
     }
-    window.addEventListener('keydown', onEscape)
-    return () => window.removeEventListener('keydown', onEscape)
-  }, [close, target])
+    const controller = new AbortController()
+    ownerWindow.addEventListener('keydown', onEscape, { signal: controller.signal })
+    return () => controller.abort()
+  }, [close, ownerWindow, target])
 
   const value = useMemo<NoteFindValue>(
     () => ({

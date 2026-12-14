@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog.tsx'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group.tsx'
 import { noteEditorHandleFor } from '@/editor/editor-handle-registry.ts'
+import { useOwnerWindow } from '@/windows/owner-window.ts'
 import { createTemplatesQueryOptions } from '@/lib/query-options.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useNoteTemplates } from '@/providers/note-templates-provider.tsx'
@@ -30,6 +31,7 @@ import { useCoreServices } from '@/services/services-provider.tsx'
 export function TemplatePicker(): ReactElement {
   const { indexQuery, templates: templateService } = useCoreServices()
   const notePath = useFocusedNotePath()
+  const ownerWindow = useOwnerWindow()
   const { pickerOpen, closeTemplatePicker, openTemplateCreate } = useNoteTemplates()
   const graph = useGraphInfo()
   const { data: templates } = useQuery({
@@ -44,7 +46,7 @@ export function TemplatePicker(): ReactElement {
     }
     // `TemplateService.insertTemplate` owns all feedback, a missing editor (protected or
     // still-loading note) and a failed read both surface as failed operations.
-    void templateService.insertTemplate(path, noteEditorHandleFor(notePath))
+    void templateService.insertTemplate(path, noteEditorHandleFor(ownerWindow, notePath))
   }
 
   return (

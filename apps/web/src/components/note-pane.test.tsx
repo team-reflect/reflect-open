@@ -134,7 +134,7 @@ describe('NotePane', () => {
       await switchTo('notes/gamma.md', 'Gamma')
       await expect.element(page.getByText('Beta body')).not.toBeInTheDocument()
 
-      const gammaEditor = noteEditorHandleFor('notes/gamma.md')
+      const gammaEditor = noteEditorHandleFor(window, 'notes/gamma.md')
       expect(gammaEditor).not.toBeNull()
       // Flush pending effects first: the editor registers its change listener in one.
       await act(noop)
@@ -155,7 +155,7 @@ describe('NotePane', () => {
       })
       await expect.element(page.getByText('Alpha body')).toBeVisible()
       await act(noop)
-      const alphaEditor = noteEditorHandleFor('notes/alpha.md')
+      const alphaEditor = noteEditorHandleFor(window, 'notes/alpha.md')
       alphaEditor?.setSelection('end')
       alphaEditor?.insertMarkdown('typed ')
 

@@ -88,14 +88,14 @@ let registered: NoteEditorHandle | null = null
 
 function registerHandle(): NoteEditorHandle {
   const handle = editorHandle()
-  registerNoteEditorHandle(NOTE_PATH, handle)
+  registerNoteEditorHandle(window, NOTE_PATH, handle)
   registered = handle
   return handle
 }
 
 afterEach(() => {
   if (registered !== null) {
-    unregisterNoteEditorHandle(NOTE_PATH, registered)
+    unregisterNoteEditorHandle(window, NOTE_PATH, registered)
     registered = null
   }
 })
