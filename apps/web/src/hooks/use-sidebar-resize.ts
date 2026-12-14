@@ -13,7 +13,7 @@ import {
   type SidebarWidthRange,
 } from '@reflect/core'
 import { getIsComposing } from '@meowdown/core'
-import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 
 /**
  * How far one arrow-key press moves the divider, in CSS pixels.

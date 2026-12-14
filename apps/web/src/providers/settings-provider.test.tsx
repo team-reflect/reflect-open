@@ -9,8 +9,8 @@ import {
 import { renderHookInApp } from '@/test-utils/render-in-app.tsx'
 import { useSetting } from './settings-provider.tsx'
 
-describe('settings field hooks', () => {
-  it('render the settings of the app services and follow updates', async () => {
+describe('useSetting', () => {
+  it('renders the settings of the app services and follows updates', async () => {
     const settings = createTestSettingsService({ editorMarkdownSyntax: 'show' })
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
     const { result } = await renderHookInApp(
@@ -55,9 +55,7 @@ describe('settings field hooks', () => {
     const loads = settings.ipc.calls().filter(({ command }) => command === 'settings_load')
     expect(loads).toHaveLength(1)
   })
-})
 
-describe('useSetting', () => {
   it('re-renders only when its field changes', async () => {
     const settings = createTestSettingsService()
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })

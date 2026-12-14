@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useAppServices } from '@/services/services-provider.tsx'
 import { SettingsSwitchField } from './switch-field.tsx'
 

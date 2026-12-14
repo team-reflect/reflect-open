@@ -10,7 +10,7 @@ import {
   useIndexGeneration,
 } from '@/providers/graph-provider.tsx'
 import { useMobileStorageKind } from '@/providers/use-mobile-graph-boot.ts'
-import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { useGitSyncState } from '@/providers/sync-provider.tsx'
 import { useRouterState, useRouterActions } from '@/routing/router.tsx'
 import { useGraphServices } from '@/services/services-provider.tsx'

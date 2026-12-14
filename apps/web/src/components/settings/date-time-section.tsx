@@ -16,7 +16,7 @@ import {
   DATE_FORMATS,
   formatFullDate,
 } from '@reflect/core'
-import { useSettingsService, useSetting } from '@/providers/settings-provider.tsx'
+import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { SettingsSection } from './section.tsx'
 
