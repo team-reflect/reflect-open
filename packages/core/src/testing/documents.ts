@@ -156,6 +156,10 @@ class TestNoteSessionImpl implements TestNoteSession {
     return noop
   }
 
+  syncEditor(editor: NoteSessionEditor): void {
+    this.#record('syncEditor', editor)
+  }
+
   externalChanged(): void {
     this.#record('externalChanged')
   }

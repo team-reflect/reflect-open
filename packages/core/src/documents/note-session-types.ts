@@ -148,25 +148,36 @@ export interface NoteSession extends Store<NoteSessionSnapshot> {
    */
   editorSeed(): string | null
   /**
-   * Counts the times the session replaced the content its editor shows. An
-   * editor holds the revision that was current when it read
-   * {@link NoteSession.editorSeed} or when it detached.
+   * Changes each time the content the editors show changes: an edit in an
+   * attached editor or a replacement by the session. An editor holds the
+   * revision that was current when it read {@link NoteSession.editorSeed} or
+   * when it detached.
    */
   editorRevision(): number
   /**
-   * Every document change of `editor` enters the pipeline here. The session
-   * reads the Markdown from `editor` when it needs it; an editor that is not
-   * the attached one becomes the attached one.
+   * Every document change of an attached editor enters the pipeline here; an
+   * editor that is not attached is attached first. The editor that changed
+   * last is the **source**: the session reads the Markdown from it when it
+   * needs it, and the other attached editors are behind until then. A change
+   * from an editor that is behind is dropped, and that editor gets the
+   * current body.
    */
   editorChanged(editor: NoteSessionEditor): void
   /**
-   * Attach the editor that shows this session; returns the detach. One editor
-   * at a time: a second attach replaces the first. `revision` is the
-   * {@link NoteSession.editorRevision} that `editor` holds: an editor with an
-   * older one gets the current body. The detach reconciles the editor's
-   * pending input into the session first, so its last keystrokes reach disk.
+   * Attach an editor that shows this session; returns the detach. Any number
+   * of editors can be attached. `revision` is the
+   * {@link NoteSession.editorRevision} that `editor` holds: an editor with
+   * another one gets the current body. Each read of the source's Markdown
+   * gives the body to the editors that are behind. The detach reconciles the
+   * pending input of the editors first, so the last keystrokes reach disk.
    */
   attachEditor(editor: NoteSessionEditor, revision: number): Unlisten
+  /**
+   * Bring the attached `editor` up to date before it takes input: reconcile
+   * the pending input of the source, and give `editor` the current body when
+   * it is behind.
+   */
+  syncEditor(editor: NoteSessionEditor): void
   /**
    * Persist pending edits now. Resolves once the flushed write has settled.
    */

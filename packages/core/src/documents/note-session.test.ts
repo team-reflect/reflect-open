@@ -13,6 +13,7 @@ import {
   type TestGraphSessionService,
 } from '../testing/graph-session.ts'
 import { createTestLoggerService, type TestLoggerService } from '../testing/logger.ts'
+import type { Unlisten } from '../unlisten.ts'
 import { createNoteSession } from './note-session.ts'
 import type {
   ManagedNoteSession as NoteSession,
@@ -214,6 +215,44 @@ function harness(options?: {
 
 async function settled(): Promise<void> {
   await clock.advance(50)
+}
+
+interface TestEditor {
+  readonly editor: NoteSessionEditor
+  /**
+   * Every document the session gave this editor, in order.
+   */
+  readonly applied: string[]
+  /**
+   * Changes this editor's document, the way typing does.
+   */
+  type: (markdown: string) => void
+  detach: Unlisten
+}
+
+/**
+ * Attaches another editor that shows `markdown` and holds `revision`.
+ */
+function attachTestEditor(session: NoteSession, markdown: string, revision: number): TestEditor {
+  let document = markdown
+  const applied: string[] = []
+  const editor: NoteSessionEditor = {
+    getMarkdown: () => document,
+    setMarkdown: (next) => {
+      applied.push(next)
+      document = next
+    },
+  }
+  const detach = session.attachEditor(editor, revision)
+  return {
+    editor,
+    applied,
+    type: (next) => {
+      document = next
+      session.editorChanged(editor)
+    },
+    detach,
+  }
 }
 
 describe('createNoteSession', () => {
@@ -479,6 +518,167 @@ function replayRenames(
   tracker.settle()
   return renames
 }
+
+describe('several editors of one session', () => {
+  it('gives an edit to the other editors when the buffer is pulled, not on each key', async () => {
+    const { session, writes } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# Hello A\n')
+    a.type('# Hello AB\n')
+    expect(b.applied).toEqual([])
+
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Hello AB\n' }])
+    expect(b.applied).toEqual(['# Hello AB\n'])
+    expect(a.applied).toEqual([])
+  })
+
+  it('brings a behind editor up to date when it syncs, then saves its edit', async () => {
+    const { session, writes } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# From A\n')
+    session.syncEditor(b.editor)
+    expect(b.applied).toEqual(['# From A\n'])
+
+    b.type('# From A and B\n')
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# From A and B\n' }])
+    expect(a.applied).toEqual(['# From A and B\n'])
+  })
+
+  it('gives a syncing editor the input that the source reports only when it is read', async () => {
+    const onGetMarkdown = vi.fn().mockImplementationOnce(() => h.type('# Pending\n'))
+    const h = harness({ onGetMarkdown })
+    void h.session.revalidate()
+    await settled()
+    const b = attachTestEditor(h.session, '# Hello\n', h.session.editorRevision())
+
+    h.session.syncEditor(b.editor)
+    expect(b.applied).toEqual(['# Pending\n'])
+  })
+
+  it('leaves an editor that is not behind as it is when it syncs', async () => {
+    const { session } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# From A\n')
+    await settled()
+    session.syncEditor(a.editor)
+    session.syncEditor(b.editor)
+    expect(a.applied).toEqual([])
+    expect(b.applied).toEqual(['# From A\n'])
+  })
+
+  it('drops an edit from a behind editor and gives it the newer body', async () => {
+    const { session, writes } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# Newer\n')
+    b.type('# Stale\n')
+    expect(b.applied).toEqual(['# Newer\n'])
+    expect(logger.getWarnings().map((entry) => entry.message)).toEqual([
+      'dropped an edit from a note editor that was behind',
+    ])
+
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Newer\n' }])
+    expect(a.applied).toEqual([])
+  })
+
+  it('detaching the source saves its last input and gives it to the other editors', async () => {
+    const { session, writes } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# Last\n')
+    a.detach()
+    expect(b.applied).toEqual(['# Last\n'])
+
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Last\n' }])
+  })
+
+  it('detaching an editor that is not the source saves the input it reports when read', async () => {
+    const { session, writes } = harness()
+    void session.revalidate()
+    await settled()
+    let document = '# Hello\n'
+    const editor: NoteSessionEditor = {
+      getMarkdown: () => {
+        if (document === '# Hello\n') {
+          document = '# Composed\n'
+          session.editorChanged(editor)
+        }
+        return document
+      },
+      setMarkdown: noop,
+    }
+    const detach = session.attachEditor(editor, session.editorRevision())
+
+    detach()
+    await settled()
+    expect(writes).toEqual([{ path: 'notes/a.md', contents: '# Composed\n' }])
+  })
+
+  it('gives the current body to an editor that re-attaches after another editor typed', async () => {
+    const { session } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    b.detach()
+    const revision = session.editorRevision()
+
+    a.type('# While away\n')
+    const returning = attachTestEditor(session, '# Hello\n', revision)
+    expect(returning.applied).toEqual(['# While away\n'])
+  })
+
+  it('gives the body to an editor that detaches while behind, so its revision is current', async () => {
+    const { session } = harness()
+    void session.revalidate()
+    await settled()
+    const a = attachTestEditor(session, '# Hello\n', session.editorRevision())
+    const b = attachTestEditor(session, '# Hello\n', session.editorRevision())
+
+    a.type('# While attached\n')
+    b.detach()
+    expect(b.applied).toEqual(['# While attached\n'])
+
+    const returning = attachTestEditor(session, '# While attached\n', session.editorRevision())
+    expect(returning.applied).toEqual([])
+  })
+
+  it('gives an external reload to every editor', async () => {
+    const h = harness()
+    void h.session.revalidate()
+    await settled()
+    const a = attachTestEditor(h.session, '# Hello\n', h.session.editorRevision())
+    const b = attachTestEditor(h.session, '# Hello\n', h.session.editorRevision())
+
+    h.setDisk('# Remote\n')
+    h.session.externalChanged()
+    await settled()
+    expect(a.applied).toEqual(['# Remote\n'])
+    expect(b.applied).toEqual(['# Remote\n'])
+  })
+})
 
 describe('external changes and saves', () => {
   it('ignores an external event whose content matches the disk state (the echo of its own save)', async () => {

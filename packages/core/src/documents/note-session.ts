@@ -55,7 +55,18 @@ class NoteSessionImpl implements ManagedNoteSession {
    * Whether the session has had a subscriber since it last reported none.
    */
   #observed = false
-  #editor: NoteSessionEditor | null = null
+  /**
+   * Every attached editor.
+   */
+  readonly #editors = new Set<NoteSessionEditor>()
+  /**
+   * The attached editor that changed last: `#buffer` follows its document.
+   */
+  #source: NoteSessionEditor | null = null
+  /**
+   * The attached editors whose document is older than the source's.
+   */
+  readonly #behind = new Set<NoteSessionEditor>()
   #editorRevision = 0
   readonly #createIfMissing: boolean
   readonly #missingSeed: NoteSessionOptions['missingSeed']
@@ -77,11 +88,11 @@ class NoteSessionImpl implements ManagedNoteSession {
   // Pipeline state.
   /**
    * The **body** the session holds (the editor never sees frontmatter). It is
-   * behind the editor's document while `#bufferStale`.
+   * behind the source editor's document while `#bufferStale`.
    */
   #buffer = ''
   /**
-   * True when the user edited the editor document after `#buffer` was last pulled.
+   * True when the user edited the source editor's document after `#buffer` was last pulled.
    */
   #bufferStale = false
   /**
@@ -192,16 +203,30 @@ class NoteSessionImpl implements ManagedNoteSession {
 
   attachEditor(editor: NoteSessionEditor, revision: number): Unlisten {
     this.#pullBuffer(false)
-    this.#editor = editor
+    this.#editors.add(editor)
+    this.#source ??= editor
     if (revision !== this.#editorRevision) {
-      this.#applyToEditor(this.#buffer)
+      this.#pushTo(editor, this.#buffer)
     }
     return () => {
-      if (this.#editor === editor) {
-        this.#pullBuffer(true)
-        this.#editor = null
+      if (!this.#editors.has(editor)) {
+        return
+      }
+      this.#pullBuffer(true)
+      this.#editors.delete(editor)
+      if (this.#source === editor) {
+        this.#source = null
       }
     }
+  }
+
+  syncEditor(editor: NoteSessionEditor): void {
+    if (!this.#editors.has(editor) || editor === this.#source) {
+      return
+    }
+    // Pending native input of the source arrives through `editorChanged`.
+    this.#source?.getMarkdown()
+    this.#pullBuffer(false)
   }
 
   liveContent(): string | null {
@@ -373,9 +398,23 @@ class NoteSessionImpl implements ManagedNoteSession {
       this.#buffer = editor.getMarkdown()
       return
     }
-    if (editor !== this.#editor) {
-      // The session reads the editor that the user types in.
+    if (!this.#editors.has(editor)) {
       this.attachEditor(editor, this.#editorRevision)
+    }
+    if (this.#behind.has(editor)) {
+      // An edit typed on an older document would overwrite newer text.
+      this.#deps.logger.warn('dropped an edit from a note editor that was behind')
+      this.#pullBuffer(false)
+      return
+    }
+    if (this.#source !== editor || !this.#bufferStale) {
+      this.#source = editor
+      this.#editorRevision += 1
+      for (const other of this.#editors) {
+        if (other !== editor) {
+          this.#behind.add(other)
+        }
+      }
     }
     // The next read of the content pulls the Markdown and settles `#dirty`;
     // until then the note counts as dirty.
@@ -401,18 +440,32 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * Read the editor's Markdown into `#buffer` when the user edited it since
-   * the last read, and settle `#dirty` against the disk. With `reconcile`,
-   * read the editor even when no edit is known, so it reports pending native
-   * input first.
+   * Read the source editor's Markdown into `#buffer` when the user edited it
+   * since the last read, settle `#dirty` against the disk, and give the
+   * buffer to the editors that are behind. With `reconcile`, read every
+   * editor that is not behind even when no edit is known, so it reports
+   * pending native input first.
    */
   #pullBuffer(reconcile: boolean): void {
-    const editor = this.#editor
-    if (editor === null || (!reconcile && !this.#bufferStale)) {
-      return
+    if (reconcile) {
+      // Pending native input arrives through `editorChanged` before each read returns.
+      for (const editor of this.#editors) {
+        if (editor !== this.#source && !this.#behind.has(editor)) {
+          editor.getMarkdown()
+        }
+      }
     }
-    // Pending native input arrives through `editorChanged` before this returns.
-    const markdown = editor.getMarkdown()
+    const source = this.#source
+    if (source !== null && (reconcile || this.#bufferStale)) {
+      this.#readSource(source)
+    }
+    for (const editor of this.#behind) {
+      this.#pushTo(editor, this.#buffer)
+    }
+  }
+
+  #readSource(source: NoteSessionEditor): void {
+    const markdown = source.getMarkdown()
     if (!this.#bufferStale) {
       // A normalized but unchanged document is not an edit.
       return
@@ -432,15 +485,25 @@ class NoteSessionImpl implements ManagedNoteSession {
   }
 
   /**
-   * Apply external content to the live editor without entering the save path.
+   * Apply external content to every attached editor without entering the save path.
    */
   #applyToEditor(content: string): void {
     this.#editorRevision += 1
+    for (const editor of this.#editors) {
+      this.#pushTo(editor, content)
+    }
+  }
+
+  /**
+   * Show `content` in `editor` without entering the save path.
+   */
+  #pushTo(editor: NoteSessionEditor, content: string): void {
+    this.#behind.delete(editor)
     this.#applyingContent = true
     try {
       // The editor dispatches synchronously, so its change handler runs (and is
       // suppressed) within this call.
-      this.#editor?.setMarkdown(content)
+      editor.setMarkdown(content)
     } finally {
       this.#applyingContent = false
     }
