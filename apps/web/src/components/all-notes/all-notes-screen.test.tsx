@@ -19,7 +19,12 @@ import { useRouterState, useRouterActions } from '@/routing/router.tsx'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { AllNotesScreen } from './all-notes-screen.tsx'
-import { buildAllNotesSearch, deepLinkForRoute, EMPTY_ALL_NOTES_FILTERS } from '@reflect/app'
+import {
+  allNotesTabForRoute,
+  buildAllNotesSearch,
+  deepLinkForRoute,
+  EMPTY_ALL_NOTES_FILTERS,
+} from '@reflect/app'
 
 /**
  * The All Notes screen over the real query layer and a seeded test index:
@@ -33,6 +38,7 @@ interface SeedNote {
   mtime: number
   preview: string
   tags?: readonly string[]
+  pinned?: boolean
 }
 
 // Deterministic regardless of the test run's clock: both timestamps are far in
@@ -79,12 +85,17 @@ const manyNoteRows: SeedNote[] = Array.from({ length: 1000 }, (_, index) => ({
 function noteMarkdown(note: SeedNote): string {
   const tags = (note.tags ?? []).map((tag) => `#${tag}`).join(' ')
   const heading = note.path.startsWith('daily/') ? '' : `# ${note.title}\n\n`
-  return `${heading}${tags}\n`
+  const frontmatter = note.pinned === true ? '---\npinned: true\n---\n' : ''
+  return `${frontmatter}${heading}${tags}\n`
 }
 
 function RoutedScreen(): ReactElement {
   const { route } = useRouterState()
-  return <AllNotesScreen tag={route.kind === 'allNotes' ? route.tag : null} />
+  return (
+    <AllNotesScreen
+      tab={route.kind === 'allNotes' ? allNotesTabForRoute(route) : { kind: 'all' }}
+    />
+  )
 }
 
 /**
@@ -111,6 +122,7 @@ interface RenderScreenOptions {
    */
   notes?: readonly SeedNote[]
   dateFormat?: Settings['dateFormat']
+  allNotesPinnedFirst?: Settings['allNotesPinnedFirst']
   queryClient?: QueryClient
 }
 
@@ -155,6 +167,7 @@ async function renderScreen(options: RenderScreenOptions = {}) {
       settings: {
         dateFormat: options.dateFormat ?? 'mdy',
         allNotesFilterTags: ['book', 'person'],
+        allNotesPinnedFirst: options.allNotesPinnedFirst ?? 'auto',
       },
       queryClient: options.queryClient,
     },
@@ -164,6 +177,16 @@ async function renderScreen(options: RenderScreenOptions = {}) {
 function probedRoute(view: Awaited<ReturnType<typeof renderScreen>>): unknown {
   return view.appServices.navigation.get().route
 }
+
+function rowPaths(view: Awaited<ReturnType<typeof renderScreen>>): string[] {
+  const rows = view.getByTestId('all-notes-scroll').element().querySelectorAll('[data-note-path]')
+  return Array.from(rows, (row) => row.getAttribute('data-note-path') ?? '')
+}
+
+const pinOrderRows: SeedNote[] = [
+  { path: 'notes/old-pin.md', title: 'Old Pin', mtime: TOKYO_MTIME, preview: '', pinned: true },
+  { path: 'notes/fresh.md', title: 'Fresh', mtime: HEALTH_MTIME, preview: '' },
+]
 
 function openedNoteWindows(view: Awaited<ReturnType<typeof renderScreen>>): readonly string[] {
   return view.appServices.window.openedNoteWindows()
@@ -179,6 +202,42 @@ describe('AllNotesScreen', () => {
     await expectLocatorToHaveCount(view.getByText('#link'), 2)
     await expect.element(view.getByText('1/15/2020')).toBeInTheDocument()
     await expect.element(view.getByText('1/10/2020')).toBeInTheDocument()
+    await view.unmount()
+  })
+
+  it('lists notes by date only on desktop, without the pin icon', async () => {
+    const view = await renderScreen({ notes: pinOrderRows })
+
+    await expect
+      .element(view.getByRole('button', { name: 'Old Pin', exact: true }))
+      .toBeInTheDocument()
+    await expect.element(view.getByRole('button', { name: 'Fresh' })).toBeInTheDocument()
+    expect(rowPaths(view)).toEqual(['notes/fresh.md', 'notes/old-pin.md'])
+    await view.unmount()
+  })
+
+  it('lists pinned notes first, with the pin icon, when the setting asks for it', async () => {
+    const view = await renderScreen({ notes: pinOrderRows, allNotesPinnedFirst: 'on' })
+
+    await expect.element(view.getByRole('button', { name: 'Pinned Old Pin' })).toBeInTheDocument()
+    await expect.element(view.getByRole('button', { name: 'Fresh' })).toBeInTheDocument()
+    expect(rowPaths(view)).toEqual(['notes/old-pin.md', 'notes/fresh.md'])
+    await view.unmount()
+  })
+
+  it('filters to the pinned notes through the route', async () => {
+    const view = await renderScreen({ notes: pinOrderRows })
+    await expect.element(view.getByText('Fresh')).toBeInTheDocument()
+
+    await view.getByRole('button', { name: 'Pinned', exact: true }).click()
+
+    expect(probedRoute(view)).toEqual({ kind: 'allNotes', tag: null, pinned: true })
+    await expect
+      .element(view.getByRole('button', { name: 'Pinned', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true')
+    await vi.waitFor(() => expect(rowPaths(view)).toEqual(['notes/old-pin.md']))
+    await view.getByRole('button', { name: 'All', exact: true }).click()
+    expect(probedRoute(view)).toEqual({ kind: 'allNotes', tag: null })
     await view.unmount()
   })
 
@@ -300,6 +359,7 @@ describe('AllNotesScreen', () => {
         '/g',
         'lexical',
         buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, null),
+        false,
       ),
       [
         {

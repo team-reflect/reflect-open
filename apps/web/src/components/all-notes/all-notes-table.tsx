@@ -41,6 +41,10 @@ interface AllNotesTableProps {
    */
   emptyMessage: string
   /**
+   * Whether pinned rows show the pin icon.
+   */
+  showPinIcon: boolean
+  /**
    * The shared row selection (click/keyboard); rows read their selected state from it.
    */
   selection: ListSelection
@@ -63,6 +67,7 @@ interface AllNotesTableProps {
 export function AllNotesTable({
   notes,
   emptyMessage,
+  showPinIcon,
   selection,
   onOpen,
   virtualizerRef,
@@ -119,6 +124,7 @@ export function AllNotesTable({
               onSelect={clickSelect}
               onToggle={handleToggle}
               onOpen={onOpen}
+              showPinIcon={showPinIcon}
               dateFormat={dateFormat}
               timeFormat={timeFormat}
             />

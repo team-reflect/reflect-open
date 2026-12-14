@@ -183,6 +183,7 @@ export {
 } from './navigation/screen-stack.ts'
 export {
   effectiveDailyDate,
+  allNotesTabForRoute,
   focusedNotePathForRoute,
   normalizeRoute,
   notePathForRoute,
@@ -190,9 +191,11 @@ export {
   ROUTE_META,
   routeMeta,
   sectionSchema,
+  routeForAllNotesTab,
   routeForPath,
   routeSchema,
   routesEqual,
+  type AllNotesTab,
   type NoteRoute,
   type Route,
   type RouteMeta,

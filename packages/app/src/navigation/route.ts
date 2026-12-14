@@ -21,7 +21,13 @@ export const routeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('today') }),
   z.object({ kind: z.literal('daily'), date: z.string() }),
   z.object({ kind: z.literal('note'), path: z.string() }),
-  z.object({ kind: z.literal('allNotes'), tag: z.string().nullable() }),
+  // `pinned` (desktop's Pinned tab) is set only when on, so the default
+  // route keeps its two fields.
+  z.object({
+    kind: z.literal('allNotes'),
+    tag: z.string().nullable(),
+    pinned: z.literal(true).optional(),
+  }),
   z.object({ kind: z.literal('tasks') }),
   // `conversationId` names the conversation the entry shows; `null` (the
   // Chat button, ⌘J) stands for the conversation the chat session has open.
@@ -34,6 +40,30 @@ export const routeSchema = z.discriminatedUnion('kind', [
 ])
 
 export type Route = z.infer<typeof routeSchema>
+
+/**
+ * The tab of the desktop All Notes screen that an `allNotes` route shows.
+ */
+export type AllNotesTab =
+  | { kind: 'all'; tag?: undefined }
+  | { kind: 'pinned'; tag?: undefined }
+  | { kind: 'tag'; tag: string }
+
+/**
+ * A tag wins over `pinned`, so a route shows one tab.
+ */
+export function allNotesTabForRoute(route: RouteOf<'allNotes'>): AllNotesTab {
+  if (route.tag !== null) {
+    return { kind: 'tag', tag: route.tag }
+  }
+  return route.pinned === true ? { kind: 'pinned' } : { kind: 'all' }
+}
+
+export function routeForAllNotesTab(tab: AllNotesTab): Route {
+  return tab.kind === 'pinned'
+    ? { kind: 'allNotes', tag: null, pinned: true }
+    : { kind: 'allNotes', tag: tab.tag ?? null }
+}
 
 /**
  * Parses a section that was stored as JSON.

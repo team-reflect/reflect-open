@@ -38,6 +38,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ALL_PLATFORMS,
     },
     {
+      id: 'all-notes-date-order',
+      title: 'All Notes by date',
+      body: 'All Notes lists every note by date, as in Reflect Classic. Use the Pinned tab, or turn on List pinned notes first in Settings.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
       id: 'search-keyboard-shortcuts',
       title: 'Search keyboard shortcuts',
       body: 'Browse shortcuts by category or search by action or key combination.',

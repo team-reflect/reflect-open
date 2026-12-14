@@ -5,6 +5,7 @@ import {
   type FilteredSearchHit,
   type TimeFormat,
 } from '@reflect/core'
+import { Pin } from 'lucide-react'
 import { cn } from '@/lib/utils.ts'
 import type { ModClickEvent } from '@/hooks/use-note-link-navigation.ts'
 import { formatNoteLabel } from '@/lib/note-label.ts'
@@ -31,6 +32,10 @@ interface AllNotesRowProps {
    */
   onToggle: (path: string, event: Pick<MouseEvent, 'shiftKey'>) => void
   onOpen: (path: string, event?: ModClickEvent) => void
+  /**
+   * Whether a pinned note shows the pin icon.
+   */
+  showPinIcon: boolean
   dateFormat: DateFormat
   timeFormat: TimeFormat
 }
@@ -46,6 +51,7 @@ export const AllNotesRow = memo(function AllNotesRow({
   onSelect,
   onToggle,
   onOpen,
+  showPinIcon,
   dateFormat,
   timeFormat,
 }: AllNotesRowProps): ReactElement {
@@ -105,11 +111,17 @@ export const AllNotesRow = memo(function AllNotesRow({
         }}
         onDoubleClick={(event) => event.stopPropagation()}
         className={cn(
-          'truncate text-left text-[13px] font-medium focus-visible:outline-none',
+          'flex min-w-0 items-center gap-1.5 text-left text-[13px] font-medium focus-visible:outline-none',
           selected ? 'text-accent' : 'text-text',
         )}
       >
-        {formatNoteLabel(note, dateFormat)}
+        {showPinIcon && note.isPinned ? (
+          <>
+            <Pin aria-hidden className="size-3 shrink-0 text-text-muted" />
+            <span className="sr-only">Pinned</span>
+          </>
+        ) : null}
+        <span className="truncate">{formatNoteLabel(note, dateFormat)}</span>
       </button>
       <span
         className={cn('truncate text-[13px]', selected ? 'text-accent' : 'text-text-secondary')}

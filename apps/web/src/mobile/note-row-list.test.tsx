@@ -111,7 +111,7 @@ function SwipeHarness({ note = row() }: { note?: NoteRowModel }): ReactElement {
   )
 }
 
-const mobileKey = queryKeys.index.allNotesSearch('/g', 'lexical', { text: '' })
+const mobileKey = queryKeys.index.allNotesSearch('/g', 'lexical', { text: '' }, true)
 
 function CachedNoteList(): ReactElement {
   const { data } = useQuery<FilteredSearchHit[]>({

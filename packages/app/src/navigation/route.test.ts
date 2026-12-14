@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allNotesTabForRoute,
   effectiveDailyDate,
   focusedNotePathForRoute,
   notePathForRoute,
@@ -22,6 +23,19 @@ describe('routeForPath', () => {
     expect(routeForPath('daily/2026-02-31.md')).toEqual({
       kind: 'note',
       path: 'daily/2026-02-31.md',
+    })
+  })
+})
+
+describe('allNotesTabForRoute', () => {
+  it('shows one tab for a route', () => {
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: null })).toEqual({ kind: 'all' })
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: null, pinned: true })).toEqual({
+      kind: 'pinned',
+    })
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: 'book', pinned: true })).toEqual({
+      kind: 'tag',
+      tag: 'book',
     })
   })
 })
