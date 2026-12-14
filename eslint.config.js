@@ -448,6 +448,11 @@ export default defineESLintConfig(
       ],
     },
   },
+  // shadcn files in `components/ui/` stay as generated: they import React as a namespace.
+  {
+    files: ['apps/web/src/components/ui/**'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
   {
     files: [`packages/core/**/*.${SOURCE_EXTENSIONS}`],
     rules: {
