@@ -64,6 +64,13 @@ export function getRealmShimStats(): Record<string, number> {
   return Object.fromEntries([...hits].sort((a, b) => b[1] - a[1]))
 }
 
+/**
+ * How many portal windows are registered.
+ */
+export function countPortalWindows(): number {
+  return portals.size
+}
+
 const EXTRA_INTERFACES = new Set([
   'AbstractRange',
   'Blob',
@@ -84,9 +91,6 @@ function isFunction(value: unknown): value is AnyFunction {
 }
 
 function isDomInterface(host: HostWindow, name: string): boolean {
-  if (!/^[A-Z]/.test(name)) {
-    return false
-  }
   const value: unknown = Reflect.get(host, name)
   if (!isFunction(value)) {
     return false
@@ -97,14 +101,16 @@ function isDomInterface(host: HostWindow, name: string): boolean {
     prototype instanceof host.EventTarget ||
     prototype === host.Event.prototype ||
     prototype instanceof host.Event ||
+    prototype === host.Error.prototype ||
+    prototype instanceof host.Error ||
     EXTRA_INTERFACES.has(name)
   )
 }
 
 /**
  * Make `value instanceof Ctor` true for an object of a portal window's realm
- * whose own `Ctor` matches, for every DOM interface of `host`. Subclasses
- * keep the ordinary check.
+ * whose own `Ctor` matches, for every DOM interface and error class of
+ * `host`. Subclasses keep the ordinary check.
  */
 function patchInstanceof(host: HostWindow): void {
   for (const name of Object.getOwnPropertyNames(host)) {

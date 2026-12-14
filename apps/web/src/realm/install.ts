@@ -1,4 +1,4 @@
-import { getRealmShimStats, installRealmShim } from './realm-shim.ts'
+import { countPortalWindows, getRealmShimStats, installRealmShim } from './realm-shim.ts'
 
 declare global {
   interface Window {
@@ -6,6 +6,10 @@ declare global {
      * The shim's fallback counts, for the portal window e2e scripts.
      */
     __realmShimStats?: typeof getRealmShimStats
+    /**
+     * The count of registered portal windows, for the e2e scripts.
+     */
+    __realmShimPortals?: typeof countPortalWindows
   }
 }
 
@@ -15,4 +19,5 @@ if (
 ) {
   installRealmShim(window)
   window.__realmShimStats = getRealmShimStats
+  window.__realmShimPortals = countPortalWindows
 }
