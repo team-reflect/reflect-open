@@ -7,6 +7,7 @@ import {
   enginesFor,
   openNoteWindow,
   popupsOf,
+  pressLineEnd,
   runSteps,
   waitUntil,
   wikiLink,
@@ -38,7 +39,7 @@ const STEPS = [
     async ({ page }) => {
       const popup = await openNoteWindow(page, 'Sarah Chen')
       await editorOf(popup).getByText('Prefers async updates').click()
-      await popup.keyboard.press('End')
+      await pressLineEnd(popup)
       await popup.keyboard.type(' typed in portal')
       await waitUntil(async () => (await editorText(popup)).includes('typed in portal'), 'typed')
       await popup.keyboard.press('ControlOrMeta+z')
@@ -69,11 +70,13 @@ const STEPS = [
     async ({ page }) => {
       const popup = await openNoteWindow(page, 'Sarah Chen')
       // A click elsewhere first, so the next one is not a double click.
-      await editorOf(page, 'Morning review').getByText('Morning review').click()
+      await editorOf(page, 'Morning review')
+        .getByText('Morning review')
+        .click({ position: { x: 4, y: 8 } })
       await wikiLink(page, 'Sarah Chen').click()
       await waitUntil(async () => (await editorText(page)).includes('Engineering lead'), 'main')
       await editorOf(popup).getByText('Prefers async updates').click()
-      await popup.keyboard.press('End')
+      await pressLineEnd(popup)
       await popup.keyboard.type(' from-window')
       await waitUntil(async () => (await editorText(page)).includes('from-window'), 'to main')
       // The caret goes where the click puts it, not where the window's edit left it.
@@ -85,7 +88,7 @@ const STEPS = [
       const line = await editorOf(page, 'from-main').getByText('from-main').innerText()
       assert(line.startsWith('from-main Engineering lead'), `caret kept: ${line}`)
       await editorOf(popup).getByText('from-window').click()
-      await popup.keyboard.press('End')
+      await pressLineEnd(popup)
       await popup.keyboard.type('!')
       await waitUntil(async () => (await editorText(page)).includes('from-window!'), 'back again')
       assert((await editorText(popup)).includes('from-main'), 'window kept the main edit')
@@ -126,7 +129,7 @@ const STEPS = [
     async ({ page }) => {
       const popup = await openNoteWindow(page, 'Sarah Chen')
       await editorOf(popup).getByText('Prefers async updates').click()
-      await popup.keyboard.press('End')
+      await pressLineEnd(popup)
       await popup.keyboard.press('Enter')
       await popup.keyboard.type('/')
       await popup.getByRole('option').first().waitFor({ timeout: 5000 })
@@ -138,11 +141,8 @@ const STEPS = [
         .first()
         .waitFor({ timeout: 5000 })
       await popup.keyboard.press('Enter')
-      await waitUntil(
-        async () =>
-          (await popup.getByTestId('wikilink').filter({ hasText: 'Atomic Habits' }).count()) > 0,
-        'wiki link inserted',
-      )
+      const inserted = popup.getByTestId('wikilink').filter({ hasText: 'Atomic Habits' })
+      await waitUntil(async () => (await inserted.count()) > 0, 'wiki link inserted')
       await popup.keyboard.type(' #bo')
       await popup.getByRole('option', { name: /book/ }).first().waitFor({ timeout: 5000 })
       await popup.keyboard.press('Escape')
@@ -175,8 +175,10 @@ const STEPS = [
       await waitUntil(async () => popupsOf(context, page).length === 0, 'closed')
       const again = await openNoteWindow(page, 'Sarah Chen')
       assert(again.url().includes('label=note-2'), `new label ${again.url()}`)
-      await editorOf(page, 'Morning review').getByText('Morning review').click()
-      await page.keyboard.press('End')
+      await editorOf(page, 'Morning review')
+        .getByText('Morning review')
+        .click({ position: { x: 4, y: 8 } })
+      await pressLineEnd(page)
       await page.keyboard.type(' main still edits')
       await waitUntil(async () => (await editorText(page)).includes('main still edits'), 'main')
     },

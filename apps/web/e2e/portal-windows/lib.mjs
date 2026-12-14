@@ -49,6 +49,9 @@ function watch(page, tag, problems) {
 export async function openApp(engine) {
   const browser = await ENGINES[engine].launch()
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 } })
+  if (engine === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  }
   const page = await context.newPage()
   const problems = []
   watch(page, 'main', problems)
@@ -74,12 +77,16 @@ export function wikiLink(page, text) {
 }
 
 /**
- * ⌘/Ctrl-click `locator` in `page` and wait for the note window it opens.
+ * ⌘/Ctrl-click `locator` and wait for the note window it opens. The main
+ * window opens every note window, so the new page is a popup of main.
  */
 export async function modClickForPopup(page, locator) {
-  const opened = page.waitForEvent('popup', { timeout: 10_000 })
-  await locator.click({ modifiers: ['ControlOrMeta'] })
-  const popup = await opened
+  const [popup] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 10_000 }),
+    locator.click({ modifiers: ['ControlOrMeta'] }),
+  ])
+  // A resting pointer keeps the link's hover card open.
+  await locator.page().mouse.move(1, 1)
   await editorOf(popup).waitFor({ timeout: 15_000 })
   return popup
 }
@@ -111,6 +118,14 @@ export function assert(condition, message) {
   if (!condition) {
     throw new Error(message)
   }
+}
+
+/**
+ * Move the caret of `page` to the end of its line. On macOS, `End` scrolls
+ * instead.
+ */
+export async function pressLineEnd(page) {
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
 }
 
 /**
@@ -148,7 +163,7 @@ export async function runSteps(steps, { engines, only }) {
       if (only !== undefined && !name.includes(only)) {
         continue
       }
-      const app = await openApp(engine)
+      const app = { ...(await openApp(engine)), engine }
       let failure = null
       try {
         await step(app)
