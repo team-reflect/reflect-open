@@ -1,12 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window and secondary note windows",
-  "windows": ["main", "note-*"],
+  "description": "Capability for the main window, which also drives the note windows by label",
+  "windows": ["main"],
   "permissions": [
     "core:default",
     "core:app:allow-set-app-theme",
     "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize",
+    "core:window:allow-close",
     "core:window:allow-destroy",
     "core:window:allow-hide",
     "core:window:allow-set-title",
@@ -17,7 +21,6 @@
       "allow": [{ "url": "x-apple.systempreferences:*" }, { "url": "*://*" }],
       "deny": [{ "url": "file://*" }]
     },
-    "dialog:default",
     "log:default",
     {
       "identifier": "http:default",

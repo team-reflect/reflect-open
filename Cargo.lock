@@ -4472,7 +4472,6 @@ dependencies = [
  "percent-encoding",
  "reflect-core",
  "reflect-graph-io",
- "reflect-index",
  "reflect-types",
  "reflect-utils",
  "regex",

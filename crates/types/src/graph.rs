@@ -100,21 +100,6 @@ pub struct RecentGraph {
     pub opened_ms: u64,
 }
 
-/// What a secondary window needs to boot: the open graph's identity (both
-/// session generations, unbumped) and the deep link it was created to show.
-#[derive(Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub struct WindowBootstrap {
-    pub graph: GraphInfo,
-    /// The open index session's generation, or null when the main window's
-    /// index failed to open (the note window then boots without index reads).
-    pub index_generation: Option<u64>,
-    /// The `reflect://` link this window was opened for — one-shot, absent on
-    /// a reload (the router simply stays where the reloaded window was).
-    pub initial_deep_link: Option<String>,
-}
-
 #[cfg(test)]
 mod note_create_tests {
     use serde_json::json;

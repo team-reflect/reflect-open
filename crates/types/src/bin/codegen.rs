@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use reflect_types::commands;
-use reflect_types::events::{EventName, IndexCommitted, WindowEventName, WindowEvents};
+use reflect_types::events::{EventName, IndexCommitted};
 use reflect_types::{
     APP_GROUP_KEY, AppError, AssetResolveReply, CaptureAck, CapturePointer, CaptureWireMessage,
     ChromeIntent, ChromeMessage, CoreStartConfig, FileChange, GraphImportProgress,
@@ -28,7 +28,6 @@ fn main() {
         Types::default()
             .register::<AppError>()
             .register::<EventName>()
-            .register::<WindowEventName>()
             .register::<IndexCommitted>()
             .register::<FileChange>()
             .register::<GraphImportProgress>()
@@ -50,10 +49,7 @@ fn main() {
     );
     // The manifest maps each command to its inline arguments and result, which
     // specta-swift cannot render, so only TypeScript gets it.
-    let ts_types = types
-        .clone()
-        .register::<commands::Commands>()
-        .register::<WindowEvents>();
+    let ts_types = types.clone().register::<commands::Commands>();
 
     write(
         &root.join("packages/types/src/wire-gen.ts"),

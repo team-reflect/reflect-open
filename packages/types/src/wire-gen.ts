@@ -1412,20 +1412,6 @@ export type Commands = {
     args: Record<string, never>
     result: null
   }
-  open_note_window: {
-    args: {
-      deepLink: string
-    }
-    result: null
-  }
-  window_bootstrap: {
-    args: Record<string, never>
-    result: WindowBootstrap
-  }
-  close_note_windows: {
-    args: Record<string, never>
-    result: null
-  }
   reveal_main_window: {
     args: Record<string, never>
     result: null
@@ -1435,8 +1421,38 @@ export type Commands = {
     result: null
   }
   toggle_devtools: {
-    args: Record<string, never>
+    args: {
+      windowLabel: string | null
+    }
     result: null
+  }
+  dialog_ask: {
+    args: {
+      windowLabel: string | null
+      title: string
+      message: string
+      okLabel: string
+      cancelLabel: string
+      destructive: boolean
+    }
+    result: boolean
+  }
+  dialog_pick_files: {
+    args: {
+      windowLabel: string | null
+      title: string
+      multiple: boolean
+      filters: DialogFilter[]
+    }
+    result: string[] | null
+  }
+  dialog_pick_folder: {
+    args: {
+      windowLabel: string | null
+      title: string
+      defaultPath: string | null
+    }
+    result: string | null
   }
   reveal_logs: {
     args: Record<string, never>
@@ -1634,6 +1650,13 @@ export type DialogConfirmArgs = {
   cancel: string
   /**  The confirm button is red and is not the default. */
   destructive: boolean
+}
+
+/**  A named group of file extensions an open panel offers. */
+export type DialogFilter = {
+  name: string
+  /**  Extensions without the leading dot. */
+  extensions: string[]
 }
 
 /**
@@ -2897,40 +2920,6 @@ export type WikiTitleCandidate = {
 export type WikiWinningAlias = {
   notePath: string
   alias: string
-}
-
-/**
- *  What a secondary window needs to boot: the open graph's identity (both
- *  session generations, unbumped) and the deep link it was created to show.
- */
-export type WindowBootstrap = {
-  graph: GraphInfo
-  /**
-   *  The open index session's generation, or null when the main window's
-   *  index failed to open (the note window then boots without index reads).
-   */
-  indexGeneration: number | null
-  /**
-   *  The `reflect://` link this window was opened for — one-shot, absent on
-   *  a reload (the router simply stays where the reloaded window was).
-   */
-  initialDeepLink: string | null
-}
-
-/**
- *  An event addressed to one window (`emit_to` / `listen`). The serde name is
- *  the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
- */
-export type WindowEventName =
-  /**  Asks a secondary note window to re-navigate to a `reflect://` link. */
-  | 'window:navigate'
-  /**  Delivers an app command id from one window to another. */
-  | 'window:command'
-
-/**  Maps each [`WindowEventName`] to its payload type in TypeScript. */
-export type WindowEvents = {
-  'window:navigate': string
-  'window:command': string
 }
 
 /**

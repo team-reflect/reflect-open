@@ -9,14 +9,18 @@
 //! `toggleDevtools`); on macOS the webview's native ⌘⌥I and right-click
 //! "Inspect Element" work as well once the feature is compiled in.
 
-use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, WebviewWindow};
 
-/// Open the calling window's web inspector, or close it if it is already open.
+/// Open the web inspector of the window labeled `window_label` (the calling
+/// window when absent or unknown), or close it if it is already open.
 ///
 /// A no-op-shaped command: it returns unit (serialized as `null`) so the typed
 /// binding can validate the response like any other IPC call.
 #[tauri::command]
-pub fn toggle_devtools(window: WebviewWindow) {
+pub fn toggle_devtools(window: WebviewWindow, app: AppHandle, window_label: Option<String>) {
+    let window = window_label
+        .and_then(|label| app.get_webview_window(&label))
+        .unwrap_or(window);
     if window.is_devtools_open() {
         window.close_devtools();
     } else {

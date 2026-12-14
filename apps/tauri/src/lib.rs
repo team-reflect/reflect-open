@@ -11,8 +11,8 @@
 mod calendar;
 mod capture;
 mod core_commands;
-mod db;
 mod devtools;
+mod dialog;
 mod error;
 mod fs;
 mod host;
@@ -224,9 +224,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(
-            // Note windows are excluded from state tracking: they cascade
-            // fresh from their opener, and their content-hashed labels would
-            // otherwise accrete in the state file forever.
+            // Note windows take their geometry from `window.open`.
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(windows::restorable_window_state_flags())
                 .with_filter(|label| !label.starts_with(windows::NOTE_WINDOW_PREFIX))
@@ -237,8 +235,7 @@ pub fn run() {
     // (`reveal_main_window`). `PageLoadEvent::Finished` arms the fallback for a
     // slow graph open rather than revealing: it is the first moment
     // `theme-init.js` has painted, so even the fallback never shows WKWebView's
-    // default white backing. `on_page_load` also fires for note windows and on
-    // every reload (⌘R, dev HMR, webview crash recovery); a fallback armed after
+    // default white backing. `on_page_load` also fires on every reload (⌘R, dev HMR, webview crash recovery); a fallback armed after
     // the reveal is a no-op.
     let builder = builder.on_page_load(|webview, payload| {
         if webview.label() != windows::MAIN_WINDOW_LABEL
@@ -259,7 +256,6 @@ pub fn run() {
             fs::asset_protocol::handle,
         )
         .manage(quit::QuitState::default())
-        .manage(windows::WindowInit::default())
         .manage(windows::MainWindowReveal::default())
         .invoke_handler({
             let desktop_commands: fn(tauri::ipc::Invoke) -> bool =
@@ -306,19 +302,14 @@ pub fn run() {
                 }
             }
             tauri::RunEvent::ExitRequested { code, api, .. } => {
-                // A user/OS-initiated quit (⌘Q — no exit code) with live
-                // webviews defers so the frontend can flush dirty note
-                // buffers (`app:quit-requested` → `quit_confirm`). The
-                // handshake is armed with the webview count: every window
-                // flushes its own buffers, and only the last confirmation
-                // exits (quit.rs). An exit carrying a code is that final
-                // confirm itself; with no webview left the window-close path
-                // has already flushed.
-                let quit = app.state::<quit::QuitState>();
-                let windows: Vec<String> = app.webview_windows().keys().cloned().collect();
-                if code.is_none() && !windows.is_empty() {
+                // A user/OS-initiated quit (⌘Q, no exit code) defers so the
+                // main window can flush dirty note buffers
+                // (`app:quit-requested` → `quit_confirm`). An exit carrying a
+                // code is that confirm itself; without a main window the
+                // window-close path has already flushed.
+                if code.is_none() && app.get_webview_window(windows::MAIN_WINDOW_LABEL).is_some() {
                     api.prevent_exit();
-                    quit.arm(windows);
+                    app.state::<quit::QuitState>().arm();
                     let _ = app.emit(quit::QUIT_REQUESTED_EVENT, ());
                 }
             }
@@ -326,24 +317,16 @@ pub fn run() {
                 label,
                 event: tauri::WindowEvent::Destroyed,
                 ..
-            } => {
-                // A window destroyed mid-handshake (user closed it while the
-                // quit flush ran) can no longer confirm — settle its label or
-                // the surviving windows' quit would hang forever.
-                let quit = app.state::<quit::QuitState>();
-                if let Some(conclusion) = quit.settle(label) {
+            } if label == windows::MAIN_WINDOW_LABEL => {
+                // A main window destroyed mid-handshake can no longer
+                // confirm. Note windows render the main window's JS, so they
+                // close with it.
+                if let Some(conclusion) = app.state::<quit::QuitState>().settle() {
                     quit::conclude(app, conclusion);
                 }
-                // Note windows adopt the main window's graph session and
-                // degrade silently without it (no indexing, sync, or rename
-                // propagation) — they close with their owner. `close()`, not
-                // `destroy()`: each child's close-requested flush still runs,
-                // exactly like ⌘W (docs/multi-window.md).
-                if label == windows::MAIN_WINDOW_LABEL {
-                    for (child_label, child) in app.webview_windows() {
-                        if child_label.starts_with(windows::NOTE_WINDOW_PREFIX) {
-                            let _ = child.close();
-                        }
+                for (child_label, child) in app.webview_windows() {
+                    if child_label.starts_with(windows::NOTE_WINDOW_PREFIX) {
+                        let _ = child.destroy();
                     }
                 }
             }

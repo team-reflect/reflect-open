@@ -14,6 +14,7 @@ mod chatgpt;
 mod chrome;
 pub mod commands;
 mod contacts;
+mod dialog;
 mod embed;
 mod error;
 pub mod events;
@@ -46,6 +47,7 @@ pub use chatgpt::{ChatGptAccount, ChatGptModel, ChatGptSignInStarted, ChatGptTok
 #[cfg(feature = "codegen")]
 pub use chrome::*;
 pub use contacts::{ContactMatch, ContactsAuthorization};
+pub use dialog::DialogFilter;
 pub use embed::{EmbedProgress, EmbedStatus};
 pub use error::{AppError, AppResult};
 pub use ffi::{AssetResolveReply, ByteRange, CoreStartConfig};
@@ -56,7 +58,7 @@ pub use git::{
 };
 pub use graph::{
     GraphInfo, LocalNoteRead, NoteCreateOutcome, NoteRead, NoteWriteOutcome, RecentGraph,
-    VaultScanStats, WindowBootstrap,
+    VaultScanStats,
 };
 pub use icloud::{IcloudStatus, IcloudSweepOutcome, MobileStorageInfo, SweepScope};
 pub use import::{GraphImportProgress, GraphImportStage, GraphImportSummary};

@@ -1911,6 +1911,34 @@ public struct DialogConfirmArgs: Codable, Sendable, Equatable {
     }
 }
 
+/// A named group of file extensions an open panel offers.
+public struct DialogFilter: Codable, Sendable, Equatable {
+    public let name: String
+    public let extensions: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case name = "name"
+        case extensions = "extensions"
+    }
+
+    public init(name: String, extensions: [String]) {
+        self.name = name
+        self.extensions = extensions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.extensions = try container.decode([String].self, forKey: .extensions)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(extensions, forKey: .extensions)
+    }
+}
+
 /// Byte counts for an active model download. Absent until the download
 /// starts (cache probing, or a cached model that skips downloading); after
 /// the last byte it stays at 100% through the model-load phase.
@@ -5829,47 +5857,6 @@ public struct WikiWinningAlias: Codable, Sendable, Equatable {
         try container.encode(notePath, forKey: .notePath)
         try container.encode(alias, forKey: .alias)
     }
-}
-
-/// What a secondary window needs to boot: the open graph's identity (both
-/// session generations, unbumped) and the deep link it was created to show.
-public struct WindowBootstrap: Codable, Sendable, Equatable {
-    public let graph: GraphInfo
-    public let indexGeneration: UInt64?
-    public let initialDeepLink: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case graph = "graph"
-        case indexGeneration = "indexGeneration"
-        case initialDeepLink = "initialDeepLink"
-    }
-
-    public init(graph: GraphInfo, indexGeneration: UInt64?, initialDeepLink: String?) {
-        self.graph = graph
-        self.indexGeneration = indexGeneration
-        self.initialDeepLink = initialDeepLink
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.graph = try container.decode(GraphInfo.self, forKey: .graph)
-        self.indexGeneration = try container.decodeIfPresent(UInt64.self, forKey: .indexGeneration)
-        self.initialDeepLink = try container.decodeIfPresent(String.self, forKey: .initialDeepLink)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(graph, forKey: .graph)
-        try container.encode(indexGeneration, forKey: .indexGeneration)
-        try container.encode(initialDeepLink, forKey: .initialDeepLink)
-    }
-}
-
-/// An event addressed to one window (`emit_to` / `listen`). The serde name is
-/// the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
-public enum WindowEventName: String, Codable, Sendable, Equatable, CaseIterable {
-    case windowNavigate = "window:navigate"
-    case windowCommand = "window:command"
 }
 
 
