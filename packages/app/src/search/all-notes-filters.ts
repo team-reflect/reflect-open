@@ -162,17 +162,20 @@ export const ALL_NOTES_SEARCH_LIMIT = 50
 /**
  * How All Notes runs a composed query: free text is a ranked, capped search.
  * Without text the query is the list itself: uncapped (the screen
- * virtualizes), pinned first, with each note's tags. Without a tag filter it
- * holds only the non-daily notes; a tag filter also lists the daily notes
- * that carry the tag.
+ * virtualizes), with each note's tags, and pinned first when `pinnedFirst`
+ * asks for it. It holds only the non-daily notes, except that a tag filter or
+ * the pinned filter also lists the daily notes that match.
  */
-export function searchPlanFor(parsed: ParsedSearchQuery): FilteredSearchOptions {
+export function searchPlanFor(
+  parsed: ParsedSearchQuery,
+  pinnedFirst: boolean,
+): FilteredSearchOptions {
   return parsed.text !== ''
     ? { limit: ALL_NOTES_SEARCH_LIMIT }
     : {
         limit: null,
-        pinnedFirst: true,
-        notesOnly: parsed.filters.tags.length === 0,
+        pinnedFirst,
+        notesOnly: parsed.filters.tags.length === 0 && !parsed.filters.pinnedOnly,
         includeTags: true,
       }
 }

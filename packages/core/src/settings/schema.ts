@@ -2,6 +2,7 @@ import { getWeekStart, type Weekday } from '@reflect/utils'
 import { z } from 'zod'
 import { TEXT_CAPTURE_PARENT_MAX_LENGTH } from '../capture/text-capture-limits.ts'
 import { isHttpBaseUrl, normalizeOpenAICompatibleBaseUrl } from '../lib/http-url.ts'
+import { isMobilePlatform, type AppPlatform } from '../ports/platform-facts.ts'
 
 /**
  * The user-settings schema. Rust persists an opaque JSON object in the OS
@@ -173,6 +174,21 @@ export function getUserWeekStart(date: string, weekStartDay: WeekStartDay): stri
 export const allNotesFilterTagsSchema = z.array(z.string()).catch(['book', 'link', 'person'])
 
 export type AllNotesFilterTags = z.infer<typeof allNotesFilterTagsSchema>
+
+/**
+ * Whether All Notes lists pinned notes before the others. `auto` lists them
+ * first on mobile only.
+ */
+export const allNotesPinnedFirstSchema = z.enum(['auto', 'on', 'off']).catch('auto')
+
+export type AllNotesPinnedFirst = z.infer<typeof allNotesPinnedFirstSchema>
+
+export function resolveAllNotesPinnedFirst(
+  setting: AllNotesPinnedFirst,
+  platform: AppPlatform,
+): boolean {
+  return setting === 'auto' ? isMobilePlatform(platform) : setting === 'on'
+}
 
 /**
  * Whether semantic search is on. Off by default because turning it on
@@ -528,6 +544,7 @@ export const settingsSchema = z.looseObject({
   dateFormat: dateFormatSchema,
   weekStartDay: weekStartDaySchema,
   allNotesFilterTags: allNotesFilterTagsSchema,
+  allNotesPinnedFirst: allNotesPinnedFirstSchema,
   calendarEnabled: calendarEnabledSchema,
   calendarIds: calendarIdsSchema,
   graphColors: graphColorsSchema,

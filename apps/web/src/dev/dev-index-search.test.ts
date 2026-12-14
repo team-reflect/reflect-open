@@ -512,7 +512,7 @@ describe('the index read services', () => {
     const index = connectIndex(db)
 
     const parsed = buildAllNotesSearch('Tim Mac', EMPTY_ALL_NOTES_FILTERS, null)
-    const hits = await index.search.searchWithFilters(parsed, searchPlanFor(parsed))
+    const hits = await index.search.searchWithFilters(parsed, searchPlanFor(parsed, true))
     expect(hits).toMatchObject([
       { path: 'notes/tim-maccaw.md', title: 'Tim MacCaw', snippet: null },
     ])

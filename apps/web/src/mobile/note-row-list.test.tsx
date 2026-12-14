@@ -1,5 +1,6 @@
 import {
   isOstensiblyEmptyNoteSource,
+  parseSearchQuery,
   type CoreServices,
   type FilteredSearchHit,
   type NoteDocumentService,
@@ -111,7 +112,10 @@ function SwipeHarness({ note = row() }: { note?: NoteRowModel }): ReactElement {
   )
 }
 
-const mobileKey = queryKeys.index.allNotesSearch('/g', 'lexical', { text: '' })
+const mobileKey = queryKeys.index.allNotesSearch('/g', parseSearchQuery(''), {
+  hybrid: false,
+  pinnedFirst: true,
+})
 
 function CachedNoteList(): ReactElement {
   const { data } = useQuery<FilteredSearchHit[]>({

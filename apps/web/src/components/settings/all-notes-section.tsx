@@ -1,9 +1,11 @@
 import { useState, type ReactElement } from 'react'
 import { foldTag, isTagName } from '@reflect/core'
 import { X } from 'lucide-react'
+import { useAllNotesPinnedFirst } from '@/hooks/use-all-notes-pinned-first.ts'
 import { useSetting, useSettingsService } from '@/providers/settings-provider.tsx'
 import { SettingsField } from './field.tsx'
 import { SettingsSection } from './section.tsx'
+import { SettingsSwitchField } from './switch-field.tsx'
 
 /**
  * Normalize a typed tag to its stored form: `#`-prefix stripped, trimmed,
@@ -15,15 +17,16 @@ function normalizeTagInput(value: string): string {
 }
 
 /**
- * Which tags the All Notes screen pins as one-click filter tabs. Tags beyond
- * this list stay reachable through the screen's Custom menu, so removing one
- * here hides the tab, never the notes.
+ * How the All Notes screen orders its rows, and which tags it shows as
+ * one-click filter tabs. Tags beyond this list stay reachable through the
+ * screen's Custom menu, so removing one here hides the tab, never the notes.
  */
 export function AllNotesSection(): ReactElement {
   const settingsService = useSettingsService()
   const [draft, setDraft] = useState('')
   const [draftError, setDraftError] = useState<string | null>(null)
   const tags = useSetting('allNotesFilterTags')
+  const pinnedFirst = useAllNotesPinnedFirst()
 
   const addTag = (): void => {
     const tag = normalizeTagInput(draft)
@@ -56,9 +59,16 @@ export function AllNotesSection(): ReactElement {
 
   return (
     <SettingsSection id="all-notes">
+      <SettingsSwitchField
+        legend="List pinned notes first"
+        checked={pinnedFirst}
+        onCheckedChange={(checked) => {
+          settingsService.update({ allNotesPinnedFirst: checked ? 'on' : 'off' })
+        }}
+      />
       <SettingsField
         legend="Filter tags"
-        description="Tags pinned as one-click filters at the top of the All Notes screen."
+        description="Tags shown as one-click filters at the top of the All Notes screen."
       >
         <ul className="mt-3 flex flex-wrap items-center gap-1.5">
           {tags.map((tag) => (
@@ -78,9 +88,7 @@ export function AllNotesSection(): ReactElement {
             </li>
           ))}
           {tags.length === 0 ? (
-            <li className="text-[13px] text-text-muted">
-              No pinned tags — the screen shows only the All tab and the Custom menu.
-            </li>
+            <li className="text-[13px] text-text-muted">No filter tags.</li>
           ) : null}
         </ul>
         <form

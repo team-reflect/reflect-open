@@ -3,6 +3,7 @@ import { DailyStream } from '@/components/daily-stream.tsx'
 import { LoadingScreen } from '@/components/loading-screen.tsx'
 import { SingleNoteView } from '@/components/single-note-view.tsx'
 import { useRouterState } from '@/routing/router.tsx'
+import { allNotesTabForRoute } from '@reflect/app'
 
 const AllNotesScreen = lazy(async () => {
   const { AllNotesScreen } = await import('@/components/all-notes/all-notes-screen.tsx')
@@ -45,7 +46,7 @@ function RouteContentBody(): ReactElement {
     case 'allNotes':
       // Owns its scroll container (virtualized table + fixed header), so no
       // ScrollRestored wrapper, same shape as the daily stream.
-      return <AllNotesScreen tag={route.tag} />
+      return <AllNotesScreen tab={allNotesTabForRoute(route)} />
     case 'tasks':
       // Its virtualized list owns the scroll container and the scroll memory,
       // so no ScrollRestored wrapper.

@@ -19,10 +19,17 @@ import { useOpenNoteMenu } from '@/lib/notes/use-open-note-menu.ts'
 import { useListSelection } from '@/lib/selection/use-list-selection.ts'
 import { useScrollRestoration } from '@/lib/use-scroll-restoration.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
-import { buildAllNotesSearch, EMPTY_ALL_NOTES_FILTERS, routeForPath } from '@reflect/app'
+import {
+  buildAllNotesSearch,
+  EMPTY_ALL_NOTES_FILTERS,
+  routeForAllNotesTab,
+  routeForPath,
+  type AllNotesTab,
+} from '@reflect/app'
 import { useRouterActions } from '@/routing/router.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
-import { AllNotesFilters } from './all-notes-filters.tsx'
+import { useAllNotesPinnedFirst } from '@/hooks/use-all-notes-pinned-first.ts'
+import { AllNotesTabs } from './all-notes-tabs.tsx'
 import { AllNotesTable, scrollRowIntoView } from './all-notes-table.tsx'
 import { AllNotesTrashDialog } from './all-notes-trash-dialog.tsx'
 import { NewNoteButton } from './new-note-button.tsx'
@@ -30,30 +37,28 @@ import { useAllNotesKeyboard } from './use-all-notes-keyboard.ts'
 import { isModEvent } from '@meowdown/core'
 
 interface AllNotesScreenProps {
-  /**
-   * Active tag filter carried by the route (`null` = all non-daily notes).
-   */
-  tag: string | null
+  tab: AllNotesTab
 }
 
 /**
  * The All Notes screen (a routed view, like settings): every non-daily note,
- * newest first, filterable by tag. The active tag lives on the route so
- * back/forward and "open a note, come back" keep the filter. Daily notes are
- * deliberately absent from the unfiltered view, but appear when they match the
- * active tag.
+ * newest first (pinned first when the setting asks), filterable by pin or
+ * tag. The active filter lives on the route so back/forward and "open a note,
+ * come back" keep it. Daily notes are deliberately absent from the unfiltered
+ * view, but appear when they are pinned (Pinned tab) or match the active tag.
  *
  * Rows are multi-selectable (Reflect Classic parity), and keyboard shortcuts
  * act on the selection. Trash goes to the OS trash, after a confirm.
  *
  * Owns its scroll container (the daily stream's shape, not `ScrollRestored`'s)
- * so the header and filter bar stay put while the virtualized table scrolls,
+ * so the header and tab bar stay put while the virtualized table scrolls,
  * wired to the router's per-entry scroll memory by hand.
  */
-export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
+export function AllNotesScreen({ tab }: AllNotesScreenProps): ReactElement {
   const graph = useGraphInfo()
   const { indexQuery } = useCoreServices()
   const { allNotesSearch } = useAppServices()
+  const pinnedFirst = useAllNotesPinnedFirst()
   const { navigate } = useRouterActions()
   const navigateNoteLink = useNoteLinkNavigation()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -62,10 +67,16 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
 
   const enabled = graph !== null
 
-  const parsed = useMemo(() => buildAllNotesSearch('', EMPTY_ALL_NOTES_FILTERS, tag), [tag])
+  const pinnedOnly = tab.kind === 'pinned'
+  const tag = tab.tag ?? null
+  const parsed = useMemo(
+    () => buildAllNotesSearch('', { ...EMPTY_ALL_NOTES_FILTERS, pinned: pinnedOnly }, tag),
+    [pinnedOnly, tag],
+  )
+  const searchOptions = { hybrid: false, pinnedFirst }
   const { data: indexedNotes, isPlaceholderData } = useQuery({
-    queryKey: queryKeys.index.allNotesSearch(graph?.root, 'lexical', parsed),
-    queryFn: () => allNotesSearch.search(parsed, { hybrid: false }),
+    queryKey: queryKeys.index.allNotesSearch(graph?.root, parsed, searchOptions),
+    queryFn: () => allNotesSearch.search(parsed, searchOptions),
     enabled,
     // The last loaded list while a filter switch loads the next, so the table
     // doesn't flash empty.
@@ -74,7 +85,7 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
   // Unfiltered, the list holds every note that can be trashed; a held
   // previous list may not.
   const notes = useNoteRows(indexedNotes, {
-    complete: tag === null && !isPlaceholderData,
+    complete: tab.kind === 'all' && !isPlaceholderData,
   })
   const { data: facets } = useQuery({
     queryKey: queryKeys.index.allNotesTags(graph?.root),
@@ -98,8 +109,8 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
     },
     [navigateNoteLink],
   )
-  const handleFilterSelect = useCallback(
-    (next: string | null) => navigate({ kind: 'allNotes', tag: next }),
+  const selectTab = useCallback(
+    (next: AllNotesTab) => navigate(routeForAllNotesTab(next)),
     [navigate],
   )
 
@@ -210,7 +221,7 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
               </span>
             </Button>
           ) : null}
-          <AllNotesFilters tag={tag} facets={facets ?? []} onSelect={handleFilterSelect} />
+          <AllNotesTabs active={tab} facets={facets ?? []} onSelect={selectTab} />
           <NewNoteButton />
         </div>
       </header>
@@ -223,7 +234,14 @@ export function AllNotesScreen({ tag }: AllNotesScreenProps): ReactElement {
       >
         <AllNotesTable
           notes={notes}
-          emptyMessage={tag === null ? 'No notes yet.' : `No notes tagged #${tag}.`}
+          emptyMessage={
+            tab.kind === 'pinned'
+              ? 'No pinned notes.'
+              : tab.kind === 'all'
+                ? 'No notes yet.'
+                : `No notes tagged #${tab.tag}.`
+          }
+          showPinIcon={pinnedFirst}
           selection={selection}
           onOpen={openNote}
           virtualizerRef={virtualizerRef}

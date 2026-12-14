@@ -13,6 +13,11 @@ import {
 import { ALL_NOTES_SEARCH_LIMIT, searchPlanFor } from './all-notes-filters.ts'
 import { paletteHitFor } from './palette-entries.ts'
 
+export interface AllNotesSearchOptions {
+  hybrid: boolean
+  pinnedFirst: boolean
+}
+
 /**
  * The All Notes list: the recall feed and the search of a composed query.
  */
@@ -22,7 +27,7 @@ export interface AllNotesSearchService {
    * `hybrid`, plain text blends semantic hits; a filtered query and the
    * no-text list stay on the filtered search. A blended row has no tags.
    */
-  search(parsed: ParsedSearchQuery, options: { hybrid: boolean }): Promise<FilteredSearchHit[]>
+  search(parsed: ParsedSearchQuery, options: AllNotesSearchOptions): Promise<FilteredSearchHit[]>
   /**
    * Resolve a relative updated-at preset against the clock.
    */
@@ -45,11 +50,11 @@ class AllNotesSearchServiceImpl implements AllNotesSearchService {
 
   async search(
     parsed: ParsedSearchQuery,
-    options: { hybrid: boolean },
+    options: AllNotesSearchOptions,
   ): Promise<FilteredSearchHit[]> {
     const { search, retrieval, indexQuery } = this.#deps
     if (!options.hybrid || parsed.filtered || parsed.text === '') {
-      return await search.searchWithFilters(parsed, searchPlanFor(parsed))
+      return await search.searchWithFilters(parsed, searchPlanFor(parsed, options.pinnedFirst))
     }
     const hits = await retrieval.retrieve(parsed.text, {
       mode: 'hybrid',

@@ -94,7 +94,7 @@ describe('AllNotesSearchService', () => {
           score: 0.5,
           snippet: '',
           heading: null,
-          isPrivate: false,
+          isPrivate: true,
         },
         {
           path: 'notes/gone.md',
@@ -116,7 +116,9 @@ describe('AllNotesSearchService', () => {
       clock: createTestClockService(),
     })
 
-    await expect(service.search(parseSearchQuery('rust'), { hybrid: true })).resolves.toEqual([
+    await expect(
+      service.search(parseSearchQuery('rust'), { hybrid: true, pinnedFirst: true }),
+    ).resolves.toEqual([
       {
         path: 'notes/rust.md',
         title: 'Rust Notes',
@@ -138,7 +140,7 @@ describe('AllNotesSearchService', () => {
         preview: '',
         mtime: 7,
         isPinned: false,
-        isPrivate: false,
+        isPrivate: true,
         tags: [],
       },
     ])
@@ -149,8 +151,11 @@ describe('AllNotesSearchService', () => {
 
   it('keeps the All tab list and filtered queries on the filtered search', async () => {
     const { service, searches, retrieval } = setup()
-    await service.search(parseSearchQuery(''), { hybrid: true })
-    await service.search(parseSearchQuery('rust is:pinned'), { hybrid: true })
+    await service.search(parseSearchQuery(''), { hybrid: true, pinnedFirst: true })
+    await service.search(parseSearchQuery('rust is:pinned'), {
+      hybrid: true,
+      pinnedFirst: true,
+    })
     expect(searches).toMatchObject([
       { text: '', filtered: false },
       { text: 'rust', filtered: true },
@@ -158,7 +163,7 @@ describe('AllNotesSearchService', () => {
     expect(retrieval.retrieveCalls()).toEqual([])
   })
 
-  it('lists the no-text rows with their tags, pinned first', async () => {
+  it('lists the no-text rows with their tags, in the asked order', async () => {
     const database = createTestDatabaseService()
     seedNotes(database, [
       {
@@ -179,22 +184,23 @@ describe('AllNotesSearchService', () => {
       indexQuery: createTestCoreServices({ database }).indexQuery,
       clock: createTestClockService(),
     })
-    const rows = (query: string): Promise<FilteredSearchHit[]> => {
-      return service.search(parseSearchQuery(query), { hybrid: false })
+    const rows = (query: string, pinnedFirst: boolean): Promise<FilteredSearchHit[]> => {
+      return service.search(parseSearchQuery(query), { hybrid: false, pinnedFirst })
     }
-    const paths = async (query: string): Promise<string[]> => {
-      return (await rows(query)).map((note) => note.path)
+    const paths = async (query: string, pinnedFirst: boolean): Promise<string[]> => {
+      return (await rows(query, pinnedFirst)).map((note) => note.path)
     }
 
-    expect(await paths('')).toEqual(['notes/pinned.md', 'notes/newer.md', 'notes/older.md'])
-    expect(await paths('is:pinned')).toEqual(['notes/pinned.md'])
+    expect(await paths('', false)).toEqual(['notes/newer.md', 'notes/older.md', 'notes/pinned.md'])
+    expect(await paths('', true)).toEqual(['notes/pinned.md', 'notes/newer.md', 'notes/older.md'])
+    expect(await paths('is:pinned', false)).toEqual(['notes/pinned.md'])
     // A tag also lists the daily notes that carry it.
-    expect(await paths('#Alpha')).toEqual([
-      'notes/pinned.md',
+    expect(await paths('#Alpha', false)).toEqual([
       'notes/newer.md',
       'daily/2026-01-02.md',
+      'notes/pinned.md',
     ])
-    expect(await rows('is:pinned')).toMatchObject([
+    expect(await rows('is:pinned', false)).toMatchObject([
       {
         path: 'notes/pinned.md',
         title: 'Pinned',

@@ -29,6 +29,7 @@ import { MobileTopBarScrollableRow } from '@/mobile/top-bar.tsx'
 import { useArrivalFocus } from '@/mobile/use-arrival-focus.ts'
 import { useGraphInfo } from '@/providers/graph-provider.tsx'
 import { useAppServices, useCoreServices } from '@/services/services-provider.tsx'
+import { useAllNotesPinnedFirst } from '@/hooks/use-all-notes-pinned-first.ts'
 import { useSetting } from '@/providers/settings-provider.tsx'
 import { useNoteRows } from '@/hooks/note-row-overlay.ts'
 import { useRouterActions, useScreenEntry } from '@/routing/router.tsx'
@@ -108,6 +109,7 @@ export function MobileAllNotes({
   const { indexQuery, noteCreation } = useCoreServices()
   const { allNotesSearch } = useAppServices()
   const semanticSearchEnabled = useSetting('semanticSearchEnabled')
+  const pinnedFirst = useAllNotesPinnedFirst()
   const embed = useEmbedStatus()
   const { canBack } = useScreenEntry()
   const { navigate, back } = useRouterActions()
@@ -137,9 +139,10 @@ export function MobileAllNotes({
   })
   const hybrid =
     semanticSearchEnabled && embed.status === 'ready' && !parsed.filtered && parsed.text !== ''
+  const searchOptions = { hybrid, pinnedFirst }
   const { data: indexedHits, isPlaceholderData } = useQuery({
-    queryKey: queryKeys.index.allNotesSearch(graph?.root, hybrid ? 'hybrid' : 'lexical', parsed),
-    queryFn: () => allNotesSearch.search(parsed, { hybrid }),
+    queryKey: queryKeys.index.allNotesSearch(graph?.root, parsed, searchOptions),
+    queryFn: () => allNotesSearch.search(parsed, searchOptions),
     enabled,
     // Typing re-keys the query as the deferred value settles; holding the
     // previous rows avoids a blank flash between keystrokes.

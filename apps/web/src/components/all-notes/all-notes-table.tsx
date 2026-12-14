@@ -40,6 +40,7 @@ interface AllNotesTableProps {
    * What the table says when it has no rows.
    */
   emptyMessage: string
+  showPinIcon: boolean
   /**
    * The shared row selection (click/keyboard); rows read their selected state from it.
    */
@@ -63,6 +64,7 @@ interface AllNotesTableProps {
 export function AllNotesTable({
   notes,
   emptyMessage,
+  showPinIcon,
   selection,
   onOpen,
   virtualizerRef,
@@ -119,6 +121,7 @@ export function AllNotesTable({
               onSelect={clickSelect}
               onToggle={handleToggle}
               onOpen={onOpen}
+              showPinIcon={showPinIcon}
               dateFormat={dateFormat}
               timeFormat={timeFormat}
             />

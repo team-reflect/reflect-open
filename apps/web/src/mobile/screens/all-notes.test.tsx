@@ -17,9 +17,11 @@ import {
   createTestEmbeddingRuntimeService,
   createTestRetrievalService,
   seedNotes,
+  createTestPlatformService,
+  type TestPlatformOptions,
 } from '@reflect/core/testing'
 import { useRouterState } from '@/routing/router.tsx'
-import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { MOBILE_PLATFORM, renderInApp } from '@/test-utils/render-in-app.tsx'
 import { MobileAllNotes, matchingTagFacets, rowForHit } from './all-notes.tsx'
 
 function hit(overrides: Partial<FilteredSearchHit>): FilteredSearchHit {
@@ -149,7 +151,11 @@ describe('MobileAllNotes', () => {
 })
 
 describe('MobileAllNotes search mode', () => {
-  async function renderSearch(query: string, embedStatus: EmbedStatus) {
+  async function renderSearch(
+    query: string,
+    embedStatus: EmbedStatus,
+    platform: TestPlatformOptions = {},
+  ) {
     const database = createTestDatabaseService()
     seedNotes(database, [{ path: 'notes/rust.md', markdown: '# Rust Notes\n' }])
     const searchWithFilters = vi
@@ -174,6 +180,7 @@ describe('MobileAllNotes search mode', () => {
       search: { searchWithFilters },
       retrieval,
       embeddingRuntime: createTestEmbeddingRuntimeService({ status: embedStatus }),
+      platform: createTestPlatformService(platform),
     })
     const view = await renderInApp(
       <MobileAllNotes
@@ -187,6 +194,22 @@ describe('MobileAllNotes search mode', () => {
     )
     return { view, searchWithFilters, retrieval }
   }
+
+  it('asks for pinned notes first on iOS, unless the setting turns it off', async () => {
+    const { view, searchWithFilters } = await renderSearch(
+      '',
+      { status: 'loading' },
+      MOBILE_PLATFORM,
+    )
+
+    await expect.element(view.getByText('Lexical')).toBeVisible()
+    expect(searchWithFilters.mock.calls.at(-1)?.[1]).toMatchObject({ pinnedFirst: true })
+
+    view.core.settings.update({ allNotesPinnedFirst: 'off' })
+    await vi.waitFor(() => {
+      expect(searchWithFilters.mock.calls.at(-1)?.[1]).toMatchObject({ pinnedFirst: false })
+    })
+  })
 
   it('blends semantic hits into a plain query and shows the chunk text as the snippet', async () => {
     const { view, retrieval } = await renderSearch('rust', {
