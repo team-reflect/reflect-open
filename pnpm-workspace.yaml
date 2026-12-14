@@ -6,7 +6,6 @@ packages:
   - scripts
 
 allowBuilds:
-  '@sentry/cli': false
   appium-ios-tuntap: false
   simple-git-hooks: false
 

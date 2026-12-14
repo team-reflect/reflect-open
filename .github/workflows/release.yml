@@ -50,21 +50,21 @@ jobs:
       # beta a valid anchor for the next prerelease cycle. Separate lifecycle
       # labels also let this pass refresh the stable PR immediately after a
       # beta PR is merged, before beta creates its tag below.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         id: stable
         with:
           target-branch: master
           config-file: .github/release-please/config.stable.json
           manifest-file: .github/release-please/manifest.stable.json
 
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         id: beta
         with:
           target-branch: master
           config-file: .github/release-please/config.beta.json
           manifest-file: .github/release-please/manifest.beta.json
 
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         id: extension
         with:
           target-branch: master

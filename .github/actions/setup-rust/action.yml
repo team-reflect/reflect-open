@@ -37,7 +37,7 @@ runs:
         echo "RUSTUP_HOME=$RUNNER_TEMP/mise/rustup" >> "$GITHUB_ENV"
 
     - name: Install mise and tools
-      uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       with:
         version: 2026.11.14
         cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
@@ -70,7 +70,7 @@ runs:
         fi
 
     - name: Set up mbx
-      uses: jdx/mr-boxington-action@03efec5a4a796908e6d590288858f9781069173b # v1.8.1
+      uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
       with:
         backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
