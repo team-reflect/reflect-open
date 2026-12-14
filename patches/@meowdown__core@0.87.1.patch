@@ -1,0 +1,89 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index c92427b875232e1db936138d298522d88eefb6f8..60ad1c036ecd1ffdbe96cf3138d1751d46ce9396 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1641,6 +1641,12 @@ export declare function defineWikilinkHoverHandler(onHoverChange: WikilinkHoverH
+  */
+ export declare function defineWikilinkTrigger(enabled?: (state: EditorState) => boolean): PlainExtension;
+ export declare function getIsComposing(): boolean;
++
++/**
++ * Follow the composition and input modality events of `target`, a window
++ * that editors render into, until the returned function runs.
++ */
++export declare function trackInputWindow(target: Window): () => void;
+ /**
+  * The textblock as its live-preview marks display it: syntax runs are
+  * omitted and each atom unit is replaced by its display text.
+diff --git a/dist/index.js b/dist/index.js
+index 5e7c7cd6a737681d919789ac186781ac852e9ee7..6b21665b880e12a324124afdbde6c67d38ae81ec 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -56,20 +56,12 @@ import { getOverflowAncestors } from "@floating-ui/dom";
+ const COMPOSITION_TAIL_MS = 50;
+ let compositionEndedAt = -1;
+ let isComposing = false;
+-if (typeof window !== "undefined") {
+-	window.addEventListener("compositionstart", () => {
+-		isComposing = true;
+-	}, {
+-		capture: true,
+-		passive: true
+-	});
+-	window.addEventListener("compositionend", () => {
+-		isComposing = false;
+-		compositionEndedAt = Date.now();
+-	}, {
+-		capture: true,
+-		passive: true
+-	});
++function handleCompositionStart() {
++	isComposing = true;
++}
++function handleCompositionEnd() {
++	isComposing = false;
++	compositionEndedAt = Date.now();
+ }
+ function getIsComposing() {
+ 	return isComposing || compositionEndedAt > 0 && Date.now() - compositionEndedAt <= COMPOSITION_TAIL_MS;
+@@ -139,16 +131,24 @@ function handleKeyDown(event) {
+ 	if (getIsComposing() || event.isComposing) return;
+ 	if (KEYBOARD_MODALITY_KEYS.has(event.key) || event.metaKey || event.ctrlKey) setIsTouchInput(false);
+ }
+-if (typeof window !== "undefined") {
+-	window.addEventListener("pointerdown", handlePointerDown, {
+-		capture: true,
+-		passive: true
+-	});
+-	window.addEventListener("keydown", handleKeyDown, {
++/**
++* Follow the composition and input modality events of `target`, a window
++* that editors render into, until the returned function runs.
++*/
++function trackInputWindow(target) {
++	const controller = new AbortController();
++	const options = {
+ 		capture: true,
+-		passive: true
+-	});
++		passive: true,
++		signal: controller.signal
++	};
++	target.addEventListener("compositionstart", handleCompositionStart, options);
++	target.addEventListener("compositionend", handleCompositionEnd, options);
++	target.addEventListener("pointerdown", handlePointerDown, options);
++	target.addEventListener("keydown", handleKeyDown, options);
++	return () => controller.abort();
+ }
++if (typeof window !== "undefined") trackInputWindow(window);
+ /**
+ * Whether the user last drove the selection with a finger (or pen) on the
+ * screen, as opposed to precise input (hardware keyboard navigation).
+@@ -8553,4 +8553,4 @@ function getSelectedText(state) {
+ 	}
+ }
+ 
+-export { EDITOR_KEY_BINDINGS, Priority, buildFileMarkdown, codeBlockLanguages, collectReferenceDefinitions, convertEmbedToLink, defaultResolveImageUrl, defaultResolveXPost, defaultResolveYouTubeVideo, defineBackspaceEmptyFirstBlock, defineBulletAfterHeading, defineCodeBlockPreviewPlugin, defineCodeBlockSyntaxHighlight, defineEditorExtension, defineEmbedMenuHandler, defineEmbedPaste, defineExitBoundaryHandler, defineFileClickHandler, defineFilePaste, defineFileView, defineFollowLinkHandler, defineHTMLComment, defineImage, defineImageClickHandler, defineLinkClickHandler, defineLinkCommands, defineLinkEditKeymap, defineLinkHoverHandler, defineLinkPaste, defineMath, definePendingReplacementHandler, definePlaceholder, defineReadonly, defineSearchStatusHandler, defineSelectionAffordance, defineSubstitution, defineTagClickHandler, defineViewAttributes, defineVirtualCaret, defineWikilinkClickHandler, defineWikilinkHoverHandler, defineWikilinkTrigger, defineXPostMediaClickHandler, defineYouTubeVideoClickHandler, deleteBlock, deleteEmbed, dismissLinkHover, docToMarkdown, docToParagraphMarkdown, formatFileSize, formatSizedWikiEmbed, getCodeTokens, getEditorConfig, getFileKind, getIsComposing, getLinkText, getLinkUnitAt, getMarkBuilders, getPendingReplacement, getSearchStatus, getSelectedText, getTableColumnAlign, getTextblockDisplayText, getVirtualElementFromRange, inlineTextToMarkChunks, inlineTextToMarkChunksWithContext, insertLink, insertMarkdown, insertTrigger, isCodeBlockPreviewHiddenDecoration, isLinkTextForHref, isMarkOfType, isModEvent, isNodeOfType, isReferenceDefinitionNode, isSelectionInTableCell, loadKaTeX, markdownToDoc, normalizeHref, paragraphMarkdownToDoc, parsePostEmbedSnapshot, parseWikiEmbed, removeLink, renderMathInto, scrollIntoView, selectText, selectTextBetween, serializeClipboardSlice, turnIntoText, updateEditorConfig, updateLink, wikiEmbedBasename, withPriority };
+\ No newline at end of file
++export { EDITOR_KEY_BINDINGS, Priority, buildFileMarkdown, codeBlockLanguages, collectReferenceDefinitions, convertEmbedToLink, defaultResolveImageUrl, defaultResolveXPost, defaultResolveYouTubeVideo, defineBackspaceEmptyFirstBlock, defineBulletAfterHeading, defineCodeBlockPreviewPlugin, defineCodeBlockSyntaxHighlight, defineEditorExtension, defineEmbedMenuHandler, defineEmbedPaste, defineExitBoundaryHandler, defineFileClickHandler, defineFilePaste, defineFileView, defineFollowLinkHandler, defineHTMLComment, defineImage, defineImageClickHandler, defineLinkClickHandler, defineLinkCommands, defineLinkEditKeymap, defineLinkHoverHandler, defineLinkPaste, defineMath, definePendingReplacementHandler, definePlaceholder, defineReadonly, defineSearchStatusHandler, defineSelectionAffordance, defineSubstitution, defineTagClickHandler, defineViewAttributes, defineVirtualCaret, defineWikilinkClickHandler, defineWikilinkHoverHandler, defineWikilinkTrigger, defineXPostMediaClickHandler, defineYouTubeVideoClickHandler, deleteBlock, deleteEmbed, dismissLinkHover, docToMarkdown, docToParagraphMarkdown, formatFileSize, formatSizedWikiEmbed, getCodeTokens, getEditorConfig, getFileKind, getIsComposing, getLinkText, getLinkUnitAt, getMarkBuilders, getPendingReplacement, getSearchStatus, getSelectedText, getTableColumnAlign, getTextblockDisplayText, getVirtualElementFromRange, inlineTextToMarkChunks, inlineTextToMarkChunksWithContext, insertLink, insertMarkdown, insertTrigger, isCodeBlockPreviewHiddenDecoration, isLinkTextForHref, isMarkOfType, isModEvent, isNodeOfType, isReferenceDefinitionNode, isSelectionInTableCell, loadKaTeX, markdownToDoc, normalizeHref, paragraphMarkdownToDoc, parsePostEmbedSnapshot, parseWikiEmbed, removeLink, renderMathInto, scrollIntoView, selectText, selectTextBetween, serializeClipboardSlice, trackInputWindow, turnIntoText, updateEditorConfig, updateLink, wikiEmbedBasename, withPriority };
+\ No newline at end of file

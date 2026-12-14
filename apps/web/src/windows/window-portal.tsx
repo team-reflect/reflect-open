@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PortalContainerProvider } from '@base-ui/react/portal-container'
+import { trackInputWindow } from '@meowdown/core'
 import type { WindowService } from '@reflect/app'
 import { registerPortalWindow } from '@/realm/realm-shim.ts'
 import { trackActiveWindow } from './active-window.ts'
@@ -77,12 +78,14 @@ export function WindowPortal({
       const unregister = registerPortalWindow(realm)
       const stopMirror = mirrorDocument(document, realm.document)
       const stopTracking = trackActiveWindow(realm)
+      const stopInput = trackInputWindow(realm)
       const stopClose = appWindow.onCloseRequested((event) => {
         event.preventDefault()
         closed()
       })
       cleanup = () => {
         stopClose()
+        stopInput()
         stopTracking()
         stopMirror()
         unregister()
