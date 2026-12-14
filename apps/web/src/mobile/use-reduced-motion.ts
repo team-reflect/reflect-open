@@ -5,5 +5,6 @@ import { useAppServices } from '@/services/services-provider.tsx'
  * Whether the user prefers reduced motion, live.
  */
 export function usePrefersReducedMotion(): boolean {
-  return useStore(useAppServices().systemPreferences.reducedMotion)
+  const { systemPreferences } = useAppServices()
+  return useStore(systemPreferences.reducedMotion)
 }

@@ -130,10 +130,12 @@ function WebShellBars({ form, tab, onSelectTab, keyboardVisible }: ShellBarsProp
   const { entryId } = useRouterState()
   const registered = useStore(renderer.screens).get(entryId)
   const screen = registered?.current
+  const modal = useStore(renderer.modal)
+  const fullscreen = useStore(renderer.fullscreen)
   const { tabBar, plus } = selectWebChromeVisibility({
     form,
-    modal: useStore(renderer.modal),
-    fullscreen: useStore(renderer.fullscreen),
+    modal,
+    fullscreen,
     hidesTabBar: screen?.hidesTabBar ?? false,
     keyboardVisible,
   })

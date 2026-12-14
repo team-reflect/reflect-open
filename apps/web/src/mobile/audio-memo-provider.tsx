@@ -151,7 +151,8 @@ export function useMobileAudioMemo(): MobileAudioMemoContextValue {
 }
 
 function useMobileAudioMemoSelector<T>(selector: (state: MobileAudioMemoSessionState) => T): T {
-  return useSelector(useMobileAudioMemo().session, selector)
+  const { session } = useMobileAudioMemo()
+  return useSelector(session, selector)
 }
 
 export function useMobileAudioMemoPhase(): MobileAudioMemoSessionState['phase'] {

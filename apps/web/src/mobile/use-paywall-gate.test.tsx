@@ -162,7 +162,11 @@ describe('usePaywallGate', () => {
     it('shows the paywall on request outside the App Store, and lifts it after a purchase', async () => {
       const { iap, services } = realServices()
       const { result } = await renderHookInApp(
-        () => ({ gate: usePaywallGate(), requested: usePaywallRequested() }),
+        () => {
+          const gate = usePaywallGate()
+          const requested = usePaywallRequested()
+          return { gate, requested }
+        },
         { core: services },
       )
       await vi.waitFor(() => {

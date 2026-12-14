@@ -16,7 +16,8 @@ function isSamePill(a: MobileSyncStatus | null, b: MobileSyncStatus | null): boo
  * quiet `Up to date` state renders nothing. It never intercepts touches.
  */
 export function SyncStatusPill(): ReactElement | null {
-  const status = useSelector(useGitSyncStore(), getMobileSyncStatus, isSamePill)
+  const store = useGitSyncStore()
+  const status = useSelector(store, getMobileSyncStatus, isSamePill)
 
   if (status === null || status.tone === 'ok') {
     return null

@@ -56,7 +56,9 @@ const FINAL_PATH = audioMemoPartPath(audioMemoIdentity(new Date(0), 'audio/mp4')
  */
 function useAudioMemoView() {
   const memo = useAudioMemo()
-  return { ...memo, ...useStore(memo.session), elapsedMs: useStore(memo.session.elapsedMs) }
+  const state = useStore(memo.session)
+  const elapsedMs = useStore(memo.session.elapsedMs)
+  return { ...memo, ...state, elapsedMs }
 }
 
 /**
@@ -75,7 +77,8 @@ function PhaseProbe(): null {
 }
 
 function ElapsedProbe(): null {
-  onElapsedRender(useStore(useAudioMemo().session.elapsedMs))
+  const { session } = useAudioMemo()
+  onElapsedRender(useStore(session.elapsedMs))
   return null
 }
 
@@ -92,21 +95,28 @@ async function setup(provider: AiProviderConfig = OPENAI) {
   core.audioRecorder.setStopResult(RECORDING)
   const toastController = createTestToastController()
 
-  const hook = await renderHookInApp(() => ({ memo: useAudioMemoView(), sidebar: useSidebar() }), {
-    core,
-    graph: GRAPH,
-    wrapper: (children: ReactNode) => (
-      <ToastControllerContext value={toastController}>
-        <SidebarProvider>
-          <AudioMemoProvider graph={GRAPH}>
-            <PhaseProbe />
-            <ElapsedProbe />
-            {children}
-          </AudioMemoProvider>
-        </SidebarProvider>
-      </ToastControllerContext>
-    ),
-  })
+  const hook = await renderHookInApp(
+    () => {
+      const memo = useAudioMemoView()
+      const sidebar = useSidebar()
+      return { memo, sidebar }
+    },
+    {
+      core,
+      graph: GRAPH,
+      wrapper: (children: ReactNode) => (
+        <ToastControllerContext value={toastController}>
+          <SidebarProvider>
+            <AudioMemoProvider graph={GRAPH}>
+              <PhaseProbe />
+              <ElapsedProbe />
+              {children}
+            </AudioMemoProvider>
+          </SidebarProvider>
+        </ToastControllerContext>
+      ),
+    },
+  )
   const cancels = (): number => {
     return core.audioRecorder.calls().filter((call) => call.method === 'cancel').length
   }

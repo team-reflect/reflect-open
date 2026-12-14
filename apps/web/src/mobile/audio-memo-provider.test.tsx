@@ -56,12 +56,10 @@ const RECORDING: AudioRecorderFinalSegment = {
  */
 function useMobileAudioMemoView() {
   const memo = useMobileAudioMemo()
-  return {
-    ...memo,
-    ...useStore(memo.session),
-    elapsedMs: useStore(memo.session.elapsedMs),
-    level: useStore(memo.session.level),
-  }
+  const state = useStore(memo.session)
+  const elapsedMs = useStore(memo.session.elapsedMs)
+  const level = useStore(memo.session.level)
+  return { ...memo, ...state, elapsedMs, level }
 }
 
 async function setup(provider: AiProviderConfig = OPENAI) {

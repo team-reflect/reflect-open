@@ -34,7 +34,8 @@ export function useGitSyncStore(): Store<GitSyncState> {
 }
 
 export function useGitSyncState(): GitSyncState {
-  return useStore(useGitSyncStore())
+  const store = useGitSyncStore()
+  return useStore(store)
 }
 
 /**

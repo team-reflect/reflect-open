@@ -15,7 +15,9 @@ function wrapper(children: ReactNode) {
 }
 
 function useFocusedDaily() {
-  return { date: useFocusedDailyDate(), set: useSetFocusedDailyDate() }
+  const date = useFocusedDailyDate()
+  const set = useSetFocusedDailyDate()
+  return { date, set }
 }
 
 describe('FocusedDailyProvider', () => {
@@ -46,11 +48,10 @@ describe('useDailyContextTarget', () => {
   const routed = { route: ROUTED, wrapper }
 
   function useHarness() {
-    return {
-      target: useDailyContextTarget(),
-      setFocused: useSetFocusedDailyDate(),
-      navigate: useRouterActions().navigate,
-    }
+    const target = useDailyContextTarget()
+    const setFocused = useSetFocusedDailyDate()
+    const { navigate } = useRouterActions()
+    return { target, setFocused, navigate }
   }
 
   it('follows the focused day, then snaps to the new routed day on navigation', async () => {

@@ -69,7 +69,11 @@ async function renderNoteWindowWithHistory(options?: { isMacosDesktop?: boolean 
     },
   })
   const rendered = await renderHookInApp(
-    () => ({ state: useRouterState(), actions: useRouterActions() }),
+    () => {
+      const state = useRouterState()
+      const actions = useRouterActions()
+      return { state, actions }
+    },
     { core, graph: GRAPH, route: NOTE_A, wrapper: noteWindow },
   )
   expect(rendered.appServices.window.isMainWindow()).toBe(false)

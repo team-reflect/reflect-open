@@ -14,11 +14,12 @@ describe('useSetting', () => {
     const settings = createTestSettingsService({ editorMarkdownSyntax: 'show' })
     const core = createTestCoreServices({ database: createTestDatabaseService(), settings })
     const { result } = await renderHookInApp(
-      () => ({
-        editorMarkdownSyntax: useSetting('editorMarkdownSyntax'),
-        editorFullWidth: useSetting('editorFullWidth'),
-        editorTextSize: useSetting('editorTextSize'),
-      }),
+      () => {
+        const editorMarkdownSyntax = useSetting('editorMarkdownSyntax')
+        const editorFullWidth = useSetting('editorFullWidth')
+        const editorTextSize = useSetting('editorTextSize')
+        return { editorMarkdownSyntax, editorFullWidth, editorTextSize }
+      },
       { core },
     )
 

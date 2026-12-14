@@ -20,11 +20,12 @@ describe('useSessionFlag', () => {
   })
 
   it('updates every mounted subscriber of the same key', async () => {
-    const view = await renderHookInApp(() => ({
-      one: useSessionFlag('reflect.test-flag', true),
-      other: useSessionFlag('reflect.test-flag', true),
-      unrelated: useSessionFlag('reflect.other-flag', true),
-    }))
+    const view = await renderHookInApp(() => {
+      const one = useSessionFlag('reflect.test-flag', true)
+      const other = useSessionFlag('reflect.test-flag', true)
+      const unrelated = useSessionFlag('reflect.other-flag', true)
+      return { one, other, unrelated }
+    })
 
     await act(() => view.result.current.one[1](false))
     expect(view.result.current.one[0]).toBe(false)

@@ -15,5 +15,6 @@ type SettingKey = keyof typeof settingsSchema.shape
  */
 export function useSetting<K extends SettingKey>(key: K): Settings[K] {
   const selector = useCallback((settings: Settings) => settings[key], [key])
-  return useSelector(useSettingsService(), selector, isDeepEqual)
+  const service = useSettingsService()
+  return useSelector(service, selector, isDeepEqual)
 }

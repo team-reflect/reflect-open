@@ -78,16 +78,25 @@ async function renderGraph<Core extends CoreServices>(
 ) {
   const result = {} as { current: GraphProbe }
   function Probe(): null {
+    const actions = useGraphActions()
+    const needsOnboarding = useNeedsOnboarding()
+    const mobileStorageInfo = useMobileStorageInfo()
+    const mobileStorageResolving = useMobileStorageResolving()
+    const mobileStorageKind = useMobileStorageKind()
+    const status = useGraphStatus()
+    const graph = useGraphInfo()
+    const indexGeneration = useIndexGeneration()
+    const recents = useGraphRecents()
     result.current = {
-      ...useGraphActions(),
-      needsOnboarding: useNeedsOnboarding(),
-      mobileStorageInfo: useMobileStorageInfo(),
-      mobileStorageResolving: useMobileStorageResolving(),
-      mobileStorageKind: useMobileStorageKind(),
-      status: useGraphStatus(),
-      graph: useGraphInfo(),
-      indexGeneration: useIndexGeneration(),
-      recents: useGraphRecents(),
+      ...actions,
+      needsOnboarding,
+      mobileStorageInfo,
+      mobileStorageResolving,
+      mobileStorageKind,
+      status,
+      graph,
+      indexGeneration,
+      recents,
     }
     return null
   }
