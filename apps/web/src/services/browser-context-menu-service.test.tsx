@@ -6,7 +6,7 @@ import { createBrowserContextMenuService } from './browser-context-menu-service.
 
 describe('createBrowserContextMenuService', () => {
   it('opens the menu at the right-click point and runs the picked action', async () => {
-    const service = createBrowserContextMenuService()
+    const service = createBrowserContextMenuService(() => window)
     const onSelect = vi.fn()
     await mouse.click(120, 80, { button: 'right' })
 
@@ -24,7 +24,7 @@ describe('createBrowserContextMenuService', () => {
   })
 
   it('shows separators, disabled, checked and submenu items, navigable by keyboard', async () => {
-    const service = createBrowserContextMenuService()
+    const service = createBrowserContextMenuService(() => window)
     const onSelect = vi.fn()
     await mouse.click(40, 40, { button: 'right' })
 
@@ -60,7 +60,7 @@ describe('createBrowserContextMenuService', () => {
   })
 
   it('replaces the open menu when another row is right-clicked', async () => {
-    const service = createBrowserContextMenuService()
+    const service = createBrowserContextMenuService(() => window)
     const rows = ['Row A', 'Row B'].map((name, index) => {
       const row = document.body.appendChild(document.createElement('button'))
       row.textContent = name
@@ -94,7 +94,7 @@ describe('createBrowserContextMenuService', () => {
   })
 
   it('keeps the browser menu closed on a right-click inside the menu or a submenu', async () => {
-    const service = createBrowserContextMenuService()
+    const service = createBrowserContextMenuService(() => window)
     await mouse.click(40, 40, { button: 'right' })
     await service.open({
       items: [
@@ -128,7 +128,7 @@ describe('createBrowserContextMenuService', () => {
   })
 
   it('closes on Escape without running an action', async () => {
-    const service = createBrowserContextMenuService()
+    const service = createBrowserContextMenuService(() => window)
     const onSelect = vi.fn()
     await mouse.click(40, 40, { button: 'right' })
 

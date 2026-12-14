@@ -72,6 +72,6 @@ function createButton(
  * Plain-browser dev has no native open panel, so every picker reads as a
  * cancel. Alerts are modal `<dialog>` elements in the document of `realm`.
  */
-export function createBrowserDialogService(realm: () => Window = () => window): DialogService {
+export function createBrowserDialogService(realm: () => Window): DialogService {
   return new BrowserDialogServiceImpl(realm)
 }

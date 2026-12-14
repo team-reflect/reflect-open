@@ -7,7 +7,6 @@ interface Point {
 }
 
 const points = new WeakMap<Document, Point>()
-const roots = new WeakMap<Document, Root>()
 
 /**
  * Remember where the context menus of `doc` open: at its last right-click.
@@ -29,9 +28,8 @@ export function trackContextMenuPoints(doc: Document): () => void {
  * Context menus drawn in the page, at the last right-click in the document
  * of `realm()`, the window that opens them.
  */
-export function createBrowserContextMenuService(
-  realm: () => Window = () => window,
-): ContextMenuService {
+export function createBrowserContextMenuService(realm: () => Window): ContextMenuService {
+  const roots = new WeakMap<Document, Root>()
   let opened = 0
   if (!points.has(document)) {
     points.set(document, { x: 0, y: 0 })
