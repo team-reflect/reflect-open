@@ -183,6 +183,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@base-ui/react@1.9.0': 612348ab9c334d8f0180eecc311564e8616c40ee5e87c3a8c980301e17b2de67
   mdast-util-gfm-autolink-literal@2.0.1: 1fd87652bc23282c7da331ac55c7aeabaf443ec44cc29811ca31a38f471671d2
 
 importers:
@@ -340,7 +341,7 @@ importers:
     dependencies:
       '@base-ui/react':
         specifier: ^1.9.0
-        version: 1.9.0(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)
+        version: 1.9.0(patch_hash=612348ab9c334d8f0180eecc311564e8616c40ee5e87c3a8c980301e17b2de67)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1)(react@19.3.1)
@@ -6558,7 +6559,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@base-ui/react@1.9.0(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)':
+  '@base-ui/react@1.9.0(patch_hash=612348ab9c334d8f0180eecc311564e8616c40ee5e87c3a8c980301e17b2de67)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)':
     dependencies:
       '@babel/runtime': 8.0.7
       '@base-ui/utils': 0.5.0(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1)
@@ -7342,7 +7343,7 @@ snapshots:
 
   '@meowdown/react@0.85.7(@lezer/common@1.5.5)(@lezer/highlight@1.2.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(@types/react@19.3.3)(date-fns@4.4.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.13.0)(prosemirror-view@1.44.3)(react-dom@19.3.1)(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@base-ui/react': 1.9.0(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)
+      '@base-ui/react': 1.9.0(patch_hash=612348ab9c334d8f0180eecc311564e8616c40ee5e87c3a8c980301e17b2de67)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1)(react@19.3.1)
       '@meowdown/core': 0.87.1(@lezer/common@1.5.5)(@shikijs/types@4.6.0)(@types/hast@3.0.5)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.13.0)(prosemirror-view@1.44.3)(typescript@6.0.3)
       '@meowdown/embed': 0.3.3(typescript@6.0.3)
       '@meowdown/markdown': 0.78.0(typescript@6.0.3)

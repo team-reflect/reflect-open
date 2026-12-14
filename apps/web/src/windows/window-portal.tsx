@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { PortalContainerProvider } from '@base-ui/react/portal-container'
 import type { WindowService } from '@reflect/app'
 import { registerPortalWindow } from '@/realm/realm-shim.ts'
 import { mirrorDocument } from './mirror-document.ts'
@@ -117,7 +118,9 @@ export function WindowPortal({
     return null
   }
   return createPortal(
-    <OwnerWindowProvider value={open.realm}>{children}</OwnerWindowProvider>,
+    <OwnerWindowProvider value={open.realm}>
+      <PortalContainerProvider value={open.realm.document.body}>{children}</PortalContainerProvider>
+    </OwnerWindowProvider>,
     open.container,
   )
 }

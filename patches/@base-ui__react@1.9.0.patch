@@ -1,0 +1,83 @@
+diff --git a/floating-ui-react/components/FloatingPortal.mjs b/floating-ui-react/components/FloatingPortal.mjs
+index 7a9f72636e217a7f906844fe3f8ebde171890518..7e00fb6062e7620dd723d22eac1d9cf9e18de4b0 100644
+--- a/floating-ui-react/components/FloatingPortal.mjs
++++ b/floating-ui-react/components/FloatingPortal.mjs
+@@ -17,6 +17,7 @@ import { createAttribute } from "../utils/createAttribute.mjs";
+ import { useRenderElement } from "../../internals/useRenderElement.mjs";
+ import { ownerVisuallyHidden } from "../../internals/constants.mjs";
+ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
++import { PortalContainerContext } from "../../portal-container/index.mjs";
+ const PortalContext = /*#__PURE__*/React.createContext(null);
+ if (process.env.NODE_ENV !== "production") PortalContext.displayName = "PortalContext";
+ export const usePortalContext = () => React.useContext(PortalContext);
+@@ -31,6 +32,7 @@ export function useFloatingPortalNode(props = {}) {
+   const uniqueId = useId();
+   const portalContext = usePortalContext();
+   const parentPortalNode = portalContext?.portalNode;
++  const defaultContainer = React.useContext(PortalContainerContext);
+   const [containerElement, setContainerElement] = React.useState(null);
+   const [portalNode, setPortalNode] = React.useState(null);
+   const setPortalNodeRef = useStableCallback(node => {
+@@ -52,7 +54,7 @@ export function useFloatingPortalNode(props = {}) {
+       }
+       return;
+     }
+-    const resolvedContainer = (containerProp && (isNode(containerProp) ? containerProp : containerProp.current)) ?? parentPortalNode ?? document.body;
++    const resolvedContainer = (containerProp && (isNode(containerProp) ? containerProp : containerProp.current)) ?? parentPortalNode ?? defaultContainer ?? document.body;
+     if (resolvedContainer == null) {
+       if (containerRef.current) {
+         containerRef.current = null;
+@@ -66,7 +68,7 @@ export function useFloatingPortalNode(props = {}) {
+       setPortalNode(null);
+       setContainerElement(resolvedContainer);
+     }
+-  }, [containerProp, parentPortalNode]);
++  }, [containerProp, parentPortalNode, defaultContainer]);
+   const portalElement = useRenderElement('div', componentProps, {
+     ref: [ref, setPortalNodeRef],
+     props: [{
+diff --git a/package.json b/package.json
+index f8c6ea8aea2efce00c173a5dee27721c0f3e780e..ce360dd62bb52b83123f2727243ba05f0de27f6b 100644
+--- a/package.json
++++ b/package.json
+@@ -438,6 +438,16 @@
+         "default": "./popover/index.mjs"
+       }
+     },
++    "./portal-container": {
++      "import": {
++        "types": "./portal-container/index.d.mts",
++        "default": "./portal-container/index.mjs"
++      },
++      "default": {
++        "types": "./portal-container/index.d.mts",
++        "default": "./portal-container/index.mjs"
++      }
++    },
+     "./preview-card": {
+       "import": {
+         "types": "./preview-card/index.d.mts",
+diff --git a/portal-container/index.d.mts b/portal-container/index.d.mts
+new file mode 100644
+index 0000000000000000000000000000000000000000..84543663f92e97cf64d741777e3a3d2bf25cb08e
+--- /dev/null
++++ b/portal-container/index.d.mts
+@@ -0,0 +1,7 @@
++import * as React from 'react';
++/**
++ * The element that portals mount into when they get no `container` prop and
++ * have no parent portal. Defaults to `document.body`.
++ */
++export declare const PortalContainerContext: React.Context<HTMLElement | null>;
++export declare const PortalContainerProvider: React.Provider<HTMLElement | null>;
+diff --git a/portal-container/index.mjs b/portal-container/index.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..61b2307ca1a497405cc88290785b4d4e7e3799ec
+--- /dev/null
++++ b/portal-container/index.mjs
+@@ -0,0 +1,5 @@
++'use client';
++
++import * as React from 'react';
++export const PortalContainerContext = /*#__PURE__*/React.createContext(null);
++export const PortalContainerProvider = PortalContainerContext.Provider;
