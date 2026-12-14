@@ -94,7 +94,7 @@ describe('AllNotesSearchService', () => {
           score: 0.5,
           snippet: '',
           heading: null,
-          isPrivate: false,
+          isPrivate: true,
         },
         {
           path: 'notes/gone.md',
@@ -140,7 +140,7 @@ describe('AllNotesSearchService', () => {
         preview: '',
         mtime: 7,
         isPinned: false,
-        isPrivate: false,
+        isPrivate: true,
         tags: [],
       },
     ])

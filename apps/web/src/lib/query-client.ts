@@ -1,4 +1,5 @@
 import type { AllNotesSearchOptions } from '@reflect/app'
+import type { ParsedSearchQuery } from '@reflect/core'
 import { QueryClient } from '@tanstack/react-query'
 
 type GraphRoot = string | undefined
@@ -13,7 +14,7 @@ export const queryKeys = {
     graph(root: GraphRoot) {
       return [...this.all, root] as const
     },
-    allNotesSearch<TSearch>(root: GraphRoot, search: TSearch, options: AllNotesSearchOptions) {
+    allNotesSearch(root: GraphRoot, search: ParsedSearchQuery, options: AllNotesSearchOptions) {
       return [...this.graph(root), 'all-notes', search, options] as const
     },
     allNotesTags(root: GraphRoot) {
