@@ -33,7 +33,7 @@
     "@ocavue/tsconfig": "^0.7.1",
     "@reflect/index-wasm": "workspace:*",
     "@reflect/vitest-config": "workspace:*",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "vitest-fail-on-console": "^0.10.1"

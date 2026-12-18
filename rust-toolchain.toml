@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 profile = "minimal"
 # `llvm-tools` has the `llvm-ar` that archives the wasm build of SQLite.
 components = ["clippy", "rustfmt", "llvm-tools"]
