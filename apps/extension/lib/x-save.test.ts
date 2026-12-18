@@ -71,3 +71,18 @@ it.each([true, false])('preserves the like kind with snapshot available=%s', asy
     shouldAdmit,
   )
 })
+
+it('carries a selection, but drops a blank one', async () => {
+  await saveXPost(1, '123', '2026-09-14T00:00:00Z', { selection: 'Highlighted passage' })
+  expect(enqueueCapture).toHaveBeenLastCalledWith(
+    {
+      envelope: expect.objectContaining({
+        selection: 'Highlighted passage',
+      }) as ExtensionCaptureWire['envelope'],
+    },
+    undefined,
+  )
+  await saveXPost(1, '123', '2026-09-14T00:00:00Z', { selection: '  ' })
+  const [wire] = vi.mocked(enqueueCapture).mock.lastCall!
+  expect(wire.envelope).not.toHaveProperty('selection')
+})

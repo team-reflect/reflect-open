@@ -89,3 +89,35 @@ it('adds likes before the next section without altering existing prose', () => {
     '## X likes\n\nMy annotation\n\n![](https://x.com/i/status/20)\n\n## Later\nKeep me\n',
   )
 })
+
+describe('appendXPost with a selection', () => {
+  const highlighted = { ...capture, selection: '  First line\r\n\n\n\nSecond line  ' }
+
+  it('quotes the selection under a new embed', () => {
+    expect(appendXPost('', highlighted)).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> First line\n>\n> Second line\n',
+    )
+  })
+
+  it('quotes under the existing link and keeps the prose after it', () => {
+    const saved = '## X bookmarks\n\n![](https://x.com/i/status/20)\nMy aside\n\n## Later\n'
+    expect(appendXPost(saved, { ...capture, selection: 'Quoted' })).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> Quoted\n\nMy aside\n\n## Later\n',
+    )
+    const alias = 'Read [this](https://twitter.com/jack/status/20?s=1)'
+    expect(appendXPost(alias, { ...capture, selection: 'Quoted' })).toBe(`${alias}\n\n> Quoted\n`)
+  })
+
+  it('replays without quoting twice, but adds a different passage', () => {
+    const saved = appendXPost('', highlighted)
+    expect(appendXPost(saved, highlighted)).toBe(saved)
+    const longer = appendXPost(saved, { ...capture, selection: 'First' })
+    expect(longer).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> First\n\n> First line\n>\n> Second line\n',
+    )
+  })
+
+  it('ignores a blank selection', () => {
+    expect(appendXPost('', { ...capture, selection: ' \n ' })).toBe(appendXPost('', capture))
+  })
+})

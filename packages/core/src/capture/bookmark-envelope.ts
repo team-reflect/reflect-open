@@ -13,6 +13,10 @@ const xPostMetadataSchema = z.object({
   id: z.guid(),
   source: z.literal('extension'),
   capturedAt: z.iso.datetime({ offset: true }),
+  /**
+   * Text the user had selected on the post's page, verbatim.
+   */
+  selection: z.string().optional(),
 })
 
 /**

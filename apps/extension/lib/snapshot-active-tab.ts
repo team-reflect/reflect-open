@@ -23,6 +23,23 @@ async function currentTabFor(tab: Browser.tabs.Tab): Promise<Browser.tabs.Tab | 
 }
 
 /**
+ * The tab's current selection, or undefined when it is empty or the page
+ * refused the script.
+ */
+export async function readSelection(tabId: number): Promise<string | undefined> {
+  try {
+    const [result] = await browser.scripting.executeScript({
+      target: { tabId },
+      func: () => window.getSelection()?.toString() ?? '',
+    })
+    const text = result?.result
+    return typeof text === 'string' && text.trim() !== '' ? text : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Snapshot a tab: URL + title from the tab, an optional screenshot,
  * and the page's current selection. Chrome-restricted pages degrade to URL +
  * title when possible, and non-http(s) pages are rejected.
@@ -52,19 +69,8 @@ export async function snapshotTab(tab: Browser.tabs.Tab | undefined): Promise<Ca
     }
   }
 
-  let selection: string | undefined
-  if (canReadLivePage && currentTab.id !== undefined) {
-    try {
-      const [result] = await browser.scripting.executeScript({
-        target: { tabId: currentTab.id },
-        func: () => window.getSelection()?.toString() ?? '',
-      })
-      const text = result?.result
-      selection = typeof text === 'string' && text.trim() !== '' ? text : undefined
-    } catch {
-      selection = undefined
-    }
-  }
+  const selection =
+    canReadLivePage && currentTab.id !== undefined ? await readSelection(currentTab.id) : undefined
 
   return {
     status: 'ready',
