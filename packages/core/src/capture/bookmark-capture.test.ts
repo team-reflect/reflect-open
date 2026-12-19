@@ -92,28 +92,56 @@ it('adds likes before the next section without altering existing prose', () => {
 
 describe('appendXPost with a selection', () => {
   const highlighted = { ...capture, selection: '  First line\r\n\n\n\nSecond line  ' }
+  const quoted = (selection: string, post = '20'): XPostEnvelope => ({
+    ...capture,
+    data: { ...capture.data, id: post },
+    selection,
+  })
 
-  it('quotes the selection under a new embed', () => {
+  it('quotes the selection under a new embed, for likes and URL-only saves too', () => {
     expect(appendXPost('', highlighted)).toBe(
       '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> First line\n>\n> Second line\n',
     )
+    const { data: _data, ...metadata } = capture
+    expect(appendXPost('', { ...metadata, kind: 'x-like', postId: '20', selection: 'Hi' })).toBe(
+      '## X likes\n\n![](https://x.com/i/status/20)\n\n> Hi\n',
+    )
   })
 
-  it('quotes under the existing link and keeps the prose after it', () => {
-    const saved = '## X bookmarks\n\n![](https://x.com/i/status/20)\nMy aside\n\n## Later\n'
-    expect(appendXPost(saved, { ...capture, selection: 'Quoted' })).toBe(
-      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> Quoted\n\nMy aside\n\n## Later\n',
+  it('quotes after the block that links the post', () => {
+    const saved = '---\nprivate: true\n---\n![](https://x.com/i/status/20)\nMy aside\n\n## Later\n'
+    expect(appendXPost(saved, quoted('Quoted'))).toBe(
+      '---\nprivate: true\n---\n![](https://x.com/i/status/20)\nMy aside\n\n> Quoted\n\n## Later\n',
     )
     const alias = 'Read [this](https://twitter.com/jack/status/20?s=1)'
-    expect(appendXPost(alias, { ...capture, selection: 'Quoted' })).toBe(`${alias}\n\n> Quoted\n`)
+    expect(appendXPost(alias, quoted('Quoted'))).toBe(`${alias}\n\n> Quoted\n`)
+    const table = '| Post |\n| --- |\n| [a](https://x.com/a/status/20) |\n| b |\n'
+    expect(appendXPost(table, quoted('Quoted'))).toBe(`${table}\n> Quoted\n`)
   })
 
-  it('replays without quoting twice, but adds a different passage', () => {
+  it('keeps a list whole by quoting inside the item', () => {
+    const list = '- [ ] read ![](https://x.com/i/status/20)\n- next\n'
+    expect(appendXPost(list, quoted('One\n\nTwo'))).toBe(
+      '- [ ] read ![](https://x.com/i/status/20)\n\n  > One\n  >\n  > Two\n- next\n',
+    )
+    const saved = appendXPost(list, quoted('One'))
+    expect(appendXPost(saved, quoted('One'))).toBe(saved)
+    expect(parseNote({ path: '', source: saved }).links).toHaveLength(1)
+  })
+
+  it('replays without quoting twice, and adds a new passage below the others', () => {
     const saved = appendXPost('', highlighted)
     expect(appendXPost(saved, highlighted)).toBe(saved)
-    const longer = appendXPost(saved, { ...capture, selection: 'First' })
-    expect(longer).toBe(
-      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> First\n\n> First line\n>\n> Second line\n',
+    expect(appendXPost(saved.replaceAll('\n', '\r\n'), highlighted)).toBe(
+      saved.replaceAll('\n', '\r\n'),
+    )
+    expect(appendXPost(saved, quoted('First'))).toBe(`${saved}\n> First\n`)
+  })
+
+  it('looks for an earlier quote only under the same post', () => {
+    const saved = appendXPost(appendXPost('', quoted('', '20')), quoted('Shared', '21'))
+    expect(appendXPost(saved, quoted('Shared'))).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n\n> Shared\n\n![](https://x.com/i/status/21)\n\n> Shared\n',
     )
   })
 

@@ -24,16 +24,24 @@ async function currentTabFor(tab: Browser.tabs.Tab): Promise<Browser.tabs.Tab | 
 
 /**
  * The tab's current selection, or undefined when it is empty or the page
- * refused the script.
+ * refused the script. With `expectedUrl`, also undefined once the tab has
+ * moved to another page, so a selection never rides along with a page it
+ * was not made on.
  */
-export async function readSelection(tabId: number): Promise<string | undefined> {
+export async function readSelection(
+  tabId: number,
+  expectedUrl?: string,
+): Promise<string | undefined> {
   try {
     const [result] = await browser.scripting.executeScript({
       target: { tabId },
-      func: () => window.getSelection()?.toString() ?? '',
+      func: () => ({ url: location.href, text: window.getSelection()?.toString() ?? '' }),
     })
-    const text = result?.result
-    return typeof text === 'string' && text.trim() !== '' ? text : undefined
+    const read = result?.result
+    if (!read || (expectedUrl !== undefined && !samePageUrl(read.url, expectedUrl))) {
+      return undefined
+    }
+    return read.text.trim() !== '' ? read.text : undefined
   } catch {
     return undefined
   }
@@ -70,7 +78,9 @@ export async function snapshotTab(tab: Browser.tabs.Tab | undefined): Promise<Ca
   }
 
   const selection =
-    canReadLivePage && currentTab.id !== undefined ? await readSelection(currentTab.id) : undefined
+    canReadLivePage && currentTab.id !== undefined
+      ? await readSelection(currentTab.id, tab.url)
+      : undefined
 
   return {
     status: 'ready',

@@ -27,7 +27,9 @@ const RETRY_PERIOD_MINUTES = 15
 async function saveTabWithDefaults(tab: Parameters<typeof snapshotTab>[0]): Promise<void> {
   const postId = tab?.url ? parseXPostId(tab.url) : undefined
   if (postId && tab?.id !== undefined) {
-    await saveXPost(tab.id, postId, undefined, { selection: await readSelection(tab.id) })
+    await saveXPost(tab.id, postId, undefined, {
+      selection: await readSelection(tab.id, tab.url),
+    })
     return
   }
   const captured = await snapshotTab(tab)
