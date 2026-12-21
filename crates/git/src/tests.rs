@@ -259,6 +259,24 @@ fn a_case_only_rename_keeps_the_tracked_spelling() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn a_failed_commit_keeps_the_tracked_spelling() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/foo.md", "# Foo\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    fs::rename(root.join("notes/foo.md"), root.join("notes/Foo.md")).unwrap();
+    // An untracked nested repository fails the staging after the scan.
+    Repository::init(root.join("nested")).unwrap();
+    commit_all(root, "fails", MAX_FILE_BYTES).unwrap_err();
+    fs::remove_dir_all(root.join("nested")).unwrap();
+
+    let outcome = commit_all(root, "retry", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn a_case_only_rename_merges_with_an_edit_on_the_other_device() {
     let fixture = fixture();
     let root_a = &fixture.graph_a;
