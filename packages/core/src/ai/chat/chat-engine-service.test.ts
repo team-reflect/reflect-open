@@ -418,6 +418,7 @@ describe('streamChatTurn', () => {
       toolCallId: 'call-1',
       message: 'index unavailable',
     })
+    expect(logger.getWarnings()).toHaveLength(1)
   })
 
   it('yields a terminal error event when the stream errors', async () => {

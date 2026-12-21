@@ -149,6 +149,12 @@ describe('appendEvent', () => {
       { type: 'error', message: 'connection lost', messages: [] },
     ])
     expect(errored[0]).toMatchObject({ kind: 'tool', result: null, error: 'connection lost' })
+
+    const cutOff = fold([
+      { type: 'tool-call', call: { tool: 'search', toolCallId: 'tool-8', query: 'atlas' } },
+      { type: 'complete', messages: [] },
+    ])
+    expect(cutOff[0]).toMatchObject({ kind: 'tool', result: null, error: 'Not run.' })
   })
 })
 
