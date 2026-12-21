@@ -22,8 +22,9 @@ export const NOTE_HISTORY_PAGE_SIZE = 50
 export interface NoteHistoryService {
   /**
    * A page of the note's revisions, newest first, following renames. `after`
-   * is the previous page's `nextCursor`. The first page commits pending edits
-   * first, so it includes the latest text and a rename that HEAD lacks.
+   * is the previous page's `nextCursor`. The first page first commits pending
+   * edits through the sync queue, so it normally includes the latest text and
+   * a rename that HEAD lacks; when that commit fails, it shows HEAD as is.
    */
   revisions(path: string, after: string | null): Promise<NoteHistoryPage>
   /**

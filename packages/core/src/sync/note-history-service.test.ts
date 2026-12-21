@@ -146,7 +146,7 @@ describe('createNoteHistoryService', () => {
 
     await service.restore(PATH, REVISION)
 
-    expect(session?.liveContent()).toContain('then')
+    expect(session?.liveContent()).toBe('---\nid: 01j\nprivate: true\n---\n\n# Atlas\n\nthen\n')
   })
 
   it('waits for the pre-restore commit before it writes', async () => {
