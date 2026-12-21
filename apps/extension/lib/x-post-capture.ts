@@ -73,8 +73,9 @@ export async function captureXPostRequest(details: XPostRequest): Promise<void> 
   if (postId === undefined) return
   const tab = await browser.tabs.get(details.tabId).catch(() => undefined)
   if (tab === undefined || tab.incognito) return
-  await saveXPost(details.tabId, postId, new Date(details.timeStamp).toISOString(), {
+  await saveXPost(details.tabId, postId, {
     kind,
+    capturedAt: new Date(details.timeStamp).toISOString(),
     shouldAdmit: () => enabled(kind),
   })
 }

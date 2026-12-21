@@ -98,7 +98,10 @@ describe('appendXPost: selection', () => {
     ['issue#12', '> issue#12'],
     ['[[Note]]', '> \\[\\[Note]]'],
     ['\\[[Note]]', '> \\\\\\[\\[Note]]'],
-    ['+ [ ] task', '> + \\[ ] task'],
+    ['+ [ ] task', '> \\+ \\[ ] task'],
+    ['1. a\n3. b\n1.5 million', '> 1\\. a\n> 3\\. b\n> 1.5 million'],
+    ['Title\n---\n>> x', '> Title\n> \\---\n> \\>> x'],
+    ['`a[0]`', '> \\`a\\[0]\\`'],
   ])('quotes %j under a new embed', (selection, quote) => {
     expect(appendXPost('', { ...capture, selection })).toBe(
       `## X bookmarks\n\n![](https://x.com/i/status/20)\n\n${quote}\n`,
@@ -124,6 +127,10 @@ describe('appendXPost: selection', () => {
     [
       '![](https://x.com/i/status/20)\nMy aside\n\n## Later\n',
       '![](https://x.com/i/status/20)\nMy aside\n\n> One\n\n## Later\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n\n\nProse\n',
+      '![](https://x.com/i/status/20)\n\n> One\n\n\n\nProse\n',
     ],
     [
       '---\nprivate: true\n---\n![](https://x.com/i/status/20)\n',

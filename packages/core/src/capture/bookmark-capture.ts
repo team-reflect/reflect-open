@@ -34,16 +34,21 @@ export function appendXPost(source: string, envelope: XPostEnvelope): string {
  * Inserts `block` at `position`, with a blank line on each side.
  */
 function insertBlock(source: string, position: number, block: string): string {
-  const prefix = source.slice(0, position)
-  const suffix = source.slice(position).replace(/^\n+/, '')
-  let separator = ''
-  if (prefix && !prefix.endsWith('\n\n')) separator = prefix.endsWith('\n') ? '\n' : '\n\n'
-  return `${prefix}${separator}${block}\n${suffix ? `\n${suffix}` : ''}`
+  const before = source.slice(0, position)
+  const after = source.slice(position)
+  const leading = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+  const trailing =
+    after === '\n' || after.startsWith('\n\n')
+      ? ''
+      : !after || after.startsWith('\n')
+        ? '\n'
+        : '\n\n'
+  return `${before}${leading}${block}${trailing}${after}`
 }
 
 /**
- * Renders plain text as a blockquote. Tags, links, and tasks in the text stay
- * literal.
+ * Renders plain text as a blockquote. Tags, links, code, and block markers in
+ * the text stay literal.
  */
 function quoteSelection(selection: string): string {
   const text = selection
@@ -54,7 +59,9 @@ function quoteSelection(selection: string): string {
     .trim()
   if (!text) return ''
   return text
-    .replaceAll(/[\\[]/g, String.raw`\$&`)
+    .replaceAll(/[\\`[]/g, String.raw`\$&`)
+    .replaceAll(/^(?:[-+*=_~<>|]|\$\$)/gm, String.raw`\$&`)
+    .replaceAll(/^(\d+)([.)])(?=\s|$)/gm, String.raw`$1\$2`)
     .replaceAll(/(^|\s)#/g, String.raw`$1\#`)
     .split('\n')
     .map((line) => (line ? `> ${line}` : '>'))

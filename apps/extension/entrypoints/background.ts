@@ -28,7 +28,7 @@ async function saveTabWithDefaults(tab: Parameters<typeof snapshotTab>[0]): Prom
   const postId = tab?.url ? parseXPostId(tab.url) : undefined
   if (postId && tab?.id !== undefined && tab.url) {
     const selection = await readSelection(tab.id, tab.url)
-    await saveXPost(tab.id, postId, undefined, { selection })
+    await saveXPost(tab.id, postId, { selection })
     return
   }
   const captured = await snapshotTab(tab)
@@ -71,7 +71,7 @@ export default defineBackground(() => {
         .safeParse(message)
       if (save.success) {
         const { tabId, postId, selection } = save.data
-        saveXPost(tabId, postId, undefined, { selection }).then(
+        saveXPost(tabId, postId, { selection }).then(
           () => sendResponse({ ok: true }),
           (error: unknown) => {
             sendResponse({
