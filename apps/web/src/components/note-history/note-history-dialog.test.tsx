@@ -25,7 +25,7 @@ const OLDER: NoteRevision = {
   summary: 'Add Untitled',
 }
 const TEXT: Record<string, string> = {
-  b2: '---\nid: 01j\n---\n# Atlas\n\nnewer words\n\n![plan](attachments/plan.png)\n',
+  b2: '---\nid: 01j\n---\n# Atlas\n\nnewer words\n\n![plan](attachments/plan.png)\n\n![remote](https://example.com/r.png)\n',
   a1: '---\nid: 01j\n---\n# Untitled\n\nolder words\n',
 }
 
@@ -49,7 +49,7 @@ async function renderHistory(options?: { nativeShell?: boolean; revisions?: Note
     </NoteHistoryProvider>,
     { core, route: { kind: 'note', path: PATH } },
   )
-  return { restore, revisions }
+  return { core, restore, revisions }
 }
 
 describe('NoteHistoryDialog', () => {
@@ -83,6 +83,26 @@ describe('NoteHistoryDialog', () => {
     await expect
       .element(page.getByRole('dialog').getByRole('img', { name: 'plan' }))
       .toHaveAttribute('src', expect.stringContaining('reflect-asset://'))
+  })
+
+  it('loads no remote image in a revision', async () => {
+    await renderHistory()
+    await userEvent.click(page.getByRole('button', { name: 'Note history' }))
+
+    await expect
+      .element(page.getByRole('dialog').getByRole('img', { name: 'plan' }))
+      .toBeInTheDocument()
+    expect(document.querySelector('img[src^="https:"]')).toBeNull()
+  })
+
+  it('follows the note when a rename moves it', async () => {
+    const { core, revisions } = await renderHistory()
+    await userEvent.click(page.getByRole('button', { name: 'Note history' }))
+    await expect.element(page.getByRole('option', { name: /Update Atlas/ })).toBeVisible()
+
+    core.noteMove.followHealedMove(PATH, 'notes/atlas-renamed.md')
+
+    await expect.poll(() => revisions.mock.calls.at(-1)?.[0]).toBe('notes/atlas-renamed.md')
   })
 
   it('restores the selected revision and closes', async () => {

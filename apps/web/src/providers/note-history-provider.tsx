@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   use,
+  useEffect,
   useMemo,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react'
+import { useCoreServices } from '@/services/services-provider.tsx'
 
 /**
  * Open state for the note history dialog, provided once per workspace so the
@@ -25,6 +27,15 @@ const NoteHistoryContext = createContext<NoteHistoryContextValue | null>(null)
 
 export function NoteHistoryProvider({ children }: { children: ReactNode }): ReactElement {
   const [historyPath, setHistoryPath] = useState<string | null>(null)
+  const { noteMove } = useCoreServices()
+
+  // A rename can move the note while the dialog is open, so the dialog
+  // follows it to its new path.
+  useEffect(() => {
+    return noteMove.onMoved((from, to) => {
+      setHistoryPath((path) => (path === from ? to : path))
+    })
+  }, [noteMove])
 
   const openNoteHistory = useCallback((path: string) => {
     setHistoryPath(path)
