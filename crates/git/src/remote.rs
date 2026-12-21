@@ -10,6 +10,7 @@
 use std::cell::RefCell;
 use std::net::Ipv6Addr;
 use std::path::Path;
+use std::time::Instant;
 
 use git2::{
     Cred, CredentialType, Direction, FetchOptions, PushOptions, RemoteCallbacks, Repository,
@@ -231,7 +232,15 @@ pub(super) fn fetch(root: &Path, credential: Option<GitCredential>) -> AppResult
         let mut remote = origin(&repo, Direction::Fetch)?;
         let mut opts = FetchOptions::new();
         opts.remote_callbacks(callbacks_with_credentials(credential));
+        let started = Instant::now();
         remote.fetch(&[] as &[&str], Some(&mut opts), None)?;
+        let stats = remote.stats();
+        tracing::info!(
+            received_objects = stats.received_objects(),
+            received_bytes = stats.received_bytes(),
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "git_fetch"
+        );
     }
     local_delta(&repo)
 }

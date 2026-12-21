@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use git2::{Repository, RepositoryInitOptions};
 use reflect_types::{CommitOutcome, MergeKind};
@@ -217,6 +217,28 @@ fn commit_records_deletions() {
     let outcome = commit_all(root, "delete", MAX_FILE_BYTES).unwrap();
     assert!(outcome.committed);
     assert!(!head_tree_paths(root).contains(&"notes/gone.md".to_string()));
+}
+
+#[test]
+fn a_touched_file_is_hashed_once() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/a.md", "# A\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    let touched = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    fs::File::options()
+        .write(true)
+        .open(root.join("notes/a.md"))
+        .unwrap()
+        .set_modified(touched)
+        .unwrap();
+
+    let outcome = commit_all(root, "touched", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+    let index = Repository::open(root).unwrap().index().unwrap();
+    let entry = index.get_path(Path::new("notes/a.md"), 0).unwrap();
+    assert_eq!(entry.mtime.seconds(), 1_700_000_000);
 }
 
 #[test]
@@ -1589,7 +1611,7 @@ fn merge_never_leaves_merge_head() {
 
 fn age_file(path: &Path, minutes: u64) {
     let file = fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.set_modified(std::time::SystemTime::now() - Duration::from_secs(minutes * 60))
+    file.set_modified(SystemTime::now() - Duration::from_secs(minutes * 60))
         .unwrap();
 }
 
@@ -2535,7 +2557,7 @@ fn maintain_removes_only_stale_temp_packs_below_the_thresholds() {
     let fresh = pack_dir.join("pack_git2_fresh1");
     fs::write(&stale, "interrupted").unwrap();
     fs::write(&fresh, "in progress").unwrap();
-    let two_days_ago = std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
+    let two_days_ago = SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
     fs::File::options()
         .write(true)
         .open(&stale)
