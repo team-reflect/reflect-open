@@ -92,10 +92,7 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
           : part
       })
     case 'tool-error':
-      return [
-        ...settleTools(parts, event.message, event.toolCallId),
-        { kind: 'notice', tone: 'error', text: event.message },
-      ]
+      return settleTools(parts, event.message, event.toolCallId)
     case 'error':
       // A terminal event settles every pending tool call, so no chip keeps
       // spinning after its turn ends.
@@ -105,11 +102,15 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
       ]
     case 'aborted':
       return [...settleTools(parts, 'Stopped.'), { kind: 'notice', tone: 'info', text: 'Stopped.' }]
-    case 'complete':
+    case 'complete': {
+      // The SDK runs no tools after a step cut off by a length limit or a
+      // content filter, and the turn still completes.
+      const settled = settleTools(parts, 'Not run.')
       // A turn that settles with no reply gets a notice instead of silence.
-      return hasRenderableReply(parts)
-        ? parts
-        : [...parts, { kind: 'notice', tone: 'info', text: NO_REPLY_NOTICE }]
+      return hasRenderableReply(settled)
+        ? settled
+        : [...settled, { kind: 'notice', tone: 'info', text: NO_REPLY_NOTICE }]
+    }
   }
 }
 

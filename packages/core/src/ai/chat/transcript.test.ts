@@ -83,7 +83,7 @@ describe('appendEvent', () => {
     })
   })
 
-  it('a tool error settles the in-flight call with its failure and a notice', () => {
+  it('a tool error settles the in-flight call with its failure', () => {
     const parts = fold([
       { type: 'tool-call', call: { tool: 'read', toolCallId: 'tool-4', paths: ['notes/a.md'] } },
       { type: 'tool-error', toolCallId: 'tool-4', message: 'file unreadable' },
@@ -95,7 +95,6 @@ describe('appendEvent', () => {
         result: null,
         error: 'file unreadable',
       },
-      { kind: 'notice', tone: 'error', text: 'file unreadable' },
     ])
   })
 
@@ -150,6 +149,12 @@ describe('appendEvent', () => {
       { type: 'error', message: 'connection lost', messages: [] },
     ])
     expect(errored[0]).toMatchObject({ kind: 'tool', result: null, error: 'connection lost' })
+
+    const cutOff = fold([
+      { type: 'tool-call', call: { tool: 'search', toolCallId: 'tool-8', query: 'atlas' } },
+      { type: 'complete', messages: [] },
+    ])
+    expect(cutOff[0]).toMatchObject({ kind: 'tool', result: null, error: 'Not run.' })
   })
 })
 
