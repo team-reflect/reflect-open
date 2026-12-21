@@ -1,26 +1,27 @@
 //! Renders a schema as TypeScript types.
 
-use crate::{Field, Schema, Shape, Type};
+use crate::{Field, Schema, Shape, Type, Variant, indent};
 
 /// The TypeScript module that exports every item of `schema`.
 pub fn typescript(schema: &Schema) -> String {
     let mut out = String::new();
     for item in &schema.items {
         let ty = match &item.shape {
-            Shape::Struct(fields) => object(fields),
-            Shape::Enum { tag, variants } => variants
-                .iter()
-                .map(|variant| {
+            Shape::Struct(fields) => format!(" {}", object("", fields)),
+            Shape::Enum { tag, variants } => {
+                let variant = |variant: &Variant| {
                     let name = format!("{:?}", variant.name);
                     let ty = match tag {
-                        Some(tag) => format!("{{ {tag}: {name};\n{}}}", members(&variant.fields)),
+                        Some(tag) => object(&format!("{tag}: {name}\n"), &variant.fields),
                         None => name,
                     };
-                    format!("\n{}| {ty}", docs(&variant.docs))
-                })
-                .collect(),
+                    format!("{}| {ty}\n", docs(&variant.docs))
+                };
+                let variants: String = variants.iter().map(variant).collect();
+                format!("\n{}", indent(&variants).trim_end())
+            }
         };
-        out += &format!("\n{}export type {} = {ty}\n", docs(&item.docs), item.name);
+        out += &format!("\n{}export type {} ={ty}\n", docs(&item.docs), item.name);
     }
     out
 }
@@ -37,18 +38,12 @@ fn ty(ty: &Type) -> String {
         Type::List(inner) => format!("Array<{}>", self::ty(inner)),
         Type::Map(inner) => format!("Record<string, {}>", self::ty(inner)),
         Type::Named(name) => name.clone(),
-        Type::Object(fields) => object(fields),
+        Type::Object(fields) => object("", fields),
     }
 }
 
-fn object(fields: &[Field]) -> String {
-    if fields.is_empty() {
-        return "Record<string, never>".into();
-    }
-    format!("{{\n{}}}", members(fields))
-}
-
-fn members(fields: &[Field]) -> String {
+/// An object type with the members in `head`, then `fields`.
+fn object(head: &str, fields: &[Field]) -> String {
     let member = |field: &Field| {
         // With `exactOptionalPropertyTypes`, `?` alone rejects `undefined`.
         let (mark, or) = if field.optional {
@@ -56,22 +51,31 @@ fn members(fields: &[Field]) -> String {
         } else {
             ("", "")
         };
-        format!(
-            "{}{:?}{mark}: {}{or}\n",
-            docs(&field.docs),
-            field.name,
-            ty(&field.ty)
-        )
+        let (name, ty) = (key(&field.name), ty(&field.ty));
+        format!("{}{name}{mark}: {ty}{or}\n", docs(&field.docs))
     };
-    fields.iter().map(member).collect()
+    let members = head.to_owned() + &fields.iter().map(member).collect::<String>();
+    if members.is_empty() {
+        return "Record<string, never>".into();
+    }
+    format!("{{\n{}}}", indent(&members))
+}
+
+fn key(name: &str) -> String {
+    if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+        name.into()
+    } else {
+        format!("{name:?}")
+    }
 }
 
 fn docs(docs: &str) -> String {
-    if docs.is_empty() {
-        return String::new();
+    match docs.lines().count() {
+        0 => String::new(),
+        1 => format!("/** {docs} */\n"),
+        _ => {
+            let line = |line: &str| format!(" * {line}").trim_end().to_owned() + "\n";
+            format!("/**\n{} */\n", docs.lines().map(line).collect::<String>())
+        }
     }
-    let lines = docs
-        .lines()
-        .map(|line| format!(" * {line}").trim_end().to_owned() + "\n");
-    format!("/**\n{} */\n", lines.collect::<String>())
 }

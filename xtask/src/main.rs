@@ -5,7 +5,7 @@
 //! - `ffi-header`: writes the C header of `reflect-ffi` to
 //!   `crates/ffi/include/reflect_core.h`.
 //! - `types`: writes the TypeScript and Swift types of `crates/types` to
-//!   `packages/types/src/wire-gen.ts` and
+//!   `packages/types/src/wire.gen.ts` and
 //!   `apple/Sources/TypesShared/Wire.gen.swift`.
 
 mod types;

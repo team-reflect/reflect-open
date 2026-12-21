@@ -1,4 +1,3 @@
-// swift-format-ignore-file
 
 public enum Change: Codable, Sendable, Equatable {
   /// A new or changed note.

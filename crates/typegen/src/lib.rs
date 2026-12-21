@@ -83,6 +83,14 @@ pub enum Type {
     Object(Vec<Field>),
 }
 
+fn indent(text: &str) -> String {
+    let line = |line: &str| match line {
+        "" => "\n".into(),
+        _ => format!("  {line}\n"),
+    };
+    text.lines().map(line).collect()
+}
+
 impl Item {
     pub fn new(name: &str, docs: &str, shape: Shape) -> Self {
         Self {

@@ -18,17 +18,15 @@ fn read(dir: &str) -> typegen::Result<Schema> {
 
 #[test]
 fn renders_typescript() {
-    expect_file!["./wire/types.gen.ts"].assert_eq(&typescript(&read("wire").unwrap()));
+    expect_file!["./wire/types.ts.snap"].assert_eq(&typescript(&read("wire").unwrap()));
 }
 
 #[test]
 fn renders_swift() {
-    let types = swift(&read("wire").unwrap()).unwrap();
-    expect_file!["./wire/types.gen.swift"]
-        .assert_eq(&format!("// swift-format-ignore-file\n{types}"));
+    expect_file!["./wire/types.swift.snap"].assert_eq(&swift(&read("wire").unwrap()).unwrap());
 }
 
-/// The names in `wire/types.gen.ts` and `wire/types.gen.swift` are the ones serde
+/// The names in `wire/types.ts.snap` and `wire/types.swift.snap` are the ones serde
 /// writes.
 #[test]
 fn matches_serde() {

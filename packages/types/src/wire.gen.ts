@@ -5,24 +5,20 @@
  * write today.
  */
 export type AgentSkillInstallState =
-  /**
-   * No file at the target path.
-   */
-  | 'missing'
-  /**
-   * Byte-identical to what we would write.
-   */
-  | 'current'
+  /** No file at the target path. */
+  | "missing"
+  /** Byte-identical to what we would write. */
+  | "current"
   /**
    * Ours (marker present) but rendered from older inputs — a template
    * change, an app move, or a graph rename/move. Safe to rewrite.
    */
-  | 'stale'
+  | "stale"
   /**
    * A file we don't manage: no marker, or marker with edited content.
    * Never overwritten, never deleted.
    */
-  | 'conflict'
+  | "conflict"
 
 /**
  * Answer for the settings card: where the skill goes, what it's called, and
@@ -36,50 +32,55 @@ export type AgentSkillStatus = {
 }
 
 export type AppError =
-  /**
-   * Filesystem / IO failure.
-   */
-  | { kind: 'io'; message: string }
-  /**
-   * A requested note or file does not exist.
-   */
-  | { kind: 'notFound'; message: string }
-  /**
-   * A path escaped the graph root (security guard).
-   */
-  | { kind: 'traversal'; message: string }
-  /**
-   * An operation needs an open graph but none is set.
-   */
-  | { kind: 'noGraph'; message: string }
-  /**
-   * Parse / validation failure.
-   */
-  | { kind: 'parse'; message: string }
-  /**
-   * A remote rejected our credentials (token invalid/expired/insufficient).
-   */
-  | { kind: 'auth'; message: string }
-  /**
-   * The remote is unreachable (offline, DNS, timeout) — retryable.
-   */
-  | { kind: 'network'; message: string }
-  /**
-   * The graph's index comes from a newer app whose schema this app cannot use.
-   */
-  | { kind: 'indexTooNew'; message: string }
-  /**
-   * Anything not covered above.
-   */
-  | { kind: 'unknown'; message: string }
+  /** Filesystem / IO failure. */
+  | {
+    kind: "io"
+    message: string
+  }
+  /** A requested note or file does not exist. */
+  | {
+    kind: "notFound"
+    message: string
+  }
+  /** A path escaped the graph root (security guard). */
+  | {
+    kind: "traversal"
+    message: string
+  }
+  /** An operation needs an open graph but none is set. */
+  | {
+    kind: "noGraph"
+    message: string
+  }
+  /** Parse / validation failure. */
+  | {
+    kind: "parse"
+    message: string
+  }
+  /** A remote rejected our credentials (token invalid/expired/insufficient). */
+  | {
+    kind: "auth"
+    message: string
+  }
+  /** The remote is unreachable (offline, DNS, timeout) — retryable. */
+  | {
+    kind: "network"
+    message: string
+  }
+  /** The graph's index comes from a newer app whose schema this app cannot use. */
+  | {
+    kind: "indexTooNew"
+    message: string
+  }
+  /** Anything not covered above. */
+  | {
+    kind: "unknown"
+    message: string
+  }
 
-/**
- * `plugin:app-store|get_environment` result.
- */
+/** `plugin:app-store|get_environment` result. */
 export type AppStoreEnvironmentReply = {
-  /**
-   * `Production`, `Sandbox` or `Xcode`.
-   */
+  /** `Production`, `Sandbox` or `Xcode`. */
   environment: string
 }
 
@@ -92,86 +93,75 @@ export type AssetReadBinaryArgs = {
   generation: number
 }
 
-/**
- * The answer to a `reflect-asset` request.
- */
+/** The answer to a `reflect-asset` request. */
 export type AssetResolveReply =
   /**
    * Serve the file at the absolute `path`. `range` selects bytes; `None`
    * serves the whole file.
    */
-  | { kind: 'file'; path: string; mime: string; total: number; range: ByteRange | null }
+  | {
+    kind: "file"
+    path: string
+    mime: string
+    total: number
+    range: ByteRange | null
+  }
   /**
    * Refuse the request with an HTTP status. `total` is the length of the
    * file, for the `Content-Range` of a 416.
    */
-  | { kind: 'refused'; status: number; total: number | null }
+  | {
+    kind: "refused"
+    status: number
+    total: number | null
+  }
 
-/**
- * The phase of the audio memo recorder.
- */
-export type AudioPhase = 'idle' | 'requesting' | 'recording' | 'transcribing' | 'error'
+/** The phase of the audio memo recorder. */
+export type AudioPhase =
+  | "idle"
+  | "requesting"
+  | "recording"
+  | "transcribing"
+  | "error"
 
-/**
- * The phase of a user back swipe.
- */
-export type BackSwipePhase = 'start' | 'cancel'
+/** The phase of a user back swipe. */
+export type BackSwipePhase =
+  | "start"
+  | "cancel"
 
-/**
- * One link that points at a note.
- */
+/** One link that points at a note. */
 export type Backlink = {
   sourcePath: string
-  /**
-   * The link target as written.
-   */
+  /** The link target as written. */
   targetRaw: string
   alias: string | null
-  /**
-   * The UTF-16 offsets of the link in the source body.
-   */
+  /** The UTF-16 offsets of the link in the source body. */
   posFrom: number
   posTo: number
 }
 
-/**
- * One page of the sources that link to a note, most recent first.
- */
+/** One page of the sources that link to a note, most recent first. */
 export type BacklinkPage = {
   sources: Array<BacklinkSource>
-  /**
-   * Where the next page starts; `None` on the last page.
-   */
+  /** Where the next page starts; `None` on the last page. */
   nextCursor: BacklinkSourceCursor | null
-  /**
-   * The number of links to the target, over all pages.
-   */
+  /** The number of links to the target, over all pages. */
   indexedLinkCount: number
-  /**
-   * Every wiki key that resolves to the target.
-   */
+  /** Every wiki key that resolves to the target. */
   targetKeys: Array<string>
 }
 
-/**
- * One source note of a backlink page.
- */
+/** One source note of a backlink page. */
 export type BacklinkSource = {
   sourcePath: string
   sourceTitle: string
-  /**
-   * The start offset of each link to the target, ascending.
-   */
+  /** The start offset of each link to the target, ascending. */
   positions: Array<number>
 }
 
-/**
- * The position after one source in a backlink listing.
- */
+/** The position after one source in a backlink listing. */
 export type BacklinkSourceCursor = {
-  /**
-   * The recency of the source: its daily date, else its last change (epoch ms).
-   */
+  /** The recency of the source: its daily date, else its last change (epoch ms). */
   recencyMs: number
   sourcePath: string
 }
@@ -182,32 +172,22 @@ export type BacklinkSourceCursor = {
  */
 export type BarButton = {
   id: string
-  /**
-   * The label, also the accessibility label of an icon button.
-   */
+  /** The label, also the accessibility label of an icon button. */
   title: string
-  /**
-   * An SF Symbol name; without it the button shows `title`.
-   */
+  /** An SF Symbol name; without it the button shows `title`. */
   icon?: string | undefined
   menu?: Array<MenuItem> | undefined
 }
 
-/**
- * The first and last byte of a single-range `Range` header.
- */
+/** The first and last byte of a single-range `Range` header. */
 export type ByteRange = {
   start: number
   end: number
 }
 
-/**
- * One attendee of a calendar event.
- */
+/** One attendee of a calendar event. */
 export type CalendarAttendee = {
-  /**
-   * Display name, falling back to the address in the participant URL.
-   */
+  /** Display name, falling back to the address in the participant URL. */
   name: string
   /**
    * The invite email, when the participant URL is a `mailto:`: what the
@@ -215,33 +195,37 @@ export type CalendarAttendee = {
    */
   email: string | null
   isCurrentUser: boolean
-  /**
-   * Whether this attendee is a person (as opposed to a room or resource).
-   */
+  /** Whether this attendee is a person (as opposed to a room or resource). */
   isPerson: boolean
   status: CalendarAttendeeStatus
 }
 
-/**
- * An attendee's response to an invite.
- */
-export type CalendarAttendeeStatus = 'accepted' | 'declined' | 'tentative' | 'pending' | 'unknown'
+/** An attendee's response to an invite. */
+export type CalendarAttendeeStatus =
+  | "accepted"
+  | "declined"
+  | "tentative"
+  | "pending"
+  | "unknown"
 
 /**
  * The EventKit authorization state for events. Only `FullAccess` lets
  * Reflect read events.
  */
 export type CalendarAuthorizationStatus =
-  | 'notDetermined'
-  | 'restricted'
-  | 'denied'
-  | 'fullAccess'
-  | 'writeOnly'
+  | "notDetermined"
+  | "restricted"
+  | "denied"
+  | "fullAccess"
+  | "writeOnly"
 
-/**
- * How an event blocks the user's time.
- */
-export type CalendarAvailability = 'busy' | 'free' | 'tentative' | 'unavailable' | 'notSupported'
+/** How an event blocks the user's time. */
+export type CalendarAvailability =
+  | "busy"
+  | "free"
+  | "tentative"
+  | "unavailable"
+  | "notSupported"
 
 /**
  * A single event occurrence within a queried date range.
@@ -253,9 +237,7 @@ export type CalendarEvent = {
   id: string
   calendarId: string
   title: string
-  /**
-   * Start/end as Unix epoch milliseconds.
-   */
+  /** Start/end as Unix epoch milliseconds. */
   startsAt: number
   endsAt: number
   allDay: boolean
@@ -270,18 +252,12 @@ export type CalendarEvent = {
  * System Settings → Internet Accounts.
  */
 export type CalendarInfo = {
-  /**
-   * EventKit's stable calendar identifier: what user settings store.
-   */
+  /** EventKit's stable calendar identifier: what user settings store. */
   id: string
   title: string
-  /**
-   * The owning account's display name ("iCloud", "Google", "On My Mac").
-   */
+  /** The owning account's display name ("iCloud", "Google", "On My Mac"). */
   source: string
-  /**
-   * Display color as `#rrggbb`, when one could be resolved.
-   */
+  /** Display color as `#rrggbb`, when one could be resolved. */
   color: string | null
 }
 
@@ -291,53 +267,39 @@ export type CalendarInfo = {
  */
 export type CaptureAck = {
   ok: boolean
-  /**
-   * Always `"queued"` when `ok`: the host never sees the drain.
-   */
+  /** Always `"queued"` when `ok`: the host never sees the drain. */
   status?: string | undefined
   code?: CaptureErrorCode | undefined
   message?: string | undefined
 }
 
-/**
- * Why a capture was not spooled.
- */
+/** Why a capture was not spooled. */
 export type CaptureErrorCode =
-  /**
-   * The app has never opened a graph on this machine.
-   */
-  | 'no-graph'
-  | 'invalid-payload'
-  | 'io'
-  /**
-   * The app that owns the graph cannot read this envelope version yet.
-   */
-  | 'unsupported-version'
+  /** The app has never opened a graph on this machine. */
+  | "no-graph"
+  | "invalid-payload"
+  | "io"
+  /** The app that owns the graph cannot read this envelope version yet. */
+  | "unsupported-version"
 
 /**
  * The file the desktop app writes so the native host can find the open
  * graph.
  */
 export type CapturePointer = {
-  /**
-   * Always 1.
-   */
+  /** Always 1. */
   version: number
   graphRoot: string
-  /**
-   * The X bookmark envelope version the app reads.
-   */
+  /** The X bookmark envelope version the app reads. */
   bookmarkVersion: number | null
-  /**
-   * The X like envelope version the app reads; none when it reads none.
-   */
+  /** The X like envelope version the app reads; none when it reads none. */
   xLikeVersion: number | null
 }
 
-/**
- * Who produced a link capture.
- */
-export type CaptureSource = 'extension' | 'ios-share'
+/** Who produced a link capture. */
+export type CaptureSource =
+  | "extension"
+  | "ios-share"
 
 /**
  * The browser extension's message to the native host: an envelope and an
@@ -345,38 +307,26 @@ export type CaptureSource = 'extension' | 'ios-share'
  */
 export type CaptureWireMessage = {
   envelope: LinkCaptureEnvelope
-  /**
-   * Standard base64 JPEG bytes.
-   */
+  /** Standard base64 JPEG bytes. */
   screenshotBase64?: string | undefined
 }
 
-/**
- * What happened to a graph file. Serializes as `"upsert"` or `"remove"`.
- */
+/** What happened to a graph file. Serializes as `"upsert"` or `"remove"`. */
 export type ChangeKind =
-  /**
-   * Created or modified.
-   */
-  | 'upsert'
-  /**
-   * Deleted.
-   */
-  | 'remove'
+  /** Created or modified. */
+  | "upsert"
+  /** Deleted. */
+  | "remove"
 
 /**
  * One working-tree file a merge/fast-forward rewrote, in the same shape as
  * the watcher's `FileChange` so the caller can reindex directly.
  */
 export type ChangedFile = {
-  /**
-   * Graph-relative path, forward-slashed.
-   */
+  /** Graph-relative path, forward-slashed. */
   path: string
   kind: ChangeKind
-  /**
-   * Last-modified time of the written file (epoch ms; upserts only).
-   */
+  /** Last-modified time of the written file (epoch ms; upserts only). */
   modifiedMs: number | null
 }
 
@@ -392,37 +342,27 @@ export type ChatConversation = {
   updatedMs: number
 }
 
-/**
- * The account a sign-in connected.
- */
+/** The account a sign-in connected. */
 export type ChatGptAccount = {
   email: string
   name: string
-  /**
-   * Whether the user granted plan use (`chatgpt.tokens.use.direct`).
-   */
+  /** Whether the user granted plan use (`chatgpt.tokens.use.direct`). */
   planEnabled: boolean
 }
 
-/**
- * One model the account lists.
- */
+/** One model the account lists. */
 export type ChatGptModel = {
   id: string
   label: string
 }
 
-/**
- * A started sign-in: the attempt to finish and the page to open.
- */
+/** A started sign-in: the attempt to finish and the page to open. */
 export type ChatGptSignInStarted = {
   attemptId: string
   url: string
 }
 
-/**
- * A valid access token and whether it may use the plan.
- */
+/** A valid access token and whether it may use the plan. */
 export type ChatGptToken = {
   accessToken: string
   planEnabled: boolean
@@ -448,176 +388,188 @@ export type ChatMessageRow = {
  * the shell's layout.
  */
 export type ChromeIntent =
-  | { type: 'back'; entryId: number }
-  /**
-   * A move in the history, from the screen of `entry_id`.
-   */
-  | { type: 'history'; entryId: number; direction: HistoryDirection }
-  | { type: 'tab'; tab: ChromeTab }
-  | { type: 'action'; entryId: number; id: string }
-  | { type: 'command'; id: FormattingCommand }
-  | { type: 'files'; files: Array<IntentFile> }
+  | {
+    type: "back"
+    entryId: number
+  }
+  /** A move in the history, from the screen of `entry_id`. */
+  | {
+    type: "history"
+    entryId: number
+    direction: HistoryDirection
+  }
+  | {
+    type: "tab"
+    tab: ChromeTab
+  }
+  | {
+    type: "action"
+    entryId: number
+    id: string
+  }
+  | {
+    type: "command"
+    id: FormattingCommand
+  }
+  | {
+    type: "files"
+    files: Array<IntentFile>
+  }
   /**
    * How far the window controls reach into the page's top row from its
    * leading edge, in points. Zero outside a window.
    */
-  | { type: 'windowControls'; width: number }
-  /**
-   * A tap on the `+` of the screen of `entry_id`.
-   */
-  | { type: 'plus'; entryId: number; command: PlusCommand }
-  /**
-   * Whether the iPad sidebar shows, or none without a sidebar.
-   */
-  | { type: 'sidebarVisible'; visible: boolean | null }
-  /**
-   * A tap in the iPad sidebar.
-   */
-  | { type: 'sidebar'; command: SidebarIntent }
-  /**
-   * The text of the search field of `entry_id` changed.
-   */
-  | { type: 'search'; entryId: number; text: string }
-  /**
-   * The user picked `month` (`YYYY-MM`) in the title's month picker.
-   */
-  | { type: 'pickMonth'; entryId: number; month: string }
+  | {
+    type: "windowControls"
+    width: number
+  }
+  /** A tap on the `+` of the screen of `entry_id`. */
+  | {
+    type: "plus"
+    entryId: number
+    command: PlusCommand
+  }
+  /** Whether the iPad sidebar shows, or none without a sidebar. */
+  | {
+    type: "sidebarVisible"
+    visible: boolean | null
+  }
+  /** A tap in the iPad sidebar. */
+  | {
+    type: "sidebar"
+    command: SidebarIntent
+  }
+  /** The text of the search field of `entry_id` changed. */
+  | {
+    type: "search"
+    entryId: number
+    text: string
+  }
+  /** The user picked `month` (`YYYY-MM`) in the title's month picker. */
+  | {
+    type: "pickMonth"
+    entryId: number
+    month: string
+  }
 
 /**
  * Whether the page shows its shell, or a full-screen page with no bars
  * (onboarding, loading, the crash card).
  */
-export type ChromeKind = 'shell' | 'none'
+export type ChromeKind =
+  | "shell"
+  | "none"
 
-/**
- * A message the page posts to the shell.
- */
+/** A message the page posts to the shell. */
 export type ChromeMessage =
-  /**
-   * The chrome state, after every change.
-   */
+  /** The chrome state, after every change. */
   | {
-      type: 'state'
-      /**
-       * Grows with every state of one document.
-       */
-      generation: number
-      /**
-       * The history entry the state describes; intents echo it. A surface
-       * outside the router uses -1.
-       */
-      entryId: number
-      chrome: ChromeKind
-      /**
-       * The kind of the route on screen, for logs.
-       */
-      routeKind: string | null
-      /**
-       * The tab the page shows.
-       */
-      tab: ChromeTab
-      /**
-       * The shell shows a back button before the `leading` buttons.
-       */
-      canBack: boolean
-      /**
-       * The leading buttons of the top bar, after the back button.
-       */
-      leading: Array<BarButton>
-      /**
-       * The trailing buttons of the top bar.
-       */
-      trailing: Array<BarButton>
-      keyboardVisible: boolean
-      /**
-       * A web drawer is open: the shell hides its bars.
-       */
-      modal: boolean
-      toolbar: ToolbarState | null
-      /**
-       * The `+` of the screen, or none for a screen without one.
-       */
-      plus: PlusState | null
-      /**
-       * What the iPad sidebar shows, or none outside the shell.
-       */
-      sidebar: SidebarState | null
-      /**
-       * Where the history can move, while the window has a sidebar. The shell
-       * then shows a back and a forward button in place of the back button.
-       */
-      history: HistoryState | null
-      /**
-       * The middle of the top bar: a title, or a title that picks a month.
-       */
-      title: ChromeTitle | null
-      /**
-       * The search field of the top bar.
-       */
-      search: SearchState | null
-      /**
-       * A web surface covers the whole screen (the lightbox): the shell
-       * hides its bars.
-       */
-      fullscreen: boolean
-      /**
-       * The screen shows no tab bar (Settings). The iPad sidebar and top
-       * tab bar stay.
-       */
-      hidesTabBar: boolean
-      theme: ChromeTheme
-    }
+    type: "state"
+    /** Grows with every state of one document. */
+    generation: number
+    /**
+     * The history entry the state describes; intents echo it. A surface
+     * outside the router uses -1.
+     */
+    entryId: number
+    chrome: ChromeKind
+    /** The kind of the route on screen, for logs. */
+    routeKind: string | null
+    /** The tab the page shows. */
+    tab: ChromeTab
+    /** The shell shows a back button before the `leading` buttons. */
+    canBack: boolean
+    /** The leading buttons of the top bar, after the back button. */
+    leading: Array<BarButton>
+    /** The trailing buttons of the top bar. */
+    trailing: Array<BarButton>
+    keyboardVisible: boolean
+    /** A web drawer is open: the shell hides its bars. */
+    modal: boolean
+    toolbar: ToolbarState | null
+    /** The `+` of the screen, or none for a screen without one. */
+    plus: PlusState | null
+    /** What the iPad sidebar shows, or none outside the shell. */
+    sidebar: SidebarState | null
+    /**
+     * Where the history can move, while the window has a sidebar. The shell
+     * then shows a back and a forward button in place of the back button.
+     */
+    history: HistoryState | null
+    /** The middle of the top bar: a title, or a title that picks a month. */
+    title: ChromeTitle | null
+    /** The search field of the top bar. */
+    search: SearchState | null
+    /**
+     * A web surface covers the whole screen (the lightbox): the shell
+     * hides its bars.
+     */
+    fullscreen: boolean
+    /**
+     * The screen shows no tab bar (Settings). The iPad sidebar and top
+     * tab bar stay.
+     */
+    hidesTabBar: boolean
+    theme: ChromeTheme
+  }
   /**
    * A user back swipe starts to move the page, or settles back without a
    * pop.
    */
-  | { type: 'backSwipe'; phase: BackSwipePhase }
-  /**
-   * The page listens for intents.
-   */
-  | { type: 'chromeReady' }
+  | {
+    type: "backSwipe"
+    phase: BackSwipePhase
+  }
+  /** The page listens for intents. */
+  | {
+    type: "chromeReady"
+  }
   /**
    * Focuses the search field of the screen of `entry_id` and selects its
    * text.
    */
-  | { type: 'focusSearch'; entryId: number }
+  | {
+    type: "focusSearch"
+    entryId: number
+  }
 
-/**
- * A tab of the shell.
- */
-export type ChromeTab = 'daily' | 'all' | 'tasks'
+/** A tab of the shell. */
+export type ChromeTab =
+  | "daily"
+  | "all"
+  | "tasks"
 
-/**
- * The theme preference of the page.
- */
-export type ChromeTheme = 'system' | 'light' | 'dark'
+/** The theme preference of the page. */
+export type ChromeTheme =
+  | "system"
+  | "light"
+  | "dark"
 
-/**
- * The middle of the top bar.
- */
+/** The middle of the top bar. */
 export type ChromeTitle =
-  | { kind: 'text'; text: string }
+  | {
+    kind: "text"
+    text: string
+  }
   /**
    * A title that opens a month picker. `text` is the label the page
    * formatted; `month` is the picker's start value, `YYYY-MM`.
    */
-  | { kind: 'month'; text: string; month: string }
+  | {
+    kind: "month"
+    text: string
+    month: string
+  }
 
-/**
- * One embedding chunk near a query vector.
- */
+/** One embedding chunk near a query vector. */
 export type ChunkHit = {
-  /**
-   * The path of the note that holds the chunk.
-   */
+  /** The path of the note that holds the chunk. */
   path: string
   title: string
   heading: string | null
   text: string
   isPrivate: boolean
-  /**
-   * The cosine distance to the query vector; 0 is identical.
-   */
+  /** The cosine distance to the query vector; 0 is identical. */
   distance: number
 }
 
@@ -635,9 +587,7 @@ export type ChunkToEmbed = {
   contentHash: string
 }
 
-/**
- * Result of a commit attempt. `committed: false` means the tree was clean.
- */
+/** Result of a commit attempt. `committed: false` means the tree was clean. */
 export type CommitOutcome = {
   committed: boolean
   sha: string | null
@@ -665,59 +615,39 @@ export type ContactMatch = {
   phones: Array<string>
 }
 
-/**
- * The Contacts permission state, as the settings UI consumes it.
- */
+/** The Contacts permission state, as the settings UI consumes it. */
 export type ContactsAuthorization =
-  /**
-   * The user has not been asked yet — enabling the toggle should prompt.
-   */
-  | 'notDetermined'
+  /** The user has not been asked yet — enabling the toggle should prompt. */
+  | "notDetermined"
   /**
    * Access is blocked by policy (parental controls, MDM); the user cannot
    * grant it from the app.
    */
-  | 'restricted'
-  /**
-   * The user said no — point them at System Settings.
-   */
-  | 'denied'
-  /**
-   * Full access granted.
-   */
-  | 'authorized'
-  /**
-   * Partial access (iOS 18+); reads work against the shared subset.
-   */
-  | 'limited'
-  /**
-   * No Contacts framework on this platform.
-   */
-  | 'unavailable'
+  | "restricted"
+  /** The user said no — point them at System Settings. */
+  | "denied"
+  /** Full access granted. */
+  | "authorized"
+  /** Partial access (iOS 18+); reads work against the shared subset. */
+  | "limited"
+  /** No Contacts framework on this platform. */
+  | "unavailable"
 
-/**
- * The directories and user agent a native shell starts the core with.
- */
+/** The directories and user agent a native shell starts the core with. */
 export type CoreStartConfig = {
   appDataDir: string | null
   documentDir: string | null
   userAgent: string | null
 }
 
-/**
- * One daily note, as a listing shows it.
- */
+/** One daily note, as a listing shows it. */
 export type DailyNoteRow = {
   path: string
   title: string
   dailyDate: string
-  /**
-   * The indexed row preview; may be empty.
-   */
+  /** The indexed row preview; may be empty. */
   preview: string
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
   isPrivate: boolean
 }
@@ -729,17 +659,11 @@ export type DailyNoteRow = {
 export type DialogConfirmArgs = {
   title: string
   message: string
-  /**
-   * The label of the confirm button.
-   */
+  /** The label of the confirm button. */
   confirm: string
-  /**
-   * The label of the cancel button.
-   */
+  /** The label of the cancel button. */
   cancel: string
-  /**
-   * The confirm button is red and is not the default.
-   */
+  /** The confirm button is red and is not the default. */
   destructive: boolean
 }
 
@@ -754,39 +678,42 @@ export type EmbedProgress = {
 }
 
 export type EmbedStatus =
-  /**
-   * No model loaded yet; `embed_ensure` will download/load it.
-   */
-  | { status: 'uninitialized' }
+  /** No model loaded yet; `embed_ensure` will download/load it. */
+  | {
+    status: "uninitialized"
+  }
   /**
    * Download/load in progress (the first run downloads the model). The runtime
    * keeps the latest byte counts, so polls and `embed:status` events
    * report the same progress.
    */
-  | { status: 'loading'; progress?: EmbedProgress | undefined }
+  | {
+    status: "loading"
+    progress?: EmbedProgress | undefined
+  }
   /**
    * `embed_query` and `embed_note_chunks` are ready; `model` is recorded per
    * vector (rebuild key).
    */
-  | { status: 'ready'; model: string }
-  /**
-   * Load failed; semantic search is unavailable (lexical still works).
-   */
-  | { status: 'failed'; message: string }
-  /**
-   * This platform or CPU has no embedding runtime.
-   */
-  | { status: 'unsupported' }
+  | {
+    status: "ready"
+    model: string
+  }
+  /** Load failed; semantic search is unavailable (lexical still works). */
+  | {
+    status: "failed"
+    message: string
+  }
+  /** This platform or CPU has no embedding runtime. */
+  | {
+    status: "unsupported"
+  }
 
-/**
- * One note that gets embeddings, with the state a backfill compares.
- */
+/** One note that gets embeddings, with the state a backfill compares. */
 export type EmbeddableNote = {
   path: string
   fileHash: string
-  /**
-   * Whether the note has embedding chunks.
-   */
+  /** Whether the note has embedding chunks. */
   embedded: boolean
 }
 
@@ -811,32 +738,24 @@ export type EmbeddedChunk = {
  * `pnpm gen:types` exports it to TypeScript and Swift.
  */
 export type EventName =
-  /**
-   * Batched [`crate::FileChange`]s for files that changed outside the editor.
-   */
-  | 'index:changed'
-  /**
-   * Asks the frontend for one full reconcile pass. Carries no payload.
-   */
-  | 'index:reconcile'
+  /** Batched [`crate::FileChange`]s for files that changed outside the editor. */
+  | "index:changed"
+  /** Asks the frontend for one full reconcile pass. Carries no payload. */
+  | "index:reconcile"
   /**
    * Fired after note-projection writes committed, with an
    * [`IndexCommitted`]. Every window hears it.
    */
-  | 'index:committed'
+  | "index:committed"
   /**
    * Fired after a note's rows move to a new path (an in-app rename or an
    * id-healed external one), with `{ "from": ..., "to": ... }`.
    */
-  | 'note:moved'
+  | "note:moved"
 
-/**
- * One changed graph file.
- */
+/** One changed graph file. */
 export type FileChange = {
-  /**
-   * Graph-relative path, forward-slashed.
-   */
+  /** Graph-relative path, forward-slashed. */
   path: string
   kind: ChangeKind
   /**
@@ -848,18 +767,12 @@ export type FileChange = {
   modifiedMs?: number | undefined
 }
 
-/**
- * Metadata for a file inside the graph.
- */
+/** Metadata for a file inside the graph. */
 export type FileMeta = {
-  /**
-   * Graph-relative path, forward-slashed.
-   */
+  /** Graph-relative path, forward-slashed. */
   path: string
   size: number
-  /**
-   * Last-modified time in epoch milliseconds.
-   */
+  /** Last-modified time in epoch milliseconds. */
   modifiedMs: number
   /**
    * True when the file is iCloud-evicted: the note exists but its content
@@ -872,20 +785,18 @@ export type FileMeta = {
   placeholder?: boolean | undefined
 }
 
-/**
- * A command of the page's formatting toolbar.
- */
+/** A command of the page's formatting toolbar. */
 export type FormattingCommand =
-  | 'slash'
-  | 'list'
-  | 'todo'
-  | 'link'
-  | 'tag'
-  | 'dedent'
-  | 'indent'
-  | 'up'
-  | 'down'
-  | 'dismiss'
+  | "slash"
+  | "list"
+  | "todo"
+  | "link"
+  | "tag"
+  | "dedent"
+  | "indent"
+  | "up"
+  | "down"
+  | "dismiss"
 
 /**
  * An HTTPS sign-in supplied per call. Which username and secret a host
@@ -906,15 +817,11 @@ export type GitCredential = {
  * Deliberately cheap — refs and config only, no working-tree scan.
  */
 export type GitStatus = {
-  /**
-   * Whether the graph has a repository at all (backup set up).
-   */
+  /** Whether the graph has a repository at all (backup set up). */
   initialized: boolean
   branch: string | null
   remoteUrl: string | null
-  /**
-   * Commits ahead/behind the last-fetched remote branch (no network).
-   */
+  /** Commits ahead/behind the last-fetched remote branch (no network). */
   ahead: number
   behind: number
 }
@@ -929,30 +836,18 @@ export type GraphImportProgress = {
   total: number
 }
 
-/**
- * Which phase of the import a progress tick belongs to.
- */
+/** Which phase of the import a progress tick belongs to. */
 export type GraphImportStage =
-  /**
-   * Long remote downloads first.
-   */
-  | 'downloading'
-  /**
-   * Then fast local writes.
-   */
-  | 'writing'
+  /** Long remote downloads first. */
+  | "downloading"
+  /** Then fast local writes. */
+  | "writing"
 
-/**
- * Summary returned to the settings UI after an import completes.
- */
+/** Summary returned to the settings UI after an import completes. */
 export type GraphImportSummary = {
-  /**
-   * Zip files newly written to the open graph.
-   */
+  /** Zip files newly written to the open graph. */
   importedFiles: number
-  /**
-   * Zip files already present with identical bytes, left untouched.
-   */
+  /** Zip files already present with identical bytes, left untouched. */
   skippedFiles: number
   /**
    * Remote attachments now stored locally under `assets/` (whether newly
@@ -986,17 +881,11 @@ export type GraphImportSummary = {
   changedPaths: Array<string>
 }
 
-/**
- * Identity of an open graph, returned to the frontend.
- */
+/** Identity of an open graph, returned to the frontend. */
 export type GraphInfo = {
-  /**
-   * Absolute path of the graph root.
-   */
+  /** Absolute path of the graph root. */
   root: string
-  /**
-   * Display name (the root folder name).
-   */
+  /** Display name (the root folder name). */
   name: string
   /**
    * Open-session generation, bumped on every graph open. Mutating file
@@ -1006,142 +895,97 @@ export type GraphInfo = {
   generation: number
 }
 
-/**
- * The aggregates of one graph, private notes excluded throughout.
- */
+/** The aggregates of one graph, private notes excluded throughout. */
 export type GraphStats = {
-  /**
-   * Non-daily notes.
-   */
+  /** Non-daily notes. */
   noteCount: number
-  /**
-   * Days with a daily note.
-   */
+  /** Days with a daily note. */
   dailyNoteCount: number
-  /**
-   * ISO date of the first daily note.
-   */
+  /** ISO date of the first daily note. */
   earliestDailyDate: string | null
-  /**
-   * ISO date of the latest daily note.
-   */
+  /** ISO date of the latest daily note. */
   latestDailyDate: string | null
-  /**
-   * Tag facets over non-daily notes, most-used first, then by tag key.
-   */
+  /** Tag facets over non-daily notes, most-used first, then by tag key. */
   tags: Array<TagFacet>
-  /**
-   * More tags exist than the requested limit.
-   */
+  /** More tags exist than the requested limit. */
   tagsTruncated: boolean
 }
 
-/**
- * The direction of a move in the history.
- */
-export type HistoryDirection = 'back' | 'forward'
+/** The direction of a move in the history. */
+export type HistoryDirection =
+  | "back"
+  | "forward"
 
-/**
- * Whether the history can move back and forward.
- */
+/** Whether the history can move back and forward. */
 export type HistoryState = {
   back: boolean
   forward: boolean
 }
 
-/**
- * `host.log` arguments: one line of the web app.
- */
+/** `host.log` arguments: one line of the web app. */
 export type HostLogArgs = {
   level: HostLogLevel
   message: string
 }
 
-/**
- * The severity of a `host.log` line.
- */
-export type HostLogLevel = 'error' | 'warn' | 'info'
+/** The severity of a `host.log` line. */
+export type HostLogLevel =
+  | "error"
+  | "warn"
+  | "info"
 
-/**
- * `host.open_url` arguments.
- */
+/** `host.open_url` arguments. */
 export type HostOpenUrlArgs = {
-  /**
-   * An absolute URL.
-   */
+  /** An absolute URL. */
   url: string
 }
 
-/**
- * One store product.
- */
+/** One store product. */
 export type IapProduct = {
   productId: string
-  /**
-   * The store-localized display price, such as `$4.99`.
-   */
+  /** The store-localized display price, such as `$4.99`. */
   formattedPrice?: string | undefined
 }
 
-/**
- * `plugin:iap|purchase` and `plugin:iap|get_product_status` arguments.
- */
+/** `plugin:iap|purchase` and `plugin:iap|get_product_status` arguments. */
 export type IapProductArgs = {
   payload: IapProductQuery
 }
 
-/**
- * One product.
- */
+/** One product. */
 export type IapProductQuery = {
   productId: string
   productType: IapProductType
 }
 
-/**
- * `plugin:iap|get_product_status` result.
- */
+/** `plugin:iap|get_product_status` result. */
 export type IapProductStatus = {
-  /**
-   * Whether a verified transaction entitles the user to the product now.
-   */
+  /** Whether a verified transaction entitles the user to the product now. */
   isOwned: boolean
 }
 
-/**
- * The kind of store product.
- */
+/** The kind of store product. */
 export type IapProductType =
-  /**
-   * An auto-renewable subscription.
-   */
-  'subs'
+  /** An auto-renewable subscription. */
+  | "subs"
 
-/**
- * `plugin:iap|get_products` result.
- */
+/** `plugin:iap|get_products` result. */
 export type IapProducts = {
   products: Array<IapProduct>
 }
 
-/**
- * `plugin:iap|get_products` arguments.
- */
+/** `plugin:iap|get_products` arguments. */
 export type IapProductsArgs = {
   payload: IapProductsQuery
 }
 
-/**
- * The products to look up.
- */
+/** The products to look up. */
 export type IapProductsQuery = {
   productIds: Array<string>
   productType: IapProductType
 }
 
-/**
- * iCloud availability as desktop onboarding and settings consume it.
- */
+/** iCloud availability as desktop onboarding and settings consume it. */
 export type IcloudStatus = {
   /**
    * True when the app can reach its iCloud Drive container (entitled
@@ -1149,9 +993,7 @@ export type IcloudStatus = {
    * profile honestly report `false`.
    */
   available: boolean
-  /**
-   * The container's `Documents/` directory when available.
-   */
+  /** The container's `Documents/` directory when available. */
   documentsRoot: string | null
   /**
    * Every existing graph inside the container (name-sorted) — the
@@ -1162,27 +1004,17 @@ export type IcloudStatus = {
   existingGraphRoots: Array<string>
 }
 
-/**
- * What one sweep did.
- */
+/** What one sweep did. */
 export type IcloudSweepOutcome = {
-  /**
-   * Every file the sweep changed on disk — reindex these directly.
-   */
+  /** Every file the sweep changed on disk — reindex these directly. */
   changed: Array<FileChange>
-  /**
-   * Graph-relative paths of the conflict copies the sweep wrote.
-   */
+  /** Graph-relative paths of the conflict copies the sweep wrote. */
   copies: Array<string>
-  /**
-   * Conflicts resolved without user interaction.
-   */
+  /** Conflicts resolved without user interaction. */
   autoResolved: number
 }
 
-/**
- * What a write of the index projection committed.
- */
+/** What a write of the index projection committed. */
 export type IndexCommit = {
   /**
    * The commit sequence of the index after the write: the number of
@@ -1192,17 +1024,11 @@ export type IndexCommit = {
   seq: number | null
 }
 
-/**
- * The payload of [`EventName::IndexCommitted`].
- */
+/** The payload of [`EventName::IndexCommitted`]. */
 export type IndexCommitted = {
-  /**
-   * A commit sequence of the index that covers the announced writes.
-   */
+  /** A commit sequence of the index that covers the announced writes. */
   seq: number
-  /**
-   * The notes whose rows changed, or `None` when any note may have.
-   */
+  /** The notes whose rows changed, or `None` when any note may have. */
   paths: Array<string> | null
 }
 
@@ -1221,24 +1047,16 @@ export type IndexedAlias = {
 }
 
 export type IndexedClaim = {
-  /**
-   * Folded spelling this note answers to.
-   */
+  /** Folded spelling this note answers to. */
   key: string
-  /**
-   * One of the `claim_tier` constants in `reflect-index` (`CLAIM_TIER` in TS).
-   */
+  /** One of the `claim_tier` constants in `reflect-index` (`CLAIM_TIER` in TS). */
   tier: number
 }
 
 export type IndexedEmail = {
-  /**
-   * Display casing (as written in the field bullet).
-   */
+  /** Display casing (as written in the field bullet). */
   email: string
-  /**
-   * Case-folded match key: what resolution compares against.
-   */
+  /** Case-folded match key: what resolution compares against. */
   emailKey: string
 }
 
@@ -1251,9 +1069,7 @@ export type IndexedLink = {
    * a refused URI); for md links, the lowercased href.
    */
   targetKey: string
-  /**
-   * Folded vault path when the link names a file; None when it names a note.
-   */
+  /** Folded vault path when the link names a file; None when it names a note. */
   targetPathKey: string | null
   alias: string | null
   posFrom: number
@@ -1272,32 +1088,20 @@ export type IndexedNote = {
   id: string | null
   title: string
   titleKey: string
-  /**
-   * ASCII-folded graph path: what a path-qualified link joins against.
-   */
+  /** ASCII-folded graph path: what a path-qualified link joins against. */
   pathKey: string
-  /**
-   * Derived from the path; templates are excluded from note surfaces.
-   */
+  /** Derived from the path; templates are excluded from note surfaces. */
   kind: NoteKind
   dailyDate: string | null
   isPrivate: boolean
   isPinned: boolean
-  /**
-   * Explicit pin order (`pinned: <n>`); None for bare `pinned: true`.
-   */
+  /** Explicit pin order (`pinned: <n>`); None for bare `pinned: true`. */
   pinnedOrder: number | null
-  /**
-   * The note is not blank: it has display text, or a body the FTS can match.
-   */
+  /** The note is not blank: it has display text, or a body the FTS can match. */
   hasContent: boolean
-  /**
-   * The published GitHub Gist's html url, when the note has one.
-   */
+  /** The published GitHub Gist's html url, when the note has one. */
   gistUrl: string | null
-  /**
-   * The body changed since it was last published to the gist.
-   */
+  /** The body changed since it was last published to the gist. */
   gistStale: boolean
   fileHash: string
   mtime: number
@@ -1307,36 +1111,24 @@ export type IndexedNote = {
    * `body` only — never `preview` or anything AI-reachable.
    */
   assetText?: string | undefined
-  /**
-   * The All Notes row snippet, derived once here rather than per query.
-   */
+  /** The All Notes row snippet, derived once here rather than per query. */
   preview: string
   links: Array<IndexedLink>
   tags: Array<IndexedTag>
   aliases: Array<IndexedAlias>
-  /**
-   * Every folded spelling this note answers to (see `note_claims`).
-   */
+  /** Every folded spelling this note answers to (see `note_claims`). */
   claims: Array<IndexedClaim>
-  /**
-   * Emails the note owns via `- Email:` contact-field bullets.
-   */
+  /** Emails the note owns via `- Email:` contact-field bullets. */
   emails: Array<IndexedEmail>
   assets: Array<string>
-  /**
-   * Task rows for the Tasks projection (Plan 18).
-   */
+  /** Task rows for the Tasks projection (Plan 18). */
   tasks: Array<IndexedTask>
 }
 
 export type IndexedTag = {
-  /**
-   * Display casing (first-seen in the document).
-   */
+  /** Display casing (first-seen in the document). */
   tag: string
-  /**
-   * Case-folded match key: what queries compare against.
-   */
+  /** Case-folded match key: what queries compare against. */
   tagKey: string
 }
 
@@ -1347,9 +1139,7 @@ export type IndexedTag = {
  */
 export type IndexedTask = {
   astPath: string
-  /**
-   * The task's first paragraph as Markdown, marker excluded.
-   */
+  /** The task's first paragraph as Markdown, marker excluded. */
   markdown: string
   /**
    * The headings above the task, then its ancestor list items' first
@@ -1357,46 +1147,30 @@ export type IndexedTask = {
    */
   breadcrumbs?: Array<string> | undefined
   checked: boolean
-  /**
-   * Explicit due date (first `[[YYYY-MM-DD]]` in the item), or None.
-   */
+  /** Explicit due date (first `[[YYYY-MM-DD]]` in the item), or None. */
   dueDate: string | null
 }
 
-/**
- * A file the user picked, for the editor to attach.
- */
+/** A file the user picked, for the editor to attach. */
 export type IntentFile = {
   name: string
-  /**
-   * The MIME type.
-   */
+  /** The MIME type. */
   type: string
-  /**
-   * The bytes, base64.
-   */
+  /** The bytes, base64. */
   data: string
 }
 
-/**
- * A captured web page.
- */
+/** A captured web page. */
 export type LinkCaptureEnvelope = {
-  /**
-   * Always 1.
-   */
+  /** Always 1. */
   version: number
-  /**
-   * A UUID; it names the spool files.
-   */
+  /** A UUID; it names the spool files. */
   id: string
   url: string
   title: string
   selection?: string | undefined
   contentText?: string | undefined
-  /**
-   * In-page meta description; only the iOS share extension sets it.
-   */
+  /** In-page meta description; only the iOS share extension sets it. */
   metaDescription?: string | undefined
   note?: string | undefined
   /**
@@ -1404,17 +1178,15 @@ export type LinkCaptureEnvelope = {
    * extension never sends it.
    */
   screenshotRef?: string | undefined
-  /**
-   * ISO-8601 with an offset.
-   */
+  /** ISO-8601 with an offset. */
   capturedAt: string
   source: CaptureSource
 }
 
-/**
- * The syntax of a link: `[[wiki]]` or `[md](path)`.
- */
-export type LinkKind = 'wiki' | 'md'
+/** The syntax of a link: `[[wiki]]` or `[md](path)`. */
+export type LinkKind =
+  | "wiki"
+  | "md"
 
 export type LinkPreviewHtml = {
   html: string
@@ -1426,16 +1198,19 @@ export type LinkPreviewHtml = {
  * note on disk.
  */
 export type LocalNoteRead =
-  /**
-   * The bytes are local; here they are.
-   */
-  | { kind: 'content'; content: string }
+  /** The bytes are local; here they are. */
+  | {
+    kind: "content"
+    content: string
+  }
   /**
    * The note is iCloud-evicted (a dataless file, or an `.icloud` stub in
    * the logical path's place). Reading it would block on an on-demand
    * download — this command refuses instead.
    */
-  | { kind: 'evicted' }
+  | {
+    kind: "evicted"
+  }
 
 /**
  * A confirmation the shell shows before it sends the item's intent: an
@@ -1444,9 +1219,7 @@ export type LocalNoteRead =
 export type MenuConfirm = {
   title: string
   message?: string | undefined
-  /**
-   * The label of the destructive button.
-   */
+  /** The label of the destructive button. */
   action: string
 }
 
@@ -1455,28 +1228,29 @@ export type MenuConfirm = {
  * them.
  */
 export type MenuItem =
-  /**
-   * One row.
-   */
+  /** One row. */
   | {
-      type: 'action'
-      id: string
-      title: string
-      /**
-       * An SF Symbol name.
-       */
-      icon?: string | undefined
-      destructive: boolean
-      disabled?: boolean | undefined
-      /**
-       * Shows a checkmark.
-       */
-      checked?: boolean | undefined
-      confirm?: MenuConfirm | undefined
-    }
-  | { type: 'section'; title?: string | undefined; items: Array<MenuItem> }
+    type: "action"
+    id: string
+    title: string
+    /** An SF Symbol name. */
+    icon?: string | undefined
+    destructive: boolean
+    disabled?: boolean | undefined
+    /** Shows a checkmark. */
+    checked?: boolean | undefined
+    confirm?: MenuConfirm | undefined
+  }
+  | {
+    type: "section"
+    title?: string | undefined
+    items: Array<MenuItem>
+  }
 
-export type MergeKind = 'upToDate' | 'fastForward' | 'merged'
+export type MergeKind =
+  | "upToDate"
+  | "fastForward"
+  | "merged"
 
 /**
  * The storage locations available to the mobile graph, as the onboarding
@@ -1513,15 +1287,11 @@ export type MobileStorageInfo = {
 export type MovedNoteAddress = {
   pathKey: string
   basenameKey: string
-  /**
-   * Set only for a calendar-valid `daily/YYYY-MM-DD.md` destination.
-   */
+  /** Set only for a calendar-valid `daily/YYYY-MM-DD.md` destination. */
   dailyDate: string | null
 }
 
-/**
- * `plugin:network|status` result, and the `plugin:network:changed` payload.
- */
+/** `plugin:network|status` result, and the `plugin:network:changed` payload. */
 export type NetworkStatus = {
   /**
    * The connection costs the user money or data: cellular, a personal
@@ -1530,48 +1300,40 @@ export type NetworkStatus = {
   expensive: boolean
 }
 
-/**
- * The arguments of a command that takes none.
- */
+/** The arguments of a command that takes none. */
 export type NoArgs = Record<string, never>
 
-/**
- * Result of claiming a note path without overwriting an existing file.
- */
+/** Result of claiming a note path without overwriting an existing file. */
 export type NoteCreateOutcome =
-  /**
-   * The path was free and now contains the supplied bytes.
-   */
-  | { kind: 'created'; modifiedMs: number | null }
-  /**
-   * A file or iCloud eviction placeholder already owns the path.
-   */
-  | { kind: 'collision' }
+  /** The path was free and now contains the supplied bytes. */
+  | {
+    kind: "created"
+    modifiedMs: number | null
+  }
+  /** A file or iCloud eviction placeholder already owns the path. */
+  | {
+    kind: "collision"
+  }
 
-/**
- * The stored hash and modification time of one indexed note.
- */
+/** The stored hash and modification time of one indexed note. */
 export type NoteFileFacts = {
   path: string
   fileHash: string
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
 }
 
-/**
- * The frontmatter `id` of one indexed note.
- */
+/** The frontmatter `id` of one indexed note. */
 export type NoteId = {
   path: string
   id: string | null
 }
 
-/**
- * What a note file is, from its path.
- */
-export type NoteKind = 'daily' | 'note' | 'template'
+/** What a note file is, from its path. */
+export type NoteKind =
+  | "daily"
+  | "note"
+  | "template"
 
 /**
  * One user-initiated move, with the folded addressing for both directions:
@@ -1585,52 +1347,34 @@ export type NoteMoveRequest = {
   fromAddress: MovedNoteAddress
 }
 
-/**
- * The `private` flag of one indexed note.
- */
+/** The `private` flag of one indexed note. */
 export type NotePrivacy = {
   path: string
   isPrivate: boolean
 }
 
-/**
- * A note's text as the `note_read` command returns it.
- */
+/** A note's text as the `note_read` command returns it. */
 export type NoteRead = {
-  /**
-   * The note's markdown, with `\n` line endings.
-   */
+  /** The note's markdown, with `\n` line endings. */
   content: string
-  /**
-   * Lowercase hex SHA-256 of `content`.
-   */
+  /** Lowercase hex SHA-256 of `content`. */
   hash: string
 }
 
-/**
- * The core fields of one note row.
- */
+/** The core fields of one note row. */
 export type NoteRow = {
   path: string
   title: string
   dailyDate: string | null
-  /**
-   * The `private: true` frontmatter flag.
-   */
+  /** The `private: true` frontmatter flag. */
   isPrivate: boolean
-  /**
-   * The html url of the published gist.
-   */
+  /** The html url of the published gist. */
   gistUrl: string | null
-  /**
-   * The body changed since it was last published.
-   */
+  /** The body changed since it was last published. */
   gistStale: boolean
 }
 
-/**
- * One note with the tasks that a read selected from it.
- */
+/** One note with the tasks that a read selected from it. */
 export type NoteTasks = {
   path: string
   /**
@@ -1641,27 +1385,17 @@ export type NoteTasks = {
   title: string
   dailyDate: string | null
   isPinned: boolean
-  /**
-   * The explicit `pinned: <n>` order of the note.
-   */
+  /** The explicit `pinned: <n>` order of the note. */
   pinnedOrder: number | null
-  /**
-   * When the note's row last changed (epoch ms).
-   */
+  /** When the note's row last changed (epoch ms). */
   updatedAt: number
-  /**
-   * In no fixed order.
-   */
+  /** In no fixed order. */
   tasks: Array<TaskRow>
 }
 
-/**
- * What a note write left on disk.
- */
+/** What a note write left on disk. */
 export type NoteWriteOutcome = {
-  /**
-   * The note's on-disk mtime (epoch ms) after the call.
-   */
+  /** The note's on-disk mtime (epoch ms) after the call. */
   modifiedMs: number | null
   /**
    * The full note text now on disk, when the note had moved past the
@@ -1677,57 +1411,51 @@ export type NoteWriteOutcome = {
   hash: string
 }
 
-/**
- * A pinned note in the iPad sidebar.
- */
+/** A pinned note in the iPad sidebar. */
 export type PinnedNote = {
   path: string
-  /**
-   * The name the sidebar shows.
-   */
+  /** The name the sidebar shows. */
   title: string
 }
 
-/**
- * One pinned note.
- */
+/** One pinned note. */
 export type PinnedNoteRow = {
   path: string
   title: string
   dailyDate: string | null
-  /**
-   * The explicit `pinned: <n>` order.
-   */
+  /** The explicit `pinned: <n>` order. */
   pinnedOrder: number | null
 }
 
-/**
- * A tap on the `+` (`tap`) or on one item of the capture menu.
- */
-export type PlusCommand = 'tap' | 'note' | 'task' | 'audio'
+/** A tap on the `+` (`tap`) or on one item of the capture menu. */
+export type PlusCommand =
+  | "tap"
+  | "note"
+  | "task"
+  | "audio"
 
-/**
- * The `+` of a screen: Daily's capture menu, or one action.
- */
+/** The `+` of a screen: Daily's capture menu, or one action. */
 export type PlusState =
   /**
    * The capture menu. `audio` is the audio memo phase, or none where the
    * recorder is unavailable: the menu then has no audio item.
    */
-  | { kind: 'capture'; audio: AudioPhase | null }
-  /**
-   * One action. `label` is the accessibility label.
-   */
-  | { kind: 'action'; label: string }
+  | {
+    kind: "capture"
+    audio: AudioPhase | null
+  }
+  /** One action. `label` is the accessibility label. */
+  | {
+    kind: "action"
+    label: string
+  }
 
 /**
  * What one pull did: the commit of local changes, then the merge of the
  * fetched remote branch.
  */
 export type PullOutcome = {
-  /**
-   * Whether local changes were committed before the merge.
-   */
+  /** Whether local changes were committed before the merge. */
   committed: boolean
   /**
    * Commits the local branch is ahead of the last-fetched remote after the
@@ -1736,13 +1464,9 @@ export type PullOutcome = {
   ahead: number
   skippedLargeFiles: Array<SkippedFile>
   kind: MergeKind
-  /**
-   * Graph-relative paths of the conflict copies the merge wrote.
-   */
+  /** Graph-relative paths of the conflict copies the merge wrote. */
   reviewPaths: Array<string>
-  /**
-   * Every file the merge changed on disk.
-   */
+  /** Every file the merge changed on disk. */
   changedFiles: Array<ChangedFile>
 }
 
@@ -1753,9 +1477,7 @@ export type PullOutcome = {
  */
 export type PushOutcome = {
   pushed: boolean
-  /**
-   * Auth and network failures are `AppError`s, never this.
-   */
+  /** Auth and network failures are `AppError`s, never this. */
   nonFastForward: boolean
   rejectionMessage: string | null
 }
@@ -1765,32 +1487,22 @@ export type PushOutcome = {
  * for the iOS App Intent.
  */
 export type QuickNoteDefaultsFile = {
-  /**
-   * Always 1.
-   */
+  /** Always 1. */
   version: number
-  /**
-   * The bullet new entries nest under.
-   */
+  /** The bullet new entries nest under. */
   parent: string
 }
 
-/**
- * A previously-opened graph, newest first in the stored list.
- */
+/** A previously-opened graph, newest first in the stored list. */
 export type RecentGraph = {
   root: string
   name: string
   openedMs: number
 }
 
-/**
- * The reconcile delta: what changed on disk relative to the index.
- */
+/** The reconcile delta: what changed on disk relative to the index. */
 export type ReconcileScan = {
-  /**
-   * Markdown files listed (eviction placeholders included).
-   */
+  /** Markdown files listed (eviction placeholders included). */
   total: number
   candidates: Array<ScanCandidate>
   orphans: Array<ScanOrphan>
@@ -1811,9 +1523,7 @@ export type ReconcileScan = {
   stalePlaceholders: Array<string>
 }
 
-/**
- * `plugin:recording|delete_staged` arguments.
- */
+/** `plugin:recording|delete_staged` arguments. */
 export type RecordingDeleteStagedArgs = {
   request: StagedRecordingPath
 }
@@ -1823,13 +1533,9 @@ export type RecordingDeleteStagedArgs = {
  * recording in the foreground.
  */
 export type RecordingLevelEvent = {
-  /**
-   * Linear input level from 0 to 1.
-   */
+  /** Linear input level from 0 to 1. */
   level: number
-  /**
-   * Recorded time so far, pauses excluded.
-   */
+  /** Recorded time so far, pauses excluded. */
   elapsedMs: number
 }
 
@@ -1838,9 +1544,7 @@ export type RecordingLevelEvent = {
  * only the web view can present.
  */
 export type RecordingNativeActionEvent = {
-  /**
-   * Currently only `recordAudio`.
-   */
+  /** Currently only `recordAudio`. */
   action: string
 }
 
@@ -1855,63 +1559,41 @@ export type RecordingSegmentEvent = {
   part: number
 }
 
-/**
- * The identity every segment of a session shares.
- */
+/** The identity every segment of a session shares. */
 export type RecordingSessionStart = {
-  /**
-   * Epoch milliseconds.
-   */
+  /** Epoch milliseconds. */
   sessionStartedMs: number
 }
 
-/**
- * `plugin:recording|start_recording` arguments.
- */
+/** `plugin:recording|start_recording` arguments. */
 export type RecordingStartArgs = {
   request: StartRecordingOptions
 }
 
-/**
- * Whether a session runs, and its recorded length so far.
- */
+/** Whether a session runs, and its recorded length so far. */
 export type RecordingStatus = {
   recording: boolean
-  /**
-   * Across every segment of the session.
-   */
+  /** Across every segment of the session. */
   elapsedMs: number
 }
 
-/**
- * A session's final segment, still in staging.
- */
+/** A session's final segment, still in staging. */
 export type RecordingStopResponse = {
-  /**
-   * Absolute path of the staged `.m4a`, already `-end`-marked.
-   */
+  /** Absolute path of the staged `.m4a`, already `-end`-marked. */
   path: string
   sessionStartedMs: number
-  /**
-   * 1-based position of this final segment.
-   */
+  /** 1-based position of this final segment. */
   part: number
-  /**
-   * The whole session's recorded length.
-   */
+  /** The whole session's recorded length. */
   durationMs: number
 }
 
-/**
- * `plugin:recording:recordingStopped`: the shell ended a session.
- */
+/** `plugin:recording:recordingStopped`: the shell ended a session. */
 export type RecordingStoppedEvent = {
   path: string
   sessionStartedMs: number
   part: number
-  /**
-   * The whole session's recorded length.
-   */
+  /** The whole session's recorded length. */
   durationMs: number
   reason: string
 }
@@ -1945,17 +1627,11 @@ export type RemoteTip = {
  */
 export type ScanCandidate = {
   path: string
-  /**
-   * The file's listed on-disk mtime (epoch ms).
-   */
+  /** The file's listed on-disk mtime (epoch ms). */
   modifiedMs: number
-  /**
-   * The stored row's mtime, or `None` when the path has no row.
-   */
+  /** The stored row's mtime, or `None` when the path has no row. */
   storedMtime: number | null
-  /**
-   * The stored row's content hash, or `None` when the path has no row.
-   */
+  /** The stored row's content hash, or `None` when the path has no row. */
   storedHash: string | null
 }
 
@@ -1978,30 +1654,20 @@ export type ScreenKeepAwakeArgs = {
   keepAwake: boolean
 }
 
-/**
- * One search hit, before the frontend derives its display fields.
- */
+/** One search hit, before the frontend derives its display fields. */
 export type SearchHitRow = {
   path: string
   title: string
   dailyDate: string | null
-  /**
-   * The indexed row preview; may be empty.
-   */
+  /** The indexed row preview; may be empty. */
   preview: string
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
   isPinned: boolean
   isPrivate: boolean
-  /**
-   * The title with FTS5 highlight markers, when the search index matched.
-   */
+  /** The title with FTS5 highlight markers, when the search index matched. */
   ftsHighlightedTitle: string | null
-  /**
-   * The FTS5 body snippet, when the search index matched.
-   */
+  /** The FTS5 body snippet, when the search index matched. */
   snippet: string | null
   /**
    * The display casing of each tag, ordered by tag key. Empty unless the
@@ -2010,76 +1676,42 @@ export type SearchHitRow = {
   tags: Array<string>
 }
 
-/**
- * One search over the notes: free text plus filters.
- */
+/** One search over the notes: free text plus filters. */
 export type SearchRequest = {
-  /**
-   * The free text as typed; empty for a filter-only search.
-   */
+  /** The free text as typed; empty for a filter-only search. */
   text: string
-  /**
-   * The folded key of `text`, for title recall.
-   */
+  /** The folded key of `text`, for title recall. */
   titleKey: string
-  /**
-   * The folded keys of the tags a note must all carry.
-   */
+  /** The folded keys of the tags a note must all carry. */
   tagKeys: Array<string>
-  /**
-   * Only daily notes.
-   */
+  /** Only daily notes. */
   dailyOnly: boolean
-  /**
-   * Only non-daily notes.
-   */
+  /** Only non-daily notes. */
   notesOnly: boolean
-  /**
-   * Only pinned notes.
-   */
+  /** Only pinned notes. */
   pinnedOnly: boolean
-  /**
-   * Only notes with a link to this path.
-   */
+  /** Only notes with a link to this path. */
   linksToPath: string | null
-  /**
-   * Only notes that this path links to.
-   */
+  /** Only notes that this path links to. */
   linkedFromPath: string | null
-  /**
-   * Only notes changed at or after this time (epoch ms).
-   */
+  /** Only notes changed at or after this time (epoch ms). */
   updatedAfterMs: number | null
-  /**
-   * Only notes changed before this time (epoch ms).
-   */
+  /** Only notes changed before this time (epoch ms). */
   updatedBeforeMs: number | null
-  /**
-   * Lists pinned notes first when there is no free text.
-   */
+  /** Lists pinned notes first when there is no free text. */
   pinnedFirst: boolean
-  /**
-   * Leaves private notes out.
-   */
+  /** Leaves private notes out. */
   excludePrivate: boolean
-  /**
-   * Fills each hit's `tags`.
-   */
+  /** Fills each hit's `tags`. */
   includeTags: boolean
-  /**
-   * The most hits to return; `None` returns all.
-   */
+  /** The most hits to return; `None` returns all. */
   limit: number | null
 }
 
-/**
- * The search field of the top bar.
- */
+/** The search field of the top bar. */
 export type SearchState = {
   placeholder: string
-  /**
-   * The accessibility label.
-   */
+  /** The accessibility label. */
   label: string
   text: string
   /**
@@ -2090,45 +1722,49 @@ export type SearchState = {
   revision: number
 }
 
-/**
- * A tap in the iPad sidebar.
- */
+/** A tap in the iPad sidebar. */
 export type SidebarIntent =
-  | { kind: 'chat' }
-  | { kind: 'search' }
-  | { kind: 'settings' }
-  /**
-   * Opens a pinned note.
-   */
-  | { kind: 'openNote'; path: string }
-  | { kind: 'unpin'; path: string }
-  | { kind: 'share'; path: string }
-  /**
-   * An item of the graph menu.
-   */
-  | { kind: 'menu'; id: string }
+  | {
+    kind: "chat"
+  }
+  | {
+    kind: "search"
+  }
+  | {
+    kind: "settings"
+  }
+  /** Opens a pinned note. */
+  | {
+    kind: "openNote"
+    path: string
+  }
+  | {
+    kind: "unpin"
+    path: string
+  }
+  | {
+    kind: "share"
+    path: string
+  }
+  /** An item of the graph menu. */
+  | {
+    kind: "menu"
+    id: string
+  }
 
-/**
- * What the iPad sidebar shows.
- */
+/** What the iPad sidebar shows. */
 export type SidebarState = {
   /**
    * The row to select: a tab, `chat`, or a pinned note's path after
    * `pinned:`.
    */
   selection: string
-  /**
-   * The pinned notes, in shelf order.
-   */
+  /** The pinned notes, in shelf order. */
   pinned: Array<PinnedNote>
   graphName: string
-  /**
-   * The graph's color as `#rrggbb`, or none for the app's tint.
-   */
+  /** The graph's color as `#rrggbb`, or none for the app's tint. */
   graphColor: string | null
-  /**
-   * The menu of the graph button.
-   */
+  /** The menu of the graph button. */
   graphMenu: Array<MenuItem>
 }
 
@@ -2137,50 +1773,34 @@ export type SidebarState = {
  * guardrail. An unchanged oversized file is not reported.
  */
 export type SkippedFile = {
-  /**
-   * Graph-relative path (forward-slashed) of the withheld file.
-   */
+  /** Graph-relative path (forward-slashed) of the withheld file. */
   path: string
   size: number
 }
 
-/**
- * One staged segment file.
- */
+/** One staged segment file. */
 export type StagedRecordingFile = {
-  /**
-   * Absolute path of the staged `.m4a`.
-   */
+  /** Absolute path of the staged `.m4a`. */
   path: string
   sessionStartedMs: number
-  /**
-   * 1-based position within the session.
-   */
+  /** 1-based position within the session. */
   part: number
-  /**
-   * True for the final segment of a session.
-   */
+  /** True for the final segment of a session. */
   end: boolean
   modifiedMs: number
 }
 
-/**
- * `plugin:recording|list_staged` result.
- */
+/** `plugin:recording|list_staged` result. */
 export type StagedRecordingList = {
   files: Array<StagedRecordingFile>
 }
 
-/**
- * One staged segment file, by its absolute path.
- */
+/** One staged segment file, by its absolute path. */
 export type StagedRecordingPath = {
   path: string
 }
 
-/**
- * How a recording session runs.
- */
+/** How a recording session runs. */
 export type StartRecordingOptions = {
   /**
    * Rotate the recorder after this much audio, natively, so rotation holds
@@ -2195,15 +1815,13 @@ export type StartRecordingOptions = {
   reminderMs: number
 }
 
-/**
- * How much of the graph a sweep checks for unresolved versions.
- */
+/** How much of the graph a sweep checks for unresolved versions. */
 export type SweepScope =
   /**
    * Check every note, and run the store-housekeeping passes. Used on
    * resume, adoption baseline, and any sweep without a live watch.
    */
-  | 'full'
+  | "full"
   /**
    * Restrict the per-note `NSFileVersion` checks to the paths the live
    * metadata query flags as conflicted
@@ -2211,44 +1829,34 @@ export type SweepScope =
    * synchronous round-trip to `fileproviderd`. Mobile's signal and arrival
    * sweeps. Degrades to `Full` whenever the watch cannot answer completely.
    */
-  | 'candidates'
+  | "candidates"
   /**
    * Restrict the version checks to this sweep's `ingested_paths`. Desktop's
    * arrival sweeps: no metadata watch runs there (see
    * `reflect_core::icloud::watch`). A conflict version that never touches the
    * working file is the `Full` sweep's job.
    */
-  | 'ingested'
+  | "ingested"
 
-/**
- * One tag with the number of notes that carry it.
- */
+/** One tag with the number of notes that carry it. */
 export type TagFacet = {
-  /**
-   * One display casing of the tag.
-   */
+  /** One display casing of the tag. */
   tag: string
   count: number
 }
 
-/**
- * The result of one read of the tasks.
- */
+/** The result of one read of the tasks. */
 export type TaskRead = {
   /**
    * A commit sequence of the index that the state of `notes` covers: the
    * rows hold every write up to it, and may hold later ones.
    */
   seq: number
-  /**
-   * The notes with a selected task, by path.
-   */
+  /** The notes with a selected task, by path. */
   notes: Array<NoteTasks>
 }
 
-/**
- * One task of a note.
- */
+/** One task of a note. */
 export type TaskRow = {
   /**
    * The address of the task: the child indexes from the root of the note's
@@ -2262,21 +1870,15 @@ export type TaskRow = {
    */
   breadcrumbs: Array<string>
   checked: boolean
-  /**
-   * The first `[[YYYY-MM-DD]]` link of the task, or `None`.
-   */
+  /** The first `[[YYYY-MM-DD]]` link of the task, or `None`. */
   dueDate: string | null
 }
 
-/**
- * One template.
- */
+/** One template. */
 export type TemplateEntry = {
   path: string
   title: string
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
 }
 
@@ -2285,48 +1887,38 @@ export type TemplateEntry = {
  * daily note.
  */
 export type TextCaptureEnvelope = {
-  /**
-   * Always 1.
-   */
+  /** Always 1. */
   version: number
-  /**
-   * A UUID; it names the spool file.
-   */
+  /** A UUID; it names the spool file. */
   id: string
   kind: TextCaptureKind
   text: string
-  /**
-   * The top-level bullet the entry nests under; none appends at the end.
-   */
+  /** The top-level bullet the entry nests under; none appends at the end. */
   parent?: string | undefined
-  /**
-   * ISO-8601 with an offset.
-   */
+  /** ISO-8601 with an offset. */
   capturedAt: string
   source: TextCaptureSource
 }
 
-/**
- * Where a text capture lands in the daily note.
- */
-export type TextCaptureKind = 'append' | 'checkbox' | 'task'
+/** Where a text capture lands in the daily note. */
+export type TextCaptureKind =
+  | "append"
+  | "checkbox"
+  | "task"
 
-/**
- * Who produced a text capture.
- */
-export type TextCaptureSource = 'deep-link' | 'ios-share' | 'ios-intent'
+/** Who produced a text capture. */
+export type TextCaptureSource =
+  | "deep-link"
+  | "ios-share"
+  | "ios-intent"
 
-/**
- * The formatting toolbar of the focused editor.
- */
+/** The formatting toolbar of the focused editor. */
 export type ToolbarState = {
   canIndent: boolean
   canDedent: boolean
   canMoveUp: boolean
   canMoveDown: boolean
-  /**
-   * Whether the editor can save files.
-   */
+  /** Whether the editor can save files. */
   canAttachFiles: boolean
 }
 
@@ -2341,35 +1933,23 @@ export type VaultScanStats = {
   skipped: number
 }
 
-/**
- * One note this device opened, for the palette's Recent list.
- */
+/** One note this device opened, for the palette's Recent list. */
 export type VisitedNote = {
   path: string
   title: string
 }
 
-/**
- * `plugin:web-auth|start` result.
- */
+/** `plugin:web-auth|start` result. */
 export type WebAuthCallback = {
-  /**
-   * The callback URL; none when the user cancels.
-   */
+  /** The callback URL; none when the user cancels. */
   url?: string | undefined
 }
 
-/**
- * A system web sign-in.
- */
+/** A system web sign-in. */
 export type WebAuthOptions = {
-  /**
-   * The page that starts the sign-in.
-   */
+  /** The page that starts the sign-in. */
   url: string
-  /**
-   * The URL scheme that ends the sign-in.
-   */
+  /** The URL scheme that ends the sign-in. */
   callbackScheme: string
   /**
    * When true, the session shares no cookies or website data with the
@@ -2378,89 +1958,61 @@ export type WebAuthOptions = {
   ephemeral: boolean
 }
 
-/**
- * `plugin:web-auth|start` arguments.
- */
+/** `plugin:web-auth|start` arguments. */
 export type WebAuthStartArgs = {
   payload: WebAuthOptions
 }
 
-/**
- * One note as a wiki link suggestion candidate, found by an alias.
- */
+/** One note as a wiki link suggestion candidate, found by an alias. */
 export type WikiAliasCandidate = {
   path: string
   title: string
   titleKey: string
   dailyDate: string | null
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
   alias: string
   aliasKey: string
-  /**
-   * The number of links that point at a key the note claims.
-   */
+  /** The number of links that point at a key the note claims. */
   linkCount: number
 }
 
-/**
- * The notes that a wiki link query can suggest, before ranking.
- */
+/** The notes that a wiki link query can suggest, before ranking. */
 export type WikiCandidates = {
   titles: Array<WikiTitleCandidate>
   aliases: Array<WikiAliasCandidate>
 }
 
-/**
- * The notes that claim a wiki key in its strongest tier.
- */
+/** The notes that claim a wiki key in its strongest tier. */
 export type WikiClaimMatch = {
-  /**
-   * The strongest tier that claims the key; a lower number is stronger.
-   */
+  /** The strongest tier that claims the key; a lower number is stronger. */
   tier: number
-  /**
-   * Every note that claims the key in that tier, by path.
-   */
+  /** Every note that claims the key in that tier, by path. */
   paths: Array<string>
 }
 
-/**
- * The note that wins one wiki key.
- */
+/** The note that wins one wiki key. */
 export type WikiKeyWinner = {
   key: string
   path: string
   dailyDate: string | null
-  /**
-   * The number of notes that claim the key in the winning tier.
-   */
+  /** The number of notes that claim the key in the winning tier. */
   claimCount: number
 }
 
-/**
- * One note as a wiki link suggestion candidate, found by its title.
- */
+/** One note as a wiki link suggestion candidate, found by its title. */
 export type WikiTitleCandidate = {
   path: string
   title: string
   titleKey: string
   dailyDate: string | null
-  /**
-   * File modification time (epoch ms).
-   */
+  /** File modification time (epoch ms). */
   mtime: number
-  /**
-   * The number of links that point at a key the note claims.
-   */
+  /** The number of links that point at a key the note claims. */
   linkCount: number
 }
 
-/**
- * One alias that resolves to its own note and to no other.
- */
+/** One alias that resolves to its own note and to no other. */
 export type WikiWinningAlias = {
   notePath: string
   alias: string
@@ -2489,18 +2041,12 @@ export type WindowBootstrap = {
  * the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
  */
 export type WindowEventName =
-  /**
-   * Asks a secondary note window to re-navigate to a `reflect://` link.
-   */
-  | 'window:navigate'
-  /**
-   * Delivers an app command id from one window to another.
-   */
-  | 'window:command'
+  /** Asks a secondary note window to re-navigate to a `reflect://` link. */
+  | "window:navigate"
+  /** Delivers an app command id from one window to another. */
+  | "window:command"
 
-/**
- * Every command with its arguments and result.
- */
+/** Every command with its arguments and result. */
 export type Commands = {
   settings_load: {
     args: Record<string, never>
@@ -3488,162 +3034,156 @@ export type Commands = {
     }
     result: Array<CalendarEvent>
   }
-  'plugin:recording|start_recording': {
+  "plugin:recording|start_recording": {
     args: RecordingStartArgs
     result: RecordingSessionStart
   }
-  'plugin:recording|stop_recording': {
+  "plugin:recording|stop_recording": {
     args: NoArgs
     result: RecordingStopResponse
   }
-  'plugin:recording|cancel_recording': {
+  "plugin:recording|cancel_recording": {
     args: NoArgs
     result: null
   }
-  'plugin:recording|recording_status': {
+  "plugin:recording|recording_status": {
     args: NoArgs
     result: RecordingStatus
   }
-  'plugin:recording|list_staged': {
+  "plugin:recording|list_staged": {
     args: NoArgs
     result: StagedRecordingList
   }
-  'plugin:recording|delete_staged': {
+  "plugin:recording|delete_staged": {
     args: RecordingDeleteStagedArgs
     result: null
   }
-  'plugin:recording|actions_ready': {
+  "plugin:recording|actions_ready": {
     args: NoArgs
     result: null
   }
-  'plugin:recording|action_performed': {
+  "plugin:recording|action_performed": {
     args: NoArgs
     result: null
   }
-  'plugin:web-auth|start': {
+  "plugin:web-auth|start": {
     args: WebAuthStartArgs
     result: WebAuthCallback
   }
-  'plugin:mobile-haptics|impact_light': {
+  "plugin:mobile-haptics|impact_light": {
     args: NoArgs
     result: null
   }
-  'plugin:network|status': {
+  "plugin:network|status": {
     args: NoArgs
     result: NetworkStatus
   }
-  'plugin:mobile-dialog|confirm': {
+  "plugin:mobile-dialog|confirm": {
     args: DialogConfirmArgs
     result: boolean
   }
-  'plugin:screen|keep_awake': {
+  "plugin:screen|keep_awake": {
     args: ScreenKeepAwakeArgs
     result: null
   }
-  'plugin:app-store|get_environment': {
+  "plugin:app-store|get_environment": {
     args: NoArgs
     result: AppStoreEnvironmentReply
   }
-  'plugin:app-store|sync': {
+  "plugin:app-store|sync": {
     args: NoArgs
     result: null
   }
-  'plugin:app-store|present_offer_code_redeem_sheet': {
+  "plugin:app-store|present_offer_code_redeem_sheet": {
     args: NoArgs
     result: null
   }
-  'plugin:app-store|request_review': {
+  "plugin:app-store|request_review": {
     args: NoArgs
     result: null
   }
-  'plugin:iap|get_products': {
+  "plugin:iap|get_products": {
     args: IapProductsArgs
     result: IapProducts
   }
-  'plugin:iap|purchase': {
+  "plugin:iap|purchase": {
     args: IapProductArgs
     result: null
   }
-  'plugin:iap|get_product_status': {
+  "plugin:iap|get_product_status": {
     args: IapProductArgs
     result: IapProductStatus
   }
-  'host.log': {
+  "host.log": {
     args: HostLogArgs
     result: null
   }
-  'host.open_url': {
+  "host.open_url": {
     args: HostOpenUrlArgs
     result: null
   }
-  'host.share_logs': {
+  "host.share_logs": {
     args: NoArgs
     result: null
   }
 }
 
-/**
- * The name of every command that writes the index.
- */
+/** The name of every command that writes the index. */
 export type IndexWriteCommand =
-  | 'index_apply'
-  | 'index_apply_batch'
-  | 'index_remove'
-  | 'index_clear'
-  | 'index_move'
-  | 'index_touch'
-  | 'index_announce'
-  | 'index_meta_set'
-  | 'chat_message_save'
-  | 'chat_conversation_delete'
-  | 'note_visit_record'
+  | "index_apply"
+  | "index_apply_batch"
+  | "index_remove"
+  | "index_clear"
+  | "index_move"
+  | "index_touch"
+  | "index_announce"
+  | "index_meta_set"
+  | "chat_message_save"
+  | "chat_conversation_delete"
+  | "note_visit_record"
 
-/**
- * The name of every command that reads the index.
- */
+/** The name of every command that reads the index. */
 export type IndexReadCommand =
-  | 'index_meta_get'
-  | 'index_graph_stats'
-  | 'index_note'
-  | 'index_pinned_notes'
-  | 'index_templates'
-  | 'index_file_facts'
-  | 'index_note_ids'
-  | 'index_random_note'
-  | 'index_resolve_target'
-  | 'index_path_taken'
-  | 'index_asset_owners'
-  | 'index_person_owners'
-  | 'index_embeddable_notes'
-  | 'index_note_count'
-  | 'index_note_tags'
-  | 'index_tasks'
-  | 'index_resolve_wiki'
-  | 'index_wiki_target_match'
-  | 'index_notes_by_path_key'
-  | 'index_link_sources'
-  | 'index_path_link_sources'
-  | 'index_wiki_address_note'
-  | 'index_backlinks'
-  | 'index_backlink_page'
-  | 'index_suggest_tags'
-  | 'index_wiki_candidates'
-  | 'index_wiki_key_winners'
-  | 'index_wiki_winning_aliases'
-  | 'index_note_privacy'
-  | 'embed_related_chunks'
-  | 'embed_semantic_chunks'
-  | 'index_search'
-  | 'index_daily_dates'
-  | 'index_daily_notes'
-  | 'chat_conversations'
-  | 'chat_messages'
-  | 'index_visited_notes'
+  | "index_meta_get"
+  | "index_graph_stats"
+  | "index_note"
+  | "index_pinned_notes"
+  | "index_templates"
+  | "index_file_facts"
+  | "index_note_ids"
+  | "index_random_note"
+  | "index_resolve_target"
+  | "index_path_taken"
+  | "index_asset_owners"
+  | "index_person_owners"
+  | "index_embeddable_notes"
+  | "index_note_count"
+  | "index_note_tags"
+  | "index_tasks"
+  | "index_resolve_wiki"
+  | "index_wiki_target_match"
+  | "index_notes_by_path_key"
+  | "index_link_sources"
+  | "index_path_link_sources"
+  | "index_wiki_address_note"
+  | "index_backlinks"
+  | "index_backlink_page"
+  | "index_suggest_tags"
+  | "index_wiki_candidates"
+  | "index_wiki_key_winners"
+  | "index_wiki_winning_aliases"
+  | "index_note_privacy"
+  | "embed_related_chunks"
+  | "embed_semantic_chunks"
+  | "index_search"
+  | "index_daily_dates"
+  | "index_daily_notes"
+  | "chat_conversations"
+  | "chat_messages"
+  | "index_visited_notes"
 
-/**
- * Maps each `WindowEventName` to its payload type.
- */
+/** Maps each `WindowEventName` to its payload type. */
 export type WindowEvents = {
-  'window:navigate': string
-  'window:command': string
+  "window:navigate": string
+  "window:command": string
 }

@@ -43,7 +43,7 @@ reflect_types::commands!(table);
 pub fn generate(root: &Path) -> Result {
     let schema = Schema::read(&root.join("crates/types/src"))?;
     fs::write(
-        root.join("packages/types/src/wire-gen.ts"),
+        root.join("packages/types/src/wire.gen.ts"),
         format!(
             "{HEADER}{}",
             typegen::typescript(&typescript_schema(schema.clone())?)

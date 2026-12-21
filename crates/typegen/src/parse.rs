@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use proc_macro2::LineColumn;
 use syn::ext::IdentExt;
 use syn::punctuated::Punctuated;
 use syn::{
@@ -262,11 +263,6 @@ pub fn camel_case(ident: &str) -> String {
 }
 
 fn at(path: &Path, error: &Error) -> String {
-    let start = error.span().start();
-    format!(
-        "{}:{}:{}: {error}",
-        path.display(),
-        start.line,
-        start.column + 1
-    )
+    let LineColumn { line, column } = error.span().start();
+    format!("{}:{line}:{}: {error}", path.display(), column + 1)
 }

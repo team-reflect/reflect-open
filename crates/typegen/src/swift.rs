@@ -1,6 +1,6 @@
 //! Renders a schema as Swift `Codable` types.
 
-use crate::{Field, Result, Schema, Shape, Type, Variant, camel_case};
+use crate::{Field, Result, Schema, Shape, Type, Variant, camel_case, indent};
 
 const CONFORMANCES: &str = "Codable, Sendable, Equatable";
 
@@ -169,17 +169,6 @@ fn docs(docs: &str) -> String {
         .collect()
 }
 
-/// `head { body }`, with `body` indented.
 fn block(head: &str, body: &str) -> String {
-    let indent = |line: &str| {
-        if line.is_empty() {
-            "\n".into()
-        } else {
-            format!("  {line}\n")
-        }
-    };
-    format!(
-        "{head} {{\n{}}}\n",
-        body.lines().map(indent).collect::<String>()
-    )
+    format!("{head} {{\n{}}}\n", indent(body))
 }
