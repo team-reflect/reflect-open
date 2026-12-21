@@ -1,6 +1,8 @@
 //! Renders a schema as Swift `Codable` types.
 
-use crate::{Field, Result, Schema, Shape, Type, Variant, camel_case, indent};
+use ident_case::RenameRule;
+
+use crate::{Field, Result, Schema, Shape, Type, Variant, prefix_lines};
 
 const CONFORMANCES: &str = "Codable, Sendable, Equatable";
 
@@ -36,19 +38,13 @@ fn structure(name: &str, fields: &[Field]) -> Result<String> {
     let (mut assignments, mut encodes) = (String::new(), String::new());
     for field in fields {
         let (name, ty) = (ident(&field.name)?, ty(&field.ty)?);
-        let nullable = matches!(field.ty, Type::Nullable(_));
-        let (ty, default) = if field.optional && !nullable {
-            (format!("{ty}?"), " = nil")
+        let (mark, default, encode) = if field.optional {
+            ("?", " = nil", "encodeIfPresent")
         } else {
-            (ty, "")
+            ("", "", "encode")
         };
-        let encode = if field.optional {
-            "encodeIfPresent"
-        } else {
-            "encode"
-        };
-        properties += &format!("{}public let {name}: {ty}\n", docs(&field.docs));
-        parameters.push(format!("{name}: {ty}{default}"));
+        properties += &format!("{}public let {name}: {ty}{mark}\n", docs(&field.docs));
+        parameters.push(format!("{name}: {ty}{mark}{default}"));
         assignments += &format!("  self.{name} = {name}\n");
         encodes += &format!("  try container.{encode}({name}, forKey: .{name})\n");
     }
@@ -66,19 +62,14 @@ fn structure(name: &str, fields: &[Field]) -> Result<String> {
              var container = encoder.container(keyedBy: CodingKeys.self)\n{encodes}}}\n"
         );
     }
-    Ok(block(
-        &format!("public struct {name}: {CONFORMANCES}"),
-        &body,
-    ))
+    Ok(block("struct", name, CONFORMANCES, &body))
 }
 
 fn strings(name: &str, variants: &[Variant]) -> String {
     let case = |v: &Variant| format!("{}case {} = {:?}\n", docs(&v.docs), case_name(v), v.name);
     let body: String = variants.iter().map(case).collect();
-    block(
-        &format!("public enum {name}: String, {CONFORMANCES}, CaseIterable"),
-        &body,
-    )
+    let conformances = format!("String, {CONFORMANCES}, CaseIterable");
+    block("enum", name, &conformances, &body)
 }
 
 /// An enum with one nested struct for the fields of each variant.
@@ -86,33 +77,32 @@ fn tagged(name: &str, tag: &str, variants: &[Variant]) -> Result<String> {
     let (mut cases, mut structs) = (String::new(), String::new());
     let (mut decodes, mut encodes) = (String::new(), String::new());
     for variant in variants {
-        let (case, ident, name) = (case_name(variant), &variant.ident, &variant.name);
-        cases += &docs(&variant.docs);
-        if variant.fields.is_empty() {
-            cases += &format!("case {case}\n");
-            decodes += &format!("  case {name:?}: self = .{case}\n");
-            encodes += &format!("  case .{case}: try container.encode({name:?}, forKey: .tag)\n");
-        } else {
-            cases += &format!("case {case}({ident})\n");
-            decodes += &format!("  case {name:?}: self = .{case}(try {ident}(from: decoder))\n");
-            encodes += &format!(
-                "  case .{case}(let value):\n    try container.encode({name:?}, forKey: .tag)\n    \
-                 try value.encode(to: encoder)\n"
-            );
-            structs += &format!("\n{}", structure(ident, &variant.fields)?);
+        let case = case_name(variant);
+        let (mut payload, mut decode, mut bind, mut encode) = Default::default();
+        if !variant.fields.is_empty() {
+            let name = RenameRule::PascalCase.apply_to_field(&variant.ident);
+            structs += &format!("\n{}", structure(&name, &variant.fields)?);
+            payload = format!("({name})");
+            decode = format!("(try {name}(from: decoder))");
+            bind = "(let value)";
+            encode = "\n    try value.encode(to: encoder)";
         }
+        cases += &format!("{}case {case}{payload}\n", docs(&variant.docs));
+        decodes += &format!("  case .{case}: self = .{case}{decode}\n");
+        encodes += &format!(
+            "  case .{case}{bind}:\n    try container.encode(Tag.{case}, forKey: .tag){encode}\n"
+        );
     }
+    let tags = strings("Tag", variants);
     let body = format!(
-        r#"{cases}{structs}
+        "{cases}{structs}
+{tags}
 private enum CodingKeys: String, CodingKey {{ case tag = {tag:?} }}
 
 public init(from decoder: any Decoder) throws {{
   let container = try decoder.container(keyedBy: CodingKeys.self)
-  switch try container.decode(String.self, forKey: .tag) {{
-{decodes}  case let tag:
-    throw DecodingError.dataCorruptedError(
-      forKey: .tag, in: container, debugDescription: "Unknown {name} \(tag)")
-  }}
+  switch try container.decode(Tag.self, forKey: .tag) {{
+{decodes}  }}
 }}
 
 public func encode(to encoder: any Encoder) throws {{
@@ -120,31 +110,33 @@ public func encode(to encoder: any Encoder) throws {{
   switch self {{
 {encodes}  }}
 }}
-"#
+"
     );
-    Ok(block(&format!("public enum {name}: {CONFORMANCES}"), &body))
+    Ok(block("enum", name, CONFORMANCES, &body))
 }
 
 fn ty(ty: &Type) -> Result<String> {
     Ok(match ty {
         Type::Bool => "Bool".into(),
         Type::String => "String".into(),
-        Type::Number(name) => match name.split_at(1) {
-            ("f", "32") => "Float".into(),
-            ("f", _) => "Double".into(),
-            ("u", bits) => format!("UInt{}", bits.trim_start_matches("size")),
-            (_, bits) => format!("Int{}", bits.trim_start_matches("size")),
+        Type::Number(name) => match name.as_str() {
+            "f32" => "Float".into(),
+            "f64" => "Double".into(),
+            "isize" => "Int".into(),
+            "usize" => "UInt".into(),
+            // `i64` is `Int64`, `u32` is `UInt32`.
+            _ => name.replace('u', "UInt").replace('i', "Int"),
         },
         Type::Nullable(inner) => format!("{}?", self::ty(inner)?),
         Type::List(inner) => format!("[{}]", self::ty(inner)?),
         Type::Map(inner) => format!("[String: {}]", self::ty(inner)?),
         Type::Named(name) => name.clone(),
-        Type::Unit | Type::Json | Type::Object(_) => return Err("no Swift type".into()),
+        Type::Unit | Type::Json => return Err("no Swift type".into()),
     })
 }
 
 fn case_name(variant: &Variant) -> String {
-    escape(&camel_case(&variant.ident))
+    escape(&RenameRule::CamelCase.apply_to_field(&variant.ident))
 }
 
 fn ident(name: &str) -> Result<String> {
@@ -164,11 +156,11 @@ fn escape(name: &str) -> String {
 }
 
 fn docs(docs: &str) -> String {
-    docs.lines()
-        .map(|line| format!("/// {line}").trim_end().to_owned() + "\n")
-        .collect()
+    prefix_lines("/// ", docs)
 }
 
-fn block(head: &str, body: &str) -> String {
-    format!("{head} {{\n{}}}\n", indent(body))
+/// A declaration with `body` indented.
+fn block(kind: &str, name: &str, conformances: &str, body: &str) -> String {
+    let body = prefix_lines("  ", body);
+    format!("public {kind} {name}: {conformances} {{\n{body}}}\n")
 }

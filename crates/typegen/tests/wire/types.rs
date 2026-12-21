@@ -2,8 +2,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub type Extra = serde_json::Map<String, serde_json::Value>;
-
 /// Where a note lives.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -42,7 +40,6 @@ pub enum Change {
     /// A new or changed note.
     NoteSaved {
         new_note: Note,
-        parent: Option<String>,
     },
     AllGone,
 }

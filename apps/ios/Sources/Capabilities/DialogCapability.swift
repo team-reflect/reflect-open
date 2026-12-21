@@ -20,7 +20,7 @@ final class DialogCapability {
   /// `confirm {title, message, confirm, cancel, destructive}`: answers whether
   /// the user chose `confirm`.
   private func confirm(_ request: ShellRequest) async -> CoreReply {
-    guard let args = request.decodeArgs(DialogConfirmArgs.self) else {
+    guard let args = request.decodeArgs(ShellCommands.DialogConfirm.self) else {
       return .error(
         .parse(.init(message: "confirm takes {title, message, confirm, cancel, destructive}")))
     }

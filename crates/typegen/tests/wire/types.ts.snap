@@ -1,14 +1,9 @@
 
-export type Change =
-  /** A new or changed note. */
-  | {
-    kind: "noteSaved"
-    newNote: Note
-    parent: string | null
-  }
-  | {
-    kind: "allGone"
-  }
+/** Where a note lives. */
+export type Place =
+  | "local-disk"
+  | "cloud"
+  | "x:other"
 
 export type Note = {
   /**
@@ -24,8 +19,12 @@ export type Note = {
   places: Record<string, Place>
 }
 
-/** Where a note lives. */
-export type Place =
-  | "local-disk"
-  | "cloud"
-  | "x:other"
+export type Change =
+  /** A new or changed note. */
+  | {
+    kind: "noteSaved"
+    newNote: Note
+  }
+  | {
+    kind: "allGone"
+  }

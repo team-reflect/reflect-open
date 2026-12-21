@@ -6274,7 +6274,9 @@ checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
 name = "typegen"
 version = "0.0.0"
 dependencies = [
+ "darling 0.24.1",
  "expect-test",
+ "ident_case",
  "proc-macro2",
  "serde",
  "serde_json",

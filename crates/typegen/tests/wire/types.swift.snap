@@ -1,47 +1,9 @@
 
-public enum Change: Codable, Sendable, Equatable {
-  /// A new or changed note.
-  case noteSaved(NoteSaved)
-  case allGone
-
-  public struct NoteSaved: Codable, Sendable, Equatable {
-    public let newNote: Note
-    public let parent: String?
-
-    public init(newNote: Note, parent: String?) {
-      self.newNote = newNote
-      self.parent = parent
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(newNote, forKey: .newNote)
-      try container.encode(parent, forKey: .parent)
-    }
-  }
-
-  private enum CodingKeys: String, CodingKey { case tag = "kind" }
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    switch try container.decode(String.self, forKey: .tag) {
-    case "noteSaved": self = .noteSaved(try NoteSaved(from: decoder))
-    case "allGone": self = .allGone
-    case let tag:
-      throw DecodingError.dataCorruptedError(
-        forKey: .tag, in: container, debugDescription: "Unknown Change \(tag)")
-    }
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    switch self {
-    case .noteSaved(let value):
-      try container.encode("noteSaved", forKey: .tag)
-      try value.encode(to: encoder)
-    case .allGone: try container.encode("allGone", forKey: .tag)
-    }
-  }
+/// Where a note lives.
+public enum Place: String, Codable, Sendable, Equatable, CaseIterable {
+  case localDisk = "local-disk"
+  case cloud = "cloud"
+  case other = "x:other"
 }
 
 public struct Note: Codable, Sendable, Equatable {
@@ -75,9 +37,43 @@ public struct Note: Codable, Sendable, Equatable {
   }
 }
 
-/// Where a note lives.
-public enum Place: String, Codable, Sendable, Equatable, CaseIterable {
-  case localDisk = "local-disk"
-  case cloud = "cloud"
-  case other = "x:other"
+public enum Change: Codable, Sendable, Equatable {
+  /// A new or changed note.
+  case noteSaved(NoteSaved)
+  case allGone
+
+  public struct NoteSaved: Codable, Sendable, Equatable {
+    public let newNote: Note
+
+    public init(newNote: Note) {
+      self.newNote = newNote
+    }
+  }
+
+  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+    /// A new or changed note.
+    case noteSaved = "noteSaved"
+    case allGone = "allGone"
+  }
+
+  private enum CodingKeys: String, CodingKey { case tag = "kind" }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    switch try container.decode(Tag.self, forKey: .tag) {
+    case .noteSaved: self = .noteSaved(try NoteSaved(from: decoder))
+    case .allGone: self = .allGone
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .noteSaved(let value):
+      try container.encode(Tag.noteSaved, forKey: .tag)
+      try value.encode(to: encoder)
+    case .allGone:
+      try container.encode(Tag.allGone, forKey: .tag)
+    }
+  }
 }

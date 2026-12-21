@@ -63,10 +63,10 @@ pub use index::{
     ScanOrphan,
 };
 pub use index_read::{
-    Backlink, BacklinkPage, BacklinkSource, BacklinkSourceCursor, ChunkHash, ChunkHit,
-    DailyNoteRow, EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow,
-    NoteTasks, PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow,
-    TemplateEntry, VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
+    Backlink, BacklinkPage, BacklinkSource, BacklinkSourceCursor, ChunkHit, DailyNoteRow,
+    EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTasks,
+    PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow, TemplateEntry,
+    VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
     WikiTitleCandidate, WikiWinningAlias,
 };
 pub use link_preview::LinkPreviewHtml;

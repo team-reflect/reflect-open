@@ -3,12 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// `plugin:recording|start_recording` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct RecordingStartArgs {
-    pub request: StartRecordingOptions,
-}
-
 /// How a recording session runs.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,12 +66,6 @@ pub struct StagedRecordingList {
     pub files: Vec<StagedRecordingFile>,
 }
 
-/// `plugin:recording|delete_staged` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct RecordingDeleteStagedArgs {
-    pub request: StagedRecordingPath,
-}
-
 /// One staged segment file, by its absolute path.
 #[derive(Serialize, Deserialize)]
 pub struct StagedRecordingPath {
@@ -126,12 +114,6 @@ pub struct RecordingNativeActionEvent {
     pub action: String,
 }
 
-/// `plugin:web-auth|start` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct WebAuthStartArgs {
-    pub payload: WebAuthOptions,
-}
-
 /// A system web sign-in.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,34 +135,12 @@ pub struct WebAuthCallback {
     pub url: Option<String>,
 }
 
-/// `plugin:mobile-dialog|confirm` arguments: an alert with a title, a
-/// message, and two buttons. The result is whether the user chose `confirm`.
-#[derive(Serialize, Deserialize)]
-pub struct DialogConfirmArgs {
-    pub title: String,
-    pub message: String,
-    /// The label of the confirm button.
-    pub confirm: String,
-    /// The label of the cancel button.
-    pub cancel: String,
-    /// The confirm button is red and is not the default.
-    pub destructive: bool,
-}
-
 /// `plugin:network|status` result, and the `plugin:network:changed` payload.
 #[derive(Serialize, Deserialize)]
 pub struct NetworkStatus {
     /// The connection costs the user money or data: cellular, a personal
     /// hotspot, or Low Data Mode.
     pub expensive: bool,
-}
-
-/// `plugin:screen|keep_awake` arguments: whether the web app needs the screen
-/// to stay on.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScreenKeepAwakeArgs {
-    pub keep_awake: bool,
 }
 
 /// `plugin:app-store|get_environment` result.
@@ -196,12 +156,6 @@ pub struct AppStoreEnvironmentReply {
 pub enum IapProductType {
     /// An auto-renewable subscription.
     Subs,
-}
-
-/// `plugin:iap|get_products` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct IapProductsArgs {
-    pub payload: IapProductsQuery,
 }
 
 /// The products to look up.
@@ -228,12 +182,6 @@ pub struct IapProduct {
     pub formatted_price: Option<String>,
 }
 
-/// `plugin:iap|purchase` and `plugin:iap|get_product_status` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct IapProductArgs {
-    pub payload: IapProductQuery,
-}
-
 /// One product.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -258,21 +206,3 @@ pub enum HostLogLevel {
     Warn,
     Info,
 }
-
-/// `host.log` arguments: one line of the web app.
-#[derive(Serialize, Deserialize)]
-pub struct HostLogArgs {
-    pub level: HostLogLevel,
-    pub message: String,
-}
-
-/// `host.open_url` arguments.
-#[derive(Serialize, Deserialize)]
-pub struct HostOpenUrlArgs {
-    /// An absolute URL.
-    pub url: String,
-}
-
-/// The arguments of a command that takes none.
-#[derive(Serialize, Deserialize)]
-pub struct NoArgs {}

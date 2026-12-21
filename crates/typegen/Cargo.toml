@@ -8,6 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+darling = { workspace = true }
+ident_case = { workspace = true }
 proc-macro2 = { workspace = true }
 syn = { workspace = true }
 

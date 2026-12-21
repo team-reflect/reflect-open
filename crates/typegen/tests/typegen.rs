@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use expect_test::{expect, expect_file};
 use serde_json::json;
 use typegen::{Schema, swift, typescript};
@@ -8,64 +6,49 @@ use typegen::{Schema, swift, typescript};
 #[allow(dead_code)]
 mod types;
 
-fn read(dir: &str) -> typegen::Result<Schema> {
-    Schema::read(
-        &Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests")
-            .join(dir),
-    )
+fn schema(source: &str) -> typegen::Result<Schema> {
+    let mut schema = Schema::default();
+    schema.add([("types.rs", source)])?;
+    Ok(schema)
 }
 
 #[test]
-fn renders_typescript() {
-    expect_file!["./wire/types.ts.snap"].assert_eq(&typescript(&read("wire").unwrap()));
+fn renders_typescript_and_swift() {
+    let schema = schema(include_str!("wire/types.rs")).unwrap();
+    expect_file!["./wire/types.ts.snap"].assert_eq(&typescript(&schema));
+    expect_file!["./wire/types.swift.snap"].assert_eq(&swift(&schema).unwrap());
 }
 
-#[test]
-fn renders_swift() {
-    expect_file!["./wire/types.swift.snap"].assert_eq(&swift(&read("wire").unwrap()).unwrap());
-}
-
-/// The names in `wire/types.ts.snap` and `wire/types.swift.snap` are the ones serde
-/// writes.
+/// The names in the rendered files are the ones serde writes.
 #[test]
 fn matches_serde() {
-    use types::{Change, Note, Place};
-    let new_note = Note {
+    let new_note = types::Note {
         note_path: "a.md".into(),
         size_bytes: 1,
         score: None,
         r#default: None,
         tags: Vec::new(),
-        places: [("a".into(), Place::LocalDisk), ("b".into(), Place::Other)].into(),
+        places: [("a".into(), types::Place::LocalDisk)].into(),
         cached: true,
     };
-    let change = Change::NoteSaved {
-        new_note,
-        parent: None,
-    };
+    let change = types::Change::NoteSaved { new_note };
+    let note = json!({
+        "notePath": "a.md",
+        "sizeBytes": 1,
+        "score": null,
+        "tags": [],
+        "places": { "a": "local-disk" },
+    });
     assert_eq!(
-        serde_json::to_value([change, Change::AllGone]).unwrap(),
-        json!([
-            {
-                "kind": "noteSaved",
-                "newNote": {
-                    "notePath": "a.md",
-                    "sizeBytes": 1,
-                    "score": null,
-                    "tags": [],
-                    "places": { "a": "local-disk", "b": "x:other" },
-                },
-                "parent": null,
-            },
-            { "kind": "allGone" },
-        ])
+        serde_json::to_value(change).unwrap(),
+        json!({ "kind": "noteSaved", "newNote": note })
     );
 }
 
 #[test]
 fn rejects_what_the_schema_cannot_hold() {
-    let error = read("unsupported").err().unwrap().to_string();
-    let (_, error) = error.rsplit_once('/').unwrap();
-    expect!["flatten.rs:3:13: unsupported serde attribute"].assert_eq(error);
+    let error = |source| schema(source).err().unwrap().to_string();
+    expect!["types.rs:1:23: Unknown field: `flatten`. Available values: `default`, `rename`, `skip`, `skip_serializing_if`"]
+        .assert_eq(&error("struct Note { #[serde(flatten)] meta: Meta }"));
+    expect!["types.rs:1:21: unsupported type"].assert_eq(&error("struct Note { meta: Meta }"));
 }

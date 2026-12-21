@@ -74,13 +74,14 @@ public final class StoreCommands {
 
   /// The product of `purchase` and `get_product_status`.
   private static func productId(_ args: Data) -> String? {
-    (try? JSONDecoder().decode(IapProductArgs.self, from: args))?.payload.productId
+    (try? JSONDecoder().decode(ShellCommands.IapPurchase.self, from: args))?.payload.productId
   }
 
   /// `get_products {payload: {productIds}}` answers `{products: [{productId, formattedPrice}]}`.
   private static func getProducts(_ client: any StoreClient, _ args: Data) async -> StoreReply {
     guard
-      let ids = (try? JSONDecoder().decode(IapProductsArgs.self, from: args))?.payload.productIds
+      let ids = (try? JSONDecoder().decode(ShellCommands.IapGetProducts.self, from: args))?.payload
+        .productIds
     else {
       return .error(.parse(.init(message: "iap get_products takes {payload: {productIds}}")))
     }

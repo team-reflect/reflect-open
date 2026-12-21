@@ -1,4 +1,4 @@
-import type { ChunkToEmbed, IndexReadCommand, IndexWriteCommand } from '@reflect/types'
+import type { ChunkToEmbed, IndexReadCommands, IndexWriteCommands } from '@reflect/types'
 import { sha256HexSync } from '@reflect/utils'
 import { createWasmIndexBackend, type WasmIndexBackend } from '@reflect/index-wasm'
 import { toAppError } from '../errors.ts'
@@ -23,7 +23,7 @@ export interface TestDatabaseRead {
   readonly args: Readonly<Record<string, unknown>>
 }
 
-export type IndexCommand = IndexWriteCommand | IndexReadCommand
+export type IndexCommand = (IndexWriteCommands | IndexReadCommands)['command']
 
 export interface TestDatabaseService extends DatabaseService {
   /**
@@ -68,7 +68,10 @@ class TestDatabaseServiceImpl implements TestDatabaseService {
     return this.#invoke('test_query', { sql, params: [...params] }) as Record<string, unknown>[]
   }
 
-  read<C extends IndexReadCommand>(command: C, args: CommandArgs<C>): Promise<CommandResult<C>> {
+  read<C extends IndexReadCommands['command']>(
+    command: C,
+    args: CommandArgs<C>,
+  ): Promise<CommandResult<C>> {
     return Promise.try(() => {
       this.#reads.push({ command, args: structuredClone(args) })
       return this.invoke(command, args)

@@ -4,11 +4,18 @@ use rusqlite::{Connection, Row};
 use sea_query::extension::sqlite::SqliteBinOper;
 use sea_query::{Expr, ExprTrait, Func, Order, Query, SelectStatement};
 
-use reflect_types::{AppResult, ChunkHash, ChunkHit};
+use reflect_types::{AppResult, ChunkHit};
 
 use crate::embed_write::vector_json;
 use crate::schema::{EmbeddingChunks, EmbeddingVectors, Notes};
 use crate::sql::{self, lit};
+
+/// The content hash and model of one stored embedding chunk.
+#[derive(Debug, PartialEq)]
+pub struct ChunkHash {
+    pub content_hash: String,
+    pub model_id: String,
+}
 
 /// The hash and model of each stored chunk of the note at `note_path`.
 pub(crate) fn chunk_hashes(conn: &Connection, note_path: &str) -> AppResult<Vec<ChunkHash>> {

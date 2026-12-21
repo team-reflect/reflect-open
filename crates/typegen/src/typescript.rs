@@ -1,6 +1,6 @@
 //! Renders a schema as TypeScript types.
 
-use crate::{Field, Schema, Shape, Type, Variant, indent};
+use crate::{Field, Schema, Shape, Type, Variant, prefix_lines};
 
 /// The TypeScript module that exports every item of `schema`.
 pub fn typescript(schema: &Schema) -> String {
@@ -18,7 +18,7 @@ pub fn typescript(schema: &Schema) -> String {
                     format!("{}| {ty}\n", docs(&variant.docs))
                 };
                 let variants: String = variants.iter().map(variant).collect();
-                format!("\n{}", indent(&variants).trim_end())
+                format!("\n{}", prefix_lines("  ", &variants).trim_end())
             }
         };
         out += &format!("\n{}export type {} ={ty}\n", docs(&item.docs), item.name);
@@ -38,27 +38,23 @@ fn ty(ty: &Type) -> String {
         Type::List(inner) => format!("Array<{}>", self::ty(inner)),
         Type::Map(inner) => format!("Record<string, {}>", self::ty(inner)),
         Type::Named(name) => name.clone(),
-        Type::Object(fields) => object("", fields),
     }
 }
 
-/// An object type with the members in `head`, then `fields`.
-fn object(head: &str, fields: &[Field]) -> String {
-    let member = |field: &Field| {
+/// An object type with the member `first` and one member per field.
+fn object(first: &str, fields: &[Field]) -> String {
+    let mut members = first.to_owned();
+    for field in fields {
         // With `exactOptionalPropertyTypes`, `?` alone rejects `undefined`.
         let (mark, or) = if field.optional {
             ("?", " | undefined")
         } else {
             ("", "")
         };
-        let (name, ty) = (key(&field.name), ty(&field.ty));
-        format!("{}{name}{mark}: {ty}{or}\n", docs(&field.docs))
-    };
-    let members = head.to_owned() + &fields.iter().map(member).collect::<String>();
-    if members.is_empty() {
-        return "Record<string, never>".into();
+        let (docs, name, ty) = (docs(&field.docs), key(&field.name), ty(&field.ty));
+        members += &format!("{docs}{name}{mark}: {ty}{or}\n");
     }
-    format!("{{\n{}}}", indent(&members))
+    format!("{{\n{}}}", prefix_lines("  ", &members))
 }
 
 fn key(name: &str) -> String {
@@ -73,9 +69,6 @@ fn docs(docs: &str) -> String {
     match docs.lines().count() {
         0 => String::new(),
         1 => format!("/** {docs} */\n"),
-        _ => {
-            let line = |line: &str| format!(" * {line}").trim_end().to_owned() + "\n";
-            format!("/**\n{} */\n", docs.lines().map(line).collect::<String>())
-        }
+        _ => format!("/**\n{} */\n", prefix_lines(" * ", docs)),
     }
 }
