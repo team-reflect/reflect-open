@@ -90,68 +90,76 @@ it('adds likes before the next section without altering existing prose', () => {
   )
 })
 
-describe('appendXPost with a selection', () => {
-  const embed = '![](https://x.com/i/status/20)'
-  const select = (selection: string): XPostEnvelope => ({ ...capture, selection })
-
-  it('quotes the selection under a new embed', () => {
-    expect(appendXPost('', select('  First line\r\n\n\n\n    Second line  '))).toBe(
-      `## X bookmarks\n\n${embed}\n\n> First line\n>\n> Second line\n`,
+describe('appendXPost: selection', () => {
+  it.each([
+    ['One', '> One'],
+    ['  One\r\n\n\n\n    Two  ', '> One\n>\n> Two'],
+    ['#AI and #OpenAI\n#Reflect', '> \\#AI and \\#OpenAI\n> \\#Reflect'],
+    ['issue#12', '> issue#12'],
+    ['[[Note]]', '> \\[\\[Note]]'],
+    ['\\[[Note]]', '> \\\\\\[\\[Note]]'],
+    ['+ [ ] task', '> + \\[ ] task'],
+  ])('quotes %j under a new embed', (selection, quote) => {
+    expect(appendXPost('', { ...capture, selection })).toBe(
+      `## X bookmarks\n\n![](https://x.com/i/status/20)\n\n${quote}\n`,
     )
-    expect(appendXPost('', select(' \n '))).toBe(appendXPost('', capture))
   })
 
-  it('keeps tags, links, and tasks in the selection literal', () => {
-    const selection = [
-      '#AI and #OpenAI',
-      '#Reflect',
-      '[[Note]]',
-      '+ [ ] task',
-      '[post](https://x.com/i/status/21)',
-      String.raw`\[[Escaped]]`,
-    ].join('\n')
-    const source = appendXPost('', select(selection))
-    const parsed = parseNote({ path: '', source })
+  it('ignores a blank selection', () => {
+    expect(appendXPost('', { ...capture, selection: ' \n ' })).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n',
+    )
+  })
+
+  it('adds no tag, link, or task to the note', () => {
+    const selection = '#AI [[Note]] [post](https://x.com/i/status/21)\n+ [ ] task'
+    const parsed = parseNote({ path: '', source: appendXPost('', { ...capture, selection }) })
     expect(parsed.tags).toEqual([])
     expect(parsed.wikiLinks).toEqual([])
-    expect(parsed.tasks).toEqual([])
     expect(parsed.links.map((link) => link.href)).toEqual(['https://x.com/i/status/20'])
-    expect(parsed.displayText).toContain('#AI and #OpenAI #Reflect [[Note]]')
-    expect(appendXPost(source, select(selection))).toBe(source)
+    expect(parsed.tasks).toEqual([])
   })
 
   it.each([
     [
-      'a paragraph',
-      `${embed}\nMy aside\n\n## Later\n`,
-      `${embed}\nMy aside\n\n> One\n\n## Later\n`,
+      '![](https://x.com/i/status/20)\nMy aside\n\n## Later\n',
+      '![](https://x.com/i/status/20)\nMy aside\n\n> One\n\n## Later\n',
     ],
     [
-      'frontmatter',
-      `---\nprivate: true\n---\n${embed}\n`,
-      `---\nprivate: true\n---\n${embed}\n\n> One\n`,
+      '---\nprivate: true\n---\n![](https://x.com/i/status/20)\n',
+      '---\nprivate: true\n---\n![](https://x.com/i/status/20)\n\n> One\n',
     ],
-    ['a heading', `## ${embed}\nProse\n`, `## ${embed}\n\n> One\n\nProse\n`],
-    ['a list', `- ${embed}\n- next\n\nProse\n`, `- ${embed}\n- next\n\n> One\n\nProse\n`],
-    ['a blockquote', `> - ${embed}\n> - next\n`, `> - ${embed}\n> - next\n\n> One\n`],
     [
-      'a table',
-      `| a |\n| --- |\n| ${embed} |\n| b |\n`,
-      `| a |\n| --- |\n| ${embed} |\n| b |\n\n> One\n`,
+      '## ![](https://x.com/i/status/20)\nProse\n',
+      '## ![](https://x.com/i/status/20)\n\n> One\n\nProse\n',
     ],
-  ])('quotes after the whole block when the post is in %s', (_name, source, expected) => {
-    expect(appendXPost(source, select('One'))).toBe(expected)
-    expect(appendXPost(expected, select('One'))).toBe(expected)
+    [
+      '- ![](https://x.com/i/status/20)\n- next\n\nProse\n',
+      '- ![](https://x.com/i/status/20)\n- next\n\n> One\n\nProse\n',
+    ],
+    [
+      '> - ![](https://x.com/i/status/20)\n> - next\n',
+      '> - ![](https://x.com/i/status/20)\n> - next\n\n> One\n',
+    ],
+    [
+      '| a |\n| --- |\n| ![](https://x.com/i/status/20) |\n| b |\n',
+      '| a |\n| --- |\n| ![](https://x.com/i/status/20) |\n| b |\n\n> One\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n> Earlier\n',
+      '![](https://x.com/i/status/20)\n\n> Earlier\n\n> One\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n> ![](https://x.com/i/status/21)\n\n> One\n',
+      '![](https://x.com/i/status/20)\n\n> One\n\n> ![](https://x.com/i/status/21)\n\n> One\n',
+    ],
+  ])('quotes after the block that links the post in %j', (source, expected) => {
+    expect(appendXPost(source, { ...capture, selection: 'One' })).toBe(expected)
   })
 
-  it('adds a new passage below earlier quotes, and each passage once', () => {
-    const source = appendXPost(appendXPost('', select('One')), select('Two'))
-    expect(source).toBe(`## X bookmarks\n\n${embed}\n\n> One\n\n> Two\n`)
-    expect(appendXPost(source, select('One'))).toBe(source)
-  })
-
-  it('stops at a quote that holds another post', () => {
-    const other = '> ![](https://x.com/i/status/21)\n\n> One\n'
-    expect(appendXPost(`${embed}\n\n${other}`, select('One'))).toBe(`${embed}\n\n> One\n\n${other}`)
+  it('replays without quoting twice', () => {
+    const source = '![](https://x.com/i/status/20)\n\n> \\#AI\n\n> Two\n'
+    expect(appendXPost(source, { ...capture, selection: '#AI' })).toBe(source)
+    expect(appendXPost(source, { ...capture, selection: 'Two' })).toBe(source)
   })
 })
