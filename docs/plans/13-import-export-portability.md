@@ -16,8 +16,8 @@ surface without improving the core promise: the user's durable data is already p
 files they can copy, back up, edit, zip, inspect in GitHub, or open in another markdown
 tool.
 
-Reflect V1 exports are now emitted in Reflect V2's graph-compatible markdown shape, so
-there is no dedicated Reflect V1 import path. Users migrate by opening or copying the
+Reflect Classic exports are now emitted in Reflect Open's graph-compatible markdown shape, so
+there is no dedicated Reflect Classic import path. Users migrate by opening or copying the
 exported graph folder directly. Opening an existing Markdown folder adopts it in place;
 it is not an import and does not rearrange its files.
 

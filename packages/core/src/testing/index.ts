@@ -6,6 +6,7 @@
 export { createTestIdService, type TestIdService } from './id.ts'
 export { createTestLoggerService, type LogEntry, type TestLoggerService } from './logger.ts'
 export { createTestClockService, type TestClockService } from './clock.ts'
+export { createTestIndexedNote } from './indexed-note.ts'
 export {
   createTestIpcBridgeService,
   type TestIpcBridgeService,
@@ -50,13 +51,15 @@ export {
   type TestContactsServiceOptions,
 } from './contacts.ts'
 export {
-  createNodeTestDatabaseService,
+  createTestDatabaseService,
   seedNotes,
-  type TestDatabaseQuery,
+  type IndexCommand,
   type TestDatabaseService,
   type TestNote,
 } from './database.ts'
 export {
+  TEST_EMBED_DIMENSIONS,
+  TEST_EMBED_MODEL,
   createTestEmbeddingIndexService,
   createTestEmbeddingRuntimeService,
   createTestRetrievalService,
@@ -145,25 +148,24 @@ export {
 export {
   createTestAiKeyValidationService,
   createTestAssetDescriberService,
-  createTestPageDescriberService,
-  createTestTranscriptionService,
+  createTestChatGptAuth,
   createTestLanguageModelService,
+  createTestPageDescriberService,
+  createTestModelStream,
+  createTestModelTextStream,
+  createTestTranscriptionService,
   type TestAiKeyValidationService,
   type TestAssetDescriberService,
   type TestAssetDescriberSource,
+  type TestLanguageModelCall,
+  type TestLanguageModelService,
+  type TestLanguageModelSource,
   type TestPageDescriberService,
   type TestPageDescriberSource,
   type TestTranscriptionService,
   type TestTranscriptionSource,
-  type TestLanguageModelCall,
-  type TestLanguageModelService,
-  type TestLanguageModelSource,
 } from './ai.ts'
-export {
-  createTestAppInfoService,
-  createTestSecretStoreService,
-  type TestSecretStoreService,
-} from './secrets.ts'
+export { createTestSecretStoreService, type TestSecretStoreService } from './secrets.ts'
 export {
   createTestIndexStoreService,
   type IndexStoreCall,
@@ -192,20 +194,20 @@ export {
   createTestPersistenceFlushService,
   type TestPersistenceFlushService,
 } from './persistence-flush.ts'
-export {
-  createTestFileChangeService,
-  type TestFileChangeService,
-  type TestFileChangeServiceOptions,
-} from './file-change.ts'
+export { createTestFileChangeService, type TestFileChangeService } from './file-change.ts'
 export {
   createTestAppStoreService,
   createTestHapticsService,
   createTestIapService,
+  createTestNetworkService,
+  createTestScreenService,
   createTestWebAuthService,
   type AppStoreCall,
   type TestAppStoreService,
   type TestHapticsService,
   type TestIapService,
+  type TestNetworkService,
+  type TestScreenService,
   type TestWebAuthService,
 } from './plugins.ts'
 export {
@@ -238,7 +240,7 @@ export {
   type TestAttachmentService,
   type TestAttachmentServiceOptions,
 } from './attachments.ts'
-export { makeOpenTask } from './tasks.ts'
+export { makeOpenTask, TestTaskIndex } from './tasks.ts'
 export {
   createTestNoteSession,
   type NoteSessionCall,
@@ -246,15 +248,21 @@ export {
   type TestNoteSessionOptions,
   createTestNoteMoveService,
   type TestNoteMoveService,
+  createTestNoteDocumentService,
+  createTestNoteSessionService,
+  type TestNoteSessionService,
+  typeIntoSession,
 } from './documents.ts'
 export {
   createTestAppStoreEnvironmentService,
   createTestClassicAccessService,
+  createTestInstallClockService,
   createTestSubscriptionService,
   type AppStoreEnvironmentCall,
   type ClassicAccessCall,
   type SubscriptionCall,
   type TestAppStoreEnvironmentService,
   type TestClassicAccessService,
+  type TestInstallClockService,
   type TestSubscriptionService,
 } from './monetization.ts'

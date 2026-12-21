@@ -1,0 +1,109 @@
+import { useEffect, useMemo } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  displayEvents,
+  type CalendarEvent,
+  type CalendarInfo,
+  type CalendarAuthorizationStatus,
+} from '@reflect/core'
+import { showsDayEvents } from '@reflect/app'
+import { queryKeys } from '@/lib/query-client.ts'
+import { useStore } from '@/lib/use-store.ts'
+import { useSetting } from '@/providers/settings-provider.tsx'
+import { useAppServices } from '@/services/services-provider.tsx'
+
+/**
+ * TanStack Query hooks over `CalendarEventsService`
+ * (docs/porting/calendar-meetings-integration.md). Events are fetched live:
+ * nothing is cached beyond the query layer, and nothing is indexed.
+ */
+
+function useCalendarAvailable(): boolean {
+  const { calendarEvents } = useAppServices()
+  return calendarEvents.isAvailable()
+}
+
+/**
+ * The macOS calendar permission state (never prompts). While `enabled`, the
+ * service re-checks it every time the window turns visible: exactly the
+ * "flip it in System Settings and come back" path.
+ */
+export function useCalendarAuthorization(
+  enabled: boolean,
+): CalendarAuthorizationStatus | undefined {
+  const { calendarEvents } = useAppServices()
+  const available = useCalendarAvailable()
+  const { authorization } = useStore(calendarEvents)
+  useEffect(() => {
+    if (!enabled || !available) {
+      return
+    }
+    return calendarEvents.watchAuthorization()
+  }, [available, calendarEvents, enabled])
+  return authorization ?? undefined
+}
+
+export interface CalendarsResult {
+  calendars: CalendarInfo[]
+  /**
+   * True once a fetch has succeeded. An empty `calendars` means "none on this
+   * Mac" only when this is set, not "still loading".
+   */
+  isLoaded: boolean
+}
+
+export function useCalendars(enabled: boolean): CalendarsResult {
+  const { calendarEvents } = useAppServices()
+  const available = useCalendarAvailable()
+  const query = useQuery({
+    queryKey: queryKeys.calendar.calendars,
+    queryFn: () => calendarEvents.listCalendars(),
+    enabled: enabled && available,
+  })
+  return useMemo(
+    () => ({ calendars: query.data ?? [], isLoaded: query.isSuccess }),
+    [query.data, query.isSuccess],
+  )
+}
+
+/**
+ * The day's displayable events (filtered and sorted by `displayEvents`) from
+ * the enabled calendars. Off (or empty-selection, or non-macOS) resolves to
+ * an empty list. `staleTime` is only a backstop: the EventKit change
+ * subscription (below) invalidates on real changes.
+ */
+export function useDayEvents(date: string): CalendarEvent[] {
+  const calendarEnabled = useSetting('calendarEnabled')
+  const calendarIds = useSetting('calendarIds')
+  const { calendarEvents } = useAppServices()
+  const available = useCalendarAvailable()
+  const enabled = showsDayEvents({ calendarEnabled, calendarIds }) && available
+  const query = useQuery({
+    queryKey: queryKeys.calendar.events(date, calendarIds),
+    queryFn: () => calendarEvents.listDayEvents(date, calendarIds),
+    enabled,
+    staleTime: 60_000,
+  })
+  // Gate on `enabled`, not just the cache: the query keeps its last payload
+  // after the integration is switched off.
+  return useMemo(() => (enabled ? displayEvents(query.data ?? []) : []), [enabled, query.data])
+}
+
+/**
+ * Re-run every calendar query when EventKit reports a change (an edit in
+ * Calendar.app, an account sync, a permission flip), so reads stay live
+ * without polling. Mount once per surface that shows calendar data.
+ */
+export function useCalendarChangeInvalidation(enabled: boolean): void {
+  const queryClient = useQueryClient()
+  const { calendarEvents } = useAppServices()
+  const available = useCalendarAvailable()
+  useEffect(() => {
+    if (!enabled || !available) {
+      return
+    }
+    return calendarEvents.subscribeChanged(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.all })
+    })
+  }, [available, calendarEvents, enabled, queryClient])
+}

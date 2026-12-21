@@ -28,9 +28,6 @@ export const UPDATED_PRESETS: readonly { preset: UpdatedPreset; label: string }[
   { preset: 'month', label: 'Last 30 days' },
 ]
 
-/**
- * Resolve a relative preset against `now` (injectable for tests).
- */
 export function updatedPresetFilter(preset: UpdatedPreset, now: Date = new Date()): UpdatedFilter {
   const days = preset === 'today' ? 0 : preset === 'week' ? -6 : -29
   const label = UPDATED_PRESETS.find((entry) => entry.preset === preset)!.label

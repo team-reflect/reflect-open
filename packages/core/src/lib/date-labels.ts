@@ -2,8 +2,8 @@ import { formatDate, formatIsoDate, isIsoDate, getWeekStart } from '@reflect/uti
 import type { DateFormat, TimeFormat } from '../settings/schema.ts'
 
 /**
- * The display-format preferences the date/time formatters need — a structural
- * subset of the settings document, so call sites can pass `settings` whole.
+ * The display-format preferences the date/time formatters need: a structural
+ * subset of the settings document, so `settings` passes as is.
  */
 export interface DateTimePrefs {
   timeFormat: TimeFormat
@@ -14,7 +14,9 @@ type DatePatterns = Record<Exclude<DateFormat, 'iso'>, string>
 
 const SHORT_DATE_PATTERNS: DatePatterns = { dmy: 'd/M/yyyy', mdy: 'M/d/yyyy' }
 
-/** Render `date` with the pattern of the chosen format, or as ISO `YYYY-MM-DD` for `iso`. */
+/**
+ * Render `date` with the pattern of the chosen format, or as ISO `YYYY-MM-DD` for `iso`.
+ */
 function formatByDateFormat(date: Date, dateFormat: DateFormat, patterns: DatePatterns): string {
   return dateFormat === 'iso' ? formatIsoDate(date) : formatDate(date, patterns[dateFormat])
 }
@@ -48,9 +50,8 @@ export function formatDayLabel(date: string, dateFormat: DateFormat): string {
 }
 
 /**
- * Compact date for inline chips (the Tasks view's `[[YYYY-MM-DD]]` due link,
- * V1's blue date): `12/31/2025` for `mdy`, `31/12/2025` for `dmy`, and
- * `2025-12-31` for `iso`.
+ * Compact date for inline chips: `12/31/2025` for `mdy`, `31/12/2025` for
+ * `dmy`, and `2025-12-31` for `iso`.
  */
 export function formatShortDate(date: string, dateFormat: DateFormat): string {
   return formatIsoByDateFormat(date, dateFormat, SHORT_DATE_PATTERNS)
@@ -66,8 +67,7 @@ export function formatMonthDay(date: string, dateFormat: DateFormat): string {
 
 /**
  * A date label per the date-format setting: `June 10th, 2026` for `mdy`,
- * `10th June, 2026` for `dmy`, and `2026-06-10` for `iso` (the forms the
- * settings screen shows as the options themselves).
+ * `10th June, 2026` for `dmy`, and `2026-06-10` for `iso`.
  */
 export function formatFullDate(date: Date, dateFormat: DateFormat): string {
   return formatByDateFormat(date, dateFormat, { dmy: 'do MMMM, yyyy', mdy: 'MMMM do, yyyy' })
@@ -75,7 +75,7 @@ export function formatFullDate(date: Date, dateFormat: DateFormat): string {
 
 /**
  * A time of day per the user's time-format setting: `8:22pm` for `12h`,
- * `20:22` for `24h`. Every time the app displays goes through this.
+ * `20:22` for `24h`.
  */
 export function formatTimeOfDay(date: Date, timeFormat: TimeFormat): string {
   return formatDate(date, timeFormat === '24h' ? 'HH:mm' : 'h:mmaaa')
@@ -85,7 +85,7 @@ export function formatTimeOfDay(date: Date, timeFormat: TimeFormat): string {
  * Compact recency label for list rows (the original app's Updated column):
  * the time for today (per `timeFormat`), the weekday within the current
  * Sunday-first week (`Mon`), the short date otherwise (`6/3/2026`, `3/6/2026`,
- * or `2026-06-03`). `now` is injectable for tests.
+ * or `2026-06-03`).
  */
 export function formatRecencyLabel(
   epochMs: number,

@@ -79,7 +79,7 @@ Markdown is the source of truth, so the parser is load-bearing. Two hard require
    offer "create note." **Note identity = the file path/title in the first wave** (decided
    2026-06-09): `ref` is the note's path, resolution **prefers a frontmatter `id` when one
    is present** but we don't auto-write ids yet. This keeps files clean and externally
-   editable; rename-stable ids (the V1 model) are reserved in the schema and revisited when
+   editable; rename-stable ids (the Reflect Classic model) are reserved in the schema and revisited when
    sync (Plan 12) makes them matter. The lookup itself is **injected** (DI per conventions
    §3) — `resolve.ts` owns only the pure normalization + the `Resolution` type; the
    index-backed resolver lands in Plan 04/07.

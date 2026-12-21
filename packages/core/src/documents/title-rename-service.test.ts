@@ -4,29 +4,28 @@ import { createNotePathService } from '../indexing/note-path-service.ts'
 import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import { createTestClockService } from '../testing/clock.ts'
-import { createNodeTestDatabaseService, seedNotes } from '../testing/database.ts'
+import { createTestDatabaseService, seedNotes } from '../testing/database.ts'
 import {
   createTestNoteMoveService,
   createTestNoteSession,
   type TestNoteSession,
+  createTestNoteDocumentService,
+  createTestNoteSessionService,
 } from '../testing/documents.ts'
-import { createTestFileChangeService } from '../testing/file-change.ts'
 import { createTestGraphSessionService, type TestOpenGraph } from '../testing/graph-session.ts'
 import { createTestNoteFileService, overrideNoteFileService } from '../testing/graph.ts'
 import { createTestIndexStoreService } from '../testing/index-store.ts'
 import { createTestLoggerService } from '../testing/logger.ts'
 import { createTestProgressPort } from '../testing/ports.ts'
-import { createOpenDocumentsService } from './open-documents-service.ts'
-import { createTitleRenameService, type RenameCoordinator } from './title-rename-service.ts'
+import type { SessionCoordinator } from './note-session-service.ts'
+import { createTitleRenameService } from './title-rename-service.ts'
 
 /**
- * The rename coordinator owns the riskiest background work in the app: a
- * settled title change fans out into a graph-wide link rewrite plus an alias
+ * A settled title change fans out into a graph-wide link rewrite plus an alias
  * placement, serialized, generation-checked, and reported through the
- * operations store. These tests drive a coordinator directly through its
- * `content`/`settle` surface (the same calls the document hook makes) over an
- * in-memory graph: fake note files, a real index database, and the real
- * index reads, move service and operations store on top of them.
+ * operations store. These tests drive a coordinator through its
+ * `content`/`settle` surface over fake note files, a real index database, and
+ * the real index reads, move service, and operations store.
  */
 
 /**
@@ -96,7 +95,7 @@ function setup(options?: SetupOptions) {
   const progress = createTestProgressPort()
   const logger = createTestLoggerService()
   const noteFile = createTestNoteFileService({ files })
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   seedNotes(
     database,
     Object.entries({ ...files, ...options?.indexed }).map(([notePath, markdown]) => ({
@@ -112,9 +111,9 @@ function setup(options?: SetupOptions) {
           content: options.session.content,
           accepts: options.session.accepts ?? true,
         })
-  const openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+  const noteSessions = createTestNoteSessionService()
   if (session !== null) {
-    openDocuments.register({ session })
+    noteSessions.register({ session })
   }
   const indexStore = createTestIndexStoreService({
     database,
@@ -132,7 +131,7 @@ function setup(options?: SetupOptions) {
   })
   const noteMove = createTestNoteMoveService({
     indexStore,
-    openDocuments,
+    noteSessions,
     logger,
   })
   const wikiResolver = createWikiResolverService({ database })
@@ -146,18 +145,19 @@ function setup(options?: SetupOptions) {
   const graph = createTestGraphSessionService(
     options?.graph === null ? {} : { graph: options?.graph ?? { generation: 7 } },
   )
+  const failingNoteFile =
+    readError === undefined
+      ? noteFile
+      : overrideNoteFileService(noteFile, {
+          read: async (forPath, generation) => {
+            if (forPath === path) {
+              throw readError
+            }
+            return await noteFile.read(forPath, generation)
+          },
+        })
   const titleRename = createTitleRenameService({
-    noteFile:
-      readError === undefined
-        ? noteFile
-        : overrideNoteFileService(noteFile, {
-            read: async (forPath, generation) => {
-              if (forPath === path) {
-                throw readError
-              }
-              return await noteFile.read(forPath, generation)
-            },
-          }),
+    noteDocuments: createTestNoteDocumentService({ noteFile: failingNoteFile, noteSessions }),
     wikiResolver,
     backlinks: createBacklinkService({
       database,
@@ -166,7 +166,6 @@ function setup(options?: SetupOptions) {
     }),
     notePath: createNotePathService({ database, noteFile }),
     noteMove,
-    openDocuments,
     progress,
     clock,
     logger,
@@ -196,7 +195,7 @@ function setup(options?: SetupOptions) {
     noteFile,
     indexStore,
     noteMove,
-    openDocuments,
+    noteSessions,
     session,
     operationOutcomes,
     /**
@@ -209,7 +208,11 @@ function setup(options?: SetupOptions) {
 /**
  * Drive one settled rename: baseline at `from`, save `to`, settle, await.
  */
-async function renameOnce(coordinator: RenameCoordinator, from: string, to: string): Promise<void> {
+async function renameOnce(
+  coordinator: SessionCoordinator,
+  from: string,
+  to: string,
+): Promise<void> {
   coordinator.content(managed(`# ${from}\n`), 'load')
   coordinator.content(managed(`# ${to}\n`), 'saved')
   coordinator.settle()
@@ -281,8 +284,7 @@ describe('rename coordinator', () => {
     })
     await renameOnce(coordinator, 'Old Title', 'New Title')
 
-    expect(session!.getCalls('updateFrontmatter')).toEqual([[{ aliases: ['Old Title'] }]])
-    expect(session!.getCalls('flush')).toHaveLength(1)
+    expect(session!.getCalls('commitFrontmatter')).toEqual([[{ aliases: ['Old Title'] }]])
     expect(noteFile.writes()).toEqual([])
     expect((await operationOutcomes())[0]!.outcome).toBe('done')
   })
@@ -433,7 +435,7 @@ describe('rename coordinator', () => {
   })
 
   it('moves the file onto the new slug: flush, retarget, registry re-key, then the move', async () => {
-    const { coordinator, session, indexStore, noteMove, openDocuments, operationOutcomes } = setup({
+    const { coordinator, session, indexStore, noteMove, noteSessions, operationOutcomes } = setup({
       path: PLACEHOLDER,
       session: { content: '# New Title\n' },
     })
@@ -445,8 +447,8 @@ describe('rename coordinator', () => {
       { method: 'moveIndexed', from: PLACEHOLDER, to: 'notes/new-title.md', fileGeneration: 7 },
     ])
     // The registry follows: lookups under the new path find the live session.
-    expect(openDocuments.sessionFor('notes/new-title.md')).toBe(session)
-    expect(openDocuments.sessionFor(PLACEHOLDER)).toBeNull()
+    expect(noteSessions.existingSessionFor('notes/new-title.md')).toBe(session)
+    expect(noteSessions.existingSessionFor(PLACEHOLDER)).toBeNull()
     expect(noteMove.moved()).toEqual([[PLACEHOLDER, 'notes/new-title.md']])
     expect((await operationOutcomes())[0]!.outcome).toBe('done')
   })
@@ -516,7 +518,7 @@ describe('rename coordinator', () => {
 
   it('a failed move retargets the session back and reports filename drift', async () => {
     const failure = new Error('disk full')
-    const { coordinator, session, openDocuments, logger, operationOutcomes } = setup({
+    const { coordinator, session, noteSessions, logger, operationOutcomes } = setup({
       path: PLACEHOLDER,
       session: { content: '# New Title\n' },
       moveError: failure,
@@ -525,7 +527,7 @@ describe('rename coordinator', () => {
 
     // Retargeted out and back: the session ends bound to its original path.
     expect(session!.getCalls('retarget')).toEqual([['notes/new-title.md'], [PLACEHOLDER]])
-    expect(openDocuments.sessionFor(PLACEHOLDER)).toBe(session)
+    expect(noteSessions.existingSessionFor(PLACEHOLDER)).toBe(session)
     const records = await operationOutcomes()
     expect(records[0]!.outcome).toBe('failed')
     expect(records[0]!.message).toContain('keeps its old name')
@@ -545,6 +547,24 @@ describe('rename coordinator', () => {
 
     expect(noteFile.writes()).toEqual([]) // collision: no alias claimed
     expect(indexStore.moved()).toEqual([{ from: PLACEHOLDER, to: 'notes/new-title.md' }])
+  })
+
+  it('a rename after a retarget works against the new path', async () => {
+    const { coordinator, noteFile, indexStore } = setup({
+      path: PLACEHOLDER,
+      files: { 'notes/b.md': managed('# C\n') },
+    })
+    coordinator.content(managed('# B\n'), 'load')
+    coordinator.retarget('notes/b.md')
+
+    coordinator.content(managed('# C\n'), 'saved')
+    coordinator.settle()
+    await coordinator.settled()
+
+    expect(noteFile.getWrites('notes/b.md')).toEqual([
+      upsertFrontmatter(managed('# C\n'), { aliases: ['B'] }),
+    ])
+    expect(indexStore.moved()).toEqual([{ from: 'notes/b.md', to: 'notes/c.md' }])
   })
 
   it('a follow-up rename works against the moved path', async () => {

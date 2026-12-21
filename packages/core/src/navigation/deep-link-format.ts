@@ -1,7 +1,7 @@
 import { DEEP_LINK_SCHEME } from './deep-link.ts'
 
 /**
- * `reflect://note/<target>` — `target` is a frontmatter id, title, or alias.
+ * `reflect://note/<target>`, where `target` is a frontmatter id, title, or alias.
  */
 export function noteDeepLink(target: string): string {
   return `${DEEP_LINK_SCHEME}://note/${encodeURIComponent(target)}`

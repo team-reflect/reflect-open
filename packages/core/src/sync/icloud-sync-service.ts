@@ -3,7 +3,7 @@ import type { ClockService, TimerHandle } from '../ports/clock-service.ts'
 import type { ActivityPort } from '../ports/activity-port.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { ProgressPort } from '../ports/progress-port.ts'
-import type { OpenDocumentsService } from '../documents/open-documents-service.ts'
+import type { NoteSessionService } from '../documents/note-session-types.ts'
 import { isNotePath } from '../graph/paths.ts'
 import type { FileChange, FileChangeService } from '../indexing/file-change-service.ts'
 import type { IndexLifecycleService } from '../indexing/index-lifecycle-service.ts'
@@ -20,32 +20,20 @@ export function isICloudRoot(root: string): boolean {
   return root.includes('/Mobile Documents/')
 }
 
-/**
- * Debounce between a change signal and the sweep it triggers.
- */
 const SCAN_DEBOUNCE_MS = 1_000
 /**
- * Debounce for scans triggered purely by external file arrivals. During an
- * initial iCloud sync, arrivals stream in continuously and every sweep walks
- * the whole graph (an `NSFileVersion` query per file); a wider window batches
- * a download burst into far fewer sweeps. Conflict signals and resumes keep
- * the shorter window — and an earlier-due request always wins.
+ * Debounce for scans triggered only by external file arrivals. Every sweep
+ * walks the whole graph (an `NSFileVersion` query per file), so a wider window
+ * batches an initial-sync download burst. An earlier-due request always wins.
  */
 const INGEST_SCAN_DEBOUNCE_MS = 5_000
 /**
  * Minimum gap between the end of one sweep and the start of the next
- * *arrival-triggered* one. The debounce alone still ran a full-graph sweep
- * every ~5s for the length of an initial download — each one a tree walk
- * plus a per-file version query, contending with the downloads themselves.
- * Base advances are not latency-sensitive (the ingest set just accumulates),
- * so a bulk sync gets a handful of sweeps instead of dozens. Conflict
- * signals and resumes are unaffected.
+ * arrival-triggered one. A sweep contends with the downloads, and base
+ * advances are not latency-sensitive: the ingest set accumulates meanwhile.
  */
 const INGEST_SCAN_MIN_SPACING_MS = 30_000
 
-/**
- * The (graph, index session) pair one {@link ICloudSyncService} serves.
- */
 export interface ICloudSyncServiceOptions {
   /**
    * The open graph's root — the metadata watch runs over it.
@@ -69,9 +57,6 @@ export interface ICloudSyncServiceOptions {
   readonly metadataWatch: boolean
 }
 
-/**
- * The services an {@link ICloudSyncService} runs on.
- */
 export interface ICloudSyncServiceDeps {
   readonly icloudNative: ICloudNativeService
   readonly fileChanges: FileChangeService
@@ -82,7 +67,7 @@ export interface ICloudSyncServiceDeps {
   /**
    * Notes with unsaved edits; their conflicts defer to the next sweep.
    */
-  readonly openDocuments: OpenDocumentsService
+  readonly noteSessions: NoteSessionService
   readonly activity: ActivityPort
   readonly clock: ClockService
   readonly logger: LoggerService
@@ -90,10 +75,9 @@ export interface ICloudSyncServiceDeps {
 }
 
 /**
- * The iCloud sync lifecycle for one (graph, index session) — the Plan 21
- * counterpart of the git sync service, and deliberately much smaller:
- * iCloud moves the files itself, so all that's left to own is *conflict*
- * handling and shadow-base bookkeeping.
+ * The iCloud sync lifecycle for one (graph, index session). iCloud moves the
+ * files itself, so this owns only conflict handling and shadow-base
+ * bookkeeping.
  *
  * - Debounces external file-change batches into conflict sweeps
  *   (`icloud_conflicts_scan`), scoped to the arrivals themselves.
@@ -109,11 +93,9 @@ export interface ICloudSyncServiceDeps {
  * - On mobile only ({@link ICloudSyncServiceOptions.metadataWatch}): starts
  *   and stops the native metadata-query watch, sweeps promptly on its
  *   `icloud:conflicts` signal (scoped to the watch's candidate set), and
- *   restarts the watch on every foreground resume — a long iOS suspension
- *   can sever the query's link to `fileproviderd` and update delivery never
- *   recovers, and the query is the *sole* external-change source there, so
- *   a silently dead watch means a Mac edit synced while backgrounded stays
- *   invisible until the app is relaunched.
+ *   restarts the watch on every foreground resume. A long iOS suspension
+ *   can sever the query's link to `fileproviderd` for good, and the query is
+ *   the only external-change source there.
  *
  * Dirty open sessions are deferred: their paths ride `skipPaths`.
  */
@@ -143,19 +125,13 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
   #scanTimerDue = 0
   #scanRunning = false
   /**
-   * The request that arrived while a sweep was running, replayed on its own
-   * window once the sweep ends: `'prompt'` urgency (conflict signal, resume)
-   * reschedules on {@link SCAN_DEBOUNCE_MS}; `'ingest'` (arrival batches)
-   * respects the full ingest spacing. Requests that land mid-sweep don't arm
-   * a timer — the request survives instead, so a long sweep neither chains
-   * straight into the next one (ingest) nor delays conflict handling by the
-   * wide window (prompt). The requested scope rides along and merges the
-   * same way scopes always merge (`'full'` is sticky). Mechanically the
-   * sweep's coverage always comes from `#nextScanScope`; what carrying
-   * the scope prevents is the replay's `#scheduleScan` call passing the
-   * *default* `'full'` and re-arming the sticky flag — which turned every
-   * mid-sweep conflict signal into another O(N) version pass, in exactly
-   * the overlap case the scoping exists for.
+   * The request that arrived while a sweep was running, replayed once the
+   * sweep ends: `'prompt'` (conflict signal, resume) reschedules on
+   * {@link SCAN_DEBOUNCE_MS}; `'ingest'` (arrival batches) keeps the ingest
+   * spacing. Mid-sweep requests arm no timer, so a long sweep neither chains
+   * into the next ingest sweep nor delays a conflict sweep by the wide window.
+   * The scope rides along so the replay does not pass the default `'full'`
+   * and re-arm the sticky full scope.
    */
   #queuedScan: { urgency: 'prompt' | 'ingest'; scope: IcloudSweepScope } | null = null
   #lastScanEndedAt = 0
@@ -229,8 +205,7 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
             }
             // The live watch never started (fire-and-forget install failed
             // after the command returned). Freshness now rides file-change
-            // batches and the resume sweeps — say so loudly for debugging
-            // stale-state reports, and sweep once right away.
+            // batches and the resume sweeps, so sweep once right away.
             logger.error('iCloud watch failed to start; relying on resume-triggered sweeps')
             this.#scheduleScan()
           }),
@@ -317,9 +292,8 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
   /**
    * Arrival-triggered sweeps: the wide debounce, stretched further to keep
    * {@link INGEST_SCAN_MIN_SPACING_MS} from the previous sweep's end. Scoped
-   * to `#arrivalScope` — during a bulk sync these fire every spacing
-   * window, and a full per-note version check each time was the sweep's
-   * dominant cost on a large graph.
+   * to `#arrivalScope`: during a bulk sync these fire every spacing window,
+   * and a full per-note version check is expensive on a large graph.
    */
   #scheduleIngestScan(scope: IcloudSweepScope = this.#arrivalScope): void {
     const { clock } = this.#deps
@@ -331,7 +305,7 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
   }
 
   async #runScan(): Promise<void> {
-    const { icloudNative, openDocuments, clock, logger, progress } = this.#deps
+    const { icloudNative, noteSessions, clock, logger, progress } = this.#deps
     const { generation } = this.#options
     if (this.#disposed || this.#scanSuspended()) {
       return
@@ -352,7 +326,7 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
     try {
       const outcome = await icloudNative.conflictsScan({
         generation,
-        skipPaths: openDocuments.dirtyPaths(),
+        skipPaths: noteSessions.dirtyPaths(),
         ingestedPaths: ingested,
         recordBaseline,
         scope,
@@ -390,34 +364,25 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
 
   /**
    * Fan sweep rewrites out to every file-change subscriber (open sessions
-   * reconcile from these) *and* reindex them under the open index session,
-   * exactly like the git sync service's pull path — the sweep must never
-   * wait on the watcher to notice its own writes.
+   * reconcile from these) and mark the notes dirty for the open index
+   * session, so the sweep never waits on the watcher to notice its own writes.
    */
   #applySweepChanges(changes: FileChange[]): void {
-    const { fileChanges, indexLifecycle, activity } = this.#deps
-    const { generation, indexGeneration, metadataWatch } = this.#options
+    const { fileChanges, indexLifecycle } = this.#deps
+    const { generation, indexGeneration } = this.#options
     fileChanges.emit({ changes, source: 'icloud-sweep' })
     const indexable = changes.filter((change) => isNotePath(change.path))
     if (indexGeneration !== null && indexable.length > 0) {
-      void indexLifecycle.applyChanges(
-        indexable,
-        indexGeneration,
-        generation,
-        () => !metadataWatch || !activity.isHidden(),
-      )
+      indexLifecycle.markDirty(indexable, indexGeneration, generation)
     }
   }
 
   /**
-   * Tear down and reinstall the metadata watch — the mobile resume recovery.
-   * A stop/start pair is the canonical cure for a post-suspension
-   * NSMetadataQuery that has stopped delivering updates: the Rust epoch
-   * lifecycle serializes rapid restarts, the fresh gather round emits one
-   * coarse `index:reconcile` (folded into the resume's own refresh), and the
-   * live query then reports the remote metadata whenever `fileproviderd`
-   * learns of it — which closes the resume race where the nudge-and-poll
-   * backstop runs before the OS even knows a newer version exists.
+   * A stop/start pair revives a post-suspension NSMetadataQuery that has
+   * stopped delivering updates. The Rust epoch lifecycle serializes rapid
+   * restarts, and the fresh gather round emits one coarse `index:reconcile`.
+   * The live query then reports remote metadata whenever `fileproviderd`
+   * learns of it, which the nudge-and-poll backstop cannot wait for.
    */
   async #restartWatch(): Promise<void> {
     const { icloudNative, logger } = this.#deps
@@ -436,11 +401,8 @@ class ICloudSyncServiceImpl implements ICloudSyncService {
     try {
       await icloudNative.watchStart(root)
     } catch (err) {
-      // Same degradation contract as a failed initial start: freshness
-      // rides file-change batches and resume sweeps (this resume already
-      // scheduled one), and the next resume retries the reinstall. A
-      // Rust-side install failure additionally emits `icloud:watch-failed`,
-      // which the subscription above answers with an immediate sweep.
+      // Freshness rides file-change batches and resume sweeps, and the next
+      // resume retries. A Rust-side failure also emits `icloud:watch-failed`.
       logger.error('iCloud watch restart failed; relying on resume-triggered sweeps:', err)
     }
   }

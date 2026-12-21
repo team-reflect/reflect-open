@@ -1,12 +1,12 @@
 packages:
+  - apple
   - apps/*
   - packages/*
   - design-system
+  - scripts
 
 allowBuilds:
-  '@sentry/cli': true
-  better-sqlite3: true
-  esbuild: true
+  appium-ios-tuntap: false
   simple-git-hooks: false
 
 dedupePeers: true
@@ -14,6 +14,11 @@ dedupePeers: true
 strictPeerDependencies: true
 
 ignoreWorkspaceRootCheck: true
+
+trustLockfile: true
+
+skills:
+  dirs: []
 
 minimumReleaseAgeExclude:
   - '@meowdown/*'
@@ -23,6 +28,10 @@ minimumReleaseAgeExclude:
   - '@post-embed/*'
   - '@prosemirror-adapter/*'
   - prosemirror-flat-list
+  - prosemirror-safari-ime-span
+  - prosemirror-highlight
+  - eslint-plugin-unicorn@81.0.2
+  - eslint-plugin-ocavue@0.4.0
 
 patchedDependencies:
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch

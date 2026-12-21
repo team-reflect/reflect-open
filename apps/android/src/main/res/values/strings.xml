@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Reflect</string>
+    <string name="update_webview">Reflect needs a newer Android System WebView. Update it in Google Play, then open Reflect again.</string>
+</resources>

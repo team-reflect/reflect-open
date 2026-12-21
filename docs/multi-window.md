@@ -57,7 +57,7 @@ backs them all. Navigation goes through `LinkNavigationService`
 - A declined or failed open falls back to in-window navigation, unless a newer
   navigation has happened, so a late fallback never pulls the source window
   somewhere stale.
-- `open_note_window` (`src-tauri/src/windows.rs`) refuses without an open
+- `open_note_window` (`apps/tauri/src/windows.rs`) refuses without an open
   graph, after a graph switch, or during a quit. An app-wide gate serializes
   target selection and Tauri's non-atomic window build.
 - Reopening a target focuses its preferred window. The invoking window is never
@@ -80,13 +80,13 @@ bridges that gap.
 | Event | Consumed by | Purpose |
 | ----- | ----------- | ------- |
 | `index:changed` | every window | Open editors reconcile external changes; main's indexer applies the batch. Note windows get editor freshness from it for free. |
-| `index:written` | note windows only | Refetch index-backed queries after a **committed** write. Main invalidates in-process and must not subscribe, or it would refetch twice. |
+| `index:committed` | note windows only | Refetch index-backed queries after **committed** note rows. Carries `{ seq, paths }`; `paths` is `null` after a pass over the whole graph. Main's index writer sends it through `index_announce`, and a note move sends it from Rust. Main invalidates in-process and must not subscribe, or it would refetch twice. |
 | `note:moved` | **every** window | Retarget sessions and router history after a rename. A rename can start in any window, and a window left behind would resurrect the dead path on its next save. |
 | `window:navigate` | the target note window | Reopening a target re-navigates its window, which may have browsed elsewhere. |
 | `app:quit-requested` | every window | Each window flushes its own dirty buffers, then confirms. |
 
 A note window saves via the ordinary `note_write`, the watcher reports the file,
-main indexes it, and `index:written` tells other note windows to refetch. A
+main indexes it, and `index:committed` tells other note windows to refetch. A
 note-window edit is indistinguishable from an external edit by design; no new
 sync or indexing paths exist.
 
@@ -134,8 +134,8 @@ failing with `database is locked`.
 - The same note in two windows converges through external-change
   reconciliation, the same path an iCloud edit takes.
 - Only main installs the native macOS menu. Menu action channels belong to the
-  webview that creates them, so a note window's menu would have no
-  `useAppShortcuts` dispatcher.
+  webview that creates them. Main sends an activation to the focused window,
+  which runs it, or hands it back to main when it has no handler for it.
 - A note window's settings screen shows sync as loading (it creates no backup
   service, on purpose).
 - **Settings are main-window-owned.** Note windows mount no settings-writing

@@ -1,22 +1,16 @@
 /**
- * Pure gist-publishing content helpers: the body hash that drives the
- * "Republish" nudge and the filename a note publishes under. They live in the
- * markdown domain (not sync) because the indexer recomputes the hash on every
- * re-index — publish-time and index-time must share one definition or
- * staleness would flicker.
+ * Gist-publishing content helpers. The indexer recomputes the hash on every
+ * re-index, so publish time and index time share this one definition.
  */
 
 /**
- * Hash of a note body as published to a gist — compared against the
- * frontmatter `gist.hash` to derive `gist_stale`. Staleness is deliberately a
- * *content* comparison: publishing writes the `gist` frontmatter block, which
- * bumps the file's mtime, so any time-based check would flag a note as
- * changed the instant it was published.
+ * Hash of a note body as published to a gist, compared against the
+ * frontmatter `gist.hash` to derive `gist_stale`. Staleness compares content,
+ * because publishing writes the `gist` frontmatter block and bumps the mtime.
  *
- * FNV-1a over UTF-8, two 32-bit passes with different seeds folded into 16
- * hex chars. Synchronous on purpose — it runs inside the index projection
- * (`buildIndexedNote`, a pure sync function) — and not cryptographic: it
- * detects the user's own edits, nothing adversarial.
+ * FNV-1a over UTF-8, two 32-bit passes with different seeds. It is synchronous
+ * because the index projection is sync, and not cryptographic because it only
+ * detects the user's own edits.
  */
 export function gistBodyHash(body: string): string {
   const bytes = new TextEncoder().encode(body)
@@ -34,9 +28,8 @@ function fnv1a32(bytes: Uint8Array, seed: number): string {
 
 /**
  * The gist filename for a note title: `<title>.md`, so the gist renders as
- * markdown under a human name (dailies' titles are already their ISO date).
- * Path separators would read as structure that isn't there — they fold to
- * dashes — and an empty or whitespace title falls back to `Untitled`.
+ * markdown. Path separators fold to dashes, and an empty title falls back to
+ * `Untitled`.
  */
 export function gistFilename(title: string): string {
   const safe = title.replaceAll(/[/\\]/g, '-').trim()

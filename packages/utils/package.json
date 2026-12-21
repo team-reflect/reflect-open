@@ -1,6 +1,6 @@
 {
   "name": "@reflect/utils",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "types": "./src/index.ts",
@@ -8,16 +8,18 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test:node": "vitest run"
   },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",
+    "@noble/hashes": "^2.5.0",
     "date-fns": "^4.4.0",
     "pretty-ms": "^10.0.0"
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
+    "@reflect/vitest-config": "workspace:*",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

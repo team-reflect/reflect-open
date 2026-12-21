@@ -1,5 +1,5 @@
 //! Append-union: the append-only rule. Two devices captured into the same note
-//! while apart — both versions share a common prefix (the note as last synced,
+//! while apart. Both versions share a common prefix (the note as last synced,
 //! or the template seed both devices created it from) and diverge only by what
 //! each appended. Keep the prefix and both tails, older side's tail first.
 //!
@@ -13,7 +13,7 @@
 //! side: an extended last line is one line, not two appends.
 
 /// Union `first` and `second` when they diverge append-only. `None` when the
-/// shape doesn't qualify (overlapping tails — a real edit, not an append).
+/// shape doesn't qualify (overlapping tails mean a real edit, not an append).
 /// With a `base`, both sides must still start with every non-blank line of
 /// it, in order: a side that deleted base lines is an edit, and the union
 /// would bring the deleted lines back.
@@ -94,9 +94,6 @@ fn trim_trailing_blank<'a>(lines: &'a [&'a str]) -> &'a [&'a str] {
 mod tests {
     use super::*;
 
-    // The tests follow `append_union`'s exits in order: the base guard, the
-    // character-prefix check, the overlap guard, and the union itself.
-
     // Base guard: a side that deleted base lines is an edit.
 
     #[test]
@@ -130,9 +127,8 @@ mod tests {
     #[test]
     fn sides_equal_up_to_trailing_blank_lines_keep_one_side() {
         // Both sides are equal after trimming; the second-extends-first arm
-        // wins, so the second side comes back. Which side is irrelevant (the
-        // ladder catches whitespace-equality earlier) — determinism is what
-        // matters.
+        // wins. The ladder catches whitespace-equality earlier, so only
+        // determinism matters here.
         let first = "- a\n";
         let second = "- a\n\n";
         assert_eq!(append_union(None, first, second), Some(second.to_string()));

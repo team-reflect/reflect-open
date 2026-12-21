@@ -89,7 +89,7 @@ separately through `audio/audio-memo`).
 5. **Core capabilities (first wave).** Chat about the current note; summarize the note;
    rewrite selected text; answer questions using local notes (grounded, with cited note
    links); suggest related notes/backlinks; extract action items as text. Grounding +
-   citations mirror V1's deliberately-grounded chat (not a free-floating chatbot).
+   citations mirror Reflect Classic's deliberately-grounded chat (not a free-floating chatbot).
 
 6. **Patchset edit model.** AI edits are **patchsets**, not silent writes:
    - represent edits as a structured diff over one or more notes;

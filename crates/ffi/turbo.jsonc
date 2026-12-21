@@ -1,0 +1,65 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The Rust core of the apps. `transit` adds the sources of the local crates
+    // that `reflect-ffi` depends on to the hash.
+
+    // The dev profile slice for the iOS Simulator, in apps/ios/build/rust. The Xcode
+    // project runs it for a Debug-Dev simulator build. Xcode's clang compiles
+    // the C code of the dependencies.
+    "build:ios-simulator": {
+      "outputLogs": "new-only",
+      "command": ["node", "../../scripts/build-ios-ffi.ts", "--debug", "--sdk", "iphonesimulator"],
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/Cargo.lock",
+        "$TURBO_ROOT$/.cargo/config.toml",
+        "$TURBO_ROOT$/rust-toolchain.toml",
+        "$TURBO_ROOT$/mise.toml",
+        "$TURBO_ROOT$/scripts/build-ios-ffi.ts",
+        "$TURBO_ROOT$/xtask/**",
+        "!$TURBO_ROOT$/xtask/.turbo/**",
+      ],
+      "env": ["CARGO_PROFILE_DEV_DEBUG"],
+      "passThroughEnv": ["DEVELOPER_DIR"],
+      "outputs": ["$TURBO_ROOT$/apps/ios/build/rust/**"],
+    },
+    // The arm64 library of the Android debug APK. `-P` is the `minSdk` in
+    // settings.gradle.kts.
+    "build:android": {
+      "outputLogs": "new-only",
+      "command": ["node", "../../scripts/build-android-ffi.ts"],
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/Cargo.lock",
+        "$TURBO_ROOT$/.cargo/config.toml",
+        "$TURBO_ROOT$/rust-toolchain.toml",
+        "$TURBO_ROOT$/mise.toml",
+        "$TURBO_ROOT$/scripts/build-android-ffi.ts",
+      ],
+      "env": ["ANDROID_NDK_VERSION"],
+      "passThroughEnv": ["ANDROID_*"],
+      "outputs": ["$TURBO_ROOT$/apps/android/build/rust/stage/**"],
+    },
+    "lint:android": {
+      "outputLogs": "new-only",
+      "command": ["node", "../../scripts/build-android-ffi.ts", "lint"],
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/Cargo.lock",
+        "$TURBO_ROOT$/.cargo/config.toml",
+        "$TURBO_ROOT$/rust-toolchain.toml",
+        "$TURBO_ROOT$/mise.toml",
+        "$TURBO_ROOT$/clippy.toml",
+        "$TURBO_ROOT$/scripts/build-android-ffi.ts",
+      ],
+      "env": ["ANDROID_NDK_VERSION"],
+      "passThroughEnv": ["ANDROID_*"],
+      "outputs": [],
+    },
+  },
+}

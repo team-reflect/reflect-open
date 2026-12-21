@@ -11,9 +11,13 @@ import { safeParseJson } from '@reflect/utils'
  */
 
 interface OEmbedProvider {
-  /** Does this capture URL address one resource the provider can describe? */
+  /**
+   * Whether this capture URL addresses one resource the provider can describe.
+   */
   matches: (url: URL) => boolean
-  /** The provider's oEmbed endpoint, before the `url`/`format` params. */
+  /**
+   * The provider's oEmbed endpoint, before the `url`/`format` params.
+   */
   endpoint: string
 }
 
@@ -29,9 +33,9 @@ function isYouTubeHost(host: string): boolean {
 const YOUTUBE_VIDEO_ID = /^[\w-]+$/
 
 /**
- * YouTube watch pages bury `<title>` and the `og:` tags ~700 KB into ~1.2 MB
- * of identity-encoded HTML, so the HTML scrape must pull the whole page to
- * read them; the oEmbed answer carries the exact title in ~1 KB.
+ * YouTube watch pages bury `<title>` and the `og:` tags deep in a large HTML
+ * page, so the HTML scrape must pull the whole page. The oEmbed answer is
+ * small and carries the exact title.
  */
 const youtube: OEmbedProvider = {
   matches: (url) => {
@@ -83,14 +87,17 @@ const oembedAnswerSchema = z.object({
   provider_name: z.string().optional(),
 })
 
-/** The fields of an oEmbed answer the capture pipeline consumes. */
 export interface OEmbedAnswer {
   title: string
-  /** `provider_name`, the `og:site_name` analogue (`"YouTube"`). */
+  /**
+   * `provider_name`, the `og:site_name` analogue (`"YouTube"`).
+   */
   providerName: string | null
 }
 
-/** Parse one oEmbed answer's JSON text, or `null` when it is not one. */
+/**
+ * Parse one oEmbed answer's JSON text, or `null` when it is not one.
+ */
 export function parseOEmbedAnswer(json: string): OEmbedAnswer | null {
   const parsed = oembedAnswerSchema.safeParse(safeParseJson(json))
   if (!parsed.success) {

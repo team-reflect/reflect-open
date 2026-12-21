@@ -2,13 +2,13 @@
 
 - **Status:** Accepted
 - **Date:** 2026-06-15
-- **Scope:** The delete/restore model and tag management of the V2 **All Notes**
+- **Scope:** The delete/restore model and tag management of the Reflect Open **All Notes**
   screen (`apps/desktop/src/components/all-notes/`). Concerns the surface's UI
   affordances only — the on-disk delete mechanism (`note_delete` → OS trash) is
   unchanged.
-- **Decision driver:** The V1 reference doc
-  ([reflect-v1-all-notes.md](../reflect-v1-all-notes.md)) recommends two V2
-  additions — an in-app **restore from trash** action and (carried from V1) an
+- **Decision driver:** The Reflect Classic reference doc
+  ([reflect-classic-all-notes.md](../reflect-classic-all-notes.md)) recommends two Reflect Open
+  additions — an in-app **restore from trash** action and (carried from Reflect Classic) an
   inline **delete-tag** affordance. While building selection + bulk-trash for
   All Notes we decided to ship **neither**. This record captures why, so the
   declined recommendations don't read as oversights.
@@ -66,13 +66,13 @@ scope for this decision and can be revisited if mobile needs it; it does not
 change the desktop All Notes scope.
 
 This **overrides** the recommendation in
-[reflect-v1-all-notes.md](../reflect-v1-all-notes.md) ("Add a real restore from
-trash action; V1 only supports permanent destruction").
+[reflect-classic-all-notes.md](../reflect-classic-all-notes.md) ("Add a real restore from
+trash action; Reflect Classic only supports permanent destruction").
 
 ## Decision 2 — No in-app global tag delete/rename from the filter UI
 
-V1's "Custom" tag dropdown carried an inline ✕ that deleted a tag from the whole
-graph (after a confirm). V2's All Notes **does not** port this, and adds no
+Reflect Classic's "Custom" tag dropdown carried an inline ✕ that deleted a tag from the whole
+graph (after a confirm). Reflect Open's All Notes **does not** port this, and adds no
 tag-rename UI either.
 
 **Why:**

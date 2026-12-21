@@ -81,11 +81,4 @@ describe('createGitRepositoryService', () => {
       },
     ])
   })
-
-  it('rejects a malformed response with a parse error', async () => {
-    const ipc = createTestIpcBridgeService({ commands: { git_fetch: () => ({ ahead: 'x' }) } })
-    const git = createGitRepositoryService({ ipc })
-
-    await expect(git.fetch(null, 1)).rejects.toMatchObject({ kind: 'parse' })
-  })
 })

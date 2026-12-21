@@ -19,7 +19,6 @@ type Entries = HashMap<Key, (String, Instant)>;
 
 static RECENT: LazyLock<Mutex<Entries>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Remember that `bytes` were just written at `rel` in the graph at `root`.
 pub fn record(root: &Path, rel: &str, bytes: &[u8]) {
     let Some(hash) = blob_hash(bytes) else {
         return;

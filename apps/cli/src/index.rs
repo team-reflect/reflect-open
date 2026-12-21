@@ -9,24 +9,22 @@
 //! open: this check runs per `search` invocation, and the accepted cost is
 //! that an external edit preserving a file's mtime goes unwarned.
 
-use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 
-use reflect_index_schema::{INDEX_FILE, LATEST_SCHEMA_VERSION, REFLECT_DIR};
+use reflect_index_schema::{
+    INDEX_FILE, MIN_COMPATIBLE_SCHEMA_VERSION, REFLECT_DIR, is_compatible_schema, read_user_version,
+};
 
 use crate::error::CliError;
-use crate::hash::hash_content;
 use crate::note_file::{read_note_text, walk_notes};
 
-/// A successfully-opened read-only index.
 pub struct OpenIndex {
     pub conn: Connection,
-    /// The index was written by a newer schema than this CLI knows — queries
-    /// against the stable subset are attempted, but callers should warn.
-    pub newer_schema: bool,
+    /// The index schema is too new for this CLI; callers should warn.
+    pub index_too_new: bool,
 }
 
 /// The three ways opening can go; callers decide how each degrades per command
@@ -35,11 +33,11 @@ pub enum IndexOpen {
     Opened(OpenIndex),
     /// No `.reflect/index.sqlite` on disk.
     Missing,
-    /// Present but unopenable/unreadable (e.g. WAL recovery needs a writer).
+    /// Present but unopenable/unreadable (e.g. WAL recovery needs a writer),
+    /// or older than the schema this CLI reads.
     Unusable(String),
 }
 
-/// Open the graph's index strictly read-only.
 pub fn open_read_only(root: &Path) -> IndexOpen {
     let file = root.join(REFLECT_DIR).join(INDEX_FILE);
     if !file.is_file() {
@@ -55,17 +53,30 @@ pub fn open_read_only(root: &Path) -> IndexOpen {
     if let Err(err) = conn.pragma_update(None, "query_only", true) {
         return IndexOpen::Unusable(format!("could not configure the index connection: {err}"));
     }
+    if let Err(err) = reflect_index_schema::configure_connection(&conn) {
+        return IndexOpen::Unusable(format!("could not configure the index connection: {err}"));
+    }
     // First actual read — a WAL that needs recovery surfaces here, not at open.
-    let version: i64 = match conn.query_row("PRAGMA user_version", [], |row| row.get(0)) {
+    let version = match read_user_version(&conn) {
         Ok(version) => version,
         Err(err) => return IndexOpen::Unusable(format!("could not read the index: {err}")),
     };
     if version == 0 {
         return IndexOpen::Unusable("the index exists but has no schema yet".to_string());
     }
+    if version < MIN_COMPATIBLE_SCHEMA_VERSION {
+        // The CLI never migrates, and the tables it reads changed since.
+        return IndexOpen::Unusable(
+            "the index is older than this CLI — open the graph in Reflect to update it".to_string(),
+        );
+    }
+    let compatible = match is_compatible_schema(&conn) {
+        Ok(compatible) => compatible,
+        Err(err) => return IndexOpen::Unusable(format!("could not read the index: {err}")),
+    };
     IndexOpen::Opened(OpenIndex {
         conn,
-        newer_schema: version > LATEST_SCHEMA_VERSION as i64,
+        index_too_new: !compatible,
     })
 }
 
@@ -93,19 +104,8 @@ impl Staleness {
 /// Compare the indexed rows against the files on disk. Only files whose mtime
 /// diverges are hashed, so the check stays cheap on large graphs.
 pub fn detect_staleness(conn: &Connection, root: &Path) -> Result<Staleness, CliError> {
-    let mut indexed: HashMap<String, (i64, String)> = HashMap::new();
-    let mut statement = conn.prepare("SELECT path, mtime, file_hash FROM notes")?;
-    let rows = statement.query_map([], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, i64>(1)?,
-            row.get::<_, String>(2)?,
-        ))
-    })?;
-    for row in rows {
-        let (path, mtime, file_hash) = row?;
-        indexed.insert(path, (mtime, file_hash));
-    }
+    let mut indexed = reflect_index::read::notes::stored_file_facts(conn)
+        .map_err(|err| CliError::runtime(err.message()))?;
 
     let mut staleness = Staleness::default();
     for note in walk_notes(root) {
@@ -121,7 +121,7 @@ pub fn detect_staleness(conn: &Connection, root: &Path) -> Result<Staleness, Cli
                 }
                 if note.mtime_ms as i64 != mtime {
                     let changed = match read_note_text(&root.join(&note.rel_path)) {
-                        Ok(content) => hash_content(&content) != file_hash,
+                        Ok(content) => reflect_utils::note_hash(&content) != file_hash,
                         Err(_) => true,
                     };
                     if changed {

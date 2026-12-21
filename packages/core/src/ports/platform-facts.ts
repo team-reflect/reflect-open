@@ -1,7 +1,8 @@
-/** Which UI family the app was built for. */
+/**
+ * Which UI family the app was built for.
+ */
 export type AppPlatform = 'desktop' | 'ios' | 'android'
 
-/** Narrows {@link AppPlatform} to the mobile family. */
 export function isMobilePlatform(platform: AppPlatform): boolean {
   return platform !== 'desktop'
 }
@@ -45,6 +46,10 @@ export interface PlatformFacts {
    * The macOS desktop shell (not iPadOS, not browser dev).
    */
   readonly isMacosDesktop: boolean
+  /**
+   * The Swift iOS shell hosts the mobile app.
+   */
+  readonly isSwiftMobile: boolean
   /**
    * Mod renders as ⌘ rather than Ctrl.
    */

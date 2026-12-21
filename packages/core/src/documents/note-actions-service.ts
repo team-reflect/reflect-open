@@ -1,3 +1,4 @@
+import type { PinnedNoteRow } from '@reflect/types'
 import { isIsoDate } from '@reflect/utils'
 import {
   requireGraphSession,
@@ -10,8 +11,7 @@ import type { PathService } from '../ports/path-service.ts'
 import { errorMessage } from '../errors.ts'
 import type { NoteFileService } from '../graph/note-file-service.ts'
 import { dateFromDailyPath, isDaily } from '../graph/paths.ts'
-import type { IndexLifecycleService } from '../indexing/index-lifecycle-service.ts'
-import type { IndexQueryService, PinnedNote } from '../indexing/index-query-service.ts'
+import type { IndexQueryService } from '../indexing/index-query-service.ts'
 import { parseNote } from '../markdown/extract.ts'
 import { dailyDeepLink, noteDeepLink } from '../navigation/deep-link-format.ts'
 import { isPinned } from '../markdown/model.ts'
@@ -21,8 +21,9 @@ import {
   type NoteRowOverlayPatch,
   type NoteRowService,
 } from './note-row-service.ts'
-import type { OpenDocumentsService } from './open-documents-service.ts'
+import type { NoteSessionService } from './note-session-types.ts'
 import { getNextPinOrder, isValidPinOrder } from './pin-order.ts'
+import { noop } from '@ocavue/utils'
 
 /**
  * How a deduped, self-reporting note action ended:
@@ -35,9 +36,7 @@ export type NoteActionOutcome<Result> =
   | { readonly status: 'failed' }
 
 /**
-
  * What a pin action left in the note's frontmatter.
-
  */
 export interface NotePinResult {
   readonly pinned: boolean
@@ -48,9 +47,7 @@ export interface NotePinResult {
 }
 
 /**
-
  * One pin order that {@link NoteActionsService.reorderPinned} wrote.
-
  */
 export interface NotePinOrderWrite {
   readonly path: string
@@ -63,9 +60,7 @@ export interface NoteTrashFailure {
 }
 
 /**
-
  * Which notes went to the trash and which could not, each in request order.
-
  */
 export interface NoteTrashResult {
   readonly succeeded: readonly string[]
@@ -108,7 +103,7 @@ export interface NoteActionsService {
    * when a write fails. Writes nothing when no graph is open.
    */
   reorderPinned(
-    notes: ReadonlyArray<Pick<PinnedNote, 'path' | 'pinnedOrder'>>,
+    notes: ReadonlyArray<Pick<PinnedNoteRow, 'path' | 'pinnedOrder'>>,
   ): Promise<NotePinOrderWrite[]>
   /**
    * Toggle `private` from the state the note's frontmatter holds now. Deduped
@@ -116,26 +111,19 @@ export interface NoteActionsService {
    * failure is reported as an "Updating privacy" operation.
    */
   togglePrivate(path: string): Promise<NoteActionOutcome<{ readonly isPrivate: boolean }>>
-  /**
-   * Whether `path` may be moved to the trash; see {@link canTrashNote}.
-   */
   canTrash(path: string): boolean
   /**
    * Delete a regular note and detach its editor session without flushing.
    *
    * The file goes to the trash: the OS-native trash on desktop, the
-   * graph-local `.reflect/trash/` on mobile (which has no OS trash). It is
-   * recoverable either way, and sync-ignored. Once it is in the trash, the
-   * note-row overlay marks it `trashed` until the index drops it (the desktop
-   * watcher's reindex, or the mobile write echo). Daily notes are
-   * intentionally blocked.
+   * graph-local `.reflect/trash/` on mobile (which has no OS trash). Once it
+   * is in the trash, the note-row overlay marks it `trashed` until the index
+   * drops it. Daily notes are blocked.
    *
-   * The session first pauses persistence and settles its initial load plus any
-   * write already in flight. A lazy-created note that still has no backing file
-   * is deleted by discarding that session alone. Otherwise delete first, discard
-   * second. If the filesystem delete fails, persistence resumes so the mounted
-   * editor remains intact. Only once the file is in trash do we discard the
-   * session; otherwise a normal teardown flush could recreate the deleted file.
+   * A lazy-created note with no backing file is deleted by discarding its
+   * session alone. Otherwise the file is deleted first and the session is
+   * discarded second, because a teardown flush could recreate the file. A
+   * failed delete resumes persistence, so the mounted editor stays intact.
    *
    * Never rejects and reports nothing: a failure comes back in `failed`.
    */
@@ -154,9 +142,8 @@ export interface NoteActionsService {
   /**
    * The most durable deep link the note can have. A daily note is addressed
    * by its date. A regular note is addressed by its frontmatter `id`, minted
-   * here on first use for notes that predate Plan 17's ids or were created
-   * outside Reflect, so the link survives every rename; the id lands through
-   * the session-or-disk frontmatter channel like pin and private do.
+   * here on first use for notes without one, so the link survives every
+   * rename.
    */
   deepLinkFor(path: string): Promise<string>
   /**
@@ -171,8 +158,7 @@ export interface NoteActionsService {
 export interface NoteActionsServiceDeps {
   readonly noteDocuments: NoteDocumentService
   readonly noteFile: NoteFileService
-  readonly openDocuments: OpenDocumentsService
-  readonly indexLifecycle: IndexLifecycleService
+  readonly noteSessions: NoteSessionService
   readonly indexQuery: IndexQueryService
   readonly noteRows: NoteRowService
   readonly progress: ProgressPort
@@ -200,7 +186,7 @@ class NoteActionsServiceImpl implements NoteActionsService {
   }
 
   async togglePinned(path: string): Promise<NoteActionOutcome<NotePinResult>> {
-    const session = this.#deps.graphSession.getState().session
+    const session = this.#deps.graphSession.get().session
     if (session === null) {
       return NO_GRAPH
     }
@@ -211,7 +197,7 @@ class NoteActionsServiceImpl implements NoteActionsService {
   }
 
   async unpin(path: string): Promise<NoteActionOutcome<NotePinResult>> {
-    const session = this.#deps.graphSession.getState().session
+    const session = this.#deps.graphSession.get().session
     if (session === null) {
       return NO_GRAPH
     }
@@ -222,10 +208,10 @@ class NoteActionsServiceImpl implements NoteActionsService {
   }
 
   async reorderPinned(
-    notes: ReadonlyArray<Pick<PinnedNote, 'path' | 'pinnedOrder'>>,
+    notes: ReadonlyArray<Pick<PinnedNoteRow, 'path' | 'pinnedOrder'>>,
   ): Promise<NotePinOrderWrite[]> {
     const { noteRows, graphSession } = this.#deps
-    const session = graphSession.getState().session
+    const session = graphSession.get().session
     if (session === null) {
       return []
     }
@@ -240,12 +226,12 @@ class NoteActionsServiceImpl implements NoteActionsService {
     }
     // The overlay shows every reorder at once; the writes land in call order.
     const run = this.#reorderChain.then(() => this.#writePinOrders(writes, generation))
-    this.#reorderChain = run.catch(() => undefined)
+    this.#reorderChain = run.catch(noop)
     return await run
   }
 
   async togglePrivate(path: string): Promise<NoteActionOutcome<{ readonly isPrivate: boolean }>> {
-    const session = this.#deps.graphSession.getState().session
+    const session = this.#deps.graphSession.get().session
     if (session === null) {
       return NO_GRAPH
     }
@@ -341,7 +327,7 @@ class NoteActionsServiceImpl implements NoteActionsService {
   /**
    * The pinned notes the index lists, or `null` when the index cannot say.
    */
-  async #readIndexedShelf(): Promise<PinnedNote[] | null> {
+  async #readIndexedShelf(): Promise<PinnedNoteRow[] | null> {
     const { indexQuery } = this.#deps
     try {
       return await indexQuery.getPinnedNotes()
@@ -472,15 +458,15 @@ class NoteActionsServiceImpl implements NoteActionsService {
   }
 
   async #trashOne(path: string, generation: number): Promise<void> {
-    const { noteFile, openDocuments, noteRows } = this.#deps
+    const { noteFile, noteSessions, noteRows } = this.#deps
     if (!canTrashNote(path)) {
       throw new Error('Daily notes cannot be deleted')
     }
-    const session = openDocuments.sessionFor(path)
+    const session = noteSessions.existingSessionFor(path)
     const unpersisted = await session?.prepareDelete()
     if (session !== null && unpersisted === true) {
       noteRows.setOverlay(path, generation, { trashed: true })
-      session.discard()
+      noteSessions.discardSession(path)
       return
     }
     try {
@@ -491,15 +477,12 @@ class NoteActionsServiceImpl implements NoteActionsService {
     }
     // Marked only once the file is gone: a note that fails stays listed.
     noteRows.setOverlay(path, generation, { trashed: true })
-    session?.discard()
-    const currentSession = openDocuments.sessionFor(path)
-    if (currentSession !== session) {
-      currentSession?.discard()
-    }
+    // A view may have opened the note while the delete ran.
+    noteSessions.discardSession(path)
   }
 
   async #deepLinkFor(path: string, session: GraphSession): Promise<string> {
-    const { noteDocuments, id, indexLifecycle } = this.#deps
+    const { noteDocuments, id } = this.#deps
     if (isDaily(path)) {
       const date = dateFromDailyPath(path)
       // Calendar-validated like the router: a daily/ file with an impossible
@@ -518,19 +501,6 @@ class NoteActionsServiceImpl implements NoteActionsService {
     }
     const minted = id.noteId()
     await noteDocuments.commitFrontmatter(path, { id: minted }, session.generation)
-    // Resolution reads the index, which trails local writes by a watcher
-    // debounce: index the mint now so the copied link resolves immediately.
-    // Best-effort: the watcher pass covers this on its own schedule anyway.
-    if (session.indexGeneration !== null) {
-      try {
-        await indexLifecycle.indexNote(path, {
-          generation: session.indexGeneration,
-          fileGeneration: session.generation,
-        })
-      } catch {
-        // the copied link still works once the watcher reindexes the note
-      }
-    }
     return noteDeepLink(minted)
   }
 }

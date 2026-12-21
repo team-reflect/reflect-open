@@ -1,0 +1,90 @@
+import { useEffect, useState, type ReactElement } from 'react'
+import { FormProvider } from 'react-hook-form'
+import { ConnectGitHostFields } from '@/components/settings/connect-git-host-form.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@/mobile/scroll-drawer.tsx'
+import { useConnectGitHostForm } from '@/hooks/use-connect-git-host-form.ts'
+
+interface ConnectGitHostDrawerProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /**
+   * The remote to prefill: an HTTPS remote that needs a sign-in.
+   */
+  remoteUrl?: string | undefined
+}
+
+/**
+ * The mobile "Other host" bottom sheet: a Drawer shell over
+ * {@link useConnectGitHostForm}, the same form as desktop's dialog. The body
+ * unmounts once the sheet has finished closing, so a dismissed half-filled
+ * form does not come back on the next open.
+ */
+export function ConnectGitHostDrawer({
+  open,
+  onOpenChange,
+  remoteUrl,
+}: ConnectGitHostDrawerProps): ReactElement {
+  // A swipe cannot dismiss the sheet while the host is being asked.
+  const [pending, setPending] = useState(false)
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !pending) {
+          onOpenChange(next)
+        }
+      }}
+    >
+      <DrawerContent aria-label="Other host">
+        <ConnectGitHostSheet
+          remoteUrl={remoteUrl}
+          onClose={() => onOpenChange(false)}
+          onPendingChange={setPending}
+        />
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+function ConnectGitHostSheet({
+  remoteUrl,
+  onClose,
+  onPendingChange,
+}: {
+  remoteUrl: string | undefined
+  onClose: () => void
+  onPendingChange: (pending: boolean) => void
+}): ReactElement {
+  const { form, submit } = useConnectGitHostForm({ remoteUrl, onDone: onClose })
+  const pending = form.formState.isSubmitting
+  const updating = remoteUrl !== undefined
+  useEffect(() => {
+    onPendingChange(pending)
+  }, [pending, onPendingChange])
+
+  return (
+    <>
+      <DrawerTitle>{updating ? 'Update sign-in' : 'Other host'}</DrawerTitle>
+      <DrawerBody>
+        <FormProvider {...form}>
+          <ConnectGitHostFields
+            onSubmit={submit}
+            updating={updating}
+            actions={({ pending, canSubmit }) => (
+              <Button type="submit" disabled={!canSubmit}>
+                {updating
+                  ? pending
+                    ? 'Updating…'
+                    : 'Update sign-in'
+                  : pending
+                    ? 'Connecting…'
+                    : 'Connect'}
+              </Button>
+            )}
+          />
+        </FormProvider>
+      </DrawerBody>
+    </>
+  )
+}

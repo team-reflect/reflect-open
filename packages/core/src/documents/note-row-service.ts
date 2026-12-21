@@ -1,16 +1,14 @@
-import type { GraphSessionSource } from '../graph/graph-session.ts'
-import type { NoteRow, PinnedNote } from '../indexing/index-query-service.ts'
+import type { NoteRow, PinnedNoteRow } from '@reflect/types'
+import { isShallowEqual } from '@ocavue/utils'
+import type { GraphSession } from '../graph/graph-session.ts'
+import { combineStores, deriveStore, WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import { isValidPinOrder } from './pin-order.ts'
 
 /**
- * Index-row fields an action may assert ahead of the re-index: a pin
- * (`isPinned`, `pinnedOrder`), a private toggle (`isPrivate`), a publish
- * (`gistUrl`, `gistStale`), and a trash (`trashed`: the note is gone from
- * lists until the index drops its row). These overlays are short-lived
- * read-model facts that retire as soon as the index catches up. As a *stored*
- * value every field is concrete: an `undefined` field is stripped before it
- * lands.
+ * Index-row fields an action may assert ahead of the re-index. Each field
+ * retires once the index catches up. `trashed` hides the note from lists until
+ * the index drops its row. A stored overlay never holds an `undefined` field.
  */
 export interface NoteRowOverlay {
   readonly isPinned?: boolean
@@ -43,9 +41,7 @@ export type NoteRowFacts = {
 }
 
 /**
-
  * A listed note's {@link NoteRowFacts}, keyed by its path.
-
  */
 export type NoteListRowFacts = NoteRowFacts & { readonly path: string }
 
@@ -91,24 +87,19 @@ const EMPTY_OVERLAYS: ReadonlyMap<string, NoteRowOverlay> = new Map()
 /**
  * The optimistic read overlay for note index rows (Plan 12 follow-up).
  *
- * The index lags an in-app frontmatter write by one watcher round-trip, so a
- * just-published, just-pinned, or just-trashed note would briefly read as it
- * was. Rather than each surface carrying its own pending-state "bridge", the
- * optimism lives **once, in the read model**: an action records what it just
- * wrote, the reader merges it over the index row, and it retires the moment
- * the index agrees. Every reader sees a single consistent value, so there is
- * no second value to disagree.
+ * The index lags an in-app frontmatter write by one watcher round-trip. An
+ * action records what it wrote, readers merge it over the index row, and it
+ * retires once the index agrees, so every reader sees one value.
  *
- * Each entry is keyed by graph-relative path and stamped with the **graph
- * generation** it was written under. A reader only sees overlays matching its
- * current generation, so an action that resolves *after* a graph switch can't
- * surface on the new graph (its generation no longer matches): a path shared
- * across graphs never shows the wrong note's state. {@link NoteRowService.reset}
- * on graph teardown is then just memory hygiene, not load-bearing for
- * correctness. Readers and reconciles act on the open graph's generation;
- * writers pass the generation their action captured.
+ * Each entry is keyed by graph-relative path and stamped with the graph
+ * generation it was written under. Readers and reconciles see only the open
+ * graph's generation, so an action that resolves after a graph switch stays
+ * hidden. Writers pass the generation their action captured.
+ *
+ * Its value is every overlay on the open graph, by path. The same map is
+ * returned until an overlay on the open graph changes, or the open graph does.
  */
-export interface NoteRowService {
+export interface NoteRowService extends Store<ReadonlyMap<string, NoteRowOverlay>> {
   /**
    * Record an optimistic patch for `path` under the `generation` it was written
    * in, reflected by every reader of that path on that graph until the index
@@ -116,8 +107,7 @@ export interface NoteRowService {
    * patch from a newer generation replaces a stale one. An unpin
    * (`isPinned: false`) drops a recorded `pinnedOrder`, and any patch without
    * `trashed` drops a recorded `trashed` (the note is acted on, so it exists).
-   * An empty patch (or one that is all `undefined`) is ignored: it would only
-   * leave a non-reconcilable entry and leak `undefined` into merged rows.
+   * An empty or all-`undefined` patch is ignored.
    */
   setOverlay(path: string, generation: number, patch: NoteRowOverlayPatch): void
   /**
@@ -126,16 +116,6 @@ export interface NoteRowService {
    * action's value stays.
    */
   dropOverlay(path: string, generation: number, patch: NoteRowOverlayPatch): void
-  /**
-   * The overlay for `path` on the open graph, or `null` when none applies or no graph is open.
-   */
-  getOverlay(path: string): NoteRowOverlay | null
-  /**
-   * Every overlay on the open graph, by path. The same map is returned until
-   * an overlay or the graph changes, so it is a stable snapshot for a store
-   * subscription.
-   */
-  getOverlays(): ReadonlyMap<string, NoteRowOverlay>
   /**
    * Every overlay on `generation`, by path.
    */
@@ -155,16 +135,10 @@ export interface NoteRowService {
    * Drop every overlay: graph teardown reclaims memory (correctness is by generation).
    */
   reset(): void
-  /**
-   * Call `listener` whenever an overlay or the open graph changes.
-   */
-  subscribe(listener: () => void): Unlisten
 }
 
 /**
-
  * Strip `undefined` fields: an all-`undefined` patch must never be stored.
-
  */
 function definedFields(patch: NoteRowOverlayPatch): MutableNoteRowOverlay {
   const result: Record<string, unknown> = {}
@@ -177,9 +151,7 @@ function definedFields(patch: NoteRowOverlayPatch): MutableNoteRowOverlay {
 }
 
 /**
-
  * Copy the `overlay` fields that `row` carries onto it; `null` when none changes a value.
-
  */
 function mergeOverlay<Row extends object>(row: Row, overlay: NoteRowOverlay): Row | null {
   let merged: Row | null = null
@@ -252,15 +224,15 @@ function sortsAfter(order: number | null | undefined, other: number | null | und
  * Returns `pinned` itself when nothing changes.
  */
 export function applyPinnedNoteOverlays(
-  pinned: readonly PinnedNote[],
+  pinned: readonly PinnedNoteRow[],
   overlays: ReadonlyMap<string, NoteRowOverlay>,
-  preview: (path: string) => PinnedNote,
-): readonly PinnedNote[] {
+  preview: (path: string) => PinnedNoteRow,
+): readonly PinnedNoteRow[] {
   if (overlays.size === 0) {
     return pinned
   }
   let changed = false
-  const shelf: PinnedNote[] = []
+  const shelf: PinnedNoteRow[] = []
   for (const note of pinned) {
     const overlay = overlays.get(note.path)
     if (overlay?.trashed === true || overlay?.isPinned === false) {
@@ -283,7 +255,7 @@ export function applyPinnedNoteOverlays(
     return pinned
   }
   // Stable insertion sort: notes the overlays did not move keep the index's order.
-  const sorted: PinnedNote[] = []
+  const sorted: PinnedNoteRow[] = []
   for (const note of shelf) {
     const at = sorted.findIndex((placed) => sortsAfter(placed.pinnedOrder, note.pinnedOrder))
     if (at === -1) {
@@ -296,9 +268,7 @@ export function applyPinnedNoteOverlays(
 }
 
 /**
-
  * The overlay with the fields `row` agrees with removed; `null` when none agrees.
-
  */
 function retireAgreeing(overlay: NoteRowOverlay, row: NoteRowFacts): MutableNoteRowOverlay | null {
   const remaining: MutableNoteRowOverlay = { ...overlay }
@@ -314,29 +284,36 @@ function retireAgreeing(overlay: NoteRowOverlay, row: NoteRowFacts): MutableNote
 }
 
 export interface NoteRowServiceDeps {
-  readonly graphSession: GraphSessionSource & { subscribe: (listener: () => void) => Unlisten }
+  readonly graphSession: Store<{ readonly session: GraphSession | null }>
 }
 
 class NoteRowServiceImpl implements NoteRowService {
-  readonly #deps: NoteRowServiceDeps
-  readonly #overlays = new Map<string, OverlayEntry>()
-  readonly #listeners = new Set<() => void>()
-  #snapshot: { generation: number; overlays: ReadonlyMap<string, NoteRowOverlay> } | null = null
+  readonly #entries = new WritableStore<ReadonlyMap<string, OverlayEntry>>(new Map())
+  readonly #generation: Store<number | null>
+  readonly #overlays: Store<ReadonlyMap<string, NoteRowOverlay>>
 
   constructor(deps: NoteRowServiceDeps) {
-    this.#deps = deps
+    this.#generation = deriveStore(deps.graphSession, (graph) => graph.session?.generation ?? null)
+    this.#overlays = combineStores(
+      [this.#entries, this.#generation],
+      (entries, generation) => {
+        return generation === null ? EMPTY_OVERLAYS : collectOverlays(entries, generation)
+      },
+      isShallowEqual,
+    )
   }
+
+  readonly get = (): ReadonlyMap<string, NoteRowOverlay> => this.#overlays.get()
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#overlays.subscribe(listener)
 
   setOverlay(path: string, generation: number, patch: NoteRowOverlayPatch): void {
     const defined = definedFields(patch)
     if (Object.keys(defined).length === 0) {
       return
     }
-    const existing = this.#overlays.get(path)
-    // Never let an older generation's late write clobber a newer graph's overlay.
-    // Rust already rejects stale-generation file writes before an action reaches
-    // here, so this is defence in depth: the store owns the invariant rather
-    // than trusting the caller.
+    const existing = this.#entries.get().get(path)
+    // An older generation's late write never replaces a newer overlay. Rust
+    // also rejects stale-generation writes; the store owns the invariant too.
     if (existing !== undefined && existing.generation > generation) {
       return
     }
@@ -348,12 +325,13 @@ class NoteRowServiceImpl implements NoteRowService {
     if (defined.trashed === undefined) {
       delete base.trashed
     }
-    this.#overlays.set(path, { generation, overlay: { ...base, ...defined } })
-    this.#emit()
+    const entries = new Map(this.#entries.get())
+    entries.set(path, { generation, overlay: { ...base, ...defined } })
+    this.#entries.set(entries)
   }
 
   dropOverlay(path: string, generation: number, patch: NoteRowOverlayPatch): void {
-    const entry = this.#overlays.get(path)
+    const entry = this.#entries.get().get(path)
     if (entry === undefined || entry.generation !== generation) {
       return
     }
@@ -367,134 +345,113 @@ class NoteRowServiceImpl implements NoteRowService {
       }
     }
     if (dropped) {
-      this.#store(path, generation, remaining)
-      this.#emit()
+      const entries = new Map(this.#entries.get())
+      storeEntry(entries, path, generation, remaining)
+      this.#entries.set(entries)
     }
-  }
-
-  getOverlay(path: string): NoteRowOverlay | null {
-    const generation = this.#openGeneration()
-    if (generation === null) {
-      return null
-    }
-    const entry = this.#overlays.get(path)
-    return entry !== undefined && entry.generation === generation ? entry.overlay : null
-  }
-
-  getOverlays(): ReadonlyMap<string, NoteRowOverlay> {
-    const generation = this.#openGeneration()
-    if (generation === null) {
-      return EMPTY_OVERLAYS
-    }
-    if (this.#snapshot?.generation !== generation) {
-      this.#snapshot = { generation, overlays: this.#collect(generation) }
-    }
-    return this.#snapshot.overlays
   }
 
   getOverlaysOn(generation: number): ReadonlyMap<string, NoteRowOverlay> {
-    return this.#snapshot?.generation === generation
-      ? this.#snapshot.overlays
-      : this.#collect(generation)
+    return generation === this.#generation.get()
+      ? this.get()
+      : collectOverlays(this.#entries.get(), generation)
   }
 
   reconcile(path: string, row: NoteRowFacts | null): void {
-    const generation = this.#openGeneration()
-    if (generation !== null && this.#reconcileEntry(path, generation, row)) {
-      this.#emit()
+    const generation = this.#generation.get()
+    if (generation === null) {
+      return
+    }
+    const entries = new Map(this.#entries.get())
+    if (reconcileEntry(entries, path, generation, row)) {
+      this.#entries.set(entries)
     }
   }
 
   reconcileRows(rows: readonly NoteListRowFacts[], options?: NoteRowReconcileOptions): void {
-    const generation = this.#openGeneration()
+    const generation = this.#generation.get()
     if (generation === null) {
       return
     }
+    const previous = this.#entries.get()
+    const entries = new Map(previous)
     let changed = false
     for (const row of rows) {
-      changed = this.#reconcileEntry(row.path, generation, row) || changed
+      changed = reconcileEntry(entries, row.path, generation, row) || changed
     }
     if (options?.complete === true) {
       const listed = new Set(rows.map((row) => row.path))
-      for (const [path, entry] of this.#overlays) {
+      for (const [path, entry] of previous) {
         if (!listed.has(path) && entry.generation === generation) {
-          changed = this.#reconcileEntry(path, generation, null) || changed
+          changed = reconcileEntry(entries, path, generation, null) || changed
         }
       }
     }
     if (changed) {
-      this.#emit()
+      this.#entries.set(entries)
     }
   }
 
   reset(): void {
-    if (this.#overlays.size === 0) {
+    if (this.#entries.get().size === 0) {
       return
     }
-    this.#overlays.clear()
-    this.#emit()
+    this.#entries.set(new Map())
   }
+}
 
-  subscribe(listener: () => void): Unlisten {
-    this.#listeners.add(listener)
-    const stopGraph = this.#deps.graphSession.subscribe(listener)
-    return () => {
-      this.#listeners.delete(listener)
-      stopGraph()
+function storeEntry(
+  entries: Map<string, OverlayEntry>,
+  path: string,
+  generation: number,
+  overlay: MutableNoteRowOverlay,
+): void {
+  if (Object.keys(overlay).length === 0) {
+    entries.delete(path)
+  } else {
+    entries.set(path, { generation, overlay })
+  }
+}
+
+function collectOverlays(
+  entries: ReadonlyMap<string, OverlayEntry>,
+  generation: number,
+): ReadonlyMap<string, NoteRowOverlay> {
+  const current = new Map<string, NoteRowOverlay>()
+  for (const [path, entry] of entries) {
+    if (entry.generation === generation) {
+      current.set(path, entry.overlay)
     }
   }
+  return current.size === 0 ? EMPTY_OVERLAYS : current
+}
 
-  #emit(): void {
-    this.#snapshot = null
-    for (const listener of this.#listeners) {
-      listener()
-    }
+/**
+ * Reconcile one entry of `entries` in place; `true` when it changed.
+ */
+function reconcileEntry(
+  entries: Map<string, OverlayEntry>,
+  path: string,
+  generation: number,
+  row: NoteRowFacts | null,
+): boolean {
+  const entry = entries.get(path)
+  if (entry === undefined || entry.generation !== generation) {
+    return false
   }
-
-  #store(path: string, generation: number, overlay: MutableNoteRowOverlay): void {
-    if (Object.keys(overlay).length === 0) {
-      this.#overlays.delete(path)
-    } else {
-      this.#overlays.set(path, { generation, overlay })
-    }
-  }
-
-  #openGeneration(): number | null {
-    return this.#deps.graphSession.getState().session?.generation ?? null
-  }
-
-  #collect(generation: number): ReadonlyMap<string, NoteRowOverlay> {
-    const current = new Map<string, NoteRowOverlay>()
-    for (const [path, entry] of this.#overlays) {
-      if (entry.generation === generation) {
-        current.set(path, entry.overlay)
-      }
-    }
-    return current.size === 0 ? EMPTY_OVERLAYS : current
-  }
-
-  /**
-   * Reconcile one entry without emitting; `true` when it changed.
-   */
-  #reconcileEntry(path: string, generation: number, row: NoteRowFacts | null): boolean {
-    const entry = this.#overlays.get(path)
-    if (entry === undefined || entry.generation !== generation) {
+  if (row === null) {
+    if (entry.overlay.trashed !== true) {
       return false
     }
-    if (row === null) {
-      if (entry.overlay.trashed !== true) {
-        return false
-      }
-      this.#overlays.delete(path)
-      return true
-    }
-    const remaining = retireAgreeing(entry.overlay, row)
-    if (remaining === null) {
-      return false
-    }
-    this.#store(path, generation, remaining)
+    entries.delete(path)
     return true
   }
+  const remaining = retireAgreeing(entry.overlay, row)
+  if (remaining === null) {
+    return false
+  }
+  storeEntry(entries, path, generation, remaining)
+  return true
 }
 
 export function createNoteRowService(deps: NoteRowServiceDeps): NoteRowService {

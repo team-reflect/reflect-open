@@ -1,4 +1,5 @@
 import type { MaybePromise } from '@reflect/utils'
+import type { EventName, FileChange } from '@reflect/types'
 import { z } from 'zod'
 import type { LoggerService } from '../ports/logger-service.ts'
 import { createFanOut, listenNow, type FanOut, type IpcBridgeService } from '../ipc/ipc-service.ts'
@@ -7,50 +8,40 @@ import type { Unlisten } from '../unlisten.ts'
 /**
  * Event name the Rust watcher emits tracked-file changes on.
  */
-export const FILE_CHANGES_EVENT = 'index:changed'
+export const FILE_CHANGES_EVENT = 'index:changed' satisfies EventName
 
 /**
  * Event name the Rust watcher emits when only a full reconcile can tell what
  * changed: a visible folder was created, renamed, or removed, and no platform
  * enumerates its descendants per file. Carries no payload.
  */
-export const RECONCILE_EVENT = 'index:reconcile'
+export const RECONCILE_EVENT = 'index:reconcile' satisfies EventName
 
-const fileChangeSchema = z.object({
+const fileChangeSchema: z.ZodType<FileChange> = z.object({
   path: z.string(),
   kind: z.enum(['upsert', 'remove']),
   /**
-   * The file's last-modified time (epoch ms), present on upserts. The re-index
-   * path stamps `notes.mtime` from it; removes (and older payloads) omit it.
+   * The file's last-modified time (epoch ms), present on upserts. Removes
+   * omit it.
    */
   modifiedMs: z.number().optional(),
 })
 const fileChangesSchema = z.array(fileChangeSchema)
-const voidSchema = z.null()
+
+export type { FileChange }
 
 /**
- * A single tracked change.
- */
-export type FileChange = z.infer<typeof fileChangeSchema>
-
-/**
- * Where a batch came from. Most consumers ignore it; the ones that must tell
- * this device's own writes from everything else (the sync engine's dirty
- * mark, the iCloud shadow base) branch on it instead of guessing from
- * timing or content.
+ * Where a batch came from, so a reader can tell this device's own writes
+ * from everything else without guessing from timing or content.
  *
  * - `external`: observed on disk by the Rust watcher or the iCloud metadata
  *   query: another app, another device, or an echo of our own write.
- * - `own-write`: a write this app just made (the mobile write echo, a
- *   conflict resolution).
+ * - `own-write`: a write this app just made.
  * - `pull`: files a Git pull wrote.
  * - `icloud-sweep`: files the iCloud conflict sweep wrote.
  */
 export type FileChangeSource = 'external' | 'own-write' | 'pull' | 'icloud-sweep'
 
-/**
- * One delivery on the file-change stream.
- */
 export interface FileChangeBatch {
   changes: FileChange[]
   source: FileChangeSource
@@ -76,35 +67,25 @@ export interface FileChangeService {
   subscribeReconcile(listener: () => void): Unlisten
   /**
    * Fan an in-process batch to every {@link subscribe} listener, exactly as
-   * if the watcher had reported it. Writes a sync pull applies must reach
-   * open editors and the index even before the watcher runs.
+   * if the watcher had reported it, so the writes reach open editors and
+   * the index before the watcher runs.
    */
   emit(batch: FileChangeBatch): void
   /**
    * Report changes a write command just made, after the write has landed.
-   * The change stream hears the batch (tagged `own-write`) only when
-   * `echoOwnWrites` is on.
+   * The change stream hears the batch, tagged `own-write`.
    */
   reportOwnWrite(changes: readonly FileChange[]): void
   /**
    * Start (or restart) the native watcher for the active graph.
    */
   startWatcher(): MaybePromise<void>
-  /**
-   * Stop the native watcher.
-   */
   stopWatcher(): MaybePromise<void>
 }
 
 export interface FileChangeServiceDeps {
   readonly ipc: IpcBridgeService
   readonly logger: LoggerService
-  /**
-   * Echo own writes onto the change stream. Hosts without a file watcher
-   * (mobile) turn it on, so the derived layer sees local writes the way the
-   * desktop watcher reports them.
-   */
-  readonly echoOwnWrites: boolean
 }
 
 class FileChangeServiceImpl implements FileChangeService {
@@ -143,17 +124,15 @@ class FileChangeServiceImpl implements FileChangeService {
   }
 
   reportOwnWrite(changes: readonly FileChange[]): void {
-    if (this.#deps.echoOwnWrites) {
-      this.#batches.emit({ changes: [...changes], source: 'own-write' })
-    }
+    this.#batches.emit({ changes: [...changes], source: 'own-write' })
   }
 
   async startWatcher(): Promise<void> {
-    await this.#deps.ipc.call('watch_start', {}, voidSchema)
+    await this.#deps.ipc.call('watch_start', {})
   }
 
   async stopWatcher(): Promise<void> {
-    await this.#deps.ipc.call('watch_stop', {}, voidSchema)
+    await this.#deps.ipc.call('watch_stop', {})
   }
 
   #listenNative(event: string, handler: (payload: unknown) => void): Unlisten {

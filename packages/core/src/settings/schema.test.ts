@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CHAT_SYSTEM_PROMPT_MAX_LENGTH, DEFAULT_SETTINGS, settingsSchema } from './schema.ts'
+import {
+  CHAT_SYSTEM_PROMPT_MAX_LENGTH,
+  DEFAULT_SETTINGS,
+  resolveAllNotesPinnedFirst,
+  settingsSchema,
+} from './schema.ts'
 
 describe('settingsSchema', () => {
   it('defaults every key on an empty document (fresh install)', () => {
@@ -9,14 +14,17 @@ describe('settingsSchema', () => {
       editorDefaultBullet: true,
       editorBulletAfterHeading: true,
       editorSmoothCaretAnimation: true,
+      editorSelectionAiButton: true,
       editorTextSize: 'small',
       editorFullWidth: false,
       sidebarWidth: 260,
       contextSidebarWidth: 320,
       semanticSearchEnabled: false,
+      autoInstallUpdates: true,
       describeAssets: true,
       transcriptionFormat: true,
       transcriptionPrompt: '',
+      quickNoteParent: '',
       contactsEnabled: false,
       mobileOnboarded: false,
       mobileStorage: 'local',
@@ -26,6 +34,7 @@ describe('settingsSchema', () => {
       dateFormat: 'mdy',
       weekStartDay: 'monday',
       allNotesFilterTags: ['book', 'link', 'person'],
+      allNotesPinnedFirst: 'auto',
       calendarEnabled: false,
       calendarIds: [],
       graphColors: {},
@@ -34,20 +43,24 @@ describe('settingsSchema', () => {
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
+      chatgptPlanNoticeShown: false,
     })
     expect(DEFAULT_SETTINGS.editorMarkdownSyntax).toBe('hide')
     expect(DEFAULT_SETTINGS.editorSpellCheck).toBe(true)
     expect(DEFAULT_SETTINGS.editorDefaultBullet).toBe(true)
     expect(DEFAULT_SETTINGS.editorBulletAfterHeading).toBe(true)
     expect(DEFAULT_SETTINGS.editorSmoothCaretAnimation).toBe(true)
+    expect(DEFAULT_SETTINGS.editorSelectionAiButton).toBe(true)
     expect(DEFAULT_SETTINGS.editorTextSize).toBe('small')
     expect(DEFAULT_SETTINGS.editorFullWidth).toBe(false)
     expect(DEFAULT_SETTINGS.sidebarWidth).toBe(260)
     expect(DEFAULT_SETTINGS.contextSidebarWidth).toBe(320)
     expect(DEFAULT_SETTINGS.semanticSearchEnabled).toBe(false)
+    expect(DEFAULT_SETTINGS.autoInstallUpdates).toBe(true)
     expect(DEFAULT_SETTINGS.describeAssets).toBe(true)
     expect(DEFAULT_SETTINGS.transcriptionFormat).toBe(true)
     expect(DEFAULT_SETTINGS.transcriptionPrompt).toBe('')
+    expect(DEFAULT_SETTINGS.quickNoteParent).toBe('')
     expect(DEFAULT_SETTINGS.contactsEnabled).toBe(false)
     expect(DEFAULT_SETTINGS.mobileOnboarded).toBe(false)
     expect(DEFAULT_SETTINGS.mobileStorage).toBe('local')
@@ -88,6 +101,9 @@ describe('settingsSchema', () => {
     expect(
       settingsSchema.parse({ editorSmoothCaretAnimation: true }).editorSmoothCaretAnimation,
     ).toBe(true)
+    expect(settingsSchema.parse({ editorSelectionAiButton: false }).editorSelectionAiButton).toBe(
+      false,
+    )
     expect(settingsSchema.parse({ editorTextSize: 'small' }).editorTextSize).toBe('small')
     expect(settingsSchema.parse({ editorTextSize: 'medium' }).editorTextSize).toBe('medium')
     expect(settingsSchema.parse({ editorTextSize: 'large' }).editorTextSize).toBe('large')
@@ -127,6 +143,16 @@ describe('settingsSchema', () => {
     expect(
       settingsSchema.parse({ transcriptionPrompt: 'x'.repeat(600) }).transcriptionPrompt,
     ).toHaveLength(500)
+    expect(settingsSchema.parse({ quickNoteParent: ' [[Inbox]] ' }).quickNoteParent).toBe(
+      '[[Inbox]]',
+    )
+    expect(settingsSchema.parse({ quickNoteParent: 'My\n  inbox' }).quickNoteParent).toBe(
+      'My inbox',
+    )
+    expect(settingsSchema.parse({ quickNoteParent: 'x'.repeat(300) }).quickNoteParent).toHaveLength(
+      200,
+    )
+    expect(settingsSchema.parse({ autoInstallUpdates: false }).autoInstallUpdates).toBe(false)
     expect(settingsSchema.parse({ contactsEnabled: true }).contactsEnabled).toBe(true)
     expect(settingsSchema.parse({ contactsEnabled: false }).contactsEnabled).toBe(false)
     expect(settingsSchema.parse({ allNotesFilterTags: ['meeting'] }).allNotesFilterTags).toEqual([
@@ -176,6 +202,9 @@ describe('settingsSchema', () => {
     expect(settingsSchema.parse({ editorSmoothCaretAnimation: 0 }).editorSmoothCaretAnimation).toBe(
       true,
     )
+    expect(settingsSchema.parse({ editorSelectionAiButton: 'no' }).editorSelectionAiButton).toBe(
+      true,
+    )
     expect(settingsSchema.parse({ editorTextSize: 'huge' }).editorTextSize).toBe('small')
     expect(settingsSchema.parse({ editorTextSize: 3 }).editorTextSize).toBe('small')
     expect(settingsSchema.parse({ editorFullWidth: 'yes' }).editorFullWidth).toBe(false)
@@ -207,6 +236,8 @@ describe('settingsSchema', () => {
     expect(settingsSchema.parse({ transcriptionFormat: 0 }).transcriptionFormat).toBe(true)
     expect(settingsSchema.parse({ transcriptionPrompt: 42 }).transcriptionPrompt).toBe('')
     expect(settingsSchema.parse({ transcriptionPrompt: null }).transcriptionPrompt).toBe('')
+    expect(settingsSchema.parse({ quickNoteParent: 42 }).quickNoteParent).toBe('')
+    expect(settingsSchema.parse({ autoInstallUpdates: 'no' }).autoInstallUpdates).toBe(true)
     expect(settingsSchema.parse({ contactsEnabled: 'yes' }).contactsEnabled).toBe(false)
     expect(settingsSchema.parse({ contactsEnabled: 1 }).contactsEnabled).toBe(false)
     expect(settingsSchema.parse({ allNotesFilterTags: 'book' }).allNotesFilterTags).toEqual([
@@ -236,14 +267,17 @@ describe('settingsSchema', () => {
       editorDefaultBullet: true,
       editorBulletAfterHeading: true,
       editorSmoothCaretAnimation: true,
+      editorSelectionAiButton: true,
       editorTextSize: 'small',
       editorFullWidth: false,
       sidebarWidth: 260,
       contextSidebarWidth: 320,
       semanticSearchEnabled: false,
+      autoInstallUpdates: true,
       describeAssets: true,
       transcriptionFormat: true,
       transcriptionPrompt: '',
+      quickNoteParent: '',
       contactsEnabled: false,
       mobileOnboarded: false,
       mobileStorage: 'local',
@@ -253,6 +287,7 @@ describe('settingsSchema', () => {
       dateFormat: 'mdy',
       weekStartDay: 'monday',
       allNotesFilterTags: ['book', 'link', 'person'],
+      allNotesPinnedFirst: 'auto',
       calendarEnabled: false,
       calendarIds: [],
       graphColors: {},
@@ -261,7 +296,22 @@ describe('settingsSchema', () => {
       chatModelSelection: null,
       chatSystemPrompt: '',
       aiPrompts: [],
+      chatgptPlanNoticeShown: false,
       futureKey: true,
+    })
+  })
+
+  describe('allNotesPinnedFirst', () => {
+    it('follows the platform on auto and the choice otherwise', () => {
+      expect(resolveAllNotesPinnedFirst('auto', 'desktop')).toBe(false)
+      expect(resolveAllNotesPinnedFirst('auto', 'ios')).toBe(true)
+      expect(resolveAllNotesPinnedFirst('auto', 'android')).toBe(true)
+      expect(resolveAllNotesPinnedFirst('on', 'desktop')).toBe(true)
+      expect(resolveAllNotesPinnedFirst('off', 'ios')).toBe(false)
+    })
+
+    it('falls back to auto for an unknown value', () => {
+      expect(settingsSchema.parse({ allNotesPinnedFirst: true }).allNotesPinnedFirst).toBe('auto')
     })
   })
 

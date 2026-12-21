@@ -6,7 +6,7 @@ import { foldTag } from './keys.ts'
 import { parseInlineLink } from './link-syntax.ts'
 import { headingLevelOf } from './node-types.ts'
 import { buildPlainText, stripAtxHeadingMarks, unescapeMarkdownText } from './plain-text.ts'
-import { projectTasks } from './task-ast.ts'
+import { projectTasks } from './task-project.ts'
 import { isWikiNodeName, wikiBracketStart } from './wiki-nodes.ts'
 import type {
   AssetRef,
@@ -19,36 +19,37 @@ import type {
 } from './model.ts'
 
 /**
- * Extraction (Plan 03): one walk of the Lezer tree derives every entity the
- * indexer (Plan 04) consumes. All positions are mapped back to **original-file**
- * coordinates by adding the frontmatter `bodyOffset`. Pure and unit-tested.
+ * Extraction (Plan 03): one walk of the Lezer tree derives every indexed
+ * entity. All positions are original-file offsets: body offsets plus the
+ * frontmatter `bodyOffset`.
  *
- * Note: `@lezer/markdown` does not emit nodes for plain text — text is the gaps
- * between markup. So plain-text is the body minus the syntax ("*Mark*"/URL)
- * ranges, and tags are scanned from the body while skipping code/URL regions.
+ * `@lezer/markdown` emits no nodes for plain text, so plain text is the body
+ * minus the syntax ranges, and tags are scanned from the body outside code and URLs.
  */
 
 // A `#tag`: boundary, a leading letter, then tag chars. Excludes `##`, `#123`, `a#b`.
 const TAG_RE = /(^|\s)#(\p{L}[\p{L}\p{N}/_-]*)/gu
-// The name grammar alone (no `#`, anchored) — the single source for "could
-// this string ever be a tag?" checks (e.g. settings' pinned filter tags).
+// The tag name grammar alone (no `#`, anchored).
 const TAG_NAME_RE = /^\p{L}[\p{L}\p{N}/_-]*$/u
 
 /**
- * Is `value` a possible tag name (the `#tag` grammar without the `#`)? A name
- * this rejects — spaces, leading digit, empty — can never be produced by the
- * indexer, so a filter built on it would match nothing, forever.
+ * Whether `value` is a possible tag name (the `#tag` grammar without the `#`).
+ * The indexer never produces a name this rejects.
  */
 export function isTagName(value: string): boolean {
   return TAG_NAME_RE.test(value)
 }
 
-/** Names whose source range is markup to drop from plain text. */
+/**
+ * Names whose source range is markup to drop from plain text.
+ */
 function isSyntaxNode(name: string): boolean {
   return name.endsWith('Mark') || name === 'URL' || name === 'CodeInfo' || name === 'TaskMarker'
 }
 
-/** Names whose range should not yield tags (code keeps `#` literal; URLs have `#frag`). */
+/**
+ * Names whose range should not yield tags (code keeps `#` literal; URLs have `#frag`).
+ */
 function isTagExcludedNode(name: string): boolean {
   return (
     name === 'InlineCode' ||
@@ -71,7 +72,9 @@ function cleanHeadingText(raw: string): string {
   return unescapeMarkdownText(stripAtxHeadingMarks(raw))
 }
 
-/** GitHub-style anchor slug. */
+/**
+ * GitHub-style anchor slug.
+ */
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -87,7 +90,7 @@ function hostOf(href: string): string | undefined {
       return url.hostname
     }
   } catch {
-    // relative or non-URL href — no domain
+    // A relative or non-URL href has no domain.
   }
   return undefined
 }
@@ -103,11 +106,9 @@ function isAssetHref(href: string): boolean {
  * Every graph-relative path an authored attachment reference can mean, in
  * resolution order.
  *
- * `assets/x.png` is genuinely two things: Reflect has always written it
- * vault-root relative, while CommonMark and Obsidian read it as
- * source-relative. Both spellings are kept so neither an old Reflect note nor
- * an imported vault loses its images. The index stores both, which is inert
- * because only a path that exists on disk is ever consulted.
+ * Reflect writes `assets/x.png` vault-root relative, while CommonMark and
+ * Obsidian read it as source-relative, so both are kept. The index stores both;
+ * only a path that exists on disk is consulted.
  *
  * An explicit `/x`, `./x`, or `../x` has one meaning and gets one candidate.
  */
@@ -131,13 +132,15 @@ export function attachmentReferenceCandidates(sourcePath: string, reference: str
   ])
 }
 
-/** Strip the fragment and query, then percent-decode. */
+/**
+ * Strip the fragment and query, then percent-decode.
+ */
 function decodeReferencePath(reference: string): string {
   const beforeQuery = (reference.split('#')[0] ?? '').split('?')[0] ?? ''
   try {
     return decodeURIComponent(beforeQuery)
   } catch {
-    return beforeQuery // a malformed escape keeps the raw spelling, as before
+    return beforeQuery // a malformed escape keeps the raw spelling
   }
 }
 
@@ -179,9 +182,8 @@ function keepAttachments(candidates: readonly (string | null)[]): string[] {
 }
 
 /**
- * Does this wiki-embed target name a supported attachment rather than a note?
- * The one classification the index and the editor share, so `![[x]]` can
- * never be a file in one and a note link in the other.
+ * Whether this wiki-embed target names a supported attachment rather than a
+ * note. The index and the editor share it, so they classify `![[x]]` the same.
  */
 export function isAttachmentEmbedTarget(target: string): boolean {
   return target !== '' && isAttachmentPath(target.split('/').at(-1) ?? target)
@@ -189,11 +191,9 @@ export function isAttachmentEmbedTarget(target: string): boolean {
 
 /**
  * Wiki embeds are vault-root relative and never URL-decoded (Obsidian's
- * rules). A bare filename stays bare: which folder it lives in is a question
- * only a live catalog can answer, and the privacy gate matches such a
- * reference by basename. A target that resolves to no safe attachment path
- * (traversal, hidden components) returns null — it must never reach the
- * asset projection.
+ * rules). A bare filename stays bare: only a live catalog knows its folder, and
+ * the privacy gate matches it by basename. A target with no safe attachment
+ * path (traversal, hidden components) returns null.
  */
 export function wikiEmbedAssetPath(target: string): string | null {
   const path = resolveSegments([], target.replace(/^\//, ''))
@@ -201,17 +201,12 @@ export function wikiEmbedAssetPath(target: string): string | null {
 }
 
 /**
- * Canonicalize an asset href to the on-disk path. A note body may write the same
- * file many ways — percent-encoded (`assets/my%20photo.png`), `./`-prefixed
- * (`./assets/a.png`), with `..`/empty segments — while the file on disk (and the
- * watcher / `dir_list` / `readAsset` paths) is the collapsed `assets/...` form.
- * The index projection and the asset-description privacy gate key off this
- * canonical form, so every spelling of one file collapses to one key — a private
- * referer can't hide behind an alternate encoding *or* an alternate path shape.
+ * Canonicalize an asset href to the on-disk `assets/...` path. Every spelling of
+ * one file (percent-encoded, `./`-prefixed, `..` segments) collapses to one
+ * key, so a private referer cannot hide behind an alternate spelling.
  *
  * Decodes percent-escapes (a malformed escape keeps the raw href), then resolves
- * `.`/`..`/empty segments. The `AssetRef` span still points at the raw body text;
- * only the logical `path` is canonicalized.
+ * `.`/`..`/empty segments. The `AssetRef` span still points at the raw body text.
  */
 function decodeAssetPath(href: string): string {
   let decoded: string
@@ -235,12 +230,9 @@ function decodeAssetPath(href: string): string {
 }
 
 /**
- * The canonical on-disk path for an asset href, or `null` when the href is
- * not an asset link at all. The public entry point for callers holding an
- * href copied from raw markdown — e.g. the chat read_assets tool, whose
- * model-supplied paths are the verbatim link targets from note bodies —
- * applying the same {@link decodeAssetPath} rule the index projection uses,
- * so every spelling resolves to the indexed key.
+ * The canonical on-disk path for an href copied from raw Markdown, or `null`
+ * when it is not an asset link. It applies the index's {@link decodeAssetPath}
+ * rule, so every spelling resolves to the indexed key.
  */
 export function canonicalAssetPath(href: string): string | null {
   return isAssetHref(href) ? decodeAssetPath(href) : null
@@ -268,7 +260,7 @@ function readWikiLink(body: string, from: number, to: number, offset: number): W
 function readLink(body: string, from: number, to: number, offset: number): MarkdownLink | null {
   const parsed = parseInlineLink(body.slice(from, to))
   if (!parsed) {
-    return null // reference-style or otherwise non-inline link — skipped this wave
+    return null // only inline links are indexed
   }
   const { href, text } = parsed
   return { href, text, from: from + offset, to: to + offset, domain: hostOf(href) }
@@ -294,11 +286,9 @@ function collectTags(body: string, excluded: Span[], into: Map<string, string>):
 }
 
 /**
- * The title the note's *content* authors — explicit frontmatter `title:`,
- * else the first non-empty H1 — or `null` when {@link deriveTitle} would fall
- * back to the path (daily date or filename stem). The one definition both
- * derivation and the {@link hasAuthoredTitle} predicate share, so "is this
- * note titled?" can never drift from how the title is actually derived.
+ * The title the note's content authors (frontmatter `title:`, else the first
+ * non-empty H1), or `null` when {@link deriveTitle} falls back to the path.
+ * {@link hasAuthoredTitle} shares it, so the two cannot drift.
  */
 function authoredTitle(frontmatter: Frontmatter, headings: Heading[]): string | null {
   const fmTitle = stringField(frontmatter, 'title')
@@ -310,9 +300,8 @@ function authoredTitle(frontmatter: Frontmatter, headings: Heading[]): string | 
 }
 
 /**
- * Does the note carry an authored title (frontmatter `title:` or a non-empty
- * H1), rather than falling back to its filename? E.g. the Plan 17c migration
- * skips unauthored ULID notes — there is nothing readable to rename them to.
+ * Whether the note has an authored title (frontmatter `title:` or a non-empty
+ * H1) rather than a filename fallback.
  */
 export function hasAuthoredTitle(note: Pick<ParsedNote, 'frontmatter' | 'headings'>): boolean {
   return authoredTitle(note.frontmatter, note.headings) !== null
@@ -332,7 +321,9 @@ function deriveTitle(frontmatter: Frontmatter, headings: Heading[], path: string
   return basename(path)
 }
 
-/** Parse one note's full source into the stable {@link ParsedNote} contract. */
+/**
+ * Parse one note's full source into the stable {@link ParsedNote} contract.
+ */
 export function parseNote(input: { path: string; source: string }): ParsedNote {
   const { path, source } = input
   const { raw, body, bodyOffset } = splitFrontmatter(source)
@@ -343,9 +334,9 @@ export function parseNote(input: { path: string; source: string }): ParsedNote {
   const links: MarkdownLink[] = []
   const headings: Heading[] = []
   const assets: AssetRef[] = []
-  const cuts: Span[] = [] // body coords — syntax to drop from plain text
-  const tagExcluded: Span[] = [] // body coords — regions that don't yield tags
-  const literalPlainText: Span[] = [] // body coords — regions that render backslashes literally
+  const cuts: Span[] = [] // body coords: syntax to drop from plain text
+  const tagExcluded: Span[] = [] // body coords: regions that don't yield tags
+  const literalPlainText: Span[] = [] // body coords: regions that render backslashes literally
 
   tree.iterate({
     enter: (node) => {

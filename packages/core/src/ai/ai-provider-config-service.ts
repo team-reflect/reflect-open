@@ -1,8 +1,13 @@
 import type { IdService } from '../ports/id-service.ts'
 import { AppError } from '../errors.ts'
+import { deriveStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import { isHttpBaseUrl, normalizeOpenAICompatibleBaseUrl } from '../lib/http-url.ts'
-import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../settings/schema.ts'
+import type {
+  AiProviderConfig,
+  ApiKeyAiProviderId,
+  ChatModelSelection,
+} from '../settings/schema.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 import type { AiCredentialService, AiKeyReader } from './ai-credential-service.ts'
 import type { AiKeyValidationService } from './ai-key-validation-service.ts'
@@ -21,29 +26,24 @@ import {
   type TranscriptionMiss,
   type TranscriptionTarget,
 } from './provider-config.ts'
+import { isDeepEqual } from '@ocavue/utils'
 
 /**
- * What the add-provider dialog collects; the key goes to the keychain only.
+ * A provider entry draft. The key goes to the keychain only.
  */
 export interface NewAiProvider {
-  provider: AiProviderId
+  provider: ApiKeyAiProviderId
   model: string
   baseUrl?: string | undefined
   apiKey: string
   isDefault: boolean
 }
 
-/**
- * The result of checking a draft before it is saved.
- */
 export type AiProviderDraftCheck =
   /**
    * The draft can be saved; `draft` has the trimmed key and the normalized base URL.
    */
   | { status: 'ready'; draft: NewAiProvider }
-  /**
-   * The draft cannot be saved; `message` says why.
-   */
   | { status: 'rejected'; message: string }
   /**
    * The provider could not be reached to verify the key.
@@ -58,24 +58,16 @@ export interface AiProviderConfigServiceDeps {
 }
 
 /**
- * The configured AI provider entries (Plan 10), and which entry each AI
+ * The configured AI provider entries, and which entry each AI
  * feature uses. This service owns the pairing of the settings document
  * (entries and default id) with the OS keychain (the key itself), so the
  * "settings entry and keychain entry" invariant has one owner.
+ *
+ * As a {@link Store}, its value is the entries and the default id, as the pure
+ * transforms take them. It notifies only when those change, not when
+ * `chatModelSelection` does.
  */
-export interface AiProviderConfigService {
-  /**
-   * Calls `listener` after any settings change.
-   */
-  subscribe: (listener: () => void) => Unlisten
-  /**
-   * The configured entries, in display order. Stable until the list changes.
-   */
-  list: () => AiProviderConfig[]
-  /**
-   * The entries and the default id, as the pure transforms take them.
-   */
-  state(): AiProvidersState
+export interface AiProviderConfigService extends Store<AiProvidersState> {
   /**
    * The entry AI features use by default (`null` only when the list is empty).
    */
@@ -92,12 +84,9 @@ export interface AiProviderConfigService {
    * Delete the key from the keychain, then drop the settings entry.
    */
   remove(id: string): Promise<void>
-  /**
-   * Make the entry with `id` the app-wide default.
-   */
   makeDefault(id: string): void
   /**
-   * Change the default model used by the configured provider entry.
+   * Set the model of the entry with `id`. A blank model is ignored.
    */
   setDefaultModel(id: string, model: string): void
   /**
@@ -107,17 +96,11 @@ export interface AiProviderConfigService {
    * (the "save anyway" path after an `unreachable` result).
    */
   checkDraft(draft: NewAiProvider, options: { unverified: boolean }): Promise<AiProviderDraftCheck>
-  /**
-   * Every model the chat picker offers; see {@link chatModelOptions}.
-   */
   chatModelOptions(): ChatModelOption[]
   /**
    * The entry a chat turn should call, by the saved `chatModelSelection`.
    */
   chatModel(): AiProviderConfig | null
-  /**
-   * Save the chat model choice (`chatModelSelection` in the settings).
-   */
   selectChatModel(selection: ChatModelSelection | null): void
   /**
    * The entry audio transcription should run on; see {@link pickTranscriptionConfig}.
@@ -137,21 +120,24 @@ export interface AiProviderConfigService {
 
 class AiProviderConfigServiceImpl implements AiProviderConfigService {
   readonly #deps: AiProviderConfigServiceDeps
+  readonly #store: Store<AiProvidersState>
 
   constructor(deps: AiProviderConfigServiceDeps) {
     this.#deps = deps
+    this.#store = deriveStore(
+      deps.settings,
+      (settings) => ({
+        providers: settings.aiProviders,
+        defaultProviderId: settings.defaultAiProviderId,
+      }),
+      isDeepEqual,
+    )
   }
 
-  readonly subscribe = (listener: () => void): Unlisten => this.#deps.settings.subscribe(listener)
+  readonly get = (): AiProvidersState => this.#store.get()
+  readonly subscribe = (listener: () => void): Unlisten => this.#store.subscribe(listener)
 
-  readonly list = (): AiProviderConfig[] => this.#deps.settings.get().aiProviders
-
-  state(): AiProvidersState {
-    const current = this.#deps.settings.get()
-    return { providers: current.aiProviders, defaultProviderId: current.defaultAiProviderId }
-  }
-
-  readonly defaultProvider = (): AiProviderConfig | null => defaultAiProvider(this.state())
+  readonly defaultProvider = (): AiProviderConfig | null => defaultAiProvider(this.get())
 
   // Every write goes through `updateWith` so the state is rebuilt from the
   // settings as they are when the update applies, not from a snapshot. The
@@ -283,7 +269,7 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
   }
 
   chatModel(): AiProviderConfig | null {
-    return resolveChatModel(this.state(), this.#deps.settings.get().chatModelSelection)
+    return resolveChatModel(this.get(), this.#deps.settings.get().chatModelSelection)
   }
 
   selectChatModel(selection: ChatModelSelection | null): void {
@@ -291,20 +277,20 @@ class AiProviderConfigServiceImpl implements AiProviderConfigService {
   }
 
   transcriptionConfig(): TranscriptionConfig | null {
-    return pickTranscriptionConfig(this.state())
+    return pickTranscriptionConfig(this.get())
   }
 
   async resolveTranscriptionTarget(
     getKey?: AiKeyReader,
   ): Promise<TranscriptionTarget | TranscriptionMiss> {
     return await resolveTranscriptionTarget(
-      this.state(),
+      this.get(),
       getKey ?? this.#deps.credentials.createPassReader(),
     )
   }
 
   audioMemoEnrichmentConfig(): AiProviderConfig | null {
-    return pickAudioMemoEnrichmentConfig(this.state())
+    return pickAudioMemoEnrichmentConfig(this.get())
   }
 }
 

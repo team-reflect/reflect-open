@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseBody } from './grammar.ts'
 
-/** Collect `[from, to)` spans of every node named `name` in `body`. */
+/**
+ * Collect `[from, to)` spans of every node named `name` in `body`.
+ */
 function nodeSpans(body: string, name: string): Array<[number, number]> {
   const spans: Array<[number, number]> = []
   parseBody(body).iterate({

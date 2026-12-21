@@ -4,13 +4,13 @@
 graph's `assets/` folder and links it relatively. **File attachments**
 (PDFs, docs, archives) take the same path: paste or drop inserts a plain
 `[name](assets/…)` link (meowdown's `onFilePaste`, prosekit/meowdown#190),
-an **Attach file…** command (palette + File menu) is the keyboard path,
+an **Attach File…** command (palette + File menu) is the keyboard path,
 clicking an `assets/` link opens the file through the OS, and files over
 ~25 MB get a non-blocking status-line warning about git-history cost. One
 deviation from the plan below: dropped files stream over **chunked
 raw-binary IPC** instead of arriving as OS paths (see "Finder drops").
 
-## What v1 did
+## What Reflect Classic did
 
 - **Entry points.** Drag-and-drop and paste in the editor
   (`image-extension.ts`, `copy-paste-extension.ts` in reflect-editor), plus
@@ -29,16 +29,16 @@ raw-binary IPC** instead of arriving as OS paths (see "Finder drops").
 - **Export quirk.** Attachments exported to markdown as `[name](url)`;
   images didn't export at all.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 There is no upload. An asset is a **local file write** into `assets/`, so
 the lifecycle apparatus (encryption, CDN, progress, retries, settled flags,
 background re-upload, unload warnings) has nothing to attach to. What
 remains is what users touch: drop a file on a note and get a working link.
 Backup rides git, and references are plain relative markdown, which fixes
-v1's export quirk.
+Reflect Classic's export quirk.
 
-## What v2 already has (images)
+## What Reflect Open already has (images)
 
 - meowdown's image extension handles paste/drop and calls the host's
   `onImagePaste`, which returns the markdown `src`.
@@ -60,7 +60,7 @@ A non-image file flows to a new host callback (`onFilePaste`, mirroring
 `[Q3 report.pdf](assets/q3-report.pdf)`, at the caret or drop position.
 Multi-file drops insert one link per line (`![](…)` for images, `[…](…)`
 otherwise). Rendering needs nothing new: it's a link. A richer chip (size,
-type badge, like v1's card) is a later cosmetic and must stay a *view* of
+type badge, like Reflect Classic's card) is a later cosmetic and must stay a *view* of
 the plain link, never a different serialization.
 
 ### Host side (reflect-open)
@@ -78,22 +78,22 @@ the plain link, never a different serialization.
   `asset_upload_begin`/`_append`/`_commit`, staged under `.reflect/tmp/`
   (excluded from indexing/sync) and renamed into `assets/` on commit.
   Webview memory holds one chunk, never the file. `asset_import(sourcePath,
-  …)` serves sources with real paths (the **Attach file…** picker), copying
+  …)` serves sources with real paths (the **Attach File…** picker), copying
   file-to-file under the same guards. Collision suffixes are resolved in
   Rust at write time (`persist_noclobber`), so concurrent intakes never
   clobber.
 - **Size is a warning, not a wall.** Every large binary lives in git
   history forever, and GitHub rejects files over 100 MB. Above ~25 MB, a
   non-blocking status-line warning appears after the save lands. Never a
-  modal (the drop already said what the user wants); v1's "50mb is the
+  modal (the drop already said what the user wants); Reflect Classic's "50mb is the
   max" alert is not ported. (A confirm-dialog was built and removed as an
   unnecessary interruption.)
-- **No type policing.** v1 accepted effectively everything; v2 does too.
+- **No type policing.** Reflect Classic accepted effectively everything; Reflect Open does too.
   Nothing executes an asset; links open through the OS.
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                              | v2                                                 |
+| Reflect Classic                                              | Reflect Open                                                 |
 | ----------------------------------------------- | -------------------------------------------------- |
 | Encrypted upload → Cloudflare → CDN URL         | Local write into `assets/`, relative link          |
 | Image node with `settled`/spinner/retry         | Plain `![](assets/…)`; a write either lands or errors — no pending state |
@@ -108,11 +108,11 @@ the plain link, never a different serialization.
 - The upload lifecycle (encryption, CDN, progress, retries, pending
   states): removed by architecture, not deferred.
 - `reflect-assets://` URL rewriting and signed download proxying.
-- v1's attachment download flow: "open" and "reveal in Finder" replace it.
+- Reflect Classic's attachment download flow: "open" and "reveal in Finder" replace it.
 
 ## Open questions
 
-- **Orphan report.** Deleting a link leaves the file (same as v1). A
+- **Orphan report.** Deleting a link leaves the file (same as Reflect Classic). A
   palette command listing unreferenced `assets/` files, with explicit
   delete, fits the files-first ethos. *Decided: follow-up, not part of
   this work* (a first cut was built and removed as a superfluous surface;
@@ -122,4 +122,4 @@ the plain link, never a different serialization.
   reference, not bytes): verify what the macOS Tauri webview exposes. If it
   is a `File` with bytes, `onFilePaste` already handles it; if not, a
   pasteboard peek + `asset_import` is the follow-up.
-- **Inline PDF preview** (v1 had none): out of scope.
+- **Inline PDF preview** (Reflect Classic had none): out of scope.

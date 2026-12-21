@@ -1,0 +1,43 @@
+import { page } from 'vitest/browser'
+import { describe, expect, it } from 'vitest'
+import type { GitSyncState } from '@reflect/core'
+import {
+  createTestDatabaseService,
+  createTestCoreServices,
+  createTestGitSyncService,
+} from '@reflect/core/testing'
+import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { SyncStatusPill } from './sync-status-pill.tsx'
+
+function connected(status: Extract<GitSyncState, { phase: 'connected' }>['status']): GitSyncState {
+  return {
+    phase: 'connected',
+    remoteUrl: 'https://github.com/alex/notes.git',
+    remote: { kind: 'github', repo: { owner: 'alex', name: 'notes' } },
+    isPrimaryChannel: true,
+    status,
+  }
+}
+
+async function mount(gitSync: GitSyncState = connected({ state: 'idle' })): Promise<void> {
+  const core = createTestCoreServices({
+    database: createTestDatabaseService(),
+    gitSync: createTestGitSyncService({ state: gitSync }),
+  })
+  await renderInApp(<SyncStatusPill />, { core, graph: { root: '/g', name: 'G', generation: 3 } })
+}
+
+describe('SyncStatusPill', () => {
+  it('hides in the quiet Backed up state', async () => {
+    await mount()
+
+    await Promise.resolve()
+    await expect.element(page.getByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows Syncing while a cycle runs', async () => {
+    await mount(connected({ state: 'syncing' }))
+
+    await expect.element(page.getByRole('status')).toMatchTextContent('Syncing')
+  })
+})

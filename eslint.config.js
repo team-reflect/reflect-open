@@ -1,6 +1,8 @@
+import reactGoogleTranslate from 'eslint-plugin-react-google-translate'
 import { defineESLintConfig } from '@ocavue/eslint-config'
+import ts from 'typescript'
 
-// Lint rules that keep the service architecture (`docs/contributing/services.md`).
+// Lint rules that keep the service architecture.
 // Each block names the rule of the architecture that it protects. An exception
 // is a file in a list here, with its reason: never an inline disable comment.
 
@@ -108,50 +110,145 @@ const maybePromiseRule = {
   },
 }
 
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+const TODO_MARKER = /^[\s*]*(TODO|FIXME|HACK|XXX)\b/m
+const ISSUE_LINK = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/
+
+const todoIssueLinkRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      noLink: 'Link `{{marker}}` to a GitHub issue, or delete it.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const marker = TODO_MARKER.exec(comment.value)
+          if (marker && !ISSUE_LINK.test(comment.value)) {
+            context.report({ loc: comment.loc, messageId: 'noLink', data: { marker: marker[1] } })
+          }
+        }
+      },
+    }
+  },
+}
+
+// Commented-out code compiles once its markers are gone. Prose almost never
+// does, and needs one of these characters or keywords to parse as a statement.
+const CODE_HINT = /[;{}]|=>|\w\(.*\)|^\s*(?:const|let|import|export|return|if|await)\b/m
+
+function parses(text) {
+  const { diagnostics } = ts.transpileModule(text, {
+    reportDiagnostics: true,
+    fileName: 'comment.tsx',
+    compilerOptions: { jsx: ts.JsxEmit.Preserve },
+  })
+  return diagnostics.length === 0
+}
+
+function isCode(text) {
+  if (!CODE_HINT.test(text)) return false
+  // A function body admits `return` and `await` lines.
+  if (!parses(text) && !parses(`async function body() {\n${text}\n}`)) return false
+  const source = ts.createSourceFile(
+    'comment.tsx',
+    text,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.TSX,
+  )
+  // A lone word or name (`foo`, `a.b`) is prose; a call, declaration, or block is code.
+  return source.statements.some((statement) => {
+    return (
+      !ts.isExpressionStatement(statement) ||
+      !(
+        ts.isIdentifier(statement.expression) || ts.isPropertyAccessExpression(statement.expression)
+      )
+    )
+  })
+}
+
+const noCommentedOutCodeRule = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      code: 'Delete commented-out code: git keeps the history.',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        const comments = context.sourceCode.getAllComments()
+        const groups = []
+        for (const comment of comments) {
+          if (comment.type === 'Block' && comment.value.startsWith('*')) continue
+          const last = groups.at(-1)?.at(-1)
+          if (
+            comment.type === 'Line' &&
+            last?.type === 'Line' &&
+            last.loc.end.line === comment.loc.start.line - 1 &&
+            last.loc.start.column === comment.loc.start.column
+          ) {
+            groups.at(-1).push(comment)
+          } else {
+            groups.push([comment])
+          }
+        }
+        for (const group of groups) {
+          const text = group.map((comment) => comment.value).join('\n')
+          if (/^\s*(?:eslint|oxlint|@ts-|global\b|#__PURE__|@__PURE__)/.test(text)) continue
+          if (isCode(text)) {
+            context.report({
+              loc: { start: group[0].loc.start, end: group.at(-1).loc.end },
+              messageId: 'code',
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
 const architecturePlugin = {
-  rules: { 'maybe-promise': maybePromiseRule, 'vi-mock-allowlist': viMockAllowlistRule },
+  rules: {
+    'maybe-promise': maybePromiseRule,
+    'no-commented-out-code': noCommentedOutCodeRule,
+    'todo-issue-link': todoIssueLinkRule,
+    'vi-mock-allowlist': viMockAllowlistRule,
+  },
 }
 
 // ---------------------------------------------------------------------------
 // `vi.mock` allowlists
 // ---------------------------------------------------------------------------
 
-/** Mocked in any desktop test: pure UI children and heavy children. */
-const DESKTOP_VI_MOCK_ALLOW = [
-  // Vaul's drag and animation are verified on a device; tests use a passthrough.
-  '@/components/ui/drawer.tsx',
-  // The Base UI toast manager needs its viewport; tests record the `toast.add` calls.
-  '@/components/ui/toast.tsx',
+/** Mocked in any web test: pure UI children and heavy children. */
+const WEB_VI_MOCK_ALLOW = [
   // The ProseKit editor: a test of a screen around it uses a probe.
   '@/editor/note-editor.tsx',
   // The read-only Markdown renderer loads the same editor stack.
   '@/editor/markdown-preview.tsx',
-  // The carousel engine measures real layout; tests script its API.
-  'embla-carousel-react',
 ]
 
-/** Extra specifiers for one desktop test file, each with its reason. */
-const DESKTOP_VI_MOCK_ALLOW_BY_FILE = {
+/** Extra specifiers for one web test file, each with its reason. */
+const WEB_VI_MOCK_ALLOW_BY_FILE = {
   // Platform adapters: the test stands in for the Tauri API under the adapter.
-  'apps/desktop/src/services/*.test.ts': ['@tauri-apps/*'],
+  'apps/web/src/services/*.test.ts': ['@tauri-apps/*'],
 
   // Heavy children: the pane and the task row mount the editor.
-  'apps/desktop/src/components/daily-stream.focus.test.tsx': ['@/components/note-pane.tsx'],
-  'apps/desktop/src/components/tasks/tasks-screen.test.tsx': ['./task-editor'],
+  'apps/web/src/components/daily-stream.focus.test.tsx': ['@/components/note-pane.tsx'],
+  'apps/web/src/components/tasks/tasks-screen.test.tsx': ['./task-editor'],
 
   // The real resolver only lets `reflect-asset:` media through, which no test
   // browser can load; the mock also widens `X_MEDIA_URL_PROTOCOLS`.
-  'apps/desktop/src/editor/note-editor.test.tsx': ['@/editor/use-x-post-resolver.ts'],
-
-  // Presentation tests over every phase of the recorder. The context value is
-  // scripted; the session behind it has its own tests in core and in
-  // `providers/audio-memo-provider.test.tsx` / `mobile/audio-memo-provider.test.tsx`.
-  'apps/desktop/src/components/audio-memo/audio-memo-button.test.tsx': [
-    '@/providers/audio-memo-provider.tsx',
-  ],
-  'apps/desktop/src/mobile/daily-capture-menu.test.tsx': ['@/mobile/audio-memo-provider.tsx'],
-  'apps/desktop/src/mobile/recording-drawer.test.tsx': ['@/mobile/audio-memo-provider.tsx'],
-  'apps/desktop/src/mobile/mobile-screen.test.tsx': ['@/mobile/audio-memo-provider.tsx'],
+  'apps/web/src/editor/note-editor.test.tsx': ['@/editor/use-x-post-resolver.ts'],
 }
 
 /**
@@ -185,8 +282,22 @@ function viMockBlock(files, allow) {
 // Imports
 // ---------------------------------------------------------------------------
 
+const CHROME_RENDERER_IMPORT_MESSAGE =
+  'Declare chrome through `ChromeTopBar`, `useScreenChrome` and `useChromeModal` from `@/mobile/chrome/`. Only `ChromeRendererProvider` picks a renderer.'
+
 const TAURI_IMPORT_MESSAGE =
-  'Only the platform adapters in `apps/desktop/src/services/` (and `boot.ts`, `main.tsx`) import `@tauri-apps/*`. Read the service from `useCoreServices()` or take it in `ctx`.'
+  'Only the platform adapters in `apps/web/src/services/` (and `boot.ts`, `main.tsx`) import `@tauri-apps/*`. Read the service from `useCoreServices()` or take it in `ctx`.'
+
+const TAURI_IMPORT_PATTERN = { group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }
+
+const BOOT_IMPORT_REGEX = String.raw`(?:^@\/|\/)boot(?:\.ts)?$`
+const BOOT_IMPORT_MESSAGE =
+  'Only `main.tsx` and `platform-root.*.tsx` import `boot.ts`. Read services from `useCoreServices()` / `useAppServices()`, or take them in `deps`.'
+const CHROME_RENDERER_IMPORT_PATTERN = {
+  group: ['@/mobile/chrome/native/*', '@/mobile/chrome/web/*'],
+  message: CHROME_RENDERER_IMPORT_MESSAGE,
+}
+const BOOT_IMPORT_PATTERN = { regex: BOOT_IMPORT_REGEX, message: BOOT_IMPORT_MESSAGE }
 
 // A selector, not `no-restricted-imports`: that rule also reports
 // `import * as React from 'react'`.
@@ -233,7 +344,15 @@ const SAFE_AREA_SELECTORS = [
   },
 ]
 
+const DIRECTIVE_SELECTOR = {
+  selector: 'ExpressionStatement[directive=/^use (client|server)$/]',
+  message: 'Remove the directive: the app is a Vite SPA with no server components.',
+}
+
+// Every later `no-restricted-syntax` list spreads this one, so the directive
+// selector applies to all source files.
 const CODE_SHAPE_SELECTORS = [
+  DIRECTIVE_SELECTOR,
   {
     selector: 'TSDeclareFunction',
     message: 'No function overloads. Write one function per signature.',
@@ -260,12 +379,20 @@ const NO_CONSOLE = [
   },
 ]
 
+const WEB_SELECTORS = [
+  REACT_ACT_SELECTOR,
+  dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
+  dynamicImportSelector(BOOT_IMPORT_REGEX, BOOT_IMPORT_MESSAGE),
+  ...SAFE_AREA_SELECTORS,
+  ...CODE_SHAPE_SELECTORS,
+]
+
 export default defineESLintConfig(
   {
     react: {
       version: '19.3',
       reactCompiler: true,
-      files: ['**/*.tsx', './apps/desktop/src/**/*.ts'],
+      files: ['**/*.tsx', './apps/web/src/**/*.ts'],
     },
     markdown: false,
     packageJson: false,
@@ -274,7 +401,19 @@ export default defineESLintConfig(
     jsdoc: false,
   },
   {
-    ignores: ['./design-system/', '**/.wxt/', '**/.output/'],
+    ignores: [
+      './design-system/',
+      '**/.wxt/',
+      '**/.output/',
+      'apps/ios/Extensions/',
+      'packages/index-wasm/pkg/',
+    ],
+  },
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+      reportUnusedInlineConfigs: 'error',
+    },
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs'],
@@ -287,12 +426,93 @@ export default defineESLintConfig(
   {
     files: [`**/*.${SOURCE_EXTENSIONS}`],
     plugins: { architecture: architecturePlugin },
-    rules: { 'architecture/maybe-promise': 'error' },
+    rules: {
+      // `import('x').T` in a type position: write a top-level `import type`.
+      '@typescript-eslint/consistent-type-imports': ['warn', { disallowTypeAnnotations: true }],
+      'architecture/maybe-promise': 'error',
+      'architecture/no-commented-out-code': 'error',
+      'architecture/todo-issue-link': 'error',
+      'ocavue/react-one-hook-per-statement': 'warn',
+      'no-restricted-syntax': ['error', DIRECTIVE_SELECTOR],
+      '@eslint-community/eslint-comments/require-description': 'error',
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      'unicorn/filename-case': ['error', { case: 'kebabCase' }],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'AbortSignal',
+          property: 'any',
+          message:
+            'Use `anySignal` (`apps/web/src/lib/any-signal.ts`): WebKit can collect an `AbortSignal.any` result that only listener options hold.',
+        },
+      ],
+    },
+  },
+  // shadcn files in `components/ui/` stay as generated: they import React as a namespace.
+  {
+    files: ['apps/web/src/components/ui/**'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
   },
   {
     files: [`packages/core/**/*.${SOURCE_EXTENSIONS}`],
     rules: {
       'no-restricted-syntax': ['error', ...CODE_SHAPE_SELECTORS],
+    },
+  },
+
+  // Rule: a type assertion never narrows a value: untrusted JSON goes through
+  // Zod (a type guard in `scripts/`, which has no dependencies), DOM values
+  // through `instanceof`. Tests are exempt.
+  {
+    files: [
+      `apps/web/src/**/*.${SOURCE_EXTENSIONS}`,
+      `apps/extension/**/*.${SOURCE_EXTENSIONS}`,
+      `packages/{app,core,modules,utils}/src/**/*.${SOURCE_EXTENSIONS}`,
+      `scripts/**/*.${SOURCE_EXTENSIONS}`,
+    ],
+    ignores: [`**/*.test.${SOURCE_EXTENSIONS}`, '**/testing/**', '**/test-utils/**'],
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'error' },
+  },
+  {
+    files: [
+      // Command arguments come from the typed `ipc.call` sites of the app.
+      'apps/web/src/dev/dev-bridge.ts',
+      // `ROUTE_META` maps each route kind to the metadata of that kind.
+      'packages/app/src/navigation/route.ts',
+      // The schema checks the envelope; the AI SDK owns the message shape.
+      'packages/core/src/ai/chat/chat-history-service.ts',
+      // The oEmbed request URL wraps a page URL that the caller has gated.
+      'packages/core/src/capture/page-meta-service.ts',
+      'packages/core/src/embeds/embed-media-service.ts',
+      // `Object.entries` widens the keys of the overlay patch to `string`.
+      'packages/core/src/documents/note-row-service.ts',
+      // One map holds the shared listeners of every payload type.
+      'packages/core/src/ipc/ipc-service.ts',
+      // `mint` creates the `CloudSafe` brand after the privacy checks.
+      'packages/core/src/privacy/privacy-service.ts',
+      // A mapped tuple type: `map` returns an array, not `T`.
+      'packages/core/src/store.ts',
+      // `getDay` returns a `number` from 0 to 6.
+      'packages/utils/src/dates.ts',
+      // `Object.fromEntries` returns a record, not `T`.
+      'packages/utils/src/without-undefined.ts',
+    ],
+    rules: { '@typescript-eslint/no-unsafe-type-assertion': 'off' },
+  },
+
+  // `NoteTools` is a `type`: the AI SDK's `ToolSet` needs an index signature,
+  // which an interface does not have.
+  {
+    files: ['packages/core/src/ai/chat/note-tools-service.ts'],
+    rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
+  },
+
+  // Generated from Rust: `Option<serde_json::Value>` prints as `unknown | null`.
+  {
+    files: ['packages/types/src/*-gen.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': 'off',
+      '@typescript-eslint/no-redundant-type-constituents': 'off',
     },
   },
 
@@ -310,31 +530,22 @@ export default defineESLintConfig(
   // `services/`. Everything else gets a service from `useCoreServices()` / `ctx`.
   // Also: tests use the `act` of `test-utils/act.ts`.
   {
-    files: [`apps/desktop/src/**/*.${SOURCE_EXTENSIONS}`],
-    ignores: ['apps/desktop/src/test-utils/act.ts'],
+    files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
+    ignores: ['apps/web/src/test-utils/act.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [{ group: ['@tauri-apps/*'], message: TAURI_IMPORT_MESSAGE }] },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        REACT_ACT_SELECTOR,
-        dynamicImportSelector(String.raw`^@tauri-apps\/`, TAURI_IMPORT_MESSAGE),
-        ...SAFE_AREA_SELECTORS,
-        ...CODE_SHAPE_SELECTORS,
-      ],
+      'no-restricted-imports': ['error', { patterns: [TAURI_IMPORT_PATTERN, BOOT_IMPORT_PATTERN] }],
+      'no-restricted-syntax': ['error', ...WEB_SELECTORS],
     },
   },
   {
     files: [
       // The adapters.
-      `apps/desktop/src/services/**/*.${SOURCE_EXTENSIONS}`,
-      // The composition roots: `boot.ts` asks Tauri whether the shell is
-      // native before any service exists; `main.tsx` is listed with it and
-      // imports nothing from Tauri today.
-      'apps/desktop/src/boot.ts',
-      'apps/desktop/src/main.tsx',
+      `apps/web/src/services/**/*.${SOURCE_EXTENSIONS}`,
+      // The composition roots: `boot.ts` picks the shell's adapters before
+      // any service exists; `main.tsx` is listed with it. Neither imports
+      // from Tauri today.
+      'apps/web/src/boot.ts',
+      'apps/web/src/main.tsx',
     ],
     rules: {
       'no-restricted-imports': 'off',
@@ -342,22 +553,101 @@ export default defineESLintConfig(
     },
   },
 
-  // Rule: all diagnostics go through `LoggerService`, in the app and in tests.
+  // Rule: screen-level code reads the history entry of its own screen. The
+  // mobile stack keeps several screens mounted, and the router state is the
+  // entry of the one on top. A later `no-restricted-syntax` replaces an
+  // earlier one, so this block repeats the selectors of `apps/web/src`.
   {
     files: [
-      `apps/desktop/src/**/*.${SOURCE_EXTENSIONS}`,
-      `packages/*/src/**/*.${SOURCE_EXTENSIONS}`,
+      `apps/web/src/mobile/screens/**/*.${SOURCE_EXTENSIONS}`,
+      'apps/web/src/mobile/mobile-screen.tsx',
+      'apps/web/src/mobile/chat-composer.tsx',
+      'apps/web/src/components/daily-stream.tsx',
+      `apps/web/src/components/tasks/**/*.${SOURCE_EXTENSIONS}`,
+      'apps/web/src/lib/use-scroll-restoration.ts',
+      'apps/web/src/routing/scroll-restore.tsx',
     ],
+    ignores: [`**/*.test.${SOURCE_EXTENSIONS}`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...WEB_SELECTORS,
+        {
+          selector: 'CallExpression[callee.name="useRouterState"]',
+          message: 'Screen-level code reads its own entry: use `useScreenEntry()`.',
+        },
+      ],
+    },
+  },
+
+  // Rule: mobile screens declare their chrome and never reach a renderer. The
+  // web and native renderers live in `mobile/chrome/web/` and
+  // `mobile/chrome/native/`; only `mobile/chrome/` imports them.
+  {
+    files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`],
+    ignores: [
+      'apps/web/src/mobile/chrome/**',
+      // The test helper reads the posted native state.
+      'apps/web/src/test-utils/native-chrome.tsx',
+      // The files where `no-restricted-imports` is off.
+      `apps/web/src/services/**/*.${SOURCE_EXTENSIONS}`,
+      'apps/web/src/boot.ts',
+      'apps/web/src/main.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN, BOOT_IMPORT_PATTERN],
+        },
+      ],
+    },
+  },
+
+  // Rule: only the composition roots import `boot.ts`. The blocks above
+  // restrict it for the rest of `apps/web/src`; `main.tsx` has the rule off.
+  {
+    files: ['apps/web/src/platform-root.*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [TAURI_IMPORT_PATTERN, CHROME_RENDERER_IMPORT_PATTERN] },
+      ],
+    },
+  },
+
+  // Rule: the extension imports WXT APIs from their real `wxt/*` paths. The
+  // `#imports` alias resolves only through WXT's Vite plugin.
+  {
+    files: [`apps/extension/**/*.${SOURCE_EXTENSIONS}`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '#imports',
+              message: 'Import from the real `wxt/*` path, e.g. `wxt/utils/define-background`.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Rule: all diagnostics go through `LoggerService`, in the app and in tests.
+  {
+    files: [`apps/web/src/**/*.${SOURCE_EXTENSIONS}`, `packages/*/src/**/*.${SOURCE_EXTENSIONS}`],
     ignores: [
       // The console implementation of `LoggerService`, and its test.
       'packages/core/src/ports/logger-service.ts',
       'packages/core/src/ports/logger-service.test.ts',
       // Boot-time: the platform facts are read before any service exists
       // (they decide which services to build).
-      'apps/desktop/src/services/detect-platform.ts',
+      'apps/web/src/services/detect-platform.ts',
       // The in-memory backend of browser dev. It stands in for the Rust side
       // of the IPC bridge and has no services.
-      'apps/desktop/src/dev/**',
+      'apps/web/src/dev/**',
     ],
     rules: { 'no-restricted-globals': NO_CONSOLE },
   },
@@ -367,9 +657,19 @@ export default defineESLintConfig(
   // children only; `@reflect/core`, `@/lib/*` and the providers that are a
   // thin shell over a service are never on the list.
   viMockBlock([`packages/**/*.${SOURCE_EXTENSIONS}`], []),
-  viMockBlock([`apps/desktop/**/*.${SOURCE_EXTENSIONS}`], DESKTOP_VI_MOCK_ALLOW),
-  ...Object.entries(DESKTOP_VI_MOCK_ALLOW_BY_FILE).map(([file, allow]) => {
-    return viMockBlock([file], [...DESKTOP_VI_MOCK_ALLOW, ...allow])
+  viMockBlock([`apps/web/**/*.${SOURCE_EXTENSIONS}`], WEB_VI_MOCK_ALLOW),
+  ...Object.entries(WEB_VI_MOCK_ALLOW_BY_FILE).map(([file, allow]) => {
+    return viMockBlock([file], [...WEB_VI_MOCK_ALLOW, ...allow])
   }),
   viMockBlock([`apps/extension/**/*.${SOURCE_EXTENSIONS}`], EXTENSION_VI_MOCK_ALLOW),
+  // Rule: JSX text survives Google Translate, which swaps text nodes for
+  // `<font>` elements. A conditional text node with siblings makes React crash
+  // or show stale text, so join the text into one string or wrap it in an element.
+  {
+    files: ['**/*.tsx'],
+    plugins: { 'react-google-translate': reactGoogleTranslate },
+    rules: {
+      'react-google-translate/no-conditional-text-nodes-with-siblings': 'error',
+    },
+  },
 )

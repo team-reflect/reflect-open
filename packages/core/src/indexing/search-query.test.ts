@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildFtsMatch,
-  buildFtsTitlePrefixMatch,
-  containsUnsegmentedScript,
-  titleRecallNeedles,
-} from './search-query.ts'
+import { buildFtsMatch, containsUnsegmentedScript, titleRecallNeedles } from './search-query.ts'
+
+const PRIVATE_USE_CHAR = '\u{F8FF}'
+const COMBINING_YPOGEGRAMMENI = '\u{345}'
+const CIRCLED_CAPITAL_A = '\u{24B6}'
 
 describe('buildFtsMatch', () => {
   it('returns null for an empty or whitespace-only query', () => {
@@ -53,32 +52,22 @@ describe('buildFtsMatch', () => {
 
   it('classifies terms by the tokenizer categories, not by `is alphabetic`', () => {
     // Private use is a token character (`L* N* Co`), so the term constrains.
-    expect(buildFtsMatch('\u{F8FF}')).toBe('(title : "\u{F8FF}"* OR body : "\u{F8FF}"*)')
+    expect(buildFtsMatch(PRIVATE_USE_CHAR)).toBe(
+      `(title : "${PRIVATE_USE_CHAR}"* OR body : "${PRIVATE_USE_CHAR}"*)`,
+    )
     // A combining mark and an enclosed alphanumeric are separators, even
     // though both carry the Unicode `Alphabetic` property.
-    expect(buildFtsMatch('hello \u{345}')).toBe('(title : "hello"* OR body : "hello"*)')
-    expect(buildFtsMatch('hello \u{24B6}')).toBe('(title : "hello"* OR body : "hello"*)')
-  })
-})
-
-describe('buildFtsTitlePrefixMatch', () => {
-  it('prefix-matches the whole query as a title phrase', () => {
-    expect(buildFtsTitlePrefixMatch('eliska nov')).toBe('title : "eliska nov"*')
-    expect(buildFtsTitlePrefixMatch('ab"cd')).toBe('title : "ab""cd"*')
-  })
-
-  it('returns null when the last token has under two letters or digits', () => {
-    // Every combining mark splits a token here, even those `unicode61` keeps.
-    for (const text of ['', 'e', 'c++', 'ab c', 'i\u{307}s', 'the\u{336}b', 'राम', '𝐀']) {
-      expect(buildFtsTitlePrefixMatch(text)).toBeNull()
-    }
-    expect(buildFtsTitlePrefixMatch('i\u{307}st')).toBe('title : "i\u{307}st"*')
+    expect(buildFtsMatch(`hello ${COMBINING_YPOGEGRAMMENI}`)).toBe(
+      '(title : "hello"* OR body : "hello"*)',
+    )
+    expect(buildFtsMatch(`hello ${CIRCLED_CAPITAL_A}`)).toBe(
+      '(title : "hello"* OR body : "hello"*)',
+    )
   })
 })
 
 describe('containsUnsegmentedScript', () => {
-  // The Rust CLI mirrors this classification (`apps/cli/src/keys.rs`) — the
-  // same inputs must classify the same way there.
+  // The Rust CLI mirrors this classification (`crates/index/src/text/keys.rs`).
   it('detects scripts written without word separators', () => {
     expect(containsUnsegmentedScript('東京')).toBe(true) // Han
     expect(containsUnsegmentedScript('とうきょう')).toBe(true) // Hiragana
@@ -101,8 +90,8 @@ describe('containsUnsegmentedScript', () => {
 describe('titleRecallNeedles', () => {
   it('anchors space-delimited terms at word starts and leaves unsegmented terms free', () => {
     // The leading space pairs with `instr(' ' || title_key, needle)`: `car`
-    // may match `Car log` but never mid-word in `Oscar party`, while `東京`
-    // must match anywhere — `unicode61` gives its title run no word starts.
+    // matches `Car log` but not `Oscar party`. `東京` matches anywhere, because
+    // `unicode61` gives its title run no word starts.
     expect(titleRecallNeedles('Tokyo 東京')).toEqual([' tokyo', '東京'])
     expect(titleRecallNeedles('car')).toEqual([' car'])
   })

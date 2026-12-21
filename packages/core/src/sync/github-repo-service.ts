@@ -5,15 +5,12 @@ import { apiHeaders, readJson } from './github-api.ts'
 import { classifyRemote } from './remote-url.ts'
 import type { GithubRepoRef } from './types.ts'
 
-/**
- * The description stamped on backup repos we create or prefill.
- */
 export const BACKUP_REPO_DESCRIPTION = 'Reflect notes backup'
 
 /**
- * The prefilled github.com/new URL — the universal "create the repo on the
- * user's behalf" path. `POST /user/repos` only works with classic PATs and
- * OAuth tokens, **not** fine-grained PATs.
+ * The prefilled github.com/new URL, which works for every token type.
+ * `POST /user/repos` works only with classic PATs and OAuth tokens, **not**
+ * fine-grained PATs.
  */
 export function newRepoUrl(name: string): string {
   const params = new URLSearchParams({
@@ -25,8 +22,8 @@ export function newRepoUrl(name: string): string {
 }
 
 /**
- * Parse what a user types into a "which repository" field — `owner/name` or a
- * full GitHub URL — into a repo ref; `null` when it's neither.
+ * Parse user input (`owner/name` or a full GitHub URL) into a repo ref;
+ * `null` when it's neither.
  */
 export function parseRepoInput(input: string): GithubRepoRef | null {
   const trimmed = input.trim()
@@ -81,8 +78,8 @@ function toRepo(parsed: z.infer<typeof repoResponseSchema>): GithubRepo {
  */
 export interface GithubRepoService {
   /**
-   * Create a repo for the signed-in user (private by default — the backup
-   * norm). Returns `null` when the token *type* cannot create repositories.
+   * Create a repo for the signed-in user, private by default. Returns `null`
+   * when the token *type* cannot create repositories.
    */
   createRepo(
     token: string,

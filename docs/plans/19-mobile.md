@@ -53,17 +53,17 @@ filenames — the title-rename machinery rides along with editing).
   visible in the iOS Files app (portability holds on mobile).
 - Onboarding: **Start fresh** (create an empty graph) or **Connect GitHub**
   (device flow + clone), reusing `@reflect/core`'s sync/github module.
-- Mobile UI surfaces, **per the 2026-06-12 product call: re-implement V1
+- Mobile UI surfaces, **per the 2026-06-12 product call: re-implement Reflect Classic
   mobile's feature-set and design** (see the
-  [V1 mobile overview](../reflect-v1-mobile-overview.md)): a **Daily / All**
-  tab shell; the Daily tab as V1's signature surface (month header + week
+  [Reflect Classic mobile overview](../reflect-classic-mobile-overview.md)): a **Daily / All**
+  tab shell; the Daily tab as Reflect Classic's signature surface (month header + week
   calendar strip + a touch-swipeable day carousel — Embla Carousel, recorded
   in [libraries](libraries.md)); editable note view; the All tab as a
   virtualized note list with embedded search and filter badges; a **new-note
-  `+` button** (V1 parity — there is **no capture sheet**: the daily note
+  `+` button** (Reflect Classic parity — there is **no capture sheet**: the daily note
   itself is the capture surface, and `+` opens a fresh untitled note via the
   same seed/ghost-title flow as desktop's ⌘N); note actions (pin, share,
-  trash); a settings sheet in V1's avatar spot (graph name, note count,
+  trash); a settings sheet in Reflect Classic's avatar spot (graph name, note count,
   GitHub connect/disconnect, sync status, version).
 - **Editing**, reusing the desktop document stack wholesale (note sessions,
   document binding, open documents, title-rename, wiki-link autocomplete) —
@@ -221,7 +221,7 @@ WebContent process outright. Contract, extending the quit-flush trio
 
 ### 7. The editor: meowdown first, CodeMirror 6 fallback — editing either way
 
-Editing markdown in WKWebView was the defunct V1 mobile app's deepest pain
+Editing markdown in WKWebView was the defunct Reflect Classic mobile app's deepest pain
 (ProseMirror focus/selection/keyboard timing). That makes it the plan's
 highest risk — so it is **front-loaded as a gate spike (step 2)**, not
 deferred. The ladder:
@@ -263,7 +263,7 @@ later): observe `keyboardWillShow/Hide/changeFrame`, adjust the webview's
 bottom inset, and emit keyboard-height events to JS (exposed as a CSS
 variable for sticky UI and autocomplete positioning). Caret visibility
 (scroll-into-view above the keyboard) is part of this plugin's acceptance,
-tested with the editor spike. No accessory-bar class-swizzling (a V1-mobile
+tested with the editor spike. No accessory-bar class-swizzling (a Reflect Classic mobile
 lesson — that path was brittle); a webview-drawn formatting bar can come
 later on the height events.
 
@@ -275,7 +275,7 @@ later on the height events.
 > `calc(100dvh - var(--keyboard-height))`: one yield point, correct popup
 > positioning for free, containers keep plain safe-area padding, and only
 > `position: fixed` elements (viewport-anchored) read the variable directly.
-> The tab bar hides while the keyboard is up — V1 let the keyboard cover it,
+> The tab bar hides while the keyboard is up — Reflect Classic let the keyboard cover it,
 > and above the keyboard it would just eat typing space.
 
 ### 9. App identity & store
@@ -384,12 +384,12 @@ Steps 1 and 2 are the existential gates; nothing else starts until both pass.
    protocol.
 8. **Tab shell + All tab.** The Daily / All tab bar; the All tab as a
    virtualized note list with an embedded search bar and filter badges over
-   the existing FTS getters (V1's All Notes shape), result → note.
-9. **Daily V1 parity + new note.** Month header + week calendar strip + the
+   the existing FTS getters (Reflect Classic's All Notes shape), result → note.
+9. **Daily Reflect Classic parity + new note.** Month header + week calendar strip + the
    Embla day carousel replacing the chevron pager; the `+` button opens a
-   fresh untitled note (desktop's ⌘N seed/ghost-title flow — V1 had no
-   capture sheet, and the 2026-06-12 product call removed the V2 one). Then
-   the settings sheet (V1's avatar spot) and note actions (pin, share via the
+   fresh untitled note (desktop's ⌘N seed/ghost-title flow — Reflect Classic had no
+   capture sheet, and the 2026-06-12 product call removed the Reflect Open one). Then
+   the settings sheet (Reflect Classic's avatar spot) and note actions (pin, share via the
    webview's Web Share API — `navigator.share`, verified working in the Tauri
    iOS WKWebView, so no native plugin — and trash).
 10. **Sync wiring.** Resume/edit/online triggers, background-flush + local
@@ -434,7 +434,7 @@ Steps 1 and 2 are the existential gates; nothing else starts until both pass.
 
 ## Risks
 
-1. **Editing in WKWebView (the V1-mobile scar) — now the headline risk, by
+1. **Editing in WKWebView (the Reflect Classic mobile scar) — now the headline risk, by
    construction.** Mitigations: gate spike B happens before any UI is built;
    the keyboard plugin is built to prerequisite level first; the CM6 rung is
    an editing fallback with independent large-scale proof (Obsidian mobile).

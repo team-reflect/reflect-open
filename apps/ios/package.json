@@ -1,0 +1,19 @@
+{
+  "name": "@reflect/ios",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ipa": "node scripts/build-ipa.ts",
+    "build:web": "pnpm -w build:web:ios",
+    "test:ios": "node ../../scripts/test-ios.ts",
+    "dev:web": "pnpm -w dev:web:ios",
+    "upload:testflight": "node scripts/upload-testflight.ts"
+  },
+  "devDependencies": {
+    "@ocavue/tsconfig": "^0.7.1",
+    "@types/node": "^24.0.0",
+    "sentry": "^4.0.0",
+    "tinyexec": "^1.4.0"
+  }
+}

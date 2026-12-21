@@ -1,91 +1,82 @@
 name: Set up Rust
-description: Installs the Rust toolchain, the cargo build cache, and on Linux the Tauri system dependencies.
+description: Installs mise, the tools in `mise.toml` (Rust and mbx included), and the mbx build cache.
 
 inputs:
   cache:
-    description: Whether to restore and save the cargo build cache.
+    description: Whether to restore and save the caches. Available values are 'true', 'false', or 'mise-only'.
     required: false
     default: 'true'
-  cache-key:
-    description: An extra key for the cargo build cache, for jobs that must not share one.
+  cache-scope:
+    description: The name of the mbx cache that this job restores and saves.
+    required: false
+    default: ${{ github.workflow }}-${{ github.job }}
+  cache-links:
+    description: Whether mbx caches native links. `auto` caches them on Linux.
+    required: false
+    default: auto
+  targets:
+    description: Space-separated extra Rust targets to install with `rustup target add`.
     required: false
     default: ''
 
 runs:
   using: composite
   steps:
-    # Cargo registry fetches can intermittently fail on GitHub runners with
-    # curl HTTP/2 framing errors. HTTP/1.1 is slower but steadier.
-    - name: Disable HTTP/2 multiplexing in cargo
+    - name: Enable colors in Cargo output
       shell: bash
-      run: echo "CARGO_HTTP_MULTIPLEXING=false" >> "$GITHUB_ENV"
+      run: echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"
 
-    # Tauri v2 build dependencies (the crate links the WebView + GTK stack).
-    - name: Install Tauri system dependencies
-      if: runner.os == 'Linux'
+    - name: 'Disable Cargo dev debug info'
+      shell: bash
+      run: echo "CARGO_PROFILE_DEV_DEBUG=false" >> "$GITHUB_ENV"
+
+    - name: Store rustup inside mise cache
       shell: bash
       run: |
-        PACKAGES="\
-          libwebkit2gtk-4.1-dev \
-          libayatana-appindicator3-dev \
-          librsvg2-dev \
-          libxdo-dev \
-          libssl-dev \
-          build-essential \
-          curl \
-          wget \
-          file \
-          patchelf"
-        echo "Installing Tauri system dependencies..."
-        if sudo apt-get install -y $PACKAGES; then
-          echo "Tauri system dependencies installed successfully without apt-get update."
-        else
-          echo "Initial installation failed. Running apt-get update and retrying..."
-          sudo apt-get update
-          sudo apt-get install -y $PACKAGES
-        fi
+        echo "MISE_DATA_DIR=$RUNNER_TEMP/mise" >> "$GITHUB_ENV"
+        echo "RUSTUP_HOME=$RUNNER_TEMP/mise/rustup" >> "$GITHUB_ENV"
 
-    - name: Install Rust toolchain
+    - name: Install mise and tools
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        version: 2026.11.14
+        cache: ${{ inputs.cache == 'true' || inputs.cache == 'mise-only' }}
+        cache_key_prefix: mise-v3-${{ inputs.targets || 'default' }}
+
+    - name: Install extra Rust targets
+      if: inputs.targets != ''
       shell: bash
-      run: rustup toolchain install --no-self-update
+      run: rustup target add ${{ inputs.targets }}
 
     - name: Print rustc version
       shell: bash
       run: rustc --version --verbose
 
-    # Build scripts (ort-sys, swift-rs) write the path of Xcode's clang runtime
-    # into their cached output, and cargo does not rerun them when Xcode
-    # changes. rust-cache hashes RUST_* variables into its key, so a new Xcode
-    # starts from a cold cache instead of failing at link time.
-    - name: Scope the cargo cache to Xcode
-      if: runner.os == 'macOS'
+    - name: Print cargo path
       shell: bash
-      # Ensures the setup-xcode action has run before setup-rust, so that xcrun clang points to the selected Xcode version.
-      run: echo "RUST_CACHE_CLANG_DIR=$(xcrun clang --print-resource-dir)" >> "$GITHUB_ENV"
+      run: command -v cargo
 
-    # ort-sys (fastembed → ort) downloads prebuilt ONNX Runtime binaries at
-    # build time into $ORT_CACHE_DIR/dfbin/<target>/<hash> and writes that
-    # absolute path into its build script output in target/. Cargo does not
-    # rerun the build script when the directory is missing, so the binaries
-    # must live in the same cache entry as target/, or a restored target/ fails
-    # to link with "could not find native static library onnxruntime".
-    # ORT_CACHE_DIR is documented in the v2.0.0-rc.11 release notes:
-    # https://github.com/pykeio/ort/releases/tag/v2.0.0-rc.11
-    - name: Set the ONNX Runtime cache dir
+    - name: Run build scripts without the mbx cache
       shell: bash
-      run: echo "ORT_CACHE_DIR=$RUNNER_TEMP/ort_cache" >> "$GITHUB_ENV"
+      run: echo "MBX_BUILD_SCRIPT_EXECUTION=0" >> "$GITHUB_ENV"
 
-    # `env-vars` puts ORT_CACHE_DIR into the cache key, so changing the path
-    # starts from a cold cache instead of a target/ that points to the old one.
-    - name: Cache cargo build
-      if: inputs.cache == 'true'
-      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+    - name: Find the workspace drive
+      id: workspace
+      shell: bash
+      # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "drive-segment=${GITHUB_WORKSPACE:0:1}" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Set up mbx
+      uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
       with:
-        key: ${{ inputs.cache-key }}
-        env-vars: ORT_CACHE_DIR
-        cache-directories: ${{ env.ORT_CACHE_DIR }}
-
-    # Fails if Cargo.lock is out of date.
-    - name: Check Cargo.lock
-      shell: bash
-      run: cargo update --workspace --locked
+        backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
+        cache-links: ${{ inputs.cache-links }}
+        github-cache-mode: target
+        cache-key: |
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: |
+          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
+        save-on-workflow-dispatch: true

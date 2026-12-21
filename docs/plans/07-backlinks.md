@@ -78,7 +78,7 @@ link UX (create-from-unresolved largely subsumes the failure case).
 
 4. **Aliases.** Support `aliases:` in frontmatter (Plan 03 schema). Aliases participate in
    resolution + autocomplete so links survive renames and external edits. The `//`-style
-   V1 alias-in-title convention is *not* required; frontmatter aliases are the contract.
+   Reflect Classic alias-in-title convention is *not* required; frontmatter aliases are the contract.
 
 5. **Rename with rewrite.** Renaming a note (title and/or file):
    - rewrites known incoming `[[links]]` across the graph to the new title (minimal-diff

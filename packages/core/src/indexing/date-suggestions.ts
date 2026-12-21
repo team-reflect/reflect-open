@@ -1,18 +1,13 @@
 /**
- * Date-suggestion generator for the `[[` autocomplete and the command palette:
- * synthesises daily-note targets from a fuzzy query the way the original Reflect
- * did. It interprets the query four ways at once — relative offsets
- * ("3 days ago"), natural-language dates ("next friday", "tomorrow"), typed
- * calendar dates ("12/25", "2026-06-19"), and month-name dates ("December 2nd")
- * — then merges them, de-duplicating by resolved day. See
- * `docs/reflect-v1-backlink-menu.md` for the behaviour this ports.
+ * Synthesises daily-note targets from a fuzzy query the way the original
+ * Reflect did. It reads the query four ways at once: relative offsets
+ * ("3 days ago"), natural-language dates ("next friday"), typed calendar dates
+ * ("12/25"), and month-name dates ("December 2nd"). Then it merges them by
+ * resolved day. See `docs/reflect-classic-backlink-menu.md`.
  *
- * Pure: the clock is injected as `today` (an ISO `YYYY-MM-DD` *local* date,
- * computed at the UI edge) and the calendar arithmetic comes from
- * `@reflect/utils`, which works in UTC so DST can never skip or repeat a day.
- * Each result is an ISO `YYYY-MM-DD` — the canonical daily-note form — paired
- * with the human `phrase` to show in the menu (`null` for a bare ISO query,
- * which needs no friendlier label than the date itself).
+ * Pure: `today` is an injected ISO *local* date, and the calendar arithmetic
+ * in `@reflect/utils` works in UTC, so DST never skips or repeats a day. The
+ * `phrase` is `null` for a bare ISO query.
  */
 
 import {
@@ -29,14 +24,22 @@ import { getUserWeekStart, type WeekStartDay } from '../settings/schema.ts'
 import type { DateSuggestion, DateSuggestionContext } from './date-suggestion-types.ts'
 import { monthNameSuggestions } from './date-suggestions-months.ts'
 
-/** At most this many date suggestions survive into the menu. */
+/**
+ * At most this many date suggestions survive into the menu.
+ */
 const MAX_RESULTS = 3
-/** Relative offsets beyond this many years from today are treated as nonsense. */
+/**
+ * Relative offsets beyond this many years from today are treated as nonsense.
+ */
 const MAX_RELATIVE_YEARS = 15
-/** Natural-language phrases need at least this many typed characters to appear. */
+/**
+ * Natural-language phrases need at least this many typed characters to appear.
+ */
 const MIN_PHRASE_CHARS = 3
 
-/** Is `iso` within {@link MAX_RELATIVE_YEARS} of `today`? ISO strings sort chronologically. */
+/**
+ * Is `iso` within {@link MAX_RELATIVE_YEARS} of `today`? ISO strings sort chronologically.
+ */
 function withinRelativeLimit(iso: string, today: string): boolean {
   return (
     iso >= addMonthsToIsoDate(today, -12 * MAX_RELATIVE_YEARS) &&
@@ -140,7 +143,7 @@ function relativeSuggestions(
   }
   const unitFilter = extractUnit(tokens)
   const directionFilter = extractDirection(tokens)
-  // A bare number ("1") offers offsets in every unit; otherwise a unit or
+  // A bare number ("1") offers offsets in every unit. Otherwise a unit or
   // direction word must anchor the query, so "december 2" never becomes
   // "2 days from now".
   const isBareNumber = tokens.length === 1
@@ -176,8 +179,7 @@ function relativeSuggestions(
 type Modifier = 'this' | 'next' | 'last'
 const MODIFIERS: readonly Modifier[] = ['this', 'next', 'last']
 
-// Weekdays in display order (Monday first), paired with their JS `getDay`
-// index (Sunday = 0). One table avoids an unchecked name→index lookup.
+// Weekdays in display order (Monday first), with their JS `getDay` index.
 const WEEKDAYS: readonly { word: string; dow: number }[] = [
   { word: 'monday', dow: 1 },
   { word: 'tuesday', dow: 2 },
@@ -188,7 +190,9 @@ const WEEKDAYS: readonly { word: string; dow: number }[] = [
   { word: 'sunday', dow: 0 },
 ]
 
-/** The smallest date on or after `today` whose weekday is `target` (today counts). */
+/**
+ * The smallest date on or after `today` whose weekday is `target` (today counts).
+ */
 function upcomingWeekday(today: string, target: number): string {
   return addDaysToIsoDate(today, (target - getWeekday(today) + 7) % 7)
 }
@@ -221,16 +225,18 @@ function resolveFromAnchor(anchor: string, modifier: Modifier, stepDays: number)
 }
 
 interface NlUnit {
-  /** The unit word a single-token query prefix-matches ("monday", "week", "month"). */
+  /**
+   * The unit word a single-token query prefix-matches ("monday", "week", "month").
+   */
   word: string
-  /** Capitalised display name for the phrase ("Monday", "Week"). */
   display: string
-  /** Sort weight within a modifier: weekdays (0–6) before week/weekend/month. */
+  /**
+   * Sort weight within a modifier: weekdays before week, weekend, and month.
+   */
   order: number
   resolve: (context: DateSuggestionContext, modifier: Modifier) => string
 }
 
-// Built once at module load — the resolvers take all runtime state as arguments.
 const NL_UNITS: readonly NlUnit[] = [
   ...WEEKDAYS.map(({ word, dow }, index): NlUnit => ({
     word,
@@ -325,8 +331,8 @@ function naturalLanguageSuggestions(
         date: unit.resolve(context, modifier),
         modifier,
         unitWord: unit.word,
-        // Sort by unit first (so `mon` yields the three Mondays before Months),
-        // then modifier (this < next < last). Offset keeps standalone words first.
+        // Sort by unit first (so `mon` yields the Mondays before Months), then
+        // by modifier. The offset keeps standalone words first.
         sort: 10 + unit.order * MODIFIERS.length + modifierIndex,
       })
     }
@@ -358,17 +364,17 @@ function typedDateSuggestions(
   if (firstPart === undefined || secondPart === undefined) {
     return []
   }
-  // An explicit year must be four digits — "12/25/23" must resolve to nothing,
-  // not the year 23. We don't guess a century for a two-digit year.
+  // An explicit year has four digits: "12/25/23" resolves to nothing, because
+  // a two-digit year has no known century.
   if (yearPart !== undefined && yearPart.length !== 4) {
     return []
   }
   const first = Number(firstPart)
   const second = Number(secondPart)
   const year = yearPart !== undefined ? Number(yearPart) : getYear(context.today)
-  // The preferred reading follows the date-format setting; ISO display has no
-  // slash-date order, so it keeps the default M/D reading. The swapped reading
-  // is offered only for bare shorthand, where "12/10" is genuinely ambiguous.
+  // The preferred reading follows the date-format setting; ISO display keeps
+  // the M/D reading. The swapped reading appears only for bare shorthand,
+  // where "12/10" is ambiguous.
   const readings =
     context.dateFormat === 'dmy'
       ? [
@@ -397,10 +403,8 @@ function typedDateSuggestions(
 }
 
 /**
- * Synthesise up to {@link MAX_RESULTS} daily-note targets from `query`, merging
- * the four interpretations and keeping one entry per resolved day (the most
- * specific phrasing wins). Returns `[]` for an empty query or one no
- * interpretation recognises.
+ * Up to {@link MAX_RESULTS} daily-note targets for `query`, one per resolved
+ * day. The most specific phrasing wins.
  */
 export function generateDateSuggestions(
   query: string,

@@ -38,6 +38,7 @@ import {
   createAssetDescriptionService,
   type ReconcileAssetDescriptionsInput,
 } from './asset-description-service.ts'
+import { sleep, returnTrue } from '@ocavue/utils'
 
 const PROVIDER: AiProviderConfig = {
   id: 'cfg-anthropic',
@@ -50,16 +51,10 @@ const GENERATION = 7
 const INDEX_GENERATION = 11
 const NOW = Date.parse('2026-06-16T00:00:00.000Z')
 
-/**
- * A public note referencing `assetPath`.
- */
 function publicNote(assetPath: string): string {
   return `# Diagram\n\n![](${assetPath})\n`
 }
 
-/**
- * A private note referencing `assetPath`.
- */
 function privateNote(assetPath: string): string {
   return `---\nprivate: true\n---\n\n![](${assetPath})\n`
 }
@@ -75,7 +70,7 @@ function upsert(path: string): FileChange {
  */
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 10; turn += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await sleep(0)
   }
 }
 
@@ -321,7 +316,7 @@ describe('AssetDescriptionService.reconcile', () => {
   it('re-reads and rehashes a same-size replacement instead of trusting mtime/size', async () => {
     const { files, refs, addAsset, assetReads, reconcile } = setup()
     // A `cp -p`-style replacement: same byte size, mtime not advanced, different
-    // content. The hash differs, so it must be re-described — never stat-skipped.
+    // content. The hash differs, so it is re-described and never stat-skipped.
     await addAsset('assets/a.png', 'Ym9keTI=') // "body2", 5 bytes
     files.set('notes/pub.md', publicNote('assets/a.png'))
     refs.set('assets/a.png', ['notes/pub.md'])
@@ -497,7 +492,7 @@ describe('AssetDescriptionService.reconcile', () => {
     files.set('notes/pub.md', publicNote('assets/a.png'))
     refs.set('assets/a.png', ['notes/pub.md'])
 
-    const outcome = await reconcile({ isStale: () => true })
+    const outcome = await reconcile({ isStale: returnTrue })
 
     expect(outcome.stopped?.reason).toBe('stale')
     expect(outcome.described).toBe(0)
@@ -508,14 +503,14 @@ describe('AssetDescriptionService.reconcile', () => {
     const { files, refs, addAsset, reconcile } = setup()
     await addAsset('assets/a.png', 'aGVsbG8=')
     await addAsset('assets/b.pdf', 'JVBERg==')
-    await addAsset('assets/notes.txt', 'aGk=') // ineligible — never listed as a candidate
+    await addAsset('assets/notes.txt', 'aGk=') // ineligible, so never listed as a candidate
     files.set('notes/pub.md', `# Both\n\n![](assets/a.png)\n![](assets/b.pdf)\n`)
     refs.set('assets/a.png', ['notes/pub.md'])
     refs.set('assets/b.pdf', ['notes/pub.md'])
     const progress: Array<[number, number]> = []
 
     const outcome = await reconcile({
-      // `changed` is ignored in backfill mode — the listing enumerates the candidates.
+      // Backfill mode ignores `changed`: the listing enumerates the candidates.
       mode: 'backfill',
       onProgress: (done, total) => void progress.push([done, total]),
     })
@@ -775,7 +770,7 @@ describe('AssetDescriptionService.backfillVisibly', () => {
       ],
     ])
     expect(indexedEvents()).toBe(1)
-    expect(operations.getAll().filter((operation) => operation.status !== 'running')).toEqual([])
+    expect(operations.get().filter((operation) => operation.status !== 'running')).toEqual([])
   })
 
   it('describes without re-indexing when the index failed to open', async () => {
@@ -799,7 +794,7 @@ describe('AssetDescriptionService.backfillVisibly', () => {
     const outcome = await service.backfillVisibly()
 
     expect(outcome.stopped).toEqual({ reason: 'noGraph', message: 'No graph is open.' })
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
     expect(describer.calls()).toEqual([])
   })
 

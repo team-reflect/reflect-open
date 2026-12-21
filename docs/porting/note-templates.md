@@ -3,21 +3,21 @@
 **Status: shipped.** The slash-menu entry point uses meowdown's host-items
 API (`insertMarkdown` + `onSlashMenuSearch`,
 [#197](https://github.com/prosekit/meowdown/pull/197)/[#198](https://github.com/prosekit/meowdown/pull/198)),
-with two v1-parity refinements (insert never deletes a selection, and
+with two Reflect Classic parity refinements (insert never deletes a selection, and
 slash-menu `keywords` behind `/template`) in meowdown 0.33.0
 ([#208](https://github.com/prosekit/meowdown/pull/208)/[#209](https://github.com/prosekit/meowdown/pull/209)).
-The [product vision](../reflect-v2-product-vision.md) deferred templates
+The [product vision](../reflect-open-product-vision.md) deferred templates
 with "markdown snippets may be enough", and that is the design: templates
 are markdown files in the graph.
 
-## What v1 did
+## What Reflect Classic did
 
 Templates were per-graph named blocks of rich content, managed in
 **Preferences → Note Templates**, stored in the cloud account, and inserted
 via the slash menu. New graphs got three starters (**journal**, **person**,
 **company**). No variable substitution: bodies were inserted verbatim.
 
-## How it will work in v2
+## How it will work in Reflect Open
 
 ### Templates are files
 
@@ -34,35 +34,35 @@ my-graph/
 ```
 
 Each file is one template; its title (H1 or filename) is its name. That
-gives most of what v1 had to build: editable in any editor (the watcher
+gives most of what Reflect Classic had to build: editable in any editor (the watcher
 picks up changes), per-graph and synced by git backup, and versioned by git
 history.
 
 ### Inserting a template
 
-- **Command palette** (`mod+k`): "Insert template…" lists the graph's
+- **Command palette** (`mod+k`): "Insert Template…" lists the graph's
   templates and inserts the body at the cursor.
 - **Editor slash/insert menu**: meowdown's insert affordances (slash menu,
   block-handle `+`) show host-provided template items beside built-in
   blocks.
 
-Insertion is verbatim, like v1. Template frontmatter is not inserted.
+Insertion is verbatim, like Reflect Classic. Template frontmatter is not inserted.
 
 ### Managing templates
 
 Files first: create, rename, and delete from any editor or file manager. In
 the app, **Settings → Note templates** lists them with open / rename /
-delete rows, and "New template" (also a palette command) creates
+delete rows, and "New Template" (also a palette command) creates
 `templates/<slug>.md` named via frontmatter `title:` (metadata, stripped on
-insert, like v1's name/body split). Rename moves the file to the new slug
+insert, like Reflect Classic's name/body split). Rename moves the file to the new slug
 **and** rewrites the title, carrying any open session; delete sends the
 file to the trash. Title edits in the editor do **not** rename a template
 file (the rename pipeline's slug targets live under `notes/`); the settings
 rename is the in-app rename.
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                          | v2                                                 |
+| Reflect Classic                                          | Reflect Open                                                 |
 | ------------------------------------------- | -------------------------------------------------- |
 | Stored in the cloud account, per graph      | Markdown files in `templates/`, per graph          |
 | Managed in a preferences page               | Managed as files; edited in the normal editor      |
@@ -74,17 +74,17 @@ rename is the in-app rename.
 ## Explicitly not ported
 
 - Starter templates in every new graph: scaffolding stays minimal; the
-  examples below carry v1's seed content.
+  examples below carry Reflect Classic's seed content.
 - Duplicate-name quirks: filenames make names unique.
-- `unwrapInvisibleList` (v1 peeled a wrapper list off the template): an
-  artifact of v1's mandatory outer-bullet document shape.
+- `unwrapInvisibleList` (Reflect Classic peeled a wrapper list off the template): an
+  artifact of Reflect Classic's mandatory outer-bullet document shape.
 - Newest-first ordering in the preferences list.
 
 ## Starter examples
 
-v1 seeded every graph with these. Create a file under `templates/` and
+Reflect Classic seeded every graph with these. Create a file under `templates/` and
 paste one in. The frontmatter `title:` is the display name and is stripped
-on insert, so (like v1) the name never lands in a note. An H1 also works as
+on insert, so (like Reflect Classic) the name never lands in a note. An H1 also works as
 the name, but then it is inserted with the body.
 
 `templates/journal.md`
@@ -140,9 +140,9 @@ title: Company
 
 ## Open questions
 
-- **Daily-note templates.** v1 never auto-applied a template to daily notes
+- **Daily-note templates.** Reflect Classic never auto-applied a template to daily notes
   and users asked for it constantly. A `templates/daily.md` applied to new
-  daily notes fits v2, but it interacts with the lazy "no file until first
+  daily notes fits Reflect Open, but it interacts with the lazy "no file until first
   keystroke" contract; deferred to its own decision.
 - **Variables.** `{{date}}`-style substitution is out for parity; the
   files-first design allows it later without migration.

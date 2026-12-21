@@ -1,8 +1,6 @@
 import { requireGraphSession } from '../graph/graph-session.ts'
 import type { NoteDocumentService } from '../documents/note-document-service.ts'
-import type { OpenDocumentsService } from '../documents/open-documents-service.ts'
 import type { GraphSessionService } from '../graph/graph-session-service.ts'
-import type { NoteFileService } from '../graph/note-file-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import { isDaily } from '../graph/paths.ts'
 import { parseNote } from '../markdown/extract.ts'
@@ -15,9 +13,9 @@ import { appendContactDetails, contactDetailsMarkdown, noteHasContactDetails } f
 import { contactNamesEqual, matchContactForTitle } from './match.ts'
 
 /**
- * The suggested-contact card (the contacts-integration port): a note whose
- * title exactly matches an Apple Contact is offered that contact's details.
- * Suppression follows v1's model:
+ * The suggested-contact card: a note whose title exactly matches an Apple
+ * Contact is offered that contact's details. Suppression follows Reflect
+ * Classic's model:
  *
  * - **content**: a body that already carries contact details (an email, an
  *   `Email:`/`Phone:` bullet) gets no card, whether Add wrote them or the
@@ -46,21 +44,17 @@ export interface ContactSuggestionService {
   suggestionFor(path: string): Promise<ContactMatch | null>
   /**
    * Merge `contact`'s details into the note: the `- Type: #person` typing line
-   * plus every email and phone, appended as their own block. Routes through
-   * the live session when the note is open — the card sits above an open
-   * editor, so unsaved edits must survive — and refuses rather than clobber
-   * when the session can't take it (loading, protected, or disposed).
-   * A closed note is patched on disk. Retry-safe: a body that already carries
-   * the details is left alone. Throws when the title no longer matches
-   * `contact`, or when no graph is open.
+   * plus every email and phone, appended as their own block. An open note is
+   * edited through its live session, so unsaved edits survive. Retry-safe: a
+   * body that already carries the details is left alone. Throws when the
+   * title no longer matches `contact`, or when no graph is open.
    */
   addToNote(path: string, contact: ContactMatch): Promise<void>
   /**
    * Dismiss the suggestion for this note: record `contact`'s name in the
    * `ignoredContacts` frontmatter list, write nothing else. A stale card (the
-   * title no longer matches `contact`) skips the write silently — the user
-   * wanted the card gone, and the new title must stay eligible for its own
-   * suggestion. Throws when no graph is open.
+   * title no longer matches `contact`) skips the write, so the new title stays
+   * eligible for its own suggestion. Throws when no graph is open.
    */
   ignore(path: string, contact: ContactMatch): Promise<void>
   /**
@@ -69,16 +63,13 @@ export interface ContactSuggestionService {
   setEnabled(enabled: boolean): void
   /**
    * Trigger the OS contacts permission prompt and refresh the permission
-   * state. Never rejects: a failed prompt (e.g. it timed out unanswered) isn't
-   * surfaced, the permission state is the truth.
+   * state. Never rejects: the permission state is the source of truth.
    */
   requestAccess(): Promise<void>
 }
 
 /**
-
  * The card's detail line: the contact's primary email and phone.
-
  */
 export function suggestedContactDetails(contact: ContactMatch): string {
   return [contact.emails[0], contact.phones[0]]
@@ -87,9 +78,7 @@ export function suggestedContactDetails(contact: ContactMatch): string {
 }
 
 /**
-
  * Does the Contacts framework exist here? `null` is a read still in flight.
-
  */
 export function isContactsAvailable(authorization: ContactsAuthorization | null): boolean {
   return authorization !== null && authorization !== 'unavailable'
@@ -120,9 +109,7 @@ export function contactsAccessNotice(
 }
 
 /**
-
  * Only an undecided permission can still show the OS prompt.
-
  */
 export function canPromptForContacts(authorization: ContactsAuthorization | null): boolean {
   return authorization === 'notDetermined'
@@ -131,11 +118,17 @@ export function canPromptForContacts(authorization: ContactsAuthorization | null
 export interface ContactSuggestionServiceDeps {
   readonly contacts: ContactsService
   readonly noteDocuments: NoteDocumentService
-  readonly openDocuments: OpenDocumentsService
-  readonly noteFile: NoteFileService
   readonly settings: SettingsService
   readonly graphSession: GraphSessionService
   readonly logger: LoggerService
+}
+
+/**
+ * Whether the note still carries the name of `contact`: a card is a cached
+ * answer, and the title may have changed since it resolved.
+ */
+function isStillMatching(path: string, source: string, contact: ContactMatch): boolean {
+  return matchContactForTitle(parseNote({ path, source }).title, [contact]) !== null
 }
 
 class ContactSuggestionServiceImpl implements ContactSuggestionService {
@@ -167,48 +160,38 @@ class ContactSuggestionServiceImpl implements ContactSuggestionService {
   }
 
   async addToNote(path: string, contact: ContactMatch): Promise<void> {
-    const { openDocuments, noteFile, graphSession } = this.#deps
+    const { noteDocuments, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
-    const source = await this.#sourceIfStillMatching(path, contact)
-    if (source === null) {
-      throw new Error('The note title no longer matches this contact.')
-    }
-    const body = splitFrontmatter(source).body
-    // The same content gate the card renders through: a body that already
-    // carries contact details — a previous Add's block, or an email the user
-    // typed under a still-cached card — must not get a (second) block. The
-    // body-aware block also drops the `- Type: #person` line when the note was
-    // already typed at creation (meeting flow, link menu).
-    const details = contactDetailsMarkdown(contact, body)
-    if (details === '' || noteHasContactDetails(body)) {
-      return
-    }
-    const owner = openDocuments.sessionFor(path)
-    if (owner !== null) {
-      if (!(await owner.commitBodyAppend(details))) {
-        throw new Error('This note can’t be updated right now — try again in a moment.')
-      }
-      return
-    }
-    // Reuse the validated snapshot — with no session, `source` came from disk.
-    // A second read here would reopen the window between the check and the write.
-    await noteFile.write(path, appendContactDetails(source, contact), generation)
+    await noteDocuments.commitSourceEdit(
+      path,
+      (source) => {
+        if (!isStillMatching(path, source, contact)) {
+          throw new Error('The note title no longer matches this contact.')
+        }
+        // The same content gate as the card: a body that already carries
+        // contact details (an earlier Add, or a typed email) gets no new block.
+        return noteHasContactDetails(splitFrontmatter(source).body)
+          ? source
+          : appendContactDetails(source, contact)
+      },
+      { generation },
+    )
   }
 
   async ignore(path: string, contact: ContactMatch): Promise<void> {
     const { noteDocuments, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
-    const source = await this.#sourceIfStillMatching(path, contact)
-    if (source === null) {
-      return
-    }
-    const ignored = parseNote({ path, source }).frontmatter.ignoredContacts
-    if (ignored.some((name) => contactNamesEqual(name, contact.fullName))) {
-      return
-    }
     await noteDocuments.commitFrontmatter(
       path,
-      { ignoredContacts: [...ignored, contact.fullName] },
+      (source) => {
+        if (source === null || !isStillMatching(path, source, contact)) {
+          return null
+        }
+        const ignored = parseNote({ path, source }).frontmatter.ignoredContacts
+        return ignored.some((name) => contactNamesEqual(name, contact.fullName))
+          ? null
+          : { ignoredContacts: [...ignored, contact.fullName] }
+      },
       generation,
     )
   }
@@ -227,21 +210,8 @@ class ContactSuggestionServiceImpl implements ContactSuggestionService {
   }
 
   /**
-   * Action-time revalidation: the card's suggestion is a cached answer, but the
-   * title may have been edited (even unsaved) since it resolved. Returns the
-   * live source when the note still carries the contact's name, else null —
-   * a stale card must neither merge the wrong details nor dismiss the new
-   * title's own suggestion.
-   */
-  async #sourceIfStillMatching(path: string, contact: ContactMatch): Promise<string | null> {
-    const source = await this.#deps.noteDocuments.readSource(path)
-    const title = parseNote({ path, source }).title
-    return matchContactForTitle(title, [contact]) === null ? null : source
-  }
-
-  /**
-   * Look up `title` in Apple Contacts and apply the exact-match rule. Answers
-   * null for blank titles without a lookup.
+   * Look up `title` in Apple Contacts and apply the exact-match rule. A blank
+   * title answers `null` without a lookup.
    */
   async #contactForTitle(title: string): Promise<ContactMatch | null> {
     if (title.trim() === '') {

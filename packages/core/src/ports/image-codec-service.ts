@@ -1,7 +1,4 @@
 import type { MaybePromise } from '@reflect/utils'
-/**
- * Options for {@link DecodedImage.encode}.
- */
 export interface ImageEncodeOptions {
   /**
    * The output MIME type, e.g. `image/jpeg`.
@@ -34,9 +31,6 @@ export interface DecodedImage {
   close(): void
 }
 
-/**
- * Decodes and re-encodes image files.
- */
 export interface ImageCodecService {
   /**
    * Decode `file`; `null` when this surface has no decoder or the file is undecodable.

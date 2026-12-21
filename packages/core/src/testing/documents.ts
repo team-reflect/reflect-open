@@ -1,3 +1,5 @@
+import { noop } from '@ocavue/utils'
+import { sha256HexSync } from '@reflect/utils'
 import type { Unlisten } from '../unlisten.ts'
 import {
   createNoteMoveService,
@@ -9,14 +11,40 @@ import {
   frontmatterPatchToYaml,
   type FrontmatterPatch,
 } from '../documents/note-session-frontmatter.ts'
-import type { NoteSession } from '../documents/note-session-types.ts'
-import { appendBlock } from '../markdown/append-section.ts'
+import type {
+  ManagedNoteSession,
+  NoteSession,
+  NoteSessionCommit,
+  NoteSessionService,
+  NoteSessionSnapshot,
+  NoteSourceTransform,
+  NoteSessionEditor,
+} from '../documents/note-session-types.ts'
+import { WritableStore } from '../store.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import { createTestLoggerService } from './logger.ts'
 import { createTestIndexStoreService } from './index-store.ts'
 import { createTestIpcBridgeService } from './ipc.ts'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
-import { createTestFileChangeService } from './file-change.ts'
+import { createLinkedDailyNoteService } from '../documents/linked-daily-note-service.ts'
+import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
+import { createTestDatabaseService } from './database.ts'
+import {
+  createNoteDocumentService,
+  type NoteDocumentService,
+  type NoteDocumentServiceDeps,
+} from '../documents/note-document-service.ts'
+import { createTestNoteFileService } from './graph.ts'
+import { createTestIndexLifecycleService } from './index-lifecycle.ts'
+
+/**
+ * Reports an edit to `session` from a new editor that holds `markdown`.
+ */
+export function typeIntoSession(
+  session: Pick<NoteSession, 'editorChanged'>,
+  markdown: string,
+): void {
+  session.editorChanged({ getMarkdown: () => markdown, setMarkdown: noop })
+}
 
 export interface TestNoteSessionOptions {
   /**
@@ -40,18 +68,17 @@ export interface TestNoteSessionOptions {
    */
   unpersisted?: boolean
   /**
-   * False makes `updateFrontmatter`, `commitFrontmatter`, `commitSourceEdit`
-   * and `commitBodyAppend` refuse. Defaults to true.
+   * False makes `commitFrontmatter` and `commitSourceEdit` refuse. Defaults to true.
    */
   accepts?: boolean
 }
 
 export interface NoteSessionCall {
-  method: keyof NoteSession
+  method: keyof ManagedNoteSession
   args: readonly unknown[]
 }
 
-export interface TestNoteSession extends NoteSession {
+export interface TestNoteSession extends ManagedNoteSession {
   /**
    * Every method call, in order.
    */
@@ -59,7 +86,7 @@ export interface TestNoteSession extends NoteSession {
   /**
    * The arguments of every call of `method`, in order.
    */
-  getCalls(method: keyof NoteSession): ReadonlyArray<readonly unknown[]>
+  getCalls(method: keyof ManagedNoteSession): ReadonlyArray<readonly unknown[]>
 }
 
 class TestNoteSessionImpl implements TestNoteSession {
@@ -67,7 +94,9 @@ class TestNoteSessionImpl implements TestNoteSession {
   readonly #accepts: boolean
   readonly #options: TestNoteSessionOptions
   readonly #callLog: NoteSessionCall[] = []
+  readonly #store: WritableStore<NoteSessionSnapshot>
   #content: string
+  readonly id = 1
   path: string
 
   constructor(options: TestNoteSessionOptions) {
@@ -76,19 +105,56 @@ class TestNoteSessionImpl implements TestNoteSession {
     this.#loaded = options.loaded ?? true
     this.#accepts = options.accepts ?? true
     this.path = options.path
+    this.#store = new WritableStore<NoteSessionSnapshot>({
+      path: options.path,
+      status: this.#loaded ? 'ready' : 'loading',
+      loadedContent: this.#content,
+      protected: false,
+      dirty: options.dirty ?? false,
+      isPrivate: false,
+      missing: options.unpersisted ?? false,
+      error: null,
+    })
+  }
+
+  readonly get = (): NoteSessionSnapshot => {
+    return this.#store.get()
+  }
+
+  readonly subscribe = (listener: VoidFunction): Unlisten => {
+    return this.#store.subscribe(listener)
+  }
+
+  editorSeed(): string | null {
+    return this.#loaded ? this.#content : null
+  }
+
+  revalidate(): Promise<void> {
+    this.#record('revalidate')
+    return Promise.resolve()
+  }
+
+  isSaving(): boolean {
+    return false
   }
 
   retarget(to: string): void {
     this.#record('retarget', to)
     this.path = to
+    this.#store.set({ ...this.#store.get(), path: to })
   }
 
-  load(): void {
-    this.#record('load')
+  editorChanged(editor: NoteSessionEditor): void {
+    this.#record('editorChanged', editor)
   }
 
-  editorChanged(markdown: string): void {
-    this.#record('editorChanged', markdown)
+  editorRevision(): number {
+    return 0
+  }
+
+  attachEditor(editor: NoteSessionEditor, revision: number): Unlisten {
+    this.#record('attachEditor', editor, revision)
+    return noop
   }
 
   externalChanged(): void {
@@ -100,20 +166,12 @@ class TestNoteSessionImpl implements TestNoteSession {
     return Promise.resolve()
   }
 
-  content(): string {
-    return this.#content
-  }
-
   liveContent(): string | null {
     return this.#loaded ? this.#content : null
   }
 
   isDirty(): boolean {
     return this.#options.dirty ?? false
-  }
-
-  isUnpersisted(): boolean {
-    return this.#options.unpersisted ?? false
   }
 
   prepareDelete(): Promise<boolean> {
@@ -123,15 +181,6 @@ class TestNoteSessionImpl implements TestNoteSession {
 
   cancelDelete(): void {
     this.#record('cancelDelete')
-  }
-
-  updateFrontmatter(patch: FrontmatterPatch): boolean {
-    this.#record('updateFrontmatter', patch)
-    if (!this.#accepts) {
-      return false
-    }
-    this.#content = upsertFrontmatter(this.#content, frontmatterPatchToYaml(patch))
-    return true
   }
 
   commitFrontmatter(patch: FrontmatterPatch): Promise<boolean> {
@@ -145,30 +194,20 @@ class TestNoteSessionImpl implements TestNoteSession {
     })
   }
 
-  commitBodyAppend(block: string): Promise<boolean> {
-    return Promise.try(() => {
-      this.#record('commitBodyAppend', block)
-      if (!this.#accepts || block.trim() === '') {
-        return false
-      }
-      this.#content = appendBlock(this.#content, block)
-      return true
-    })
-  }
-
-  commitSourceEdit(transform: (source: string) => string): Promise<boolean> {
+  commitSourceEdit(transform: NoteSourceTransform): Promise<NoteSessionCommit | null> {
     return Promise.try(() => {
       this.#record('commitSourceEdit', transform)
       if (!this.#accepts) {
-        return false
+        return null
       }
-      this.#content = transform(this.#content)
-      return true
+      this.#content = transform(this.#content, sha256HexSync(this.#content))
+      return { content: this.#content, revision: sha256HexSync(this.#content), merged: false }
     })
   }
 
-  dispose(): void {
+  dispose(): Promise<void> {
     this.#record('dispose')
+    return Promise.resolve()
   }
 
   discard(): void {
@@ -179,11 +218,11 @@ class TestNoteSessionImpl implements TestNoteSession {
     return [...this.#callLog]
   }
 
-  getCalls(method: keyof NoteSession): ReadonlyArray<readonly unknown[]> {
+  getCalls(method: keyof ManagedNoteSession): ReadonlyArray<readonly unknown[]> {
     return this.#callLog.filter((call) => call.method === method).map((call) => call.args)
   }
 
-  #record(method: keyof NoteSession, ...args: unknown[]): void {
+  #record(method: keyof ManagedNoteSession, ...args: unknown[]): void {
     this.#callLog.push({ method, args })
   }
 }
@@ -239,7 +278,113 @@ class TestNoteMoveServiceImpl implements TestNoteMoveService {
 }
 
 /**
- * The real {@link NoteMoveService} over `ipc`, `indexStore`, `openDocuments`
+ * A session of {@link TestNoteSessionService}.
+ */
+export interface TestSessionRegistration {
+  session: NoteSession
+}
+
+export interface TestNoteSessionService extends NoteSessionService {
+  /**
+   * Add `session` as the session of its path. The returned function removes it.
+   */
+  register(registration: TestSessionRegistration): Unlisten
+}
+
+class TestNoteSessionServiceImpl implements TestNoteSessionService {
+  readonly #registrations = new Map<string, { session: ManagedNoteSession }>()
+
+  register({ session }: TestSessionRegistration): Unlisten {
+    // A test's stand-in implements only what the code under test calls.
+    const registration = { session: session as ManagedNoteSession }
+    this.#registrations.set(session.path, registration)
+    return () => {
+      for (const [path, registered] of this.#registrations) {
+        if (registered === registration) {
+          this.#registrations.delete(path)
+        }
+      }
+    }
+  }
+
+  sessionFor(path: string): NoteSession {
+    const existing = this.#registrations.get(path)
+    if (existing !== undefined) {
+      return existing.session
+    }
+    const session = createTestNoteSession({ path })
+    this.#registrations.set(path, { session })
+    return session
+  }
+
+  existingSessionFor(path: string): NoteSession | null {
+    return this.#registrations.get(path)?.session ?? null
+  }
+
+  currentSessionFor(path: string): Promise<NoteSession | null> {
+    return Promise.resolve(this.existingSessionFor(path))
+  }
+
+  prefetch(path: string): void {
+    this.sessionFor(path)
+  }
+
+  dirtyPaths(): string[] {
+    return [...this.#registrations.values()]
+      .filter(({ session }) => session.isDirty())
+      .map(({ session }) => session.path)
+  }
+
+  invalidate(path: string): void {
+    this.#registrations.get(path)?.session.externalChanged()
+  }
+
+  invalidateAll(): void {
+    for (const { session } of this.#registrations.values()) {
+      session.externalChanged()
+    }
+  }
+
+  moveSession(from: string, to: string): NoteSession | null {
+    const registration = this.#registrations.get(from)
+    if (registration === undefined) {
+      return null
+    }
+    void this.#registrations.get(to)?.session.dispose()
+    registration.session.retarget(to)
+    this.#registrations.delete(from)
+    this.#registrations.set(to, registration)
+    return registration.session
+  }
+
+  discardSession(path: string): void {
+    this.#registrations.get(path)?.session.discard()
+    this.#registrations.delete(path)
+  }
+
+  async flushAll(): Promise<void> {
+    await Promise.allSettled(
+      [...this.#registrations.values()].map(({ session }) => session.flush()),
+    )
+  }
+
+  releaseAll(): void {
+    for (const { session } of this.#registrations.values()) {
+      void session.dispose()
+    }
+    this.#registrations.clear()
+  }
+}
+
+/**
+ * An in-memory {@link NoteSessionService} that holds the sessions a test registers.
+ */
+export function createTestNoteSessionService(): TestNoteSessionService {
+  return new TestNoteSessionServiceImpl()
+}
+
+/**
+ * The real {@link NoteMoveService} over `ipc`, `indexStore`, `noteSessions`
  * and `logger` (fresh test doubles by default).
  */
 export function createTestNoteMoveService(
@@ -249,10 +394,33 @@ export function createTestNoteMoveService(
     createNoteMoveService({
       ipc: options?.ipc ?? createTestIpcBridgeService(),
       indexStore: options?.indexStore ?? createTestIndexStoreService(),
-      openDocuments:
-        options?.openDocuments ??
-        createOpenDocumentsService({ fileChanges: createTestFileChangeService() }),
+      noteSessions: options?.noteSessions ?? createTestNoteSessionService(),
       logger: options?.logger ?? createTestLoggerService(),
     }),
   )
+}
+
+/**
+ * The real {@link NoteDocumentService} over test doubles. Without a
+ * `graphSession` no graph is open, so commits write no index rows.
+ */
+export function createTestNoteDocumentService(
+  deps?: Partial<NoteDocumentServiceDeps>,
+): NoteDocumentService {
+  const noteFile = deps?.noteFile ?? createTestNoteFileService()
+  const logger = deps?.logger ?? createTestLoggerService()
+  return createNoteDocumentService({
+    noteSessions: deps?.noteSessions ?? createTestNoteSessionService(),
+    noteFile,
+    graphSession: deps?.graphSession ?? { get: () => ({ session: null }) },
+    indexLifecycle: deps?.indexLifecycle ?? createTestIndexLifecycleService(),
+    linkedDailyNotes:
+      deps?.linkedDailyNotes ??
+      createLinkedDailyNoteService({
+        noteFile,
+        wikiResolver: createWikiResolverService({ database: createTestDatabaseService() }),
+        logger,
+      }),
+    logger,
+  })
 }

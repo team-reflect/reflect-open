@@ -42,7 +42,7 @@ pub fn valid_hash(hash: &str) -> bool {
 }
 pub fn hash_url(source: &str) -> Result<String> {
     reqwest::Url::parse(source).map_err(|error| AppError::parse(error.to_string()))?;
-    Ok(crate::hash::sha256_hex(source.as_bytes()))
+    Ok(reflect_utils::sha256_hex(source.as_bytes()))
 }
 
 pub fn get_candidate_names(hash: &str) -> Result<Vec<String>> {
@@ -125,10 +125,9 @@ pub fn find_cache(root: &Path, hash: &str) -> Result<Option<Receipt>> {
         let Ok((_extension, mime, bytes)) = sniff(&path) else {
             continue;
         };
-        // left on disk forever, and the re-download writes a second file next to it. Either delete
-        // the mismatched candidate here or accept it under the sniffed mime (the name is only a
-        // cache key).
-        // The first valid candidate wins silently.
+        // A candidate that fails `sniff` stays on disk, and the re-download writes a second file
+        // next to it. The first valid candidate wins under its sniffed mime: the name is only a
+        // cache key.
         return Ok(Some(Receipt { name, bytes, mime }));
     }
     Ok(None)

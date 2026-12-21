@@ -1,20 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestModelTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
 import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3CallOptions, LanguageModelV3Usage } from '@ai-sdk/provider'
+import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
+  audioMemoEnrichmentConfig,
   createTranscriptEnrichmentService,
   FORMAT_MAX_CHARS,
   pickAudioMemoEnrichmentConfig,
   TITLE_INPUT_MAX_CHARS,
   type TranscriptEnrichmentService,
 } from './transcript-enrichment-service.ts'
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
@@ -45,23 +47,20 @@ const OPENROUTER_CONFIG: AiProviderConfig = {
 }
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let enrichment: TranscriptEnrichmentService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  enrichment = createTranscriptEnrichmentService({ languageModel: languageModelService, logger })
 })
 
 function modelAnswering(text: string): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
-        return Promise.resolve({
-          content: [{ type: 'text', text: JSON.stringify({ title: text }) }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: USAGE,
-          warnings: [],
-        })
+      doStream: () => {
+        return Promise.resolve(createTestModelTextStream(JSON.stringify({ title: text })))
       },
     }),
   )
@@ -70,7 +69,7 @@ function modelAnswering(text: string): void {
 function modelThrowing(error: unknown): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
+      doStream: () => {
         return Promise.try(() => {
           throw error
         })
@@ -79,80 +78,24 @@ function modelThrowing(error: unknown): void {
   )
 }
 
-function request(transcript = 'talked about planning the Rome trip'): Promise<string> {
-  return enrichment.generateTitle({
-    credentials: { config: CONFIG, apiKey: 'sk-live-key' },
+async function request(transcript = 'talked about planning the Rome trip'): Promise<string> {
+  const enriched = await enrichment.enrich({
     transcript,
+    enrichmentCredentials: { config: CONFIG, apiKey: 'sk-live-key' },
+    formatTranscript: false,
     fallbackTitle: 'Audio memo 2026-06-11 15:30:22',
   })
+  return enriched.title
 }
 
-describe('TranscriptEnrichmentService.generateTitle', () => {
-  it('returns a sanitized generated title', async () => {
-    modelAnswering('  Rome itinerary!  ')
-
-    await expect(request()).resolves.toBe('Rome itinerary')
-  })
-
+describe('audio memo enrichment config', () => {
   it.each([
     [CONFIG, 'gpt-5.5', 'gpt-6-luna'],
     [ANTHROPIC_CONFIG, 'claude-sonnet-4-6', 'claude-haiku-5-5'],
     [GOOGLE_CONFIG, 'gemini-3.1-pro-preview', 'gemini-3.5-flash-lite'],
-  ])('uses the fixed small model for %s', async (config, originalModel, titleModel) => {
-    modelAnswering('Planning notes')
-
-    await enrichment.generateTitle({
-      credentials: { config, apiKey: 'sk-live-key' },
-      transcript: 'planning notes',
-      fallbackTitle: 'Audio memo 2026-06-11 15:30:22',
-    })
-
+  ])('maps %s to its fixed small model', (config, originalModel, titleModel) => {
+    expect(audioMemoEnrichmentConfig(config)).toEqual({ ...config, model: titleModel })
     expect(config.model).toBe(originalModel)
-    const calls = languageModelService.calls().map((call) => ({
-      id: call.config.id,
-      provider: call.config.provider,
-      model: call.config.model,
-      apiKey: call.apiKey,
-    }))
-    expect(calls).toContainEqual({
-      id: config.id,
-      provider: config.provider,
-      model: titleModel,
-      apiKey: 'sk-live-key',
-    })
-  })
-
-  it('falls back to the transcript when the provider returns nothing useful', async () => {
-    modelAnswering('[]')
-
-    await expect(request('first idea. second idea')).resolves.toBe('First idea')
-  })
-
-  it('falls back to the transcript when the provider call fails', async () => {
-    modelThrowing(new Error('model unavailable'))
-
-    await expect(request('review launch checklist and beta feedback')).resolves.toBe(
-      'Review launch checklist and beta feedback',
-    )
-  })
-
-  it('uses the timestamp fallback for empty transcripts', async () => {
-    modelAnswering('Ignored')
-
-    await expect(request('')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
-    expect(languageModelService.calls()).toEqual([])
-  })
-
-  it('uses the transcript fallback when title credentials are absent', async () => {
-    modelAnswering('Ignored')
-
-    await expect(
-      enrichment.generateTitle({
-        transcript: 'review launch checklist',
-        fallbackTitle: 'Audio memo 2026-06-11 15:30:22',
-      }),
-    ).resolves.toBe('Review launch checklist')
-    expect(languageModelService.calls()).toEqual([])
   })
 
   it('prefers the default supported provider for title generation', () => {
@@ -182,6 +125,60 @@ describe('TranscriptEnrichmentService.generateTitle', () => {
   })
 })
 
+describe('TranscriptEnrichmentService.enrich naming', () => {
+  it('returns a sanitized generated title', async () => {
+    modelAnswering('  Rome itinerary!  ')
+
+    await expect(request()).resolves.toBe('Rome itinerary')
+  })
+
+  it('passes the given credentials through unchanged', async () => {
+    modelAnswering('Planning notes')
+
+    await request('planning notes')
+
+    expect(
+      languageModelService.calls().map(({ config, apiKey }) => ({ model: config.model, apiKey })),
+    ).toEqual([{ model: 'gpt-5.5', apiKey: 'sk-live-key' }])
+  })
+
+  it('falls back to the timestamp when the provider returns nothing useful', async () => {
+    modelAnswering('[]')
+
+    await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
+  })
+
+  it('falls back to the timestamp when the answer is not JSON, and logs why', async () => {
+    languageModelService.setModel(
+      new MockLanguageModelV3({
+        doStream: () => Promise.resolve(createTestModelTextStream('not json')),
+      }),
+    )
+
+    await expect(request('first idea. second idea')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContainEqual(
+      expect.objectContaining({ name: 'AI_NoObjectGeneratedError' }),
+    )
+  })
+
+  it('falls back to the timestamp when the provider call fails, and logs the failure', async () => {
+    const error = new Error('model unavailable')
+    modelThrowing(error)
+
+    await expect(request('review launch checklist and beta feedback')).resolves.toBe(
+      'Audio memo 2026-06-11 15:30:22',
+    )
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContain(error)
+  })
+
+  it('uses the timestamp fallback for empty transcripts', async () => {
+    modelAnswering('Ignored')
+
+    await expect(request('')).resolves.toBe('Audio memo 2026-06-11 15:30:22')
+    expect(languageModelService.calls()).toEqual([])
+  })
+})
+
 describe('TranscriptEnrichmentService.enrich', () => {
   const FALLBACK_TITLE = 'Audio memo 2026-06-11 15:30:22'
   const CREDENTIALS = { config: CONFIG, apiKey: 'sk-live-key' }
@@ -193,14 +190,9 @@ describe('TranscriptEnrichmentService.enrich', () => {
     const calls: LanguageModelV3CallOptions[] = []
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: (options) => {
+        doStream: (options) => {
           calls.push(options)
-          return Promise.resolve({
-            content: [{ type: 'text', text: JSON.stringify(output) }],
-            finishReason: { unified: 'stop' as const, raw: undefined },
-            usage: USAGE,
-            warnings: [],
-          })
+          return Promise.resolve(createTestModelTextStream(JSON.stringify(output)))
         },
       }),
     )
@@ -260,7 +252,7 @@ describe('TranscriptEnrichmentService.enrich', () => {
     expect(promptText(calls[0]!)).not.toContain('b')
   })
 
-  it('names the transcript locally when there are no credentials', async () => {
+  it('uses the timestamp title when there are no credentials', async () => {
     modelAnsweringObject({ title: 'Ignored' })
 
     await expect(
@@ -270,7 +262,7 @@ describe('TranscriptEnrichmentService.enrich', () => {
         formatTranscript: true,
         fallbackTitle: FALLBACK_TITLE,
       }),
-    ).resolves.toEqual({ title: 'Review launch checklist', body: 'review launch checklist' })
+    ).resolves.toEqual({ title: FALLBACK_TITLE, body: 'review launch checklist' })
     expect(languageModelService.calls()).toEqual([])
   })
 })

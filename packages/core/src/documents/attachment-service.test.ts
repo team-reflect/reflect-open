@@ -9,6 +9,7 @@ import {
   createTestClockService,
   createTestFileChangeService,
   createTestGraphSessionService,
+  createTestLoggerService,
   createTestNoteFileService,
   createTestProgressPort,
   createTestPlatformService,
@@ -18,6 +19,7 @@ import {
   createAttachmentService,
   type AttachmentInsertTarget,
 } from './attachment-service.ts'
+import { sleep, returnNull } from '@ocavue/utils'
 
 interface Listing {
   path: string
@@ -25,7 +27,7 @@ interface Listing {
 }
 
 /**
- * A note file service listing `listing()` once `gate` settles, counting calls.
+ * A note file service that lists `listing()` and counts its calls.
  */
 function listingNoteFile(
   listing: () => MaybePromise<readonly Listing[]>,
@@ -48,6 +50,7 @@ function setup(options?: { assetStore?: AssetStoreService; noteFile?: NoteFileSe
   const fileChanges = createTestFileChangeService()
   const progress = createTestProgressPort()
   const graph = createTestGraphSessionService({ graph: { generation: 3 } })
+  const logger = createTestLoggerService()
   const attachments = createAttachmentService({
     assetStore,
     noteFile,
@@ -56,8 +59,9 @@ function setup(options?: { assetStore?: AssetStoreService; noteFile?: NoteFileSe
     clock,
     platform: createTestPlatformService(),
     graphSession: graph,
+    logger,
   })
-  return { attachments, assetStore, noteFile, fileChanges, progress, clock, graph }
+  return { attachments, assetStore, noteFile, fileChanges, progress, clock, graph, logger }
 }
 
 function fileOf(name: string, type: string, size = 16): File {
@@ -120,7 +124,7 @@ describe('saveFile', () => {
     expect(warning?.message).toMatch(/100 MB/)
 
     await attachments.saveFile(fileOf('small.pdf', 'application/pdf'))
-    expect(progress.getAll().filter((operation) => operation.status === 'warning')).toHaveLength(1)
+    expect(progress.get().filter((operation) => operation.status === 'warning')).toHaveLength(1)
   })
 
   it('reports failures keyed by how the file was named, never rejecting', async () => {
@@ -157,17 +161,35 @@ describe('createSaveScope', () => {
     })
     const scope = attachments.createSaveScope()
     let notified = 0
-    scope.subscribe(() => {
+    scope.error.subscribe(() => {
       notified += 1
     })
 
     await expect(scope.saveFile(fileOf('a.png', 'image/png'))).resolves.toBeNull()
-    expect(scope.error()).toEqual({ kind: 'image', message: 'disk full' })
+    expect(scope.error.get()).toEqual({ kind: 'image', message: 'disk full' })
 
     failure = null
     await expect(scope.saveFile(fileOf('b.pdf', 'application/pdf'))).resolves.toBe('assets/b.pdf')
-    expect(scope.error()).toBeNull()
+    expect(scope.error.get()).toBeNull()
+    scope.reset()
     expect(notified).toBe(2)
+  })
+
+  it('stops notifying after unsubscribe', async () => {
+    const { attachments } = setup({
+      assetStore: Object.assign(createTestAssetStoreService(), {
+        uploadBlob: failing('disk full'),
+      }),
+    })
+    const scope = attachments.createSaveScope()
+    const listener = vi.fn()
+    const unlisten = scope.error.subscribe(listener)
+    unlisten()
+
+    await scope.saveFile(fileOf('a.pdf', 'application/pdf'))
+
+    expect(scope.error.get()).toEqual({ kind: 'file', message: 'disk full' })
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('drops an outcome that lands after a reset', async () => {
@@ -184,7 +206,7 @@ describe('createSaveScope', () => {
     upload.reject(new AppError('io', 'late failure'))
 
     await expect(saving).resolves.toBeNull()
-    expect(scope.error()).toBeNull()
+    expect(scope.error.get()).toBeNull()
   })
 
   it('keeps each scope separate', async () => {
@@ -199,8 +221,8 @@ describe('createSaveScope', () => {
     await first.saveFile(fileOf('a.pdf', 'application/pdf'))
     second.reset()
 
-    expect(first.error()).toEqual({ kind: 'file', message: 'disk full' })
-    expect(second.error()).toBeNull()
+    expect(first.error.get()).toEqual({ kind: 'file', message: 'disk full' })
+    expect(second.error.get()).toBeNull()
   })
 })
 
@@ -453,7 +475,7 @@ describe('resolveFileInfo', () => {
     const freshLookup = attachments.resolveFileInfo('notes/a.md', 'assets/q3.pdf')
     listings[0]?.resolve([{ path: 'assets/q3.pdf', size: 999 }])
     await staleLookup
-    expect(attachments.peekCatalog()).toBeNull()
+    expect(attachments.catalog.get()).toBeNull()
 
     listings[1]?.resolve([{ path: 'assets/q3.pdf', size: 111 }])
     await expect(freshLookup).resolves.toEqual({ size: 111 })
@@ -466,7 +488,7 @@ describe('watchCatalog', () => {
     const noteFile = listingNoteFile(() => files)
     const { attachments, fileChanges } = setup({ noteFile })
     let changes = 0
-    attachments.onCatalogChanged(() => {
+    attachments.catalog.subscribe(() => {
       changes += 1
     })
 
@@ -512,7 +534,7 @@ describe('watchCatalog', () => {
     const noteFile = listingNoteFile(() => [{ path: 'assets/a.png', size: 1 }])
     const { attachments, fileChanges } = setup({ noteFile })
     let changes = 0
-    attachments.onCatalogChanged(() => {
+    attachments.catalog.subscribe(() => {
       changes += 1
     })
 
@@ -520,10 +542,24 @@ describe('watchCatalog', () => {
     const first = await attachments.loadCatalog()
     fileChanges.emitReconcile()
     await expect.poll(() => noteFile.listings()).toBe(2)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await sleep(0)
 
-    expect(attachments.peekCatalog()).toBe(first)
+    expect(attachments.catalog.get()).toBe(first)
     expect(changes).toBe(1)
+  })
+
+  it('logs a failed listing', async () => {
+    const { attachments, logger } = setup({
+      noteFile: Object.assign(createTestNoteFileService(), {
+        listAttachments: failing('bridge down'),
+      }),
+    })
+
+    attachments.watchCatalog(3)
+
+    await expect
+      .poll(() => logger.getWarnings().map((entry) => entry.message))
+      .toEqual(['listing attachments failed:'])
   })
 })
 
@@ -582,7 +618,7 @@ describe('attachFilesToNote', () => {
     const assetStore = createTestAssetStoreService({ sources: { '/tmp/report.pdf': 'a' } })
     const { attachments } = setup({ assetStore })
 
-    await attachments.attachFilesToNote({ sources: ['/tmp/report.pdf'], findEditor: () => null })
+    await attachments.attachFilesToNote({ sources: ['/tmp/report.pdf'], findEditor: returnNull })
 
     const target = editor()
     await attachments.attachFilesToNote({ sources: [], findEditor: () => target })
@@ -640,7 +676,7 @@ describe('openOrReveal', () => {
 
     expect(assetStore.opened()).toEqual(['assets/q3-report.pdf'])
     expect(assetStore.revealed()).toEqual([])
-    expect(progress.getAll()).toEqual([])
+    expect(progress.get()).toEqual([])
   })
 
   it('degrades a refused file type to a reveal, with a status-line note', async () => {
@@ -688,9 +724,9 @@ describe('with no graph open', () => {
     })
     await attachments.openOrReveal('assets/a.pdf')
 
-    expect(scope.error()).toBeNull()
+    expect(scope.error.get()).toBeNull()
     expect(assetStore.uploads()).toEqual([])
-    expect(attachments.peekCatalog()).toBeNull()
+    expect(attachments.catalog.get()).toBeNull()
     await expect(attachments.loadCatalog()).rejects.toThrow('No graph is open.')
   })
 })

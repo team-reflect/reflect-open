@@ -1,3 +1,4 @@
+import { isShallowEqual } from '@ocavue/utils'
 import type { MaybePromise } from '@reflect/utils'
 import { AUDIO_MEMO_REMINDER_MS, AUDIO_MEMO_SEGMENT_MS } from './audio-memo-session.ts'
 import { audioMemoIdentity, audioMemoPartPath } from './audio-memo.ts'
@@ -5,6 +6,7 @@ import type { ActivityPort } from '../ports/activity-port.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { PlatformFacts } from '../ports/platform-facts.ts'
 import { errorMessage } from '../errors.ts'
+import { WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { HapticsService } from '../ipc/haptics-service.ts'
 import type { AudioMemoPhase, AudioMemoService } from './audio-memo-service.ts'
@@ -18,42 +20,25 @@ import type { NativeActionService } from './native-action-service.ts'
 
 const MIC_DENIED_REASON = 'Microphone access was denied. Allow it for Reflect in the Settings app.'
 
-/**
- * What a {@link MobileAudioMemoSession} shows of itself.
- */
 export interface MobileAudioMemoSessionState {
   readonly phase: AudioMemoPhase
-  /**
-   * Live while recording.
-   */
-  readonly elapsedMs: number
-  /**
-   * Latest input level 0…1, for the waveform.
-   */
-  readonly level: number
   /**
    * Recordings committed but not yet written to the graph.
    */
   readonly pendingCount: number
   /**
-   * False without the native shell (the recorder is a native plugin).
+   * False outside the Swift shell (the recorder is a native plugin).
    */
   readonly available: boolean
   /**
-   * False when no OpenAI/Gemini model is configured; the drawer then guides key setup.
+   * False when no transcription model is configured.
    */
   readonly hasTranscriptionConfig: boolean
-  /**
-   * The failure shown in the error phase.
-   */
   readonly error: string | null
   /**
    * True when a retry can re-run the failed capture.
    */
   readonly canRetry: boolean
-  /**
-   * The recording drawer's visibility.
-   */
   readonly drawerOpen: boolean
 }
 
@@ -69,57 +54,47 @@ export interface MobileAudioMemoServiceDeps {
 
 /**
  * The mobile audio-memo surface for one graph session: the native recorder
- * plugin over the shared capture pipeline (`AudioMemoService.openPipeline` —
- * the same serial queue and transcription lifecycle desktop uses). Desktop
- * presents recording in a sidebar popover; here it is a bottom drawer plus
- * the mic action in the Daily capture menu.
+ * plugin over the shared capture pipeline (`AudioMemoService.openPipeline`).
  *
  * Mobile-only responsibilities:
  *
  * - **Segments and native stops.** The recorder rotates itself every
- *   `AUDIO_MEMO_SEGMENT_MS`, announcing each finished segment; interruptions
- *   (calls, Siri) and input-route loss end the session natively. Both are
- *   ingested exactly like a user stop. A session has no duration limit, and
- *   backgrounding is deliberately not a stop: `UIBackgroundModes: audio`
- *   keeps a memo capturing through screen lock (V1 parity).
- * - **The orphan scan**: staged segments no live flow owns — from a crash, a
- *   webview reload, or a kill while backgrounded — are handed to the capture
- *   pipeline when the session opens and on every foreground, oldest session
- *   first. Finished segments of the session recording *right now* are picked
- *   up too: they are complete files (the listing excludes the one still
- *   being written), and landing them early is the point. Ingest is
- *   idempotent by session and position, so a file whose delete failed
- *   re-resolves to the same segment on the next scan instead of duplicating.
- * - **The live-recording reconcile + native-action handshake**
- *   (`NativeActionService`): a recording that outlived its JS is stopped and
- *   saved rather than left a hidden hot microphone, and OS entry points'
- *   queued `recordAudio` requests are claimed and confirmed.
+ *   `AUDIO_MEMO_SEGMENT_MS`. Interruptions (calls, Siri) and input-route loss
+ *   end the session natively. Both are ingested like a user stop.
+ *   Backgrounding is not a stop: `UIBackgroundModes: audio` keeps a memo
+ *   capturing through screen lock.
+ * - **The orphan scan.** Staged segments that no live flow owns (after a
+ *   crash, a webview reload, or a kill) go to the pipeline when the session
+ *   opens and on every foreground, oldest session first. Finished segments
+ *   of the current recording are picked up too, because the listing
+ *   excludes the file still being written. Ingest is idempotent by session
+ *   and position, so a file whose delete failed never duplicates.
+ * - **The live-recording reconcile and native-action handshake**
+ *   (`NativeActionService`). A recording that outlived its JS is stopped and
+ *   saved, so no hidden microphone stays hot. Queued `recordAudio` requests
+ *   from OS entry points are claimed and confirmed.
  */
-export interface MobileAudioMemoSession {
+export interface MobileAudioMemoSession extends Store<MobileAudioMemoSessionState> {
   /**
-   * The current state. The same object until something changes.
+   * Live while recording. Kept apart from the state because it changes on
+   * every tick.
    */
-  getState: () => MobileAudioMemoSessionState
-  subscribe(listener: () => void): Unlisten
+  readonly elapsedMs: Store<number>
   /**
-   * Audio action tap: idle → record (or key setup); recording → stop & save; error → show it.
+   * Latest input level, 0 to 1. Kept apart from the state because it changes
+   * on every tick.
+   */
+  readonly level: Store<number>
+  /**
+   * Idle: record (or show key setup). Recording: stop and save. Error: show it.
    */
   toggle(): void
-  /**
-   * The drawer's stop control — commit the memo.
-   */
   stopAndSave(): void
-  /**
-   * The drawer's discard control — drop the live recording.
-   */
   cancelRecording(): MaybePromise<void>
   /**
-   * Drawer dismissal: a live recording stops-and-saves, never silently drops.
+   * Closing the drawer stops and saves a live recording.
    */
   setDrawerOpen(open: boolean): void
-  /**
-   * Re-run the failed capture.
-   */
   retry(): void
   /**
    * Drop the failed memo and let the queue continue.
@@ -150,10 +125,9 @@ interface StagedPart {
    */
   stagedPath: string
   /**
-   * The session's start time, used as the memo's identity timestamp. Every
-   * segment of one session shares it, and it is encoded in the staged
-   * filename — so the live flow and the orphan scan file the same segment
-   * under the same memo basename.
+   * The session's start time, used as the memo's identity timestamp. It is
+   * encoded in the staged filename, so the live flow and the orphan scan
+   * file a segment under the same memo basename.
    */
   recordedAt: Date
   /**
@@ -167,15 +141,11 @@ interface StagedPart {
 }
 
 /**
- * The live recording session. The graph is its ledger, so this only carries
- * identity: unlike desktop, a session here can outlive the webview that
- * started it, and an in-memory list of captured paths would miss whatever a
- * previous webview ingested for the same recording.
+ * The live recording session. It carries only identity, and the graph is
+ * its ledger: a session can outlive the webview that started it, so an
+ * in-memory list of captured paths would miss an earlier webview's ingest.
  */
 interface LiveSession {
-  /**
-   * Identity derives from the session's start: every segment shares it.
-   */
   recordedAt: Date
   cancelled: boolean
 }
@@ -192,16 +162,12 @@ function toStagedPart(segment: AudioRecorderSegment): StagedPart {
   }
 }
 
-/**
- * True when the native recorder rejected `start` because access was denied.
- */
 function isMicDeniedError(cause: unknown): boolean {
   return errorMessage(cause).includes('denied')
 }
 
 class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
   readonly #deps: MobileAudioMemoServiceDeps
-  readonly #listeners = new Set<() => void>()
   readonly #pipeline: ReturnType<AudioMemoService['openPipeline']>
   readonly #available: boolean
   readonly #unlisten: Unlisten[]
@@ -210,26 +176,24 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
    * True from the stop tap until the recorder hands over the file.
    */
   #stopping = false
-  #elapsedMs = 0
-  #level = 0
+  readonly #elapsedMs = new WritableStore(0)
+  readonly elapsedMs: Store<number> = this.#elapsedMs
+  readonly #level = new WritableStore(0)
+  readonly level: Store<number> = this.#level
   #live: LiveSession | null = null
   /**
-   * Sessions the user discarded, by identity timestamp. A native discard that
-   * fails to delete a staged segment leaves it for the orphan scan, which
-   * would otherwise resurrect a memo the user threw away on the next
-   * foreground.
+   * Sessions the user discarded, by identity timestamp. A segment that a
+   * native discard failed to delete stays discarded when the orphan scan
+   * finds it.
    */
   readonly #cancelledSessions = new Set<number>()
   /**
    * Re-entry guard for the stop tap's await gap.
    */
   #stopGuard = false
-  /**
-   * One orphan scan at a time.
-   */
   #scanning = false
   #disposed = false
-  #state: MobileAudioMemoSessionState
+  readonly #state: WritableStore<MobileAudioMemoSessionState>
 
   constructor(deps: MobileAudioMemoServiceDeps) {
     const { audioMemo, audioRecorder, nativeAction, activity, platform } = deps
@@ -238,24 +202,23 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     this.#pipeline = audioMemo.openPipeline({
       isErrorSurfaceVisible: () => this.#drawerOpen,
     })
-    this.#available = platform.isNativeShell
-    this.#state = this.#snapshot()
+    this.#available = platform.isSwiftMobile
+    this.#state = new WritableStore(this.#snapshot(), isShallowEqual)
 
     this.#unlisten = [
       this.#pipeline.subscribe(() => {
         this.#publish()
       }),
-      audioRecorder.subscribeState((next) => {
-        if (next !== 'recording') {
-          this.#elapsedMs = 0
-          this.#level = 0
+      audioRecorder.state.subscribe(() => {
+        if (audioRecorder.state.get() !== 'recording') {
+          this.#elapsedMs.set(0)
+          this.#level.set(0)
         }
         this.#publish()
       }),
       audioRecorder.subscribeLevel((event) => {
-        this.#level = event.level
-        this.#elapsedMs = event.elapsedMs
-        this.#publish()
+        this.#level.set(event.level)
+        this.#elapsedMs.set(event.elapsedMs)
       }),
       // A segment the recorder rotated away from; the session keeps recording.
       audioRecorder.subscribeSegment((segment) => {
@@ -278,33 +241,24 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
         },
       }),
     ]
-    if (platform.isNativeShell) {
+    if (platform.isSwiftMobile) {
       void this.#scan()
       this.#unlisten.push(activity.subscribeVisible(() => void this.#scan()))
     }
   }
 
-  readonly getState = (): MobileAudioMemoSessionState => this.#state
-
-  subscribe(listener: () => void): Unlisten {
-    const entry = (): void => {
-      listener()
-    }
-    this.#listeners.add(entry)
-    return () => {
-      this.#listeners.delete(entry)
-    }
-  }
+  readonly get = (): MobileAudioMemoSessionState => this.#state.get()
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#state.subscribe(listener)
 
   toggle(): void {
     const { audioRecorder } = this.#deps
-    const recorderState = audioRecorder.state()
+    const recorderState = audioRecorder.state.get()
     if (recorderState === 'recording') {
       void this.#stopAndSave()
     } else if (recorderState === 'requesting') {
       void this.#cancelRecorder()
       this.#setDrawerOpen(false)
-    } else if (this.#pipeline.getState().error !== null) {
+    } else if (this.#pipeline.get().error !== null) {
       // A parked error must never invisibly block recording. The audio
       // action reopens the drawer, which shows the failure with Retry/Discard.
       this.#setDrawerOpen(true)
@@ -330,7 +284,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
       const memo = audioMemoIdentity(session.recordedAt, NATIVE_RECORDING_MIME)
       void (async () => {
         for (const path of await this.#pipeline.listSegments(memo)) {
-          await this.#pipeline.deleteSegment(path).catch(() => {})
+          await this.#pipeline.deleteSegment(path)
         }
       })().catch((cause: unknown) => {
         logger.error('discarding the recorded segments failed:', cause)
@@ -355,7 +309,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     }
     // Dismissing the drawer mid-recording saves. A swipe-down must never
     // silently drop audio (discarding is the explicit Cancel control).
-    const recorderState = audioRecorder.state()
+    const recorderState = audioRecorder.state.get()
     if (recorderState === 'recording') {
       void this.#stopAndSave()
     } else if (recorderState === 'requesting') {
@@ -381,8 +335,8 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
   }
 
   #snapshot(): MobileAudioMemoSessionState {
-    const recorderState: AudioRecorderState = this.#deps.audioRecorder.state()
-    const pipelineState = this.#pipeline.getState()
+    const recorderState: AudioRecorderState = this.#deps.audioRecorder.state.get()
+    const pipelineState = this.#pipeline.get()
     return {
       // A live capture owns the surface. A background save's failure parks and
       // shows after the stop, never yanking the waveform mid-recording.
@@ -396,8 +350,6 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
               : this.#stopping || pipelineState.pendingCount > 0 || pipelineState.transcribing
                 ? 'transcribing'
                 : 'idle',
-      elapsedMs: this.#elapsedMs,
-      level: this.#level,
       pendingCount: pipelineState.pendingCount,
       available: this.#available,
       hasTranscriptionConfig: pipelineState.hasTranscriptionConfig,
@@ -408,24 +360,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
   }
 
   #publish(): void {
-    const state = this.#state
-    const next = this.#snapshot()
-    if (
-      next.phase === state.phase &&
-      next.elapsedMs === state.elapsedMs &&
-      next.level === state.level &&
-      next.pendingCount === state.pendingCount &&
-      next.hasTranscriptionConfig === state.hasTranscriptionConfig &&
-      next.error === state.error &&
-      next.canRetry === state.canRetry &&
-      next.drawerOpen === state.drawerOpen
-    ) {
-      return
-    }
-    this.#state = next
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#state.set(this.#snapshot())
   }
 
   #setDrawerOpen(open: boolean): void {
@@ -439,7 +374,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
   }
 
   #hapticImpactLight(): void {
-    void this.#deps.haptics.impactLight().catch(() => {})
+    void this.#deps.haptics.impactLight()
   }
 
   /**
@@ -481,7 +416,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
         // A cancel that swept the directory before this segment's copy
         // landed has to be honored here instead.
         if (owner?.cancelled === true) {
-          await pipeline.deleteSegment(path).catch(() => {})
+          await pipeline.deleteSegment(path)
         }
         await release()
       },
@@ -498,7 +433,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     // Recording never starts without a transcription key: the drawer opens on
     // its key-setup guidance instead. OS entry points (Siri, the widget, the
     // quick action) funnel through here too, so they surface the same guidance.
-    if (!this.#pipeline.getState().hasTranscriptionConfig) {
+    if (!this.#pipeline.get().hasTranscriptionConfig) {
       return
     }
     try {
@@ -515,7 +450,6 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     }
   }
 
-  /** Cancels a recording that is still requesting permission; a failure is logged. */
   async #cancelRecorder(): Promise<void> {
     try {
       await this.#deps.audioRecorder.cancel()
@@ -531,7 +465,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
     const { audioRecorder } = this.#deps
     // A stop in flight keeps the state at `recording` until it settles, and
     // the recorder hands every concurrent caller the same result.
-    if (audioRecorder.state() !== 'recording') {
+    if (audioRecorder.state.get() !== 'recording') {
       return null
     }
     const final = await audioRecorder.stop()
@@ -543,8 +477,7 @@ class MobileAudioMemoSessionImpl implements MobileAudioMemoSession {
       return
     }
     this.#stopGuard = true
-    // The stop tap commits the memo: the drawer closes now, and the capture
-    // menu's mic action reflects the 'transcribing' state when reopened.
+    // The stop tap commits the memo, so the drawer closes now.
     this.#setStopping(true)
     this.#setDrawerOpen(false)
     try {

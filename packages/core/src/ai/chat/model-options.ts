@@ -1,34 +1,40 @@
 import type { AiProviderConfig, AiProviderId, ChatModelSelection } from '../../settings/schema.ts'
-import { aiProvider } from '../provider-catalog.ts'
+import { providerModels } from '../provider-catalog.ts'
 import { defaultAiProvider, type AiProvidersState } from '../provider-config.ts'
 
 /**
- * The chat screen's model picker (Plan 10): every configured provider offers
- * its full curated model list, not just the entry's default model. These are
- * pure derivations over the configured-provider state — the choice itself is
- * the `chatModelSelection` settings key, persisted so the next session starts
- * on the model the user picked last.
+ * The chat model picker: every configured provider offers its full curated
+ * model list, not just the entry's default model. The choice itself is the
+ * persisted `chatModelSelection` settings key.
  */
 
-/** One pick in the chat model picker: a configured provider entry + model. */
+/**
+ * One pick in the chat model picker: a configured provider entry and a model.
+ */
 export interface ChatModelOption {
-  /** The configured entry (`AiProviderConfig.id`) supplying the API key. */
+  /**
+   * The `AiProviderConfig.id` of the entry that supplies the API key.
+   */
   configId: string
   provider: AiProviderId
-  /** The model identifier, sent verbatim on API calls. */
+  /**
+   * Sent verbatim on API calls.
+   */
   modelId: string
-  /** Display name (catalog label, or the raw id for custom models). */
+  /**
+   * The catalog label, or the raw id for custom models.
+   */
   label: string
 }
 
 /**
  * Every model the chat picker offers, grouped consecutively per configured
- * entry: the provider's curated catalog, plus the entry's configured default
- * model when it's a custom id outside the catalog.
+ * entry: the provider's curated catalog (a ChatGPT entry's own fetched list),
+ * plus the entry's default model when it is a custom id outside the catalog.
  */
 export function chatModelOptions(providers: AiProviderConfig[]): ChatModelOption[] {
   return providers.flatMap((entry) => {
-    const catalog = aiProvider(entry.provider).models
+    const catalog = providerModels(entry)
     const models = catalog.some((model) => model.id === entry.model)
       ? catalog
       : [...catalog, { id: entry.model, label: entry.model }]

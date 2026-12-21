@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { overrideNoteFileService } from '../testing/graph.ts'
-import { createNoteDocumentService } from '../documents/note-document-service.ts'
 import { createNoteRowService } from '../documents/note-row-service.ts'
 import type { NoteSession } from '../documents/note-session-types.ts'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
+import {
+  createTestNoteSessionService,
+  createTestNoteDocumentService,
+} from '../testing/documents.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import { gistBodyHash } from '../markdown/gist.ts'
 import { createPrivacyService } from '../privacy/privacy-service.ts'
 import {
-  createTestFileChangeService,
   createTestGraphSessionService,
   createTestHttpService,
   createTestNoteFileService,
@@ -39,16 +40,10 @@ const REPUBLISH_SOURCE = upsertFrontmatter(BODY, {
 
 interface SetupOptions {
   /**
-   * The note on disk; `null` leaves the file missing. Defaults to {@link BODY}.
+   * `null` leaves the file missing.
    */
   source?: string | null
-  /**
-   * The stored GitHub token. Defaults to `'tok'`.
-   */
   token?: string | null
-  /**
-   * An open session of the note.
-   */
   session?: NoteSession
 }
 
@@ -74,9 +69,9 @@ function setup(options?: SetupOptions) {
       return await files.write(...args)
     },
   })
-  const openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+  const noteSessions = createTestNoteSessionService()
   if (options?.session !== undefined) {
-    openDocuments.register({ session: options.session })
+    noteSessions.register({ session: options.session })
   }
   const tokenReads = { count: 0 }
   const graph = createTestGraphSessionService({ graph: { generation: 3 } })
@@ -90,8 +85,8 @@ function setup(options?: SetupOptions) {
   const service = createGistPublishService({
     gists: createGistService({ http }),
     githubAuth,
-    noteDocuments: createNoteDocumentService({
-      openDocuments,
+    noteDocuments: createTestNoteDocumentService({
+      noteSessions,
       noteFile,
       graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
     }),
@@ -112,15 +107,9 @@ function setup(options?: SetupOptions) {
     noteRows,
     progress,
     tokenReads,
-    /**
-     * Make the next disk write reject with `error`.
-     */
     failNextWrite: (error: Error): void => {
       writeFailure = error
     },
-    /**
-     * Answer every gist request of `method` with `reply`.
-     */
     reply: (method: string, reply: TestHttpReply): void => {
       http.on(method, (url) => url.startsWith(GISTS_URL), reply)
     },
@@ -215,8 +204,8 @@ describe('GistPublishService.publish', () => {
   })
 
   it('reads disk, not the empty buffer, when the open session is still loading', async () => {
-    // liveContent === null means the buffer isn't the truth yet: publish must
-    // read the real body from disk, not publish an empty gist.
+    // `liveContent === null` means the buffer is not loaded yet, so publish
+    // reads the body from disk.
     const session = createTestNoteSession({ path: PATH, loaded: false, accepts: false })
     const { service, files, sent } = setup({ session })
 
@@ -321,18 +310,18 @@ describe('GistPublishService.publish', () => {
     })
 
     expect(progress.started()).toMatchObject([{ label: 'Publishing gist', ended: true }])
-    expect(progress.getAll()).toEqual([])
+    expect(progress.get()).toEqual([])
   })
 
   it('records the published url in the optimistic overlay, stamped with the generation', async () => {
     const { service, noteRows } = setup()
     await service.publish(PATH)
 
-    expect(noteRows.getOverlay(PATH)).toMatchObject({
+    expect(noteRows.get().get(PATH)).toMatchObject({
       gistUrl: PUBLISHED.htmlUrl,
       gistStale: false,
     })
-    // Stamped with the publishing generation — a reader on another graph won't see it.
+    // Stamped with the publishing generation, so a reader on another graph does not see it.
     expect(noteRows.getOverlaysOn(4).get(PATH)).toBeUndefined()
   })
 
@@ -340,7 +329,7 @@ describe('GistPublishService.publish', () => {
     const { service, noteRows } = setup({ token: null })
     await service.publish(PATH)
 
-    expect(noteRows.getOverlay(PATH)).toBeNull()
+    expect(noteRows.get().get(PATH)).toBeUndefined()
   })
 
   it('surfaces failures and resolves null', async () => {
@@ -430,8 +419,8 @@ describe('GistPublishService.unpublish', () => {
     await expect(service.unpublish(PATH)).resolves.toEqual({ url: null, stale: false })
 
     expect(progress.started()).toMatchObject([{ label: 'Unpublishing gist', ended: true }])
-    expect(progress.getAll()).toEqual([])
-    expect(noteRows.getOverlay(PATH)).toMatchObject({ gistUrl: null, gistStale: false })
+    expect(progress.get()).toEqual([])
+    expect(noteRows.get().get(PATH)).toMatchObject({ gistUrl: null, gistStale: false })
   })
 
   it('surfaces failures and leaves no overlay', async () => {
@@ -445,7 +434,7 @@ describe('GistPublishService.unpublish', () => {
         message: expect.stringMatching(/connect github/i) as string,
       }),
     )
-    expect(noteRows.getOverlay(PATH)).toBeNull()
+    expect(noteRows.get().get(PATH)).toBeUndefined()
   })
 
   it('blocks publish or update while an unpublish is in flight for the same note', async () => {
@@ -484,6 +473,6 @@ describe('with no graph open', () => {
     await expect(service.unpublish(PATH)).resolves.toBeNull()
 
     expect(http.requests()).toEqual([])
-    expect(progress.getAll()).toEqual([])
+    expect(progress.get()).toEqual([])
   })
 })

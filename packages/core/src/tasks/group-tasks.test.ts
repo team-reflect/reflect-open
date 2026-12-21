@@ -12,10 +12,11 @@ const TODAY = '2026-06-14'
 const PAST = '2026-06-10'
 const FUTURE = '2026-06-20'
 
-/** An open-task row with sensible defaults; override only what a case needs. */
 function task(overrides: Partial<OpenTask> = {}): OpenTask {
   return {
+    taskId: 't',
     notePath: 'notes/n.md',
+    revision: '',
     astPath: [0],
     markdown: 'do it',
     checked: false,
@@ -135,7 +136,7 @@ describe('taskDateBucket', () => {
 })
 
 describe('groupTasks', () => {
-  it('treats a bare task in a past daily note as Current, not Overdue (V1 asymmetry)', () => {
+  it('treats a bare task in a past daily note as Current, not Overdue (Reflect Classic asymmetry)', () => {
     const groups = groupTasks(
       [
         task({ notePath: 'daily/2026-06-10.md', dailyDate: PAST, text: 'past' }),

@@ -9,7 +9,7 @@ import type { AiProvidersState } from '../ai/provider-config.ts'
 import type { WebFetchService } from '../link-preview/web-fetch-service.ts'
 import type { AssetStoreService } from '../graph/asset-store-service.ts'
 import type { CaptureInboxService } from '../graph/capture-inbox-service.ts'
-import type { NoteFileService } from '../graph/note-file-service.ts'
+import type { WritableNoteFileService } from '../graph/note-file-service.ts'
 import { createPrivacyService } from '../privacy/privacy-service.ts'
 import type { SecretStoreService } from '../secrets/secret-store-service.ts'
 import {
@@ -18,7 +18,7 @@ import {
   createTestCaptureInboxService,
   createTestClockService,
   createTestIdService,
-  createTestLoggerService,
+  createTestNoteDocumentService,
   createTestNoteFileService,
   createTestPageDescriberService,
   createTestSecretStoreService,
@@ -46,11 +46,9 @@ import {
 import type { PageMetaService } from './page-meta-service.ts'
 
 /**
- * Shared setup for the capture test files (`capture-drain-service.test.ts`,
- * `capture-enrichment-service.test.ts`): the two capture phases over one set
- * of in-memory services, so a drain's writes are visible to its own dedup
- * lookups, to later drains, and to the enrichment pass — the cross-step
- * behavior the contracts are about.
+ * The two capture phases over one set of in-memory services, so a drain's
+ * writes are visible to its own dedup lookups, to later drains, and to the
+ * enrichment pass.
  */
 
 export const PROVIDERS: AiProvidersState = {
@@ -65,7 +63,7 @@ export const NO_PROVIDERS: AiProvidersState = { providers: [], defaultProviderId
 export const API_KEY_SECRET = aiKeySecretName('cfg-openai')
 
 /**
- * 2026-06-11 15:30:22.845 local. Every derived name is asserted from it.
+ * A local time. Every derived name is asserted from it.
  */
 export const CAPTURED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 export const IDENTITY = captureIdentity(CAPTURED_AT, '7c9e6679-7425-40de-944b-e07fc1f90ae7')
@@ -85,17 +83,11 @@ export function envelope(overrides: Partial<CaptureEnvelope> = {}): CaptureEnvel
 }
 
 export interface CaptureTestKit {
-  /**
-   * The in-memory graph notes.
-   */
   noteFile: TestNoteFileService
-  /**
-   * The in-memory spool (`.reflect/inbox/`).
-   */
   captureInbox: TestCaptureInboxService
   xArchive: TestXArchiveService
   clock: TestClockService
-  writeNoteMock: MockInstance<NoteFileService['write']>
+  writeNoteMock: MockInstance<WritableNoteFileService['write']>
   inboxRemoveMock: MockInstance<CaptureInboxService['remove']>
   promoteMock: MockInstance<CaptureInboxService['promoteScreenshot']>
   readAssetMock: MockInstance<AssetStoreService['readBase64']>
@@ -133,7 +125,7 @@ class CaptureTestKitImpl implements CaptureTestKit {
   readonly captureInbox: TestCaptureInboxService
   readonly xArchive: TestXArchiveService
   readonly clock: TestClockService
-  readonly writeNoteMock: MockInstance<NoteFileService['write']>
+  readonly writeNoteMock: MockInstance<WritableNoteFileService['write']>
   readonly inboxRemoveMock: MockInstance<CaptureInboxService['remove']>
   readonly promoteMock: MockInstance<CaptureInboxService['promoteScreenshot']>
   readonly readAssetMock: MockInstance<AssetStoreService['readBase64']>
@@ -188,10 +180,10 @@ class CaptureTestKitImpl implements CaptureTestKit {
     this.#drainService = createCaptureDrainService({
       captureInbox,
       noteFile,
+      noteDocuments: createTestNoteDocumentService({ noteFile }),
       xArchive,
       backlinkTarget: { ensure: ensureBacklinkTargetMock },
       clock,
-      logger: createTestLoggerService(),
     })
   }
 
@@ -237,6 +229,7 @@ class CaptureTestKitImpl implements CaptureTestKit {
     await settings.whenLoaded()
     const enrichment = createCaptureEnrichmentService({
       noteFile: this.noteFile,
+      noteDocuments: createTestNoteDocumentService({ noteFile: this.noteFile }),
       assetStore: this.#assetStore,
       webFetch: this.#webFetch,
       pageMeta: { scrape: this.scrapeMock },

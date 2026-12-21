@@ -1,9 +1,12 @@
-import { AppError } from '../errors.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { AppStoreService } from '../ipc/app-store-service.ts'
 import type { IapProduct, IapService } from '../ipc/iap-service.ts'
 import type { HapticsService } from '../ipc/haptics-service.ts'
+import type { NetworkService } from '../ipc/network-service.ts'
+import type { ScreenService } from '../ipc/screen-service.ts'
+import { WritableStore, type Store } from '../store.ts'
 import type { WebAuthOptions, WebAuthService } from '../ipc/web-auth-service.ts'
+import { noop } from '@ocavue/utils'
 
 export interface TestHapticsService extends HapticsService {
   /**
@@ -14,18 +17,10 @@ export interface TestHapticsService extends HapticsService {
 }
 
 class TestHapticsServiceImpl implements TestHapticsService {
-  readonly #fail: boolean
   #count = 0
-
-  constructor(options?: { fail?: boolean }) {
-    this.#fail = options?.fail ?? false
-  }
 
   impactLight(): Promise<void> {
     this.#count += 1
-    if (this.#fail) {
-      return Promise.reject(new AppError('io', 'test haptics: no haptic engine'))
-    }
     return Promise.resolve()
   }
 
@@ -39,11 +34,74 @@ class TestHapticsServiceImpl implements TestHapticsService {
 }
 
 /**
- * A {@link HapticsService} that counts impacts. With `fail`, every call is
- * still counted but rejects, like an engine that is not there.
+ * A {@link HapticsService} that counts impacts.
  */
-export function createTestHapticsService(options?: { fail?: boolean }): TestHapticsService {
-  return new TestHapticsServiceImpl(options)
+export function createTestHapticsService(): TestHapticsService {
+  return new TestHapticsServiceImpl()
+}
+
+export interface TestNetworkService extends NetworkService {
+  setExpensive(expensive: boolean | null): void
+}
+
+class TestNetworkServiceImpl implements TestNetworkService {
+  readonly #expensive: WritableStore<boolean | null>
+  readonly expensive: Store<boolean | null>
+
+  constructor(expensive: boolean | null) {
+    this.#expensive = new WritableStore<boolean | null>(expensive)
+    this.expensive = this.#expensive
+  }
+
+  watch(): Unlisten {
+    return noop
+  }
+
+  setExpensive(expensive: boolean | null): void {
+    this.#expensive.set(expensive)
+  }
+}
+
+/**
+ * A {@link NetworkService} whose connection the test sets; free by default.
+ */
+export function createTestNetworkService(options?: {
+  expensive?: boolean | null
+}): TestNetworkService {
+  return new TestNetworkServiceImpl(options?.expensive === undefined ? false : options.expensive)
+}
+
+export interface TestScreenService extends ScreenService {
+  /**
+   * The number of `keepAwake` holds not released yet.
+   */
+  holds(): number
+}
+
+class TestScreenServiceImpl implements TestScreenService {
+  #holds = 0
+
+  keepAwake(): Unlisten {
+    this.#holds += 1
+    let released = false
+    return () => {
+      if (!released) {
+        released = true
+        this.#holds -= 1
+      }
+    }
+  }
+
+  holds(): number {
+    return this.#holds
+  }
+}
+
+/**
+ * A {@link ScreenService} that counts open holds.
+ */
+export function createTestScreenService(): TestScreenService {
+  return new TestScreenServiceImpl()
 }
 
 export interface TestIapService extends IapService {
@@ -118,7 +176,7 @@ export function createTestIapService(options?: {
   return new TestIapServiceImpl(options)
 }
 
-export type AppStoreCall = 'environment' | 'sync' | 'presentOfferCodeRedeemSheet'
+export type AppStoreCall = 'environment' | 'sync' | 'presentOfferCodeRedeemSheet' | 'requestReview'
 
 export interface TestAppStoreService extends AppStoreService {
   /**
@@ -147,6 +205,11 @@ class TestAppStoreServiceImpl implements TestAppStoreService {
 
   presentOfferCodeRedeemSheet(): void {
     this.#log.push('presentOfferCodeRedeemSheet')
+    return
+  }
+
+  requestReview(): void {
+    this.#log.push('requestReview')
     return
   }
 

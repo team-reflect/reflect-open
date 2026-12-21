@@ -1,0 +1,71 @@
+import {
+  createContext,
+  useCallback,
+  use,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+
+interface NoteTemplatesContextValue {
+  pickerOpen: boolean
+  createOpen: boolean
+  openTemplatePicker: () => void
+  closeTemplatePicker: () => void
+  openTemplateCreate: () => void
+  closeTemplateCreate: () => void
+}
+
+const NoteTemplatesContext = createContext<NoteTemplatesContextValue | null>(null)
+
+/**
+ * Open state for the "Insert Template…" picker and the "New template" name
+ * dialog, one per workspace (docs/porting/note-templates.md).
+ */
+export function NoteTemplatesProvider({ children }: { children: ReactNode }): ReactElement {
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+
+  const openTemplatePicker = useCallback(() => {
+    setPickerOpen(true)
+  }, [])
+  const closeTemplatePicker = useCallback(() => {
+    setPickerOpen(false)
+  }, [])
+  const openTemplateCreate = useCallback(() => {
+    setPickerOpen(false) // the picker's empty state chains here
+    setCreateOpen(true)
+  }, [])
+  const closeTemplateCreate = useCallback(() => {
+    setCreateOpen(false)
+  }, [])
+
+  const value = useMemo<NoteTemplatesContextValue>(
+    () => ({
+      pickerOpen,
+      createOpen,
+      openTemplatePicker,
+      closeTemplatePicker,
+      openTemplateCreate,
+      closeTemplateCreate,
+    }),
+    [
+      pickerOpen,
+      createOpen,
+      openTemplatePicker,
+      closeTemplatePicker,
+      openTemplateCreate,
+      closeTemplateCreate,
+    ],
+  )
+  return <NoteTemplatesContext value={value}>{children}</NoteTemplatesContext>
+}
+
+export function useNoteTemplates(): NoteTemplatesContextValue {
+  const context = use(NoteTemplatesContext)
+  if (!context) {
+    throw new Error('useNoteTemplates must be used within a NoteTemplatesProvider')
+  }
+  return context
+}

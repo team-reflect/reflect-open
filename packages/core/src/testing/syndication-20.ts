@@ -1,4 +1,6 @@
-/** X's syndication answer for post 20, scrubbed by post-embed. */
+/**
+ * X's syndication answer for post 20, scrubbed by post-embed.
+ */
 export const syndicationPost20 = {
   __typename: 'Tweet',
   favorite_count: 308648,

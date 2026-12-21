@@ -18,12 +18,23 @@
     ".": {
       "package-name": "reflect-open",
       "component": "reflect-open-beta",
-      "changelog-path": "apps/desktop/CHANGELOG.beta.md",
-      "exclude-paths": ["docs", "fixtures", ".github", "apps/extension"],
+      "changelog-path": "apps/web/CHANGELOG.beta.md",
+      "exclude-paths": [
+        "docs",
+        "fixtures",
+        ".github",
+        "apps/extension",
+        "apps/android",
+        "build.gradle.kts",
+        "gradle",
+        "gradle.properties",
+        "gradlew",
+        "settings.gradle.kts"
+      ],
       "extra-files": [
         {
           "type": "json",
-          "path": "apps/desktop/package.json",
+          "path": "apps/web/package.json",
           "jsonpath": "$.version"
         }
       ]

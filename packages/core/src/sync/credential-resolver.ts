@@ -5,6 +5,7 @@ import type { GitHostCredentialService } from './git-host-credential-service.ts'
 import type { GitCredential } from './git-repository-service.ts'
 import { githubCredential, type GithubAuthService } from './github-auth-service.ts'
 import type { GitRemote } from './remote-url.ts'
+import { returnNull } from '@ocavue/utils'
 
 /**
  * Whether a remote can sync right now. `ready` carries the per-cycle lookup
@@ -12,7 +13,15 @@ import type { GitRemote } from './remote-url.ts'
  * stored (the GitHub account is signed out, or the host has no entry).
  */
 export type ResolvedCredential =
-  | { kind: 'ready'; get: () => MaybePromise<GitCredential | null> }
+  | {
+      kind: 'ready'
+      get: () => MaybePromise<GitCredential | null>
+      /**
+       * The stored sign-in without a token refresh: `undefined` when the
+       * stored token is due for one.
+       */
+      peek: () => MaybePromise<GitCredential | null | undefined>
+    }
   | { kind: 'missing' }
 
 /**
@@ -57,6 +66,13 @@ class CredentialResolverImpl implements CredentialResolver {
             const token = await githubAuth.getToken()
             return token === null ? null : githubCredential(token)
           },
+          peek: async () => {
+            const token = await githubAuth.peekToken()
+            if (token === undefined) {
+              return
+            }
+            return token === null ? null : githubCredential(token)
+          },
         }
       }
       case 'https': {
@@ -69,11 +85,12 @@ class CredentialResolverImpl implements CredentialResolver {
           return { kind: 'missing' }
         }
         // Re-read per cycle so an updated sign-in takes effect without a restart.
-        return { kind: 'ready', get: () => gitHostCredentials.load(remote.origin) }
+        const get = () => gitHostCredentials.load(remote.origin)
+        return { kind: 'ready', get, peek: get }
       }
       case 'ssh':
       case 'path':
-        return { kind: 'ready', get: () => null }
+        return { kind: 'ready', get: returnNull, peek: returnNull }
     }
   }
 }

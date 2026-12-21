@@ -1,6 +1,6 @@
 import type { NoteDocumentService } from '../documents/note-document-service.ts'
 import { AppError } from '../errors.ts'
-import type { GraphSessionSource } from '../graph/graph-session.ts'
+import { requireGraphSession, type GraphSessionSource } from '../graph/graph-session.ts'
 import type { PersistenceFlushService } from '../graph/persistence-flush-service.ts'
 import { splitFrontmatter } from '../markdown/frontmatter.ts'
 import type {
@@ -91,11 +91,7 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
   }
 
   #generation(): number {
-    const session = this.#deps.graphSession.getState().session
-    if (session === null) {
-      throw new AppError('noGraph', 'No graph is open')
-    }
-    return session.generation
+    return requireGraphSession(this.#deps.graphSession).generation
   }
 }
 

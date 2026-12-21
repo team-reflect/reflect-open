@@ -1,12 +1,12 @@
-//! The five commands. Shared rules live here: stdout carries only data,
+//! The commands. Shared rules live here: stdout carries only data,
 //! warnings go to stderr, and `show`/`path`/`open` degrade to a file scan
-//! when the index is missing or unusable (`search` is the one command that
-//! requires it).
+//! when the index is missing or unusable (`search` and `tasks` require it).
 
 pub mod open;
 pub mod path;
 pub mod search;
 pub mod show;
+pub mod tasks;
 pub mod today;
 
 mod output;
@@ -25,7 +25,7 @@ fn warn(message: impl Display) {
 fn open_index_for_resolution(root: &Path) -> Option<OpenIndex> {
     match open_read_only(root) {
         IndexOpen::Opened(open) => {
-            if open.newer_schema {
+            if open.index_too_new {
                 warn("the index schema is newer than this CLI — update Reflect");
             }
             Some(open)

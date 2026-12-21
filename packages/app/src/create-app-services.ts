@@ -1,4 +1,10 @@
-import type { CoreServices } from '@reflect/core'
+import {
+  combineStores,
+  isMobilePlatform,
+  WritableStore,
+  type CoreServices,
+  type Store,
+} from '@reflect/core'
 import type { ClipboardService } from './app/clipboard-service.ts'
 import {
   createOpenerService,
@@ -8,11 +14,18 @@ import {
 import { createCommandService, type CommandService } from './commands/command-service.ts'
 import { createKeymapService, type KeymapService } from './commands/keymap-service.ts'
 import {
-  createNativeMenuService,
-  createUnsupportedNativeMenuHost,
-  type NativeMenuHost,
-  type NativeMenuService,
-} from './commands/native-menu-service.ts'
+  createAppMenuService,
+  type AppMenuHost,
+  type AppMenuService,
+} from './commands/app-menu-service.ts'
+import {
+  createUnsupportedContextMenuService,
+  type ContextMenuService,
+} from './commands/context-menu-service.ts'
+import {
+  createAllNotesSearchService,
+  type AllNotesSearchService,
+} from './search/all-notes-search-service.ts'
 import {
   createPaletteSearchService,
   type PaletteSearchService,
@@ -28,6 +41,11 @@ import {
 } from './app/update-service.ts'
 import { createThemeService, type ThemeService } from './settings/theme-service.ts'
 import { createKeyboardService, type KeyboardService } from './mobile/keyboard-service.ts'
+import {
+  createNativeChromeService,
+  type NativeChromeHost,
+  type NativeChromeService,
+} from './mobile/native-chrome-service.ts'
 import { createShareService, type ShareService } from './mobile/share-service.ts'
 import {
   createAutocompleteSuggestionService,
@@ -44,33 +62,34 @@ import {
   type LinkNavigationService,
 } from './navigation/link-navigation-service.ts'
 import { createNavigationService, type NavigationService } from './navigation/navigation-service.ts'
+import { createNoteVisitService, type NoteVisitService } from './navigation/note-visit-service.ts'
 import type { AppLifecycleService } from './app/lifecycle-service.ts'
 import { createQuitPolicyService, type QuitPolicyService } from './app/quit-policy-service.ts'
 import type { WindowService } from './app/window-service.ts'
 import type { DialogService } from './app/dialog-service.ts'
 import {
-  createPlatformService,
+  createSystemPreferencesService,
   type PlatformMedia,
-  type PlatformService,
-} from './app/platform-service.ts'
+  type SystemPreferencesService,
+} from './app/system-preferences-service.ts'
 import {
   createMobileOnboardingService,
   type MobileOnboardingService,
 } from './graph/mobile-onboarding-service.ts'
 import { createGraphBootService, type GraphBootService } from './graph/graph-boot-service.ts'
+import { createReviewService, type ReviewService } from './review/review-service.ts'
+import { WHATS_NEW } from './whats-new/whats-new-content.ts'
+import { createWhatsNewService, type WhatsNewService } from './whats-new/whats-new-service.ts'
 
 /**
- * What the host supplies to the app layer: the window, lifecycle, storage,
- * updater, menu and deep-link primitives of one webview.
+ * What the host supplies to the app layer: the native primitives of one
+ * webview.
  */
 export interface AppHost {
   /**
    * The window service the host built before the core services, which read its role.
    */
   readonly window: WindowService
-  /**
-   * Native open panels.
-   */
   readonly dialog: DialogService
   /**
    * The media queries behind the reduced-motion and color-scheme signals;
@@ -81,17 +100,8 @@ export interface AppHost {
    * The lifecycle service the host built before the core services, which follow it as their activity port.
    */
   readonly lifecycle: AppLifecycleService
-  /**
-   * The app-wide list of visible background operations.
-   */
   readonly operations: OperationsService
-  /**
-   * The system clipboard.
-   */
   readonly clipboard: ClipboardService
-  /**
-   * The native operations behind the opener service.
-   */
   readonly opener: OpenerTransport
   /**
    * Defaults to telemetry that reports nothing.
@@ -102,138 +112,99 @@ export interface AppHost {
    */
   readonly updater?: UpdaterAdapter
   /**
-   * The native menus; without a host, every menu operation rejects.
+   * The native application menu; without one, the app has none.
    */
-  readonly nativeMenu?: NativeMenuHost
+  readonly appMenuHost?: AppMenuHost
+  /**
+   * Without one, opening a context menu rejects.
+   */
+  readonly contextMenu?: ContextMenuService
+  /**
+   * The shell that draws the mobile chrome natively; without one, the web
+   * draws it.
+   */
+  readonly nativeChrome?: NativeChromeHost | undefined
 }
 
 /**
  * The app-layer services of one webview, built over the core services.
  */
 export interface AppServices {
-  /**
-   * Facts about this webview's window and the actions that span windows.
-   */
   readonly window: WindowService
-  /**
-   * Native open panels.
-   */
   readonly dialog: DialogService
-  /**
-   * The platform facts plus the webview's reduced-motion and color-scheme signals.
-   */
-  readonly platform: PlatformService
-  /**
-   * The window-aware graph flows: the boot path, the folder picker, and the
-   * opens and closes that end the session note windows adopted.
-   */
+  readonly systemPreferences: SystemPreferencesService
   readonly graphBoot: GraphBootService
-  /**
-   * The mobile graph bootstrap into one of two fixed roots, the iCloud Drive container or the app sandbox.
-   */
   readonly mobileOnboarding: MobileOnboardingService
-  /**
-   * The system clipboard.
-   */
   readonly clipboard: ClipboardService
-  /**
-   * Hands URLs and paths to the operating system.
-   */
   readonly opener: OpenerService
-  /**
-   * The central keymap registry that rejects duplicate shortcut bindings.
-   */
   readonly keymap: KeymapService
-  /**
-   * The command registry. The app decides the context type that its commands run with.
-   */
   readonly commands: CommandService
-  /**
-   * The native macOS application menu and native context menus.
-   */
-  readonly nativeMenu: NativeMenuService
-  /**
-   * The command palette's data layer.
-   */
+  readonly appMenu: AppMenuService
+  readonly contextMenu: ContextMenuService
   readonly paletteSearch: PaletteSearchService
-  /**
-   * Exception-only crash reporting.
-   */
+  readonly allNotesSearch: AllNotesSearchService
   readonly exceptionTelemetry: ExceptionTelemetryService
-  /**
-   * The app theme: the `theme` setting resolved against the system color scheme.
-   */
   readonly theme: ThemeService
-  /**
-   * Checks for, downloads, and installs app updates.
-   */
   readonly update: UpdateService
-  /**
-   * The app-wide list of visible background operations.
-   */
   readonly operations: OperationsService
-  /**
-   * The software keyboard's overlap height, as the UI last measured it.
-   */
   readonly keyboard: KeyboardService
-  /**
-   * Shares a note through the OS share sheet.
-   */
+  readonly nativeChrome: NativeChromeService
   readonly share: ShareService
-  /**
-   * The editor's `[[` and `#` menus.
-   */
   readonly autocompleteSuggestions: AutocompleteSuggestionService
-  /**
-   * The calendar events behind the daily note's events panel, fetched live.
-   */
   readonly calendarEvents: CalendarEventsService
   /**
    * The webview's navigation history; a note window has its own webview, hence its own.
    */
   readonly navigation: NavigationService
-  /**
-   * Turns the `reflect://` URLs of this webview into navigations.
-   */
+  readonly noteVisits: NoteVisitService
   readonly deepLinkRouter: DeepLinkRouter
-  /**
-   * Turns an activated link into a navigation, a new window, or a refusal.
-   */
   readonly linkNavigation: LinkNavigationService
-  /**
-   * Application lifecycle signals and the shell's quit and background-task handshakes.
-   */
   readonly lifecycle: AppLifecycleService
-  /**
-   * When the app lands its dirty state: on quit and window close, or on moving to the background.
-   */
   readonly quitPolicy: QuitPolicyService
+  readonly whatsNew: WhatsNewService
+  readonly review: ReviewService
 }
 
 /**
  * Build the app layer once per webview.
  */
 export function createAppServices(core: CoreServices, host: AppHost): AppServices {
-  const platform = createPlatformService({ facts: core.platform, media: host.media })
-  const commands = createCommandService({ platform: core.platform, logger: core.logger })
+  const systemPreferences = createSystemPreferencesService({ media: host.media })
+  const commands = createCommandService({
+    platform: core.platform,
+    logger: core.logger,
+  })
   const keymap = createKeymapService({ platform: core.platform })
-  const nativeMenu = createNativeMenuService({
+  const appMenu = createAppMenuService({
     commands,
     window: host.window,
     platform: core.platform,
     ipc: core.ipc,
     logger: core.logger,
-    host: host.nativeMenu ?? createUnsupportedNativeMenuHost(),
+    host: host.appMenuHost,
+  })
+  const navigation = createNavigationService()
+  const noteVisits = createNoteVisitService({
+    navigation,
+    graphSession: core.graphSession,
+    ipc: core.ipc,
+    clock: core.clock,
+    logger: core.logger,
   })
   const paletteSearch = createPaletteSearchService({
     suggestions: core.suggestions,
     search: core.search,
     retrieval: core.retrieval,
+    indexQuery: core.indexQuery,
     commands,
+  })
+  const allNotesSearch = createAllNotesSearchService({
+    search: core.search,
+    retrieval: core.retrieval,
+    indexQuery: core.indexQuery,
     clock: core.clock,
   })
   const opener = createOpenerService({ transport: host.opener, logger: core.logger })
-  const navigation = createNavigationService()
   const deepLinkRouter = createDeepLinkRouter({
     intake: core.deepLinkIntake,
     logger: core.logger,
@@ -256,7 +227,7 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
   return {
     window: host.window,
     dialog: host.dialog,
-    platform,
+    systemPreferences,
     graphBoot: createGraphBootService({
       graphSession: core.graphSession,
       window: host.window,
@@ -279,13 +250,15 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
     opener,
     commands,
     keymap,
-    nativeMenu,
+    appMenu,
+    contextMenu: host.contextMenu ?? createUnsupportedContextMenuService(),
     paletteSearch,
+    allNotesSearch,
     exceptionTelemetry: host.exceptionTelemetry ?? createDisabledExceptionTelemetry(),
     theme: createThemeService({
       settings: core.settings,
       storage: core.storage,
-      platform,
+      systemPreferences,
     }),
     update: createUpdateService({
       updater: host.updater,
@@ -293,17 +266,20 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
       logger: core.logger,
       platform: core.platform,
       window: host.window,
+      settings: core.settings,
+      lifecycle: host.lifecycle,
     }),
     operations: host.operations,
     keyboard: createKeyboardService(),
-    share: createShareService({ openDocuments: core.openDocuments }),
+    nativeChrome: createNativeChromeService({ host: host.nativeChrome, clock: core.clock }),
+    share: createShareService({ noteSessions: core.noteSessions }),
     autocompleteSuggestions: createAutocompleteSuggestionService({
       suggestions: core.suggestions,
       noteCreation: core.noteCreation,
       contacts: core.contacts,
       personNotes: core.personNotes,
       settings: core.settings,
-      clock: core.clock,
+      today: core.today,
       operations: host.operations,
       logger: core.logger,
       graphSession: core.graphSession,
@@ -316,6 +292,7 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
       logger: core.logger,
     }),
     navigation,
+    noteVisits,
     deepLinkRouter,
     linkNavigation,
     lifecycle: host.lifecycle,
@@ -325,5 +302,39 @@ export function createAppServices(core: CoreServices, host: AppHost): AppService
       platform: core.platform,
       persistenceFlush: core.persistenceFlush,
     }),
+    whatsNew: createWhatsNewService({
+      storage: core.storage,
+      platform: core.platform,
+      window: host.window,
+      graphSession: core.graphSession,
+      blocked: whatsNewBlocked(core),
+      content: WHATS_NEW,
+      offerFirst: !isMobilePlatform(core.platform.appPlatform),
+    }),
+    review: createReviewService({
+      storage: core.storage,
+      clock: core.clock,
+      platform: core.platform,
+      logger: core.logger,
+      opener,
+      classicAccess: core.classicAccess,
+      mobile: core.mobile,
+    }),
   }
+}
+
+/**
+ * Whether the paywall shows, or may still show because a check behind it is loading.
+ */
+function whatsNewBlocked(core: CoreServices): Store<boolean> {
+  const { mobile } = core
+  if (mobile === null) {
+    return new WritableStore(false)
+  }
+  return combineStores(
+    [mobile.paywall.gate, mobile.subscription, core.classicAccess, mobile.installClock],
+    (phase, active, classic, clock) => {
+      return phase !== 'hidden' || active.isLoading || classic.isLoading || clock.isLoading
+    },
+  )
 }

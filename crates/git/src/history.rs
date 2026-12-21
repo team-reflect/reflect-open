@@ -9,35 +9,11 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use git2::{Delta, Oid, Repository, Sort, Tree};
-use serde::Serialize;
-
-use reflect_graph_paths::{is_note, normalize_line_endings, to_slash_lossy};
-use reflect_types::{AppError, AppResult};
+use reflect_graph_paths::{is_note, to_slash_lossy};
+use reflect_types::{AppError, AppResult, NoteHistoryPage, NoteRevision};
+use reflect_utils::normalize_line_endings;
 
 use super::repo;
-
-/// One commit that changed a note.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NoteRevision {
-    pub oid: String,
-    /// The note's graph-relative path in this commit; differs from the
-    /// requested path for revisions from before a rename.
-    pub path: String,
-    /// Commit time in epoch ms.
-    pub time_ms: i64,
-    /// The commit subject (the backup's derived message).
-    pub summary: String,
-}
-
-/// A page of a note's revisions, newest first.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NoteHistoryPage {
-    pub revisions: Vec<NoteRevision>,
-    /// Pass back as `after` for the next page; `None` on the last page.
-    pub next_cursor: Option<String>,
-}
 
 /// The revisions of the note at `path`, newest first: the commits on HEAD's
 /// history whose blob for the note differs from every parent's, so a merge

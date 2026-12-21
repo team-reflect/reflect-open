@@ -1,6 +1,6 @@
-import { defineProject } from 'vitest/config'
+import { defineVitestConfig } from '@reflect/vitest-config'
 
-export default defineProject({
+export default defineVitestConfig({
   test: {
     name: { label: 'core', color: 'magenta' },
     environment: 'node',
@@ -10,6 +10,5 @@ export default defineProject({
     setupFiles: ['./vitest.setup.ts'],
     restoreMocks: true,
     sequence: { groupOrder: 200 },
-    retry: process.env.CI ? 3 : 0,
   },
 })

@@ -12,7 +12,9 @@ export function topLevelHeadings(headings: readonly Heading[]): readonly Heading
   return headings.filter((heading) => heading.topLevel)
 }
 
-/** End offset for `target` within an ordered set of top-level headings. */
+/**
+ * End offset for `target` within an ordered set of top-level headings.
+ */
 export function sectionEnd(
   headings: readonly Heading[],
   target: Heading,

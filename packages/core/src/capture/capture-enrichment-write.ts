@@ -9,31 +9,36 @@ import {
 } from './capture-note.ts'
 import { notePrivate } from '../privacy/privacy-service.ts'
 import { isAppError } from '../errors.ts'
+import type { NoteDocumentService } from '../documents/note-document-service.ts'
 import type { NoteFileService } from '../graph/note-file-service.ts'
 import { dailyPath } from '../graph/paths.ts'
 import { parseNote } from '../markdown/extract.ts'
 import { parseFrontmatter, splitFrontmatter, upsertFrontmatter } from '../markdown/frontmatter.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 
-/**
- * The services the capture note writes go through.
- */
 export interface CaptureWriteContext {
   noteFile: NoteFileService
+  noteDocuments: NoteDocumentService
 }
 
 export interface PendingCaptureSnapshot {
-  /** Full source, including frontmatter, used to preserve unrelated keys. */
+  /**
+   * Full source, including frontmatter, so unrelated keys survive a rewrite.
+   */
   source: string
-  /** Markdown body whose hash guards against concurrent edits. */
+  /**
+   * Markdown body. Its hash guards against concurrent edits.
+   */
   body: string
-  /** Body start within `source`; the prefix is retained when replacing `body`. */
+  /**
+   * Body start within `source`. The prefix is kept when `body` is replaced.
+   */
   bodyOffset: number
-  /** Current note title used to keep the Daily alias in sync. */
   title: string
-  /** Parsed hard privacy gate for every external enrichment call. */
+  /**
+   * The hard privacy gate for every external enrichment call.
+   */
   isPrivate: boolean
-  /** Validated capture lifecycle and transaction frontmatter. */
   meta: CaptureNoteMeta
 }
 
@@ -54,7 +59,9 @@ interface CaptureWriteTransaction {
   status: Exclude<CaptureStatus, 'skipped'>
 }
 
-/** Read the current pending form of a capture, or `null` if it moved on. */
+/**
+ * `null` when the capture is gone or no longer pending.
+ */
 export async function readPendingCaptureSnapshot(
   ctx: CaptureWriteContext,
   identity: CaptureIdentity,
@@ -62,7 +69,7 @@ export async function readPendingCaptureSnapshot(
 ): Promise<PendingCaptureSnapshot | null> {
   let source: string
   try {
-    source = await ctx.noteFile.read(identity.notePath, generation)
+    source = await ctx.noteDocuments.readExisting(identity.notePath, generation)
   } catch (cause) {
     if (isAppError(cause) && cause.kind === 'notFound') {
       return null
@@ -85,6 +92,29 @@ export async function readPendingCaptureSnapshot(
   }
 }
 
+/**
+ * Writes `next` only while the note still holds `expected`. Answers whether
+ * it did.
+ */
+async function replaceNoteSource(
+  ctx: CaptureWriteContext,
+  path: string,
+  expected: string,
+  next: string,
+  generation: number,
+): Promise<boolean> {
+  let replaced = false
+  await ctx.noteDocuments.commitSourceEdit(
+    path,
+    (source) => {
+      replaced = source === expected
+      return replaced ? next : source
+    },
+    { generation },
+  )
+  return replaced
+}
+
 function captureWriteTransaction(meta: CaptureNoteMeta): CaptureWriteTransaction | null {
   if (meta.captureDailyFromTitle === undefined || meta.captureFinalizeStatus === undefined) {
     return null
@@ -95,7 +125,9 @@ function captureWriteTransaction(meta: CaptureNoteMeta): CaptureWriteTransaction
   }
 }
 
-/** Whether a prior pass left a recoverable note/Daily retitle to finish. */
+/**
+ * Whether a prior pass left a recoverable note/Daily retitle to finish.
+ */
 export function hasCaptureWriteTransaction(meta: CaptureNoteMeta): boolean {
   return captureWriteTransaction(meta) !== null
 }
@@ -128,15 +160,12 @@ export async function finishCaptureWrite(
   ) {
     return null
   }
-  const retitled = retitleDailyEntry(
-    dailySource,
-    identity.base,
-    transaction.fromTitle,
-    snapshot.title,
+  const { title } = snapshot
+  await ctx.noteDocuments.commitSourceEdit(
+    dailyNotePath,
+    (source) => retitleDailyEntry(source, identity.base, transaction.fromTitle, title),
+    { generation, createIfMissing: true },
   )
-  if (retitled !== dailySource) {
-    await ctx.noteFile.write(dailyNotePath, retitled, generation)
-  }
 
   snapshot = await readPendingCaptureSnapshot(ctx, identity, generation)
   dailySource = await noteSource(ctx.noteFile, dailyNotePath, generation)
@@ -152,8 +181,10 @@ export async function finishCaptureWrite(
   ) {
     return null
   }
-  await ctx.noteFile.write(
+  const finished = await replaceNoteSource(
+    ctx,
     identity.notePath,
+    snapshot.source,
     upsertFrontmatter(snapshot.source, {
       captureStatus: transaction.status,
       captureDailyFromTitle: undefined,
@@ -161,7 +192,7 @@ export async function finishCaptureWrite(
     }),
     generation,
   )
-  return transaction.status
+  return finished ? transaction.status : null
 }
 
 /**
@@ -191,8 +222,10 @@ export async function persistCaptureEnrichment(
   }
   const reassembled = snapshot.source.slice(0, snapshot.bodyOffset) + input.body
   const titleChanged = input.toTitle !== input.fromTitle
-  await ctx.noteFile.write(
+  const persisted = await replaceNoteSource(
+    ctx,
     input.identity.notePath,
+    snapshot.source,
     upsertFrontmatter(reassembled, {
       captureStatus: titleChanged ? 'pending' : input.status,
       captureMetadataStatus: 'done',
@@ -205,6 +238,9 @@ export async function persistCaptureEnrichment(
     }),
     input.generation,
   )
+  if (!persisted) {
+    return null
+  }
   if (titleChanged && (await finishCaptureWrite(ctx, input.identity, input.generation)) === null) {
     return null
   }

@@ -5,6 +5,7 @@ import {
   createTestSecretStoreService,
 } from '../testing/index.ts'
 import { createGithubAuthService, githubAppInstallUrl } from './github-auth-service.ts'
+import { noop } from '@ocavue/utils'
 
 const DEVICE_CODE_URL = 'https://github.com/login/device/code'
 const TOKEN_URL = 'https://github.com/login/oauth/access_token'
@@ -214,8 +215,8 @@ describe('GithubAuthService.getToken', () => {
         }),
       },
     })
-    // A 5xx/throttle must throw (the engine maps it to a retryable state) —
-    // never read as "account disconnected", which would force a re-auth.
+    // A 5xx or throttle throws (the engine maps it to a retryable state),
+    // never reads as "account disconnected", which would force a re-auth.
     http.on('POST', TOKEN_URL, jsonResponse({ message: 'oops' }, 503))
     await expect(auth.getToken()).rejects.toMatchObject({
       kind: 'network',
@@ -239,6 +240,30 @@ describe('GithubAuthService.getToken', () => {
       kind: 'auth',
     })
     expect(secretStore.snapshot()).toHaveProperty('github-auth')
+  })
+})
+
+describe('GithubAuthService.peekToken', () => {
+  it('returns the stored token, and undefined for an app token that expires within a minute', async () => {
+    const appAuth = (expiresAt: number) => ({
+      'github-auth': JSON.stringify({
+        kind: 'app',
+        accessToken: 'ghu_live',
+        refreshToken: 'ghr_r',
+        expiresAt,
+      }),
+    })
+    expect(await setup().auth.peekToken()).toBeNull()
+    const pat = setup({ secrets: { 'github-auth': JSON.stringify({ kind: 'pat', token: 'ghp' }) } })
+    expect(await pat.auth.peekToken()).toBe('ghp')
+    expect(await setup({ now: 1_000, secrets: appAuth(10_000_000) }).auth.peekToken()).toBe(
+      'ghu_live',
+    )
+    // Inside the refresh margin but outside the peek margin: still usable.
+    expect(await setup({ secrets: appAuth(2 * 60_000) }).auth.peekToken()).toBe('ghu_live')
+    const due = setup({ now: 2_000, secrets: appAuth(3_000) })
+    expect(await due.auth.peekToken()).toBeUndefined()
+    expect(due.http.requests()).toHaveLength(0)
   })
 })
 
@@ -269,8 +294,8 @@ describe('GithubAuthService.getAuthenticatedUser', () => {
   })
 
   it('classifies a rate-limit 403 as network, never auth', async () => {
-    // `getSignedInUser` clears the stored credential on `auth` — a throttled
-    // but valid token landing there would delete it from the keychain.
+    // `getSignedInUser` clears the stored credential on `auth`, so a throttled
+    // but valid token must not map to `auth`.
     const { auth, http } = setup()
     http.on(
       'GET',
@@ -291,7 +316,7 @@ describe('GithubAuthService.getSignedInUser', () => {
     http.on('GET', USER_URL, jsonResponse({ login: 'alex' }))
 
     expect(await auth.getSignedInUser()).toEqual({ login: 'alex', avatarUrl: null })
-    expect(auth.getState().connected).toBe(true)
+    expect(auth.get().connected).toBe(true)
   })
 
   it('does not mark the machine connected when a sign-out landed during the probe', async () => {
@@ -304,7 +329,7 @@ describe('GithubAuthService.getSignedInUser', () => {
     })
 
     expect(await auth.getSignedInUser()).toEqual({ login: 'alex', avatarUrl: null })
-    expect(auth.getState().connected).toBe(false)
+    expect(auth.get().connected).toBe(false)
   })
 
   it('returns null without network when nothing is stored', async () => {
@@ -328,9 +353,8 @@ describe('GithubAuthService.getSignedInUser', () => {
   })
 
   it('keeps a newer credential saved while a stale lookup was in flight', async () => {
-    // The auth step probes the stored credential on mount; if the user saves
-    // a fresh token before that probe's rejection lands, clearing must not
-    // wipe the new credential — only the token GitHub actually rejected.
+    // A token saved before an older probe's rejection lands survives: the
+    // clear removes only the token GitHub rejected.
     const { auth, http, secretStore } = setup({
       secrets: { 'github-auth': JSON.stringify({ kind: 'pat', token: 'ghp_old' }) },
     })
@@ -359,17 +383,17 @@ describe('GithubAuthService.load', () => {
   it('returns null (not a crash) for unreadable stored credentials', async () => {
     const { auth } = setup({ secrets: { 'github-auth': 'not json' } })
     expect(await auth.load()).toBeNull()
-    expect(auth.getState().connected).toBe(false)
+    expect(auth.get().connected).toBe(false)
   })
 
   it('publishes whether a credential is stored, unknown until the first read', async () => {
     const { auth } = setup({
       secrets: { 'github-auth': JSON.stringify({ kind: 'pat', token: 'ghp_abc' }) },
     })
-    expect(auth.getState().connected).toBeNull()
+    expect(auth.get().connected).toBeNull()
 
     await auth.load()
-    expect(auth.getState().connected).toBe(true)
+    expect(auth.get().connected).toBe(true)
   })
 
   it('keeps a save that lands while a read is in flight', async () => {
@@ -378,7 +402,7 @@ describe('GithubAuthService.load', () => {
     await auth.save({ kind: 'pat', token: 'ghp_abc' })
     await read
 
-    expect(auth.getState().connected).toBe(true)
+    expect(auth.get().connected).toBe(true)
   })
 })
 
@@ -390,15 +414,30 @@ describe('GithubAuthService change notification', () => {
 
     await auth.save({ kind: 'pat', token: 'ghp_abc' })
     expect(listener).toHaveBeenCalledTimes(1)
-    expect(auth.getState().connected).toBe(true)
+    expect(auth.get().connected).toBe(true)
 
     await auth.clear()
     expect(listener).toHaveBeenCalledTimes(2)
-    expect(auth.getState().connected).toBe(false)
+    expect(auth.get().connected).toBe(false)
 
     unsubscribe()
     await auth.save({ kind: 'pat', token: 'ghp_abc' })
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the state reference when the connection does not change', async () => {
+    const { auth } = setup()
+    await auth.save({ kind: 'pat', token: 'ghp_abc' })
+    const state = auth.get()
+    expect(auth.get()).toBe(state)
+
+    const listener = vi.fn()
+    auth.subscribe(listener)
+    await auth.save({ kind: 'pat', token: 'ghp_def' })
+    await auth.load()
+
+    expect(listener).not.toHaveBeenCalled()
+    expect(auth.get()).toBe(state)
   })
 })
 
@@ -477,7 +516,7 @@ describe('GithubAuthService.runDeviceFlow', () => {
     const { auth, clock, secretStore, sleeping } = scripted([
       { access_token: 'ghu_t', refresh_token: 'ghr_r', expires_in: 28800 },
     ])
-    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: () => {} })
+    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: noop })
     await sleeping()
     await clock.advance(5_000)
     await flow
@@ -489,7 +528,7 @@ describe('GithubAuthService.runDeviceFlow', () => {
 
   it('throws an auth error when the user denies', async () => {
     const { auth, clock, sleeping } = scripted([{ error: 'access_denied' }])
-    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: () => {} })
+    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: noop })
     const rejection = expect(flow).rejects.toMatchObject({ kind: 'auth' })
     await sleeping()
     await clock.advance(5_000)
@@ -498,7 +537,7 @@ describe('GithubAuthService.runDeviceFlow', () => {
 
   it('throws an auth error when the code expires while still pending', async () => {
     const { auth, clock, sleeping } = scripted([])
-    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: () => {} })
+    const flow = auth.runDeviceFlow({ clientId: 'test-app', onCode: noop })
     const rejection = expect(flow).rejects.toMatchObject({ kind: 'auth' })
     // Two jumps blow past the 900s deadline.
     while (clock.now() < 900_000) {
@@ -515,7 +554,7 @@ describe('GithubAuthService.runDeviceFlow', () => {
     const abort = new AbortController()
     const flow = auth.runDeviceFlow({
       clientId: 'test-app',
-      onCode: () => {},
+      onCode: noop,
       signal: abort.signal,
     })
     await sleeping()

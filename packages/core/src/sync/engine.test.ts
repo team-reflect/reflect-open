@@ -15,6 +15,7 @@ import type {
   PushOutcome,
   RemoteDelta,
 } from './git-repository-service.ts'
+import { noop, returnFalse, returnNull } from '@ocavue/utils'
 
 let clock: TestClockService
 let activeGit: TestGitRepositoryService
@@ -80,6 +81,7 @@ const NON_FAST_FORWARD: PushOutcome = {
   rejectionMessage: 'fetch first',
 }
 const PULLED: PullOutcome = {
+  kind: 'merged',
   committed: true,
   ahead: 1,
   skippedLargeFiles: [],
@@ -137,7 +139,7 @@ describe('createSyncEngineFactory', () => {
     const git = fakeGit()
     const engine = createSyncEngine({
       generation: 1,
-      getCredential: () => null,
+      getCredential: returnNull,
       idleMs: 100,
       maxWaitMs: 250,
     })
@@ -246,7 +248,7 @@ describe('createSyncEngineFactory', () => {
   })
 
   it('commitNow joins the single-flight queue and never touches the network', async () => {
-    const gate: { release: () => void } = { release: () => {} }
+    const gate: { release: () => void } = { release: noop }
     const git = fakeGit()
     git.onPull(() => {
       return new Promise((resolve) => {
@@ -275,16 +277,18 @@ describe('createSyncEngineFactory', () => {
     }
   })
 
-  it('a push-only cycle hidden after its commit pushes', async () => {
+  it('a push-only cycle hidden after its commit pushes with the stored token', async () => {
     let canStartCycle = true
     const git = fakeGit()
     git.onCommitAll(() => {
       canStartCycle = false
       return COMMITTED
     })
+    const getCredential = vi.fn(() => CRED)
     const engine = createSyncEngine({
       generation: 1,
-      getCredential: () => CRED,
+      getCredential,
+      peekCredential: () => CRED,
       canStartCycle: () => canStartCycle,
       idleMs: 100,
     })
@@ -292,11 +296,12 @@ describe('createSyncEngineFactory', () => {
     await advance(100)
     await runAllTimers()
     expect(methodsOf(git)).toEqual(['commitAll', 'push'])
+    expect(getCredential).not.toHaveBeenCalled()
     engine.stop()
   })
 
   it('a flush queued behind a sync commits when the app hides meanwhile', async () => {
-    const gate: { release: () => void } = { release: () => {} }
+    const gate: { release: () => void } = { release: noop }
     const git = fakeGit()
     git.onPull(() => {
       return new Promise((resolve) => {
@@ -326,7 +331,7 @@ describe('createSyncEngineFactory', () => {
   })
 
   it('a flush queued into a full cycle commits when the gate closes after the fetch', async () => {
-    const gate: { release: () => void } = { release: () => {} }
+    const gate: { release: () => void } = { release: noop }
     const git = fakeGit()
     git.onPull(() => {
       return new Promise((resolve) => {
@@ -396,7 +401,7 @@ describe('createSyncEngineFactory', () => {
   })
 
   it('requests queued behind a running cycle merge into one follow-up that does their union', async () => {
-    const gate: { release: () => void } = { release: () => {} }
+    const gate: { release: () => void } = { release: noop }
     const git = fakeGit()
     git.onPull(() => {
       return new Promise((resolve) => {
@@ -421,12 +426,143 @@ describe('createSyncEngineFactory', () => {
     const engine = createSyncEngine({
       generation: 1,
       getCredential: () => CRED,
-      canStartCycle: () => false,
+      canStartCycle: returnFalse,
     })
     await engine.commitNow()
     expect(methodsOf(git)).toEqual(['commitAll'])
     await engine.syncNow()
     expect(methodsOf(git)).toEqual(['commitAll']) // still gated
+    engine.stop()
+  })
+
+  it('pushHidden pushes once with the stored token even when the owner gates cycles', async () => {
+    const git = fakeGit()
+    const getCredential = vi.fn(() => CRED)
+    const engine = createSyncEngine({
+      generation: 1,
+      getCredential,
+      peekCredential: () => CRED,
+      canStartCycle: returnFalse,
+    })
+    await engine.pushHidden()
+    expect(git.calls()).toEqual([
+      { method: 'commitAll', args: ['Update notes', 1] },
+      { method: 'push', args: [CRED, 1] },
+    ])
+    expect(getCredential).not.toHaveBeenCalled()
+    engine.stop()
+  })
+
+  it('pushHidden only commits without a stored-token reader', async () => {
+    const git = fakeGit()
+    const engine = createSyncEngine({ generation: 1, getCredential: () => CRED })
+    await engine.pushHidden()
+    expect(methodsOf(git)).toEqual(['commitAll'])
+    engine.stop()
+  })
+
+  it('pushHidden ends quietly when another device pushed first', async () => {
+    const git = fakeGit()
+    git.onPush(() => NON_FAST_FORWARD)
+    const statuses: SyncStatus[] = []
+    const engine = createSyncEngine({
+      generation: 1,
+      getCredential: () => CRED,
+      peekCredential: () => CRED,
+      canStartCycle: returnFalse,
+      onStatus: (status) => {
+        statuses.push(status)
+      },
+    })
+    await engine.pushHidden()
+    expect(methodsOf(git)).toEqual(['commitAll', 'push'])
+    expect(statuses.at(-1)).toEqual({ state: 'idle' })
+    engine.stop()
+  })
+
+  it('pushHidden reports a push the remote rejects', async () => {
+    const git = fakeGit()
+    git.onPush(() => ({
+      pushed: false,
+      nonFastForward: false,
+      rejectionMessage: 'push protection',
+    }))
+    const statuses: SyncStatus[] = []
+    const engine = createSyncEngine({
+      generation: 1,
+      getCredential: () => CRED,
+      peekCredential: () => CRED,
+      onStatus: (status) => {
+        statuses.push(status)
+      },
+    })
+    await engine.pushHidden()
+    expect(statuses.at(-1)).toEqual({
+      state: 'error',
+      errorKind: 'rejected',
+      message: 'push protection',
+    })
+    engine.stop()
+  })
+
+  it('pushHidden uses the stored token and only commits when it is due for a refresh', async () => {
+    const git = fakeGit()
+    const getCredential = vi.fn(() => CRED)
+    const engine = createSyncEngine({
+      generation: 1,
+      getCredential,
+      peekCredential: noop,
+    })
+    await engine.pushHidden()
+    expect(methodsOf(git)).toEqual(['commitAll'])
+    expect(getCredential).not.toHaveBeenCalled()
+    engine.stop()
+  })
+
+  it('pushHidden skips the network when nothing is ahead, and in local-only mode', async () => {
+    const git = fakeGit()
+    git.onCommitAll(() => CLEAN_COMMIT)
+    const peekCredential = vi.fn(() => CRED)
+    const engine = createSyncEngine({ generation: 1, getCredential: () => CRED, peekCredential })
+    await engine.pushHidden()
+    expect(methodsOf(git)).toEqual(['commitAll'])
+    expect(peekCredential).not.toHaveBeenCalled()
+    engine.stop()
+
+    const localGit = fakeGit()
+    const local = createSyncEngine({ generation: 1, getCredential: returnNull, localOnly: true })
+    await local.pushHidden()
+    expect(methodsOf(localGit)).toEqual(['commitAll'])
+    local.stop()
+  })
+
+  it('a background flush queued behind a sync commits and pushes when the app hides meanwhile', async () => {
+    const gate: { release: () => void } = { release: noop }
+    const git = fakeGit()
+    git.onPull(() => {
+      return new Promise((resolve) => {
+        gate.release = () => resolve(PULLED)
+      })
+    })
+    let canStartCycle = true
+    const engine = createSyncEngine({
+      generation: 1,
+      getCredential: () => CRED,
+      peekCredential: () => CRED,
+      canStartCycle: () => canStartCycle,
+    })
+    const first = engine.syncNow()
+    await vi.waitFor(() => expect(methodsOf(git)).toContain('pull'))
+    const second = engine.syncNow()
+    canStartCycle = false
+    const flushed = engine.pushHidden()
+    const committed = engine.commitNow()
+    gate.release()
+    await first
+    await flushed
+    await committed
+    await second
+    expect(methodsOf(git)).toEqual(['fetch', 'pull', 'commitAll', 'push'])
     engine.stop()
   })
 
@@ -545,6 +681,7 @@ describe('createSyncEngineFactory', () => {
   it('hands merge-changed files to the reindex callback', async () => {
     const git = fakeGit()
     git.onPull(() => ({
+      kind: 'merged',
       committed: true,
       ahead: 1,
       skippedLargeFiles: [],
@@ -906,7 +1043,7 @@ describe('createSyncEngineFactory', () => {
     const git = fakeGit()
     const engine = createSyncEngine({
       generation: 1,
-      getCredential: () => null,
+      getCredential: returnNull,
       localOnly: true,
       idleMs: 10,
     })
@@ -938,7 +1075,7 @@ describe('createSyncEngineFactory', () => {
     const statuses: SyncStatus[] = []
     const engine = createSyncEngine({
       generation: 1,
-      getCredential: () => null,
+      getCredential: returnNull,
       onStatus: (status) => {
         statuses.push(status)
       },
@@ -1236,7 +1373,7 @@ describe('quiet mode', () => {
 
   it('an edit during the readiness ask is honoured', async () => {
     const git = fakeGit()
-    let answer: (ready: boolean) => void = () => {}
+    let answer: (ready: boolean) => void = noop
     let asks = 0
     const engine = quietEngine({
       networkReady: () => {
@@ -1305,6 +1442,7 @@ describe('review paths', () => {
   it('reports the review paths of a merge', async () => {
     const git = fakeGit()
     git.onPull(() => ({
+      kind: 'merged',
       committed: false,
       ahead: 0,
       skippedLargeFiles: [],

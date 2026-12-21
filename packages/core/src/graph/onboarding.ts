@@ -6,7 +6,7 @@ import type { NoteFileService } from './note-file-service.ts'
 import { notePath } from './paths.ts'
 
 /**
- * The first-run seed (Plan 15 step 1): a brand-new graph gets one short,
+ * The first-run seed: a brand-new graph gets one short,
  * pinned "How to use Reflect" note. It doubles as the optional-setup surface:
  * backup and AI keys are pointers into Settings, not a wizard, so onboarding
  * never gates the editor and "skipping" is just not reading the note.
@@ -14,7 +14,9 @@ import { notePath } from './paths.ts'
 
 const WELCOME_TITLE = 'How to use Reflect'
 
-/** Title-derived slug path, same birth rules as any titled note. */
+/**
+ * Title-derived slug path, same birth rules as any titled note.
+ */
 export const WELCOME_NOTE_PATH = notePath(slugForTitle(WELCOME_TITLE))
 
 /**
@@ -74,7 +76,7 @@ export async function ensureWelcomeNote(
   const seeded = stats.notes === 0 && stats.attachments === 0 && stats.skipped === 0
   if (seeded) {
     const source = upsertFrontmatter(WELCOME_BODY, { id: ctx.id.noteId(), pinned: true })
-    await ctx.noteFile.write(WELCOME_NOTE_PATH, source, options.fileGeneration)
+    await ctx.noteFile.create(WELCOME_NOTE_PATH, source, options.fileGeneration)
   }
   await ctx.indexStore.setMeta(WELCOME_SEEDED_META_KEY, 'true', options.indexGeneration)
   return seeded

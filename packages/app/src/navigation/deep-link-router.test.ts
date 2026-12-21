@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CaptureInboxService } from '@reflect/core'
 import {
-  createNodeTestDatabaseService,
+  createTestDatabaseService,
   createTestCaptureInboxService,
   createTestCoreServices,
   createTestDeepLinkIntakeService,
@@ -11,6 +11,7 @@ import {
 } from '@reflect/core/testing'
 import { createDeepLinkRouter, type DeepLinkSession } from './deep-link-router.ts'
 import type { Route } from './route.ts'
+import { returnFalse } from '@ocavue/utils'
 
 interface SetupOverrides {
   captureInbox?: CaptureInboxService
@@ -20,9 +21,10 @@ function setup(overrides?: SetupOverrides) {
   const operations = createTestProgressPort()
   const captureInbox = createTestCaptureInboxService()
   const logger = createTestLoggerService()
-  const { indexQuery } = createTestCoreServices({ database: createNodeTestDatabaseService() })
+  const { indexQuery } = createTestCoreServices({ database: createTestDatabaseService() })
   const resolveNoteTarget = vi.spyOn(indexQuery, 'resolveNoteTarget')
   const navigate = vi.fn<(route: Route) => void>()
+  const search = vi.fn<(query: string) => void>()
   const graphSession = createTestGraphSessionService({ graph: { generation: 3 } })
   const intake = createTestDeepLinkIntakeService({
     progress: operations,
@@ -31,7 +33,7 @@ function setup(overrides?: SetupOverrides) {
     graphSession,
   })
   const service = createDeepLinkRouter({ intake, logger, graphSession })
-  const handle = (url: string) => service.handle(url, { navigate })
+  const handle = (url: string) => service.handle(url, { navigate, search })
   return {
     service,
     intake,
@@ -40,6 +42,7 @@ function setup(overrides?: SetupOverrides) {
     logger,
     resolveNoteTarget,
     navigate,
+    search,
     graphSession,
     handle,
   }
@@ -51,7 +54,14 @@ describe('DeepLinkRouter.handle', () => {
     void handle('reflect://daily/2026-07-01')
     expect(navigate).toHaveBeenCalledWith({ kind: 'daily', date: '2026-07-01' })
     expect(resolveNoteTarget).not.toHaveBeenCalled()
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
+  })
+
+  it('hands a search link to search, with no navigation', () => {
+    const { handle, navigate, search } = setup()
+    void handle('reflect://search?q=meeting%20notes')
+    expect(search).toHaveBeenCalledWith('meeting notes')
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it('resolves a note target and navigates to its route', async () => {
@@ -84,13 +94,14 @@ describe('DeepLinkRouter.handle', () => {
   })
 
   it('drops a resolution that finished after the link became stale', async () => {
-    const { service, navigate, resolveNoteTarget, operations } = setup()
+    const { service, navigate, search, resolveNoteTarget, operations } = setup()
     const pendingResolve = Promise.withResolvers<string>()
     resolveNoteTarget.mockReturnValue(pendingResolve.promise)
     let stale = false
 
     const pending = service.handle('reflect://note/Project%20X', {
       navigate,
+      search,
       isStale: () => stale,
     })
     stale = true
@@ -98,7 +109,7 @@ describe('DeepLinkRouter.handle', () => {
     await pending
 
     expect(navigate).not.toHaveBeenCalled()
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
   })
 
   it('spools a capture link without navigating', async () => {
@@ -123,6 +134,7 @@ describe('DeepLinkRouter.serve', () => {
     const probes: { stale: boolean }[] = []
     const session: DeepLinkSession = {
       navigate: context.navigate,
+      search: context.search,
       beginNavigationIntent: () => {
         const probe = { stale: false }
         probes.push(probe)
@@ -154,7 +166,8 @@ describe('DeepLinkRouter.serve', () => {
 
     context.service.serve({
       navigate: context.navigate,
-      beginNavigationIntent: () => () => false,
+      search: context.search,
+      beginNavigationIntent: () => returnFalse,
     })
 
     expect(context.navigate).toHaveBeenCalledWith({ kind: 'tasks' })
@@ -183,7 +196,7 @@ describe('DeepLinkRouter.serve', () => {
     await Promise.resolve()
 
     expect(navigate).not.toHaveBeenCalled()
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
   })
 
   it('drops a note resolution that finished after the graph session ended', async () => {
@@ -198,7 +211,7 @@ describe('DeepLinkRouter.serve', () => {
     await Promise.resolve()
 
     expect(navigate).not.toHaveBeenCalled()
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
   })
 
   it.each(['reflect://today', 'reflect://note/y'])(

@@ -1,11 +1,10 @@
 import { isDeepEqual } from '@ocavue/utils'
-import { z } from 'zod'
 import { createGraphSession, type GraphRole, type GraphSession } from './graph-session.ts'
 import type { IdService } from '../ports/id-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { NoteMoveService } from '../documents/note-move-service.ts'
 import type { NoteRowService } from '../documents/note-row-service.ts'
-import type { OpenDocumentsService } from '../documents/open-documents-service.ts'
+import type { NoteSessionService } from '../documents/note-session-types.ts'
 import { errorMessage } from '../errors.ts'
 import type { FileChangeService } from '../indexing/file-change-service.ts'
 import type { IndexLifecycleService } from '../indexing/index-lifecycle-service.ts'
@@ -13,22 +12,19 @@ import type { IndexStoreService } from '../indexing/index-store-service.ts'
 import type { ICloudNativeService } from '../ipc/icloud-native-service.ts'
 import type { IpcBridgeService } from '../ipc/ipc-service.ts'
 import type { Unlisten } from '../unlisten.ts'
+import { WritableStore, type Store } from '../store.ts'
 import type { MobileStorageService } from '../ipc/mobile-storage-service.ts'
 import type { NoteFileService } from './note-file-service.ts'
 import { ensureWelcomeNote } from './onboarding.ts'
-import { graphInfoSchema, recentGraphSchema, type GraphInfo, type RecentGraph } from './schemas.ts'
+import type { GraphInfo, RecentGraph } from './schemas.ts'
 
 /**
-
- * Lifecycle of the active graph (Plan 02 loading gate).
-
+ * Lifecycle of the active graph.
  */
 export type GraphStatus = 'loading' | 'choosing' | 'opening' | 'ready'
 
 /**
-
  * Why the active graph's in-memory leftovers can go.
-
  */
 export type GraphReleaseReason = 'switch' | 'close'
 
@@ -45,10 +41,6 @@ export interface GraphSessionState<Services = unknown> {
    * independent in Rust. Null when the index failed to open.
    */
   readonly indexGeneration: number | null
-  /**
-   * True while the background index reconcile is running (Plan 06b).
-   */
-  readonly indexing: boolean
   readonly error: string | null
   readonly recents: RecentGraph[]
   /**
@@ -67,13 +59,13 @@ export interface GraphSessionState<Services = unknown> {
  * the open, create, close, forget and delete flows, and the recents list.
  * Members are function properties so surfaces can pass them around unbound.
  */
-export interface GraphSessionService<Services = unknown> {
-  getState: () => GraphSessionState<Services>
-  subscribe: (listener: () => void) => Unlisten
+export interface GraphSessionService<Services = unknown> extends Store<
+  GraphSessionState<Services>
+> {
   /**
-   * Follow the index lifecycle: the indexing flag, reconcile demands, the
-   * reloads, moves and downloads that its passes call for, and the app
-   * activity that suspends it. The returned function stops the following.
+   * Follow the index lifecycle: reconcile demands, the reloads, moves and
+   * downloads that its passes call for, and the app activity that suspends
+   * it. The returned function stops the following.
    */
   attach(): Unlisten
   /**
@@ -147,7 +139,7 @@ export interface GraphSessionServiceDeps<Services = unknown> {
   readonly role: GraphRole
   readonly mobileStorage: MobileStorageService
   readonly noteRows: NoteRowService
-  readonly openDocuments: OpenDocumentsService
+  readonly noteSessions: NoteSessionService
   readonly noteMove: NoteMoveService
   readonly icloudNative: ICloudNativeService
   readonly logger: LoggerService
@@ -156,31 +148,44 @@ export interface GraphSessionServiceDeps<Services = unknown> {
    * dispose themselves when `session.signal` aborts. Without it, `services`
    * stays null.
    */
-  readonly createServices?: (session: GraphSession) => Services
+  readonly createServices?: ((session: GraphSession) => Services) | undefined
 }
 
 /**
-
- * Commands that return `()` from Rust serialize as `null` over IPC.
-
+ * Field-by-field equality of two {@link GraphSessionState}s. `recents` is
+ * compared by content because every `loadRecents` reads a new list.
  */
-const voidSchema = z.null()
+function isGraphSessionStateEqual<Services>(
+  a: GraphSessionState<Services>,
+  b: GraphSessionState<Services>,
+): boolean {
+  return (
+    a.status === b.status &&
+    a.graph === b.graph &&
+    a.indexGeneration === b.indexGeneration &&
+    a.error === b.error &&
+    isDeepEqual(a.recents, b.recents) &&
+    a.session === b.session &&
+    a.services === b.services
+  )
+}
 
 class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService<Services> {
   readonly #deps: GraphSessionServiceDeps<Services>
-  readonly #listeners = new Set<() => void>()
   readonly #releasedListeners = new Set<(reason: GraphReleaseReason) => void>()
   readonly #deletedListeners = new Set<(root: string) => void>()
-  #state: GraphSessionState<Services> = {
-    status: 'loading',
-    graph: null,
-    indexGeneration: null,
-    indexing: false,
-    error: null,
-    recents: [],
-    session: null,
-    services: null,
-  }
+  readonly #state = new WritableStore<GraphSessionState<Services>>(
+    {
+      status: 'loading',
+      graph: null,
+      indexGeneration: null,
+      error: null,
+      recents: [],
+      session: null,
+      services: null,
+    },
+    isGraphSessionStateEqual,
+  )
   // Monotonic open token: only the most recent open may commit `graph`/`status`,
   // so overlapping opens (double-click, StrictMode remount) can't finish out of
   // order and leave us on a graph the user didn't pick last.
@@ -194,9 +199,9 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     this.#deps = deps
   }
 
-  readonly getState = (): GraphSessionState<Services> => this.#state
+  readonly get = this.#state.get
 
-  readonly subscribe = (listener: () => void): Unlisten => this.#attach(this.#listeners, listener)
+  readonly subscribe = this.#state.subscribe
 
   onGraphReleased(listener: (reason: GraphReleaseReason) => void): Unlisten {
     return this.#attach(this.#releasedListeners, listener)
@@ -222,20 +227,11 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   #setState(patch: Partial<GraphSessionState<Services>>): void {
-    const next = { ...this.#state, ...patch }
-    if (isDeepEqual(next, this.#state)) {
-      return
-    }
-    this.#state = next
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#state.set({ ...this.#state.get(), ...patch })
   }
 
   /**
-
    * Invalidate every open in flight and the published session.
-
    */
   #supersede(): number {
     this.#openSeq += 1
@@ -244,11 +240,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     return this.#openSeq
   }
 
-  /**
-
-   * The session object of an open graph.
-
-   */
   #sessionFor(graph: GraphInfo, indexGeneration: number | null): GraphSession {
     const controller = new AbortController()
     this.#sessionAbort?.abort()
@@ -266,9 +257,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   /**
-
    * Publish `graph` as ready, then the graph-scoped services of its session.
-
    */
   #commitReady(graph: GraphInfo, indexGeneration: number | null): GraphSession {
     const session = this.#sessionFor(graph, indexGeneration)
@@ -289,12 +278,11 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   /**
-
-   * The prior graph's in-memory leftovers can go.
-
+   * Release the prior graph's in-memory leftovers.
    */
   #release(reason: GraphReleaseReason): void {
     this.#deps.noteRows.reset()
+    this.#deps.noteSessions.releaseAll()
     for (const listener of this.#releasedListeners) {
       listener(reason)
     }
@@ -315,14 +303,13 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
 
   async loadRecents(options?: { surfaceErrors?: boolean }): Promise<RecentGraph[]> {
     try {
-      const list = await this.#deps.ipc.call('recent_graphs', {}, z.array(recentGraphSchema))
+      const list = await this.#deps.ipc.call('recent_graphs', {})
       this.#setState({ recents: list })
       return list
     } catch (err) {
-      // Surface a real failure (e.g. a corrupt recent-graphs.json, which Rust
-      // reports as an error rather than an empty list) only when this is the
-      // primary load. As a post-open refresh it must not clobber an open error
-      // or set one on a screen (the workspace) that never shows it.
+      // Surface a failure (e.g. a corrupt recent-graphs.json) only on the
+      // primary load. A post-open refresh keeps any open error, and the
+      // workspace never shows one.
       if (options?.surfaceErrors) {
         this.#setState({ error: errorMessage(err) })
       }
@@ -336,13 +323,12 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     }
     const seq = this.#supersede()
     this.#setState({ status: 'opening', error: null, services: null })
-    // Resolves true only when this open actually reached 'ready': callers
-    // (mobile onboarding) gate side effects like persisting the onboarded
-    // flag on a confirmed open, never on a clone that failed to open.
     const run = async (): Promise<boolean> => {
       let opened = false
       try {
-        const info = await this.#deps.ipc.call('graph_open', { path: root }, graphInfoSchema)
+        // The open re-roots the backend, which then refuses the prior graph's writes.
+        await this.#deps.noteSessions.flushAll()
+        const info = await this.#deps.ipc.call('graph_open', { path: root })
         if (seq !== this.#openSeq) {
           return false // superseded by a newer open
         }
@@ -350,9 +336,8 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
         // Rust index connection is swapped, so a stale pass can't write into
         // this graph's index.
         await this.#deps.indexLifecycle.stop()
-        // Listeners reclaim what they hold for the prior graph. It is already
-        // invisible here (scoped by generation / graph root), so this is
-        // memory hygiene, not correctness.
+        // The prior graph's leftovers are already invisible (scoped by
+        // generation and root), so this release only frees memory.
         this.#release('switch')
         // Open the index *before* 'ready' so reads can't hit the previous
         // graph's index. Best-effort: an index failure doesn't block editing.
@@ -360,18 +345,12 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
         if (seq !== this.#openSeq) {
           return false
         }
-        // Transition to 'ready' immediately: the user can start editing.
         const session = this.#commitReady(info, generation)
         opened = true
-        // Onboarding, considered exactly once per graph (the `welcomeSeeded`
-        // meta marker): an empty graph gets the pinned "How to use Reflect"
-        // note. Needs the index for the marker, so a graph whose index failed
-        // to open simply tries again next time. On all launches after the
-        // first, ensureWelcomeNote returns immediately (marker already set),
-        // so it no longer blocks time-to-first-workspace-paint. The note must
-        // land before the reconcile indexes files: index.sync starts in the
-        // .finally so it always runs after the seed attempt.
-        // Best-effort: a failed seed must never block opening.
+        // Onboarding runs once per graph (the `welcomeSeeded` index marker), so
+        // a graph whose index failed to open tries again next time. The note
+        // must land before the reconcile, so `sync` starts in `.finally`.
+        // Best effort: a failed seed never blocks opening.
         if (generation !== null) {
           ensureWelcomeNote(
             {
@@ -399,6 +378,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
         if (seq !== this.#openSeq) {
           return false
         }
+        this.#deps.logger.warn('graph open failed:', err)
         this.#setState({ error: errorMessage(err), status: 'choosing' })
       }
       if (seq === this.#openSeq) {
@@ -406,11 +386,9 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
       }
       return opened
     }
-    // `graph_open` mutates Rust's GraphState (`set_root`), so overlapping opens
-    // could otherwise have a slow older call land *after* a newer one and leave
-    // the backend on a different graph than the UI. Serialize them: running
-    // one-at-a-time in request order makes the last-requested open the last to
-    // touch GraphState, matching the `openSeq`-pinned UI.
+    // `graph_open` mutates Rust's GraphState (`set_root`). Serialize opens in
+    // request order, so the last-requested open is the last to touch
+    // GraphState, which matches the `openSeq`-pinned UI.
     const next = this.#openChain.then(run, run)
     this.#openChain = next
     return next
@@ -439,7 +417,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     this.#setState({
       graph: null,
       indexGeneration: null,
-      indexing: false,
       error: null,
       status: 'choosing',
       session: null,
@@ -448,9 +425,9 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   async forgetRecent(root: string): Promise<void> {
-    const { graph } = this.#state
+    const { graph } = this.#state.get()
     try {
-      await this.#deps.ipc.call('forget_recent', { root }, voidSchema)
+      await this.#deps.ipc.call('forget_recent', { root })
       await this.loadRecents()
       if (graph?.root === root) {
         await this.close()
@@ -464,7 +441,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     if (this.#deps.role !== 'main') {
       throw new Error('Deleting a graph is only available from the main window.')
     }
-    const { graph } = this.#state
+    const { graph } = this.#state.get()
     if (graph === null) {
       return
     }
@@ -476,7 +453,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
     try {
       // Pinned to `generation` so a delete can never race a graph switch and
       // trash the newly opened graph.
-      await this.#deps.ipc.call('graph_delete', { generation }, voidSchema)
+      await this.#deps.ipc.call('graph_delete', { generation })
     } catch (err) {
       // The command invalidates the Rust session before touching the
       // filesystem, so a failed trash leaves the directory intact but the
@@ -497,7 +474,7 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
   }
 
   refreshIndex(): void {
-    const { session } = this.#state
+    const { session } = this.#state.get()
     // Off-main, a refresh would start a second concurrent index writer.
     if (session === null || session.indexGeneration === null || this.#deps.role !== 'main') {
       return
@@ -521,9 +498,6 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
 
   attach(): Unlisten {
     const unlisteners = [
-      this.#deps.indexLifecycle.onProgress((progress) => {
-        this.#setState({ indexing: progress === 'reconciling' })
-      }),
       // A structural vault change (folder created, renamed, or removed) cannot
       // be expressed as per-file events; the watcher asks for one full
       // reconcile instead, and `refresh` coalesces bursts into a single queued
@@ -532,15 +506,15 @@ class GraphSessionServiceImpl<Services = unknown> implements GraphSessionService
         this.refreshIndex()
       }),
       // A completed reconcile read changed files into the index without
-      // per-file events; open sessions re-read so the visible note converges
-      // with the index (unchanged files are no-op reads).
+      // per-file events; observed sessions re-read so the visible note
+      // converges with the index (unchanged files are no-op reads).
       this.#deps.indexLifecycle.onReconciled((event) => {
         if (event.source === 'sync') {
-          this.#deps.openDocuments.reloadAll()
+          this.#deps.noteSessions.invalidateAll()
         }
       }),
       // External renames healed by id follow through to sessions and routes,
-      // exactly as for an in-app rename (Plan 17).
+      // exactly as for an in-app rename.
       this.#deps.indexLifecycle.onMoved((from, to) => {
         this.#deps.noteMove.followHealedMove(from, to)
       }),

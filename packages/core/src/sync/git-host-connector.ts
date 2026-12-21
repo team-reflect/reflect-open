@@ -5,9 +5,6 @@ import type { GitCredential, GitRepositoryService } from './git-repository-servi
 import type { GitSyncService } from './git-sync-service.ts'
 import { classifyRemote } from './remote-url.ts'
 
-/**
- * What the "Another host" form submits.
- */
 export interface ConnectGitHostInput {
   remoteUrl: string
   username: string
@@ -47,7 +44,7 @@ export interface GitHostConnectorDeps {
   readonly gitHostCredentials: GitHostCredentialService
   readonly gitSync: Pick<GitSyncService, 'connectRemote'>
   /**
-   * The open graph's generation — every git command is pinned to it.
+   * The open graph's generation. Every git command is pinned to it.
    */
   readonly generation: number
 }

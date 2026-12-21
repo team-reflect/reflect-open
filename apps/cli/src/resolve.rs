@@ -7,14 +7,13 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 use crate::error::CliError;
-use crate::keys::fold_key;
-use crate::note_file::{checked_note_path, parse_note_meta, read_note_text, walk_notes};
+use crate::note_file::{checked_note_path, parse_note_meta, read_note, read_note_text, walk_notes};
 use crate::paths::{daily_path, parse_calendar_date};
+use reflect_index::text::keys::fold_key;
 
-/// What a `<note>` argument resolved to.
 pub enum ResolvedNote {
     /// A daily reference; the file may not exist yet (dailies are lazy).
     Daily { date: String, rel_path: String },
@@ -82,24 +81,9 @@ fn absolute_graph_relative(candidate: &Path, canonical_root: &Path) -> Option<Pa
 /// templates claim nothing, so the CLI reads the same ranking instead of
 /// restating it tier by tier.
 fn index_lookup(conn: &Connection, key: &str) -> Result<Vec<String>, CliError> {
-    collect_paths(
-        conn,
-        "SELECT note_path FROM note_claims
-          WHERE key = ?1
-            AND tier = (SELECT min(tier) FROM note_claims WHERE key = ?1)
-          ORDER BY note_path",
-        key,
-    )
-}
-
-fn collect_paths(conn: &Connection, sql: &str, key: &str) -> Result<Vec<String>, CliError> {
-    let mut statement = conn.prepare(sql)?;
-    let rows = statement.query_map(params![key], |row| row.get::<_, String>(0))?;
-    let mut paths = Vec::new();
-    for row in rows {
-        paths.push(row?);
-    }
-    Ok(paths)
+    let matched = reflect_index::read::wiki::claim_match(conn, key)
+        .map_err(|err| CliError::runtime(err.message()))?;
+    Ok(matched.map(|matched| matched.paths).unwrap_or_default())
 }
 
 /// The index-free fallback: derive every note's title/aliases from disk and
@@ -172,11 +156,18 @@ pub fn resolve_note(
             "no note matching '{trimmed}' (by date, path, title, or alias)"
         ))),
         Some((first, rest)) => {
-            if !rest.is_empty() {
+            // A private note gives no path, here as on stdout. A note that
+            // cannot be read fails closed.
+            let others: Vec<&str> = rest
+                .iter()
+                .filter(|path| read_note(root, path).is_ok())
+                .map(String::as_str)
+                .collect();
+            if !others.is_empty() {
                 eprintln!(
                     "reflect: note: {} other match(es) for '{trimmed}': {}",
-                    rest.len(),
-                    rest.join(", ")
+                    others.len(),
+                    others.join(", ")
                 );
             }
             Ok(ResolvedNote::File {

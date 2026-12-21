@@ -2,13 +2,16 @@ import type { AiPrompt } from '../settings/schema.ts'
 
 /**
  * The editor AI menu's prompt library: the user's saved prompts followed by a
- * curated built-in set (the most-used transformations from old Reflect, with
- * their battle-tested prompt bodies). A prompt body references the selection
- * with the `{{selectedText}}` placeholder — old Reflect's syntax, so saved v1
- * prompts port over verbatim.
+ * curated built-in set whose bodies come from old Reflect. A prompt body
+ * references the selection with the `{{selectedText}}` placeholder, old
+ * Reflect's syntax, so saved Reflect Classic prompts port over verbatim.
  */
 
-/** The `{{selectedText}}` placeholder, matched with flexible inner spacing. */
+/**
+
+ * The `{{selectedText}}` placeholder, matched with flexible inner spacing.
+
+ */
 const SELECTED_TEXT_PLACEHOLDER = /\{\{\s*selectedText\s*\}\}/g
 
 /**
@@ -20,11 +23,10 @@ const FILLER =
   'Do not wrap the response in quotes. Do not translate the text. Preserve the original Markdown formatting, including [[wikilinks]] and #tags.'
 
 /**
- * The curated built-in prompts, shown after the user's saved prompts (old
- * Reflect listed custom templates first). Transformations of the selection
- * use `replace`; prompts that produce new text (a summary, action items, a
- * continuation) use `append` so accepting never destroys the source — and
- * either way the preview offers the alternate placement at accept time.
+ * Transformations of the selection use `replace`; prompts that produce new
+ * text (a summary, action items, a continuation) use `append` so accepting
+ * never destroys the source. The preview offers the alternate placement at
+ * accept time.
  */
 export const BUILT_IN_AI_PROMPTS: readonly AiPrompt[] = [
   {
@@ -188,10 +190,9 @@ ${selectedText}
 }
 
 /**
- * The prompts the AI menu lists for a filter query: the user's saved prompts
- * first (old Reflect's order — the user's own workflow beats the stock set),
- * then the built-ins, case-insensitively filtered on the label. An empty
- * query returns everything. The menu does not re-rank — order here is display
+ * The prompts for a filter query: the user's saved prompts first (old
+ * Reflect's order), then the built-ins, case-insensitively filtered on the
+ * label. An empty query returns everything. The returned order is the display
  * order.
  */
 export function filterAiPrompts(prompts: readonly AiPrompt[], query: string): AiPrompt[] {

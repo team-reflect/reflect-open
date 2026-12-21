@@ -3,6 +3,7 @@ import {
   contactsCanLookup,
   createPersonNoteService,
   createSuggestionService,
+  createTodayService,
   createWikiResolverService,
   lookupContactPeople,
   type ContactMatch,
@@ -18,7 +19,7 @@ import {
 import {
   createTestClockService,
   createTestContactsService,
-  createNodeTestDatabaseService,
+  createTestDatabaseService,
   createTestGraphSessionService,
   createTestLoggerService,
   createTestNoteCreationService,
@@ -49,9 +50,6 @@ interface SetupOptions {
    * Answers `resolveOrCreateNoteWithTitle`.
    */
   create?: () => Promise<ResolveOrCreateNoteResult>
-  /**
-   * The address book.
-   */
   contacts?: readonly ContactMatch[]
   /**
    * Makes every address-book lookup reject.
@@ -65,7 +63,9 @@ async function setup(options?: SetupOptions) {
   const logger = createTestLoggerService()
   const settings = createTestSettingsService(options?.settings ?? {}, { progress: operations })
   await settings.whenLoaded()
-  const clock = createTestClockService({ now: new Date(2026, 5, 9, 12).getTime() })
+  const today = createTodayService({
+    clock: createTestClockService({ now: new Date(2026, 5, 9, 12).getTime() }),
+  })
   const contacts = createTestContactsService({ contacts: options?.contacts ?? [] })
   let authorization: ContactsAuthorization | null = null
   const lookupByName = async (name: string): Promise<ContactMatch[]> => {
@@ -74,18 +74,22 @@ async function setup(options?: SetupOptions) {
     }
     return await contacts.lookupByName(name)
   }
-  const linkQueries: { query: string; limit?: number; dateGen?: DateSuggestionContext }[] = []
+  const linkQueries: {
+    query: string
+    limit?: number | undefined
+    dateGen?: DateSuggestionContext | undefined
+  }[] = []
   const tagQueries: string[] = []
-  const created: { title: string; generation: number; body?: string }[] = []
+  const created: { title: string; generation: number; body?: string | undefined }[] = []
   const ensured: EnsurePersonNoteInput[] = []
   const graphSession = createTestGraphSessionService({ graph: { generation: 7 } })
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   const suggestions = createSuggestionService({ database })
   vi.spyOn(suggestions, 'suggestWikiLinkTargets').mockImplementation((query, limit, dateGen) => {
     linkQueries.push({
       query,
-      ...(limit === undefined ? {} : { limit }),
-      ...(dateGen === undefined ? {} : { dateGen }),
+      limit,
+      dateGen,
     })
     return options?.wikiLinks ?? NO_SUGGESTIONS
   })
@@ -99,7 +103,7 @@ async function setup(options?: SetupOptions) {
   const noteCreation = createTestNoteCreationService()
   vi.spyOn(noteCreation, 'resolveOrCreateNoteWithTitle').mockImplementation(
     async (title, generation, body) => {
-      created.push({ title, generation, ...(body === undefined ? {} : { body }) })
+      created.push({ title, generation, body })
       return await (options?.create?.() ??
         Promise.resolve({ kind: 'created', path: 'notes/created.md' }))
     },
@@ -136,7 +140,7 @@ async function setup(options?: SetupOptions) {
     contacts,
     personNotes,
     settings,
-    clock,
+    today,
     operations,
     logger,
     graphSession,
@@ -160,9 +164,7 @@ async function setup(options?: SetupOptions) {
 }
 
 /**
-
  * Let the background work of an `onSelect` settle.
-
  */
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 20; turn++) {
@@ -171,7 +173,7 @@ async function settle(): Promise<void> {
 }
 
 describe('AutocompleteSuggestionService.suggestLinks', () => {
-  it('asks the index for 8 link targets, with the date context of the settings and the clock', async () => {
+  it('asks the index for 8 link targets, with the date context of the settings and today', async () => {
     const { suggest, linkQueries } = await setup({
       settings: { dateFormat: 'dmy', weekStartDay: 'sunday' },
     })
@@ -274,7 +276,7 @@ describe('AutocompleteSuggestionService.suggestLinks', () => {
     await settle()
 
     expect(created).toEqual([{ title: 'Business ideas', generation: 7 }])
-    expect(operations.getAll()).toEqual([])
+    expect(operations.get()).toEqual([])
     expect(logger.getErrors()).toEqual([])
   })
 
@@ -309,7 +311,7 @@ describe('AutocompleteSuggestionService.suggestLinks', () => {
       { target: 'Tim MacCaw // Dad|Dad', label: 'Tim MacCaw', detail: 'Dad → Tim MacCaw' },
       { target: 'Charlotte MacCaw // Mum|Charlotte MacCaw', label: 'Charlotte MacCaw' },
     ])
-    expect(items[1]).not.toHaveProperty('detail')
+    expect(items[1]?.detail).toBeUndefined()
   })
 
   it('details notes that share a title with their paths', async () => {
@@ -352,7 +354,7 @@ describe('AutocompleteSuggestionService.suggestLinks', () => {
       { target: 'notes/event-loop-2', label: 'Event loop', detail: 'notes/event-loop-2.md' },
       { target: 'Event sourcing', label: 'Event sourcing' },
     ])
-    expect(items[2]).not.toHaveProperty('detail')
+    expect(items[2]?.detail).toBeUndefined()
   })
 
   it('labels daily notes and generated dates per the date-format setting', async () => {
@@ -565,7 +567,7 @@ describe('AutocompleteSuggestionService.suggestLinks', () => {
   })
 
   it('ranks suggestions from the index and creates the note behind the Create row', async () => {
-    const database = createNodeTestDatabaseService()
+    const database = createTestDatabaseService()
     seedNotes(database, [
       { path: 'notes/roadmap.md', markdown: '# Roadmap\n' },
       { path: 'notes/road-trip.md', markdown: '# Road trip\n' },
@@ -581,7 +583,7 @@ describe('AutocompleteSuggestionService.suggestLinks', () => {
         noteCreation,
       }),
       settings: createTestSettingsService(),
-      clock: createTestClockService(),
+      today: createTodayService({ clock: createTestClockService() }),
       operations: createTestOperationsService(),
       logger: createTestLoggerService(),
       graphSession: createTestGraphSessionService({ graph: {} }),

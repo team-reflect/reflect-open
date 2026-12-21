@@ -9,7 +9,6 @@ import {
   type TimerHandle,
   type Unlisten,
 } from '@reflect/core'
-import { z } from 'zod'
 
 /**
  * The shell's notice that it deferred an app exit so the frontend can flush.
@@ -17,15 +16,20 @@ import { z } from 'zod'
 export const QUIT_REQUESTED_EVENT = 'app:quit-requested'
 
 /**
+ * The shell's notice that every window flushed for a `flush_windows` request.
+ */
+const WINDOWS_FLUSHED_EVENT = 'app:windows-flushed'
+
+/**
+ * The longest {@link AppLifecycleService.flushWindows} waits for the other windows.
+ */
+export const FLUSH_WINDOWS_TIMEOUT_MS = 5_000
+
+/**
  * The shortest gap between two resume callbacks of one subscription.
  */
 export const RESUME_THROTTLE_MS = 1_500
 
-const backgroundTaskTokenSchema = z.string()
-
-/**
- * The page events an {@link AppLifecycleService} observes.
- */
 export type LifecyclePageEvent = 'focus' | 'online' | 'pagehide' | 'beforeunload'
 
 /**
@@ -33,11 +37,11 @@ export type LifecyclePageEvent = 'focus' | 'online' | 'pagehide' | 'beforeunload
  */
 export interface LifecycleDomAdapter {
   /**
-   * Add a listener for a window event; returns its remover.
+   * Listens to a `window` event.
    */
   onPageEvent(type: LifecyclePageEvent, listener: () => void): Unlisten
   /**
-   * Add a listener for document visibility changes; returns its remover.
+   * Listens to `document` visibility changes.
    */
   onVisibilityChange(listener: () => void): Unlisten
   isHidden(): boolean
@@ -57,6 +61,11 @@ export interface AppLifecycleService extends ActivityPort {
    * Confirm a deferred quit. The app exits inside this call, so the promise may never settle.
    */
   confirmQuit(): MaybePromise<void>
+  /**
+   * Ask every window to flush its dirty buffers, without quitting. Resolves
+   * when all have confirmed, or after {@link FLUSH_WINDOWS_TIMEOUT_MS}.
+   */
+  flushWindows(): Promise<void>
 }
 
 export interface LifecycleServiceDeps {
@@ -166,15 +175,29 @@ class LifecycleServiceImpl implements AppLifecycleService {
   }
 
   async confirmQuit(): Promise<void> {
-    await this.#deps.ipc.call('quit_confirm', {}, z.null())
+    await this.#deps.ipc.call('quit_confirm', {})
+  }
+
+  async flushWindows(): Promise<void> {
+    const { ipc, clock } = this.#deps
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const unlisten = await ipc.listen(WINDOWS_FLUSHED_EVENT, () => resolve())
+    const timer = clock.setTimeout(resolve, FLUSH_WINDOWS_TIMEOUT_MS)
+    try {
+      await ipc.call('flush_windows', {})
+      await promise
+    } finally {
+      clock.clearTimeout(timer)
+      unlisten()
+    }
   }
 
   beginBackgroundTask(): Promise<BackgroundTaskToken | null> {
-    return this.#deps.ipc.call('background_task_begin', {}, backgroundTaskTokenSchema.nullable())
+    return this.#deps.ipc.call('background_task_begin', {})
   }
 
   async endBackgroundTask(token: BackgroundTaskToken): Promise<void> {
-    await this.#deps.ipc.call('background_task_end', { token }, z.null())
+    await this.#deps.ipc.call('background_task_end', { token })
   }
 
   #subscribeVisibility(visible: boolean, listener: () => void): Unlisten {

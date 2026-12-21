@@ -1,3 +1,4 @@
+import type { DailyNoteRow } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import type {
   Tool,
@@ -10,9 +11,10 @@ import type { RetrievalService, RetrieveOptions } from '../../embeddings/retriev
 import type { AssetPrivacyService } from '../../assets/asset-privacy-service.ts'
 import type { NoteFileService } from '../../graph/note-file-service.ts'
 import type { AssetReferences } from '../../indexing/asset-refs.ts'
-import type { NoteListService, RecentNoteRow } from '../../indexing/note-list-service.ts'
-import type { DailyNoteRow, DailyNotesRange } from '../../daily/daily-note-service.ts'
-import { isTagName } from '../../markdown/extract.ts'
+import { tagSearchQuery } from '../../indexing/filter-query.ts'
+import type { FilteredSearchHit, SearchService } from '../../indexing/search-service.ts'
+import type { DailyNotesRange } from '../../daily/daily-note-service.ts'
+import { foldTag, isTagName } from '../../markdown/index.ts'
 import type {
   CloudNoteListing,
   CloudSearchHit,
@@ -25,18 +27,32 @@ import { buildReadOneAsset, readAssetsInput, type ReadAssetsOutput } from './rea
 import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-notes.ts'
 
 /**
- * The read-only note tools the chat model can call (Plan 10, first wave),
- * and — deliberately in the same module — everything else that knows their
- * names: the {@link NoteToolCall}/{@link NoteToolResult} unions the engine
- * streams and the UI renders, and the mappers from SDK stream parts onto
- * them. Adding a tool means registering it here (batch executors live in
- * sibling `read-*.ts` modules) and extending the chip that renders it;
- * nothing else switches on tool names.
+ * The read-only note tools the chat model can call, plus everything else that
+ * knows their names: the {@link NoteToolCall}/{@link NoteToolResult} unions
+ * and the mappers from SDK stream parts onto them. Adding a tool means
+ * registering it here and extending the chip that renders it; nothing else
+ * switches on tool names.
  *
  * Note content enters tool outputs only as {@link CloudSafe} values, minted
- * by the injected `PrivacyService` — search drops private hits entirely, and
+ * by the injected `PrivacyService`. Search drops private hits entirely, and
  * reads re-check the live frontmatter before any content is minted.
  */
+
+/**
+ * The OpenAI tool namespace of the note tools.
+ */
+export const NOTE_TOOLS_NAMESPACE = {
+  name: 'reflect',
+  description: 'Tools for reading the user’s Reflect notes.',
+}
+
+/**
+ * Groups the note tools under one OpenAI tool namespace. ChatGPT plan
+ * requests accept function tools only inside a namespace, and BYOK OpenAI
+ * uses the same shape so a conversation can move between the two. Other
+ * providers ignore it.
+ */
+const NOTE_TOOLS_PROVIDER_OPTIONS = { openai: { namespace: NOTE_TOOLS_NAMESPACE } }
 
 /**
  * Default and ceiling for search hits per call (token budget, not recall).
@@ -55,9 +71,6 @@ const MAX_RECENT_LIMIT = 20
  */
 export const MAX_DAILY_NOTE_DAYS = 31
 
-/**
- * What {@link NoteToolsService.build} takes.
- */
 export interface BuildNoteToolsOptions {
   /**
    * Whether note search can use embeddings for meaning-based recall. When
@@ -76,16 +89,15 @@ export interface SearchNotesOutput {
 
 /**
  * A listing, or a corrective refusal for a `tag` the tag grammar can never
- * produce. Without the refusal a junk filter (`*`, `all`, whitespace…) reads
- * as a clean "0 notes" — indistinguishable from a real tag nothing carries —
- * and a model hunting for an "all notes" sentinel just keeps guessing.
+ * produce. The refusal tells a model that tries a junk filter (`*`, `all`)
+ * to omit the tag, instead of an ambiguous "0 notes".
  */
 export type ListRecentNotesOutput =
   | { ok: true; notes: CloudSafe<CloudNoteListing>[] }
   | { ok: false; tag: string; error: string }
 
 /**
- * The refusal text — one string, read verbatim by both model and chip.
+ * The refusal text. The model and the chip both read it verbatim.
  */
 export const INVALID_TAG_ERROR =
   'Not a tag — omit the tag to list all recent notes. Tags are single words like "book" or "project/atlas".'
@@ -93,7 +105,7 @@ export const INVALID_TAG_ERROR =
 export interface ListDailyNotesOutput {
   days: CloudSafe<CloudNoteListing>[]
   /**
-   * The range held more days than one call returns — narrow it to see the rest.
+   * The range held more days than one call returns. Narrow it to see the rest.
    */
   truncated: boolean
 }
@@ -137,13 +149,13 @@ export const listDailyNotesInput = z.object({
  * Shape one query row for the listings gate (epoch mtime → ISO timestamp).
  */
 function listingCandidate(
-  row: RecentNoteRow | DailyNoteRow,
+  row: DailyNoteRow | FilteredSearchHit,
 ): CloudSendable & Omit<CloudNoteListing, 'path'> {
   return {
     path: row.path,
     isPrivate: row.isPrivate,
     title: row.title,
-    dailyDate: 'dailyDate' in row ? row.dailyDate : null,
+    dailyDate: row.dailyDate,
     snippet: row.preview,
     modifiedAt: new Date(row.mtime).toISOString(),
   }
@@ -169,7 +181,7 @@ export interface DailyNoteQueries {
 export interface NoteToolsServiceDeps {
   readonly retrieval: RetrievalService
   readonly noteFile: NoteFileService
-  readonly noteList: NoteListService
+  readonly search: Pick<SearchService, 'searchWithFilters'>
   readonly dailyNotes: DailyNoteQueries
   readonly assetReferences: AssetReferences
   readonly assetPrivacy: AssetPrivacyService
@@ -187,7 +199,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
   build(options: BuildNoteToolsOptions): NoteTools {
     const {
       retrieval,
-      noteList,
+      search,
       dailyNotes,
       privacy,
       noteFile,
@@ -210,6 +222,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
 
     return {
       search_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description: searchNotesDescription(options.semanticSearchEnabled),
         inputSchema: searchNotesInput,
         execute: async ({ query, limit }): Promise<SearchNotesOutput> => {
@@ -223,6 +236,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       list_recent_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'List the most recently edited notes, newest first — call it with no tag to see ' +
           'what the user wrote or worked on lately. Pass a tag only to narrow to notes ' +
@@ -233,18 +247,21 @@ class NoteToolsServiceImpl implements NoteToolsService {
           if (tag != null && !isTagName(tag)) {
             return { ok: false, tag, error: INVALID_TAG_ERROR }
           }
-          const rows = await noteList.listRecentNotes({
+          const query = tagSearchQuery(tag == null ? [] : [foldTag(tag)])
+          const hits = await search.searchWithFilters(query, {
             limit: limit ?? DEFAULT_RECENT_LIMIT,
-            tag: tag ?? null,
+            notesOnly: true,
+            excludePrivate: true,
           })
           return {
             ok: true,
-            notes: await privacy.cloudSafeNoteListings(rows.map(listingCandidate)),
+            notes: await privacy.cloudSafeNoteListings(hits.map(listingCandidate)),
           }
         },
       },
 
       list_daily_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'List the daily notes (the user’s journal, one note per day) in an inclusive date ' +
           'range, most recent first. Only days the user wrote on appear. Returns at most ' +
@@ -267,6 +284,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       read_notes: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'Read the full markdown content of one or more notes by their graph-relative ' +
           'paths (from search_notes results). Pass every note you need in a single call ' +
@@ -278,6 +296,7 @@ class NoteToolsServiceImpl implements NoteToolsService {
       },
 
       read_assets: {
+        providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'Read the stored text description and OCR transcription of image or PDF ' +
           'attachments that notes embed as assets/… markdown links, e.g. ' +
@@ -297,9 +316,6 @@ export function createNoteToolsService(deps: NoteToolsServiceDeps): NoteToolsSer
   return new NoteToolsServiceImpl(deps)
 }
 
-/**
- * Tool description for the active search mode.
- */
 function searchNotesDescription(semanticSearchEnabled: boolean): string {
   const suffix =
     'Returns the best-matching notes with short snippets. Queries are plain language — there is no wildcard or operator syntax. Private notes are excluded.'
@@ -410,9 +426,6 @@ export function noteToolCall(part: TypedToolCall<NoteTools>): NoteToolCall | nul
   }
 }
 
-/**
- * The path+title slice of one listing, for the tool-activity UI.
- */
 function listingSummary(entry: CloudNoteListing): NoteHitSummary {
   return { path: entry.path, title: entry.title }
 }

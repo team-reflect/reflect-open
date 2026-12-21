@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createTestContactsService,
-  createTestFileChangeService,
   createTestGraphSessionService,
   createTestLoggerService,
   createTestNoteFileService,
@@ -11,11 +10,11 @@ import {
   type TestNoteFileService,
   type TestNoteSession,
 } from '../testing/index.ts'
-import { createNoteDocumentService } from '../documents/note-document-service.ts'
 import {
-  createOpenDocumentsService,
-  type OpenDocumentsService,
-} from '../documents/open-documents-service.ts'
+  createTestNoteSessionService,
+  type TestNoteSessionService,
+  createTestNoteDocumentService,
+} from '../testing/documents.ts'
 import type { ContactMatch, ContactsAuthorization } from './commands.ts'
 import {
   canPromptForContacts,
@@ -27,7 +26,7 @@ import {
 } from './contact-suggestion-service.ts'
 import { contactsCanLookup, type ContactsService } from './contacts-service.ts'
 import type { GraphSessionService } from '../graph/graph-session-service.ts'
-import type { NoteFileService } from '../graph/note-file-service.ts'
+import type { WritableNoteFileService } from '../graph/note-file-service.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 
 const PATH = 'notes/Ada Lovelace.md'
@@ -44,34 +43,28 @@ const ADA_BLOCK = '- Type: #person\n- Email: ada@example.com\n- Phone: +1 555 01
 
 let contacts: TestContactsService
 let noteFile: TestNoteFileService
-let openDocuments: OpenDocumentsService
+let noteSessions: TestNoteSessionService
 let service: ContactSuggestionService
 
 /**
-
  * The real service; each dependency left out is a fresh test double.
-
  */
 function contactSuggestionsOver(deps?: {
   contacts?: ContactsService
-  openDocuments?: OpenDocumentsService
-  noteFile?: NoteFileService
+  noteSessions?: TestNoteSessionService
+  noteFile?: WritableNoteFileService
   settings?: SettingsService
   graphSession?: GraphSessionService
 }): ContactSuggestionService {
-  const openDocuments =
-    deps?.openDocuments ??
-    createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+  const noteSessions = deps?.noteSessions ?? createTestNoteSessionService()
   const noteFile = deps?.noteFile ?? createTestNoteFileService()
   return createContactSuggestionService({
     contacts: deps?.contacts ?? createTestContactsService(),
-    noteDocuments: createNoteDocumentService({
-      openDocuments,
+    noteDocuments: createTestNoteDocumentService({
+      noteSessions,
       noteFile,
       graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
     }),
-    openDocuments,
-    noteFile,
     settings: deps?.settings ?? createTestSettingsService(),
     graphSession: deps?.graphSession ?? createTestGraphSessionService({ graph: { generation: 3 } }),
     logger: createTestLoggerService(),
@@ -79,21 +72,19 @@ function contactSuggestionsOver(deps?: {
 }
 
 /**
-
  * Open the note in a pane: the session's buffer is then the note's live source.
-
  */
-function openNote(content: string, options: { accepts?: boolean } = {}): TestNoteSession {
-  const session = createTestNoteSession({ path: PATH, content, accepts: options.accepts ?? true })
-  openDocuments.register({ session })
+function openNote(content: string): TestNoteSession {
+  const session = createTestNoteSession({ path: PATH, content })
+  noteSessions.register({ session })
   return session
 }
 
 beforeEach(() => {
   contacts = createTestContactsService({ contacts: [ADA] })
   noteFile = createTestNoteFileService()
-  openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
-  service = contactSuggestionsOver({ contacts, noteFile, openDocuments })
+  noteSessions = createTestNoteSessionService()
+  service = contactSuggestionsOver({ contacts, noteFile, noteSessions })
 })
 
 describe('suggestionFor', () => {
@@ -128,7 +119,7 @@ describe('suggestionFor', () => {
   it('answers null without a lookup for an untitled note', async () => {
     const untitled = contactSuggestionsOver({
       contacts,
-      openDocuments,
+      noteSessions,
       noteFile: createTestNoteFileService({ files: { 'notes/.md': '\n' } }),
     })
 
@@ -174,14 +165,21 @@ describe('addToNote', () => {
 
     await service.addToNote(PATH, ADA)
 
-    expect(session.getCalls('commitBodyAppend')).toEqual([[ADA_BLOCK]])
+    expect(session.liveContent()).toBe(`# Ada Lovelace\n\n${ADA_BLOCK}\n`)
     // No frontmatter mark: the appended details suppress the card by content.
     expect(session.getCalls('commitFrontmatter')).toEqual([])
     expect(noteFile.writes()).toEqual([])
   })
 
-  it('refuses rather than clobber when the open session cannot take the append', async () => {
-    openNote('# Ada Lovelace\n', { accepts: false })
+  it('refuses rather than clobber when a session with unsaved edits cannot take the append', async () => {
+    noteSessions.register({
+      session: createTestNoteSession({
+        path: PATH,
+        content: '# Ada Lovelace\n',
+        accepts: false,
+        dirty: true,
+      }),
+    })
 
     await expect(service.addToNote(PATH, ADA)).rejects.toThrow(/can’t be updated right now/)
     expect(noteFile.writes()).toEqual([])
@@ -205,7 +203,7 @@ describe('addToNote', () => {
     const session = openNote('# Grace Hopper\n')
 
     await expect(service.addToNote(PATH, ADA)).rejects.toThrow(/no longer matches/)
-    expect(session.getCalls('commitBodyAppend')).toEqual([])
+    expect(session.liveContent()).toBe('# Grace Hopper\n')
     expect(noteFile.writes()).toEqual([])
   })
 
@@ -214,9 +212,9 @@ describe('addToNote', () => {
 
     await service.addToNote(PATH, ADA)
 
-    expect(session.getCalls('commitBodyAppend')).toEqual([
-      ['- Email: ada@example.com\n- Phone: +1 555 0100'],
-    ])
+    expect(session.liveContent()).toBe(
+      '# Ada Lovelace\n\n- Type: #person\n\n- Email: ada@example.com\n- Phone: +1 555 0100\n',
+    )
   })
 
   it('is retry-idempotent: a body already carrying the block writes nothing', async () => {
@@ -234,7 +232,7 @@ describe('addToNote', () => {
 
     await service.addToNote(PATH, ADA)
 
-    expect(session.getCalls('commitBodyAppend')).toEqual([])
+    expect(session.liveContent()).toBe('# Ada Lovelace\n\nWork mail ada@work.com\n')
     expect(noteFile.writes()).toEqual([])
   })
 
@@ -270,7 +268,6 @@ describe('ignore', () => {
     await service.ignore(PATH, ADA)
 
     expect(session.getCalls('commitFrontmatter')).toEqual([[{ ignoredContacts: ['Ada Lovelace'] }]])
-    expect(session.getCalls('commitBodyAppend')).toEqual([])
     expect(noteFile.writes()).toEqual([])
   })
 
@@ -313,7 +310,7 @@ describe('the enable flow', () => {
   it('setEnabled persists the opt-in and never prompts', async () => {
     const settings = createTestSettingsService()
     await settings.whenLoaded()
-    contacts.setStatus('notDetermined')
+    await contacts.setStatus('notDetermined')
     const enabling = contactSuggestionsOver({ contacts, settings })
 
     enabling.setEnabled(true)
@@ -325,18 +322,18 @@ describe('the enable flow', () => {
   })
 
   it('requestAccess prompts and the permission state then answers', async () => {
-    contacts.setStatus('notDetermined')
+    await contacts.setStatus('notDetermined')
 
     await service.requestAccess()
 
     expect(contacts.accessRequests()).toBe(1)
-    expect(contacts.getState()).toEqual({ authorization: 'authorized' })
+    expect(contacts.get()).toEqual({ authorization: 'authorized' })
   })
 
   it('requestAccess swallows a failed prompt', async () => {
     const failing = contactSuggestionsOver({
       contacts: {
-        getState: contacts.getState,
+        get: contacts.get,
         subscribe: contacts.subscribe,
         refresh: () => contacts.refresh(),
         canLookup: (current) => contacts.canLookup(current),
@@ -368,7 +365,7 @@ describe('showsSuggestionFor', () => {
   ): boolean {
     const gated = contactSuggestionsOver({
       contacts: {
-        getState: () => ({ authorization }),
+        get: () => ({ authorization }),
         subscribe: contacts.subscribe,
         refresh: () => contacts.refresh(),
         requestAccess: () => contacts.requestAccess(),

@@ -6,30 +6,24 @@ import { normalizeWikiTarget } from '../markdown/resolve.ts'
 import { isWikiNodeName, wikiBracketStart } from '../markdown/wiki-nodes.ts'
 
 /**
- * Block-level context extraction for the backlinks panel, ported from old
- * Reflect's `getBacklinkContextHtml`. This walks the parsed block structure and
- * returns the whole unit of meaning the mention sits in:
+ * Block-level backlink context, ported from old Reflect's
+ * `getBacklinkContextHtml`. It returns the whole block the mention sits in:
  *
- * - **Paragraph** — the whole paragraph (which may wrap across lines).
- * - **Heading** — the heading plus every following sibling block up to the
- *   next heading (of any level) or the end of the section's parent.
- * - **Title heading** — just the heading line. A deliberate divergence from
- *   old Reflect, where titles lived outside the document: in V2 the note's
- *   title *is* its first H1, so the section rule would inline the entire note
- *   into the panel for a mention that just says "this note is about you".
- *   Follows {@link parseNote}'s derivation exactly: a frontmatter `title:`
- *   owns the title, and then every H1 is an ordinary section heading.
- * - **Top-level list item** — the entire item including all of its nested
- *   children (sub-bullets, task lists), mentioning or not.
- * - **Nested list item** — the parent item's own text line for context, plus
- *   each sibling branch under that parent that also mentions the same target;
- *   branches that don't mention it are dropped. Only one ancestor level is
- *   climbed, exactly like old Reflect.
+ * - **Paragraph**: the whole paragraph.
+ * - **Heading**: the heading plus every following sibling block up to the
+ *   next heading of any level.
+ * - **Title heading**: only the heading line. Old Reflect kept titles outside
+ *   the document. Here the title is the first H1, so the section rule would
+ *   inline the whole note. It follows {@link parseNote}: a frontmatter
+ *   `title:` owns the title, and then every H1 is a section heading.
+ * - **Top-level list item**: the entire item with all nested children.
+ * - **Nested list item**: the parent item's own line, plus each sibling
+ *   branch under that parent that mentions the same target. Only one ancestor
+ *   level is climbed, like old Reflect.
  *
  * The result is Markdown sliced from the source (full lines, dedented to the
- * context's own indentation) so nested structure survives rendering, and is
- * never truncated — old Reflect showed the full context and clamped the panel,
- * not the snippet.
+ * context's own indentation), so nested structure survives rendering. It is
+ * never truncated: old Reflect clamped the panel, not the snippet.
  */
 
 const HEADING_NODE_RE = /^(?:ATXHeading|SetextHeading)[1-6]$/
@@ -39,7 +33,9 @@ function isHeadingName(name: string): boolean {
   return HEADING_NODE_RE.test(name)
 }
 
-/** Leaf blocks that hold inline content (GFM turns a task item's paragraph into `Task`). */
+/**
+ * Leaf blocks that hold inline content (GFM turns a task item's paragraph into `Task`).
+ */
 function isTextblockName(name: string): boolean {
   return name === 'Paragraph' || name === 'Task'
 }
@@ -60,7 +56,9 @@ function selfOrAncestor(
   return null
 }
 
-/** The normalized match key of a `[[…]]` / `![[…]]` node, or `null` for a blank target. */
+/**
+ * The normalized match key of a `[[…]]` / `![[…]]` node, or `null` for a blank target.
+ */
 function wikiTargetKeyOf(body: string, link: SyntaxNode): string | null {
   const inner = body.slice(wikiBracketStart(link) + 2, link.to - 2)
   const pipe = inner.indexOf('|')
@@ -68,7 +66,9 @@ function wikiTargetKeyOf(body: string, link: SyntaxNode): string | null {
   return target === '' ? null : normalizeWikiTarget(target).key
 }
 
-/** Does the textblock's inline content hold a wiki link with one of these match keys? */
+/**
+ * Does the textblock's inline content hold a wiki link with one of these match keys?
+ */
 function textblockMentions(body: string, block: SyntaxNode, keys: ReadonlySet<string>): boolean {
   for (let child = block.firstChild; child; child = child.nextSibling) {
     if (isWikiNodeName(child.name)) {
@@ -77,17 +77,16 @@ function textblockMentions(body: string, block: SyntaxNode, keys: ReadonlySet<st
         return true
       }
     } else if (textblockMentions(body, child, keys)) {
-      return true // links nested in emphasis/strikethrough still count
+      return true // links nested in emphasis or strikethrough count
     }
   }
   return false
 }
 
 /**
- * Does a candidate branch (a sibling list item or block under the parent item)
- * mention the target in its *direct* text blocks? Deeper descendants don't
- * qualify the branch — old Reflect's `nodeHasDirectBacklink` looked exactly one
- * block deep, and each mention deeper down produces its own context anyway.
+ * Does a branch (a sibling list item or block under the parent item) mention
+ * the target in its *direct* text blocks? Old Reflect's `nodeHasDirectBacklink`
+ * looked one block deep, and each deeper mention produces its own context.
  */
 function branchMentions(body: string, branch: SyntaxNode, keys: ReadonlySet<string>): boolean {
   if (keys.size === 0) {
@@ -114,18 +113,18 @@ function lineEndAt(body: string, pos: number): number {
 }
 
 /**
- * Context text in line-structured form: `origins[i]` is the body offset of the
- * first character of `lines[i]` — the character the line starts with *after*
+ * `origins[i]` is the body offset of the first character of `lines[i]` *after*
  * dedenting, so an offset within a snippet line maps back to the source by
- * plain addition. The tracked origins are what lets a snippet interaction (a
- * task checkbox click) write through to the exact source position.
+ * plain addition.
  */
 interface ContextLines {
   lines: string[]
   origins: number[]
 }
 
-/** Drop trailing all-whitespace lines, then trailing whitespace of the last line. */
+/**
+ * Drop trailing all-whitespace lines, then trailing whitespace of the last line.
+ */
 function trimTrailing(context: ContextLines): ContextLines {
   const { lines, origins } = context
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === '') {
@@ -160,14 +159,16 @@ function dedentedSlice(body: string, from: number, to: number, prefix: string): 
 }
 
 /**
- * A block's full lines dedented by its own first-line prefix — the text before
- * `from` on its line: indentation, or `> ` inside a blockquote.
+ * A block's full lines dedented by its own first-line prefix: the text before
+ * `from` on its line (indentation, or `> ` inside a blockquote).
  */
 function dedentedBlockAt(body: string, from: number, to: number): ContextLines {
   return dedentedSlice(body, from, to, body.slice(lineStartAt(body, from), from))
 }
 
-/** The heading's section: itself plus siblings until the next heading of any level. */
+/**
+ * The heading's section: itself plus siblings until the next heading of any level.
+ */
 function headingSectionEnd(heading: SyntaxNode): number {
   let end = heading.to
   for (let sibling = heading.nextSibling; sibling; sibling = sibling.nextSibling) {
@@ -179,17 +180,18 @@ function headingSectionEnd(heading: SyntaxNode): number {
   return end
 }
 
-/** Does the heading's text line carry anything beyond ATX `#` marks? */
+/**
+ * Does the heading's text line carry anything beyond ATX `#` marks?
+ */
 function headingHasText(body: string, heading: SyntaxNode): boolean {
   const firstLine = body.slice(heading.from, lineEndAt(body, heading.from))
   return stripAtxHeadingMarks(firstLine) !== ''
 }
 
 /**
- * Is this heading the note's title — the document's first non-empty top-level
- * H1, the same heading {@link parseNote}'s title derivation picks? When
- * frontmatter authors a `title:`, that derivation never promotes an H1, so no
- * heading is the title and every H1 keeps the section rule.
+ * Is this heading the note's title: the first non-empty top-level H1, as
+ * {@link parseNote} picks it? With a frontmatter `title:`, no heading is the
+ * title.
  */
 function isTitleHeading(body: string, heading: SyntaxNode, frontmatterTitled: boolean): boolean {
   if (frontmatterTitled) {
@@ -206,7 +208,9 @@ function isTitleHeading(body: string, heading: SyntaxNode, frontmatterTitled: bo
   return false
 }
 
-/** The item's first block child when it is a text block (its own bullet line). */
+/**
+ * The item's first block child when it is a text block (its own bullet line).
+ */
 function leadTextblock(item: SyntaxNode): SyntaxNode | null {
   for (let child = item.firstChild; child; child = child.nextSibling) {
     if (child.name === 'ListMark' || child.name === 'TaskMarker') {
@@ -222,10 +226,7 @@ function containsPos(node: SyntaxNode, pos: number): boolean {
 }
 
 /**
- * Context for a mention inside a list item, per old Reflect's rules: a
- * top-level item yields its whole subtree; a nested item yields the parent
- * item's own line plus the branches under it that mention the same target
- * (always including the branch the mention itself sits in).
+ * A nested item's context always includes the branch the mention itself sits in.
  */
 function listItemContext(
   body: string,
@@ -256,24 +257,22 @@ function listItemContext(
 }
 
 /**
- * A note's source prepared for repeated {@link blockContextAt} calls: the
- * frontmatter carved off once and the body parsed once. The backlinks query
- * extracts a context per *mention*, and a well-linked source contributes many
- * mentions — re-parsing per mention would make the panel's cost scale with
- * link count instead of source count.
+ * A note's source parsed once for repeated {@link blockContextAt} calls, so
+ * the backlinks cost scales with source count instead of mention count.
  */
 export interface BlockContextSource {
-  /** Markdown body with the frontmatter carved off. */
   readonly body: string
-  /** Character offset of `body` within the original file. */
+  /**
+   * Character offset of `body` within the original file.
+   */
   readonly bodyOffset: number
-  /** `body` parsed with the canonical Reflect grammar. */
   readonly tree: Tree
-  /** Frontmatter authors a `title:`, so no H1 is the note's title. */
+  /**
+   * Frontmatter authors a `title:`, so no H1 is the note's title.
+   */
   readonly frontmatterTitled: boolean
 }
 
-/** Parse a note's full source once for repeated {@link blockContextAt} calls. */
 export function prepareBlockContext(content: string): BlockContextSource {
   const { raw, body, bodyOffset } = splitFrontmatter(content)
   const title = (parseFrontmatter(raw).data as Record<string, unknown>)['title']
@@ -282,15 +281,14 @@ export function prepareBlockContext(content: string): BlockContextSource {
 }
 
 /**
- * A block context with its write-back coordinates: the snippet Markdown plus,
- * per snippet line, the whole-file offset of the line's first character (the
- * dedent already accounted for — see {@link ContextLines}). Interactions
- * inside a rendered snippet map back to the source by line + column.
+ * A block context with its write-back coordinates. Interactions inside a
+ * rendered snippet map back to the source by line and column.
  */
 export interface BlockContextLines {
-  /** The snippet Markdown, exactly what {@link blockContextAt} returns. */
   text: string
-  /** Whole-file offset of each snippet line's first character. */
+  /**
+   * Whole-file offset of each snippet line's first character, after dedenting.
+   */
   lineOrigins: number[]
 }
 
@@ -349,18 +347,13 @@ function contextLinesAt(
 
 /**
  * The Markdown block context around the link at whole-file offset `pos` (the
- * index's `pos_from`, frontmatter offset included) — see the module doc for
- * the shape per mention location. Accepts either raw source (parsed on the
- * spot) or a {@link prepareBlockContext} handle when extracting several
- * contexts from one note. Falls back to the physical line when the offset has
- * drifted out of any block (the source changed between the index write and
- * this read).
+ * index's `pos_from`, frontmatter included). Falls back to the physical line
+ * when the offset has drifted out of any block.
  *
- * `targetKeys` is every match key that resolves to the target note (title,
- * aliases, daily date — the `note_keys` view). Sibling branches co-group when
- * they mention the target under *any* spelling, the way old Reflect compared
- * resolved note ids; without it, matching falls back to the exact spelling of
- * the link at `pos`.
+ * `targetKeys` is every match key that resolves to the target note (the
+ * `note_keys` view). Sibling branches group when they mention the target
+ * under *any* spelling, like old Reflect's note id compare. Without it,
+ * matching uses the exact spelling of the link at `pos`.
  */
 export function blockContextAt(
   source: string | BlockContextSource,
@@ -371,11 +364,8 @@ export function blockContextAt(
 }
 
 /**
- * {@link blockContextAt} plus each snippet line's whole-file origin, for
- * mapping an interaction inside the rendered snippet (a task checkbox click)
- * back to the exact source offset it came from. Origins are as of this read;
- * a later edit can drift them, which the task write's staleness guard turns
- * into a refusal rather than a wrong write.
+ * {@link blockContextAt} plus each snippet line's whole-file origin. Origins
+ * are as of this read; the task write's staleness guard refuses drifted ones.
  */
 export function blockContextLinesAt(
   source: string | BlockContextSource,

@@ -46,7 +46,7 @@ describe('createBackgroundReconcilerFactory', () => {
 
     gates[1]!.resolve()
     await tick()
-    expect(calls).toBe(2) // nothing else queued — loop drained
+    expect(calls).toBe(2) // nothing else queued, so the loop drained
   })
 
   it('ends the loop on a "stop" result even when a follow-up was queued', async () => {

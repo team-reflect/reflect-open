@@ -21,6 +21,7 @@ import {
   createTestActivityPort,
   createTestLoggerService,
   createTestNoteCreationService,
+  createTestNoteDocumentService,
   createTestNoteFileService,
   createTestProgressPort,
   createTestPlatformService,
@@ -30,6 +31,7 @@ import {
 } from '../testing/index.ts'
 import { createAudioMemoService, type AudioMemoSurface } from './audio-memo-service.ts'
 import type { AudioRecorderFinalSegment } from './audio-recorder-service.ts'
+import { sleep, returnTrue } from '@ocavue/utils'
 
 const PROVIDERS: AiProvidersState = {
   providers: [{ id: 'cfg-openai', provider: 'openai', model: 'gpt-5.1', keyHint: 'wxyz1' }],
@@ -44,7 +46,7 @@ const ANTHROPIC_ONLY: AiProvidersState = {
 }
 
 /**
- * 2026-06-11 15:30:22.845 local — the session start the test clock reports.
+ * 2026-06-11 15:30:22.845 local: the session start the test clock reports.
  */
 const RECORDED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 const MEMO = audioMemoIdentity(RECORDED_AT, 'audio/mp4')
@@ -97,6 +99,7 @@ async function setup(options?: SetupOptions) {
   const service = createAudioMemoService({
     assetStore,
     noteFile,
+    noteDocuments: createTestNoteDocumentService({ noteFile }),
     backlinkTarget: createBacklinkTargetService({
       noteFile,
       noteCreation: createTestNoteCreationService({ noteFile }),
@@ -104,6 +107,7 @@ async function setup(options?: SetupOptions) {
     transcription: createTestTranscriptionService(),
     transcriptEnrichment: createTranscriptEnrichmentService({
       languageModel: createTestLanguageModelService(),
+      logger,
     }),
     aiProviderConfig: createAiProviderConfigService({
       settings,
@@ -152,14 +156,14 @@ async function openSession(options?: SetupOptions) {
     surfaceHidden: options?.surfaceHidden ?? false,
   })
   await flush()
-  return { ...kit, surface, session, phase: () => session.getState().phase }
+  return { ...kit, surface, session, phase: () => session.get().phase }
 }
 
 /**
  * Settle the promise chains a capture or a pass runs on.
  */
 function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0))
+  return sleep(0)
 }
 
 function blobText(bytes: Uint8Array | undefined): string {
@@ -169,7 +173,7 @@ function blobText(bytes: Uint8Array | undefined): string {
 describe('AudioMemoPipeline.listSegments', () => {
   it('lists every segment of one session and nothing else', async () => {
     const { service, noteFile } = await setup()
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: () => true })
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
     const other = audioMemoIdentity(new Date(2026, 5, 10, 9, 0, 0, 0), 'audio/mp4')
     noteFile.set(audioMemoPartPath(MEMO, 1, false), 'x')
     noteFile.set(audioMemoPartPath(MEMO, 2, true), 'x')
@@ -188,14 +192,14 @@ describe('AudioMemoService.openPipeline', () => {
     const { service, graphSession } = await setup()
     graphSession.setGraph(null)
 
-    expect(() => service.openPipeline({ isErrorSurfaceVisible: () => true })).toThrow(
+    expect(() => service.openPipeline({ isErrorSurfaceVisible: returnTrue })).toThrow(
       'No graph is open.',
     )
   })
 
   it('keeps writing to the graph it opened for after a graph switch', async () => {
     const { service, graphSession, assetStore } = await setup()
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: () => true })
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
     graphSession.setGraph({ generation: 4 })
 
     pipeline.enqueue({
@@ -212,7 +216,7 @@ describe('AudioMemoService.openPipeline', () => {
 
   it('a note window gets the capture queue but no transcription lifecycle', async () => {
     const { service, assetStore, passes } = await setup({ role: 'note-window' })
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: () => true })
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
     await flush()
 
     pipeline.enqueue({
@@ -225,12 +229,12 @@ describe('AudioMemoService.openPipeline', () => {
 
     expect(assetStore.uploads()).toEqual([{ kind: 'path', path: FINAL_PATH, generation: 3 }])
     expect(passes()).toBe(0)
-    expect(pipeline.getState().transcribing).toBe(false)
+    expect(pipeline.get().transcribing).toBe(false)
   })
 
   it('a failing post-capture cleanup is logged, never parked', async () => {
     const { service, logger } = await setup()
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: () => true })
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
     const cause = new Error('staged file is gone')
 
     pipeline.enqueue({
@@ -244,7 +248,7 @@ describe('AudioMemoService.openPipeline', () => {
     })
     await flush()
 
-    expect(pipeline.getState()).toMatchObject({ pendingCount: 0, error: null, canRetry: false })
+    expect(pipeline.get()).toMatchObject({ pendingCount: 0, error: null, canRetry: false })
     expect(logger.getErrors()).toEqual([
       { message: 'audio memo post-capture cleanup failed:', cause },
     ])
@@ -253,7 +257,7 @@ describe('AudioMemoService.openPipeline', () => {
   it('discarding a parked capture runs its discard cleanup', async () => {
     const { service, assetStore } = await setup()
     vi.spyOn(assetStore, 'uploadToPath').mockRejectedValue(new AppError('io', 'disk full'))
-    const pipeline = service.openPipeline({ isErrorSurfaceVisible: () => true })
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
     const onDiscarded = vi.fn()
 
     pipeline.enqueue({
@@ -264,20 +268,51 @@ describe('AudioMemoService.openPipeline', () => {
       onDiscarded,
     })
     await flush()
-    expect(pipeline.getState()).toMatchObject({ error: 'disk full', canRetry: true })
+    expect(pipeline.get()).toMatchObject({ error: 'disk full', canRetry: true })
 
     pipeline.discard()
     await flush()
 
     expect(onDiscarded).toHaveBeenCalledTimes(1)
-    expect(pipeline.getState()).toMatchObject({ error: null, canRetry: false })
+    expect(pipeline.get()).toMatchObject({ error: null, canRetry: false })
+  })
+
+  it('keeps one state object until a field changes, and notifies until unsubscribed', async () => {
+    const { service, settings, passes } = await setup()
+    const pipeline = service.openPipeline({ isErrorSurfaceVisible: returnTrue })
+    await flush()
+    const listener = vi.fn()
+    const unsubscribe = pipeline.subscribe(listener)
+    const before = pipeline.get()
+
+    // A provider change that keeps a transcription model neither notifies nor kicks a pass.
+    settings.update({ defaultAiProviderId: null })
+    settings.update({ semanticSearchEnabled: true })
+    await flush()
+    expect(pipeline.get()).toBe(before)
+    expect(listener).not.toHaveBeenCalled()
+    expect(passes()).toBe(1)
+
+    pipeline.reportError('microphone unplugged')
+    const failed = pipeline.get()
+    expect(failed).toMatchObject({ error: 'microphone unplugged' })
+    expect(listener).toHaveBeenCalledOnce()
+    pipeline.reportError('microphone unplugged')
+    expect(pipeline.get()).toBe(failed)
+    expect(listener).toHaveBeenCalledOnce()
+
+    unsubscribe()
+    pipeline.discard()
+    expect(pipeline.get().error).toBeNull()
+    expect(listener).toHaveBeenCalledOnce()
+    pipeline.dispose()
   })
 })
 
 describe('AudioMemoService.openSession', () => {
   it('toggle records, then stops and captures the recording', async () => {
     const { session, phase, assetStore } = await openSession()
-    expect(session.getState().available).toBe(true)
+    expect(session.get().available).toBe(true)
 
     session.toggle()
     await flush()
@@ -295,15 +330,15 @@ describe('AudioMemoService.openSession', () => {
     const { session } = await openSession()
     const listener = vi.fn()
     session.subscribe(listener)
-    const before = session.getState()
-    expect(session.getState()).toBe(before)
+    const before = session.get()
+    expect(session.get()).toBe(before)
 
     session.toggle()
     await flush()
 
     expect(listener).toHaveBeenCalled()
-    expect(session.getState()).not.toBe(before)
-    expect(session.getState().recorderState).toBe('recording')
+    expect(session.get()).not.toBe(before)
+    expect(session.get().recorderState).toBe('recording')
   })
 
   it('runs the launch pass when it opens, and stops following triggers when disposed', async () => {
@@ -333,7 +368,7 @@ describe('AudioMemoService.openSession', () => {
   it('adding the first transcription-capable model kicks the pass the gate was suppressing', async () => {
     const { session, settings, passes } = await openSession({ providers: ANTHROPIC_ONLY })
     expect(passes()).toBe(0)
-    expect(session.getState().available).toBe(false)
+    expect(session.get().available).toBe(false)
 
     settings.update({
       aiProviders: PROVIDERS.providers,
@@ -342,7 +377,7 @@ describe('AudioMemoService.openSession', () => {
     await flush()
 
     expect(passes()).toBe(1)
-    expect(session.getState().available).toBe(true)
+    expect(session.get().available).toBe(true)
   })
 
   it('a too-short recording is discarded without saving', async () => {
@@ -369,8 +404,8 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     await flush()
     expect(phase()).toBe('error')
-    expect(session.getState().error).toBe('disk full')
-    expect(session.getState().canRetry).toBe(true)
+    expect(session.get().error).toBe('disk full')
+    expect(session.get().canRetry).toBe(true)
 
     session.retry()
     await flush()
@@ -426,12 +461,24 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     await flush()
 
-    recorder.emitLevel({ level: 0.5, elapsedMs: 1200 })
-    expect(session.getState().elapsedMs).toBe(1200)
+    const state = session.get()
+    const listener = vi.fn()
+    const elapsedListener = vi.fn()
+    session.subscribe(listener)
+    const unsubscribeElapsed = session.elapsedMs.subscribe(elapsedListener)
 
+    recorder.emitLevel({ level: 0.5, elapsedMs: 1200 })
+    expect(session.elapsedMs.get()).toBe(1200)
+    expect(elapsedListener).toHaveBeenCalledOnce()
+    // A tick leaves the main state alone.
+    expect(session.get()).toBe(state)
+    expect(listener).not.toHaveBeenCalled()
+
+    unsubscribeElapsed()
     session.cancel()
     await flush()
-    expect(session.getState().elapsedMs).toBe(0)
+    expect(session.elapsedMs.get()).toBe(0)
+    expect(elapsedListener).toHaveBeenCalledOnce()
   })
 
   it('shows the still-recording reminder, and stopping takes it down', async () => {
@@ -473,8 +520,8 @@ describe('AudioMemoService.openSession', () => {
 
     const releaseStop = recorder.holdNextStop()
     session.toggle()
-    // The recorder's stop hasn't settled, but the phase already left
-    // 'recording' — cancel is unreachable from the popover.
+    // The recorder's stop has not settled, but the phase already left
+    // 'recording', so cancel is unreachable from the popover.
     expect(phase()).toBe('transcribing')
 
     releaseStop()
@@ -492,8 +539,8 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     expect(phase()).toBe('transcribing')
 
-    // The button already reads as the idle mic — the click must not be
-    // swallowed by the stop's re-entry guard.
+    // The button already reads as the idle mic, so the stop's re-entry guard
+    // must let the click through.
     session.toggle()
     await flush()
     const starts = (): number => recorder.calls().filter((call) => call.method === 'start').length
@@ -519,7 +566,7 @@ describe('AudioMemoService.openSession', () => {
     await flush()
     expect(phase()).toBe('transcribing')
 
-    // The first capture is still in flight — the mic must accept the next memo.
+    // The first capture is still in flight; the mic accepts the next memo.
     session.toggle()
     await flush()
     expect(phase()).toBe('recording')
@@ -528,14 +575,14 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     await flush()
     expect(phase()).toBe('transcribing')
-    expect(session.getState().pendingCount).toBe(2)
-    // Serial: the second memo waits — captures must land in recording order.
+    expect(session.get().pendingCount).toBe(2)
+    // Serial: the second memo waits, so captures land in recording order.
     expect(uploadMock).toHaveBeenCalledTimes(1)
 
     pendingFirst.resolve()
     await flush()
     expect(phase()).toBe('idle')
-    expect(session.getState().pendingCount).toBe(0)
+    expect(session.get().pendingCount).toBe(0)
     expect(uploadMock).toHaveBeenCalledTimes(2)
     expect(uploadMock.mock.calls[1]?.[1]).toBe(SECOND_BLOB)
   })
@@ -560,8 +607,8 @@ describe('AudioMemoService.openSession', () => {
     pendingFirst.reject(new AppError('io', 'disk full'))
     await flush()
     expect(phase()).toBe('error')
-    // The second memo holds behind the failure — retrying later must not
-    // write the first recording after the second.
+    // The second memo holds behind the failure, so a later retry still
+    // writes the first recording before the second.
     expect(uploadMock).toHaveBeenCalledTimes(1)
 
     session.retry()
@@ -624,8 +671,8 @@ describe('AudioMemoService.openSession', () => {
     await flush()
 
     expect(phase()).toBe('error')
-    expect(session.getState().canRetry).toBe(false)
-    expect(session.getState().error).toBe(
+    expect(session.get().canRetry).toBe(false)
+    expect(session.get().error).toBe(
       'Microphone access was denied. Allow it in System Settings → Privacy & Security → Microphone.',
     )
   })
@@ -637,7 +684,7 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     await flush()
 
-    expect(session.getState().error).toBe(
+    expect(session.get().error).toBe(
       'Microphone access was denied. Allow microphone access for Reflect in your system settings.',
     )
   })
@@ -649,7 +696,7 @@ describe('AudioMemoService.openSession', () => {
     session.toggle()
     await flush()
 
-    expect(session.getState().error).toBe('no input device')
+    expect(session.get().error).toBe('no input device')
   })
 
   it('hiding the recording UI during the permission prompt abandons the request', async () => {
@@ -692,14 +739,14 @@ describe('AudioMemoService.openSession', () => {
     await flush()
 
     expect(phase()).toBe('error')
-    expect(progress.getAll()).toEqual([])
+    expect(progress.get()).toEqual([])
   })
 
   it('a parked error never invisibly blocks recording: toggle surfaces, then clears it', async () => {
     const { session, phase, assetStore, surface } = await openSession()
     vi.spyOn(assetStore, 'uploadToPath').mockRejectedValue(new AppError('io', 'disk full'))
 
-    // Fail a capture, then hide — the error popover unmounts with the mic.
+    // Fail a capture, then hide: the error popover unmounts with the mic.
     session.toggle()
     await flush()
     session.toggle()
@@ -736,8 +783,8 @@ describe('AudioMemoService.openSession', () => {
   it('is unavailable without an OpenAI or Gemini model, and nothing runs', async () => {
     const { session, phase, recorder, passes } = await openSession({ providers: ANTHROPIC_ONLY })
 
-    expect(session.getState().available).toBe(false)
-    expect(session.getState().unavailableReason).toMatch(/OpenAI or Gemini/)
+    expect(session.get().available).toBe(false)
+    expect(session.get().unavailableReason).toMatch(/OpenAI or Gemini/)
 
     session.toggle()
     await flush()
@@ -751,8 +798,8 @@ describe('AudioMemoService.openSession', () => {
   it('is unavailable where the platform cannot record', async () => {
     const { session, recorder } = await openSession({ supported: false })
 
-    expect(session.getState().available).toBe(false)
-    expect(session.getState().unavailableReason).toBe(
+    expect(session.get().available).toBe(false)
+    expect(session.get().unavailableReason).toBe(
       'Audio recording is not supported on this platform',
     )
 
@@ -830,6 +877,6 @@ describe('AudioMemoService.openSession', () => {
     session.dispose()
 
     expect(recorder.calls()).toContainEqual({ method: 'cancel' })
-    expect(recorder.state()).toBe('idle')
+    expect(recorder.state.get()).toBe('idle')
   })
 })

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { createLinkedDailyNoteService } from '../documents/linked-daily-note-service.ts'
 import { createNoteDocumentService } from '../documents/note-document-service.ts'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
+import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import {
-  createTestFileChangeService,
+  createTestDatabaseService,
   createTestGitRepositoryService,
   createTestGraphSessionService,
+  createTestIndexLifecycleService,
+  createTestLoggerService,
   createTestNoteFileService,
   createTestNoteSession,
+  createTestNoteSessionService,
   createTestPersistenceFlushService,
 } from '../testing/index.ts'
 import type { NoteRevision } from './git-repository-service.ts'
 import { createNoteHistoryService, NOTE_HISTORY_PAGE_SIZE } from './note-history-service.ts'
+import { noop, sleep } from '@ocavue/utils'
 
 const PATH = 'notes/atlas.md'
 const NOW = '---\nid: 01j\nprivate: true\n---\n# Atlas\n\nnow\n'
@@ -35,18 +40,30 @@ function setup(options?: { open?: boolean; liveContent?: string }) {
     head = await files.read(PATH, 4)
   }
   const persistenceFlush = createTestPersistenceFlushService()
+  const logger = createTestLoggerService()
   persistenceFlush.registerFlusher('git-sync', () => commit())
-  const openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+  const noteSessions = createTestNoteSessionService()
   const session =
     options?.liveContent === undefined
       ? null
       : createTestNoteSession({ path: PATH, content: options.liveContent })
   if (session !== null) {
-    openDocuments.register({ session })
+    noteSessions.register({ session })
   }
   const service = createNoteHistoryService({
     gitRepository,
-    noteDocuments: createNoteDocumentService({ openDocuments, noteFile: files, graphSession }),
+    noteDocuments: createNoteDocumentService({
+      noteSessions,
+      noteFile: files,
+      graphSession,
+      indexLifecycle: createTestIndexLifecycleService(),
+      linkedDailyNotes: createLinkedDailyNoteService({
+        noteFile: files,
+        wikiResolver: createWikiResolverService({ database: createTestDatabaseService() }),
+        logger,
+      }),
+      logger,
+    }),
     persistenceFlush,
     graphSession,
   })
@@ -98,12 +115,12 @@ describe('createNoteHistoryService', () => {
 
     await service.restore(PATH, REVISION)
 
-    expect(session?.content()).toBe('---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n')
+    expect(session?.liveContent()).toBe('---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n')
   })
 
   it('waits for the pre-restore commit before it writes', async () => {
     const { service, files, setCommit } = setup()
-    let finishCommit = (): void => {}
+    let finishCommit = noop
     setCommit(() => {
       return new Promise<void>((resolve) => {
         finishCommit = resolve
@@ -111,7 +128,7 @@ describe('createNoteHistoryService', () => {
     })
 
     const restoring = service.restore(PATH, REVISION)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await sleep(0)
     await expect(files.read(PATH, 4)).resolves.toBe(NOW)
 
     finishCommit()

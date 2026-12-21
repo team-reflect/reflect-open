@@ -4,19 +4,17 @@ import { DEEP_LINK_SCHEME, DEEP_LINK_TEXT_MAX_LENGTH, type DeepLink } from './de
 
 /**
  * Parse a `reflect://` URL into a {@link DeepLink}, or null for anything the
- * grammar doesn't name. Null — not a best-effort guess: a URL is untrusted
- * input from outside the app, so an unknown verb, a malformed date, an
- * over-long payload, or stray path segments all reject rather than "open
- * something close". The caller owns telling the user (toast), never crashing.
+ * grammar does not name. A URL is untrusted input, so an unknown verb, a
+ * malformed date, an over-long payload, or stray path segments all reject
+ * instead of a best-effort guess.
  */
 export function parseDeepLink(raw: string): DeepLink | null {
   const url = safeParseUrl(raw)
   if (url === null || url.protocol !== `${DEEP_LINK_SCHEME}:`) {
     return null
   }
-  // The verb rides in the URL's host position (`reflect://today`) — an opaque
-  // host on a non-special scheme, which the WHATWG parser does *not* fold, so
-  // lower-case it here. The argument is the path remainder.
+  // The verb is the URL's host (`reflect://today`). The WHATWG parser does not
+  // fold an opaque host on a non-special scheme, so lower-case it here.
   const argument = decodedPathRemainder(url)
   if (argument === null) {
     return null
@@ -50,23 +48,20 @@ export function parseDeepLink(raw: string): DeepLink | null {
 }
 
 /**
- * Whether an href uses the app's `reflect:` scheme — the routing predicate
- * for links clicked *inside* the app, which must dispatch through the in-app
- * deep-link pipeline instead of the OS opener (the opener capability denies
- * the scheme, dev builds don't register it, and another installed flavor
- * could claim the OS round-trip). Scheme-only: true does not promise
- * {@link parseDeepLink} accepts the URL — a malformed link still dispatches,
- * so it fails on the status line like any other bad deep link.
+ * Whether an href uses the app's `reflect:` scheme. In-app links with it
+ * dispatch through the deep-link pipeline instead of the OS opener (the
+ * opener capability denies the scheme, dev builds do not register it, and
+ * another installed flavor could claim the round-trip). Scheme-only: true
+ * does not promise {@link parseDeepLink} accepts the URL.
  */
 export function isDeepLinkUrl(href: string): boolean {
   return safeParseUrl(href)?.protocol === `${DEEP_LINK_SCHEME}:`
 }
 
 /**
- * The path after the verb, percent-decoded — `''` when absent (a bare or
- * trailing-slash URL), null when the encoding itself is malformed. Raw
- * slashes are kept so a hand-written `reflect://note/notes/foo.md` addresses
- * the same note as the encoded form.
+ * The percent-decoded path after the verb: `''` when absent, null when the
+ * encoding is malformed. Raw slashes stay, so a hand-written
+ * `reflect://note/notes/foo.md` addresses the same note as the encoded form.
  */
 function decodedPathRemainder(url: URL): string | null {
   const remainder = url.pathname.replace(/^\//, '')
@@ -78,10 +73,9 @@ function decodedPathRemainder(url: URL): string | null {
 }
 
 /**
- * A write link's payload: the `text` query parameter, whitespace-collapsed to
- * a single line. Newlines are folded rather than honored — a capture becomes
- * exactly one daily-note line, so a URL can never smuggle extra markdown
- * blocks (headings, frontmatter fences) into the graph.
+ * A write link's payload: the `text` query parameter, collapsed to one line.
+ * A capture becomes exactly one daily-note line, so a URL cannot smuggle
+ * extra markdown blocks (headings, frontmatter fences) into the graph.
  */
 function captureLink(capture: TextCaptureKind, url: URL, argument: string): DeepLink | null {
   if (argument !== '') {

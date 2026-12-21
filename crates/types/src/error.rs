@@ -6,12 +6,12 @@
 
 use serde::Serialize;
 
-// The enum mirrors the full TS `AppError` contract. `Parse` is only produced
-// on the TypeScript boundary, so Rust never constructs it — kept for contract
-// parity. `Unknown` is also the fail-loud answer from the embedding
-// stand-in on platforms without an embedding runtime.
+// The enum mirrors the full TS `AppError` contract. `Unknown` is also the
+// fail-loud answer from the embedding stand-in on platforms without an
+// embedding runtime.
 #[allow(dead_code)]
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AppError {
     /// Filesystem / IO failure.
@@ -20,6 +20,9 @@ pub enum AppError {
         /// The libgit2 error code when the failure came from `git2`.
         #[serde(skip)]
         git_code: Option<i32>,
+        /// The SQLite extended result code when the failure came from SQLite.
+        #[serde(skip)]
+        sqlite_code: Option<i32>,
     },
     /// A requested note or file does not exist.
     NotFound { message: String },
@@ -33,6 +36,8 @@ pub enum AppError {
     Auth { message: String },
     /// The remote is unreachable (offline, DNS, timeout) — retryable.
     Network { message: String },
+    /// The graph's index comes from a newer app whose schema this app cannot use.
+    IndexTooNew { message: String },
     /// Anything not covered above.
     Unknown { message: String },
 }
@@ -42,6 +47,7 @@ impl AppError {
         Self::Io {
             message: message.into(),
             git_code: None,
+            sqlite_code: None,
         }
     }
 
@@ -79,6 +85,14 @@ impl AppError {
         }
     }
 
+    /// The SQLite extended result code, when this error came from SQLite.
+    pub fn sqlite_code(&self) -> Option<i32> {
+        match self {
+            Self::Io { sqlite_code, .. } => *sqlite_code,
+            _ => None,
+        }
+    }
+
     pub fn message(&self) -> &str {
         match self {
             Self::Io { message, .. }
@@ -88,6 +102,7 @@ impl AppError {
             | Self::Parse { message }
             | Self::Auth { message }
             | Self::Network { message }
+            | Self::IndexTooNew { message }
             | Self::Unknown { message } => message,
         }
     }
@@ -98,21 +113,23 @@ impl From<git2::Error> for AppError {
     fn from(err: git2::Error) -> Self {
         use git2::{ErrorClass, ErrorCode};
         let message = err.message().to_string();
-        // libgit2 reports HTTP auth failures inconsistently (code vs class vs
-        // message), so classify with all three; Net class is reliably "couldn't
-        // reach the remote" and maps to the retryable Network kind. The HTTP
-        // matches anchor on libgit2's "… status code: NNN" phrasing so a 401/403
-        // appearing in arbitrary content (an oid, a filename) can't false-match.
-        // Known ambiguity, accepted: GitHub can also answer 403 for secondary
-        // rate limits; at the transport layer that's indistinguishable from a
-        // rejected credential without the response body. Misclassification is
-        // not sticky — the auth state never blocks the next cycle's retry.
+        // libgit2 reports HTTP auth failures inconsistently (code, class, or
+        // message), so classify with all three. The Net class means the remote
+        // was unreachable and maps to the retryable Network kind. The HTTP
+        // matches anchor on libgit2's "status code: NNN" phrasing, so a 401 or
+        // 403 inside an oid or a filename never matches. GitHub also answers
+        // 403 for secondary rate limits; that misclassification is not sticky,
+        // because the auth state never blocks the next cycle's retry.
         //
         // SSH (Plan 16): Certificate code = host-key verification failure, and
-        // Ssh-class errors (no agent, rejected keys, handshake) are all fixed
-        // by user action, so they surface as Auth (needs attention) rather
-        // than retrying as Network. An ssh *connectivity* failure carries the
-        // Net class and still lands in Network.
+        // Ssh-class errors (rejected keys, no `ssh` program, a remote that
+        // refuses the repository) are all fixed by user action, so they
+        // surface as Auth (needs attention) rather than retrying as Network.
+        // An ssh *connectivity* failure carries the Net class and still lands
+        // in Network.
+        //
+        // A libgit2 build without a transport for the remote's scheme (ssh on
+        // Android) fails with the Net class, but no retry fixes it.
         let lowered = message.to_lowercase();
         if err.code() == ErrorCode::Auth
             || err.code() == ErrorCode::Certificate
@@ -121,6 +138,7 @@ impl From<git2::Error> for AppError {
             || lowered.contains("status code: 403")
             || lowered.contains("authentication")
             || lowered.contains("authorization")
+            || lowered.contains("unsupported url protocol")
         {
             return Self::Auth { message };
         }
@@ -130,6 +148,7 @@ impl From<git2::Error> for AppError {
         Self::Io {
             message,
             git_code: Some(err.raw_code()),
+            sqlite_code: None,
         }
     }
 }
@@ -144,6 +163,7 @@ impl From<std::io::Error> for AppError {
             Self::Io {
                 message: err.to_string(),
                 git_code: None,
+                sqlite_code: None,
             }
         }
     }
@@ -155,11 +175,34 @@ impl From<rusqlite::Error> for AppError {
         Self::Io {
             message: err.to_string(),
             git_code: None,
+            sqlite_code: err.sqlite_extended_error_code(),
         }
     }
 }
 
-/// Result alias for command and helper functions.
+/// Timeouts, connection failures and a body cut off mid-transfer are
+/// `Network`, so the caller may retry.
+#[cfg(feature = "reqwest")]
+impl From<reqwest::Error> for AppError {
+    fn from(err: reqwest::Error) -> Self {
+        // `Response::chunk` reports a cut-off body as a decode error whose
+        // source chain holds the transport's `io::Error`.
+        let mut source = std::error::Error::source(&err);
+        let mut transport = false;
+        while let Some(inner) = source {
+            transport |= inner.is::<std::io::Error>();
+            source = inner.source();
+        }
+        if err.is_timeout() || err.is_connect() || err.is_request() || err.is_body() || transport {
+            Self::Network {
+                message: err.to_string(),
+            }
+        } else {
+            Self::io(err.to_string())
+        }
+    }
+}
+
 pub type AppResult<T> = Result<T, AppError>;
 
 #[cfg(all(test, feature = "git2"))]
@@ -206,6 +249,11 @@ mod tests {
                 "failed to connect to ssh agent",
             ),
             classify(ErrorCode::Auth, ErrorClass::Ssh, "no key this host accepts"),
+            classify(
+                ErrorCode::GenericError,
+                ErrorClass::Net,
+                "unsupported URL protocol",
+            ),
         ];
         for error in cases {
             assert!(matches!(error, AppError::Auth { .. }), "{error:?}");
