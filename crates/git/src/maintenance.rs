@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, Once, PoisonError, RwLock};
 use std::time::Duration;
 
-use git2::{ObjectType, Oid, PackBuilder, Repository, TreeWalkMode, TreeWalkResult};
+use git2::{ObjectType, Oid, PackBuilder, Repository};
 use reflect_types::{AppError, AppResult};
 
 use super::repo::open_existing;
@@ -128,7 +128,7 @@ fn needs_repack(objects: &Path) -> AppResult<bool> {
     if loose > LOOSE_OBJECT_LIMIT.div_ceil(256) {
         return Ok(true);
     }
-    Ok(small_packs(&objects.join("pack"), KEEP_PACK_BYTES)?.len() > PACK_LIMIT)
+    Ok(packs_below(&objects.join("pack"), KEEP_PACK_BYTES)?.len() > PACK_LIMIT)
 }
 
 /// Write the loose objects and the objects of every pack below
@@ -138,12 +138,21 @@ pub(super) fn repack(root: &Path, keep_pack_bytes: u64) -> AppResult<Repack> {
     let objects = repo.path().join("objects");
     let pack_dir = objects.join("pack");
 
-    let old_packs = small_packs(&pack_dir, keep_pack_bytes)?;
+    let mut old_packs = packs_below(&pack_dir, keep_pack_bytes)?;
     let old_loose = loose_objects(&objects)?;
     // Sorted, so a repack that retries after a crash writes the same pack.
     let mut ids: BTreeSet<Oid> = old_loose.iter().map(|(id, _)| *id).collect();
     for stem in &old_packs {
         ids.extend(pack_object_ids(stem)?);
+    }
+    // A repack that stopped before the removal leaves a big pack of the same
+    // objects.
+    for stem in packs_below(&pack_dir, u64::MAX)? {
+        if !old_packs.contains(&stem)
+            && pack_object_ids(&stem).is_ok_and(|held| held.iter().all(|id| ids.contains(id)))
+        {
+            old_packs.push(stem);
+        }
     }
     let mut builder = repo.packbuilder()?;
     insert_by_path(&repo, &mut builder, &ids)?;
@@ -202,9 +211,9 @@ pub(super) fn repack(root: &Path, keep_pack_bytes: u64) -> AppResult<Repack> {
     })
 }
 
-/// The complete packs in `pack_dir` below `keep_pack_bytes` as paths without
+/// The complete packs in `pack_dir` below `max_bytes` as paths without
 /// extension, minus `.keep` packs.
-fn small_packs(pack_dir: &Path, keep_pack_bytes: u64) -> AppResult<Vec<PathBuf>> {
+fn packs_below(pack_dir: &Path, max_bytes: u64) -> AppResult<Vec<PathBuf>> {
     let mut stems = Vec::new();
     let Ok(entries) = fs::read_dir(pack_dir) else {
         return Ok(stems);
@@ -215,7 +224,7 @@ fn small_packs(pack_dir: &Path, keep_pack_bytes: u64) -> AppResult<Vec<PathBuf>>
         if path.extension().is_some_and(|ext| ext == "pack")
             && path.with_extension("idx").exists()
             && !path.with_extension("keep").exists()
-            && entry.metadata()?.len() < keep_pack_bytes
+            && entry.metadata()?.len() < max_bytes
         {
             stems.push(path.with_extension(""));
         }
@@ -224,7 +233,8 @@ fn small_packs(pack_dir: &Path, keep_pack_bytes: u64) -> AppResult<Vec<PathBuf>>
 }
 
 /// Insert the commits in `ids` newest first, and their trees and blobs with
-/// paths: libgit2 picks delta bases by path and insertion order.
+/// paths: libgit2 picks delta bases by path and insertion order. An object
+/// that does not parse is left to the caller.
 fn insert_by_path(
     repo: &Repository,
     builder: &mut PackBuilder<'_>,
@@ -233,30 +243,39 @@ fn insert_by_path(
     let odb = repo.odb()?;
     let mut commits = Vec::new();
     for id in ids {
-        if odb.read_header(*id)?.1 == ObjectType::Commit {
-            commits.push(repo.find_commit(*id)?);
+        if odb.read_header(*id)?.1 == ObjectType::Commit
+            && let Ok(commit) = repo.find_commit(*id)
+        {
+            commits.push((Reverse(commit.time().seconds()), *id, commit.tree_id()));
         }
     }
-    commits.sort_by_key(|commit| Reverse(commit.time().seconds()));
-    let mut seen = HashSet::new();
-    for commit in commits {
-        builder.insert_object(commit.id(), None)?;
-        let tree_id = commit.tree_id();
-        if !ids.contains(&tree_id) || !seen.insert(tree_id) {
-            continue;
+    commits.sort_unstable();
+    let mut left: HashSet<Oid> = ids.iter().copied().collect();
+    for (_, id, root_tree) in commits {
+        builder.insert_object(id, None)?;
+        let mut trees = vec![(root_tree, String::new())];
+        while let Some((tree_id, dir)) = trees.pop() {
+            if !left.remove(&tree_id) {
+                continue;
+            }
+            builder.insert_object(tree_id, Some(&dir))?;
+            let Ok(tree) = repo.find_tree(tree_id) else {
+                continue;
+            };
+            for entry in &tree {
+                let id = entry.id();
+                if !left.contains(&id) {
+                    continue;
+                }
+                let path = format!("{dir}/{}", String::from_utf8_lossy(entry.name_bytes()));
+                if entry.kind() == Some(ObjectType::Tree) {
+                    trees.push((id, path));
+                } else {
+                    left.remove(&id);
+                    builder.insert_object(id, Some(&path))?;
+                }
+            }
         }
-        builder.insert_object(tree_id, None)?;
-        commit.tree()?.walk(TreeWalkMode::PreOrder, |dir, entry| {
-            let id = entry.id();
-            if !ids.contains(&id) || !seen.insert(id) {
-                return TreeWalkResult::Skip;
-            }
-            let path = format!("{dir}{}", String::from_utf8_lossy(entry.name_bytes()));
-            match builder.insert_object(id, Some(&path)) {
-                Ok(()) => TreeWalkResult::Ok,
-                Err(_) => TreeWalkResult::Abort,
-            }
-        })?;
     }
     Ok(())
 }

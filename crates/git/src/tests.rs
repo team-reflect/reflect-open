@@ -2584,16 +2584,20 @@ fn repack_keeps_objects_written_while_it_packs() {
     assert_eq!(loose_object_count(&root), 1);
 }
 
+/// 80 kB that do not compress.
+fn noise(seed: u32) -> Vec<u8> {
+    (0..20_000u32)
+        .flat_map(|i| (i ^ (seed << 16)).wrapping_mul(2_654_435_761).to_be_bytes())
+        .collect()
+}
+
 #[test]
 fn repack_leaves_a_big_pack_alone() {
     let (fixture, root_b) = repack_fixture(1);
     let root = &fixture.graph_a;
     let repo = Repository::open(root).unwrap();
-    let noise: Vec<u8> = (0..20_000u32)
-        .flat_map(|i| i.wrapping_mul(2_654_435_761).to_be_bytes())
-        .collect();
-    repo.blob(&noise).unwrap();
-    let big_bytes = repack(root, u64::MAX).unwrap().bytes;
+    repo.blob(&noise(1)).unwrap();
+    let big_pack = repack(root, u64::MAX).unwrap();
     let pack_dir = root.join(".git/objects/pack");
     let packs = || -> Vec<PathBuf> {
         fs::read_dir(&pack_dir)
@@ -2610,17 +2614,69 @@ fn repack_leaves_a_big_pack_alone() {
     commit_file(root, "notes/loose.md", "# Loose\n", false);
     let before = object_ids(root);
 
-    let outcome = repack(root, big_bytes).unwrap();
+    let unindexed = pack_dir.join("pack-unindexed.pack");
+    fs::write(&unindexed, "no index yet").unwrap();
+
+    let outcome = repack(root, big_pack.bytes).unwrap();
 
     assert_eq!(outcome.removed_packs, 3);
-    assert!(outcome.bytes < big_bytes, "{outcome:?}");
-    assert_eq!(packs().len(), 2);
+    assert_eq!(outcome.objects, before.len() - big_pack.objects);
+    assert_eq!(packs().len(), 3);
+    assert!(unindexed.exists());
     assert!(big.exists());
     let repo = Repository::open(root).unwrap();
     let odb = repo.odb().unwrap();
     for id in &before {
         odb.read(*id).unwrap();
     }
+}
+
+#[test]
+fn repack_removes_the_big_pack_of_an_interrupted_repack() {
+    let (fixture, root_b) = repack_fixture(1);
+    let root = &fixture.graph_a;
+    let keep_pack_bytes = 120_000;
+    for seed in 1..=2 {
+        fs::write(root_b.join(format!("notes/{seed}.bin")), noise(seed)).unwrap();
+        commit_file(&root_b, "notes/b.md", &format!("# {seed}\n"), true);
+        fetch(root, None).unwrap();
+    }
+    fault::arm(FaultPoint::BeforeRepackRemove, Fault::Fail);
+    repack(root, keep_pack_bytes).unwrap_err();
+    commit_file(&root_b, "notes/b.md", "# Later\n", true);
+    fetch(root, None).unwrap();
+    let before = object_ids(root);
+
+    repack(root, keep_pack_bytes).unwrap();
+
+    assert_eq!(pack_count(root), 1);
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    for id in &before {
+        odb.read(*id).unwrap();
+    }
+}
+
+#[test]
+fn repack_accepts_a_folder_name_that_is_not_utf8() {
+    let (fixture, _) = repack_fixture(1);
+    let root = &fixture.graph_a;
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    let blob = repo.blob(b"# X\n").unwrap();
+    let folder = [b"100644 x.md\0", blob.as_bytes()].concat();
+    let folder = odb.write(git2::ObjectType::Tree, &folder).unwrap();
+    let tree = [b"40000 caf\xe9\0", folder.as_bytes()].concat();
+    let tree = odb.write(git2::ObjectType::Tree, &tree).unwrap();
+    let sig = git2::Signature::now("t", "t@t").unwrap();
+    let tree = repo.find_tree(tree).unwrap();
+    repo.commit(Some("refs/heads/old"), &sig, &sig, "old", &tree, &[])
+        .unwrap();
+
+    repack(root, u64::MAX).unwrap();
+
+    assert_eq!(pack_count(root), 1);
+    assert_eq!(loose_object_count(root), 0);
 }
 
 #[test]
