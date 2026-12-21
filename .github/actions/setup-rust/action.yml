@@ -79,6 +79,8 @@ runs:
         backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
-        cache-key: ${{ steps.mbx-key.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}
-        restore-keys: ${{ steps.mbx-key.outputs.prefix }}-
+        cache-key: |
+          ${{ steps.mbx-key.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: |
+          ${{ steps.mbx-key.outputs.prefix }}-
         save-on-workflow-dispatch: true
