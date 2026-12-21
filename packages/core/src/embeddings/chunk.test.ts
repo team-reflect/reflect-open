@@ -45,6 +45,29 @@ describe('chunkNote', () => {
     }
   })
 
+  it.each([
+    ['a list without blank lines', '- An entry of a long list\n'.repeat(200), /\n$/],
+    ['Chinese sentences', '这是一个没有空格的中文句子。'.repeat(300), /。$/],
+    ['Thai words', 'ภาษาไทย'.repeat(500), /(ภาษา|ไทย)$/],
+    ['one long word', 'a'.repeat(4000), /a$/],
+    ['joined emoji', `ab${'👨‍👩‍👧'.repeat(500)}`, /👧$/u],
+  ])('splits %s', async (_name, source, end) => {
+    const chunks = await chunkNote(PATH, source)
+    expect(chunks.length).toBeGreaterThan(1)
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeLessThanOrEqual(1250)
+      expect(chunk.text).toMatch(end)
+    }
+    expect(chunks.map((chunk) => chunk.text).join('')).toBe(source)
+  })
+
+  it('keeps a list of up to 1000 characters whole', async () => {
+    const intro = `${'a'.repeat(600)}\n\n`
+    const list = `${'- An entry of a long list\n'.repeat(38)}\n`
+    const chunks = await chunkNote(PATH, `${intro}${list}${'b'.repeat(300)}`)
+    expect(chunks.map((chunk) => chunk.text)).toEqual([`${intro}${list}`, 'b'.repeat(300)])
+  })
+
   it('skips frontmatter and handles heading-less notes', async () => {
     const source = '---\ntitle: Meta\n---\n\nJust a body without headings.\n'
     const chunks = await chunkNote(PATH, source)
