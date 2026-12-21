@@ -7,11 +7,15 @@
 //! keeps one file descriptor per pack open.
 //!
 //! [`maintain`] checks the same cheap thresholds as `git gc --auto` and, when
-//! one is crossed, writes every object into one new pack and removes the
-//! packs and loose objects that the new pack holds. It never decides
-//! reachability, so it never removes an object that is not in the new pack.
+//! one is crossed, writes the loose objects and the objects of the small packs
+//! into one new pack, then removes what the new pack holds. A pack of
+//! [`KEEP_PACK_BYTES`] or more stays as it is, as with `gc.bigPackThreshold`,
+//! so the work follows the new data and not the size of the repository. It
+//! never decides reachability, so it never removes an object that is not in
+//! the new pack.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,7 +23,7 @@ use std::sync::{Arc, LazyLock, Mutex, Once, PoisonError, RwLock};
 use std::time::Duration;
 
 use git2::Oid;
-use reflect_types::AppResult;
+use reflect_types::{AppError, AppResult};
 
 use super::repo::open_existing;
 
@@ -31,8 +35,19 @@ const MWINDOW_FILE_LIMIT: usize = 64;
 const LOOSE_OBJECT_LIMIT: usize = 6700;
 const LOOSE_SAMPLE_DIR: &str = "17";
 
-/// `gc.autoPackLimit`: repack above this many packs.
+/// `gc.autoPackLimit`: repack above this many small packs.
 pub(crate) const PACK_LIMIT: usize = 50;
+
+/// `gc.bigPackThreshold`: a pack of this size or more is never rewritten. It
+/// bounds the time of one repack, which iOS can interrupt in the background.
+const KEEP_PACK_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The layout of a version 2 `.idx` file: a magic number and a version, 256
+/// cumulative object counts, then the sorted object ids.
+const IDX_HEADER: [u8; 8] = [0xff, b't', b'O', b'c', 0, 0, 0, 2];
+const IDX_COUNT_OFFSET: usize = 8 + 255 * 4;
+const IDX_IDS_OFFSET: usize = 8 + 256 * 4;
+const ID_BYTES: usize = 20;
 
 /// libgit2 writes a pack to `pack/pack_git2_XXXXXX` and renames it when it is
 /// complete. A process killed in between leaves the temp file behind.
@@ -68,6 +83,8 @@ pub(super) fn with_object_read<T>(root: &Path, f: impl FnOnce() -> T) -> T {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Repack {
     pub objects: usize,
+    /// The size of the new pack.
+    pub bytes: u64,
     pub removed_packs: usize,
     pub removed_loose_objects: usize,
 }
@@ -98,88 +115,69 @@ pub fn configure_libgit2() {
 pub fn maintain(root: &Path) -> AppResult<Option<Repack>> {
     let objects = open_existing(root)?.path().join("objects");
     remove_stale_temp_packs(&objects.join("pack"))?;
-    if !needs_repack(&objects) {
+    if !needs_repack(&objects)? {
         return Ok(None);
     }
     tracing::info!("git_maintain started");
-    repack(root).map(Some)
+    repack(root, KEEP_PACK_BYTES).map(Some)
 }
 
-fn needs_repack(objects: &Path) -> bool {
-    let loose = count_entries(&objects.join(LOOSE_SAMPLE_DIR), |_| true);
-    let packs = count_entries(&objects.join("pack"), |path| {
-        path.extension().is_some_and(|ext| ext == "pack") && !path.with_extension("keep").exists()
-    });
-    loose > LOOSE_OBJECT_LIMIT.div_ceil(256) || packs > PACK_LIMIT
+fn needs_repack(objects: &Path) -> AppResult<bool> {
+    let loose = fs::read_dir(objects.join(LOOSE_SAMPLE_DIR)).map_or(0, |entries| entries.count());
+    if loose > LOOSE_OBJECT_LIMIT.div_ceil(256) {
+        return Ok(true);
+    }
+    Ok(small_packs(&objects.join("pack"), KEEP_PACK_BYTES)?.len() > PACK_LIMIT)
 }
 
-fn count_entries(dir: &Path, keep: impl Fn(&Path) -> bool) -> usize {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .filter(|entry| keep(&entry.path()))
-        .count()
-}
-
-/// Write every object into one new pack, then remove what it replaces.
-pub(super) fn repack(root: &Path) -> AppResult<Repack> {
+/// Write the loose objects and the objects of every pack below
+/// `keep_pack_bytes` into one new pack, then remove what it replaces.
+pub(super) fn repack(root: &Path, keep_pack_bytes: u64) -> AppResult<Repack> {
     let repo = open_existing(root)?;
     let objects = repo.path().join("objects");
     let pack_dir = objects.join("pack");
 
-    // Snapshot the packs before the objects: every object of a listed pack
-    // is then in `ids`, and a pack a fetch adds later is kept.
-    let old_packs = removable_packs(&pack_dir)?;
-    let mut ids = Vec::new();
-    repo.odb()?.foreach(|id| {
-        ids.push(*id);
-        true
-    })?;
-    if ids.is_empty() {
-        return Ok(Repack::default());
-    }
-
+    let old_packs = small_packs(&pack_dir, keep_pack_bytes)?;
+    let old_loose = loose_objects(&objects)?;
     let mut builder = repo.packbuilder()?;
-    // Walk the history first: object paths give better delta bases.
-    let mut walk = repo.revwalk()?;
-    walk.push_glob("refs/*")?;
-    if repo.head().is_ok() {
-        walk.push_head()?;
+    for stem in &old_packs {
+        for id in pack_object_ids(&stem.with_extension("idx"))? {
+            builder.insert_object(id, None)?;
+        }
     }
-    builder.insert_walk(&mut walk)?;
-    // Then every other object (unreachable, staged, reflog-only): the new
-    // pack must hold all of `ids`. Inserting an id twice is a no-op.
-    for id in &ids {
+    for (id, _) in &old_loose {
         builder.insert_object(*id, None)?;
     }
+    if builder.object_count() == 0 {
+        return Ok(Repack::default());
+    }
     builder.write(&pack_dir, 0)?;
-    let new_pack = builder.name()?.map(|name| format!("pack-{name}"));
+    let new_pack = builder
+        .name()?
+        .map(|name| format!("pack-{name}"))
+        .ok_or_else(|| AppError::io("the new pack has no name"))?;
     let packed = builder.object_count();
     drop(builder);
-    drop(walk);
     drop(repo);
     // The old copies go next: the new pack must be on disk first.
-    if let Some(stem) = &new_pack {
-        for ext in ["pack", "idx"] {
-            fs::File::open(pack_dir.join(format!("{stem}.{ext}")))?.sync_all()?;
-        }
-        fs::File::open(&pack_dir)?.sync_all()?;
+    for ext in ["pack", "idx"] {
+        fs::File::open(pack_dir.join(format!("{new_pack}.{ext}")))?.sync_all()?;
     }
+    fs::File::open(&pack_dir)?.sync_all()?;
+    let bytes = fs::metadata(pack_dir.join(format!("{new_pack}.pack")))?.len();
 
     #[cfg(test)]
     super::fault::trip(super::fault::FaultPoint::BeforeRepackRemove)?;
-    let ids: HashSet<Oid> = ids.into_iter().collect();
     reflect_graph_io::with_graph_lock(root, || {
         let lock = object_lock(root);
         let _readers_done = lock.write().unwrap_or_else(PoisonError::into_inner);
         let mut outcome = Repack {
             objects: packed,
+            bytes,
             ..Repack::default()
         };
         for stem in &old_packs {
-            if new_pack.as_deref() != stem.file_name().and_then(|name| name.to_str()) {
+            if stem.file_name() != Some(OsStr::new(&new_pack)) {
                 remove_pack(stem)?;
                 outcome.removed_packs += 1;
             }
@@ -188,21 +186,32 @@ pub(super) fn repack(root: &Path) -> AppResult<Repack> {
             // A git CLI index over the removed packs.
             remove_if_exists(&pack_dir.join("multi-pack-index"))?;
         }
-        outcome.removed_loose_objects = remove_loose_objects(&objects, &ids)?;
+        for (_, path) in &old_loose {
+            remove_if_exists(path)?;
+            outcome.removed_loose_objects += 1;
+            // Fails while another object lives in the fan-out directory.
+            if let Some(dir) = path.parent() {
+                let _ = fs::remove_dir(dir);
+            }
+        }
         Ok(outcome)
     })
 }
 
-/// The packs in `pack_dir` as paths without extension, minus `.keep` packs.
-fn removable_packs(pack_dir: &Path) -> AppResult<Vec<PathBuf>> {
+/// The complete packs in `pack_dir` below `keep_pack_bytes` as paths without
+/// extension, minus `.keep` packs.
+fn small_packs(pack_dir: &Path, keep_pack_bytes: u64) -> AppResult<Vec<PathBuf>> {
     let mut stems = Vec::new();
     let Ok(entries) = fs::read_dir(pack_dir) else {
         return Ok(stems);
     };
     for entry in entries {
-        let path = entry?.path();
+        let entry = entry?;
+        let path = entry.path();
         if path.extension().is_some_and(|ext| ext == "pack")
+            && path.with_extension("idx").exists()
             && !path.with_extension("keep").exists()
+            && entry.metadata()?.len() < keep_pack_bytes
         {
             stems.push(path.with_extension(""));
         }
@@ -210,17 +219,26 @@ fn removable_packs(pack_dir: &Path) -> AppResult<Vec<PathBuf>> {
     Ok(stems)
 }
 
-fn remove_pack(stem: &Path) -> AppResult<()> {
-    for ext in PACK_EXTENSIONS {
-        remove_if_exists(&stem.with_extension(ext))?;
-    }
-    Ok(())
+fn pack_object_ids(idx: &Path) -> AppResult<Vec<Oid>> {
+    let bytes = fs::read(idx)?;
+    let ids = bytes
+        .starts_with(&IDX_HEADER)
+        .then(|| bytes.get(IDX_COUNT_OFFSET..IDX_IDS_OFFSET))
+        .flatten()
+        .and_then(|count| count.try_into().ok())
+        .map(|count| u32::from_be_bytes(count) as usize)
+        .and_then(|count| bytes.get(IDX_IDS_OFFSET..)?.get(..count * ID_BYTES))
+        .ok_or_else(|| AppError::io(format!("unreadable pack index: {}", idx.display())))?;
+    ids.as_chunks::<ID_BYTES>()
+        .0
+        .iter()
+        .map(|id| Ok(Oid::from_bytes(id)?))
+        .collect()
 }
 
-/// Remove the loose objects whose ids are in `packed`, then the fan-out
-/// directories left empty.
-fn remove_loose_objects(objects: &Path, packed: &HashSet<Oid>) -> AppResult<usize> {
-    let mut removed = 0;
+/// The id and the path of every loose object.
+fn loose_objects(objects: &Path) -> AppResult<Vec<(Oid, PathBuf)>> {
+    let mut found = Vec::new();
     for entry in fs::read_dir(objects)? {
         let entry = entry?;
         let prefix = entry.file_name().to_string_lossy().into_owned();
@@ -234,18 +252,20 @@ fn remove_loose_objects(objects: &Path, packed: &HashSet<Oid>) -> AppResult<usiz
             if name.len() != 38 {
                 continue;
             }
-            let Ok(id) = Oid::from_str(&format!("{prefix}{name}")) else {
-                continue; // a temp file, not an object
-            };
-            if packed.contains(&id) {
-                remove_if_exists(&object.path())?;
-                removed += 1;
+            // Any other file is a temp file, not an object.
+            if let Ok(id) = Oid::from_str(&format!("{prefix}{name}")) {
+                found.push((id, object.path()));
             }
         }
-        // Fails while a new object lives here: keep the directory then.
-        let _ = fs::remove_dir(entry.path());
     }
-    Ok(removed)
+    Ok(found)
+}
+
+fn remove_pack(stem: &Path) -> AppResult<()> {
+    for ext in PACK_EXTENSIONS {
+        remove_if_exists(&stem.with_extension(ext))?;
+    }
+    Ok(())
 }
 
 fn remove_stale_temp_packs(pack_dir: &Path) -> AppResult<()> {

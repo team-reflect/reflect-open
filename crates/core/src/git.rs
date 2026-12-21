@@ -177,6 +177,7 @@ impl Core {
             Ok(None) => {}
             Ok(Some(repack)) => tracing::info!(
                 objects = repack.objects,
+                bytes = repack.bytes,
                 removed_packs = repack.removed_packs,
                 removed_loose_objects = repack.removed_loose_objects,
                 elapsed_ms = started.elapsed().as_millis() as u64,

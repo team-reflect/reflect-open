@@ -2545,7 +2545,7 @@ fn repack_keeps_every_object_in_one_pack() {
     assert!(loose_object_count(root) > 0);
     assert!(pack_count(root) >= 3, "{}", pack_count(root));
 
-    let outcome = repack(root).unwrap();
+    let outcome = repack(root, u64::MAX).unwrap();
 
     assert_eq!(outcome.objects, before.len());
     assert_eq!(loose_object_count(root), 0);
@@ -2576,12 +2576,51 @@ fn repack_keeps_objects_written_while_it_packs() {
         }),
     );
 
-    repack(&root).unwrap();
+    repack(&root, u64::MAX).unwrap();
 
     let late = late.borrow().expect("the hook ran");
     let repo = Repository::open(&root).unwrap();
     assert!(repo.odb().unwrap().exists(late));
     assert_eq!(loose_object_count(&root), 1);
+}
+
+#[test]
+fn repack_leaves_a_big_pack_alone() {
+    let (fixture, root_b) = repack_fixture(1);
+    let root = &fixture.graph_a;
+    let repo = Repository::open(root).unwrap();
+    let noise: Vec<u8> = (0..20_000u32)
+        .flat_map(|i| i.wrapping_mul(2_654_435_761).to_be_bytes())
+        .collect();
+    repo.blob(&noise).unwrap();
+    let big_bytes = repack(root, u64::MAX).unwrap().bytes;
+    let pack_dir = root.join(".git/objects/pack");
+    let packs = || -> Vec<PathBuf> {
+        fs::read_dir(&pack_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "pack"))
+            .collect()
+    };
+    let big = packs().remove(0);
+    let modified = fs::metadata(&big).unwrap().modified().unwrap();
+    for i in 0..3 {
+        commit_file(&root_b, "notes/c.md", &format!("# C {i}\n"), true);
+        fetch(root, None).unwrap();
+    }
+    let before = object_ids(root);
+
+    let outcome = repack(root, big_bytes).unwrap();
+
+    assert_eq!(outcome.removed_packs, 3);
+    assert!(outcome.bytes < big_bytes, "{outcome:?}");
+    assert_eq!(packs().len(), 2);
+    assert_eq!(fs::metadata(&big).unwrap().modified().unwrap(), modified);
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    for id in &before {
+        assert!(odb.exists(*id), "{id} is gone after the repack");
+    }
 }
 
 #[test]
@@ -2662,7 +2701,7 @@ fn repack_removal_waits_for_object_readers() {
     let (done_tx, done_rx) = mpsc::channel();
     let repack_root = root.clone();
     let repacker = thread::spawn(move || {
-        repack(&repack_root).unwrap();
+        repack(&repack_root, u64::MAX).unwrap();
         done_tx.send(()).unwrap();
     });
     assert!(
