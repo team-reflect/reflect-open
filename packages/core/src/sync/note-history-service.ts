@@ -1,5 +1,5 @@
+import { sha256HexSync } from '@reflect/utils'
 import type { NoteDocumentService } from '../documents/note-document-service.ts'
-import { splitDoc } from '../documents/note-session-doc.ts'
 import { AppError } from '../errors.ts'
 import { requireGraphSession, type GraphSessionSource } from '../graph/graph-session.ts'
 import type { PersistenceFlushService } from '../graph/persistence-flush-service.ts'
@@ -85,10 +85,13 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
       generation,
     )
     const { body } = splitFrontmatter(text)
+    const committedRevision = sha256HexSync(committed)
     await noteDocuments.commitSourceEdit(
       path,
-      (current) => {
-        if (!sameNoteText(current, committed)) {
+      (current, _revision, fileRevision) => {
+        // Nothing unsaved and the file is what HEAD holds: the text being
+        // replaced is in history, however the editor normalized it.
+        if (fileRevision !== committedRevision) {
           throw new AppError('io', 'Couldn’t save the current version to history first')
         }
         const header = current.slice(0, splitFrontmatter(current).bodyOffset)
@@ -104,17 +107,6 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
   #generation(): number {
     return requireGraphSession(this.#deps.graphSession).generation
   }
-}
-
-/**
- * Whether two texts of a note are the same once an open session's header
- * normalization (one blank line after the frontmatter) is applied to both: a
- * clean session holds that form while disk and HEAD keep the raw text.
- */
-function sameNoteText(left: string, right: string): boolean {
-  const leftDoc = splitDoc(left)
-  const rightDoc = splitDoc(right)
-  return leftDoc.header === rightDoc.header && leftDoc.body === rightDoc.body
 }
 
 export function createNoteHistoryService(deps: NoteHistoryServiceDeps): NoteHistoryService {

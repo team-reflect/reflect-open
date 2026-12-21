@@ -56,6 +56,11 @@ export interface TestNoteSessionOptions {
    */
   content?: string
   /**
+   * The note file's text, when it differs from `content` because the editor
+   * normalized it. Defaults to `content`.
+   */
+  fileContent?: string | undefined
+  /**
    * False reports a session that is still loading: `liveContent()` is `null`. Defaults to true.
    */
   loaded?: boolean
@@ -200,7 +205,13 @@ class TestNoteSessionImpl implements TestNoteSession {
       if (!this.#accepts) {
         return null
       }
-      this.#content = transform(this.#content, sha256HexSync(this.#content))
+      const revision = sha256HexSync(this.#content)
+      const fileRevision = sha256HexSync(this.#options.fileContent ?? this.#content)
+      this.#content = transform(
+        this.#content,
+        this.#options.fileContent === undefined ? revision : null,
+        this.isDirty() ? null : fileRevision,
+      )
       return { content: this.#content, revision: sha256HexSync(this.#content), merged: false }
     })
   }

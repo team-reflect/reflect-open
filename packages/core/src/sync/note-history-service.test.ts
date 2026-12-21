@@ -27,7 +27,12 @@ const REVISION: NoteRevision = {
   summary: 'Update Atlas',
 }
 
-function setup(options?: { open?: boolean; liveContent?: string; files?: Record<string, string> }) {
+function setup(options?: {
+  open?: boolean
+  liveContent?: string
+  dirty?: boolean
+  files?: Record<string, string>
+}) {
   const files = createTestNoteFileService({ files: options?.files ?? { [PATH]: NOW } })
   const graphSession = createTestGraphSessionService(
     options?.open === false ? undefined : { graph: { generation: 4 } },
@@ -46,7 +51,13 @@ function setup(options?: { open?: boolean; liveContent?: string; files?: Record<
   const session =
     options?.liveContent === undefined
       ? null
-      : createTestNoteSession({ path: PATH, content: options.liveContent })
+      : createTestNoteSession({
+          path: PATH,
+          content: options.liveContent,
+          // The file holds NOW; the editor may hold a normalization of it.
+          fileContent: options.liveContent === NOW ? undefined : NOW,
+          dirty: options.dirty ?? false,
+        })
   if (session !== null) {
     noteSessions.register({ session })
   }
@@ -136,11 +147,11 @@ describe('createNoteHistoryService', () => {
     expect(session?.liveContent()).toBe('---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n')
   })
 
-  it('restores a clean open note whose frontmatter has no blank line after it', async () => {
-    // HEAD keeps the raw text; the session normalizes its header to end in a
-    // blank line.
+  it('restores a clean open note the editor normalized', async () => {
+    // HEAD and the file keep the raw text. With no unsaved edit, the editor
+    // added a blank line after the frontmatter and a trailing newline.
     const { service, session, setHead } = setup({
-      liveContent: '---\nid: 01j\nprivate: true\n---\n\n# Atlas\n\nnow\n',
+      liveContent: '---\nid: 01j\nprivate: true\n---\n\n# Atlas\n\nnow\n\n',
     })
     setHead(NOW)
 
@@ -159,6 +170,14 @@ describe('createNoteHistoryService', () => {
     await expect(files.read(PATH, 4)).resolves.toBe(
       '---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n',
     )
+  })
+
+  it('restores nothing while the open note has unsaved edits', async () => {
+    const { service, session, setHead } = setup({ liveContent: NOW, dirty: true })
+    setHead(NOW)
+
+    await expect(service.restore(PATH, REVISION)).rejects.toMatchObject({ kind: 'io' })
+    expect(session?.liveContent()).toBe(NOW)
   })
 
   it('waits for the pre-restore commit before it writes', async () => {
