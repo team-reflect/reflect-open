@@ -1,4 +1,6 @@
-//! Reads a schema from Rust source.
+//! Reads types from Rust source.
+
+use std::collections::{BTreeMap, HashSet};
 
 use darling::ast::{Data, Fields};
 use darling::util::Flag;
@@ -8,10 +10,10 @@ use proc_macro2::LineColumn;
 use syn::ext::IdentExt;
 use syn::{Attribute, DeriveInput, Error, GenericArgument, Ident, PathArguments};
 
-use crate::{Field, Item, Result, Schema, Shape, Type, Variant};
+use crate::{Field, Language, Result, Variant};
 
-/// The parts of a type that the schema holds. darling rejects every other
-/// serde attribute and shape.
+/// The parts of a type that a [`Language`] writes. darling rejects every other serde
+/// attribute and shape.
 #[derive(FromDeriveInput)]
 #[darling(
     attributes(serde),
@@ -53,133 +55,137 @@ struct FieldInput {
     skip_serializing_if: Option<String>,
 }
 
-impl Schema {
-    /// Adds every struct and enum of `sources`, pairs of a name for error
-    /// messages and Rust source.
-    pub fn add<'a>(&mut self, sources: impl IntoIterator<Item = (&'a str, &'a str)>) -> Result<()> {
-        let mut inputs = Vec::new();
-        for (source, text) in sources {
-            let file = syn::parse_file(text).map_err(|error| at(source, &error))?;
-            for item in file.items {
-                let input = match item {
-                    syn::Item::Struct(item) => DeriveInput::from(item),
-                    syn::Item::Enum(item) => item.into(),
-                    _ => continue,
-                };
-                self.names.insert(input.ident.to_string());
-                inputs.push((source, input));
+struct Generator<'a> {
+    language: &'a Language,
+    /// The names of the types in the source.
+    names: HashSet<String>,
+}
+
+/// Writes every struct and enum of `sources`, Rust source by a name for error
+/// messages, in `language`.
+pub fn generate(sources: &BTreeMap<String, String>, language: &Language) -> Result<String> {
+    let mut inputs = Vec::new();
+    for (source, text) in sources {
+        let file = syn::parse_file(text).map_err(at(source))?;
+        for item in file.items {
+            match item {
+                syn::Item::Struct(item) => inputs.push((source, DeriveInput::from(item))),
+                syn::Item::Enum(item) => inputs.push((source, item.into())),
+                _ => {}
             }
         }
-        for (source, input) in inputs {
-            let item = self.item(&input).map_err(|error| at(source, &error))?;
-            self.items.push(item);
-        }
-        Ok(())
     }
+    let names = inputs.iter().map(|(_, input)| input.ident.to_string());
+    let generator = Generator {
+        language,
+        names: names.collect(),
+    };
+    inputs
+        .iter()
+        .map(|(source, input)| Ok(generator.declaration(input).map_err(at(source))?))
+        .collect()
+}
 
-    fn item(&self, input: &DeriveInput) -> syn::Result<Item> {
+impl Generator<'_> {
+    fn declaration(&self, input: &DeriveInput) -> syn::Result<String> {
         let input = TypeInput::from_derive_input(input)?;
-        let shape = match input.data {
-            Data::Struct(_) if input.tag.is_some() => {
+        let name = input.ident.to_string();
+        let declaration = match (input.data, input.tag) {
+            (Data::Struct(fields), None) => {
+                (self.language.structure)(&name, &self.fields(fields, input.rename_all)?)
+            }
+            (Data::Enum(variants), tag) => {
+                let variants = variants.into_iter().map(|variant| {
+                    let ident = variant.ident.to_string();
+                    let name = variant.rename;
+                    Ok(Variant {
+                        docs: (self.language.docs)(&variant.attrs),
+                        name: name.unwrap_or_else(|| input.rename_all.apply_to_variant(&ident)),
+                        ident,
+                        fields: self.fields(variant.fields, input.rename_all_fields)?,
+                    })
+                });
+                let variants = variants.collect::<syn::Result<Vec<_>>>()?;
+                match tag {
+                    Some(tag) => (self.language.tagged)(&name, &tag, &variants),
+                    None if variants.iter().all(|variant| variant.fields.is_empty()) => {
+                        (self.language.strings)(&name, &variants)
+                    }
+                    None => {
+                        return Err(Error::new_spanned(
+                            input.ident,
+                            "an enum with data needs `tag`",
+                        ));
+                    }
+                }
+            }
+            _ => {
                 return Err(Error::new_spanned(
                     input.ident,
                     "a struct cannot have `tag`",
                 ));
             }
-            Data::Struct(fields) => Shape::Struct(self.fields(fields, input.rename_all)?),
-            Data::Enum(variants) => {
-                let variants = variants.into_iter().map(|variant| {
-                    if input.tag.is_none() && !variant.fields.is_empty() {
-                        return Err(Error::new_spanned(
-                            variant.ident,
-                            "an enum with data needs `tag`",
-                        ));
-                    }
-                    let ident = variant.ident.to_string();
-                    Ok(Variant {
-                        docs: variant.attrs,
-                        name: variant
-                            .rename
-                            .unwrap_or_else(|| input.rename_all.apply_to_variant(&ident)),
-                        ident,
-                        fields: self.fields(variant.fields, input.rename_all_fields)?,
-                    })
-                });
-                Shape::Enum {
-                    variants: variants.collect::<syn::Result<_>>()?,
-                    tag: input.tag,
-                }
-            }
         };
-        Ok(Item {
-            docs: input.attrs,
-            name: input.ident.to_string(),
-            shape,
-        })
+        Ok(format!(
+            "\n{}{declaration}",
+            (self.language.docs)(&input.attrs)
+        ))
     }
 
     fn fields(&self, fields: Fields<FieldInput>, rule: RenameRule) -> syn::Result<Vec<Field>> {
         let fields = fields.into_iter().filter(|field| !field.skip.is_present());
         fields
             .map(|field| {
-                let skip_if = field.skip_serializing_if.as_deref();
-                let ty = match self.resolve(&field.ty)? {
-                    // Serde omits the `None`, so `null` never appears.
-                    Type::Nullable(ty) if skip_if == Some("Option::is_none") => *ty,
-                    ty => ty,
-                };
                 let ident = field.ident.expect("darling accepts named fields only");
+                let skip_if = field.skip_serializing_if.as_deref();
                 Ok(Field {
-                    docs: field.attrs,
-                    optional: skip_if.is_some() || field.default.is_present(),
+                    docs: (self.language.docs)(&field.attrs),
                     name: field
                         .rename
                         .unwrap_or_else(|| rule.apply_to_field(ident.unraw().to_string())),
-                    ty,
+                    ty: self.resolve(&field.ty, skip_if == Some("Option::is_none"))?,
+                    optional: skip_if.is_some() || field.default.is_present(),
                 })
             })
             .collect()
     }
 
-    fn resolve(&self, ty: &syn::Type) -> syn::Result<Type> {
+    /// `ty` in the output language. With `never_none`, `ty` is `Option<T>` and
+    /// the result is `T`: serde omits the `None`, so `null` never appears.
+    fn resolve(&self, ty: &syn::Type, never_none: bool) -> syn::Result<String> {
         let unsupported = || Error::new_spanned(ty, "unsupported type");
-        let path = match ty {
-            syn::Type::Tuple(tuple) if tuple.elems.is_empty() => return Ok(Type::Unit),
-            syn::Type::Path(path) => path.path.segments.last().ok_or_else(unsupported)?,
+        let mut argument = String::new();
+        let name = match ty {
+            syn::Type::Tuple(tuple) if tuple.elems.is_empty() => "()".into(),
+            syn::Type::Path(path) => {
+                let segment = path.path.segments.last().ok_or_else(unsupported)?;
+                if let PathArguments::AngleBracketed(list) = &segment.arguments
+                    && let Some(GenericArgument::Type(ty)) = list.args.last()
+                {
+                    argument = self.resolve(ty, false)?;
+                }
+                segment.ident.to_string()
+            }
             _ => return Err(unsupported()),
         };
-        // The last argument: the item of a list, the value of a map.
-        let argument = || match &path.arguments {
-            PathArguments::AngleBracketed(list) => match list.args.last() {
-                Some(GenericArgument::Type(ty)) => self.resolve(ty).map(Box::new),
-                _ => Err(unsupported()),
-            },
-            _ => Err(unsupported()),
-        };
-        let name = path.ident.to_string();
-        Ok(match name.as_str() {
-            "bool" => Type::Bool,
-            "String" => Type::String,
-            "u16" | "u32" | "u64" | "usize" | "i64" | "isize" | "f32" | "f64" => Type::Number(name),
-            "Value" => Type::Json,
-            "Option" => Type::Nullable(argument()?),
-            "Vec" => Type::List(argument()?),
-            "Map" | "BTreeMap" => Type::Map(argument()?),
-            _ if self.names.contains(&name) => Type::Named(name),
-            _ => return Err(unsupported()),
-        })
+        if never_none {
+            return Ok(argument);
+        }
+        (self.language.ty)(&name, &argument)
+            .or_else(|| self.names.contains(&name).then_some(name))
+            .ok_or_else(unsupported)
     }
 }
 
+/// The lines of a doc comment, each with the space that follows `///`.
 fn docs(attrs: Vec<Attribute>) -> darling::Result<String> {
-    let lines = attrs.iter().map(|attr| {
-        let line = String::from_meta(&attr.meta)?;
-        Ok(line.strip_prefix(' ').unwrap_or(&line).to_owned())
-    });
-    Ok(lines.collect::<darling::Result<Vec<_>>>()?.join("\n"))
+    let line = |attr: &Attribute| Ok(String::from_meta(&attr.meta)? + "\n");
+    attrs.iter().map(line).collect()
 }
 
-fn at(source: &str, error: &Error) -> String {
-    let LineColumn { line, column } = error.span().start();
-    format!("{source}:{line}:{}: {error}", column + 1)
+fn at(source: &str) -> impl Fn(Error) -> String {
+    move |error| {
+        let LineColumn { line, column } = error.span().start();
+        format!("{source}:{line}:{}: {error}", column + 1)
+    }
 }

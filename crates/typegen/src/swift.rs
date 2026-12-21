@@ -1,73 +1,79 @@
-//! Renders a schema as Swift `Codable` types.
+//! Swift `Codable` types.
 
 use ident_case::RenameRule;
 
-use crate::{Field, Result, Schema, Shape, Type, Variant, prefix_lines};
+use crate::{Field, Language, Variant, prefix_lines};
 
-const CONFORMANCES: &str = "Codable, Sendable, Equatable";
+/// A Swift file that declares every type as public and `Codable`.
+pub const SWIFT: Language = Language {
+    docs: |docs| prefix_lines("///", docs),
+    ty,
+    structure,
+    strings,
+    tagged,
+};
 
-/// The Swift file that declares every item of `schema`.
-pub fn swift(schema: &Schema) -> Result<String> {
-    let mut out = String::new();
-    for item in &schema.items {
-        let declaration = match &item.shape {
-            Shape::Struct(fields) => structure(&item.name, fields),
-            Shape::Enum {
-                tag: None,
-                variants,
-            } => Ok(strings(&item.name, variants)),
-            Shape::Enum {
-                tag: Some(tag),
-                variants,
-            } => tagged(&item.name, tag, variants),
-        };
-        let declaration = declaration.map_err(|error| format!("{}: {error}", item.name))?;
-        out += &format!("\n{}{declaration}", docs(&item.docs));
-    }
-    Ok(out)
+fn ty(name: &str, argument: &str) -> Option<String> {
+    Some(match name {
+        "bool" => "Bool".into(),
+        "String" => "String".into(),
+        "u16" => "UInt16".into(),
+        "u32" => "UInt32".into(),
+        "u64" | "usize" => "UInt64".into(),
+        // `Int` has 64 bits on every platform of the wire format.
+        "i64" | "isize" => "Int".into(),
+        "f32" => "Float".into(),
+        "f64" => "Double".into(),
+        "Option" => format!("{argument}?"),
+        "Vec" => format!("[{argument}]"),
+        "Map" => format!("[String: {argument}]"),
+        _ => return None,
+    })
 }
 
-fn structure(name: &str, fields: &[Field]) -> Result<String> {
+fn structure(name: &str, fields: &[Field]) -> String {
     let (mut properties, mut parameters) = (String::new(), Vec::new());
     let (mut assignments, mut encodes) = (String::new(), String::new());
-    for field in fields {
-        let (name, ty) = (ident(&field.name), ty(&field.ty)?);
-        let (mark, default, encode) = if field.optional {
+    for Field {
+        docs,
+        name,
+        ty,
+        optional,
+    } in fields
+    {
+        let (mark, default, encode) = if *optional {
             ("?", " = nil", "encodeIfPresent")
         } else {
             ("", "", "encode")
         };
-        properties += &format!("{}public let {name}: {ty}{mark}\n", docs(&field.docs));
-        parameters.push(format!("{name}: {ty}{mark}{default}"));
-        assignments += &format!("  self.{name} = {name}\n");
-        encodes += &format!("  try container.{encode}({name}, forKey: .{name})\n");
+        properties += &format!("{docs}public let `{name}`: {ty}{mark}\n");
+        parameters.push(format!("`{name}`: {ty}{mark}{default}"));
+        assignments += &format!("  self.`{name}` = `{name}`\n");
+        encodes += &format!("  try container.{encode}(`{name}`, forKey: .`{name}`)\n");
     }
-    let mut body = format!(
-        "{properties}\npublic init({}) {{\n{assignments}}}\n",
-        parameters.join(", ")
-    );
+    let parameters = parameters.join(", ");
     // The synthesized `encode(to:)` omits every `nil`; serde writes `null`.
-    if fields
-        .iter()
-        .any(|field| !field.optional && matches!(field.ty, Type::Nullable(_)))
-    {
-        body += &format!(
-            "\npublic func encode(to encoder: any Encoder) throws {{\n  \
-             var container = encoder.container(keyedBy: CodingKeys.self)\n{encodes}}}\n"
-        );
-    }
-    Ok(block("struct", name, CONFORMANCES, &body))
+    let body = format!(
+        "{properties}
+public init({parameters}) {{
+{assignments}}}
+
+public func encode(to encoder: any Encoder) throws {{
+  var container = encoder.container(keyedBy: CodingKeys.self)
+{encodes}}}
+"
+    );
+    block("struct", name, "", &body)
 }
 
 fn strings(name: &str, variants: &[Variant]) -> String {
-    let case = |v: &Variant| format!("{}case {} = {:?}\n", docs(&v.docs), case_name(v), v.name);
+    let case = |v: &Variant| format!("{}case {} = {:?}\n", v.docs, case_name(v), v.name);
     let body: String = variants.iter().map(case).collect();
-    let conformances = format!("String, {CONFORMANCES}, CaseIterable");
-    block("enum", name, &conformances, &body)
+    block("enum", name, "String, CaseIterable, ", &body)
 }
 
 /// An enum with one nested struct for the fields of each variant.
-fn tagged(name: &str, tag: &str, variants: &[Variant]) -> Result<String> {
+fn tagged(name: &str, tag: &str, variants: &[Variant]) -> String {
     let (mut cases, mut structs) = (String::new(), String::new());
     let (mut decodes, mut encodes) = (String::new(), String::new());
     for variant in variants {
@@ -75,13 +81,13 @@ fn tagged(name: &str, tag: &str, variants: &[Variant]) -> Result<String> {
         let (mut payload, mut decode, mut bind, mut encode) = Default::default();
         if !variant.fields.is_empty() {
             let name = RenameRule::PascalCase.apply_to_field(&variant.ident);
-            structs += &format!("\n{}", structure(&name, &variant.fields)?);
+            structs += &format!("\n{}", structure(&name, &variant.fields));
             payload = format!("({name})");
-            decode = format!("(try {name}(from: decoder))");
+            decode = "(try .init(from: decoder))";
             bind = "(let value)";
             encode = "\n    try value.encode(to: encoder)";
         }
-        cases += &format!("{}case {case}{payload}\n", docs(&variant.docs));
+        cases += &format!("{}case {case}{payload}\n", variant.docs);
         decodes += &format!("  case .{case}: self = .{case}{decode}\n");
         encodes += &format!(
             "  case .{case}{bind}:\n    try container.encode(Tag.{case}, forKey: .tag){encode}\n"
@@ -106,44 +112,16 @@ public func encode(to encoder: any Encoder) throws {{
 }}
 "
     );
-    Ok(block("enum", name, CONFORMANCES, &body))
+    block("enum", name, "", &body)
 }
 
-fn ty(ty: &Type) -> Result<String> {
-    Ok(match ty {
-        Type::Bool => "Bool".into(),
-        Type::String => "String".into(),
-        Type::Number(name) => match name.as_str() {
-            "f32" => "Float".into(),
-            "f64" => "Double".into(),
-            "isize" => "Int".into(),
-            "usize" => "UInt".into(),
-            // `i64` is `Int64`, `u32` is `UInt32`.
-            _ => name.replace('u', "UInt").replace('i', "Int"),
-        },
-        Type::Nullable(inner) => format!("{}?", self::ty(inner)?),
-        Type::List(inner) => format!("[{}]", self::ty(inner)?),
-        Type::Map(inner) => format!("[String: {}]", self::ty(inner)?),
-        Type::Named(name) => name.clone(),
-        Type::Unit | Type::Json => return Err("no Swift type".into()),
-    })
-}
-
+/// The camel case name in backticks, which also allow a reserved word.
 fn case_name(variant: &Variant) -> String {
-    ident(&RenameRule::CamelCase.apply_to_field(&variant.ident))
-}
-
-/// `name` in backticks, which also allow a reserved word.
-fn ident(name: &str) -> String {
-    format!("`{name}`")
-}
-
-fn docs(docs: &str) -> String {
-    prefix_lines("/// ", docs)
+    format!("`{}`", RenameRule::CamelCase.apply_to_field(&variant.ident))
 }
 
 /// A declaration with `body` indented.
 fn block(kind: &str, name: &str, conformances: &str, body: &str) -> String {
     let body = prefix_lines("  ", body);
-    format!("public {kind} {name}: {conformances} {{\n{body}}}\n")
+    format!("public {kind} {name}: {conformances}Codable, Sendable, Equatable {{\n{body}}}\n")
 }

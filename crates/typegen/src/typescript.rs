@@ -1,74 +1,68 @@
-//! Renders a schema as TypeScript types.
+//! TypeScript types.
 
-use crate::{Field, Schema, Shape, Type, Variant, prefix_lines};
+use crate::{Field, Language, Variant, prefix_lines};
 
-/// The TypeScript module that exports every item of `schema`.
-pub fn typescript(schema: &Schema) -> String {
-    let mut out = String::new();
-    for item in &schema.items {
-        let ty = match &item.shape {
-            Shape::Struct(fields) => format!(" {}", object("", fields)),
-            Shape::Enum { tag, variants } => {
-                let variant = |variant: &Variant| {
-                    let name = format!("{:?}", variant.name);
-                    let ty = match tag {
-                        Some(tag) => object(&format!("{tag}: {name}\n"), &variant.fields),
-                        None => name,
-                    };
-                    format!("{}| {ty}\n", docs(&variant.docs))
-                };
-                let variants: String = variants.iter().map(variant).collect();
-                format!("\n{}", prefix_lines("  ", &variants).trim_end())
-            }
-        };
-        out += &format!("\n{}export type {} ={ty}\n", docs(&item.docs), item.name);
+/// A TypeScript module that exports every type.
+pub const TYPESCRIPT: Language = Language {
+    docs,
+    ty,
+    structure: |name, fields| format!("export type {name} = {}\n", object("", fields)),
+    strings: |name, variants| union(name, variants, |variant| format!("{:?}", variant.name)),
+    tagged: |name, tag, variants| {
+        union(name, variants, |variant| {
+            object(&format!("{tag}: {:?}\n", variant.name), &variant.fields)
+        })
+    },
+};
+
+fn docs(docs: &str) -> String {
+    match docs.lines().collect::<Vec<_>>()[..] {
+        [] => String::new(),
+        [line] => format!("/**{line} */\n"),
+        _ => format!("/**\n{} */\n", prefix_lines(" *", docs)),
     }
-    out
 }
 
-fn ty(ty: &Type) -> String {
-    match ty {
-        Type::Unit => "null".into(),
-        Type::Bool => "boolean".into(),
-        Type::String => "string".into(),
+fn ty(name: &str, argument: &str) -> Option<String> {
+    Some(match name {
+        "()" => "null".into(),
+        "bool" => "boolean".into(),
+        "String" => "string".into(),
         // JSON.parse reads every number as a double. Integers are exact below 2^53.
-        Type::Number(_) => "number".into(),
-        Type::Json => "unknown".into(),
-        Type::Nullable(inner) => format!("{} | null", self::ty(inner)),
-        Type::List(inner) => format!("Array<{}>", self::ty(inner)),
-        Type::Map(inner) => format!("Record<string, {}>", self::ty(inner)),
-        Type::Named(name) => name.clone(),
-    }
+        "u16" | "u32" | "u64" | "usize" | "i64" | "isize" | "f32" | "f64" => "number".into(),
+        "Value" => "unknown".into(),
+        "Option" => format!("{argument} | null"),
+        "Vec" => format!("Array<{argument}>"),
+        "Map" => format!("Record<string, {argument}>"),
+        _ => return None,
+    })
+}
+
+/// A union with one member per variant.
+fn union(name: &str, variants: &[Variant], member: impl Fn(&Variant) -> String) -> String {
+    let members = variants
+        .iter()
+        .map(|variant| format!("{}| {}\n", variant.docs, member(variant)));
+    let members = prefix_lines("  ", &members.collect::<String>());
+    format!("export type {name} =\n{members}")
 }
 
 /// An object type with the member `first` and one member per field.
 fn object(first: &str, fields: &[Field]) -> String {
     let mut members = first.to_owned();
-    for field in fields {
+    for Field {
+        docs,
+        name,
+        ty,
+        optional,
+    } in fields
+    {
         // With `exactOptionalPropertyTypes`, `?` alone rejects `undefined`.
-        let (mark, or) = if field.optional {
-            ("?", " | undefined")
+        members += &if *optional {
+            format!("{docs}{name}?: {ty} | undefined\n")
         } else {
-            ("", "")
+            format!("{docs}{name}: {ty}\n")
         };
-        let (docs, name, ty) = (docs(&field.docs), key(&field.name), ty(&field.ty));
-        members += &format!("{docs}{name}{mark}: {ty}{or}\n");
     }
     format!("{{\n{}}}", prefix_lines("  ", &members))
-}
-
-fn key(name: &str) -> String {
-    if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-        name.into()
-    } else {
-        format!("{name:?}")
-    }
-}
-
-fn docs(docs: &str) -> String {
-    match docs.lines().count() {
-        0 => String::new(),
-        1 => format!("/** {docs} */\n"),
-        _ => format!("/**\n{} */\n", prefix_lines(" * ", docs)),
-    }
 }

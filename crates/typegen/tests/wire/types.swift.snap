@@ -1,6 +1,6 @@
 
 /// Where a note lives.
-public enum Place: String, Codable, Sendable, Equatable, CaseIterable {
+public enum Place: String, CaseIterable, Codable, Sendable, Equatable {
   case `localDisk` = "local-disk"
   case `cloud` = "cloud"
   case `other` = "x:other"
@@ -48,9 +48,14 @@ public enum Change: Codable, Sendable, Equatable {
     public init(`newNote`: Note) {
       self.`newNote` = `newNote`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`newNote`, forKey: .`newNote`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// A new or changed note.
     case `noteSaved` = "noteSaved"
     case `allGone` = "allGone"
@@ -61,7 +66,7 @@ public enum Change: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`noteSaved`: self = .`noteSaved`(try NoteSaved(from: decoder))
+    case .`noteSaved`: self = .`noteSaved`(try .init(from: decoder))
     case .`allGone`: self = .`allGone`
     }
   }

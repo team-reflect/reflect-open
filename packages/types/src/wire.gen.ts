@@ -1983,90 +1983,742 @@ export type AgentSkillStatus = {
   installState: AgentSkillInstallState
 }
 
-export type ShellCommands =
+export type CommandResults =
+  | {
+    command: "settings_load"
+    result: Record<string, unknown>
+  }
+  | {
+    command: "settings_save"
+    result: null
+  }
+  | {
+    command: "recent_graphs"
+    result: Array<RecentGraph>
+  }
+  | {
+    command: "forget_recent"
+    result: null
+  }
+  | {
+    command: "secret_set"
+    result: null
+  }
+  | {
+    command: "secret_get"
+    result: string | null
+  }
+  | {
+    command: "secret_delete"
+    result: null
+  }
+  | {
+    command: "background_task_begin"
+    result: string | null
+  }
+  | {
+    command: "background_task_end"
+    result: null
+  }
+  | {
+    command: "mobile_storage"
+    result: MobileStorageInfo
+  }
+  | {
+    command: "mobile_storage_local"
+    result: string
+  }
+  | {
+    command: "icloud_download_pending"
+    result: number
+  }
+  | {
+    command: "icloud_pending_count"
+    result: number
+  }
+  | {
+    command: "icloud_first_pending"
+    result: string | null
+  }
+  | {
+    command: "icloud_request_downloads"
+    result: number
+  }
+  | {
+    command: "icloud_status"
+    result: IcloudStatus
+  }
+  | {
+    command: "icloud_adopt_graph"
+    result: string
+  }
+  | {
+    command: "icloud_conflicts_scan"
+    result: IcloudSweepOutcome
+  }
+  | {
+    command: "icloud_watch_start"
+    result: null
+  }
+  | {
+    command: "icloud_watch_stop"
+    result: null
+  }
+  | {
+    command: "contacts_authorization_status"
+    result: ContactsAuthorization
+  }
+  | {
+    command: "contacts_request_access"
+    result: boolean
+  }
+  | {
+    command: "contacts_lookup_by_email"
+    result: Array<ContactMatch>
+  }
+  | {
+    command: "contacts_lookup_by_name"
+    result: Array<ContactMatch>
+  }
+  | {
+    command: "capture_host_register"
+    result: null
+  }
+  | {
+    command: "capture_inbox_list"
+    result: Array<FileMeta>
+  }
+  | {
+    command: "capture_inbox_spool"
+    result: null
+  }
+  | {
+    command: "capture_inbox_read"
+    result: string
+  }
+  | {
+    command: "capture_inbox_remove"
+    result: null
+  }
+  | {
+    command: "capture_inbox_reject"
+    result: null
+  }
+  | {
+    command: "capture_shared_inbox_relay"
+    result: number
+  }
+  | {
+    command: "capture_quick_note_defaults_write"
+    result: null
+  }
+  | {
+    command: "capture_screenshot_promote"
+    result: null
+  }
+  | {
+    command: "capture_link_preview"
+    result: string | null
+  }
+  | {
+    command: "capture_meta_fetch"
+    result: string
+  }
+  | {
+    command: "capture_oembed_fetch"
+    result: string
+  }
+  | {
+    command: "link_preview_fetch_html"
+    result: LinkPreviewHtml
+  }
+  | {
+    command: "link_preview_fetch_icon"
+    result: string
+  }
+  | {
+    command: "chatgpt_sign_in_start"
+    result: ChatGptSignInStarted
+  }
+  | {
+    command: "chatgpt_sign_in_finish"
+    result: ChatGptAccount
+  }
+  | {
+    command: "chatgpt_sign_in_cancel"
+    result: null
+  }
+  | {
+    command: "chatgpt_access_token"
+    result: ChatGptToken
+  }
+  | {
+    command: "chatgpt_models"
+    result: Array<ChatGptModel>
+  }
+  | {
+    command: "chatgpt_remove"
+    result: null
+  }
+  | {
+    command: "embed_status"
+    result: EmbedStatus
+  }
+  | {
+    command: "embed_ensure"
+    result: EmbedStatus
+  }
+  | {
+    command: "embed_unload"
+    result: null
+  }
+  | {
+    command: "embed_model_downloaded"
+    result: boolean
+  }
+  | {
+    command: "embed_query"
+    result: Array<number>
+  }
+  | {
+    command: "embed_note_chunks"
+    result: number
+  }
+  | {
+    command: "watch_start"
+    result: null
+  }
+  | {
+    command: "watch_stop"
+    result: null
+  }
+  | {
+    command: "index_open"
+    result: number
+  }
+  | {
+    command: "index_reconcile_scan"
+    result: ReconcileScan
+  }
+  | {
+    command: "note_move_indexed"
+    result: null
+  }
+  | {
+    command: "git_status"
+    result: GitStatus
+  }
+  | {
+    command: "git_setup"
+    result: GitStatus
+  }
+  | {
+    command: "git_disconnect"
+    result: GitStatus
+  }
+  | {
+    command: "git_clone"
+    result: null
+  }
+  | {
+    command: "git_commit_all"
+    result: CommitOutcome
+  }
+  | {
+    command: "git_fetch"
+    result: RemoteDelta
+  }
+  | {
+    command: "git_remote_head"
+    result: RemoteTip
+  }
+  | {
+    command: "git_pull"
+    result: PullOutcome
+  }
+  | {
+    command: "git_push"
+    result: PushOutcome
+  }
+  | {
+    command: "graph_create"
+    result: GraphInfo
+  }
+  | {
+    command: "graph_import_reflect_v1_zip"
+    result: GraphImportSummary
+  }
+  | {
+    command: "graph_import_cancel"
+    result: null
+  }
+  | {
+    command: "graph_open"
+    result: GraphInfo
+  }
+  | {
+    command: "graph_delete"
+    result: null
+  }
+  | {
+    command: "note_read"
+    result: NoteRead
+  }
+  | {
+    command: "note_read_local"
+    result: LocalNoteRead
+  }
+  | {
+    command: "note_write"
+    result: NoteWriteOutcome
+  }
+  | {
+    command: "note_create"
+    result: NoteCreateOutcome
+  }
+  | {
+    command: "note_exists"
+    result: boolean
+  }
+  | {
+    command: "note_delete"
+    result: null
+  }
+  | {
+    command: "asset_write"
+    result: null
+  }
+  | {
+    command: "asset_read"
+    result: string
+  }
+  | {
+    command: "asset_open"
+    result: null
+  }
+  | {
+    command: "asset_reveal"
+    result: null
+  }
+  | {
+    command: "audio_memo_delete"
+    result: null
+  }
+  | {
+    command: "transcript_cache_read"
+    result: string
+  }
+  | {
+    command: "transcript_cache_write"
+    result: null
+  }
+  | {
+    command: "dir_list"
+    result: Array<FileMeta>
+  }
+  | {
+    command: "list_files"
+    result: Array<FileMeta>
+  }
+  | {
+    command: "list_attachments"
+    result: Array<FileMeta>
+  }
+  | {
+    command: "vault_scan_stats"
+    result: VaultScanStats
+  }
+  | {
+    command: "asset_upload_begin"
+    result: string
+  }
+  | {
+    command: "asset_upload_commit"
+    result: string
+  }
+  | {
+    command: "asset_upload_commit_path"
+    result: null
+  }
+  | {
+    command: "asset_upload_abort"
+    result: null
+  }
+  | {
+    command: "asset_import"
+    result: string
+  }
+  | {
+    command: "audio_memo_import"
+    result: null
+  }
+  | {
+    command: "x_archive_write"
+    result: null
+  }
+  | {
+    command: "x_archive_resolve"
+    result: unknown | null
+  }
+  | {
+    command: "x_archive_owners"
+    result: Array<string>
+  }
+  | {
+    command: "x_syndication_fetch"
+    result: unknown | null
+  }
+  | {
+    command: "index_apply"
+    result: IndexCommit
+  }
+  | {
+    command: "index_apply_batch"
+    result: IndexCommit
+  }
+  | {
+    command: "index_remove"
+    result: IndexCommit
+  }
+  | {
+    command: "index_clear"
+    result: IndexCommit
+  }
+  | {
+    command: "index_move"
+    result: IndexCommit
+  }
+  | {
+    command: "index_touch"
+    result: IndexCommit
+  }
+  | {
+    command: "index_announce"
+    result: null
+  }
+  | {
+    command: "index_meta_set"
+    result: null
+  }
+  | {
+    command: "chat_message_save"
+    result: null
+  }
+  | {
+    command: "chat_conversation_delete"
+    result: null
+  }
+  | {
+    command: "note_visit_record"
+    result: null
+  }
+  | {
+    command: "index_meta_get"
+    result: string | null
+  }
+  | {
+    command: "index_graph_stats"
+    result: GraphStats
+  }
+  | {
+    command: "index_note"
+    result: NoteRow | null
+  }
+  | {
+    command: "index_pinned_notes"
+    result: Array<PinnedNoteRow>
+  }
+  | {
+    command: "index_templates"
+    result: Array<TemplateEntry>
+  }
+  | {
+    command: "index_file_facts"
+    result: Array<NoteFileFacts>
+  }
+  | {
+    command: "index_note_ids"
+    result: Array<NoteId>
+  }
+  | {
+    command: "index_random_note"
+    result: string | null
+  }
+  | {
+    command: "index_resolve_target"
+    result: string | null
+  }
+  | {
+    command: "index_path_taken"
+    result: boolean
+  }
+  | {
+    command: "index_asset_owners"
+    result: Array<string>
+  }
+  | {
+    command: "index_person_owners"
+    result: Array<string>
+  }
+  | {
+    command: "index_embeddable_notes"
+    result: Array<EmbeddableNote>
+  }
+  | {
+    command: "index_note_count"
+    result: number
+  }
+  | {
+    command: "index_note_tags"
+    result: Array<TagFacet>
+  }
+  | {
+    command: "index_tasks"
+    result: TaskRead
+  }
+  | {
+    command: "index_resolve_wiki"
+    result: string | null
+  }
+  | {
+    command: "index_wiki_target_match"
+    result: WikiClaimMatch | null
+  }
+  | {
+    command: "index_notes_by_path_key"
+    result: Array<string>
+  }
+  | {
+    command: "index_link_sources"
+    result: Array<string>
+  }
+  | {
+    command: "index_path_link_sources"
+    result: Array<string>
+  }
+  | {
+    command: "index_wiki_address_note"
+    result: WikiTitleCandidate | null
+  }
+  | {
+    command: "index_backlinks"
+    result: Array<Backlink>
+  }
+  | {
+    command: "index_backlink_page"
+    result: BacklinkPage
+  }
+  | {
+    command: "index_suggest_tags"
+    result: Array<TagFacet>
+  }
+  | {
+    command: "index_wiki_candidates"
+    result: WikiCandidates
+  }
+  | {
+    command: "index_wiki_key_winners"
+    result: Array<WikiKeyWinner>
+  }
+  | {
+    command: "index_wiki_winning_aliases"
+    result: Array<WikiWinningAlias>
+  }
+  | {
+    command: "index_note_privacy"
+    result: Array<NotePrivacy>
+  }
+  | {
+    command: "embed_related_chunks"
+    result: Array<Array<ChunkHit>>
+  }
+  | {
+    command: "embed_semantic_chunks"
+    result: Array<ChunkHit>
+  }
+  | {
+    command: "index_search"
+    result: Array<SearchHitRow>
+  }
+  | {
+    command: "index_daily_dates"
+    result: Array<string>
+  }
+  | {
+    command: "index_daily_notes"
+    result: Array<DailyNoteRow>
+  }
+  | {
+    command: "chat_conversations"
+    result: Array<ChatConversation>
+  }
+  | {
+    command: "chat_messages"
+    result: Array<ChatMessageRow>
+  }
+  | {
+    command: "index_visited_notes"
+    result: Array<VisitedNote>
+  }
+  | {
+    command: "skill_status"
+    result: AgentSkillStatus
+  }
+  | {
+    command: "skill_install"
+    result: AgentSkillStatus
+  }
+  | {
+    command: "skill_uninstall"
+    result: AgentSkillStatus
+  }
+  | {
+    command: "menu_install_paste_and_match_style"
+    result: null
+  }
+  | {
+    command: "quit_confirm"
+    result: null
+  }
+  | {
+    command: "flush_windows"
+    result: null
+  }
+  | {
+    command: "open_note_window"
+    result: null
+  }
+  | {
+    command: "window_bootstrap"
+    result: WindowBootstrap
+  }
+  | {
+    command: "close_note_windows"
+    result: null
+  }
+  | {
+    command: "reveal_main_window"
+    result: null
+  }
+  | {
+    command: "focus_main_window"
+    result: null
+  }
+  | {
+    command: "toggle_devtools"
+    result: null
+  }
+  | {
+    command: "reveal_logs"
+    result: null
+  }
+  | {
+    command: "calendar_authorization_status"
+    result: CalendarAuthorizationStatus
+  }
+  | {
+    command: "calendar_request_access"
+    result: boolean
+  }
+  | {
+    command: "calendar_list_calendars"
+    result: Array<CalendarInfo>
+  }
+  | {
+    command: "calendar_list_events"
+    result: Array<CalendarEvent>
+  }
   | {
     command: "plugin:recording|start_recording"
-    request: StartRecordingOptions
+    result: RecordingSessionStart
   }
   | {
     command: "plugin:recording|stop_recording"
+    result: RecordingStopResponse
   }
   | {
     command: "plugin:recording|cancel_recording"
+    result: null
   }
   | {
     command: "plugin:recording|recording_status"
+    result: RecordingStatus
   }
   | {
     command: "plugin:recording|list_staged"
+    result: StagedRecordingList
   }
   | {
     command: "plugin:recording|delete_staged"
-    request: StagedRecordingPath
+    result: null
   }
   | {
     command: "plugin:recording|actions_ready"
+    result: null
   }
   | {
     command: "plugin:recording|action_performed"
+    result: null
   }
   | {
     command: "plugin:web-auth|start"
-    payload: WebAuthOptions
+    result: WebAuthCallback
   }
   | {
     command: "plugin:mobile-haptics|impact_light"
+    result: null
   }
   | {
     command: "plugin:network|status"
+    result: NetworkStatus
   }
   | {
     command: "plugin:mobile-dialog|confirm"
-    title: string
-    message: string
-    confirm: string
-    cancel: string
-    destructive: boolean
+    result: boolean
   }
   | {
     command: "plugin:screen|keep_awake"
-    keepAwake: boolean
+    result: null
   }
   | {
     command: "plugin:app-store|get_environment"
+    result: AppStoreEnvironmentReply
   }
   | {
     command: "plugin:app-store|sync"
+    result: null
   }
   | {
     command: "plugin:app-store|present_offer_code_redeem_sheet"
+    result: null
   }
   | {
     command: "plugin:app-store|request_review"
+    result: null
   }
   | {
     command: "plugin:iap|get_products"
-    payload: IapProductsQuery
+    result: IapProducts
   }
   | {
     command: "plugin:iap|purchase"
-    payload: IapProductQuery
+    result: null
   }
   | {
     command: "plugin:iap|get_product_status"
-    payload: IapProductQuery
+    result: IapProductStatus
   }
   | {
     command: "host.log"
-    level: HostLogLevel
-    message: string
+    result: null
   }
   | {
     command: "host.open_url"
-    url: string
+    result: null
   }
   | {
     command: "host.share_logs"
+    result: null
   }
 
 export type CoreCommands =
@@ -2500,66 +3152,63 @@ export type CoreCommands =
     postId: string
   }
 
-export type IndexWriteCommands =
+export type DesktopCommands =
   | {
-    command: "index_apply"
-    note: IndexedNote
+    command: "skill_status"
+  }
+  | {
+    command: "skill_install"
     generation: number
   }
   | {
-    command: "index_apply_batch"
-    notes: Array<IndexedNote>
+    command: "skill_uninstall"
     generation: number
   }
   | {
-    command: "index_remove"
-    path: string
-    generation: number
+    command: "menu_install_paste_and_match_style"
   }
   | {
-    command: "index_clear"
-    generation: number
+    command: "quit_confirm"
   }
   | {
-    command: "index_move"
-    from: string
-    to: string
-    generation: number
-    toAddress: MovedNoteAddress
+    command: "flush_windows"
   }
   | {
-    command: "index_touch"
-    entries: Array<IndexTouch>
-    generation: number
+    command: "open_note_window"
+    deepLink: string
   }
   | {
-    command: "index_announce"
-    seq: number
-    paths: Array<string> | null
-    generation: number
+    command: "window_bootstrap"
   }
   | {
-    command: "index_meta_set"
-    key: string
-    value: string
-    generation: number
+    command: "close_note_windows"
   }
   | {
-    command: "chat_message_save"
-    conversation: ChatConversation
-    message: ChatMessageRow
-    generation: number
+    command: "reveal_main_window"
   }
   | {
-    command: "chat_conversation_delete"
-    id: string
-    generation: number
+    command: "focus_main_window"
   }
   | {
-    command: "note_visit_record"
-    path: string
-    visitedMs: number
-    generation: number
+    command: "toggle_devtools"
+  }
+  | {
+    command: "reveal_logs"
+  }
+  | {
+    command: "calendar_authorization_status"
+  }
+  | {
+    command: "calendar_request_access"
+  }
+  | {
+    command: "calendar_list_calendars"
+  }
+  | {
+    command: "calendar_list_events"
+    start: number
+    end: number
+    calendarIds: Array<string>
   }
 
 export type IndexReadCommands =
@@ -2719,248 +3368,150 @@ export type IndexReadCommands =
     limit: number
   }
 
-export type DesktopCommands =
+export type IndexWriteCommands =
   | {
-    command: "skill_status"
-  }
-  | {
-    command: "skill_install"
+    command: "index_apply"
+    note: IndexedNote
     generation: number
   }
   | {
-    command: "skill_uninstall"
+    command: "index_apply_batch"
+    notes: Array<IndexedNote>
     generation: number
   }
   | {
-    command: "menu_install_paste_and_match_style"
+    command: "index_remove"
+    path: string
+    generation: number
   }
   | {
-    command: "quit_confirm"
+    command: "index_clear"
+    generation: number
   }
   | {
-    command: "flush_windows"
+    command: "index_move"
+    from: string
+    to: string
+    generation: number
+    toAddress: MovedNoteAddress
   }
   | {
-    command: "open_note_window"
-    deepLink: string
+    command: "index_touch"
+    entries: Array<IndexTouch>
+    generation: number
   }
   | {
-    command: "window_bootstrap"
+    command: "index_announce"
+    seq: number
+    paths: Array<string> | null
+    generation: number
   }
   | {
-    command: "close_note_windows"
+    command: "index_meta_set"
+    key: string
+    value: string
+    generation: number
   }
   | {
-    command: "reveal_main_window"
+    command: "chat_message_save"
+    conversation: ChatConversation
+    message: ChatMessageRow
+    generation: number
   }
   | {
-    command: "focus_main_window"
+    command: "chat_conversation_delete"
+    id: string
+    generation: number
   }
   | {
-    command: "toggle_devtools"
-  }
-  | {
-    command: "reveal_logs"
-  }
-  | {
-    command: "calendar_authorization_status"
-  }
-  | {
-    command: "calendar_request_access"
-  }
-  | {
-    command: "calendar_list_calendars"
-  }
-  | {
-    command: "calendar_list_events"
-    start: number
-    end: number
-    calendarIds: Array<string>
+    command: "note_visit_record"
+    path: string
+    visitedMs: number
+    generation: number
   }
 
-export type CommandResults = {
-  settings_load: Record<string, unknown>
-  settings_save: null
-  recent_graphs: Array<RecentGraph>
-  forget_recent: null
-  secret_set: null
-  secret_get: string | null
-  secret_delete: null
-  background_task_begin: string | null
-  background_task_end: null
-  mobile_storage: MobileStorageInfo
-  mobile_storage_local: string
-  icloud_download_pending: number
-  icloud_pending_count: number
-  icloud_first_pending: string | null
-  icloud_request_downloads: number
-  icloud_status: IcloudStatus
-  icloud_adopt_graph: string
-  icloud_conflicts_scan: IcloudSweepOutcome
-  icloud_watch_start: null
-  icloud_watch_stop: null
-  contacts_authorization_status: ContactsAuthorization
-  contacts_request_access: boolean
-  contacts_lookup_by_email: Array<ContactMatch>
-  contacts_lookup_by_name: Array<ContactMatch>
-  capture_host_register: null
-  capture_inbox_list: Array<FileMeta>
-  capture_inbox_spool: null
-  capture_inbox_read: string
-  capture_inbox_remove: null
-  capture_inbox_reject: null
-  capture_shared_inbox_relay: number
-  capture_quick_note_defaults_write: null
-  capture_screenshot_promote: null
-  capture_link_preview: string | null
-  capture_meta_fetch: string
-  capture_oembed_fetch: string
-  link_preview_fetch_html: LinkPreviewHtml
-  link_preview_fetch_icon: string
-  chatgpt_sign_in_start: ChatGptSignInStarted
-  chatgpt_sign_in_finish: ChatGptAccount
-  chatgpt_sign_in_cancel: null
-  chatgpt_access_token: ChatGptToken
-  chatgpt_models: Array<ChatGptModel>
-  chatgpt_remove: null
-  embed_status: EmbedStatus
-  embed_ensure: EmbedStatus
-  embed_unload: null
-  embed_model_downloaded: boolean
-  embed_query: Array<number>
-  embed_note_chunks: number
-  watch_start: null
-  watch_stop: null
-  index_open: number
-  index_reconcile_scan: ReconcileScan
-  note_move_indexed: null
-  git_status: GitStatus
-  git_setup: GitStatus
-  git_disconnect: GitStatus
-  git_clone: null
-  git_commit_all: CommitOutcome
-  git_fetch: RemoteDelta
-  git_remote_head: RemoteTip
-  git_pull: PullOutcome
-  git_push: PushOutcome
-  graph_create: GraphInfo
-  graph_import_reflect_v1_zip: GraphImportSummary
-  graph_import_cancel: null
-  graph_open: GraphInfo
-  graph_delete: null
-  note_read: NoteRead
-  note_read_local: LocalNoteRead
-  note_write: NoteWriteOutcome
-  note_create: NoteCreateOutcome
-  note_exists: boolean
-  note_delete: null
-  asset_write: null
-  asset_read: string
-  asset_open: null
-  asset_reveal: null
-  audio_memo_delete: null
-  transcript_cache_read: string
-  transcript_cache_write: null
-  dir_list: Array<FileMeta>
-  list_files: Array<FileMeta>
-  list_attachments: Array<FileMeta>
-  vault_scan_stats: VaultScanStats
-  asset_upload_begin: string
-  asset_upload_commit: string
-  asset_upload_commit_path: null
-  asset_upload_abort: null
-  asset_import: string
-  audio_memo_import: null
-  x_archive_write: null
-  x_archive_resolve: unknown | null
-  x_archive_owners: Array<string>
-  x_syndication_fetch: unknown | null
-  index_apply: IndexCommit
-  index_apply_batch: IndexCommit
-  index_remove: IndexCommit
-  index_clear: IndexCommit
-  index_move: IndexCommit
-  index_touch: IndexCommit
-  index_announce: null
-  index_meta_set: null
-  chat_message_save: null
-  chat_conversation_delete: null
-  note_visit_record: null
-  index_meta_get: string | null
-  index_graph_stats: GraphStats
-  index_note: NoteRow | null
-  index_pinned_notes: Array<PinnedNoteRow>
-  index_templates: Array<TemplateEntry>
-  index_file_facts: Array<NoteFileFacts>
-  index_note_ids: Array<NoteId>
-  index_random_note: string | null
-  index_resolve_target: string | null
-  index_path_taken: boolean
-  index_asset_owners: Array<string>
-  index_person_owners: Array<string>
-  index_embeddable_notes: Array<EmbeddableNote>
-  index_note_count: number
-  index_note_tags: Array<TagFacet>
-  index_tasks: TaskRead
-  index_resolve_wiki: string | null
-  index_wiki_target_match: WikiClaimMatch | null
-  index_notes_by_path_key: Array<string>
-  index_link_sources: Array<string>
-  index_path_link_sources: Array<string>
-  index_wiki_address_note: WikiTitleCandidate | null
-  index_backlinks: Array<Backlink>
-  index_backlink_page: BacklinkPage
-  index_suggest_tags: Array<TagFacet>
-  index_wiki_candidates: WikiCandidates
-  index_wiki_key_winners: Array<WikiKeyWinner>
-  index_wiki_winning_aliases: Array<WikiWinningAlias>
-  index_note_privacy: Array<NotePrivacy>
-  embed_related_chunks: Array<Array<ChunkHit>>
-  embed_semantic_chunks: Array<ChunkHit>
-  index_search: Array<SearchHitRow>
-  index_daily_dates: Array<string>
-  index_daily_notes: Array<DailyNoteRow>
-  chat_conversations: Array<ChatConversation>
-  chat_messages: Array<ChatMessageRow>
-  index_visited_notes: Array<VisitedNote>
-  skill_status: AgentSkillStatus
-  skill_install: AgentSkillStatus
-  skill_uninstall: AgentSkillStatus
-  menu_install_paste_and_match_style: null
-  quit_confirm: null
-  flush_windows: null
-  open_note_window: null
-  window_bootstrap: WindowBootstrap
-  close_note_windows: null
-  reveal_main_window: null
-  focus_main_window: null
-  toggle_devtools: null
-  reveal_logs: null
-  calendar_authorization_status: CalendarAuthorizationStatus
-  calendar_request_access: boolean
-  calendar_list_calendars: Array<CalendarInfo>
-  calendar_list_events: Array<CalendarEvent>
-  "plugin:recording|start_recording": RecordingSessionStart
-  "plugin:recording|stop_recording": RecordingStopResponse
-  "plugin:recording|cancel_recording": null
-  "plugin:recording|recording_status": RecordingStatus
-  "plugin:recording|list_staged": StagedRecordingList
-  "plugin:recording|delete_staged": null
-  "plugin:recording|actions_ready": null
-  "plugin:recording|action_performed": null
-  "plugin:web-auth|start": WebAuthCallback
-  "plugin:mobile-haptics|impact_light": null
-  "plugin:network|status": NetworkStatus
-  "plugin:mobile-dialog|confirm": boolean
-  "plugin:screen|keep_awake": null
-  "plugin:app-store|get_environment": AppStoreEnvironmentReply
-  "plugin:app-store|sync": null
-  "plugin:app-store|present_offer_code_redeem_sheet": null
-  "plugin:app-store|request_review": null
-  "plugin:iap|get_products": IapProducts
-  "plugin:iap|purchase": null
-  "plugin:iap|get_product_status": IapProductStatus
-  "host.log": null
-  "host.open_url": null
-  "host.share_logs": null
-}
+export type ShellCommands =
+  | {
+    command: "plugin:recording|start_recording"
+    request: StartRecordingOptions
+  }
+  | {
+    command: "plugin:recording|stop_recording"
+  }
+  | {
+    command: "plugin:recording|cancel_recording"
+  }
+  | {
+    command: "plugin:recording|recording_status"
+  }
+  | {
+    command: "plugin:recording|list_staged"
+  }
+  | {
+    command: "plugin:recording|delete_staged"
+    request: StagedRecordingPath
+  }
+  | {
+    command: "plugin:recording|actions_ready"
+  }
+  | {
+    command: "plugin:recording|action_performed"
+  }
+  | {
+    command: "plugin:web-auth|start"
+    payload: WebAuthOptions
+  }
+  | {
+    command: "plugin:mobile-haptics|impact_light"
+  }
+  | {
+    command: "plugin:network|status"
+  }
+  | {
+    command: "plugin:mobile-dialog|confirm"
+    title: string
+    message: string
+    confirm: string
+    cancel: string
+    destructive: boolean
+  }
+  | {
+    command: "plugin:screen|keep_awake"
+    keepAwake: boolean
+  }
+  | {
+    command: "plugin:app-store|get_environment"
+  }
+  | {
+    command: "plugin:app-store|sync"
+  }
+  | {
+    command: "plugin:app-store|present_offer_code_redeem_sheet"
+  }
+  | {
+    command: "plugin:app-store|request_review"
+  }
+  | {
+    command: "plugin:iap|get_products"
+    payload: IapProductsQuery
+  }
+  | {
+    command: "plugin:iap|purchase"
+    payload: IapProductQuery
+  }
+  | {
+    command: "plugin:iap|get_product_status"
+    payload: IapProductQuery
+  }
+  | {
+    command: "host.log"
+    level: HostLogLevel
+    message: string
+  }
+  | {
+    command: "host.open_url"
+    url: string
+  }
+  | {
+    command: "host.share_logs"
+  }

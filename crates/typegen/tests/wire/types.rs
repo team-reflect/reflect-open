@@ -19,7 +19,7 @@ pub struct Note {
     pub r#default: Option<bool>,
     #[serde(default)]
     pub tags: Vec<String>,
-    pub places: BTreeMap<String, Place>,
+    pub places: Map<String, Place>,
     #[serde(skip)]
     pub cached: bool,
 }

@@ -3,7 +3,7 @@
 
 /// The EventKit authorization state for events. Only `FullAccess` lets
 /// Reflect read events.
-public enum CalendarAuthorizationStatus: String, Codable, Sendable, Equatable, CaseIterable {
+public enum CalendarAuthorizationStatus: String, CaseIterable, Codable, Sendable, Equatable {
   case `notDetermined` = "notDetermined"
   case `restricted` = "restricted"
   case `denied` = "denied"
@@ -39,7 +39,7 @@ public struct CalendarInfo: Codable, Sendable, Equatable {
 }
 
 /// An attendee's response to an invite.
-public enum CalendarAttendeeStatus: String, Codable, Sendable, Equatable, CaseIterable {
+public enum CalendarAttendeeStatus: String, CaseIterable, Codable, Sendable, Equatable {
   case `accepted` = "accepted"
   case `declined` = "declined"
   case `tentative` = "tentative"
@@ -78,7 +78,7 @@ public struct CalendarAttendee: Codable, Sendable, Equatable {
 }
 
 /// How an event blocks the user's time.
-public enum CalendarAvailability: String, Codable, Sendable, Equatable, CaseIterable {
+public enum CalendarAvailability: String, CaseIterable, Codable, Sendable, Equatable {
   case `busy` = "busy"
   case `free` = "free"
   case `tentative` = "tentative"
@@ -115,10 +115,24 @@ public struct CalendarEvent: Codable, Sendable, Equatable {
     self.`canceled` = `canceled`
     self.`attendees` = `attendees`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`calendarId`, forKey: .`calendarId`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`startsAt`, forKey: .`startsAt`)
+    try container.encode(`endsAt`, forKey: .`endsAt`)
+    try container.encode(`allDay`, forKey: .`allDay`)
+    try container.encode(`recurring`, forKey: .`recurring`)
+    try container.encode(`availability`, forKey: .`availability`)
+    try container.encode(`canceled`, forKey: .`canceled`)
+    try container.encode(`attendees`, forKey: .`attendees`)
+  }
 }
 
 /// Who produced a link capture.
-public enum CaptureSource: String, Codable, Sendable, Equatable, CaseIterable {
+public enum CaptureSource: String, CaseIterable, Codable, Sendable, Equatable {
   case `extension` = "extension"
   case `iosShare` = "ios-share"
 }
@@ -156,6 +170,21 @@ public struct LinkCaptureEnvelope: Codable, Sendable, Equatable {
     self.`capturedAt` = `capturedAt`
     self.`source` = `source`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`version`, forKey: .`version`)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`url`, forKey: .`url`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encodeIfPresent(`selection`, forKey: .`selection`)
+    try container.encodeIfPresent(`contentText`, forKey: .`contentText`)
+    try container.encodeIfPresent(`metaDescription`, forKey: .`metaDescription`)
+    try container.encodeIfPresent(`note`, forKey: .`note`)
+    try container.encodeIfPresent(`screenshotRef`, forKey: .`screenshotRef`)
+    try container.encode(`capturedAt`, forKey: .`capturedAt`)
+    try container.encode(`source`, forKey: .`source`)
+  }
 }
 
 /// The browser extension's message to the native host: an envelope and an
@@ -169,17 +198,23 @@ public struct CaptureWireMessage: Codable, Sendable, Equatable {
     self.`envelope` = `envelope`
     self.`screenshotBase64` = `screenshotBase64`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`envelope`, forKey: .`envelope`)
+    try container.encodeIfPresent(`screenshotBase64`, forKey: .`screenshotBase64`)
+  }
 }
 
 /// Where a text capture lands in the daily note.
-public enum TextCaptureKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum TextCaptureKind: String, CaseIterable, Codable, Sendable, Equatable {
   case `append` = "append"
   case `checkbox` = "checkbox"
   case `task` = "task"
 }
 
 /// Who produced a text capture.
-public enum TextCaptureSource: String, Codable, Sendable, Equatable, CaseIterable {
+public enum TextCaptureSource: String, CaseIterable, Codable, Sendable, Equatable {
   case `deepLink` = "deep-link"
   case `iosShare` = "ios-share"
   case `iosIntent` = "ios-intent"
@@ -209,10 +244,21 @@ public struct TextCaptureEnvelope: Codable, Sendable, Equatable {
     self.`capturedAt` = `capturedAt`
     self.`source` = `source`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`version`, forKey: .`version`)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encodeIfPresent(`parent`, forKey: .`parent`)
+    try container.encode(`capturedAt`, forKey: .`capturedAt`)
+    try container.encode(`source`, forKey: .`source`)
+  }
 }
 
 /// Why a capture was not spooled.
-public enum CaptureErrorCode: String, Codable, Sendable, Equatable, CaseIterable {
+public enum CaptureErrorCode: String, CaseIterable, Codable, Sendable, Equatable {
   /// The app has never opened a graph on this machine.
   case `noGraph` = "no-graph"
   case `invalidPayload` = "invalid-payload"
@@ -235,6 +281,14 @@ public struct CaptureAck: Codable, Sendable, Equatable {
     self.`status` = `status`
     self.`code` = `code`
     self.`message` = `message`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`ok`, forKey: .`ok`)
+    try container.encodeIfPresent(`status`, forKey: .`status`)
+    try container.encodeIfPresent(`code`, forKey: .`code`)
+    try container.encodeIfPresent(`message`, forKey: .`message`)
   }
 }
 
@@ -277,10 +331,16 @@ public struct QuickNoteDefaultsFile: Codable, Sendable, Equatable {
     self.`version` = `version`
     self.`parent` = `parent`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`version`, forKey: .`version`)
+    try container.encode(`parent`, forKey: .`parent`)
+  }
 }
 
 /// What happened to a graph file. Serializes as `"upsert"` or `"remove"`.
-public enum ChangeKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum ChangeKind: String, CaseIterable, Codable, Sendable, Equatable {
   /// Created or modified.
   case `upsert` = "upsert"
   /// Deleted.
@@ -303,6 +363,13 @@ public struct FileChange: Codable, Sendable, Equatable {
     self.`kind` = `kind`
     self.`modifiedMs` = `modifiedMs`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encodeIfPresent(`modifiedMs`, forKey: .`modifiedMs`)
+  }
 }
 
 /// A started sign-in: the attempt to finish and the page to open.
@@ -313,6 +380,12 @@ public struct ChatGptSignInStarted: Codable, Sendable, Equatable {
   public init(`attemptId`: String, `url`: String) {
     self.`attemptId` = `attemptId`
     self.`url` = `url`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`attemptId`, forKey: .`attemptId`)
+    try container.encode(`url`, forKey: .`url`)
   }
 }
 
@@ -328,6 +401,13 @@ public struct ChatGptAccount: Codable, Sendable, Equatable {
     self.`name` = `name`
     self.`planEnabled` = `planEnabled`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`email`, forKey: .`email`)
+    try container.encode(`name`, forKey: .`name`)
+    try container.encode(`planEnabled`, forKey: .`planEnabled`)
+  }
 }
 
 /// A valid access token and whether it may use the plan.
@@ -339,6 +419,12 @@ public struct ChatGptToken: Codable, Sendable, Equatable {
     self.`accessToken` = `accessToken`
     self.`planEnabled` = `planEnabled`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`accessToken`, forKey: .`accessToken`)
+    try container.encode(`planEnabled`, forKey: .`planEnabled`)
+  }
 }
 
 /// One model the account lists.
@@ -349,6 +435,12 @@ public struct ChatGptModel: Codable, Sendable, Equatable {
   public init(`id`: String, `label`: String) {
     self.`id` = `id`
     self.`label` = `label`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`label`, forKey: .`label`)
   }
 }
 
@@ -457,6 +549,11 @@ public enum ChromeMessage: Codable, Sendable, Equatable {
     public init(`phase`: BackSwipePhase) {
       self.`phase` = `phase`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`phase`, forKey: .`phase`)
+    }
   }
 
   public struct FocusSearch: Codable, Sendable, Equatable {
@@ -465,9 +562,14 @@ public enum ChromeMessage: Codable, Sendable, Equatable {
     public init(`entryId`: Int) {
       self.`entryId` = `entryId`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// The chrome state, after every change.
     case `state` = "state"
     /// A user back swipe starts to move the page, or settles back without a
@@ -485,10 +587,10 @@ public enum ChromeMessage: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`state`: self = .`state`(try State(from: decoder))
-    case .`backSwipe`: self = .`backSwipe`(try BackSwipe(from: decoder))
+    case .`state`: self = .`state`(try .init(from: decoder))
+    case .`backSwipe`: self = .`backSwipe`(try .init(from: decoder))
     case .`chromeReady`: self = .`chromeReady`
-    case .`focusSearch`: self = .`focusSearch`(try FocusSearch(from: decoder))
+    case .`focusSearch`: self = .`focusSearch`(try .init(from: decoder))
     }
   }
 
@@ -523,6 +625,11 @@ public enum ChromeTitle: Codable, Sendable, Equatable {
     public init(`text`: String) {
       self.`text` = `text`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`text`, forKey: .`text`)
+    }
   }
 
   public struct Month: Codable, Sendable, Equatable {
@@ -533,9 +640,15 @@ public enum ChromeTitle: Codable, Sendable, Equatable {
       self.`text` = `text`
       self.`month` = `month`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`text`, forKey: .`text`)
+      try container.encode(`month`, forKey: .`month`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     case `text` = "text"
     /// A title that opens a month picker. `text` is the label the page
     /// formatted; `month` is the picker's start value, `YYYY-MM`.
@@ -547,8 +660,8 @@ public enum ChromeTitle: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`text`: self = .`text`(try Text(from: decoder))
-    case .`month`: self = .`month`(try Month(from: decoder))
+    case .`text`: self = .`text`(try .init(from: decoder))
+    case .`month`: self = .`month`(try .init(from: decoder))
     }
   }
 
@@ -582,30 +695,38 @@ public struct SearchState: Codable, Sendable, Equatable {
     self.`text` = `text`
     self.`revision` = `revision`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`placeholder`, forKey: .`placeholder`)
+    try container.encode(`label`, forKey: .`label`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encode(`revision`, forKey: .`revision`)
+  }
 }
 
 /// The phase of a user back swipe.
-public enum BackSwipePhase: String, Codable, Sendable, Equatable, CaseIterable {
+public enum BackSwipePhase: String, CaseIterable, Codable, Sendable, Equatable {
   case `start` = "start"
   case `cancel` = "cancel"
 }
 
 /// Whether the page shows its shell, or a full-screen page with no bars
 /// (onboarding, loading, the crash card).
-public enum ChromeKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum ChromeKind: String, CaseIterable, Codable, Sendable, Equatable {
   case `shell` = "shell"
   case `none` = "none"
 }
 
 /// The theme preference of the page.
-public enum ChromeTheme: String, Codable, Sendable, Equatable, CaseIterable {
+public enum ChromeTheme: String, CaseIterable, Codable, Sendable, Equatable {
   case `system` = "system"
   case `light` = "light"
   case `dark` = "dark"
 }
 
 /// A tab of the shell.
-public enum ChromeTab: String, Codable, Sendable, Equatable, CaseIterable {
+public enum ChromeTab: String, CaseIterable, Codable, Sendable, Equatable {
   case `daily` = "daily"
   case `all` = "all"
   case `tasks` = "tasks"
@@ -619,6 +740,12 @@ public struct HistoryState: Codable, Sendable, Equatable {
   public init(`back`: Bool, `forward`: Bool) {
     self.`back` = `back`
     self.`forward` = `forward`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`back`, forKey: .`back`)
+    try container.encode(`forward`, forKey: .`forward`)
   }
 }
 
@@ -663,6 +790,12 @@ public struct PinnedNote: Codable, Sendable, Equatable {
     self.`path` = `path`
     self.`title` = `title`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+  }
 }
 
 /// The `+` of a screen: Daily's capture menu, or one action.
@@ -692,9 +825,14 @@ public enum PlusState: Codable, Sendable, Equatable {
     public init(`label`: String) {
       self.`label` = `label`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`label`, forKey: .`label`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// The capture menu. `audio` is the audio memo phase, or none where the
     /// recorder is unavailable: the menu then has no audio item.
     case `capture` = "capture"
@@ -707,8 +845,8 @@ public enum PlusState: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`capture`: self = .`capture`(try Capture(from: decoder))
-    case .`action`: self = .`action`(try Action(from: decoder))
+    case .`capture`: self = .`capture`(try .init(from: decoder))
+    case .`action`: self = .`action`(try .init(from: decoder))
     }
   }
 
@@ -726,7 +864,7 @@ public enum PlusState: Codable, Sendable, Equatable {
 }
 
 /// The phase of the audio memo recorder.
-public enum AudioPhase: String, Codable, Sendable, Equatable, CaseIterable {
+public enum AudioPhase: String, CaseIterable, Codable, Sendable, Equatable {
   case `idle` = "idle"
   case `requesting` = "requesting"
   case `recording` = "recording"
@@ -761,6 +899,17 @@ public enum MenuItem: Codable, Sendable, Equatable {
       self.`checked` = `checked`
       self.`confirm` = `confirm`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`id`, forKey: .`id`)
+      try container.encode(`title`, forKey: .`title`)
+      try container.encodeIfPresent(`icon`, forKey: .`icon`)
+      try container.encode(`destructive`, forKey: .`destructive`)
+      try container.encodeIfPresent(`disabled`, forKey: .`disabled`)
+      try container.encodeIfPresent(`checked`, forKey: .`checked`)
+      try container.encodeIfPresent(`confirm`, forKey: .`confirm`)
+    }
   }
 
   public struct Section: Codable, Sendable, Equatable {
@@ -771,9 +920,15 @@ public enum MenuItem: Codable, Sendable, Equatable {
       self.`title` = `title`
       self.`items` = `items`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeIfPresent(`title`, forKey: .`title`)
+      try container.encode(`items`, forKey: .`items`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// One row.
     case `action` = "action"
     case `section` = "section"
@@ -784,8 +939,8 @@ public enum MenuItem: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`action`: self = .`action`(try Action(from: decoder))
-    case .`section`: self = .`section`(try Section(from: decoder))
+    case .`action`: self = .`action`(try .init(from: decoder))
+    case .`section`: self = .`section`(try .init(from: decoder))
     }
   }
 
@@ -815,6 +970,13 @@ public struct MenuConfirm: Codable, Sendable, Equatable {
     self.`message` = `message`
     self.`action` = `action`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encodeIfPresent(`message`, forKey: .`message`)
+    try container.encode(`action`, forKey: .`action`)
+  }
 }
 
 /// A button of the native top bar. A tap opens
@@ -833,6 +995,14 @@ public struct BarButton: Codable, Sendable, Equatable {
     self.`icon` = `icon`
     self.`menu` = `menu`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encodeIfPresent(`icon`, forKey: .`icon`)
+    try container.encodeIfPresent(`menu`, forKey: .`menu`)
+  }
 }
 
 /// The formatting toolbar of the focused editor.
@@ -850,6 +1020,15 @@ public struct ToolbarState: Codable, Sendable, Equatable {
     self.`canMoveUp` = `canMoveUp`
     self.`canMoveDown` = `canMoveDown`
     self.`canAttachFiles` = `canAttachFiles`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`canIndent`, forKey: .`canIndent`)
+    try container.encode(`canDedent`, forKey: .`canDedent`)
+    try container.encode(`canMoveUp`, forKey: .`canMoveUp`)
+    try container.encode(`canMoveDown`, forKey: .`canMoveDown`)
+    try container.encode(`canAttachFiles`, forKey: .`canAttachFiles`)
   }
 }
 
@@ -883,6 +1062,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
     public init(`entryId`: Int) {
       self.`entryId` = `entryId`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+    }
   }
 
   public struct History: Codable, Sendable, Equatable {
@@ -893,6 +1077,12 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
       self.`entryId` = `entryId`
       self.`direction` = `direction`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`direction`, forKey: .`direction`)
+    }
   }
 
   public struct Tab: Codable, Sendable, Equatable {
@@ -900,6 +1090,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
 
     public init(`tab`: ChromeTab) {
       self.`tab` = `tab`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`tab`, forKey: .`tab`)
     }
   }
 
@@ -911,6 +1106,12 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
       self.`entryId` = `entryId`
       self.`id` = `id`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`id`, forKey: .`id`)
+    }
   }
 
   public struct Command: Codable, Sendable, Equatable {
@@ -918,6 +1119,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
 
     public init(`id`: FormattingCommand) {
       self.`id` = `id`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`id`, forKey: .`id`)
     }
   }
 
@@ -927,6 +1133,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
     public init(`files`: [IntentFile]) {
       self.`files` = `files`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`files`, forKey: .`files`)
+    }
   }
 
   public struct WindowControls: Codable, Sendable, Equatable {
@@ -934,6 +1145,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
 
     public init(`width`: Double) {
       self.`width` = `width`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`width`, forKey: .`width`)
     }
   }
 
@@ -944,6 +1160,12 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
     public init(`entryId`: Int, `command`: PlusCommand) {
       self.`entryId` = `entryId`
       self.`command` = `command`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`command`, forKey: .`command`)
     }
   }
 
@@ -966,6 +1188,11 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
     public init(`command`: SidebarIntent) {
       self.`command` = `command`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`command`, forKey: .`command`)
+    }
   }
 
   public struct Search: Codable, Sendable, Equatable {
@@ -975,6 +1202,12 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
     public init(`entryId`: Int, `text`: String) {
       self.`entryId` = `entryId`
       self.`text` = `text`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`text`, forKey: .`text`)
     }
   }
 
@@ -986,9 +1219,15 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
       self.`entryId` = `entryId`
       self.`month` = `month`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`month`, forKey: .`month`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     case `back` = "back"
     /// A move in the history, from the screen of `entry_id`.
     case `history` = "history"
@@ -1016,18 +1255,18 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`back`: self = .`back`(try Back(from: decoder))
-    case .`history`: self = .`history`(try History(from: decoder))
-    case .`tab`: self = .`tab`(try Tab(from: decoder))
-    case .`action`: self = .`action`(try Action(from: decoder))
-    case .`command`: self = .`command`(try Command(from: decoder))
-    case .`files`: self = .`files`(try Files(from: decoder))
-    case .`windowControls`: self = .`windowControls`(try WindowControls(from: decoder))
-    case .`plus`: self = .`plus`(try Plus(from: decoder))
-    case .`sidebarVisible`: self = .`sidebarVisible`(try SidebarVisible(from: decoder))
-    case .`sidebar`: self = .`sidebar`(try Sidebar(from: decoder))
-    case .`search`: self = .`search`(try Search(from: decoder))
-    case .`pickMonth`: self = .`pickMonth`(try PickMonth(from: decoder))
+    case .`back`: self = .`back`(try .init(from: decoder))
+    case .`history`: self = .`history`(try .init(from: decoder))
+    case .`tab`: self = .`tab`(try .init(from: decoder))
+    case .`action`: self = .`action`(try .init(from: decoder))
+    case .`command`: self = .`command`(try .init(from: decoder))
+    case .`files`: self = .`files`(try .init(from: decoder))
+    case .`windowControls`: self = .`windowControls`(try .init(from: decoder))
+    case .`plus`: self = .`plus`(try .init(from: decoder))
+    case .`sidebarVisible`: self = .`sidebarVisible`(try .init(from: decoder))
+    case .`sidebar`: self = .`sidebar`(try .init(from: decoder))
+    case .`search`: self = .`search`(try .init(from: decoder))
+    case .`pickMonth`: self = .`pickMonth`(try .init(from: decoder))
     }
   }
 
@@ -1075,13 +1314,13 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
 }
 
 /// The direction of a move in the history.
-public enum HistoryDirection: String, Codable, Sendable, Equatable, CaseIterable {
+public enum HistoryDirection: String, CaseIterable, Codable, Sendable, Equatable {
   case `back` = "back"
   case `forward` = "forward"
 }
 
 /// A command of the page's formatting toolbar.
-public enum FormattingCommand: String, Codable, Sendable, Equatable, CaseIterable {
+public enum FormattingCommand: String, CaseIterable, Codable, Sendable, Equatable {
   case `slash` = "slash"
   case `list` = "list"
   case `todo` = "todo"
@@ -1107,10 +1346,17 @@ public struct IntentFile: Codable, Sendable, Equatable {
     self.`type` = `type`
     self.`data` = `data`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`name`, forKey: .`name`)
+    try container.encode(`type`, forKey: .`type`)
+    try container.encode(`data`, forKey: .`data`)
+  }
 }
 
 /// A tap on the `+` (`tap`) or on one item of the capture menu.
-public enum PlusCommand: String, Codable, Sendable, Equatable, CaseIterable {
+public enum PlusCommand: String, CaseIterable, Codable, Sendable, Equatable {
   case `tap` = "tap"
   case `note` = "note"
   case `task` = "task"
@@ -1135,6 +1381,11 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
     public init(`path`: String) {
       self.`path` = `path`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`path`, forKey: .`path`)
+    }
   }
 
   public struct Unpin: Codable, Sendable, Equatable {
@@ -1142,6 +1393,11 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
 
     public init(`path`: String) {
       self.`path` = `path`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`path`, forKey: .`path`)
     }
   }
 
@@ -1151,6 +1407,11 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
     public init(`path`: String) {
       self.`path` = `path`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`path`, forKey: .`path`)
+    }
   }
 
   public struct Menu: Codable, Sendable, Equatable {
@@ -1159,9 +1420,14 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
     public init(`id`: String) {
       self.`id` = `id`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`id`, forKey: .`id`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     case `chat` = "chat"
     case `search` = "search"
     case `settings` = "settings"
@@ -1181,10 +1447,10 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
     case .`chat`: self = .`chat`
     case .`search`: self = .`search`
     case .`settings`: self = .`settings`
-    case .`openNote`: self = .`openNote`(try OpenNote(from: decoder))
-    case .`unpin`: self = .`unpin`(try Unpin(from: decoder))
-    case .`share`: self = .`share`(try Share(from: decoder))
-    case .`menu`: self = .`menu`(try Menu(from: decoder))
+    case .`openNote`: self = .`openNote`(try .init(from: decoder))
+    case .`unpin`: self = .`unpin`(try .init(from: decoder))
+    case .`share`: self = .`share`(try .init(from: decoder))
+    case .`menu`: self = .`menu`(try .init(from: decoder))
     }
   }
 
@@ -1223,10 +1489,16 @@ public struct AssetReadBinaryArgs: Codable, Sendable, Equatable {
     self.`path` = `path`
     self.`generation` = `generation`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`generation`, forKey: .`generation`)
+  }
 }
 
 /// The Contacts permission state, as the settings UI consumes it.
-public enum ContactsAuthorization: String, Codable, Sendable, Equatable, CaseIterable {
+public enum ContactsAuthorization: String, CaseIterable, Codable, Sendable, Equatable {
   /// The user has not been asked yet — enabling the toggle should prompt.
   case `notDetermined` = "notDetermined"
   /// Access is blocked by policy (parental controls, MDM); the user cannot
@@ -1260,6 +1532,15 @@ public struct ContactMatch: Codable, Sendable, Equatable {
     self.`emails` = `emails`
     self.`phones` = `phones`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`fullName`, forKey: .`fullName`)
+    try container.encode(`givenName`, forKey: .`givenName`)
+    try container.encode(`familyName`, forKey: .`familyName`)
+    try container.encode(`emails`, forKey: .`emails`)
+    try container.encode(`phones`, forKey: .`phones`)
+  }
 }
 
 /// Byte counts for an active model download. Absent until the download
@@ -1272,6 +1553,12 @@ public struct EmbedProgress: Codable, Sendable, Equatable {
   public init(`downloaded`: UInt64, `total`: UInt64) {
     self.`downloaded` = `downloaded`
     self.`total` = `total`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`downloaded`, forKey: .`downloaded`)
+    try container.encode(`total`, forKey: .`total`)
   }
 }
 
@@ -1296,6 +1583,11 @@ public enum EmbedStatus: Codable, Sendable, Equatable {
     public init(`progress`: EmbedProgress? = nil) {
       self.`progress` = `progress`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeIfPresent(`progress`, forKey: .`progress`)
+    }
   }
 
   public struct Ready: Codable, Sendable, Equatable {
@@ -1303,6 +1595,11 @@ public enum EmbedStatus: Codable, Sendable, Equatable {
 
     public init(`model`: String) {
       self.`model` = `model`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`model`, forKey: .`model`)
     }
   }
 
@@ -1312,9 +1609,14 @@ public enum EmbedStatus: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// No model loaded yet; `embed_ensure` will download/load it.
     case `uninitialized` = "uninitialized"
     /// Download/load in progress (the first run downloads the model). The runtime
@@ -1336,9 +1638,9 @@ public enum EmbedStatus: Codable, Sendable, Equatable {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
     case .`uninitialized`: self = .`uninitialized`
-    case .`loading`: self = .`loading`(try Loading(from: decoder))
-    case .`ready`: self = .`ready`(try Ready(from: decoder))
-    case .`failed`: self = .`failed`(try Failed(from: decoder))
+    case .`loading`: self = .`loading`(try .init(from: decoder))
+    case .`ready`: self = .`ready`(try .init(from: decoder))
+    case .`failed`: self = .`failed`(try .init(from: decoder))
     case .`unsupported`: self = .`unsupported`
     }
   }
@@ -1389,6 +1691,11 @@ public enum AppError: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
   public struct NotFound: Codable, Sendable, Equatable {
@@ -1396,6 +1703,11 @@ public enum AppError: Codable, Sendable, Equatable {
 
     public init(`message`: String) {
       self.`message` = `message`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
     }
   }
 
@@ -1405,6 +1717,11 @@ public enum AppError: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
   public struct NoGraph: Codable, Sendable, Equatable {
@@ -1412,6 +1729,11 @@ public enum AppError: Codable, Sendable, Equatable {
 
     public init(`message`: String) {
       self.`message` = `message`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
     }
   }
 
@@ -1421,6 +1743,11 @@ public enum AppError: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
   public struct Auth: Codable, Sendable, Equatable {
@@ -1428,6 +1755,11 @@ public enum AppError: Codable, Sendable, Equatable {
 
     public init(`message`: String) {
       self.`message` = `message`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
     }
   }
 
@@ -1437,6 +1769,11 @@ public enum AppError: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
   public struct IndexTooNew: Codable, Sendable, Equatable {
@@ -1444,6 +1781,11 @@ public enum AppError: Codable, Sendable, Equatable {
 
     public init(`message`: String) {
       self.`message` = `message`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
     }
   }
 
@@ -1453,9 +1795,14 @@ public enum AppError: Codable, Sendable, Equatable {
     public init(`message`: String) {
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// Filesystem / IO failure.
     case `io` = "io"
     /// A requested note or file does not exist.
@@ -1481,15 +1828,15 @@ public enum AppError: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`io`: self = .`io`(try Io(from: decoder))
-    case .`notFound`: self = .`notFound`(try NotFound(from: decoder))
-    case .`traversal`: self = .`traversal`(try Traversal(from: decoder))
-    case .`noGraph`: self = .`noGraph`(try NoGraph(from: decoder))
-    case .`parse`: self = .`parse`(try Parse(from: decoder))
-    case .`auth`: self = .`auth`(try Auth(from: decoder))
-    case .`network`: self = .`network`(try Network(from: decoder))
-    case .`indexTooNew`: self = .`indexTooNew`(try IndexTooNew(from: decoder))
-    case .`unknown`: self = .`unknown`(try Unknown(from: decoder))
+    case .`io`: self = .`io`(try .init(from: decoder))
+    case .`notFound`: self = .`notFound`(try .init(from: decoder))
+    case .`traversal`: self = .`traversal`(try .init(from: decoder))
+    case .`noGraph`: self = .`noGraph`(try .init(from: decoder))
+    case .`parse`: self = .`parse`(try .init(from: decoder))
+    case .`auth`: self = .`auth`(try .init(from: decoder))
+    case .`network`: self = .`network`(try .init(from: decoder))
+    case .`indexTooNew`: self = .`indexTooNew`(try .init(from: decoder))
+    case .`unknown`: self = .`unknown`(try .init(from: decoder))
     }
   }
 
@@ -1529,7 +1876,7 @@ public enum AppError: Codable, Sendable, Equatable {
 
 /// An event the native side broadcasts. The serde name is the wire name, and
 /// `pnpm gen:types` exports it to TypeScript and Swift.
-public enum EventName: String, Codable, Sendable, Equatable, CaseIterable {
+public enum EventName: String, CaseIterable, Codable, Sendable, Equatable {
   /// Batched [`crate::FileChange`]s for files that changed outside the editor.
   case `indexChanged` = "index:changed"
   /// Asks the frontend for one full reconcile pass. Carries no payload.
@@ -1563,7 +1910,7 @@ public struct IndexCommitted: Codable, Sendable, Equatable {
 
 /// An event addressed to one window (`emit_to` / `listen`). The serde name is
 /// the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
-public enum WindowEventName: String, Codable, Sendable, Equatable, CaseIterable {
+public enum WindowEventName: String, CaseIterable, Codable, Sendable, Equatable {
   /// Asks a secondary note window to re-navigate to a `reflect://` link.
   case `windowNavigate` = "window:navigate"
   /// Delivers an app command id from one window to another.
@@ -1637,7 +1984,7 @@ public enum AssetResolveReply: Codable, Sendable, Equatable {
     }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// Serve the file at the absolute `path`. `range` selects bytes; `None`
     /// serves the whole file.
     case `file` = "file"
@@ -1651,8 +1998,8 @@ public enum AssetResolveReply: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`file`: self = .`file`(try File(from: decoder))
-    case .`refused`: self = .`refused`(try Refused(from: decoder))
+    case .`file`: self = .`file`(try .init(from: decoder))
+    case .`refused`: self = .`refused`(try .init(from: decoder))
     }
   }
 
@@ -1678,6 +2025,12 @@ public struct ByteRange: Codable, Sendable, Equatable {
     self.`start` = `start`
     self.`end` = `end`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`start`, forKey: .`start`)
+    try container.encode(`end`, forKey: .`end`)
+  }
 }
 
 /// Metadata for a file inside the graph.
@@ -1701,6 +2054,14 @@ public struct FileMeta: Codable, Sendable, Equatable {
     self.`modifiedMs` = `modifiedMs`
     self.`placeholder` = `placeholder`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`size`, forKey: .`size`)
+    try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
+    try container.encodeIfPresent(`placeholder`, forKey: .`placeholder`)
+  }
 }
 
 /// Snapshot of the graph's backup repository for the UI and the sync engine.
@@ -1711,10 +2072,10 @@ public struct GitStatus: Codable, Sendable, Equatable {
   public let `branch`: String?
   public let `remoteUrl`: String?
   /// Commits ahead/behind the last-fetched remote branch (no network).
-  public let `ahead`: UInt
-  public let `behind`: UInt
+  public let `ahead`: UInt64
+  public let `behind`: UInt64
 
-  public init(`initialized`: Bool, `branch`: String?, `remoteUrl`: String?, `ahead`: UInt, `behind`: UInt) {
+  public init(`initialized`: Bool, `branch`: String?, `remoteUrl`: String?, `ahead`: UInt64, `behind`: UInt64) {
     self.`initialized` = `initialized`
     self.`branch` = `branch`
     self.`remoteUrl` = `remoteUrl`
@@ -1739,7 +2100,7 @@ public struct PullOutcome: Codable, Sendable, Equatable {
   public let `committed`: Bool
   /// Commits the local branch is ahead of the last-fetched remote after the
   /// merge (no network).
-  public let `ahead`: UInt
+  public let `ahead`: UInt64
   public let `skippedLargeFiles`: [SkippedFile]
   public let `kind`: MergeKind
   /// Graph-relative paths of the conflict copies the merge wrote.
@@ -1747,13 +2108,23 @@ public struct PullOutcome: Codable, Sendable, Equatable {
   /// Every file the merge changed on disk.
   public let `changedFiles`: [ChangedFile]
 
-  public init(`committed`: Bool, `ahead`: UInt, `skippedLargeFiles`: [SkippedFile], `kind`: MergeKind, `reviewPaths`: [String], `changedFiles`: [ChangedFile]) {
+  public init(`committed`: Bool, `ahead`: UInt64, `skippedLargeFiles`: [SkippedFile], `kind`: MergeKind, `reviewPaths`: [String], `changedFiles`: [ChangedFile]) {
     self.`committed` = `committed`
     self.`ahead` = `ahead`
     self.`skippedLargeFiles` = `skippedLargeFiles`
     self.`kind` = `kind`
     self.`reviewPaths` = `reviewPaths`
     self.`changedFiles` = `changedFiles`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`committed`, forKey: .`committed`)
+    try container.encode(`ahead`, forKey: .`ahead`)
+    try container.encode(`skippedLargeFiles`, forKey: .`skippedLargeFiles`)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encode(`reviewPaths`, forKey: .`reviewPaths`)
+    try container.encode(`changedFiles`, forKey: .`changedFiles`)
   }
 }
 
@@ -1768,6 +2139,12 @@ public struct SkippedFile: Codable, Sendable, Equatable {
     self.`path` = `path`
     self.`size` = `size`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`size`, forKey: .`size`)
+  }
 }
 
 /// Result of a commit attempt. `committed: false` means the tree was clean.
@@ -1776,10 +2153,10 @@ public struct CommitOutcome: Codable, Sendable, Equatable {
   public let `sha`: String?
   /// Commits the local branch is ahead of the last-fetched remote (no
   /// network).
-  public let `ahead`: UInt
+  public let `ahead`: UInt64
   public let `skippedLargeFiles`: [SkippedFile]
 
-  public init(`committed`: Bool, `sha`: String?, `ahead`: UInt, `skippedLargeFiles`: [SkippedFile]) {
+  public init(`committed`: Bool, `sha`: String?, `ahead`: UInt64, `skippedLargeFiles`: [SkippedFile]) {
     self.`committed` = `committed`
     self.`sha` = `sha`
     self.`ahead` = `ahead`
@@ -1811,17 +2188,30 @@ public struct GitCredential: Codable, Sendable, Equatable {
     self.`username` = `username`
     self.`secret` = `secret`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`origin`, forKey: .`origin`)
+    try container.encode(`username`, forKey: .`username`)
+    try container.encode(`secret`, forKey: .`secret`)
+  }
 }
 
 /// Where the local branch stands relative to its last-fetched remote
 /// counterpart (no network — call after `fetch`).
 public struct RemoteDelta: Codable, Sendable, Equatable {
-  public let `ahead`: UInt
-  public let `behind`: UInt
+  public let `ahead`: UInt64
+  public let `behind`: UInt64
 
-  public init(`ahead`: UInt, `behind`: UInt) {
+  public init(`ahead`: UInt64, `behind`: UInt64) {
     self.`ahead` = `ahead`
     self.`behind` = `behind`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`ahead`, forKey: .`ahead`)
+    try container.encode(`behind`, forKey: .`behind`)
   }
 }
 
@@ -1871,7 +2261,7 @@ public struct PushOutcome: Codable, Sendable, Equatable {
   }
 }
 
-public enum MergeKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum MergeKind: String, CaseIterable, Codable, Sendable, Equatable {
   case `upToDate` = "upToDate"
   case `fastForward` = "fastForward"
   case `merged` = "merged"
@@ -1916,6 +2306,13 @@ public struct GraphInfo: Codable, Sendable, Equatable {
     self.`name` = `name`
     self.`generation` = `generation`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`root`, forKey: .`root`)
+    try container.encode(`name`, forKey: .`name`)
+    try container.encode(`generation`, forKey: .`generation`)
+  }
 }
 
 /// Result of claiming a note path without overwriting an existing file.
@@ -1938,7 +2335,7 @@ public enum NoteCreateOutcome: Codable, Sendable, Equatable {
     }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// The path was free and now contains the supplied bytes.
     case `created` = "created"
     /// A file or iCloud eviction placeholder already owns the path.
@@ -1950,7 +2347,7 @@ public enum NoteCreateOutcome: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`created`: self = .`created`(try Created(from: decoder))
+    case .`created`: self = .`created`(try .init(from: decoder))
     case .`collision`: self = .`collision`
     }
   }
@@ -1978,6 +2375,12 @@ public struct NoteRead: Codable, Sendable, Equatable {
     self.`content` = `content`
     self.`hash` = `hash`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`content`, forKey: .`content`)
+    try container.encode(`hash`, forKey: .`hash`)
+  }
 }
 
 /// How a local note read (the desktop `note_read_local` command) found the
@@ -1996,9 +2399,14 @@ public enum LocalNoteRead: Codable, Sendable, Equatable {
     public init(`content`: String) {
       self.`content` = `content`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`content`, forKey: .`content`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     /// The bytes are local; here they are.
     case `content` = "content"
     /// The note is iCloud-evicted (a dataless file, or an `.icloud` stub in
@@ -2012,7 +2420,7 @@ public enum LocalNoteRead: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`content`: self = .`content`(try Content(from: decoder))
+    case .`content`: self = .`content`(try .init(from: decoder))
     case .`evicted`: self = .`evicted`
     }
   }
@@ -2069,6 +2477,13 @@ public struct VaultScanStats: Codable, Sendable, Equatable {
     self.`attachments` = `attachments`
     self.`skipped` = `skipped`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`notes`, forKey: .`notes`)
+    try container.encode(`attachments`, forKey: .`attachments`)
+    try container.encode(`skipped`, forKey: .`skipped`)
+  }
 }
 
 /// A previously-opened graph, newest first in the stored list.
@@ -2081,6 +2496,13 @@ public struct RecentGraph: Codable, Sendable, Equatable {
     self.`root` = `root`
     self.`name` = `name`
     self.`openedMs` = `openedMs`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`root`, forKey: .`root`)
+    try container.encode(`name`, forKey: .`name`)
+    try container.encode(`openedMs`, forKey: .`openedMs`)
   }
 }
 
@@ -2184,10 +2606,17 @@ public struct IcloudSweepOutcome: Codable, Sendable, Equatable {
     self.`copies` = `copies`
     self.`autoResolved` = `autoResolved`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`changed`, forKey: .`changed`)
+    try container.encode(`copies`, forKey: .`copies`)
+    try container.encode(`autoResolved`, forKey: .`autoResolved`)
+  }
 }
 
 /// How much of the graph a sweep checks for unresolved versions.
-public enum SweepScope: String, Codable, Sendable, Equatable, CaseIterable {
+public enum SweepScope: String, CaseIterable, Codable, Sendable, Equatable {
   /// Check every note, and run the store-housekeeping passes. Used on
   /// resume, adoption baseline, and any sweep without a live watch.
   case `full` = "full"
@@ -2207,31 +2636,31 @@ public enum SweepScope: String, Codable, Sendable, Equatable, CaseIterable {
 /// Summary returned to the settings UI after an import completes.
 public struct GraphImportSummary: Codable, Sendable, Equatable {
   /// Zip files newly written to the open graph.
-  public let `importedFiles`: UInt
+  public let `importedFiles`: UInt64
   /// Zip files already present with identical bytes, left untouched.
-  public let `skippedFiles`: UInt
+  public let `skippedFiles`: UInt64
   /// Remote attachments now stored locally under `assets/` (whether newly
   /// written or already present from an earlier import).
-  public let `downloadedAssets`: UInt
+  public let `downloadedAssets`: UInt64
   /// Remote attachments that are permanently gone (4xx); their notes keep
   /// the remote link.
-  public let `failedAssetDownloads`: UInt
+  public let `failedAssetDownloads`: UInt64
   /// Zip files written under a `-2`-style suffixed name because their own
   /// name is held by a differing existing file — a genuine same-name file,
   /// or one the filesystem merely aliases to the same path
   /// (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
   /// the Reflect Classic export keeps them distinct notes). Renamed assets have the
   /// imported notes' `assets/…` links rewritten to the suffixed name.
-  public let `renamedFiles`: UInt
+  public let `renamedFiles`: UInt64
   /// Existing daily notes that gained the imported entry's body: the day
   /// already had a note with different content, so the import appends
   /// rather than duplicating the day under a suffixed name.
-  public let `mergedFiles`: UInt
+  public let `mergedFiles`: UInt64
   /// Graph-relative paths written to the open graph (new files and merged
   /// daily notes).
   public let `changedPaths`: [String]
 
-  public init(`importedFiles`: UInt, `skippedFiles`: UInt, `downloadedAssets`: UInt, `failedAssetDownloads`: UInt, `renamedFiles`: UInt, `mergedFiles`: UInt, `changedPaths`: [String]) {
+  public init(`importedFiles`: UInt64, `skippedFiles`: UInt64, `downloadedAssets`: UInt64, `failedAssetDownloads`: UInt64, `renamedFiles`: UInt64, `mergedFiles`: UInt64, `changedPaths`: [String]) {
     self.`importedFiles` = `importedFiles`
     self.`skippedFiles` = `skippedFiles`
     self.`downloadedAssets` = `downloadedAssets`
@@ -2240,10 +2669,21 @@ public struct GraphImportSummary: Codable, Sendable, Equatable {
     self.`mergedFiles` = `mergedFiles`
     self.`changedPaths` = `changedPaths`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`importedFiles`, forKey: .`importedFiles`)
+    try container.encode(`skippedFiles`, forKey: .`skippedFiles`)
+    try container.encode(`downloadedAssets`, forKey: .`downloadedAssets`)
+    try container.encode(`failedAssetDownloads`, forKey: .`failedAssetDownloads`)
+    try container.encode(`renamedFiles`, forKey: .`renamedFiles`)
+    try container.encode(`mergedFiles`, forKey: .`mergedFiles`)
+    try container.encode(`changedPaths`, forKey: .`changedPaths`)
+  }
 }
 
 /// Which phase of the import a progress tick belongs to.
-public enum GraphImportStage: String, Codable, Sendable, Equatable, CaseIterable {
+public enum GraphImportStage: String, CaseIterable, Codable, Sendable, Equatable {
   /// Long remote downloads first.
   case `downloading` = "downloading"
   /// Then fast local writes.
@@ -2254,13 +2694,20 @@ public enum GraphImportStage: String, Codable, Sendable, Equatable, CaseIterable
 /// `import:progress` events.
 public struct GraphImportProgress: Codable, Sendable, Equatable {
   public let `stage`: GraphImportStage
-  public let `done`: UInt
-  public let `total`: UInt
+  public let `done`: UInt64
+  public let `total`: UInt64
 
-  public init(`stage`: GraphImportStage, `done`: UInt, `total`: UInt) {
+  public init(`stage`: GraphImportStage, `done`: UInt64, `total`: UInt64) {
     self.`stage` = `stage`
     self.`done` = `done`
     self.`total` = `total`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`stage`, forKey: .`stage`)
+    try container.encode(`done`, forKey: .`done`)
+    try container.encode(`total`, forKey: .`total`)
   }
 }
 
@@ -2273,11 +2720,11 @@ public struct ScanCandidate: Codable, Sendable, Equatable {
   /// The file's listed on-disk mtime (epoch ms).
   public let `modifiedMs`: UInt64
   /// The stored row's mtime, or `None` when the path has no row.
-  public let `storedMtime`: Int64?
+  public let `storedMtime`: Int?
   /// The stored row's content hash, or `None` when the path has no row.
   public let `storedHash`: String?
 
-  public init(`path`: String, `modifiedMs`: UInt64, `storedMtime`: Int64?, `storedHash`: String?) {
+  public init(`path`: String, `modifiedMs`: UInt64, `storedMtime`: Int?, `storedHash`: String?) {
     self.`path` = `path`
     self.`modifiedMs` = `modifiedMs`
     self.`storedMtime` = `storedMtime`
@@ -2298,13 +2745,20 @@ public struct ScanCandidate: Codable, Sendable, Equatable {
 /// moved row's hash decides whether the new path needs a re-index at all.
 public struct ScanOrphan: Codable, Sendable, Equatable {
   public let `path`: String
-  public let `storedMtime`: Int64
+  public let `storedMtime`: Int
   public let `storedHash`: String
 
-  public init(`path`: String, `storedMtime`: Int64, `storedHash`: String) {
+  public init(`path`: String, `storedMtime`: Int, `storedHash`: String) {
     self.`path` = `path`
     self.`storedMtime` = `storedMtime`
     self.`storedHash` = `storedHash`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`storedMtime`, forKey: .`storedMtime`)
+    try container.encode(`storedHash`, forKey: .`storedHash`)
   }
 }
 
@@ -2334,6 +2788,14 @@ public struct ReconcileScan: Codable, Sendable, Equatable {
     self.`orphans` = `orphans`
     self.`stalePlaceholders` = `stalePlaceholders`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`total`, forKey: .`total`)
+    try container.encode(`candidates`, forKey: .`candidates`)
+    try container.encode(`orphans`, forKey: .`orphans`)
+    try container.encode(`stalePlaceholders`, forKey: .`stalePlaceholders`)
+  }
 }
 
 /// A note's extracted projection, built in TS (Plan 03) and applied as one
@@ -2362,7 +2824,7 @@ public struct IndexedNote: Codable, Sendable, Equatable {
   /// The body changed since it was last published to the gist.
   public let `gistStale`: Bool
   public let `fileHash`: String
-  public let `mtime`: Int64
+  public let `mtime`: Int
   public let `text`: String
   /// Description text of referenced assets (Plan 20), folded into the FTS
   /// `body` only — never `preview` or anything AI-reachable.
@@ -2380,7 +2842,7 @@ public struct IndexedNote: Codable, Sendable, Equatable {
   /// Task rows for the Tasks projection (Plan 18).
   public let `tasks`: [IndexedTask]
 
-  public init(`path`: String, `id`: String?, `title`: String, `titleKey`: String, `pathKey`: String, `kind`: NoteKind, `dailyDate`: String?, `isPrivate`: Bool, `isPinned`: Bool, `pinnedOrder`: Double?, `hasContent`: Bool, `gistUrl`: String?, `gistStale`: Bool, `fileHash`: String, `mtime`: Int64, `text`: String, `assetText`: String? = nil, `preview`: String, `links`: [IndexedLink], `tags`: [IndexedTag], `aliases`: [IndexedAlias], `claims`: [IndexedClaim], `emails`: [IndexedEmail], `assets`: [String], `tasks`: [IndexedTask]) {
+  public init(`path`: String, `id`: String?, `title`: String, `titleKey`: String, `pathKey`: String, `kind`: NoteKind, `dailyDate`: String?, `isPrivate`: Bool, `isPinned`: Bool, `pinnedOrder`: Double?, `hasContent`: Bool, `gistUrl`: String?, `gistStale`: Bool, `fileHash`: String, `mtime`: Int, `text`: String, `assetText`: String? = nil, `preview`: String, `links`: [IndexedLink], `tags`: [IndexedTag], `aliases`: [IndexedAlias], `claims`: [IndexedClaim], `emails`: [IndexedEmail], `assets`: [String], `tasks`: [IndexedTask]) {
     self.`path` = `path`
     self.`id` = `id`
     self.`title` = `title`
@@ -2439,14 +2901,14 @@ public struct IndexedNote: Codable, Sendable, Equatable {
 }
 
 /// What a note file is, from its path.
-public enum NoteKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum NoteKind: String, CaseIterable, Codable, Sendable, Equatable {
   case `daily` = "daily"
   case `note` = "note"
   case `template` = "template"
 }
 
 /// The syntax of a link: `[[wiki]]` or `[md](path)`.
-public enum LinkKind: String, Codable, Sendable, Equatable, CaseIterable {
+public enum LinkKind: String, CaseIterable, Codable, Sendable, Equatable {
   case `wiki` = "wiki"
   case `md` = "md"
 }
@@ -2461,10 +2923,10 @@ public struct IndexedLink: Codable, Sendable, Equatable {
   /// Folded vault path when the link names a file; None when it names a note.
   public let `targetPathKey`: String?
   public let `alias`: String?
-  public let `posFrom`: Int64
-  public let `posTo`: Int64
+  public let `posFrom`: Int
+  public let `posTo`: Int
 
-  public init(`kind`: LinkKind, `targetRaw`: String, `targetKey`: String, `targetPathKey`: String?, `alias`: String?, `posFrom`: Int64, `posTo`: Int64) {
+  public init(`kind`: LinkKind, `targetRaw`: String, `targetKey`: String, `targetPathKey`: String?, `alias`: String?, `posFrom`: Int, `posTo`: Int) {
     self.`kind` = `kind`
     self.`targetRaw` = `targetRaw`
     self.`targetKey` = `targetKey`
@@ -2496,6 +2958,12 @@ public struct IndexedTag: Codable, Sendable, Equatable {
     self.`tag` = `tag`
     self.`tagKey` = `tagKey`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`tag`, forKey: .`tag`)
+    try container.encode(`tagKey`, forKey: .`tagKey`)
+  }
 }
 
 public struct IndexedAlias: Codable, Sendable, Equatable {
@@ -2506,17 +2974,29 @@ public struct IndexedAlias: Codable, Sendable, Equatable {
     self.`alias` = `alias`
     self.`aliasKey` = `aliasKey`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`alias`, forKey: .`alias`)
+    try container.encode(`aliasKey`, forKey: .`aliasKey`)
+  }
 }
 
 public struct IndexedClaim: Codable, Sendable, Equatable {
   /// Folded spelling this note answers to.
   public let `key`: String
   /// One of the `claim_tier` constants in `reflect-index` (`CLAIM_TIER` in TS).
-  public let `tier`: Int64
+  public let `tier`: Int
 
-  public init(`key`: String, `tier`: Int64) {
+  public init(`key`: String, `tier`: Int) {
     self.`key` = `key`
     self.`tier` = `tier`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`key`, forKey: .`key`)
+    try container.encode(`tier`, forKey: .`tier`)
   }
 }
 
@@ -2529,6 +3009,12 @@ public struct IndexedEmail: Codable, Sendable, Equatable {
   public init(`email`: String, `emailKey`: String) {
     self.`email` = `email`
     self.`emailKey` = `emailKey`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`email`, forKey: .`email`)
+    try container.encode(`emailKey`, forKey: .`emailKey`)
   }
 }
 
@@ -2607,11 +3093,17 @@ public struct IndexCommit: Codable, Sendable, Equatable {
 /// listed by the file walk).
 public struct IndexTouch: Codable, Sendable, Equatable {
   public let `path`: String
-  public let `mtime`: Int64
+  public let `mtime`: Int
 
-  public init(`path`: String, `mtime`: Int64) {
+  public init(`path`: String, `mtime`: Int) {
     self.`path` = `path`
     self.`mtime` = `mtime`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`mtime`, forKey: .`mtime`)
   }
 }
 
@@ -2630,6 +3122,14 @@ public struct NoteMoveRequest: Codable, Sendable, Equatable {
     self.`toAddress` = `toAddress`
     self.`fromAddress` = `fromAddress`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`from`, forKey: .`from`)
+    try container.encode(`to`, forKey: .`to`)
+    try container.encode(`toAddress`, forKey: .`toAddress`)
+    try container.encode(`fromAddress`, forKey: .`fromAddress`)
+  }
 }
 
 /// A conversation's metadata, sent with every message save so the row can be
@@ -2638,14 +3138,22 @@ public struct NoteMoveRequest: Codable, Sendable, Equatable {
 public struct ChatConversation: Codable, Sendable, Equatable {
   public let `id`: String
   public let `title`: String
-  public let `createdMs`: Int64
-  public let `updatedMs`: Int64
+  public let `createdMs`: Int
+  public let `updatedMs`: Int
 
-  public init(`id`: String, `title`: String, `createdMs`: Int64, `updatedMs`: Int64) {
+  public init(`id`: String, `title`: String, `createdMs`: Int, `updatedMs`: Int) {
     self.`id` = `id`
     self.`title` = `title`
     self.`createdMs` = `createdMs`
     self.`updatedMs` = `updatedMs`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`createdMs`, forKey: .`createdMs`)
+    try container.encode(`updatedMs`, forKey: .`updatedMs`)
   }
 }
 
@@ -2659,9 +3167,9 @@ public struct ChatMessageRow: Codable, Sendable, Equatable {
   public let `attachments`: String
   public let `parts`: String
   public let `responseMessages`: String
-  public let `createdMs`: Int64
+  public let `createdMs`: Int
 
-  public init(`id`: String, `conversationId`: String, `userText`: String, `attachments`: String, `parts`: String, `responseMessages`: String, `createdMs`: Int64) {
+  public init(`id`: String, `conversationId`: String, `userText`: String, `attachments`: String, `parts`: String, `responseMessages`: String, `createdMs`: Int) {
     self.`id` = `id`
     self.`conversationId` = `conversationId`
     self.`userText` = `userText`
@@ -2669,6 +3177,17 @@ public struct ChatMessageRow: Codable, Sendable, Equatable {
     self.`parts` = `parts`
     self.`responseMessages` = `responseMessages`
     self.`createdMs` = `createdMs`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`conversationId`, forKey: .`conversationId`)
+    try container.encode(`userText`, forKey: .`userText`)
+    try container.encode(`attachments`, forKey: .`attachments`)
+    try container.encode(`parts`, forKey: .`parts`)
+    try container.encode(`responseMessages`, forKey: .`responseMessages`)
+    try container.encode(`createdMs`, forKey: .`createdMs`)
   }
 }
 
@@ -2678,12 +3197,12 @@ public struct ChatMessageRow: Codable, Sendable, Equatable {
 /// chunk.
 public struct ChunkToEmbed: Codable, Sendable, Equatable {
   public let `heading`: String?
-  public let `posFrom`: Int64
-  public let `posTo`: Int64
+  public let `posFrom`: Int
+  public let `posTo`: Int
   public let `text`: String
   public let `contentHash`: String
 
-  public init(`heading`: String?, `posFrom`: Int64, `posTo`: Int64, `text`: String, `contentHash`: String) {
+  public init(`heading`: String?, `posFrom`: Int, `posTo`: Int, `text`: String, `contentHash`: String) {
     self.`heading` = `heading`
     self.`posFrom` = `posFrom`
     self.`posTo` = `posTo`
@@ -2707,14 +3226,14 @@ public struct ChunkToEmbed: Codable, Sendable, Equatable {
 /// text moves above an unchanged chunk).
 public struct EmbeddedChunk: Codable, Sendable, Equatable {
   public let `heading`: String?
-  public let `posFrom`: Int64
-  public let `posTo`: Int64
+  public let `posFrom`: Int
+  public let `posTo`: Int
   public let `text`: String
   public let `contentHash`: String
   public let `modelId`: String
   public let `vector`: [Float]?
 
-  public init(`heading`: String?, `posFrom`: Int64, `posTo`: Int64, `text`: String, `contentHash`: String, `modelId`: String, `vector`: [Float]?) {
+  public init(`heading`: String?, `posFrom`: Int, `posTo`: Int, `text`: String, `contentHash`: String, `modelId`: String, `vector`: [Float]?) {
     self.`heading` = `heading`
     self.`posFrom` = `posFrom`
     self.`posTo` = `posTo`
@@ -2745,6 +3264,12 @@ public struct TagFacet: Codable, Sendable, Equatable {
   public init(`tag`: String, `count`: UInt32) {
     self.`tag` = `tag`
     self.`count` = `count`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`tag`, forKey: .`tag`)
+    try container.encode(`count`, forKey: .`count`)
   }
 }
 
@@ -2791,16 +3316,26 @@ public struct DailyNoteRow: Codable, Sendable, Equatable {
   /// The indexed row preview; may be empty.
   public let `preview`: String
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
   public let `isPrivate`: Bool
 
-  public init(`path`: String, `title`: String, `dailyDate`: String, `preview`: String, `mtime`: Int64, `isPrivate`: Bool) {
+  public init(`path`: String, `title`: String, `dailyDate`: String, `preview`: String, `mtime`: Int, `isPrivate`: Bool) {
     self.`path` = `path`
     self.`title` = `title`
     self.`dailyDate` = `dailyDate`
     self.`preview` = `preview`
     self.`mtime` = `mtime`
     self.`isPrivate` = `isPrivate`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`preview`, forKey: .`preview`)
+    try container.encode(`mtime`, forKey: .`mtime`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
   }
 }
 
@@ -2865,12 +3400,19 @@ public struct TemplateEntry: Codable, Sendable, Equatable {
   public let `path`: String
   public let `title`: String
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
 
-  public init(`path`: String, `title`: String, `mtime`: Int64) {
+  public init(`path`: String, `title`: String, `mtime`: Int) {
     self.`path` = `path`
     self.`title` = `title`
     self.`mtime` = `mtime`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`mtime`, forKey: .`mtime`)
   }
 }
 
@@ -2879,12 +3421,19 @@ public struct NoteFileFacts: Codable, Sendable, Equatable {
   public let `path`: String
   public let `fileHash`: String
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
 
-  public init(`path`: String, `fileHash`: String, `mtime`: Int64) {
+  public init(`path`: String, `fileHash`: String, `mtime`: Int) {
     self.`path` = `path`
     self.`fileHash` = `fileHash`
     self.`mtime` = `mtime`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`fileHash`, forKey: .`fileHash`)
+    try container.encode(`mtime`, forKey: .`mtime`)
   }
 }
 
@@ -2899,6 +3448,13 @@ public struct EmbeddableNote: Codable, Sendable, Equatable {
     self.`path` = `path`
     self.`fileHash` = `fileHash`
     self.`embedded` = `embedded`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`fileHash`, forKey: .`fileHash`)
+    try container.encode(`embedded`, forKey: .`embedded`)
   }
 }
 
@@ -2927,6 +3483,12 @@ public struct VisitedNote: Codable, Sendable, Equatable {
   public init(`path`: String, `title`: String) {
     self.`path` = `path`
     self.`title` = `title`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
   }
 }
 
@@ -2973,11 +3535,11 @@ public struct NoteTasks: Codable, Sendable, Equatable {
   /// The explicit `pinned: <n>` order of the note.
   public let `pinnedOrder`: Double?
   /// When the note's row last changed (epoch ms).
-  public let `updatedAt`: Int64
+  public let `updatedAt`: Int
   /// In no fixed order.
   public let `tasks`: [TaskRow]
 
-  public init(`path`: String, `hash`: String, `title`: String, `dailyDate`: String?, `isPinned`: Bool, `pinnedOrder`: Double?, `updatedAt`: Int64, `tasks`: [TaskRow]) {
+  public init(`path`: String, `hash`: String, `title`: String, `dailyDate`: String?, `isPinned`: Bool, `pinnedOrder`: Double?, `updatedAt`: Int, `tasks`: [TaskRow]) {
     self.`path` = `path`
     self.`hash` = `hash`
     self.`title` = `title`
@@ -3013,18 +3575,30 @@ public struct TaskRead: Codable, Sendable, Equatable {
     self.`seq` = `seq`
     self.`notes` = `notes`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`seq`, forKey: .`seq`)
+    try container.encode(`notes`, forKey: .`notes`)
+  }
 }
 
 /// The notes that claim a wiki key in its strongest tier.
 public struct WikiClaimMatch: Codable, Sendable, Equatable {
   /// The strongest tier that claims the key; a lower number is stronger.
-  public let `tier`: Int64
+  public let `tier`: Int
   /// Every note that claims the key in that tier, by path.
   public let `paths`: [String]
 
-  public init(`tier`: Int64, `paths`: [String]) {
+  public init(`tier`: Int, `paths`: [String]) {
     self.`tier` = `tier`
     self.`paths` = `paths`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`tier`, forKey: .`tier`)
+    try container.encode(`paths`, forKey: .`paths`)
   }
 }
 
@@ -3035,11 +3609,11 @@ public struct WikiTitleCandidate: Codable, Sendable, Equatable {
   public let `titleKey`: String
   public let `dailyDate`: String?
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
   /// The number of links that point at a key the note claims.
   public let `linkCount`: UInt32
 
-  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int64, `linkCount`: UInt32) {
+  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int, `linkCount`: UInt32) {
     self.`path` = `path`
     self.`title` = `title`
     self.`titleKey` = `titleKey`
@@ -3066,10 +3640,10 @@ public struct Backlink: Codable, Sendable, Equatable {
   public let `targetRaw`: String
   public let `alias`: String?
   /// The UTF-16 offsets of the link in the source body.
-  public let `posFrom`: Int64
-  public let `posTo`: Int64
+  public let `posFrom`: Int
+  public let `posTo`: Int
 
-  public init(`sourcePath`: String, `targetRaw`: String, `alias`: String?, `posFrom`: Int64, `posTo`: Int64) {
+  public init(`sourcePath`: String, `targetRaw`: String, `alias`: String?, `posFrom`: Int, `posTo`: Int) {
     self.`sourcePath` = `sourcePath`
     self.`targetRaw` = `targetRaw`
     self.`alias` = `alias`
@@ -3090,12 +3664,18 @@ public struct Backlink: Codable, Sendable, Equatable {
 /// The position after one source in a backlink listing.
 public struct BacklinkSourceCursor: Codable, Sendable, Equatable {
   /// The recency of the source: its daily date, else its last change (epoch ms).
-  public let `recencyMs`: Int64
+  public let `recencyMs`: Int
   public let `sourcePath`: String
 
-  public init(`recencyMs`: Int64, `sourcePath`: String) {
+  public init(`recencyMs`: Int, `sourcePath`: String) {
     self.`recencyMs` = `recencyMs`
     self.`sourcePath` = `sourcePath`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`recencyMs`, forKey: .`recencyMs`)
+    try container.encode(`sourcePath`, forKey: .`sourcePath`)
   }
 }
 
@@ -3104,12 +3684,19 @@ public struct BacklinkSource: Codable, Sendable, Equatable {
   public let `sourcePath`: String
   public let `sourceTitle`: String
   /// The start offset of each link to the target, ascending.
-  public let `positions`: [Int64]
+  public let `positions`: [Int]
 
-  public init(`sourcePath`: String, `sourceTitle`: String, `positions`: [Int64]) {
+  public init(`sourcePath`: String, `sourceTitle`: String, `positions`: [Int]) {
     self.`sourcePath` = `sourcePath`
     self.`sourceTitle` = `sourceTitle`
     self.`positions` = `positions`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`sourcePath`, forKey: .`sourcePath`)
+    try container.encode(`sourceTitle`, forKey: .`sourceTitle`)
+    try container.encode(`positions`, forKey: .`positions`)
   }
 }
 
@@ -3146,13 +3733,13 @@ public struct WikiAliasCandidate: Codable, Sendable, Equatable {
   public let `titleKey`: String
   public let `dailyDate`: String?
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
   public let `alias`: String
   public let `aliasKey`: String
   /// The number of links that point at a key the note claims.
   public let `linkCount`: UInt32
 
-  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int64, `alias`: String, `aliasKey`: String, `linkCount`: UInt32) {
+  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int, `alias`: String, `aliasKey`: String, `linkCount`: UInt32) {
     self.`path` = `path`
     self.`title` = `title`
     self.`titleKey` = `titleKey`
@@ -3185,6 +3772,12 @@ public struct WikiCandidates: Codable, Sendable, Equatable {
     self.`titles` = `titles`
     self.`aliases` = `aliases`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`titles`, forKey: .`titles`)
+    try container.encode(`aliases`, forKey: .`aliases`)
+  }
 }
 
 /// The note that wins one wiki key.
@@ -3193,9 +3786,9 @@ public struct WikiKeyWinner: Codable, Sendable, Equatable {
   public let `path`: String
   public let `dailyDate`: String?
   /// The number of notes that claim the key in the winning tier.
-  public let `claimCount`: Int64
+  public let `claimCount`: Int
 
-  public init(`key`: String, `path`: String, `dailyDate`: String?, `claimCount`: Int64) {
+  public init(`key`: String, `path`: String, `dailyDate`: String?, `claimCount`: Int) {
     self.`key` = `key`
     self.`path` = `path`
     self.`dailyDate` = `dailyDate`
@@ -3219,6 +3812,12 @@ public struct WikiWinningAlias: Codable, Sendable, Equatable {
   public init(`notePath`: String, `alias`: String) {
     self.`notePath` = `notePath`
     self.`alias` = `alias`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`notePath`, forKey: .`notePath`)
+    try container.encode(`alias`, forKey: .`alias`)
   }
 }
 
@@ -3261,6 +3860,12 @@ public struct NotePrivacy: Codable, Sendable, Equatable {
   public init(`path`: String, `isPrivate`: Bool) {
     self.`path` = `path`
     self.`isPrivate` = `isPrivate`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
   }
 }
 
@@ -3339,7 +3944,7 @@ public struct SearchHitRow: Codable, Sendable, Equatable {
   /// The indexed row preview; may be empty.
   public let `preview`: String
   /// File modification time (epoch ms).
-  public let `mtime`: Int64
+  public let `mtime`: Int
   public let `isPinned`: Bool
   public let `isPrivate`: Bool
   /// The title with FTS5 highlight markers, when the search index matched.
@@ -3350,7 +3955,7 @@ public struct SearchHitRow: Codable, Sendable, Equatable {
   /// request asks for tags.
   public let `tags`: [String]
 
-  public init(`path`: String, `title`: String, `dailyDate`: String?, `preview`: String, `mtime`: Int64, `isPinned`: Bool, `isPrivate`: Bool, `ftsHighlightedTitle`: String?, `snippet`: String?, `tags`: [String]) {
+  public init(`path`: String, `title`: String, `dailyDate`: String?, `preview`: String, `mtime`: Int, `isPinned`: Bool, `isPrivate`: Bool, `ftsHighlightedTitle`: String?, `snippet`: String?, `tags`: [String]) {
     self.`path` = `path`
     self.`title` = `title`
     self.`dailyDate` = `dailyDate`
@@ -3386,6 +3991,12 @@ public struct LinkPreviewHtml: Codable, Sendable, Equatable {
     self.`html` = `html`
     self.`finalUrl` = `finalUrl`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`html`, forKey: .`html`)
+    try container.encode(`finalUrl`, forKey: .`finalUrl`)
+  }
 }
 
 /// How a recording session runs.
@@ -3402,6 +4013,12 @@ public struct StartRecordingOptions: Codable, Sendable, Equatable {
     self.`segmentMs` = `segmentMs`
     self.`reminderMs` = `reminderMs`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`segmentMs`, forKey: .`segmentMs`)
+    try container.encode(`reminderMs`, forKey: .`reminderMs`)
+  }
 }
 
 /// The identity every segment of a session shares.
@@ -3411,6 +4028,11 @@ public struct RecordingSessionStart: Codable, Sendable, Equatable {
 
   public init(`sessionStartedMs`: Double) {
     self.`sessionStartedMs` = `sessionStartedMs`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`sessionStartedMs`, forKey: .`sessionStartedMs`)
   }
 }
 
@@ -3430,6 +4052,14 @@ public struct RecordingStopResponse: Codable, Sendable, Equatable {
     self.`part` = `part`
     self.`durationMs` = `durationMs`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`sessionStartedMs`, forKey: .`sessionStartedMs`)
+    try container.encode(`part`, forKey: .`part`)
+    try container.encode(`durationMs`, forKey: .`durationMs`)
+  }
 }
 
 /// Whether a session runs, and its recorded length so far.
@@ -3441,6 +4071,12 @@ public struct RecordingStatus: Codable, Sendable, Equatable {
   public init(`recording`: Bool, `elapsedMs`: Double) {
     self.`recording` = `recording`
     self.`elapsedMs` = `elapsedMs`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`recording`, forKey: .`recording`)
+    try container.encode(`elapsedMs`, forKey: .`elapsedMs`)
   }
 }
 
@@ -3462,6 +4098,15 @@ public struct StagedRecordingFile: Codable, Sendable, Equatable {
     self.`end` = `end`
     self.`modifiedMs` = `modifiedMs`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`sessionStartedMs`, forKey: .`sessionStartedMs`)
+    try container.encode(`part`, forKey: .`part`)
+    try container.encode(`end`, forKey: .`end`)
+    try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
+  }
 }
 
 /// `plugin:recording|list_staged` result.
@@ -3471,6 +4116,11 @@ public struct StagedRecordingList: Codable, Sendable, Equatable {
   public init(`files`: [StagedRecordingFile]) {
     self.`files` = `files`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`files`, forKey: .`files`)
+  }
 }
 
 /// One staged segment file, by its absolute path.
@@ -3479,6 +4129,11 @@ public struct StagedRecordingPath: Codable, Sendable, Equatable {
 
   public init(`path`: String) {
     self.`path` = `path`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
   }
 }
 
@@ -3494,6 +4149,12 @@ public struct RecordingLevelEvent: Codable, Sendable, Equatable {
     self.`level` = `level`
     self.`elapsedMs` = `elapsedMs`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`level`, forKey: .`level`)
+    try container.encode(`elapsedMs`, forKey: .`elapsedMs`)
+  }
 }
 
 /// `plugin:recording:recordingSegment`: a finished segment of a session that
@@ -3508,6 +4169,13 @@ public struct RecordingSegmentEvent: Codable, Sendable, Equatable {
     self.`path` = `path`
     self.`sessionStartedMs` = `sessionStartedMs`
     self.`part` = `part`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`sessionStartedMs`, forKey: .`sessionStartedMs`)
+    try container.encode(`part`, forKey: .`part`)
   }
 }
 
@@ -3527,6 +4195,15 @@ public struct RecordingStoppedEvent: Codable, Sendable, Equatable {
     self.`durationMs` = `durationMs`
     self.`reason` = `reason`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`sessionStartedMs`, forKey: .`sessionStartedMs`)
+    try container.encode(`part`, forKey: .`part`)
+    try container.encode(`durationMs`, forKey: .`durationMs`)
+    try container.encode(`reason`, forKey: .`reason`)
+  }
 }
 
 /// `plugin:recording:nativeAction`: an OS entry point asked for something
@@ -3537,6 +4214,11 @@ public struct RecordingNativeActionEvent: Codable, Sendable, Equatable {
 
   public init(`action`: String) {
     self.`action` = `action`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`action`, forKey: .`action`)
   }
 }
 
@@ -3555,6 +4237,13 @@ public struct WebAuthOptions: Codable, Sendable, Equatable {
     self.`callbackScheme` = `callbackScheme`
     self.`ephemeral` = `ephemeral`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`url`, forKey: .`url`)
+    try container.encode(`callbackScheme`, forKey: .`callbackScheme`)
+    try container.encode(`ephemeral`, forKey: .`ephemeral`)
+  }
 }
 
 /// `plugin:web-auth|start` result.
@@ -3564,6 +4253,11 @@ public struct WebAuthCallback: Codable, Sendable, Equatable {
 
   public init(`url`: String? = nil) {
     self.`url` = `url`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encodeIfPresent(`url`, forKey: .`url`)
   }
 }
 
@@ -3576,6 +4270,11 @@ public struct NetworkStatus: Codable, Sendable, Equatable {
   public init(`expensive`: Bool) {
     self.`expensive` = `expensive`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`expensive`, forKey: .`expensive`)
+  }
 }
 
 /// `plugin:app-store|get_environment` result.
@@ -3586,10 +4285,15 @@ public struct AppStoreEnvironmentReply: Codable, Sendable, Equatable {
   public init(`environment`: String) {
     self.`environment` = `environment`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`environment`, forKey: .`environment`)
+  }
 }
 
 /// The kind of store product.
-public enum IapProductType: String, Codable, Sendable, Equatable, CaseIterable {
+public enum IapProductType: String, CaseIterable, Codable, Sendable, Equatable {
   /// An auto-renewable subscription.
   case `subs` = "subs"
 }
@@ -3603,6 +4307,12 @@ public struct IapProductsQuery: Codable, Sendable, Equatable {
     self.`productIds` = `productIds`
     self.`productType` = `productType`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`productIds`, forKey: .`productIds`)
+    try container.encode(`productType`, forKey: .`productType`)
+  }
 }
 
 /// `plugin:iap|get_products` result.
@@ -3611,6 +4321,11 @@ public struct IapProducts: Codable, Sendable, Equatable {
 
   public init(`products`: [IapProduct]) {
     self.`products` = `products`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`products`, forKey: .`products`)
   }
 }
 
@@ -3624,6 +4339,12 @@ public struct IapProduct: Codable, Sendable, Equatable {
     self.`productId` = `productId`
     self.`formattedPrice` = `formattedPrice`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`productId`, forKey: .`productId`)
+    try container.encodeIfPresent(`formattedPrice`, forKey: .`formattedPrice`)
+  }
 }
 
 /// One product.
@@ -3635,6 +4356,12 @@ public struct IapProductQuery: Codable, Sendable, Equatable {
     self.`productId` = `productId`
     self.`productType` = `productType`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`productId`, forKey: .`productId`)
+    try container.encode(`productType`, forKey: .`productType`)
+  }
 }
 
 /// `plugin:iap|get_product_status` result.
@@ -3645,10 +4372,15 @@ public struct IapProductStatus: Codable, Sendable, Equatable {
   public init(`isOwned`: Bool) {
     self.`isOwned` = `isOwned`
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`isOwned`, forKey: .`isOwned`)
+  }
 }
 
 /// The severity of a `host.log` line.
-public enum HostLogLevel: String, Codable, Sendable, Equatable, CaseIterable {
+public enum HostLogLevel: String, CaseIterable, Codable, Sendable, Equatable {
   case `error` = "error"
   case `warn` = "warn"
   case `info` = "info"
@@ -3656,7 +4388,7 @@ public enum HostLogLevel: String, Codable, Sendable, Equatable, CaseIterable {
 
 /// Where the installed skill file stands relative to what this app would
 /// write today.
-public enum AgentSkillInstallState: String, Codable, Sendable, Equatable, CaseIterable {
+public enum AgentSkillInstallState: String, CaseIterable, Codable, Sendable, Equatable {
   /// No file at the target path.
   case `missing` = "missing"
   /// Byte-identical to what we would write.
@@ -3682,6 +4414,14 @@ public struct AgentSkillStatus: Codable, Sendable, Equatable {
     self.`skillPath` = `skillPath`
     self.`cliPath` = `cliPath`
     self.`installState` = `installState`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`skillName`, forKey: .`skillName`)
+    try container.encode(`skillPath`, forKey: .`skillPath`)
+    try container.encode(`cliPath`, forKey: .`cliPath`)
+    try container.encode(`installState`, forKey: .`installState`)
   }
 }
 
@@ -3716,6 +4456,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
     public init(`request`: StartRecordingOptions) {
       self.`request` = `request`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`request`, forKey: .`request`)
+    }
   }
 
   public struct RecordingDeleteStaged: Codable, Sendable, Equatable {
@@ -3724,6 +4469,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
     public init(`request`: StagedRecordingPath) {
       self.`request` = `request`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`request`, forKey: .`request`)
+    }
   }
 
   public struct WebAuthStart: Codable, Sendable, Equatable {
@@ -3731,6 +4481,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
 
     public init(`payload`: WebAuthOptions) {
       self.`payload` = `payload`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`payload`, forKey: .`payload`)
     }
   }
 
@@ -3748,6 +4503,15 @@ public enum ShellCommands: Codable, Sendable, Equatable {
       self.`cancel` = `cancel`
       self.`destructive` = `destructive`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`title`, forKey: .`title`)
+      try container.encode(`message`, forKey: .`message`)
+      try container.encode(`confirm`, forKey: .`confirm`)
+      try container.encode(`cancel`, forKey: .`cancel`)
+      try container.encode(`destructive`, forKey: .`destructive`)
+    }
   }
 
   public struct ScreenKeepAwake: Codable, Sendable, Equatable {
@@ -3755,6 +4519,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
 
     public init(`keepAwake`: Bool) {
       self.`keepAwake` = `keepAwake`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`keepAwake`, forKey: .`keepAwake`)
     }
   }
 
@@ -3764,6 +4533,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
     public init(`payload`: IapProductsQuery) {
       self.`payload` = `payload`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`payload`, forKey: .`payload`)
+    }
   }
 
   public struct IapPurchase: Codable, Sendable, Equatable {
@@ -3772,6 +4546,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
     public init(`payload`: IapProductQuery) {
       self.`payload` = `payload`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`payload`, forKey: .`payload`)
+    }
   }
 
   public struct IapGetProductStatus: Codable, Sendable, Equatable {
@@ -3779,6 +4558,11 @@ public enum ShellCommands: Codable, Sendable, Equatable {
 
     public init(`payload`: IapProductQuery) {
       self.`payload` = `payload`
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`payload`, forKey: .`payload`)
     }
   }
 
@@ -3790,6 +4574,12 @@ public enum ShellCommands: Codable, Sendable, Equatable {
       self.`level` = `level`
       self.`message` = `message`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`level`, forKey: .`level`)
+      try container.encode(`message`, forKey: .`message`)
+    }
   }
 
   public struct HostOpenUrl: Codable, Sendable, Equatable {
@@ -3798,9 +4588,14 @@ public enum ShellCommands: Codable, Sendable, Equatable {
     public init(`url`: String) {
       self.`url` = `url`
     }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(`url`, forKey: .`url`)
+    }
   }
 
-  public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
+  public enum Tag: String, CaseIterable, Codable, Sendable, Equatable {
     case `recordingStart` = "plugin:recording|start_recording"
     case `recordingStop` = "plugin:recording|stop_recording"
     case `recordingCancel` = "plugin:recording|cancel_recording"
@@ -3831,28 +4626,28 @@ public enum ShellCommands: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .`recordingStart`: self = .`recordingStart`(try RecordingStart(from: decoder))
+    case .`recordingStart`: self = .`recordingStart`(try .init(from: decoder))
     case .`recordingStop`: self = .`recordingStop`
     case .`recordingCancel`: self = .`recordingCancel`
     case .`recordingStatus`: self = .`recordingStatus`
     case .`recordingListStaged`: self = .`recordingListStaged`
-    case .`recordingDeleteStaged`: self = .`recordingDeleteStaged`(try RecordingDeleteStaged(from: decoder))
+    case .`recordingDeleteStaged`: self = .`recordingDeleteStaged`(try .init(from: decoder))
     case .`recordingActionsReady`: self = .`recordingActionsReady`
     case .`recordingActionPerformed`: self = .`recordingActionPerformed`
-    case .`webAuthStart`: self = .`webAuthStart`(try WebAuthStart(from: decoder))
+    case .`webAuthStart`: self = .`webAuthStart`(try .init(from: decoder))
     case .`hapticsImpactLight`: self = .`hapticsImpactLight`
     case .`networkStatus`: self = .`networkStatus`
-    case .`dialogConfirm`: self = .`dialogConfirm`(try DialogConfirm(from: decoder))
-    case .`screenKeepAwake`: self = .`screenKeepAwake`(try ScreenKeepAwake(from: decoder))
+    case .`dialogConfirm`: self = .`dialogConfirm`(try .init(from: decoder))
+    case .`screenKeepAwake`: self = .`screenKeepAwake`(try .init(from: decoder))
     case .`appStoreGetEnvironment`: self = .`appStoreGetEnvironment`
     case .`appStoreSync`: self = .`appStoreSync`
     case .`appStorePresentOfferCodeRedeemSheet`: self = .`appStorePresentOfferCodeRedeemSheet`
     case .`appStoreRequestReview`: self = .`appStoreRequestReview`
-    case .`iapGetProducts`: self = .`iapGetProducts`(try IapGetProducts(from: decoder))
-    case .`iapPurchase`: self = .`iapPurchase`(try IapPurchase(from: decoder))
-    case .`iapGetProductStatus`: self = .`iapGetProductStatus`(try IapGetProductStatus(from: decoder))
-    case .`hostLog`: self = .`hostLog`(try HostLog(from: decoder))
-    case .`hostOpenUrl`: self = .`hostOpenUrl`(try HostOpenUrl(from: decoder))
+    case .`iapGetProducts`: self = .`iapGetProducts`(try .init(from: decoder))
+    case .`iapPurchase`: self = .`iapPurchase`(try .init(from: decoder))
+    case .`iapGetProductStatus`: self = .`iapGetProductStatus`(try .init(from: decoder))
+    case .`hostLog`: self = .`hostLog`(try .init(from: decoder))
+    case .`hostOpenUrl`: self = .`hostOpenUrl`(try .init(from: decoder))
     case .`hostShareLogs`: self = .`hostShareLogs`
     }
   }

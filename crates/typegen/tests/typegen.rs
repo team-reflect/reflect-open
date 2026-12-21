@@ -1,25 +1,33 @@
+use std::collections::BTreeMap;
+
 use expect_test::{expect, expect_file};
-use typegen::{Schema, swift, typescript};
+use typegen::{Language, SWIFT, TYPESCRIPT};
 
-fn schema(source: &str) -> typegen::Result<Schema> {
-    let mut schema = Schema::default();
-    schema.add([("types.rs", source)])?;
-    Ok(schema)
+fn generate(source: &str, language: &Language) -> typegen::Result<String> {
+    let sources = BTreeMap::from([("types.rs".into(), source.into())]);
+    typegen::generate(&sources, language)
 }
 
 #[test]
-fn renders_typescript_and_swift() {
-    let schema = schema(include_str!("wire/types.rs")).unwrap();
-    expect_file!["./wire/types.ts.snap"].assert_eq(&typescript(&schema));
-    expect_file!["./wire/types.swift.snap"].assert_eq(&swift(&schema).unwrap());
+fn writes_typescript_and_swift() {
+    let source = include_str!("wire/types.rs");
+    expect_file!["./wire/types.ts.snap"].assert_eq(&generate(source, &TYPESCRIPT).unwrap());
+    expect_file!["./wire/types.swift.snap"].assert_eq(&generate(source, &SWIFT).unwrap());
 }
 
 #[test]
-fn rejects_what_the_schema_cannot_hold() {
-    let error = |source| schema(source).err().unwrap().to_string();
-    expect!["types.rs:1:23: Unknown field: `flatten`. Available values: `default`, `rename`, `skip`, `skip_serializing_if`"]
-        .assert_eq(&error("struct Note { #[serde(flatten)] meta: Meta }"));
-    expect!["types.rs:1:31: a struct cannot have `tag`"]
-        .assert_eq(&error(r#"#[serde(tag = "type")] struct Note {}"#));
-    expect!["types.rs:1:21: unsupported type"].assert_eq(&error("struct Note { meta: Meta }"));
+fn rejects_what_it_cannot_write() {
+    let errors = [
+        "struct Note { #[serde(flatten)] meta: Meta }",
+        r#"#[serde(tag = "type")] struct Note {}"#,
+        "enum Note { Text { text: String } }",
+        "struct Note { meta: Value }",
+    ]
+    .map(|source| generate(source, &SWIFT).unwrap_err().to_string());
+    expect![[r#"
+        types.rs:1:23: Unknown field: `flatten`. Available values: `default`, `rename`, `skip`, `skip_serializing_if`
+        types.rs:1:31: a struct cannot have `tag`
+        types.rs:1:6: an enum with data needs `tag`
+        types.rs:1:21: unsupported type"#]]
+    .assert_eq(&errors.join("\n"));
 }

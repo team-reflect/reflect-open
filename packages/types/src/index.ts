@@ -23,7 +23,7 @@ type Command =
 export type Commands = {
   [C in Command as C['command']]: {
     args: keyof C extends 'command' ? Record<string, never> : Omit<C, 'command'>
-    result: CommandResults[C['command']]
+    result: Extract<CommandResults, { command: C['command'] }>['result']
   }
 }
 
