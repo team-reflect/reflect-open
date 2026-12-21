@@ -7,29 +7,26 @@ use crate::{Field, Language, Variant, prefix_lines};
 /// A Swift file that declares every type as public and `Codable`.
 pub const SWIFT: Language = Language {
     docs: |docs| prefix_lines("///", docs),
-    ty,
+    types: &[
+        ("bool", "Bool"),
+        ("String", "String"),
+        ("u16", "UInt16"),
+        ("u32", "UInt32"),
+        ("u64", "UInt64"),
+        ("usize", "UInt64"),
+        // `Int` has 64 bits on every platform of the wire format.
+        ("i64", "Int"),
+        ("isize", "Int"),
+        ("f32", "Float"),
+        ("f64", "Double"),
+        ("Option", "{}?"),
+        ("Vec", "[{}]"),
+        ("Map", "[String: {}]"),
+    ],
     structure,
     strings,
     tagged,
 };
-
-fn ty(name: &str, argument: &str) -> Option<String> {
-    Some(match name {
-        "bool" => "Bool".into(),
-        "String" => "String".into(),
-        "u16" => "UInt16".into(),
-        "u32" => "UInt32".into(),
-        "u64" | "usize" => "UInt64".into(),
-        // `Int` has 64 bits on every platform of the wire format.
-        "i64" | "isize" => "Int".into(),
-        "f32" => "Float".into(),
-        "f64" => "Double".into(),
-        "Option" => format!("{argument}?"),
-        "Vec" => format!("[{argument}]"),
-        "Map" => format!("[String: {argument}]"),
-        _ => return None,
-    })
-}
 
 fn structure(name: &str, fields: &[Field]) -> String {
     let (mut properties, mut parameters) = (String::new(), Vec::new());

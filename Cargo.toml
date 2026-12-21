@@ -100,6 +100,7 @@ objc2-link-presentation = { version = "0.3.2", default-features = false }
 objc2-ui-kit = { version = "0.3.2", default-features = false }
 percent-encoding = "2.3.2"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+quote = "1.0.47"
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
 rand = "0.10.4"

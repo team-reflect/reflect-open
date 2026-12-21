@@ -6278,6 +6278,7 @@ dependencies = [
  "expect-test",
  "ident_case",
  "proc-macro2",
+ "quote",
  "syn 3.0.10",
 ]
 

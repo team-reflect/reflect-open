@@ -7,10 +7,11 @@ use darling::util::Flag;
 use darling::{FromDeriveInput, FromField, FromMeta, FromVariant};
 use ident_case::RenameRule;
 use proc_macro2::LineColumn;
+use quote::ToTokens;
 use syn::ext::IdentExt;
 use syn::{Attribute, DeriveInput, Error, GenericArgument, Ident, PathArguments};
 
-use crate::{Field, Language, Result, Variant};
+use crate::{Field, Language, Variant};
 
 /// The parts of a type that a [`Language`] writes. darling rejects every other serde
 /// attribute and shape.
@@ -62,8 +63,9 @@ struct Generator<'a> {
 }
 
 /// Writes every struct and enum of `sources`, Rust source by a name for error
-/// messages, in `language`.
-pub fn generate(sources: &BTreeMap<String, String>, language: &Language) -> Result<String> {
+/// messages, in `language`. An error is a message that starts with its place in
+/// the source.
+pub fn generate(sources: &BTreeMap<String, String>, language: &Language) -> Result<String, String> {
     let mut inputs = Vec::new();
     for (source, text) in sources {
         let file = syn::parse_file(text).map_err(at(source))?;
@@ -82,13 +84,13 @@ pub fn generate(sources: &BTreeMap<String, String>, language: &Language) -> Resu
     };
     inputs
         .iter()
-        .map(|(source, input)| Ok(generator.declaration(input).map_err(at(source))?))
+        .map(|(source, input)| generator.declaration(input).map_err(at(source)))
         .collect()
 }
 
 impl Generator<'_> {
     fn declaration(&self, input: &DeriveInput) -> syn::Result<String> {
-        let input = TypeInput::from_derive_input(input)?;
+        let input = TypeInput::from_derive_input(input).map_err(|error| error.with_span(input))?;
         let name = input.ident.to_string();
         let declaration = match (input.data, input.tag) {
             (Data::Struct(fields), None) => {
@@ -153,27 +155,28 @@ impl Generator<'_> {
     /// `ty` in the output language. With `never_none`, `ty` is `Option<T>` and
     /// the result is `T`: serde omits the `None`, so `null` never appears.
     fn resolve(&self, ty: &syn::Type, never_none: bool) -> syn::Result<String> {
-        let unsupported = || Error::new_spanned(ty, "unsupported type");
+        let mut name = ty.to_token_stream().to_string();
         let mut argument = String::new();
-        let name = match ty {
-            syn::Type::Tuple(tuple) if tuple.elems.is_empty() => "()".into(),
-            syn::Type::Path(path) => {
-                let segment = path.path.segments.last().ok_or_else(unsupported)?;
-                if let PathArguments::AngleBracketed(list) = &segment.arguments
-                    && let Some(GenericArgument::Type(ty)) = list.args.last()
-                {
-                    argument = self.resolve(ty, false)?;
-                }
-                segment.ident.to_string()
+        if let syn::Type::Path(path) = ty
+            && let Some(segment) = path.path.segments.last()
+        {
+            name = segment.ident.to_string();
+            if let PathArguments::AngleBracketed(list) = &segment.arguments
+                && let Some(GenericArgument::Type(ty)) = list.args.last()
+            {
+                argument = self.resolve(ty, false)?;
             }
-            _ => return Err(unsupported()),
-        };
+        }
         if never_none {
             return Ok(argument);
         }
-        (self.language.ty)(&name, &argument)
-            .or_else(|| self.names.contains(&name).then_some(name))
-            .ok_or_else(unsupported)
+        match self.language.types.iter().find(|(rust, _)| *rust == name) {
+            Some((_, ty)) if ty.contains("{}") != argument.is_empty() => {
+                Ok(ty.replace("{}", &argument))
+            }
+            None if self.names.contains(&name) && argument.is_empty() => Ok(name),
+            _ => Err(Error::new_spanned(ty, "unsupported type")),
+        }
     }
 }
 

@@ -12,14 +12,12 @@ pub use parse::generate;
 pub use swift::SWIFT;
 pub use typescript::TYPESCRIPT;
 
-pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
-
 /// An output language: how to write each part of a type.
 pub struct Language {
     docs: fn(&str) -> String,
-    /// The type for the name of a Rust type and its last argument in this
-    /// language: the item of a list, the value of a map. `None` is an error.
-    ty: fn(&str, &str) -> Option<String>,
+    /// The name of a Rust type, and its type in this language. `{}` stands for
+    /// the last argument of the Rust type: the item of a list, the value of a map.
+    types: &'static [(&'static str, &'static str)],
     structure: fn(name: &str, &[Field]) -> String,
     /// One of a set of strings.
     strings: fn(name: &str, &[Variant]) -> String,

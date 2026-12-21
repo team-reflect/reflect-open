@@ -5,7 +5,24 @@ use crate::{Field, Language, Variant, prefix_lines};
 /// A TypeScript module that exports every type.
 pub const TYPESCRIPT: Language = Language {
     docs,
-    ty,
+    types: &[
+        ("()", "null"),
+        ("bool", "boolean"),
+        ("String", "string"),
+        // JSON.parse reads every number as a double. Integers are exact below 2^53.
+        ("u16", "number"),
+        ("u32", "number"),
+        ("u64", "number"),
+        ("usize", "number"),
+        ("i64", "number"),
+        ("isize", "number"),
+        ("f32", "number"),
+        ("f64", "number"),
+        ("Value", "unknown"),
+        ("Option", "{} | null"),
+        ("Vec", "Array<{}>"),
+        ("Map", "Record<string, {}>"),
+    ],
     structure: |name, fields| format!("export type {name} = {}\n", object("", fields)),
     strings: |name, variants| union(name, variants, |variant| format!("{:?}", variant.name)),
     tagged: |name, tag, variants| {
@@ -21,21 +38,6 @@ fn docs(docs: &str) -> String {
         [line] => format!("/**{line} */\n"),
         _ => format!("/**\n{} */\n", prefix_lines(" *", docs)),
     }
-}
-
-fn ty(name: &str, argument: &str) -> Option<String> {
-    Some(match name {
-        "()" => "null".into(),
-        "bool" => "boolean".into(),
-        "String" => "string".into(),
-        // JSON.parse reads every number as a double. Integers are exact below 2^53.
-        "u16" | "u32" | "u64" | "usize" | "i64" | "isize" | "f32" | "f64" => "number".into(),
-        "Value" => "unknown".into(),
-        "Option" => format!("{argument} | null"),
-        "Vec" => format!("Array<{argument}>"),
-        "Map" => format!("Record<string, {argument}>"),
-        _ => return None,
-    })
 }
 
 /// A union with one member per variant.
