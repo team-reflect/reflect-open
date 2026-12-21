@@ -101,12 +101,15 @@ class TestNoteSessionImpl implements TestNoteSession {
   readonly #callLog: NoteSessionCall[] = []
   readonly #store: WritableStore<NoteSessionSnapshot>
   #content: string
+  /** The simulated note file's text; `null` while it has no file. */
+  #file: string | null
   readonly id = 1
   path: string
 
   constructor(options: TestNoteSessionOptions) {
     this.#options = options
     this.#content = options.content ?? ''
+    this.#file = options.unpersisted === true ? null : (options.fileContent ?? this.#content)
     this.#loaded = options.loaded ?? true
     this.#accepts = options.accepts ?? true
     this.path = options.path
@@ -205,13 +208,13 @@ class TestNoteSessionImpl implements TestNoteSession {
       if (!this.#accepts) {
         return null
       }
-      const revision = sha256HexSync(this.#content)
-      const fileRevision = sha256HexSync(this.#options.fileContent ?? this.#content)
+      const file = this.#file
       this.#content = transform(
         this.#content,
-        this.#options.fileContent === undefined ? revision : null,
-        this.isDirty() ? null : fileRevision,
+        file === this.#content ? sha256HexSync(file) : null,
+        file === null || this.isDirty() ? null : sha256HexSync(file),
       )
+      this.#file = this.#content
       return { content: this.#content, revision: sha256HexSync(this.#content), merged: false }
     })
   }
