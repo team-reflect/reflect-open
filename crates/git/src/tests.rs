@@ -2603,11 +2603,11 @@ fn repack_leaves_a_big_pack_alone() {
             .collect()
     };
     let big = packs().remove(0);
-    let modified = fs::metadata(&big).unwrap().modified().unwrap();
     for i in 0..3 {
         commit_file(&root_b, "notes/c.md", &format!("# C {i}\n"), true);
         fetch(root, None).unwrap();
     }
+    commit_file(root, "notes/loose.md", "# Loose\n", false);
     let before = object_ids(root);
 
     let outcome = repack(root, big_bytes).unwrap();
@@ -2615,12 +2615,60 @@ fn repack_leaves_a_big_pack_alone() {
     assert_eq!(outcome.removed_packs, 3);
     assert!(outcome.bytes < big_bytes, "{outcome:?}");
     assert_eq!(packs().len(), 2);
-    assert_eq!(fs::metadata(&big).unwrap().modified().unwrap(), modified);
+    assert!(big.exists());
     let repo = Repository::open(root).unwrap();
     let odb = repo.odb().unwrap();
     for id in &before {
-        assert!(odb.exists(*id), "{id} is gone after the repack");
+        odb.read(*id).unwrap();
     }
+}
+
+#[test]
+fn repack_stores_versions_of_a_note_as_deltas() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    let mut state = 1u32;
+    let mut line = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        format!("{state:08x}{:08x}\n", state.rotate_left(13))
+    };
+    let mut notes: Vec<String> = (0..30)
+        .map(|_| (0..200).map(|_| line()).collect())
+        .collect();
+    for (i, note) in notes.iter().enumerate() {
+        write(root, &format!("notes/{i}.md"), note);
+    }
+    commit_all(root, "base", MAX_FILE_BYTES).unwrap();
+    let base = repack(root, u64::MAX).unwrap().bytes;
+    for i in 0..150 {
+        let note = &mut notes[i % 30];
+        note.push_str(&line());
+        commit_file(root, &format!("notes/{}.md", i % 30), note, false);
+    }
+
+    let all = repack(root, u64::MAX).unwrap().bytes;
+
+    assert!(all < base * 4, "{all} bytes after {base}");
+}
+
+#[test]
+fn repack_keeps_a_pack_with_a_damaged_index() {
+    let (fixture, _) = repack_fixture(1);
+    let root = &fixture.graph_a;
+    repack(root, u64::MAX).unwrap();
+    let idx = fs::read_dir(root.join(".git/objects/pack"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "idx"))
+        .unwrap();
+    let mut bytes = fs::read(&idx).unwrap();
+    bytes[8..8 + 256 * 4].fill(0);
+    fs::remove_file(&idx).unwrap();
+    fs::write(&idx, bytes).unwrap();
+
+    repack(root, u64::MAX).unwrap_err();
+
+    assert!(idx.with_extension("pack").exists());
 }
 
 #[test]

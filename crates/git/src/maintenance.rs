@@ -14,15 +14,16 @@
 //! never decides reachability, so it never removes an object that is not in
 //! the new pack.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, Once, PoisonError, RwLock};
 use std::time::Duration;
 
-use git2::Oid;
+use git2::{ObjectType, Oid, PackBuilder, Repository, TreeWalkMode, TreeWalkResult};
 use reflect_types::{AppError, AppResult};
 
 use super::repo::open_existing;
@@ -38,8 +39,8 @@ const LOOSE_SAMPLE_DIR: &str = "17";
 /// `gc.autoPackLimit`: repack above this many small packs.
 pub(crate) const PACK_LIMIT: usize = 50;
 
-/// `gc.bigPackThreshold`: a pack of this size or more is never rewritten. It
-/// bounds the time of one repack, which iOS can interrupt in the background.
+/// `gc.bigPackThreshold`: a pack of this size or more is never rewritten, so
+/// the time of one repack follows the new data. iOS can interrupt a long one.
 const KEEP_PACK_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The layout of a version 2 `.idx` file: a magic number and a version, 256
@@ -139,13 +140,16 @@ pub(super) fn repack(root: &Path, keep_pack_bytes: u64) -> AppResult<Repack> {
 
     let old_packs = small_packs(&pack_dir, keep_pack_bytes)?;
     let old_loose = loose_objects(&objects)?;
-    let mut builder = repo.packbuilder()?;
+    // Sorted, so a repack that retries after a crash writes the same pack.
+    let mut ids: BTreeSet<Oid> = old_loose.iter().map(|(id, _)| *id).collect();
     for stem in &old_packs {
-        for id in pack_object_ids(&stem.with_extension("idx"))? {
-            builder.insert_object(id, None)?;
-        }
+        ids.extend(pack_object_ids(stem)?);
     }
-    for (id, _) in &old_loose {
+    let mut builder = repo.packbuilder()?;
+    insert_by_path(&repo, &mut builder, &ids)?;
+    // Then every other object (unreachable, staged, reflog-only): the new
+    // pack must hold all of `ids`. Inserting an id twice is a no-op.
+    for id in &ids {
         builder.insert_object(*id, None)?;
     }
     if builder.object_count() == 0 {
@@ -219,12 +223,56 @@ fn small_packs(pack_dir: &Path, keep_pack_bytes: u64) -> AppResult<Vec<PathBuf>>
     Ok(stems)
 }
 
-fn pack_object_ids(idx: &Path) -> AppResult<Vec<Oid>> {
-    let bytes = fs::read(idx)?;
+/// Insert the commits in `ids` newest first, and their trees and blobs with
+/// paths: libgit2 picks delta bases by path and insertion order.
+fn insert_by_path(
+    repo: &Repository,
+    builder: &mut PackBuilder<'_>,
+    ids: &BTreeSet<Oid>,
+) -> AppResult<()> {
+    let odb = repo.odb()?;
+    let mut commits = Vec::new();
+    for id in ids {
+        if odb.read_header(*id)?.1 == ObjectType::Commit {
+            commits.push(repo.find_commit(*id)?);
+        }
+    }
+    commits.sort_by_key(|commit| Reverse(commit.time().seconds()));
+    let mut seen = HashSet::new();
+    for commit in commits {
+        builder.insert_object(commit.id(), None)?;
+        let tree_id = commit.tree_id();
+        if !ids.contains(&tree_id) || !seen.insert(tree_id) {
+            continue;
+        }
+        builder.insert_object(tree_id, None)?;
+        commit.tree()?.walk(TreeWalkMode::PreOrder, |dir, entry| {
+            let id = entry.id();
+            if !ids.contains(&id) || !seen.insert(id) {
+                return TreeWalkResult::Skip;
+            }
+            let path = format!("{dir}{}", String::from_utf8_lossy(entry.name_bytes()));
+            match builder.insert_object(id, Some(&path)) {
+                Ok(()) => TreeWalkResult::Ok,
+                Err(_) => TreeWalkResult::Abort,
+            }
+        })?;
+    }
+    Ok(())
+}
+
+/// The ids in the `.idx` of a pack. The count must match the `.pack` header:
+/// an id missed here is an object lost when the pack is removed.
+fn pack_object_ids(stem: &Path) -> AppResult<Vec<Oid>> {
+    let idx = stem.with_extension("idx");
+    let mut pack_header = [0; 12];
+    fs::File::open(stem.with_extension("pack"))?.read_exact(&mut pack_header)?;
+    let bytes = fs::read(&idx)?;
     let ids = bytes
         .starts_with(&IDX_HEADER)
         .then(|| bytes.get(IDX_COUNT_OFFSET..IDX_IDS_OFFSET))
         .flatten()
+        .filter(|count| *count == &pack_header[8..])
         .and_then(|count| count.try_into().ok())
         .map(|count| u32::from_be_bytes(count) as usize)
         .and_then(|count| bytes.get(IDX_IDS_OFFSET..)?.get(..count * ID_BYTES))
