@@ -101,6 +101,7 @@ pub fn maintain(root: &Path) -> AppResult<Option<Repack>> {
     if !needs_repack(&objects) {
         return Ok(None);
     }
+    tracing::info!("git_maintain started");
     repack(root).map(Some)
 }
 
