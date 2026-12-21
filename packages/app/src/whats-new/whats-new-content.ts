@@ -28,7 +28,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'ai-models-2026-12-22',
       title: 'New AI models',
-      body: 'You can now choose Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
+      body: 'Now available: Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Gemini 4 Neon, GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6.2 Sol.',
       platforms: ALL_PLATFORMS,
     },
     {
