@@ -71,6 +71,8 @@ impl SmartSubtransport for Subtransport {
         let remote = Remote::parse(url).map_err(Failure::Ssh)?;
         let mut process = Process::spawn(&self.0, remote.arguments(&self.0, program), &remote)?;
         // The remote speaks first. An error keeps its code and class only here.
+        // TODO: remove this wait when `Transport::smart` of git2 keeps the
+        // code and class of a stream error.
         process.wait_for_output()?;
         Ok(Box::new(process))
     }
@@ -82,19 +84,21 @@ impl SmartSubtransport for Subtransport {
 
 impl Read for Process {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.receive(buffer)
-            .map_err(|failure| io::Error::other(Error::from(failure)))
+        self.receive(buffer).map_err(io_error)
     }
 }
 
 impl Write for Process {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.send(data)
-            .map_err(|failure| io::Error::other(Error::from(failure)))?;
+        self.send(data).map_err(io_error)?;
         Ok(data.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
+}
+
+fn io_error(failure: Failure) -> io::Error {
+    io::Error::other(Error::from(failure).message().to_owned())
 }

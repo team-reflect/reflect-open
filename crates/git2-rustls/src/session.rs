@@ -145,9 +145,6 @@ impl Session {
         body: &[u8],
         context: &mut TransportContext<'_>,
     ) -> Result<Reader, Error> {
-        if is_advertisement(service) {
-            self.reset();
-        }
         let mut remote = match self.remote.take() {
             Some(remote) => remote,
             None => Remote::parse(url)?,
