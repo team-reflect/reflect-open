@@ -5,14 +5,20 @@ import { enqueueCapture, flushQueue } from './flush.ts'
 
 interface SaveXPostOptions {
   kind?: XPostKind
+  capturedAt?: string
   shouldAdmit?: () => Promise<boolean>
+  selection?: string | undefined
 }
 
 export async function saveXPost(
   tabId: number,
   postId: string,
-  capturedAt = new Date().toISOString(),
-  options: SaveXPostOptions = {},
+  {
+    kind = 'x-bookmark',
+    capturedAt = new Date().toISOString(),
+    shouldAdmit,
+    selection,
+  }: SaveXPostOptions = {},
 ): Promise<void> {
   const tab = await browser.tabs.get(tabId)
   // X save actions can originate from the home timeline.
@@ -35,12 +41,13 @@ export async function saveXPost(
   }
   const envelope = xPostEnvelopeSchema.parse({
     version: 2,
-    kind: options.kind ?? 'x-bookmark',
+    kind,
     id: crypto.randomUUID(),
     source: 'extension',
     capturedAt,
+    selection,
     ...(post ? { data: post } : { postId }),
   })
-  await enqueueCapture({ envelope }, options.shouldAdmit)
+  await enqueueCapture({ envelope }, shouldAdmit)
   await flushQueue()
 }

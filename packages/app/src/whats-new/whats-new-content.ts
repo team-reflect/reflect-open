@@ -26,6 +26,12 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.23.0': [
     {
+      id: 'faster-git-sync',
+      title: 'Faster Git sync',
+      body: 'Syncing with Git now takes less time, most of all when you have many notes and attachments.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'suggested-backlinks',
       title: 'Suggested backlinks',
       body: 'Find mentions of a note’s title or aliases in the sidebar and turn them into links with one click.',

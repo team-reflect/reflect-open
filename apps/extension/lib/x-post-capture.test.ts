@@ -80,7 +80,8 @@ describe('parseXPostId', () => {
 describe('captureXPostRequest', () => {
   it('queues a v2 envelope stamped with the request time', async () => {
     await captureXPostRequest(request())
-    expect(saveXPost).toHaveBeenCalledWith(1, '20', '2026-09-09T04:00:00.000Z', {
+    expect(saveXPost).toHaveBeenCalledWith(1, '20', {
+      capturedAt: '2026-09-09T04:00:00.000Z',
       kind: 'x-bookmark',
       shouldAdmit: expect.any(Function) as () => Promise<boolean>,
     })
@@ -108,7 +109,8 @@ it('captures likes independently and ignores unlike requests', async () => {
     ...request(),
     url: 'https://x.com/i/api/graphql/newHash/FavoriteTweet',
   })
-  expect(saveXPost).toHaveBeenCalledWith(1, '20', '2026-09-09T04:00:00.000Z', {
+  expect(saveXPost).toHaveBeenCalledWith(1, '20', {
+    capturedAt: '2026-09-09T04:00:00.000Z',
     kind: 'x-like',
     shouldAdmit: expect.any(Function) as () => Promise<boolean>,
   })
