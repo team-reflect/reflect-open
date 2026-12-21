@@ -267,6 +267,9 @@ function nameSpans(
       before === '\\' ||
       before === '[' ||
       after === ']' ||
+      // `[[name]](...)` and `[[name]][...]` can become Markdown links.
+      after === '(' ||
+      after === '[' ||
       (boundedBefore && isWordChar(visibleCharBefore(body, hidden, from))) ||
       (boundedAfter && isWordChar(visibleCharAfter(body, hidden, to))) ||
       overlaps(excluded, from, to) ||

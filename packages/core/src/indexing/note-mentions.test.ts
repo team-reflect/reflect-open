@@ -77,6 +77,13 @@ describe('findNoteMentions', () => {
     ).toEqual([20])
   })
 
+  it('skips mentions that would form inline or reference links when wrapped', () => {
+    expect(mentionTexts('Sarah(CEO)', ['Sarah'])).toEqual([])
+    expect(mentionTexts('Sarah[1]', ['Sarah'])).toEqual([])
+    expect(mentionTexts('Alice[^1]\n\n[^1]: x\n', ['Alice'])).toEqual([])
+    expect(mentionTexts('Sarah (CEO)', ['Sarah'])).toEqual(['Sarah'])
+  })
+
   it('retries past a rejected name that starts with an astral character', () => {
     // `[[🎉 Launch]]` is a link, so its match is rejected; the retry must step
     // over the whole emoji rather than land inside its surrogate pair.
@@ -143,13 +150,13 @@ describe('findNoteMentions', () => {
   it('judges a boundary by the plain text the excerpt shows', () => {
     // Each reads as "BobAlice": not a whole-word mention.
     expect(mentionTexts('[Bob](u.)Alice, `Bob`Alice, [[Bob]]Alice.\n', ['Alice'])).toEqual([])
-    // An image's URL is dropped, while HTML, a footnote and a line break stay
+    // An image's URL is dropped, while HTML and a line break stay
     // visible text, so each of these is a whole word.
-    expect(
-      mentionTexts('![](a.png)Alice, <b>Bob</b>Alice, Alice[^1], Alice<br>Bob.\n\n[^1]: x\n', [
-        'Alice',
-      ]),
-    ).toEqual(['Alice', 'Alice', 'Alice', 'Alice'])
+    expect(mentionTexts('![](a.png)Alice, <b>Bob</b>Alice, Alice<br>Bob.\n', ['Alice'])).toEqual([
+      'Alice',
+      'Alice',
+      'Alice',
+    ])
   })
 
   it('skips a name glued to a backslash: a path segment, not a mention', () => {
