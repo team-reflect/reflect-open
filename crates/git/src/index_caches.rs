@@ -17,6 +17,8 @@ unsafe extern "C" {
 
 /// Removes the caches of the Git CLI from the index file. The CLI builds them
 /// again.
+// TODO: remove this file when libgit2 stops writing outdated extensions back.
+// It is a regression of libgit2 2.0: https://github.com/libgit2/libgit2/pull/7176
 pub(super) fn remove_index_caches(repo: &Repository) -> AppResult<()> {
     let path = repo.path().join("index");
     let path = CString::new(path.as_os_str().as_encoded_bytes()).map_err(Error::from)?;
