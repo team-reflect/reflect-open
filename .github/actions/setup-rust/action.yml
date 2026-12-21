@@ -68,10 +68,11 @@ runs:
       # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
       run: |
         drive=""
-        if [ "${RUNNER_OS}" = Windows ]; then
-          drive="${GITHUB_WORKSPACE:0:1}"
+        if [ "${RUNNER_OS:?}" = Windows ]; then
+          workspace="${GITHUB_WORKSPACE:?}"
+          drive="${workspace:0:1}"
         fi
-        echo "prefix=mbx-v8-${RUNNER_OS}-${RUNNER_ARCH}-${ImageVersion:?}-${drive}-${SCOPE}" >> "${GITHUB_OUTPUT}"
+        echo "prefix=mbx-v8-${RUNNER_OS:?}-${RUNNER_ARCH:?}-${ImageVersion:?}-${drive}-${SCOPE:?}" >> "${GITHUB_OUTPUT:?}"
 
     - name: Set up mbx
       uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
