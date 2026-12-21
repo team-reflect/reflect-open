@@ -69,6 +69,11 @@ runs:
           echo "drive-segment=${GITHUB_WORKSPACE:0:1}" >> "$GITHUB_OUTPUT"
         fi
 
+    - name: Find the runner image version
+      id: image
+      shell: bash
+      run: echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+
     - name: Set up mbx
       uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
       with:
@@ -76,7 +81,7 @@ runs:
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
         cache-key: |
-          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
+          mbx-v8-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
         restore-keys: |
-          mbx-v7-${{ runner.os }}-${{ runner.arch }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
+          mbx-v8-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
         save-on-workflow-dispatch: true
