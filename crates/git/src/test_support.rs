@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use git2::{Repository, RepositoryInitOptions};
+use git2::{ObjectFormat, RefFormat, Repository, RepositoryInitOptions};
 use tempfile::{TempDir, tempdir};
 
 use super::setup;
@@ -56,15 +56,24 @@ pub(super) struct Fixture {
 }
 
 pub(super) fn fixture() -> Fixture {
+    fixture_with(ObjectFormat::Sha1, RefFormat::Files)
+}
+
+/// The fixture with repositories of these formats.
+pub(super) fn fixture_with(objects: ObjectFormat, refs: RefFormat) -> Fixture {
     let dir = tempdir().unwrap();
     let bare = dir.path().join("remote.git");
     let mut opts = RepositoryInitOptions::new();
-    opts.bare(true).initial_head("main");
+    opts.object_format(objects).ref_format(refs);
+    opts.initial_head("main").unwrap();
+    opts.bare(true);
     Repository::init_opts(&bare, &opts).unwrap();
     let remote_url = bare.to_string_lossy().into_owned();
 
     let graph_a = dir.path().join("graph-a");
     scaffold_graph(&graph_a);
+    opts.bare(false);
+    Repository::init_opts(&graph_a, &opts).unwrap();
     setup(&graph_a, Some(remote_url.clone()), None).unwrap();
 
     Fixture {

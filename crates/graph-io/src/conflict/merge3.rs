@@ -10,25 +10,17 @@ use super::ConflictSide;
 /// Merge `first`/`second` over `base`. `None` when hunks overlap. The result
 /// depends on the order of the sides; libgit2 requires labels.
 pub fn diff3(base: &str, first: &ConflictSide, second: &ConflictSide) -> AppResult<Option<String>> {
-    // git2's Repository entry points run libgit2's guarded global init, but
-    // the free `merge_file` function skips it and traps when it runs first
-    // (tls/allocator state). `Buf::new` is the cheapest public call that
-    // performs the same guarded init.
-    let _ = git2::Buf::new();
-    // libgit2 asserts on a NULL input path (git2's own smoke test sets one on
-    // every input); the value is only used for rename detection we don't need.
-    let path = std::path::Path::new("note.md");
     let mut ancestor = MergeFileInput::new();
-    ancestor.content(base.as_bytes()).path(path);
+    ancestor.content(base.as_bytes());
     let mut ours = MergeFileInput::new();
-    ours.content(first.content.as_bytes()).path(path);
+    ours.content(first.content.as_bytes());
     let mut theirs = MergeFileInput::new();
-    theirs.content(second.content.as_bytes()).path(path);
+    theirs.content(second.content.as_bytes());
 
     let mut opts = MergeFileOptions::new();
-    opts.ancestor_label("base")
-        .our_label("ours")
-        .their_label("theirs")
+    opts.ancestor_label("base")?
+        .our_label("ours")?
+        .their_label("theirs")?
         .style_standard(true);
 
     let result = merge_file(&ancestor, &ours, &theirs, Some(&mut opts))

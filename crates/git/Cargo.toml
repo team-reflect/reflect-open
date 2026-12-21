@@ -11,6 +11,7 @@ publish.workspace = true
 serde = { workspace = true }
 tracing = { workspace = true }
 git2 = { workspace = true }
+libgit2-sys = { workspace = true }
 reflect-graph-io = { workspace = true }
 reflect-graph-paths = { workspace = true }
 reflect-types = { workspace = true, features = ["git2"] }

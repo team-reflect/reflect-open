@@ -129,7 +129,8 @@ impl From<git2::Error> for AppError {
         // in Network.
         //
         // A libgit2 build without a transport for the remote's scheme (ssh on
-        // Android) fails with the Net class, but no retry fixes it.
+        // Android) and a remote with another object format (SHA-1 or SHA-256)
+        // fail with the Net class, but no retry fixes them.
         let lowered = message.to_lowercase();
         if err.code() == ErrorCode::Auth
             || err.code() == ErrorCode::Certificate
@@ -139,6 +140,7 @@ impl From<git2::Error> for AppError {
             || lowered.contains("authentication")
             || lowered.contains("authorization")
             || lowered.contains("unsupported url protocol")
+            || lowered.contains("object ids, but the repository uses")
         {
             return Self::Auth { message };
         }

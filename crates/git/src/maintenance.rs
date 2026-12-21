@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, Once, PoisonError, RwLock};
 use std::time::Duration;
 
-use git2::{ObjectType, Oid, PackBuilder, Repository};
+use git2::{ObjectFormat, ObjectType, Oid, PackBuilder, Repository};
 use reflect_types::{AppError, AppResult};
 
 use super::repo::open_existing;
@@ -48,7 +48,6 @@ const KEEP_PACK_BYTES: u64 = 64 * 1024 * 1024;
 const IDX_HEADER: [u8; 8] = [0xff, b't', b'O', b'c', 0, 0, 0, 2];
 const IDX_COUNT_OFFSET: usize = 8 + 255 * 4;
 const IDX_IDS_OFFSET: usize = 8 + 256 * 4;
-const ID_BYTES: usize = 20;
 
 /// libgit2 writes a pack to `pack/pack_git2_XXXXXX` and renames it when it is
 /// complete. A process killed in between leaves the temp file behind.
@@ -139,17 +138,19 @@ pub(super) fn repack(root: &Path, keep_pack_bytes: u64) -> AppResult<Repack> {
     let pack_dir = objects.join("pack");
 
     let mut old_packs = packs_below(&pack_dir, keep_pack_bytes)?;
-    let old_loose = loose_objects(&objects)?;
+    let format = repo.object_format();
+    let old_loose = loose_objects(&objects, format)?;
     // Sorted, so a repack that retries after a crash writes the same pack.
     let mut ids: BTreeSet<Oid> = old_loose.iter().map(|(id, _)| *id).collect();
     for stem in &old_packs {
-        ids.extend(pack_object_ids(stem)?);
+        ids.extend(pack_object_ids(stem, format)?);
     }
     // A repack that stopped before the removal leaves a big pack of the same
     // objects.
     for stem in packs_below(&pack_dir, u64::MAX)? {
         if !old_packs.contains(&stem)
-            && pack_object_ids(&stem).is_ok_and(|held| held.iter().all(|id| ids.contains(id)))
+            && pack_object_ids(&stem, format)
+                .is_ok_and(|held| held.iter().all(|id| ids.contains(id)))
         {
             old_packs.push(stem);
         }
@@ -280,9 +281,16 @@ fn insert_by_path(
     Ok(())
 }
 
+fn id_bytes(format: ObjectFormat) -> usize {
+    match format {
+        ObjectFormat::Sha256 => 32,
+        _ => 20,
+    }
+}
+
 /// The ids in the `.idx` of a pack. The count must match the `.pack` header:
 /// an id missed here is an object lost when the pack is removed.
-fn pack_object_ids(stem: &Path) -> AppResult<Vec<Oid>> {
+fn pack_object_ids(stem: &Path, format: ObjectFormat) -> AppResult<Vec<Oid>> {
     let idx = stem.with_extension("idx");
     let mut pack_header = [0; 12];
     fs::File::open(stem.with_extension("pack"))?.read_exact(&mut pack_header)?;
@@ -294,17 +302,15 @@ fn pack_object_ids(stem: &Path) -> AppResult<Vec<Oid>> {
         .filter(|count| *count == &pack_header[8..])
         .and_then(|count| count.try_into().ok())
         .map(|count| u32::from_be_bytes(count) as usize)
-        .and_then(|count| bytes.get(IDX_IDS_OFFSET..)?.get(..count * ID_BYTES))
+        .and_then(|count| bytes.get(IDX_IDS_OFFSET..)?.get(..count * id_bytes(format)))
         .ok_or_else(|| AppError::io(format!("unreadable pack index: {}", idx.display())))?;
-    ids.as_chunks::<ID_BYTES>()
-        .0
-        .iter()
+    ids.chunks_exact(id_bytes(format))
         .map(|id| Ok(Oid::from_bytes(id)?))
         .collect()
 }
 
 /// The id and the path of every loose object.
-fn loose_objects(objects: &Path) -> AppResult<Vec<(Oid, PathBuf)>> {
+fn loose_objects(objects: &Path, format: ObjectFormat) -> AppResult<Vec<(Oid, PathBuf)>> {
     let mut found = Vec::new();
     for entry in fs::read_dir(objects)? {
         let entry = entry?;
@@ -315,12 +321,12 @@ fn loose_objects(objects: &Path) -> AppResult<Vec<(Oid, PathBuf)>> {
         for object in fs::read_dir(entry.path())? {
             let object = object?;
             let name = object.file_name().to_string_lossy().into_owned();
-            // `Oid::from_str` also takes a short prefix: check the length.
-            if name.len() != 38 {
+            // `Oid::from_str_ext` also takes a short prefix: check the length.
+            if name.len() != id_bytes(format) * 2 - prefix.len() {
                 continue;
             }
             // Any other file is a temp file, not an object.
-            if let Ok(id) = Oid::from_str(&format!("{prefix}{name}")) {
+            if let Ok(id) = Oid::from_str_ext(&format!("{prefix}{name}"), format) {
                 found.push((id, object.path()));
             }
         }
