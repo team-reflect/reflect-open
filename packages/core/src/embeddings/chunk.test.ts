@@ -46,11 +46,11 @@ describe('chunkNote', () => {
   })
 
   it.each([
-    ['a list without blank lines', '- An item of a long list\n'.repeat(200), /\n$/],
+    ['a list without blank lines', '- An entry of a long list\n'.repeat(200), /\n$/],
     ['Chinese sentences', '这是一个没有空格的中文句子。'.repeat(300), /。$/],
     ['Thai words', 'ภาษาไทย'.repeat(500), /(ภาษา|ไทย)$/],
     ['one long word', 'a'.repeat(4000), /a$/],
-    ['joined emoji', '👨‍👩‍👧'.repeat(500), /👧$/u],
+    ['joined emoji', `ab${'👨‍👩‍👧'.repeat(500)}`, /👧$/u],
   ])('splits %s', async (_name, source, end) => {
     const chunks = await chunkNote(PATH, source)
     expect(chunks.length).toBeGreaterThan(1)
