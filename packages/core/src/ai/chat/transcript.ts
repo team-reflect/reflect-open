@@ -157,33 +157,41 @@ export function userMessage(text: string, attachments: readonly ChatAttachment[]
  * The model-facing history a new turn resends: each user message followed by
  * the messages its turn contributed, including tool calls and results.
  *
- * A turn that produced nothing is omitted with its user message. Resending an
+ * A turn with nothing to resend is omitted with its user message. Resending an
  * unanswered question would break the role alternation some providers
  * enforce, and invite an answer to a question the transcript shows as failed.
- *
- * Reasoning parts are dropped: providers need them only between tool calls of
- * the same turn, and encrypted reasoning from one OpenAI account cannot be
- * read by another when a conversation moves between BYOK and a ChatGPT plan.
  */
 export function buildHistory(turns: readonly ChatTurn[]): ModelMessage[] {
-  return turns
-    .filter((turn) => turn.responseMessages.length > 0)
-    .flatMap((turn): ModelMessage[] => [
-      userMessage(turn.userText, turn.attachments),
-      ...turn.responseMessages.flatMap(withoutReasoning),
-    ])
+  return turns.flatMap((turn): ModelMessage[] => {
+    const replies = resendableMessages(turn.responseMessages)
+    return replies.length === 0 ? [] : [userMessage(turn.userText, turn.attachments), ...replies]
+  })
 }
 
 /**
- * Returns nothing when the message held only reasoning.
+ * One turn's messages without the parts a later turn cannot resend:
+ *
+ * - Tool calls without a result, left by a step that was cut off before its
+ *   tools ran. Providers reject them.
+ * - Reasoning. Providers need it only between tool calls of the same turn, and
+ *   encrypted reasoning from one OpenAI account cannot be read by another when
+ *   a conversation moves between BYOK and a ChatGPT plan.
  */
-function withoutReasoning(message: ModelMessage): ModelMessage[] {
-  if (message.role !== 'assistant' || typeof message.content === 'string') {
-    return [message]
-  }
-  const content = message.content.filter((part) => part.type !== 'reasoning')
-  if (content.length === message.content.length) {
-    return [message]
-  }
-  return content.length === 0 ? [] : [{ ...message, content }]
+function resendableMessages(messages: readonly ModelMessage[]): ModelMessage[] {
+  const answeredCallIds = new Set(
+    messages
+      .flatMap((message) => (message.role === 'tool' ? message.content : []))
+      .flatMap((part) => (part.type === 'tool-result' ? part.toolCallId : [])),
+  )
+  return messages.flatMap((message): ModelMessage[] => {
+    if (message.role !== 'assistant' || typeof message.content === 'string') {
+      return [message]
+    }
+    const content = message.content.filter((part) => {
+      return part.type === 'tool-call'
+        ? answeredCallIds.has(part.toolCallId)
+        : part.type !== 'reasoning'
+    })
+    return content.length === 0 ? [] : [{ ...message, content }]
+  })
 }

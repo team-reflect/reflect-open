@@ -317,4 +317,54 @@ describe('userMessage', () => {
       content: [{ type: 'file', data: photo.dataUrl, mediaType: 'image/png' }],
     })
   })
+
+  it('drops tool calls that never ran', () => {
+    const answered = {
+      type: 'tool-call' as const,
+      toolCallId: 'call-1',
+      toolName: 'search_notes',
+      input: { query: 'plan' },
+    }
+    const cutOff = { ...answered, toolCallId: 'call-2' }
+    const toolMessage: ChatTurn['responseMessages'][number] = {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-1',
+          toolName: 'search_notes',
+          output: { type: 'json', value: { hits: [] } },
+        },
+      ],
+    }
+    const text = { type: 'text' as const, text: 'Searching again.' }
+    const turns: ChatTurn[] = [
+      {
+        id: 'turn-1',
+        userText: 'where is the plan?',
+        attachments: [],
+        parts: [],
+        responseMessages: [
+          { role: 'assistant', content: [answered] },
+          toolMessage,
+          { role: 'assistant', content: [text, cutOff] },
+        ],
+        status: 'done',
+      },
+      {
+        id: 'turn-2',
+        userText: 'and the budget?',
+        attachments: [],
+        parts: [],
+        responseMessages: [{ role: 'assistant', content: [cutOff] }],
+        status: 'done',
+      },
+    ]
+    expect(buildHistory(turns)).toEqual([
+      { role: 'user', content: 'where is the plan?' },
+      { role: 'assistant', content: [answered] },
+      toolMessage,
+      { role: 'assistant', content: [text] },
+    ])
+  })
 })
