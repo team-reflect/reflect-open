@@ -267,6 +267,7 @@ fn a_failed_commit_keeps_the_tracked_spelling() {
     fs::rename(root.join("notes/foo.md"), root.join("notes/Foo.md")).unwrap();
     // An untracked nested repository fails the staging after the scan.
     Repository::init(root.join("nested")).unwrap();
+    write(root, "nested/a.md", "# A\n");
     commit_all(root, "fails", MAX_FILE_BYTES).unwrap_err();
     fs::remove_dir_all(root.join("nested")).unwrap();
 
