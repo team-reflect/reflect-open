@@ -93,6 +93,24 @@ describe('createNoteHistoryService', () => {
     })
   })
 
+  it('commits pending edits before it reads the first page', async () => {
+    const { service, gitRepository, setCommit } = setup()
+    const order: string[] = []
+    setCommit(() => {
+      order.push('commit')
+      return Promise.resolve()
+    })
+    gitRepository.onNoteHistory(() => {
+      order.push('history')
+      return { revisions: [], nextCursor: null }
+    })
+
+    await service.revisions(PATH, null)
+    await service.revisions(PATH, 'cursor')
+
+    expect(order).toEqual(['commit', 'history', 'history'])
+  })
+
   it('refuses to read history with no graph open', async () => {
     await expect(setup({ open: false }).service.revisions(PATH, null)).rejects.toMatchObject({
       kind: 'noGraph',
@@ -118,9 +136,22 @@ describe('createNoteHistoryService', () => {
     expect(session?.liveContent()).toBe('---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n')
   })
 
+  it('restores a clean open note whose frontmatter has no blank line after it', async () => {
+    // HEAD keeps the raw text; the session normalizes its header to end in a
+    // blank line.
+    const { service, session, setHead } = setup({
+      liveContent: '---\nid: 01j\nprivate: true\n---\n\n# Atlas\n\nnow\n',
+    })
+    setHead(NOW)
+
+    await service.restore(PATH, REVISION)
+
+    expect(session?.liveContent()).toContain('then')
+  })
+
   it('waits for the pre-restore commit before it writes', async () => {
     const { service, files, setCommit } = setup()
-    let finishCommit = noop
+    let finishCommit: () => void = noop
     setCommit(() => {
       return new Promise<void>((resolve) => {
         finishCommit = resolve

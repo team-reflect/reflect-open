@@ -1,4 +1,5 @@
 import type { NoteDocumentService } from '../documents/note-document-service.ts'
+import { splitDoc } from '../documents/note-session-doc.ts'
 import { AppError } from '../errors.ts'
 import { requireGraphSession, type GraphSessionSource } from '../graph/graph-session.ts'
 import type { PersistenceFlushService } from '../graph/persistence-flush-service.ts'
@@ -21,7 +22,8 @@ export const NOTE_HISTORY_PAGE_SIZE = 50
 export interface NoteHistoryService {
   /**
    * A page of the note's revisions, newest first, following renames. `after`
-   * is the previous page's `nextCursor`.
+   * is the previous page's `nextCursor`. The first page commits pending edits
+   * first, so it includes the latest text and a rename that HEAD lacks.
    */
   revisions(path: string, after: string | null): Promise<NoteHistoryPage>
   /**
@@ -54,11 +56,15 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
   }
 
   async revisions(path: string, after: string | null): Promise<NoteHistoryPage> {
+    const generation = this.#generation()
+    if (after === null) {
+      await this.#deps.persistenceFlush.flushAll()
+    }
     return await this.#deps.gitRepository.noteHistory(
       path,
       after,
       NOTE_HISTORY_PAGE_SIZE,
-      this.#generation(),
+      generation,
     )
   }
 
@@ -81,7 +87,7 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
     await noteDocuments.commitSourceEdit(
       path,
       (current) => {
-        if (current !== committed) {
+        if (!sameNoteText(current, committed)) {
           throw new AppError('io', 'Couldn’t save the current version to history first')
         }
         return current.slice(0, splitFrontmatter(current).bodyOffset) + body
@@ -93,6 +99,17 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
   #generation(): number {
     return requireGraphSession(this.#deps.graphSession).generation
   }
+}
+
+/**
+ * Whether two texts of a note are the same once an open session's header
+ * normalization (one blank line after the frontmatter) is applied to both: a
+ * clean session holds that form while disk and HEAD keep the raw text.
+ */
+function sameNoteText(left: string, right: string): boolean {
+  const leftDoc = splitDoc(left)
+  const rightDoc = splitDoc(right)
+  return leftDoc.header === rightDoc.header && leftDoc.body === rightDoc.body
 }
 
 export function createNoteHistoryService(deps: NoteHistoryServiceDeps): NoteHistoryService {
