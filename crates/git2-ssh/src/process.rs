@@ -24,29 +24,24 @@ const STDERR_WAIT: Duration = Duration::from_millis(500);
 
 const CHUNK_BYTES: usize = 64 * 1024;
 
-/// What a libgit2 callback reports.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Failure {
-    /// The user can fix it: a key, the agent, or the `ssh` program.
-    Auth(String),
-    /// The host key is unknown or changed.
-    Certificate(String),
-    /// No answer arrived.
-    Network(String),
-    /// Anything else, with the stderr of `ssh`.
-    Ssh(String),
+/// The user can fix it: a key, the agent, or the `ssh` program.
+fn auth_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::Auth, ErrorClass::Ssh, message)
 }
 
-impl From<Failure> for Error {
-    fn from(failure: Failure) -> Self {
-        let (code, class, message) = match failure {
-            Failure::Auth(message) => (ErrorCode::Auth, ErrorClass::Ssh, message),
-            Failure::Certificate(message) => (ErrorCode::Certificate, ErrorClass::Ssh, message),
-            Failure::Network(message) => (ErrorCode::GenericError, ErrorClass::Net, message),
-            Failure::Ssh(message) => (ErrorCode::GenericError, ErrorClass::Ssh, message),
-        };
-        Self::new(code, class, message)
-    }
+/// The host key is unknown or changed.
+fn certificate_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::Certificate, ErrorClass::Ssh, message)
+}
+
+/// No answer arrived.
+fn network_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::GenericError, ErrorClass::Net, message)
+}
+
+/// Anything else, with the stderr of `ssh`.
+pub(crate) fn ssh_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::GenericError, ErrorClass::Ssh, message)
 }
 
 pub(crate) struct Process {
@@ -70,7 +65,7 @@ impl Process {
         config: &Config,
         arguments: Vec<OsString>,
         remote: &Remote,
-    ) -> Result<Self, Failure> {
+    ) -> Result<Self, Error> {
         let mut child = Command::new(&config.program)
             .args(arguments)
             .stdin(Stdio::piped())
@@ -78,11 +73,11 @@ impl Process {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound => Failure::Auth(format!(
+                io::ErrorKind::NotFound => auth_error(format!(
                     "{} is not installed: install the OpenSSH client",
                     config.program.display()
                 )),
-                _ => Failure::Ssh(format!("cannot run {}: {error}", config.program.display())),
+                _ => ssh_error(format!("cannot run {}: {error}", config.program.display())),
             })?;
         let (Some(stdin_pipe), Some(stdout), Some(stderr_pipe)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
@@ -94,7 +89,7 @@ impl Process {
             Err(error) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(Failure::Ssh(error.to_string()));
+                return Err(ssh_error(error.to_string()));
             }
         };
         Ok(Self {
@@ -112,7 +107,7 @@ impl Process {
 
     /// Waits until `pending` holds output. It stays empty at the end of the
     /// output of an `ssh` that succeeded.
-    pub(crate) fn wait_for_output(&mut self) -> Result<(), Failure> {
+    pub(crate) fn wait_for_output(&mut self) -> Result<(), Error> {
         if self.pending.is_empty() {
             match self.stdout.recv_timeout(self.idle_timeout) {
                 Ok(Ok(chunk)) if !chunk.is_empty() => self.pending = chunk,
@@ -126,7 +121,7 @@ impl Process {
 
     /// Reads at most `buffer.len()` bytes. `Ok(0)` is the end of the output
     /// of an `ssh` that succeeded.
-    pub(crate) fn receive(&mut self, buffer: &mut [u8]) -> Result<usize, Failure> {
+    pub(crate) fn receive(&mut self, buffer: &mut [u8]) -> Result<usize, Error> {
         self.wait_for_output()?;
         let read = buffer.len().min(self.pending.len());
         buffer[..read].copy_from_slice(&self.pending[..read]);
@@ -136,14 +131,14 @@ impl Process {
 
     /// Writes `data` in chunks, so the idle timeout bounds each chunk, not
     /// the whole buffer.
-    pub(crate) fn send(&mut self, data: &[u8]) -> Result<(), Failure> {
+    pub(crate) fn send(&mut self, data: &[u8]) -> Result<(), Error> {
         for chunk in data.chunks(CHUNK_BYTES) {
             self.write_chunk(chunk)?;
         }
         Ok(())
     }
 
-    fn write_chunk(&mut self, chunk: &[u8]) -> Result<(), Failure> {
+    fn write_chunk(&mut self, chunk: &[u8]) -> Result<(), Error> {
         let sent = self
             .stdin
             .as_ref()
@@ -161,11 +156,11 @@ impl Process {
     }
 
     /// Kills `ssh`, whose remote made no progress for the idle timeout.
-    fn stalled(&mut self, what: &str) -> Failure {
+    fn stalled(&mut self, what: &str) -> Error {
         // Later writes fail at once, and never take the answer of this one.
         self.stdin = None;
         let _ = self.child.kill();
-        Failure::Network(format!(
+        network_error(format!(
             "{} {what} for {} seconds",
             self.remote.host,
             self.idle_timeout.as_secs()
@@ -173,7 +168,7 @@ impl Process {
     }
 
     /// The output ended: an error unless `ssh` exited with success.
-    fn ended(&mut self) -> Result<(), Failure> {
+    fn ended(&mut self) -> Result<(), Error> {
         match self.wait(EXIT_WAIT) {
             Some(status) if status.success() => Ok(()),
             _ => Err(self.failed(None)),
@@ -181,7 +176,7 @@ impl Process {
     }
 
     /// Explains why `ssh` stopped, from its stderr.
-    fn failed(&mut self, error: Option<io::Error>) -> Failure {
+    fn failed(&mut self, error: Option<io::Error>) -> Error {
         let status = self.wait(EXIT_WAIT);
         let _ = self.stderr_done.recv_timeout(STDERR_WAIT);
         let stderr = self
@@ -309,13 +304,13 @@ fn drop_notices(stderr: &str) -> String {
         .to_owned()
 }
 
-/// The failure that the stderr of `ssh` describes.
+/// The error that the stderr of `ssh` describes.
 fn classify(
     stderr: &str,
     status: Option<ExitStatus>,
     error: Option<io::Error>,
     remote: &Remote,
-) -> Failure {
+) -> Error {
     let broken_pipe = error
         .as_ref()
         .is_some_and(|error| error.kind() == io::ErrorKind::BrokenPipe);
@@ -332,16 +327,16 @@ fn classify(
     let has = |needles: &[&str]| needles.iter().any(|needle| lowered.contains(needle));
     // OpenSSH ends the line with the methods it tried, as `(publickey)`.
     if has(&["permission denied (", "too many authentication failures"]) {
-        Failure::Auth(format!(
+        auth_error(format!(
             "{detail}\nAdd the right key with `ssh-add`, then check that `ssh -T {}` works",
             remote.login()
         ))
     } else if has(&["remote host identification has changed"]) {
-        Failure::Certificate(format!(
+        certificate_error(format!(
             "{detail}\nThe host key changed: confirm the new key with the owner of the host, then remove the old one with the `ssh-keygen` command above"
         ))
     } else if has(&["host key verification failed"]) {
-        Failure::Certificate(format!(
+        certificate_error(format!(
             "{detail}\nConnect once with `ssh {}` in a terminal to check and accept the host key",
             remote.login()
         ))
@@ -361,9 +356,9 @@ fn classify(
             "broken pipe",
         ])
     {
-        Failure::Network(detail)
+        network_error(detail)
     } else {
-        Failure::Ssh(detail)
+        ssh_error(detail)
     }
 }
 
@@ -413,11 +408,13 @@ mod tests {
             ),
         ];
         for (stderr, expected) in cases {
-            let kind = match classify(stderr, None, None, &Remote::parse("h:x").unwrap()) {
-                Failure::Auth(_) => "Auth",
-                Failure::Certificate(_) => "Certificate",
-                Failure::Network(_) => "Network",
-                Failure::Ssh(_) => "Ssh",
+            let error = classify(stderr, None, None, &Remote::parse("h:x").unwrap());
+            let kind = match (error.code(), error.class()) {
+                (ErrorCode::Auth, ErrorClass::Ssh) => "Auth",
+                (ErrorCode::Certificate, ErrorClass::Ssh) => "Certificate",
+                (ErrorCode::GenericError, ErrorClass::Net) => "Network",
+                (ErrorCode::GenericError, ErrorClass::Ssh) => "Ssh",
+                other => panic!("{other:?}"),
             };
             assert_eq!(kind, expected, "{stderr}");
         }
@@ -426,12 +423,13 @@ mod tests {
     #[test]
     fn names_the_fix_of_a_refused_key() {
         let remote = Remote::parse("ssh://gitea@host:2222/repo").unwrap();
-        let Failure::Auth(message) =
-            classify("Permission denied (publickey).", None, None, &remote)
-        else {
-            panic!("not an auth failure");
-        };
-        assert!(message.contains("ssh -T -p 2222 gitea@host"), "{message}");
+        let error = classify("Permission denied (publickey).", None, None, &remote);
+
+        assert_eq!(error.code(), ErrorCode::Auth);
+        assert!(
+            error.message().contains("ssh -T -p 2222 gitea@host"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -439,10 +437,13 @@ mod tests {
         let remote = Remote::parse("ssh://host:2222/repo").unwrap();
         let stderr =
             "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.";
-        let Failure::Certificate(message) = classify(stderr, None, None, &remote) else {
-            panic!("not a certificate failure");
-        };
-        assert!(message.contains("`ssh-keygen` command above"), "{message}");
+        let error = classify(stderr, None, None, &remote);
+
+        assert_eq!(error.code(), ErrorCode::Certificate);
+        assert!(
+            error.message().contains("`ssh-keygen` command above"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -460,14 +461,12 @@ mod tests {
             idle_timeout: Duration::from_secs(1),
         };
 
-        let failure = Process::spawn(&config, Vec::new(), &Remote::parse("h:x").unwrap())
+        let error = Process::spawn(&config, Vec::new(), &Remote::parse("h:x").unwrap())
             .err()
             .unwrap();
 
-        assert!(
-            matches!(&failure, Failure::Auth(message) if message.contains("OpenSSH")),
-            "{failure:?}"
-        );
+        assert_eq!(error.code(), ErrorCode::Auth);
+        assert!(error.message().contains("OpenSSH"), "{error}");
     }
 
     fn shell(script: &str, idle_timeout: Duration) -> Process {
@@ -515,9 +514,9 @@ mod tests {
     fn fails_with_a_network_error_when_the_child_stays_silent() {
         let mut process = sleeper(Duration::from_millis(200));
 
-        let failure = process.receive(&mut [0; 16]).unwrap_err();
+        let error = process.receive(&mut [0; 16]).unwrap_err();
 
-        assert!(matches!(failure, Failure::Network(_)), "{failure:?}");
+        assert_eq!(error.class(), ErrorClass::Net, "{error}");
     }
 
     #[test]
@@ -525,12 +524,10 @@ mod tests {
         let mut process = sleeper(Duration::from_millis(200));
 
         // More than a pipe holds.
-        let failure = process.send(&vec![0; 1024 * 1024]).unwrap_err();
+        let error = process.send(&vec![0; 1024 * 1024]).unwrap_err();
 
-        assert!(
-            matches!(&failure, Failure::Network(message) if message.contains("took nothing")),
-            "{failure:?}"
-        );
+        assert_eq!(error.class(), ErrorClass::Net);
+        assert!(error.message().contains("took nothing"), "{error}");
     }
 
     #[test]
@@ -540,8 +537,8 @@ mod tests {
             Duration::from_secs(5),
         );
 
-        let failure = process.receive(&mut [0; 16]).unwrap_err();
+        let error = process.receive(&mut [0; 16]).unwrap_err();
 
-        assert_eq!(failure, Failure::Ssh("bad[31m red text".to_owned()));
+        assert_eq!(error, ssh_error("bad[31m red text"));
     }
 }

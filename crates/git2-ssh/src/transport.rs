@@ -9,7 +9,7 @@ use git2::Error;
 use git2::transport::{self, Service, SmartSubtransport, SmartSubtransportStream, Transport};
 
 use crate::command::Remote;
-use crate::process::{Failure, Process};
+use crate::process::{Process, ssh_error};
 
 /// How the transport runs `ssh`.
 #[derive(Clone, Debug)]
@@ -68,7 +68,7 @@ impl SmartSubtransport for Subtransport {
             Service::UploadPackLs | Service::UploadPack => "git-upload-pack",
             Service::ReceivePackLs | Service::ReceivePack => "git-receive-pack",
         };
-        let remote = Remote::parse(url).map_err(Failure::Ssh)?;
+        let remote = Remote::parse(url).map_err(ssh_error)?;
         let mut process = Process::spawn(&self.0, remote.arguments(&self.0, program), &remote)?;
         // The remote speaks first. An error keeps its code and class only here.
         // TODO: remove this wait when `Transport::smart` of git2 keeps the
@@ -99,6 +99,6 @@ impl Write for Process {
     }
 }
 
-fn io_error(failure: Failure) -> io::Error {
-    io::Error::other(Error::from(failure).message().to_owned())
+fn io_error(error: Error) -> io::Error {
+    io::Error::other(error.message().to_owned())
 }
