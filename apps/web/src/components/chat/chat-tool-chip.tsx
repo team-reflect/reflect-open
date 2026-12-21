@@ -7,6 +7,7 @@ import { useRouterActions } from '@/routing/router.tsx'
 import { isModEvent } from '@meowdown/core'
 import { useSetting } from '@/providers/settings-provider.tsx'
 import { useNoteLabel } from '@/hooks/use-note-label.ts'
+import { cn } from '@/lib/utils.ts'
 import {
   isTagName,
   isToolPending,
@@ -35,19 +36,24 @@ function assetName(path: string): string {
 }
 
 interface ChipFrameProps {
-  pending: boolean
+  part: ChatToolChipProps['part']
   icon: ReactElement
   children: ReactNode
 }
 
 /**
- * The shared marker shell: a spinner while pending, the tool's icon after.
+ * The shared marker shell: a spinner while pending, the tool's icon after. A
+ * failed call appends its error and wraps, so a long label never cuts it off.
  */
-function ChipFrame({ pending, icon, children }: ChipFrameProps): ReactElement {
+function ChipFrame({ part, icon, children }: ChipFrameProps): ReactElement {
+  const failed = part.error !== null
   return (
-    <Marker className="text-xs text-text-muted">
-      <MarkerIcon>{pending ? <Spinner /> : icon}</MarkerIcon>
-      <MarkerContent className="truncate">{children}</MarkerContent>
+    <Marker className={cn('text-xs text-text-muted', failed && 'items-start')}>
+      <MarkerIcon>{isToolPending(part) ? <Spinner /> : icon}</MarkerIcon>
+      <MarkerContent className={cn(!failed && 'truncate')}>
+        {children}
+        {failed ? ` — ${part.error}` : null}
+      </MarkerContent>
     </Marker>
   )
 }
@@ -94,7 +100,6 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   const openNote = (path: string, event: MouseEvent<HTMLButtonElement>): void => {
     navigateNoteLink({ target: routeForPath(path), openInNewWindow: isModEvent(event) })
   }
-  const pending = isToolPending(part)
   const noteLabel = useNoteLabel()
   const dateFormat = useSetting('dateFormat')
   const call = part.call
@@ -102,7 +107,7 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   if (call.tool === 'search') {
     const result = part.result?.tool === 'search' ? part.result : null
     return (
-      <ChipFrame pending={pending} icon={<Search aria-hidden className="size-3.5" />}>
+      <ChipFrame part={part} icon={<Search aria-hidden className="size-3.5" />}>
         {`Searched “${call.query}”${result !== null ? countSuffix(result.hits.length, 'note') : ''}`}
         {result !== null ? <NoteLinks notes={result.hits} onOpen={openNote} /> : null}
       </ChipFrame>
@@ -132,7 +137,7 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
           ? ` — ${result.error}`
           : countSuffix(result.notes.length, 'note')
     return (
-      <ChipFrame pending={pending} icon={<History aria-hidden className="size-3.5" />}>
+      <ChipFrame part={part} icon={<History aria-hidden className="size-3.5" />}>
         Listed {tagLabel}
         {` notes${suffix}`}
         {result !== null && result.error === null ? (
@@ -145,7 +150,7 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   if (call.tool === 'dailies') {
     const result = part.result?.tool === 'dailies' ? part.result : null
     return (
-      <ChipFrame pending={pending} icon={<CalendarDays aria-hidden className="size-3.5" />}>
+      <ChipFrame part={part} icon={<CalendarDays aria-hidden className="size-3.5" />}>
         {`Listed daily notes ${formatShortDate(call.start, dateFormat)} – ${formatShortDate(call.end, dateFormat)}${result !== null ? countSuffix(result.days.length, 'day') : ''}`}
         {result !== null ? <NoteLinks notes={result.days} onOpen={openNote} /> : null}
       </ChipFrame>
@@ -157,16 +162,9 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
   // refusals inline.
   if (call.tool === 'assets') {
     const result = part.result?.tool === 'assets' ? part.result : null
-    if (part.error !== null) {
-      return (
-        <ChipFrame pending={false} icon={<Paperclip aria-hidden className="size-3.5" />}>
-          {call.paths.map(assetName).join(', ')} — {part.error}
-        </ChipFrame>
-      )
-    }
     const assets = result?.assets ?? call.paths.map((path) => ({ path, error: null }))
     return (
-      <ChipFrame pending={pending} icon={<Paperclip aria-hidden className="size-3.5" />}>
+      <ChipFrame part={part} icon={<Paperclip aria-hidden className="size-3.5" />}>
         Read{' '}
         {assets.map((asset, index) => (
           <Fragment key={`${asset.path}-${index}`}>
@@ -178,20 +176,13 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
     )
   }
 
-  // read_notes: one chip for the whole batch. A tool-level error fails it as a
-  // unit; otherwise each note links through on its own, or shows its refusal.
+  // read_notes: one chip for the whole batch. Each note that was read links
+  // through on its own, or shows its refusal.
   const result = part.result?.tool === 'read' ? part.result : null
-  if (part.error !== null) {
-    return (
-      <ChipFrame pending={false} icon={<FileText aria-hidden className="size-3.5" />}>
-        {call.paths.join(', ')} — {part.error}
-      </ChipFrame>
-    )
-  }
-  // Settled, we know each note's title/error; pending, only the requested paths.
+  // With a result, we know each note's title/error; without one, only the requested paths.
   const notes = result?.notes ?? call.paths.map((path) => ({ path, title: null, error: null }))
   return (
-    <ChipFrame pending={pending} icon={<FileText aria-hidden className="size-3.5" />}>
+    <ChipFrame part={part} icon={<FileText aria-hidden className="size-3.5" />}>
       Read{' '}
       {notes.map((note, index) => {
         const label =
@@ -199,7 +190,7 @@ export function ChatToolChip({ part }: ChatToolChipProps): ReactElement {
         return (
           <Fragment key={`${note.path}-${index}`}>
             {index > 0 ? <span>, </span> : null}
-            {!pending && note.error === null ? (
+            {result !== null && note.error === null ? (
               <button
                 type="button"
                 onClick={(event) => openNote(note.path, event)}

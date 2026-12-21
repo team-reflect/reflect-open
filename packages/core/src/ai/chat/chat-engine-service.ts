@@ -237,6 +237,12 @@ export async function* streamChatTurn(
           break
         }
         case 'tool-error':
+          // `dynamic` marks a call the SDK rejected before running it. The
+          // model gets the error as the tool result and can retry.
+          if (part.dynamic === true) {
+            ctx.logger.warn(`chat tool call rejected: ${part.toolName}`, part.error)
+            break
+          }
           yield {
             type: 'tool-error',
             toolCallId: part.toolCallId,

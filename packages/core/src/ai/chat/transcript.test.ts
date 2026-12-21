@@ -83,7 +83,7 @@ describe('appendEvent', () => {
     })
   })
 
-  it('a tool error settles the in-flight call with its failure and a notice', () => {
+  it('a tool error settles the in-flight call with its failure', () => {
     const parts = fold([
       { type: 'tool-call', call: { tool: 'read', toolCallId: 'tool-4', paths: ['notes/a.md'] } },
       { type: 'tool-error', toolCallId: 'tool-4', message: 'file unreadable' },
@@ -95,7 +95,6 @@ describe('appendEvent', () => {
         result: null,
         error: 'file unreadable',
       },
-      { kind: 'notice', tone: 'error', text: 'file unreadable' },
     ])
   })
 

@@ -364,6 +364,62 @@ describe('streamChatTurn', () => {
     expect(outbound).toContain('Challenge my assumptions before answering.')
   })
 
+  it('hides a rejected tool call from the transcript and lets the model recover', async () => {
+    const model = new MockLanguageModelV3({
+      doStream: sequence([
+        stream([
+          {
+            type: 'tool-call',
+            toolCallId: 'call-1',
+            toolName: 'read_notes',
+            input: JSON.stringify({ paths: [] }),
+          },
+          { type: 'finish', finishReason: { unified: 'tool-calls', raw: undefined }, usage: USAGE },
+        ]),
+        textTurn('recovered'),
+      ]),
+    })
+    const events = await collect(
+      streamChatTurn({ logger }, model, {
+        messages: [{ role: 'user', content: 'summarize my notes' }],
+        today: '2026-06-11',
+        semanticSearchEnabled: true,
+        customSystemPrompt: '',
+        context: null,
+        tools: tools(),
+      }),
+    )
+
+    expect(events.map((event) => event.type)).toEqual(['text-delta', 'complete'])
+    expect(model.doStreamCalls[1]?.prompt.at(-1)).toMatchObject({
+      role: 'tool',
+      content: [{ type: 'tool-result', toolCallId: 'call-1', output: { type: 'error-text' } }],
+    })
+    expect(logger.getWarnings()).toHaveLength(1)
+  })
+
+  it('reports a tool that fails while running', async () => {
+    const model = new MockLanguageModelV3({
+      doStream: sequence([toolCallTurn('atlas'), textTurn('done')]),
+    })
+    const events = await collect(
+      streamChatTurn({ logger }, model, {
+        messages: [{ role: 'user', content: 'find atlas' }],
+        today: '2026-06-11',
+        semanticSearchEnabled: true,
+        customSystemPrompt: '',
+        context: null,
+        tools: tools({ retrieveFn: () => Promise.reject(new Error('index unavailable')) }),
+      }),
+    )
+
+    expect(events[1]).toEqual({
+      type: 'tool-error',
+      toolCallId: 'call-1',
+      message: 'index unavailable',
+    })
+  })
+
   it('yields a terminal error event when the stream errors', async () => {
     const model = new MockLanguageModelV3({
       doStream: sequence([

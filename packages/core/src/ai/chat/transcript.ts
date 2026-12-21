@@ -92,10 +92,7 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
           : part
       })
     case 'tool-error':
-      return [
-        ...settleTools(parts, event.message, event.toolCallId),
-        { kind: 'notice', tone: 'error', text: event.message },
-      ]
+      return settleTools(parts, event.message, event.toolCallId)
     case 'error':
       // A terminal event settles every pending tool call, so no chip keeps
       // spinning after its turn ends.
