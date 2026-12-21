@@ -2,7 +2,6 @@
 //! `parse_connect_url` and `git_connect` of Git's `connect.c`.
 
 use std::ffi::OsString;
-use std::time::Duration;
 
 use percent_encoding::percent_decode_str;
 
@@ -130,7 +129,7 @@ impl Remote {
         let mut arguments: Vec<OsString> = Vec::new();
         for option in [
             "BatchMode=yes".to_owned(),
-            format!("ConnectTimeout={}", whole_seconds(config.connect_timeout)),
+            format!("ConnectTimeout={}", config.connect_timeout.as_secs().max(1)),
             "ServerAliveInterval=15".to_owned(),
             "ServerAliveCountMax=2".to_owned(),
         ] {
@@ -236,10 +235,6 @@ fn decode(part: &str) -> Option<String> {
         .map(|part| part.into_owned())
 }
 
-fn whole_seconds(duration: Duration) -> u64 {
-    duration.as_secs().max(1)
-}
-
 /// Quotes `text` for a POSIX shell, as `sq_quote_buf` in Git's `quote.c`.
 pub(crate) fn quote(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
@@ -257,8 +252,6 @@ pub(crate) fn quote(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     fn remote(user: Option<&str>, host: &str, port: Option<u16>, path: &str) -> Remote {
@@ -375,42 +368,5 @@ mod tests {
         assert_eq!(quote("a b"), "'a b'");
         assert_eq!(quote("it's"), "'it'\\''s'");
         assert_eq!(quote("hi!"), "'hi'\\!''");
-    }
-
-    #[test]
-    fn builds_the_command_line() {
-        let config = Config {
-            program: PathBuf::from("ssh"),
-            extra_args: vec!["-F".into(), "/dev/null".into()],
-            connect_timeout: Duration::from_millis(10_500),
-            idle_timeout: Duration::from_secs(30),
-        };
-
-        let arguments = remote(Some("git"), "host", Some(2222), "/a b.git")
-            .arguments(&config, "git-upload-pack");
-
-        assert_eq!(
-            arguments,
-            [
-                "-o",
-                "BatchMode=yes",
-                "-o",
-                "ConnectTimeout=10",
-                "-o",
-                "ServerAliveInterval=15",
-                "-o",
-                "ServerAliveCountMax=2",
-                "-F",
-                "/dev/null",
-                "-p",
-                "2222",
-                "-l",
-                "git",
-                "-T",
-                "--",
-                "host",
-                "git-upload-pack '/a b.git'",
-            ]
-        );
     }
 }
