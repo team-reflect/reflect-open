@@ -4,17 +4,10 @@ export {
   type FileChange,
   type FileChangeSource,
 } from './file-change-service.ts'
-export type { ApplyErrorHandler, MovedHandler } from './live.ts'
-export { type TemplateEntry } from './index-query-service.ts'
 export {
   buildIndexedNote,
   CLAIM_TIER,
-  decodeTaskBreadcrumbs,
   encodeTaskBreadcrumbs,
-  indexedNoteSchema,
-  indexedLinkSchema,
-  indexedTagSchema,
-  indexedAliasSchema,
   PROJECTION_VERSION,
   type IndexedNote,
   type IndexedLink,
@@ -23,24 +16,13 @@ export {
 } from './indexed-note.ts'
 export { PROJECTION_VERSION_KEY, type IndexPassOptions } from './indexer.ts'
 export {
-  type Backlink,
   type BacklinkContext,
   type BacklinkContextPage,
   type BacklinkContextPageOptions,
-  type BacklinkSourceCursor,
 } from './backlink-service.ts'
-export { type DuplicateIdGroup, type NoteRow, type PinnedNote } from './index-query-service.ts'
-export { type DailyNoteRow, type DailyNotesRange } from '../daily/daily-note-service.ts'
-export { type TagSuggestion } from './suggestion-service.ts'
+export { type DailyNotesRange } from '../daily/daily-note-service.ts'
 export { type WikiLinkSuggestionResult } from './queries-shared.ts'
 
-export {
-  type NoteListEntry,
-  type NoteListOptions,
-  type NoteTagFacet,
-  type RecentNoteRow,
-  type RecentNotesOptions,
-} from './note-list-service.ts'
 export {
   aliasHint,
   rankWikiSuggestions,
@@ -52,7 +34,13 @@ export {
 } from './suggest.ts'
 export type { DateSuggestion, DateSuggestionContext } from './date-suggestion-types.ts'
 export { generateDateSuggestions } from './date-suggestions.ts'
-export { parseHighlights, HIGHLIGHT_START, HIGHLIGHT_END, type HighlightSegment } from './search.ts'
+export {
+  markHighlight,
+  parseHighlights,
+  HIGHLIGHT_START,
+  HIGHLIGHT_END,
+  type HighlightSegment,
+} from './search.ts'
 export { previewSnippet } from './snippet.ts'
 export {
   blockContextAt,

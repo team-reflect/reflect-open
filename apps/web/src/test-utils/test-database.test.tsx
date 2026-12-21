@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { buildIndexedNote, createSuggestionService, parseNote } from '@reflect/core'
+import { createTestDatabaseService, createTestCoreServices, seedNotes } from '@reflect/core/testing'
+
+function projection(path: string, source: string) {
+  return buildIndexedNote(parseNote({ path, source }), {
+    fileHash: `hash-${path}`,
+    mtime: 1,
+    source,
+  })
+}
+
+describe('createTestDatabaseService', () => {
+  it('answers the shared queries from seeded projections', async () => {
+    const database = createTestDatabaseService()
+    database.applyProjection(projection('notes/hub.md', '# Hub\n'))
+    database.applyProjection(projection('daily/2026-01-10.md', '[[Hub]]\n'))
+    const suggestionService = createSuggestionService({ database })
+    try {
+      const suggestions = await suggestionService.suggestWikiTargets('hub')
+      expect(suggestions.map((suggestion) => suggestion.path)).toEqual(['notes/hub.md'])
+    } finally {
+      database.close()
+    }
+  })
+
+  it('rejects queries after close', () => {
+    const database = createTestDatabaseService()
+    database.close()
+    expect(() => database.query('select 1')).toThrow('the test database is closed')
+  })
+})
+
+describe('createTestCoreServices in the browser', () => {
+  it('reads the index through the database it is given', async () => {
+    const core = createTestCoreServices({ database: createTestDatabaseService() })
+    seedNotes(core.database, [{ path: 'notes/hub.md', markdown: '# Hub\n' }])
+    try {
+      await expect(core.wikiResolver.resolveWikiTarget('Hub')).resolves.toEqual({
+        kind: 'resolved',
+        ref: 'notes/hub.md',
+      })
+    } finally {
+      core.database.close()
+    }
+  })
+})

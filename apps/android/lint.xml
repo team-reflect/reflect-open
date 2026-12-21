@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- The web app is the UI of the app, and it needs JavaScript. -->
+    <issue id="SetJavaScriptEnabled">
+        <ignore path="src/main/kotlin/app/reflect/android/MainActivity.kt" />
+    </issue>
+    <!-- MainActivity opens the bridge only on WebView 145 or later, which has these features. -->
+    <issue id="RequiresFeature">
+        <ignore path="src/main/kotlin/app/reflect/android/web/HostBridge.kt" />
+    </issue>
+    <!-- `allowBackup="false"` turns off cloud backup. Device-to-device transfer is not decided yet. -->
+    <issue id="DataExtractionRules" severity="ignore" />
+</lint>

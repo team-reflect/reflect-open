@@ -1,6 +1,9 @@
+import type { ChunkHit } from '@reflect/types'
 import { describe, expect, it } from 'vitest'
 import {
-  createNodeTestDatabaseService,
+  TEST_EMBED_MODEL,
+  TEST_EMBED_DIMENSIONS,
+  createTestDatabaseService,
   createTestEmbeddingIndexService,
   createTestEmbeddingRuntimeService,
   createTestLoggerService,
@@ -18,18 +21,14 @@ import {
   type FindAllOptions,
   fuseRanked,
   mergeNearestFirst,
-  type ChunkHitRow,
   type RetrievalHit,
 } from './retrieval-service.ts'
-
-const MODEL = 'all-MiniLM-L6-v2'
-const DIMENSIONS = 384
 
 /**
  * A unit vector at `degrees` in the plane of the first two axes.
  */
 function direction(degrees: number): number[] {
-  const vector = Array.from({ length: DIMENSIONS }, () => 0)
+  const vector = Array.from({ length: TEST_EMBED_DIMENSIONS }, () => 0)
   const radians = (degrees * Math.PI) / 180
   vector[0] = Math.cos(radians)
   vector[1] = Math.sin(radians)
@@ -72,7 +71,7 @@ async function setup(options?: {
   notes?: readonly TestNote[]
 }) {
   const notes = options?.notes ?? NOTES
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   seedNotes(database, notes)
   const noteFile = createTestNoteFileService({
     files: Object.fromEntries(notes.map((note) => [note.path, note.markdown])),
@@ -80,18 +79,17 @@ async function setup(options?: {
   const logger = createTestLoggerService()
   if (options?.embedded !== false) {
     const index = createTestEmbeddingIndexService({
-      database,
       noteFile,
       embeddingRuntime: createTestEmbeddingRuntimeService({ vectors: embed }),
-      storeChunks: true,
+      storeChunksIn: database,
     })
     await expect(
-      index.backfill({ generation: 1, fileGeneration: 1, modelId: MODEL }),
+      index.backfill({ generation: 1, fileGeneration: 1, modelId: TEST_EMBED_MODEL }),
     ).resolves.toBe('completed')
   }
   const runtime = createTestEmbeddingRuntimeService({
     vectors: embed,
-    ...(options?.status === undefined ? {} : { status: options.status }),
+    status: options?.status,
   })
   const wikiResolver = createWikiResolverService({ database })
   const retrieval = createRetrievalService({
@@ -416,13 +414,13 @@ function hit(path: string, overrides?: Partial<RetrievalHit>): RetrievalHit {
   }
 }
 
-function row(path: string, distance: number, overrides?: Partial<ChunkHitRow>): ChunkHitRow {
+function row(path: string, distance: number, overrides?: Partial<ChunkHit>): ChunkHit {
   return {
     path,
     title: path,
     heading: null,
     text: ` about ${path} `,
-    isPrivate: 0,
+    isPrivate: false,
     distance,
     ...overrides,
   }
@@ -458,7 +456,7 @@ describe('bestChunkPerNote', () => {
   })
 
   it('trims snippets and converts the private flag', () => {
-    const hits = bestChunkPerNote([row('notes/p.md', 0.1, { isPrivate: 1 })], 12)
+    const hits = bestChunkPerNote([row('notes/p.md', 0.1, { isPrivate: true })], 12)
     expect(hits[0]!.snippet).toBe('about notes/p.md')
     expect(hits[0]!.isPrivate).toBe(true)
   })

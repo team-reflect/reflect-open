@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+    The `rustls-platform-verifier` library adds a `networkSecurityConfig`: HTTP only to the revocation lists of the certificate authorities.
+    https://github.com/rustls/rustls-platform-verifier/blob/0c2b41714a59d9117412db98d8b6031d2735393b/android/rustls-platform-verifier/src/main/AndroidManifest.xml#L5
+    -->
+    <application
+        android:name=".ReflectApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Reflect">
+        <!-- The WebView holds the app state, so the activity handles configuration changes instead of restarting. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|fontWeightAdjustment|layoutDirection|locale"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

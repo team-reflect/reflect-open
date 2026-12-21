@@ -14,17 +14,12 @@ or substring indexes (word-start prefixes plus model-supplied stems cover word
 forms); date filters on `search_notes`; changing the tool-round ceiling
 (`MAX_STEPS`); write tools.
 
-> **Status (2026-11-03): implemented.** Checked by hand against Qwen 3.6 35B
-> on a real graph: before, the chat could not find the conversation; with
-> grouped alternatives, it finds the exact note.
-
 ## Where we stand
 
 A prompt like *"I talked farming with Andy and Bob this summer or autumn:
 beets, bears, or battlestar galactica. Find records of the conversation."*
 needs "every daily note from June on mentioning Andy or Bob and any of those
-topics". Before
-this plan the chat tools could not express that:
+topics". The other tools serve different queries.
 
 - `search_notes` is ranked top-N (default 8, max 20) over the whole graph, with
   no date filter. Its lexical leg ANDs every word of the query, so a
@@ -43,18 +38,22 @@ and `cloudSafeSearchHits`.
 
 ## Contracts
 
-### `buildFtsGroupsMatch`
+### `build_fts_groups_match`
 
-`search-query.ts` builds an FTS5 expression from groups of alternatives: OR
+`crates/index/src/text/fts.rs` builds an FTS5 expression from groups of alternatives: OR
 within a group, AND across groups, every word of a multi-word alternative
-required, each word a quoted prefix over title and body as in `buildFtsMatch`.
+required, each word a quoted prefix over title and body as in `build_fts_match`.
 A word whose last token is a single character (`R&D`, `Bob's`) matches
 exactly rather than as a prefix, as in the title prefix search, since `a*`
 expands to most of the vocabulary. Untokenizable words, and alternatives they
-leave empty, are dropped; a group left empty makes the whole expression `null`,
+leave empty, are dropped; a group left empty makes the compiler return `None`,
 since dropping it would widen the match.
 
 ### `RetrievalService.findAll`
+
+The service resolves the link target and checks its privacy before calling
+`DatabaseService.read('index_grouped_search', …)`. The Rust read returns
+`None` for unsearchable groups and an empty list for a search with no hits.
 
 ```ts
 findAll(groups: readonly (readonly string[])[], options: {

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { foldFallbackTitleKey, foldKey, foldTag } from './keys.ts'
 
+const NBSP = '\u{A0}'
+
 describe('foldKey', () => {
   it('trims and lowercases', () => {
     expect(foldKey('  Project X  ')).toBe('project x')
@@ -27,7 +29,7 @@ describe('foldFallbackTitleKey', () => {
 
   it('handles emoji sequences and collapses Unicode whitespace', () => {
     expect(foldFallbackTitleKey('👩🏽‍💻  Product\tIdeas')).toBe('product ideas')
-    expect(foldFallbackTitleKey('🇬🇧\u{A0}Travel  Ideas')).toBe('travel ideas')
+    expect(foldFallbackTitleKey(`🇬🇧${NBSP}Travel  Ideas`)).toBe('travel ideas')
     expect(foldFallbackTitleKey('1️⃣  First idea')).toBe('first idea')
   })
 
@@ -51,7 +53,7 @@ describe('foldTag', () => {
 })
 
 describe('foldKey parity corpus', () => {
-  // The same corpus pins the CLI's `fold_key`; see `apps/cli/src/keys.rs`.
+  // The same corpus pins the CLI's `fold_key`; see `crates/index/src/text/keys.rs`.
   const fixtures = z
     .array(z.object({ input: z.string(), key: z.string() }))
     .parse(

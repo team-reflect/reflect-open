@@ -22,52 +22,25 @@ import {
   createICloudDownloadService,
   type ICloudDownloadServiceDeps,
 } from './sync/icloud-download-service.ts'
+import {
+  createICloudStallService,
+  type ICloudStallService,
+  type ICloudStallServiceDeps,
+} from './sync/icloud-stall-service.ts'
 import { createICloudSyncService, type ICloudSyncServiceDeps } from './sync/icloud-sync-service.ts'
 import type { GraphRole, GraphSession } from './graph/graph-session.ts'
 
-/**
- * What {@link createGraphServices} builds the lifecycles of one graph session from.
- */
 export interface GraphServicesDeps {
-  /**
-   * The deps of the git sync service.
-   */
   readonly gitSync: GitSyncServiceDeps
-  /**
-   * The deps of the GitHub connector, without the per-session git sync service.
-   */
   readonly githubConnector: Omit<GithubConnectorDeps, 'gitSync'>
-  /**
-   * The deps of the host connector, without the per-session parts.
-   */
   readonly gitHostConnector: Omit<GitHostConnectorDeps, 'gitSync' | 'generation'>
-  /**
-   * The deps of the iCloud conflict service.
-   */
   readonly icloudSync: ICloudSyncServiceDeps
-  /**
-   * The deps of the iCloud download service.
-   */
   readonly icloudDownload: ICloudDownloadServiceDeps
-  /**
-   * Opens the capture drain session.
-   */
+  readonly icloudStall: ICloudStallServiceDeps
   readonly capture: CaptureService
-  /**
-   * Opens the asset description session.
-   */
   readonly assetDescription: AssetDescriptionService
-  /**
-   * Creates the chat session of every session.
-   */
   readonly chatSessions: ChatSessionService
-  /**
-   * Watches the attachment catalog of every session.
-   */
   readonly attachments: AttachmentService
-  /**
-   * Gives the iCloud download service the index refresh it calls after downloads land.
-   */
   readonly graphSession: GraphSessionService
 }
 
@@ -75,25 +48,13 @@ export interface GraphServicesDeps {
  * Which lifecycles {@link createGraphServices} runs for one session, each for the whole session.
  */
 export interface GraphLifecycleFlags {
-  /**
-   * The Git sync service.
-   */
   readonly gitSync: boolean
   /**
-   * The iCloud conflict sweeps.
+   * The iCloud conflict sweeps and the iCloud stall check.
    */
   readonly icloudSync: boolean
-  /**
-   * The capture drain.
-   */
   readonly capture: boolean
-  /**
-   * The asset descriptions.
-   */
   readonly assetDescription: boolean
-  /**
-   * The iCloud download refresh.
-   */
   readonly icloudDownload: boolean
   /**
    * The iCloud conflict sweeps also watch the file metadata.
@@ -106,15 +67,13 @@ export interface GraphLifecycleFlags {
  */
 export type GraphLifecycle = 'assetDescription' | 'icloudDownload'
 
-/**
- * The factory of each per-session service that {@link createGraphServices} builds.
- */
 export const graphServiceFactories = {
   gitSync: createGitSyncService,
   githubConnector: createGithubConnector,
   gitHostConnector: createGitHostConnector,
   icloudSync: createICloudSyncService,
   icloudDownload: createICloudDownloadService,
+  icloudStall: createICloudStallService,
 }
 
 /**
@@ -128,26 +87,13 @@ export type GraphServiceFactories = typeof graphServiceFactories
  * and its lifecycles run with a null `indexGeneration`.
  *
  * Every session runs the chat session and the attachment catalog watch; the
- * {@link GraphLifecycleFlags} pick the other lifecycles. `gitSync` is `null`
- * when git sync does not run. The lifecycles that no surface reads run
- * inside and have no field.
+ * {@link GraphLifecycleFlags} pick the other lifecycles. The lifecycles that
+ * no surface reads run inside and have no field.
  */
 export interface GraphServices {
-  /**
-   * The graph session these services run for.
-   */
   readonly session: GraphSession
-  /**
-   * The role of this window for the session.
-   */
   readonly role: GraphRole
-  /**
-   * The chat session of this graph.
-   */
   readonly chat: ChatSession
-  /**
-   * The git sync lifecycle; `null` when it does not run.
-   */
   readonly gitSync: GitSyncService | null
   /**
    * Connects this graph to a GitHub repository; `null` when git sync does not run.
@@ -157,6 +103,10 @@ export interface GraphServices {
    * Connects this graph to another HTTPS git host; `null` when git sync does not run.
    */
   readonly gitHostConnector: GitHostConnector | null
+  /**
+   * The iCloud stall check; `null` when the iCloud conflict sweeps do not run.
+   */
+  readonly icloudStall: ICloudStallService | null
 }
 
 /**
@@ -207,6 +157,7 @@ export function createGraphServices(
   let gitSync: GitSyncService | null = null
   let githubConnector: GithubConnector | null = null
   let gitHostConnector: GitHostConnector | null = null
+  let icloudStall: ICloudStallService | null = null
   try {
     chat = chatSessions.create({ session })
     disposers.push(chat.attach())
@@ -237,6 +188,11 @@ export function createGraphServices(
       disposers.push(() => {
         icloud.dispose()
       })
+      const stall = create.icloudStall(deps.icloudStall, { root })
+      icloudStall = stall
+      disposers.push(() => {
+        stall.dispose()
+      })
     }
     if (lifecycles.capture) {
       const captureSession = capture.openSession({ generation })
@@ -261,5 +217,13 @@ export function createGraphServices(
     signal.addEventListener('abort', dispose, { once: true })
   }
 
-  return { session, role: session.role, chat, gitSync, githubConnector, gitHostConnector }
+  return {
+    session,
+    role: session.role,
+    chat,
+    gitSync,
+    githubConnector,
+    gitHostConnector,
+    icloudStall,
+  }
 }

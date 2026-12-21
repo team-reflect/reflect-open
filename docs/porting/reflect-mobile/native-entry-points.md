@@ -1,6 +1,6 @@
 # Porting native entry points
 
-**v2 status: shipped with the audio wave, partially dropped.** Shipped: the
+**Reflect Open status: shipped with the audio wave, partially dropped.** Shipped: the
 lock-screen/home-screen widget (opens `reflect://record-audio`, forwarded
 by the Rust shell into the recording plugin's queue), Siri App Intents
 ("Start/Stop recording in Reflect", in-process `AppIntent`s in the app
@@ -14,7 +14,7 @@ universal links stay dropped (no server). The route-shaped `reflect://`
 grammar is not a mobile surface yet; only `record-audio` is registered on
 iOS.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### Entry points inventory
 
@@ -30,7 +30,7 @@ iOS.
 ### The native-action handshake
 
 OS entry points can fire before the webview exists, while it boots, or just
-before it crashes. V1's answer
+before it crashes. Reflect Classic's answer
 (`ios/App/App/Capacitor Plugins/NativeActionsPlugin/`,
 `capacitor/native-actions.ts`):
 
@@ -44,16 +44,16 @@ before it crashes. V1's answer
 4. If the app dies before confirmation, the action **re-fires on next
    launch**: no lost or double-fired actions.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
-- **The handshake ports as a pattern.** Every v2 OS entry point needs the
+- **The handshake ports as a pattern.** Every Reflect Open OS entry point needs the
   same queue-until-ready / confirm-after-execute contract: Tauri does not
   change WKWebView mortality. Implement it once, in the plugin that owns OS
   intents.
-- **Widgets / Siri / quick actions ship with the audio wave**: in V1 they
+- **Widgets / Siri / quick actions ship with the audio wave**: in Reflect Classic they
   are recording-centric and most of their value is capture. A "Create
   note" quick action is cheap to add.
-- **Push notifications are dropped**: no server. v2 transcription is local
+- **Push notifications are dropped**: no server. Reflect Open transcription is local
   app work with in-app status.
 - **Universal links are dropped**: no web app, magic links, or Dynamic
   Links.
@@ -63,9 +63,9 @@ before it crashes. V1's answer
   and the capture inbox for write links (`reflect://append`). That grammar
   subsumes `reflect-widget://`.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                          | v2                                                             |
+| Reflect Classic                                          | Reflect Open                                                             |
 | ------------------------------------------- | --------------------------------------------------------------- |
 | NativeActions queue/finishSetup/confirm     | Port the pattern for all OS-triggered actions                    |
 | Lock-screen widget + Live Activity          | Audio wave, rebuilt beside the Tauri shell                       |

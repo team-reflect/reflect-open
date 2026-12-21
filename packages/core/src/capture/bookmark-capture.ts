@@ -3,7 +3,9 @@ import { parseNote } from '../markdown/extract.ts'
 import { sectionEnd, topLevelHeadings } from '../markdown/heading-blocks.ts'
 import type { XPostEnvelope } from './bookmark-envelope.ts'
 
-/** Append an X embed under its action section unless the note already links that post. */
+/**
+ * Appends an X embed under its action section unless the note already links that post.
+ */
 export function appendXPost(source: string, envelope: XPostEnvelope): string {
   const sectionTitle = envelope.kind === 'x-like' ? 'X likes' : 'X bookmarks'
   const postId = envelope.data ? envelope.data.id : envelope.postId

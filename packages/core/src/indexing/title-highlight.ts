@@ -1,5 +1,5 @@
 import { foldKey } from '../markdown/index.ts'
-import { HIGHLIGHT_END, HIGHLIGHT_START, parseHighlights } from './search.ts'
+import { markHighlight, parseHighlights } from './search.ts'
 import { titleRecallTerms } from './search-query.ts'
 
 interface TextRange {
@@ -12,7 +12,9 @@ interface FoldedText {
   readonly sourceSpans: TextRange[]
 }
 
-/** Fold like the index while mapping expansions (`İ` → `i̇`) back to source text. */
+/**
+ * Fold like the index while mapping expansions (`İ` → `i̇`) back to source text.
+ */
 function foldWithSourceSpans(value: string): FoldedText {
   const trimStart = value.length - value.trimStart().length
   const sourceSpans: TextRange[] = []
@@ -122,13 +124,15 @@ function markRanges(title: string, ranges: TextRange[]): string {
   let previousEnd = 0
   for (const range of mergeRanges(ranges)) {
     marked += title.slice(previousEnd, range.start)
-    marked += `${HIGHLIGHT_START}${title.slice(range.start, range.end)}${HIGHLIGHT_END}`
+    marked += markHighlight(title.slice(range.start, range.end))
     previousEnd = range.end
   }
   return marked + title.slice(previousEnd)
 }
 
-/** Merge FTS token matches and title-recall matches into one marked title. */
+/**
+ * Merge FTS token matches and title-recall matches into one marked title.
+ */
 export function highlightTitle(
   title: string,
   query: string,

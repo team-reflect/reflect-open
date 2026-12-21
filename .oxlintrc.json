@@ -1,11 +1,23 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["**/.wxt/**", "apps/ios/Web", "packages/index-wasm/pkg"],
   "plugins": ["typescript", "import"],
   "rules": {
     "typescript/no-explicit-any": "error",
     "import/no-cycle": ["error", { "ignoreTypes": false }],
     "import/no-default-export": "error",
-    "import/no-namespace": "error"
+    "import/no-namespace": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@icons-pack/react-simple-icons",
+            "message": "Import each icon from its subpath, e.g. `@icons-pack/react-simple-icons/icons/SiGithub`. The root entry loads every icon."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -15,7 +27,7 @@
       }
     },
     {
-      "files": ["apps/desktop/src/components/ui/**", "**/scripts/**"],
+      "files": ["apps/web/src/components/ui/**", "**/scripts/**"],
       "rules": {
         "import/no-namespace": "off"
       }
@@ -24,6 +36,28 @@
       "files": ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/scripts/**"],
       "rules": {
         "eslint/max-lines": "off"
+      }
+    },
+    {
+      "files": ["scripts/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!node:*", "!node:*/*", "!./*"],
+                "message": "A script in scripts/ might run in CI without `pnpm install`, so it imports only `node:*` builtins and `./` files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["scripts/web-inspector.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     }
   ]

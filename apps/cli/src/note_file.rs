@@ -1,18 +1,19 @@
 //! The file read layer: note metadata straight from disk, no index required.
 //! Title derivation mirrors `deriveTitle` in
-//! `packages/core/src/markdown/extract.ts`; the walk mirrors the desktop's
-//! `collect_markdown` (`apps/desktop/src-tauri/src/fs/io.rs`).
+//! `packages/core/src/markdown/extract.ts`; the walk mirrors
+//! `collect_note_files` (`crates/graph-io/src/io.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag};
-use reflect_graph_paths::{eviction_placeholder, normalize_line_endings};
+use reflect_graph_paths::eviction_placeholder;
+use reflect_utils::normalize_line_endings;
 
 use crate::error::CliError;
 use crate::frontmatter::{Frontmatter, parse_frontmatter, split_frontmatter};
-use crate::keys::fold_key;
 use crate::paths::date_from_daily_path;
+use reflect_index::text::keys::fold_key;
 
 /// A note's derived metadata, as the TS indexer would compute it.
 #[derive(Debug)]
@@ -105,7 +106,7 @@ fn first_h1(body: &str) -> Option<String> {
     None
 }
 
-/// Split positions of v1 subject-alias separators: exactly two slashes, not
+/// Split positions of Reflect Classic subject-alias separators: exactly two slashes, not
 /// preceded by `:` or `/` and not followed by `/`, so URL schemes
 /// (`https://…`) and slash runs never split. Mirrors the TS
 /// `SUBJECT_ALIAS_SEPARATOR` regex (`subject-aliases.ts`); the bytes checked
@@ -132,7 +133,7 @@ fn split_subject_segments(title: &str) -> Vec<&str> {
     segments
 }
 
-/// The TS `subjectAliases` (`subject-aliases.ts`): Reflect V1's `//` title
+/// The TS `subjectAliases` (`subject-aliases.ts`): Reflect Classic's `//` title
 /// convention (`Charlotte MacCaw // Mum`) derived as aliases — each segment
 /// trimmed, empties dropped, deduplicated by fold key, first segment included.
 fn subject_aliases(title: &str) -> Vec<String> {
@@ -276,7 +277,7 @@ fn derive_title(rel_path: &str, frontmatter: &Frontmatter, body: &str) -> String
 
 /// Derive a note's metadata from its source, as the TS indexer would:
 /// `aliases:` frontmatter verbatim, then the linkable form of any rich title
-/// or rich frontmatter alias, then the v1 subject aliases derived from the
+/// or rich frontmatter alias, then the Reflect Classic subject aliases derived from the
 /// title; later stages skip keys an earlier row already claims (the TS
 /// `projectNoteAliases`, `indexed-note.ts`).
 pub fn parse_note_meta(rel_path: &str, source: &str) -> NoteMeta {
@@ -332,7 +333,7 @@ pub fn read_note(root: &Path, rel_path: &str) -> Result<Note, CliError> {
     Ok(Note { content, meta })
 }
 
-/// Enforce the privacy contract without returning content (used by `path`).
+/// Enforce the privacy contract without returning content.
 /// A missing file has nothing to protect.
 pub fn ensure_not_private(root: &Path, rel_path: &str) -> Result<(), CliError> {
     let absolute = checked_note_path(root, rel_path)?;
@@ -519,7 +520,7 @@ mod tests {
         assert_eq!(meta.title, "Real Title");
     }
 
-    /// Parity with `subjectAliases` (`subject-aliases.ts`): v1 `//` titles
+    /// Parity with `subjectAliases` (`subject-aliases.ts`): Reflect Classic `//` titles
     /// derive every trimmed segment, first included, deduplicated by fold key.
     #[test]
     fn subject_aliases_match_the_ts_derivation() {

@@ -4,9 +4,9 @@ import { generateDateSuggestions } from './date-suggestions.ts'
 import type { DateFormat, WeekStartDay } from '../settings/schema.ts'
 
 /**
- * The V1 backlink-menu doc's worked examples are the spec here: today is
+ * The Reflect Classic backlink-menu doc's worked examples are the spec here: today is
  * Wednesday, 1 January 2020, date format day/month (`dmy`) and a Monday week
- * start unless a case says otherwise. See `docs/reflect-v1-backlink-menu.md`.
+ * start unless a case says otherwise. See `docs/reflect-classic-backlink-menu.md`.
  */
 const TODAY = '2020-01-01'
 
@@ -70,7 +70,7 @@ describe('generateDateSuggestions', () => {
     })
 
     it('does not fire on a month-name day number ("December 2")', () => {
-      // "2" must not become "2 days from now" — the month-name reading wins.
+      // The month-name reading wins over "2 days from now".
       expect(gen('December 2')).toEqual([{ date: '2020-12-02', phrase: 'December 2' }])
     })
   })
@@ -101,7 +101,7 @@ describe('generateDateSuggestions', () => {
 
   describe('week-start preference', () => {
     // "this week" also prefix-matches "weekend", so the Week row leads and the
-    // Weekend row follows — we assert the leading Week row's anchor date.
+    // Weekend row follows; we assert the leading Week row's anchor date.
     it('anchors this/next week to a Monday start', () => {
       expect(gen('this week', 'dmy', 'monday')[0]).toEqual({
         date: '2019-12-30',
@@ -167,8 +167,8 @@ describe('generateDateSuggestions', () => {
     })
 
     it('offers both readings for ambiguous shorthand (current year for each)', () => {
-      // V1 happened to mix years here; V2 defaults shorthand to the current year
-      // for both readings, deliberately.
+      // Reflect Classic mixed years here; Reflect Open uses the current year
+      // for both readings on purpose.
       expect(gen('12/10', 'dmy')).toEqual([
         { date: '2020-10-12', phrase: '12/10' },
         { date: '2020-12-10', phrase: '12/10' },

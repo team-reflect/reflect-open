@@ -35,8 +35,8 @@ another git remote are connected directly by the user.
   from Chrome.
 - **Sync choices:** use iCloud Drive for file sync, or git/GitHub for
   versioned backup.
-- **CLI:** `reflect today`, `reflect search`, and `reflect show` are available
-  for scripts and agents. See [docs/cli.md](docs/cli.md).
+- **CLI:** `reflect today`, `reflect search`, `reflect show`, and `reflect tasks`
+  are available for scripts and agents. See [docs/cli.md](docs/cli.md).
 
 ## Install
 
@@ -58,7 +58,7 @@ another git remote are connected directly by the user.
 
 You can also build from source (below).
 
-See [CHANGELOG.md](apps/desktop/CHANGELOG.md) for release notes.
+See [CHANGELOG.md](apps/web/CHANGELOG.md) for release notes.
 
 ## Your Notes Are Files
 
@@ -112,19 +112,31 @@ Reflect is a pnpm/Turborepo monorepo:
 
 ```text
 reflect-open/
-├── apps/desktop/          # Mac and iOS app
+├── apps/web/              # Web app shown by both shells
+├── apps/tauri/            # Windows/macOS/Linux app
+├── apps/ios/              # iOS app
 ├── apps/cli/              # `reflect` CLI
-├── apps/extension/        # Chrome capture extension
+├── apps/extension/        # Browser extension
 ├── apps/native-host/      # Browser capture helper
+├── apple/                 # Shared Swift package
 ├── packages/core/         # Shared TypeScript logic
-├── packages/db/           # Database types and helpers
+├── packages/app/          # App layer: windows, routes, commands, menus
+├── packages/index-wasm/   # The Rust index compiled to wasm, for dev and tests
+├── crates/core/           # Rust commands shared by both shells
+├── crates/embed/          # The local embedding model and its llama.cpp runtime
+├── crates/ffi/            # C ABI over the Rust core for the iOS app
+├── crates/git/            # Git backup and sync
+├── crates/graph-io/       # Graph file IO
+├── crates/graph-paths/    # Graph-relative path classification
+├── crates/index/          # SQLite index of a graph
 ├── crates/index-schema/   # Shared index schema
+├── crates/types/          # Wire types shared by Rust and TypeScript
+├── crates/utils/          # Small helpers shared by the Rust crates
 ├── design-system/         # Tokens and UI primitives
 └── docs/                  # Product, architecture, and contributor docs
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/contributing/](docs/contributing/),
-and [AGENTS.md](AGENTS.md) for conventions and development guides.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for conventions.
 
 ## Development
 
@@ -133,13 +145,11 @@ Common commands from the repository root (the rest are in `package.json`):
 ```bash
 pnpm dev              # Vite only, http://localhost:1420
 pnpm check            # typecheck + lint
-pnpm test --run path/to/test
+pnpm test path/to/test
 
 # Rust tests that compile the desktop crate need sidecars staged first
-pnpm --filter @reflect/desktop sidecar
+pnpm --filter @reflect/tauri sidecar
 cargo test --workspace
-
-pnpm tauri:ios:dev "iPhone 17 Pro"   # iOS simulator
 ```
 
 Release and TestFlight builds are in [docs/distribution.md](docs/distribution.md).
@@ -150,7 +160,7 @@ Reflect is in beta and used daily. The current focus is the Mac app, iOS
 companion, browser capture, local-first data model, and sync reliability.
 
 Android and a plugin API are out of scope for now. See the
-[V2 product vision](docs/reflect-v2-product-vision.md) and the implementation
+[Reflect Open product vision](docs/reflect-open-product-vision.md) and the implementation
 plans in [docs/plans/](docs/plans/) for the longer-term direction.
 
 ## Community

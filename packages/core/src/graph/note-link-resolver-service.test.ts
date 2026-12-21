@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
 import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
-import { createNodeTestDatabaseService, seedNotes, type TestNote } from '../testing/database.ts'
+import { createTestDatabaseService, seedNotes, type TestNote } from '../testing/database.ts'
 import { createTestNoteFileService } from '../testing/graph.ts'
 import { createNoteLinkResolverService } from './note-link-resolver-service.ts'
 
@@ -25,7 +25,7 @@ interface Graph {
 }
 
 function setup({ indexed = [], files = {}, placeholders = [], readErrors = [] }: Graph = {}) {
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   seedNotes(database, indexed)
   const noteFile = createTestNoteFileService({ files, evicted: placeholders })
   for (const path of [...placeholders, ...readErrors]) {
@@ -56,14 +56,14 @@ function setup({ indexed = [], files = {}, placeholders = [], readErrors = [] }:
      * How many `note_claims` lookups the resolver ran.
      */
     claimLookups: () => {
-      return database.getQueries().filter((query) => query.sql.includes('note_claims')).length
+      return database.getReads().filter((read) => read.command === 'index_wiki_target_match').length
     },
     expectNoWrites: () => {
       expect(noteFile.writes()).toEqual([])
       expect(noteFile.trashed()).toEqual([])
     },
     expectUntouched: () => {
-      expect(database.getQueries()).toEqual([])
+      expect(database.getReads()).toEqual([])
       expect(read).not.toHaveBeenCalled()
       expect(listNotes).not.toHaveBeenCalled()
     },
@@ -322,10 +322,9 @@ describe('resolveWikiTarget: rich titles on disk', () => {
 
   it('stays missing when the rich note lives outside the derived slug family', async () => {
     // The bounded disk scan inspects only `slugForTitle(target)`'s filename
-    // family. A rich note's own family derives from its *raw* title, so a
-    // derived-form lookup cannot reach it until the index projects the alias
-    // row. Pinned deliberately: this is the fallback's known boundary, not a
-    // full-graph alias scan.
+    // family. A rich note's own family derives from its raw title, so a
+    // derived-form lookup reaches it only after the index projects the alias
+    // row. This pins the fallback's known boundary.
     const graph = setup({
       files: {
         'notes/meeting-with-ada-lovelaceada.md': '# Meeting with [[Ada Lovelace|Ada]]\n',
@@ -412,8 +411,8 @@ describe('resolveWikiTarget: path and stem dimensions', () => {
     graph.expectNoWrites()
   })
 
-  // The #806 regression point: an already-read candidate that does not match
-  // must never veto the missing verdict that permits creation.
+  // Regression for #806: an already-read candidate that does not match keeps
+  // the missing verdict that permits creation.
   it('reports missing when the vault has an unindexed note that does not match', async () => {
     const graph = setup({ files: { 'Projects/Plan.md': '# Plan' } })
 

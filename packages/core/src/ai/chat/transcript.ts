@@ -3,72 +3,77 @@ import type { ChatStreamEvent } from './chat-engine-service.ts'
 import type { NoteToolCall, NoteToolResult } from './note-tools-service.ts'
 
 /**
- * The chat conversation model (Plan 10). A {@link ChatTurn} is the single
- * source of truth for one exchange: the user's text and image attachments,
- * the assistant's renderable parts, and the model-facing messages the turn
- * contributed. Hosts store only turns — the history a new turn resends is
- * *derived* via {@link buildHistory}, so the transcript and the model's view
- * can never drift apart. The same record is what the store persists
- * (`./store`), so a restored conversation renders and resends identically.
+ * The chat conversation model. A {@link ChatTurn} is the single source of
+ * truth for one exchange: the user's text and images, the assistant's
+ * renderable parts, and the model-facing messages the turn contributed. The
+ * history a new turn resends is derived via {@link buildHistory}, so the
+ * transcript and the model's view never drift apart. `./chat-history-service`
+ * persists the same record, so a restored conversation renders and resends
+ * identically.
  *
- * Parts are built by folding the engine's {@link ChatStreamEvent}s with
- * {@link appendEvent} (pure, so the fold is unit-testable without
- * streaming). Tool parts are generic — only the chip that renders them
- * switches on which tool it was.
+ * Parts are built by folding the engine's {@link ChatStreamEvent}s with the
+ * pure {@link appendEvent}.
  */
 
-/** One image the user attached to a chat turn. */
 export interface ChatAttachment {
   id: string
-  /** Original filename — the preview's alt text and accessible labels. */
+  /**
+   * Original filename, used as the preview's alt text.
+   */
   name: string
-  /** IANA media type, e.g. `image/png`. */
+  /**
+   * IANA media type, e.g. `image/png`.
+   */
   mediaType: string
-  /** The image bytes as a `data:` URL — rendered as-is and sent to the provider. */
+  /**
+   * The image bytes as a `data:` URL, rendered as-is and sent to the provider.
+   */
   dataUrl: string
 }
 
-/** One renderable slice of an assistant message. */
 export type AssistantPart =
   | { kind: 'text'; text: string }
   | { kind: 'tool'; call: NoteToolCall; result: NoteToolResult | null; error: string | null }
   | { kind: 'notice'; tone: 'error' | 'info'; text: string }
 
-/** One user message and everything the assistant did in response. */
+/**
+ * One user message and everything the assistant did in response.
+ */
 export interface ChatTurn {
   id: string
   userText: string
-  /** Images attached to the user message (possibly its whole content). */
+  /**
+   * May be the whole user message, with empty `userText`.
+   */
   attachments: ChatAttachment[]
   parts: AssistantPart[]
-  /** The model-facing messages this turn contributed once it settled. */
+  /**
+   * The model-facing messages this turn contributed once it settled.
+   */
   responseMessages: ModelMessage[]
   status: 'streaming' | 'done'
 }
 
-/** Whether a tool part is still awaiting its outcome. */
 export function isToolPending(part: Extract<AssistantPart, { kind: 'tool' }>): boolean {
   return part.result === null && part.error === null
 }
 
 /**
- * Shown when a turn settles with no reply for the user — neither answer text
- * nor a notice of its own. The usual cause is the model spending its whole
- * step budget on tool calls without ever synthesizing (the engine's
- * `prepareStep` guards against this, so this is a backstop), but an empty
- * provider response lands here too.
+ * Shown when a turn settles with neither answer text nor a notice. A backstop
+ * for the engine's `prepareStep` guard, and for an empty provider response.
  */
 export const NO_REPLY_NOTICE =
   'I couldn’t finish answering — try narrowing your question or asking again.'
 
-/** Whether the parts already carry something the user can read as a reply. */
 function hasRenderableReply(parts: AssistantPart[]): boolean {
   return parts.some(
     (part) => (part.kind === 'text' && part.text.trim() !== '') || part.kind === 'notice',
   )
 }
 
-/** Fold one stream event into an assistant message's parts (immutable). */
+/**
+ * Fold one stream event into an assistant message's parts. Returns a new array.
+ */
 export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): AssistantPart[] {
   switch (event.type) {
     case 'text-delta': {
@@ -92,8 +97,8 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
         { kind: 'notice', tone: 'error', text: event.message },
       ]
     case 'error':
-      // A terminal event settles every still-pending tool call — a chip must
-      // never keep spinning after its turn is over.
+      // A terminal event settles every pending tool call, so no chip keeps
+      // spinning after its turn ends.
       return [
         ...settleTools(parts, event.message),
         { kind: 'notice', tone: 'error', text: event.message },
@@ -101,9 +106,7 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
     case 'aborted':
       return [...settleTools(parts, 'Stopped.'), { kind: 'notice', tone: 'info', text: 'Stopped.' }]
     case 'complete':
-      // A turn can settle with no reply — e.g. the model spent its whole step
-      // budget on tool calls and never synthesized. Rather than leave the user
-      // with tool chips and silence, surface a notice.
+      // A turn that settles with no reply gets a notice instead of silence.
       return hasRenderableReply(parts)
         ? parts
         : [...parts, { kind: 'notice', tone: 'info', text: NO_REPLY_NOTICE }]
@@ -111,9 +114,8 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
 }
 
 /**
- * Mark pending tool parts as failed with `message` — one call when a tool
- * errors (scoped by `toolCallId`), every still-pending call when the turn
- * itself ends in abort or error.
+ * Mark pending tool parts as failed with `message`: only `toolCallId` when
+ * given, otherwise every pending call.
  */
 function settleTools(
   parts: AssistantPart[],
@@ -130,9 +132,8 @@ function settleTools(
 }
 
 /**
- * The model-facing user message for one turn: plain text when nothing is
- * attached, otherwise image file parts (the data URL is the payload) followed by
- * the text — which may be absent entirely for a photo-only message.
+ * Plain text when nothing is attached, otherwise image file parts followed by
+ * the text, which is absent for a photo-only message.
  */
 export function userMessage(text: string, attachments: readonly ChatAttachment[]): ModelMessage {
   if (attachments.length === 0) {
@@ -152,21 +153,36 @@ export function userMessage(text: string, attachments: readonly ChatAttachment[]
 }
 
 /**
- * The model-facing history a new turn resends: every user message followed
- * by the messages its turn contributed (tool calls and results included —
- * settled turns carry them even when stopped or failed part-way).
+ * The model-facing history a new turn resends: each user message followed by
+ * the messages its turn contributed, including tool calls and results.
  *
- * A turn that produced **nothing** — failed before the provider replied, or
- * stopped before any output — is omitted user message and all: resending an
+ * A turn that produced nothing is omitted with its user message. Resending an
  * unanswered question would break the role alternation some providers
- * enforce, and invite the model to answer a question the transcript shows
- * as failed.
+ * enforce, and invite an answer to a question the transcript shows as failed.
+ *
+ * Reasoning parts are dropped: providers need them only between tool calls of
+ * the same turn, and encrypted reasoning from one OpenAI account cannot be
+ * read by another when a conversation moves between BYOK and a ChatGPT plan.
  */
 export function buildHistory(turns: readonly ChatTurn[]): ModelMessage[] {
   return turns
     .filter((turn) => turn.responseMessages.length > 0)
     .flatMap((turn): ModelMessage[] => [
       userMessage(turn.userText, turn.attachments),
-      ...turn.responseMessages,
+      ...turn.responseMessages.flatMap(withoutReasoning),
     ])
+}
+
+/**
+ * Returns nothing when the message held only reasoning.
+ */
+function withoutReasoning(message: ModelMessage): ModelMessage[] {
+  if (message.role !== 'assistant' || typeof message.content === 'string') {
+    return [message]
+  }
+  const content = message.content.filter((part) => part.type !== 'reasoning')
+  if (content.length === message.content.length) {
+    return [message]
+  }
+  return content.length === 0 ? [] : [{ ...message, content }]
 }

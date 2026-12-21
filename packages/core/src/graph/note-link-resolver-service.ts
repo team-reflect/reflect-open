@@ -1,7 +1,8 @@
+import type { WikiClaimMatch } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import { isAppError } from '../errors.ts'
 import { CLAIM_TIER, projectNoteAliases } from '../indexing/indexed-note.ts'
-import type { WikiResolverService, WikiTargetMatch } from '../indexing/wiki-resolver-service.ts'
+import type { WikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import { parseNote } from '../markdown/extract.ts'
 import { foldFallbackTitleKey, foldKey } from '../markdown/keys.ts'
 import { normalizeWikiTarget } from '../markdown/resolve.ts'
@@ -26,11 +27,9 @@ export type ExistingWikiTargetResolution =
  */
 export interface NoteLinkResolverService {
   /**
-   * Resolve a wiki target. A bare name runs the index tiers (daily date,
-   * title, alias, filename stem), the daily file probe, the bounded
-   * slug-family disk scan, then the index again. `sourcePath` matters only
-   * for a bare `[[#Heading]]`, which stays inside its own note; a
-   * path-qualified wiki target is vault-root relative.
+   * Resolve a wiki target. `sourcePath` matters only for a bare
+   * `[[#Heading]]`, which stays inside its own note; a path-qualified wiki
+   * target is vault-root relative.
    */
   resolveWikiTarget(
     target: string,
@@ -241,7 +240,7 @@ class NoteLinkResolverServiceImpl implements NoteLinkResolverService {
    * indexed regular title or alias with the same ISO date spelling.
    */
   async #indexedResolution(
-    match: WikiTargetMatch,
+    match: WikiClaimMatch,
     date: string | undefined,
     generation: number,
     listNoteFiles: ListNoteFiles,

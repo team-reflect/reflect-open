@@ -11,7 +11,7 @@ remote control. The parser is `packages/core/src/navigation/deep-link-parse.ts`.
 reflect://today                     the daily stream, on today
 reflect://daily/2026-07-01          a specific day (ISO YYYY-MM-DD)
 reflect://note/<target>             a note
-reflect://search?q=meeting          the search screen, query prefilled
+reflect://search?q=meeting          a search: ⌘K prefilled (desktop), All prefilled (mobile); no history entry
 reflect://tasks                     the tasks view
 ```
 
@@ -19,7 +19,7 @@ reflect://tasks                     the tasks view
 survives renames. Then come an ISO date, a graph-relative path, a title, and an alias.
 Ambiguity resolves to the first path alphabetically. Links resolve **in the open graph** only.
 
-**Copy deep link** (⌘K palette, `⌥⌘L`) copies the id form. On first copy it writes an `id:` into
+**Copy Deep Link** (⌘K palette, `⌥⌘L`) copies the id form. On first copy it writes an `id:` into
 the frontmatter of notes that predate ids, so the link outlives any rename. Daily notes use the
 date form. A hand-written `reflect://note/Project%20X` also works, by title.
 

@@ -15,9 +15,6 @@ export interface TestOpenerService extends OpenerService {
   failWith(error: unknown): void
 }
 
-/**
- * Forwards every member to the real service, over a transport that records.
- */
 class TestOpenerServiceImpl implements TestOpenerService {
   readonly #inner: OpenerService
   readonly #opened: string[] = []
@@ -73,9 +70,6 @@ class TestOpenerServiceImpl implements TestOpenerService {
   }
 }
 
-/**
- * An {@link OpenerService} that records every URL and path instead of opening it.
- */
 export function createTestOpenerService(options?: { logger?: LoggerService }): TestOpenerService {
   return new TestOpenerServiceImpl(options?.logger ?? createTestLoggerService())
 }

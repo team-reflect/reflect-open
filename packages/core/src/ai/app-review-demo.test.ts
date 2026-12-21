@@ -1,11 +1,11 @@
 import { createTestGraphSessionService } from '../testing/graph-session.ts'
 import { isNotNullish } from '@ocavue/utils'
-import { generateText, streamText } from '@reflect/modules/ai'
+import { streamText } from '@reflect/modules/ai'
 import { describe, expect, it } from 'vitest'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import { APP_REVIEW_STUB_KEY, createDemoModel, DEMO_REPLY_TEXT } from './app-review-demo.ts'
 import {
-  createNodeTestDatabaseService,
+  createTestChatGptAuth,
   createTestHttpService,
   createTestLoggerService,
   createTestNoteFileService,
@@ -14,22 +14,12 @@ import {
 } from '../testing/index.ts'
 import { createAssetPrivacyService } from '../assets/asset-privacy-service.ts'
 import { createPrivacyService } from '../privacy/privacy-service.ts'
-import { createNoteListService } from '../indexing/note-list-service.ts'
 import { createNoteToolsService } from './chat/note-tools-service.ts'
 import { createChatEngineService, type ChatStreamEvent } from './chat/chat-engine-service.ts'
 import { fitToContextWindow } from './chat/context-window.ts'
 import { createLanguageModelService, createLazyAiSdkLoader } from './language-model-service.ts'
 
 describe('createDemoModel', () => {
-  it('generates the demo reply without any transport', async () => {
-    const result = await generateText({
-      model: createDemoModel(),
-      prompt: 'hello',
-      maxRetries: 0,
-    })
-    expect(result.text).toBe(DEMO_REPLY_TEXT)
-  })
-
   it('streams the demo reply word by word', async () => {
     const result = streamText({
       model: createDemoModel(),
@@ -58,11 +48,15 @@ describe('createDemoModel', () => {
     const assetReferences = { notePaths: () => [] }
     const engine = createChatEngineService({
       logger: createTestLoggerService(),
-      languageModel: createLanguageModelService({ http, sdk: createLazyAiSdkLoader() }),
+      languageModel: createLanguageModelService({
+        http,
+        sdk: createLazyAiSdkLoader(),
+        chatGptAuth: createTestChatGptAuth(),
+      }),
       noteTools: createNoteToolsService({
         retrieval: createTestRetrievalService(),
         noteFile,
-        noteList: createNoteListService({ database: createNodeTestDatabaseService() }),
+        search: { searchWithFilters: () => Promise.resolve([]) },
         dailyNotes: { listDailyNotes: () => [] },
         assetReferences,
         assetPrivacy: createAssetPrivacyService({ noteFile, xArchive, assetReferences }),

@@ -12,10 +12,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use serde::Serialize;
-
 use reflect_graph_paths::eviction_placeholder;
-use reflect_types::{AppError, AppResult, FileMeta};
+use reflect_types::{AppError, AppResult, FileMeta, GraphInfo, NoteWriteOutcome};
+use reflect_utils::note_hash;
 
 use crate::graph_lock::with_graph_lock;
 use crate::io::{self, atomic_write, modified_ms};
@@ -23,10 +22,9 @@ use crate::own_writes;
 use crate::resolve::resolve;
 
 /// The open graph root plus a monotonic generation, kept **under one lock** so
-/// they swap atomically (the same pattern as the index's `IndexState`, Plan 04b).
-/// Mutating commands carry the generation they were issued for and are rejected
-/// when it's stale — so a write enqueued for one graph can never land in another
-/// graph's same-named file after a switch swaps the root.
+/// they swap atomically. Mutating commands carry the generation they were
+/// issued for and are rejected when it is stale, so a write enqueued for one
+/// graph never lands in another graph's same-named file after a switch.
 #[derive(Default)]
 pub struct GraphInner {
     pub generation: u64,
@@ -35,42 +33,14 @@ pub struct GraphInner {
     /// and watcher/iCloud change so listings never pin deleted files.
     catalog: Option<io::FileCatalog>,
     /// Monotonic invalidation epoch. A scan runs without the graph lock; it
-    /// may publish into the cache only if no invalidation happened since it
-    /// began — otherwise its result is returned to its caller but not pinned.
+    /// publishes into the cache only if no invalidation happened since it
+    /// began; otherwise its result goes to its caller but is not pinned.
     catalog_revision: u64,
 }
 
-/// Tauri-managed state holding the currently open graph (root + generation).
+/// State holding the currently open graph (root + generation).
 #[derive(Default)]
 pub struct GraphState(pub Mutex<GraphInner>);
-
-/// Identity of an open graph, returned to the frontend.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GraphInfo {
-    /// Absolute path of the graph root.
-    pub root: String,
-    /// Display name (the root folder name).
-    pub name: String,
-    /// Open-session generation; mutating file commands must echo it back.
-    pub generation: u64,
-}
-
-/// Result of claiming a note path without overwriting an existing file.
-#[derive(Debug, Serialize)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
-pub enum NoteCreateOutcome {
-    /// The path was free and now contains the supplied bytes.
-    Created { modified_ms: Option<u64> },
-    /// A file or iCloud eviction placeholder already owns the path.
-    Collision,
-}
-
-// ---- state accessors --------------------------------------------------------
 
 pub fn graph_info(root: &Path, generation: u64) -> GraphInfo {
     let name = root
@@ -100,8 +70,8 @@ pub fn activate(state: &GraphState, root: &Path) -> AppResult<GraphInfo> {
 
 pub fn lock_graph(state: &GraphState) -> AppResult<std::sync::MutexGuard<'_, GraphInner>> {
     state.0.lock().map_err(|err| {
-        // A poisoned lock means a command panicked while holding it — the panic
-        // itself is the bug; this context points at the blast radius.
+        // A poisoned lock means a command panicked while holding it. The panic
+        // is the bug; this log points at the blast radius.
         tracing::error!(?err, "graph state lock poisoned by an earlier panic");
         AppError::io("graph state lock poisoned")
     })
@@ -114,10 +84,8 @@ pub fn current_root(state: &GraphState) -> AppResult<PathBuf> {
         .ok_or_else(AppError::no_graph)
 }
 
-/// The open graph's identity as a pure read — the note-window bootstrap
-/// (`windows::window_bootstrap`) must *adopt* the session, never re-open it:
-/// a generation bump here would strand every command the main window has
-/// pinned to the current one.
+/// The open graph's identity as a pure read. It never bumps the generation:
+/// a bump would strand every command pinned to the current one.
 pub fn current_graph_info(state: &GraphState) -> AppResult<GraphInfo> {
     let inner = lock_graph(state)?;
     let root = inner.root.clone().ok_or_else(AppError::no_graph)?;
@@ -126,8 +94,8 @@ pub fn current_graph_info(state: &GraphState) -> AppResult<GraphInfo> {
 
 /// The current root, verified against the generation a mutating command was
 /// issued for. A stale generation means the graph was switched after the
-/// command was enqueued — the mutation must be rejected (loudly), or it would
-/// land in the *new* graph's same-named file.
+/// command was enqueued; the mutation is rejected, or it would land in the
+/// *new* graph's same-named file.
 pub fn root_for_generation(state: &GraphState, generation: u64) -> AppResult<PathBuf> {
     let inner = lock_graph(state)?;
     if inner.generation != generation {
@@ -139,9 +107,8 @@ pub fn root_for_generation(state: &GraphState, generation: u64) -> AppResult<Pat
 }
 
 /// `current_root`, or `root_for_generation` when the caller pinned the
-/// command. Read commands take an optional pin: UI reads for the open graph
-/// omit it, background passes (audio-memo reconcile) that can span a graph
-/// switch must supply it so every step of a pass sees one graph.
+/// command. A background pass that can span a graph switch supplies the pin,
+/// so every step of the pass sees one graph.
 pub fn root_for(state: &GraphState, generation: Option<u64>) -> AppResult<PathBuf> {
     match generation {
         Some(generation) => root_for_generation(state, generation),
@@ -152,9 +119,8 @@ pub fn root_for(state: &GraphState, generation: Option<u64>) -> AppResult<PathBu
 /// Reads and OS opens accept any supported attachment anywhere in the vault:
 /// an adopted vault keeps its images beside its notes. Classification is the
 /// shared `graph-paths` policy, so neither surface can serve a note, a hidden
-/// file, or a traversal path. Writes are deliberately untouched — Reflect
-/// only ever creates files under `assets/` and `audio-memos/`, and widening
-/// reads must not widen what Reflect will write.
+/// file, or a traversal path. Writes stay limited to `assets/` and
+/// `audio-memos/`: widening reads does not widen what Reflect writes.
 pub fn ensure_readable_attachment_path(path: &str) -> AppResult<()> {
     if reflect_graph_paths::is_attachment(path) {
         return Ok(());
@@ -164,42 +130,18 @@ pub fn ensure_readable_attachment_path(path: &str) -> AppResult<()> {
     )))
 }
 
-/// How a local note read (the desktop `note_read_local` command) found the
-/// note on disk.
-#[derive(Debug, Serialize)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
-pub enum LocalNoteRead {
-    /// The bytes are local; here they are.
-    Content { content: String },
-    /// The note is iCloud-evicted (a dataless file, or an `.icloud` stub in
-    /// the logical path's place). Reading it would block on an on-demand
-    /// download — this command refuses instead.
-    Evicted,
-}
-
-/// What a note write left on disk.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NoteWriteOutcome {
-    /// The note's on-disk mtime (epoch ms) after the call.
-    pub modified_ms: Option<u64>,
-    /// The full note text now on disk, when the note had moved past the
-    /// expected revision and the file holds something other than `contents`.
-    pub merged: Option<String>,
-}
-
 /// A checked write whose file moved past `expected` merges through the
-/// conflict ladder. `still_current` runs under the graph lock before any write.
+/// conflict ladder, or with `reject_mismatch` writes nothing and reports the
+/// file's text as `merged`. With `reject_mismatch` a file that exists where
+/// none is expected is reported the same way. `still_current` runs under the
+/// graph lock before any write.
 pub fn write_note_revision(
     root: &Path,
     path: &str,
     contents: &str,
     checked: bool,
     expected: Option<&str>,
+    reject_mismatch: bool,
     still_current: impl FnOnce() -> AppResult<()>,
 ) -> AppResult<NoteWriteOutcome> {
     with_graph_lock(root, || {
@@ -211,10 +153,24 @@ pub fn write_note_revision(
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
                 Err(error) => return Err(error.into()),
             };
+            let moved = |text: String| MovedNote {
+                modified_ms: fs::metadata(&target).ok().as_ref().and_then(modified_ms),
+                text,
+            };
             match (expected, current) {
                 (None, None) => {}
+                (None, Some(current)) if reject_mismatch => {
+                    return Ok(moved(current).rejected());
+                }
                 (Some(base), Some(current)) if current != base => {
-                    return merge_into_moved_note(root, path, &target, contents, base, current);
+                    let moved = moved(current);
+                    if moved.text == contents {
+                        return Ok(moved.kept(None));
+                    }
+                    if reject_mismatch {
+                        return Ok(moved.rejected());
+                    }
+                    return merge_into_moved_note(root, path, &target, contents, base, moved);
                 }
                 (Some(_), Some(_)) => {}
                 _ => return Err(AppError::io("Note changed on disk; reload before retrying")),
@@ -237,7 +193,30 @@ fn write_own(root: &Path, rel: &str, target: &Path, contents: &str) -> AppResult
     Ok(NoteWriteOutcome {
         modified_ms,
         merged: None,
+        hash: note_hash(contents),
     })
+}
+
+/// A note file whose text moved past the revision a checked write expected.
+struct MovedNote {
+    text: String,
+    modified_ms: Option<u64>,
+}
+
+impl MovedNote {
+    /// The outcome of a write that left the file as it is.
+    fn kept(&self, merged: Option<String>) -> NoteWriteOutcome {
+        NoteWriteOutcome {
+            modified_ms: self.modified_ms,
+            merged,
+            hash: note_hash(&self.text),
+        }
+    }
+
+    /// The outcome of a write that rejected the mismatch.
+    fn rejected(&self) -> NoteWriteOutcome {
+        self.kept(Some(self.text.clone()))
+    }
 }
 
 fn merge_into_moved_note(
@@ -246,20 +225,12 @@ fn merge_into_moved_note(
     target: &Path,
     contents: &str,
     base: &str,
-    current: String,
+    moved: MovedNote,
 ) -> AppResult<NoteWriteOutcome> {
     use crate::conflict::ladder::{self, ConflictInput};
     use crate::conflict::{ConflictSide, Resolution};
 
-    let disk_ms = fs::metadata(target).ok().as_ref().and_then(modified_ms);
-    let unchanged = |merged: Option<String>| NoteWriteOutcome {
-        modified_ms: disk_ms,
-        merged,
-    };
-    if current == contents {
-        return Ok(unchanged(None));
-    }
-    let disk_ms_value = disk_ms.unwrap_or(0);
+    let disk_ms_value = moved.modified_ms.unwrap_or(0);
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as u64)
@@ -272,23 +243,23 @@ fn merge_into_moved_note(
                 modified_ms: now_ms,
             },
             ConflictSide {
-                content: current.clone(),
+                content: moved.text.clone(),
                 modified_ms: disk_ms_value,
             },
         ),
         merge_loop_detected: false,
     })?;
     let content = match resolution {
-        Resolution::AlreadyResolved => return Ok(unchanged(None)),
+        Resolution::AlreadyResolved => return Ok(moved.kept(None)),
         Resolution::Merged { content } | Resolution::Reconciled { content } => content,
     };
-    if content == current {
-        return Ok(unchanged(Some(content)));
+    if content == moved.text {
+        return Ok(moved.kept(Some(content)));
     }
-    let modified_ms = write_own(root, rel, target, &content)?.modified_ms;
+    let written = write_own(root, rel, target, &content)?;
     Ok(NoteWriteOutcome {
-        modified_ms,
         merged: Some(content),
+        ..written
     })
 }
 
@@ -311,8 +282,8 @@ pub fn transcript_cache_file(root: &Path, name: &str) -> AppResult<std::path::Pa
     }
     // Through the shared guard: a cache directory (or entry) symlinked
     // outside the graph must not redirect IO past the generation-pinned
-    // root. The plain-filename check above stays — `resolve` would accept a
-    // nested relative path, and a cache name must be a single segment.
+    // root. The plain-filename check above stays: `resolve` accepts a nested
+    // relative path, and a cache name is a single segment.
     let path = resolve(root, &format!(".reflect/transcripts/{name}"))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -329,13 +300,11 @@ pub fn ensure_revealable_path(path: &str) -> AppResult<()> {
     )))
 }
 
-/// Rename `from` → `to` on disk (both graph-relative, traversal-guarded).
+/// Rename `from` to `to` on disk (both graph-relative, traversal-guarded).
 ///
-/// An occupied destination refuses (loudly), matching the projection half
-/// (`db::write::move_note`): the collision probe raced something — nothing is
-/// deleted or overwritten, the caller compensates, and the rename simply
-/// reports failed. One rule, no adoption heuristics; the filename drifts
-/// until the next settled rename retries.
+/// An occupied destination fails the rename, matching `db::write::move_note`:
+/// nothing is deleted or overwritten, and the caller compensates. The filename
+/// drifts until the next settled rename retries.
 pub fn move_note_file(root: &Path, from: &str, to: &str) -> AppResult<()> {
     let from_abs = resolve(root, from)?;
     let to_abs = resolve(root, to)?;
@@ -350,8 +319,8 @@ pub fn move_note_file(root: &Path, from: &str, to: &str) -> AppResult<()> {
         fs::create_dir_all(parent)?;
     }
     fs::rename(from_abs, to_abs)?;
-    // Carry the note's sync ancestor across the rename (Plan 21) — a missed
-    // move only degrades one future merge, never blocks the rename.
+    // Carry the note's sync ancestor across the rename (Plan 21). A missed
+    // move only degrades one future merge.
     crate::conflict::shadow::ShadowStore::new(root).record_move(from, to);
     Ok(())
 }
@@ -362,9 +331,9 @@ pub fn delete_note_locked(
     trash: impl FnOnce(&Path) -> AppResult<()>,
 ) -> AppResult<()> {
     let abs = resolve(root, path)?;
-    // An iCloud-evicted note exists only as its `.name.md.icloud` stub —
-    // trashing the logical path would fail and the note would be
-    // undeletable. Removing the stub deletes the iCloud item (Plan 21).
+    // An iCloud-evicted note exists only as its `.name.md.icloud` stub, so
+    // the logical path cannot be trashed. Removing the stub deletes the
+    // iCloud item (Plan 21).
     let target = if abs.exists() {
         abs
     } else {
@@ -373,13 +342,13 @@ pub fn delete_note_locked(
             .unwrap_or(abs)
     };
     trash(&target)?;
-    // A deleted note's sync ancestor is meaningless — drop it (Plan 21).
+    // A deleted note's sync ancestor is meaningless (Plan 21).
     crate::conflict::shadow::ShadowStore::new(root).forget(path);
     Ok(())
 }
 
 /// Move a deleted file under `<graph>/.reflect/trash/`, stamping the name
-/// with epoch millis — and a counter beyond that — until the name is free
+/// with epoch millis, plus a counter when needed, until the name is free
 /// (repeat deletes of `a.md`, even within one millisecond).
 pub fn move_to_graph_trash(root: &Path, abs: &Path) -> AppResult<()> {
     let trash_dir = root.join(".reflect").join("trash");
@@ -416,20 +385,8 @@ pub fn move_to_graph_trash(root: &Path, abs: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// Counts from the vault catalog. `skipped` is what the walk refused or
-/// failed to list (unreadable directories, symlinks, default-pruned trees) —
-/// the number that keeps "why isn't my file showing up" diagnosable.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct VaultScanStats {
-    pub notes: u32,
-    pub attachments: u32,
-    pub skipped: u32,
-}
-
-/// The same note listing as the desktop `list_files` command, callable with a plain root — the
-/// iCloud conflict sweep and the index reconcile walk the disk fresh, outside
-/// the cache: reconcile's whole job is to re-verify what is actually there.
+/// The note listing of the `list_files` command from one fresh walk of the
+/// disk, outside the cache, so it re-verifies what is actually there.
 pub fn note_files(root: &Path) -> Vec<FileMeta> {
     io::collect_note_files(root)
 }
@@ -443,9 +400,9 @@ pub fn note_and_attachment_files(root: &Path) -> (Vec<FileMeta>, Vec<FileMeta>) 
 /// Cached catalog for the current graph. The scan runs without the graph
 /// lock; the result is always returned to the caller (fresh as of its own
 /// start), and is published into the cache only when generation, root, and
-/// invalidation epoch are unchanged — a snapshot that predates a concurrent
-/// write may serve its own caller but must never be pinned. No retry loop:
-/// under sustained writes every caller simply keeps paying for its own scan.
+/// invalidation epoch are unchanged. A snapshot that predates a concurrent
+/// write serves its own caller but is never pinned. No retry loop: under
+/// sustained writes every caller pays for its own scan.
 pub fn file_catalog(state: &GraphState, generation: Option<u64>) -> AppResult<io::FileCatalog> {
     file_catalog_with(state, generation, io::collect_file_catalog)
 }
@@ -643,27 +600,6 @@ mod file_catalog_tests {
 }
 
 #[cfg(test)]
-mod note_create_tests {
-    use super::NoteCreateOutcome;
-    use serde_json::json;
-
-    #[test]
-    fn outcome_serializes_for_the_typescript_boundary() {
-        assert_eq!(
-            serde_json::to_value(NoteCreateOutcome::Created {
-                modified_ms: Some(1_234),
-            })
-            .unwrap(),
-            json!({ "kind": "created", "modifiedMs": 1_234 })
-        );
-        assert_eq!(
-            serde_json::to_value(NoteCreateOutcome::Collision).unwrap(),
-            json!({ "kind": "collision" })
-        );
-    }
-}
-
-#[cfg(test)]
 mod move_tests {
     use super::{ensure_readable_attachment_path, ensure_revealable_path, move_note_file};
     use std::fs;
@@ -689,7 +625,7 @@ mod move_tests {
     #[test]
     fn an_occupied_destination_refuses_with_both_files_intact() {
         // Whatever appeared at the destination after the collision probe,
-        // nothing is deleted or overwritten — the rename just fails.
+        // nothing is deleted or overwritten; the rename fails.
         let root = graph();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
         fs::write(root.path().join("notes/b.md"), "# Theirs\n").unwrap();
@@ -706,9 +642,9 @@ mod move_tests {
 
     #[test]
     fn an_evicted_destination_also_refuses() {
-        // The destination exists only as an iCloud eviction placeholder — it
+        // The destination exists only as an iCloud eviction placeholder. It
         // looks vacant to is_file(), but the real note comes back on
-        // re-download, so the rename must refuse exactly like a present file.
+        // re-download, so the rename refuses exactly like a present file.
         let root = graph();
         fs::write(root.path().join("notes/a.md"), "# Mine\n").unwrap();
         fs::write(root.path().join("notes/.b.md.icloud"), "stub").unwrap();
@@ -758,7 +694,16 @@ mod note_revision_tests {
             let _: AppResult<()> = with_graph_lock(&root, || panic!("simulated writer panic"));
         });
         let target = directory.path().join("note.md");
-        write_note_revision(directory.path(), "note.md", "saved", true, None, || Ok(())).unwrap();
+        write_note_revision(
+            directory.path(),
+            "note.md",
+            "saved",
+            true,
+            None,
+            false,
+            || Ok(()),
+        )
+        .unwrap();
         assert_eq!(fs::read_to_string(target).unwrap(), "saved");
     }
 
@@ -773,10 +718,12 @@ mod note_revision_tests {
             "a\nb!\n",
             true,
             Some("a\nb\n"),
+            false,
             || Ok(()),
         )
         .unwrap();
         assert_eq!(outcome.merged, None);
+        assert_eq!(outcome.hash, reflect_utils::sha256_hex(b"a\nb!\n"));
         assert_eq!(fs::read_to_string(target).unwrap(), "a\nb!\n");
     }
 
@@ -791,6 +738,7 @@ mod note_revision_tests {
             "bookmark",
             true,
             Some("old text"),
+            false,
             || Ok(()),
         )
         .unwrap();
@@ -805,6 +753,7 @@ mod note_revision_tests {
             "user edited this\nbookmark",
             true,
             Some(&fs::read_to_string(&target).unwrap()),
+            false,
             || Ok(()),
         )
         .unwrap();
@@ -825,10 +774,12 @@ mod note_revision_tests {
             "A\nb\nc\n",
             true,
             Some("a\nb\nc\n"),
+            false,
             || Ok(()),
         )
         .unwrap();
         assert_eq!(outcome.merged, Some("A\nb\nc\nd\n".to_string()));
+        assert_eq!(outcome.hash, reflect_utils::sha256_hex(b"A\nb\nc\nd\n"));
         assert_eq!(fs::read_to_string(&target).unwrap(), "A\nb\nc\nd\n");
         assert_eq!(
             outcome.modified_ms,
@@ -842,6 +793,43 @@ mod note_revision_tests {
     }
 
     #[test]
+    fn a_rejecting_write_against_a_moved_file_writes_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("note.md");
+        fs::write(&target, "a\nb\nc\nd\n").unwrap();
+        let outcome = write_note_revision(
+            directory.path(),
+            "note.md",
+            "A\nb\nc\n",
+            true,
+            Some("a\nb\nc\n"),
+            true,
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(
+            outcome,
+            NoteWriteOutcome {
+                modified_ms: fs::metadata(&target).ok().as_ref().and_then(modified_ms),
+                merged: Some("a\nb\nc\nd\n".to_string()),
+                hash: note_hash("a\nb\nc\nd\n"),
+            }
+        );
+        assert_eq!(fs::read_to_string(&target).unwrap(), "a\nb\nc\nd\n");
+        assert!(!own_writes::is_own(
+            directory.path(),
+            "note.md",
+            b"a\nb\nc\nd\n"
+        ));
+        let unexpected =
+            write_note_revision(directory.path(), "note.md", "new", true, None, true, || {
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(unexpected, outcome);
+    }
+
+    #[test]
     fn a_disk_file_with_marker_text_merges_as_plain_text() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
@@ -852,7 +840,7 @@ mod note_revision_tests {
         fs::write(&target, disk).unwrap();
         let mine = "INTRO\n\nmiddle\n\noutro\n";
         let outcome =
-            write_note_revision(root, "note.md", mine, true, Some(base), || Ok(())).unwrap();
+            write_note_revision(root, "note.md", mine, true, Some(base), false, || Ok(())).unwrap();
         let merged = outcome.merged.unwrap();
         assert!(merged.starts_with("INTRO\n"), "{merged}");
         assert!(
@@ -874,6 +862,7 @@ mod note_revision_tests {
             "a\nb\n",
             true,
             Some("a\n"),
+            false,
             || Ok(()),
         )
         .unwrap();
@@ -882,6 +871,7 @@ mod note_revision_tests {
             NoteWriteOutcome {
                 modified_ms: before,
                 merged: None,
+                hash: note_hash("a\nb\n"),
             }
         );
         assert!(!directory.path().join(".reflect").exists());
@@ -893,9 +883,10 @@ mod note_revision_tests {
             serde_json::to_value(NoteWriteOutcome {
                 modified_ms: Some(7),
                 merged: None,
+                hash: "ab".to_string(),
             })
             .unwrap(),
-            serde_json::json!({ "modifiedMs": 7, "merged": null })
+            serde_json::json!({ "modifiedMs": 7, "merged": null, "hash": "ab" })
         );
     }
 
@@ -903,7 +894,16 @@ mod note_revision_tests {
     fn missing_revision_never_clobbers_an_existing_daily() {
         let directory = tempfile::tempdir().unwrap();
         let target = directory.path().join("daily.md");
-        write_note_revision(directory.path(), "daily.md", "first", true, None, || Ok(())).unwrap();
+        write_note_revision(
+            directory.path(),
+            "daily.md",
+            "first",
+            true,
+            None,
+            false,
+            || Ok(()),
+        )
+        .unwrap();
         assert!(
             write_note_revision(
                 directory.path(),
@@ -911,6 +911,7 @@ mod note_revision_tests {
                 "second",
                 true,
                 None,
+                false,
                 || Ok(())
             )
             .is_err()
@@ -961,9 +962,15 @@ mod graph_delete_race_tests {
             });
             locked_rx.recv().unwrap();
             let writer = scope.spawn(move || {
-                write_note_revision(root, "notes/late.md", "# Late\n", false, None, || {
-                    root_for_generation(graph, 1).map(drop)
-                })
+                write_note_revision(
+                    root,
+                    "notes/late.md",
+                    "# Late\n",
+                    false,
+                    None,
+                    false,
+                    || root_for_generation(graph, 1).map(drop),
+                )
             });
             let deadline = Instant::now() + Duration::from_secs(10);
             while graph_lock::holders(root) < 2 {

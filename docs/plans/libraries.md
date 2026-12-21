@@ -25,9 +25,8 @@ first-party and MIT, so there is no copyleft constraint.
 | Routing (typed product routes + history) | **custom, no dependency** | 06 |
 | Dates (local "today", ISO keys, DST-safe) | `date-fns` (+ `date-fns-tz` if needed) | 06 |
 | List virtualization | `@tanstack/react-virtual` | 06 / 08 |
-| UI components | shadcn/ui (on Radix Primitives) | 07 / 08 / 10 / 15 |
-| Command palette (⌘K) | `cmdk` | 08 |
-| Mobile day carousel (touch swipe, V1 parity) | `embla-carousel-react` | 19 |
+| UI components | shadcn/ui (on Base UI) | 07 / 08 / 10 / 15 |
+| Command palette (⌘K) | Base UI `Autocomplete` | 08 |
 | AI provider (BYOK, streaming, multi-provider) | Vercel AI SDK (`ai` + `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`) | 10 |
 | Diff / patch | Not installed; patchsets deferred | 10 / 12 |
 | Chrome extension framework | WXT | 11 |
@@ -46,8 +45,9 @@ first-party and MIT, so there is no copyleft constraint.
 | Note IDs (ULID) | `ulid` | 02 |
 | Keychain / secrets | `keyring` | 10 / 12 |
 | Git | `git2` (libgit2) | 12 |
-| SSH transport for generic remotes | `git2` `ssh` feature (vendored libssh2 + openssl) | 16 |
-| Local embeddings | `fastembed` | 09 |
+| HTTPS transport for Git (Unix) | first-party `git2-rustls` (`ureq` + rustls + `rustls-platform-verifier`) | 12 |
+| SSH transport for generic remotes | first-party `git2-ssh` (the system `ssh`) on macOS and Linux; `git2` `ssh` feature (libssh2) on Windows | 16 |
+| Local embeddings | `llama-cpp-2` (llama.cpp) | 09 |
 | Image processing (screenshot downscale) | `image` | 11 |
 | Bounded capture meta fetch | `reqwest` with rustls | 11 |
 | CLI framework | `clap` v4 | 14 |
@@ -61,13 +61,13 @@ first-party and MIT, so there is no copyleft constraint.
 
 ## Notes & caveats
 
-- **Plan 13 is closed by product decision:** no ZIP/JSON/HTML export or V1 migration
+- **Plan 13 is closed by product decision:** no ZIP/JSON/HTML export or Reflect Classic migration
   dependencies. The graph folder's markdown and assets are the portability surface.
 - **The CLI (Plan 14) is a Rust binary** (replacing the earlier `cac` + `node:sqlite`
   choice): bundled rusqlite gives the same SQLite + FTS5 as the app via one lockfile, and
   it ships as a Tauri sidecar. `saphyr` was chosen because `serde_yaml` is unmaintained.
-- **`fastembed` (Plan 09)** uses ONNX Runtime, whose dylib must be signed for
-  notarization. `candle` (pure Rust, no dylib) was the rejected alternative.
+- **`llama-cpp-2` (Plan 09)** compiles llama.cpp from source and runs EmbeddingGemma.
+  It replaced `fastembed` (ONNX Runtime); see [TDR 0006](../decisions/0006-llama-cpp-embeddings.md).
 - **Auto-update (Plan 15):** official Tauri updater plugin, updater-signed payloads,
   `latest.json` + artifacts on **GitHub Releases** (static, not a Reflect-hosted API).
   License/dependency scanning stays **manual**.

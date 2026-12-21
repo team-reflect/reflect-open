@@ -1,12 +1,12 @@
 # Porting daily notes
 
-**v2 status: v1.** The Daily tab is V1 mobile's signature surface, and the
-2026-06-12 product call is V1 design parity: month header + week calendar
-strip + swipeable day carousel (Embla in v2). The v2 screen exists
+**Reflect Open status: v1.** The Daily tab is Reflect Classic mobile's signature surface, and the
+2026-06-12 product call is Reflect Classic design parity: month header + week calendar
+strip + swipeable day carousel (Embla in Reflect Open). The Reflect Open screen exists
 (`apps/desktop/src/mobile/screens/daily.tsx`, `day-carousel.tsx`,
-`calendar-strip.tsx`); this doc pins the V1 details to measure against.
+`calendar-strip.tsx`); this doc pins the Reflect Classic details to measure against.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 Implementation: `client/screens/note-edit/note-daily-edit.tsx` (screen),
 `note-daily-slide.tsx` (one date), `note-daily-edit-view.ts` (view model),
@@ -56,9 +56,9 @@ Implementation: `client/screens/note-edit/note-daily-edit.tsx` (screen),
 - A keyboard spacer (`client/screens/note-edit/keyboard-spacer.tsx`) pads
   the bottom by the live keyboard height.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
-Very little, by design; this is the surface V1 got most right:
+Very little, by design; this is the surface Reflect Classic got most right:
 
 - **Embla replaces Swiper** ([libraries](../../plans/libraries.md)); the
   virtual window + re-center behavior must be reproduced.
@@ -75,7 +75,7 @@ Very little, by design; this is the surface V1 got most right:
 
 ## Parity checklist
 
-The v2 Daily screen should have all of:
+The Reflect Open Daily screen should have all of:
 
 - [x] Virtual day window, re-centered near edges; past and future both
       reachable; swiping past a day creates no file.
@@ -85,8 +85,8 @@ The v2 Daily screen should have all of:
       change.
 - [x] Swipe disabled while the keyboard is up.
 - [x] Open-to-today; return to today on foreground date change; title tap
-      and Daily-tab double-tap jump to today. (v2: *any* Daily-tab tap goes
-      to today; a repeat arrival on the shown day, V1's double-tap,
+      and Daily-tab double-tap jump to today. (Reflect Open: *any* Daily-tab tap goes
+      to today; a repeat arrival on the shown day, Reflect Classic's double-tap,
       re-anchors the slide's scroll and re-centers the strip via the
       router's `arrivalSeq` explicit-intent signal.)
 - [x] Week-start setting respected; today visibly marked.

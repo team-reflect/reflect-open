@@ -6,10 +6,12 @@ import {
 } from '@reflect/core/testing'
 import {
   createLifecycleService,
+  FLUSH_WINDOWS_TIMEOUT_MS,
   RESUME_THROTTLE_MS,
   type LifecycleDomAdapter,
   type LifecyclePageEvent,
 } from './lifecycle-service.ts'
+import { returnNull } from '@ocavue/utils'
 
 function createFakeDom() {
   const pageListeners = new Map<LifecyclePageEvent, Set<() => void>>()
@@ -158,7 +160,7 @@ describe('page signals', () => {
 describe('shell handshakes', () => {
   it('delivers deferred quits and confirms them', async () => {
     const { lifecycle, ipc } = setup()
-    ipc.onCommand('quit_confirm', () => null)
+    ipc.onCommand('quit_confirm', returnNull)
     const quitRequested = vi.fn()
     const unlisten = lifecycle.subscribeQuitRequested(quitRequested)
     await settle()
@@ -172,10 +174,36 @@ describe('shell handshakes', () => {
     expect(ipc.calls().map((call) => call.command)).toEqual(['quit_confirm'])
   })
 
+  it('flushes every window and resolves on the report', async () => {
+    const { lifecycle, ipc } = setup()
+    ipc.onCommand('flush_windows', returnNull)
+    const flushing = lifecycle.flushWindows()
+    await settle()
+    expect(ipc.calls()).toEqual([{ command: 'flush_windows', args: {} }])
+
+    ipc.emit('app:windows-flushed', null)
+    await flushing
+  })
+
+  it('stops waiting for the other windows after the timeout', async () => {
+    const { lifecycle, ipc, clock } = setup()
+    ipc.onCommand('flush_windows', returnNull)
+    let flushed = false
+    const flushing = lifecycle.flushWindows().then(() => {
+      flushed = true
+    })
+    await settle()
+    await clock.advance(FLUSH_WINDOWS_TIMEOUT_MS - 1)
+    expect(flushed).toBe(false)
+    await clock.advance(1)
+    await flushing
+    expect(flushed).toBe(true)
+  })
+
   it('begins and ends background tasks', async () => {
     const { lifecycle, ipc } = setup()
     ipc.onCommand('background_task_begin', () => 'task-1')
-    ipc.onCommand('background_task_end', () => null)
+    ipc.onCommand('background_task_end', returnNull)
 
     const token = await lifecycle.beginBackgroundTask()
     expect(token).toBe('task-1')
@@ -189,7 +217,7 @@ describe('shell handshakes', () => {
 
   it('answers null when the shell has no background task', async () => {
     const { lifecycle, ipc } = setup()
-    ipc.onCommand('background_task_begin', () => null)
+    ipc.onCommand('background_task_begin', returnNull)
     await expect(lifecycle.beginBackgroundTask()).resolves.toBeNull()
   })
 })

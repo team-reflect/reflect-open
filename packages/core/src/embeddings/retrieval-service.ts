@@ -1,21 +1,19 @@
-import { sql } from 'kysely'
+import type { ChunkHit } from '@reflect/types'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { DatabaseService } from '../indexing/database-service.ts'
 import { literalSearchQuery } from '../indexing/filter-query.ts'
-import { buildFtsGroupsMatch } from '../indexing/search-query.ts'
-import { HIGHLIGHT_END, HIGHLIGHT_START } from '../indexing/search.ts'
+import { HIGHLIGHT_START } from '../indexing/search.ts'
 import type { SearchService } from '../indexing/search-service.ts'
 import type { WikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import type { EmbeddingRuntimeService } from './embedding-runtime-service.ts'
 
 /**
- * The shared retrieval contract (Plan 09): one `retrieve()` for search and AI.
- * Lexical = FTS (title-boosted); semantic = embed the query, KNN over chunks,
- * drop neighbors past the noise cutoff, dedupe to best chunk per note;
- * hybrid = reciprocal rank fusion of the two
- * (deterministic, no tuned weights). Private notes stay locally recallable —
- * `excludePrivateContent` strips their *content* for callers that ship hits to
- * external services (Plan 10), enforced again at the AI boundary.
+ * The shared retrieval contract (Plan 09). Lexical is title-boosted FTS.
+ * Semantic embeds the query, runs KNN over chunks, drops neighbors past the
+ * noise cutoff, and keeps the best chunk per note. Hybrid is reciprocal rank
+ * fusion of the two, with no tuned weights. Private notes stay locally
+ * recallable: `excludePrivateContent` strips their content for callers that
+ * ship hits to external services (Plan 10). The AI boundary enforces it again.
  */
 
 export interface RetrievalHit {
@@ -78,42 +76,23 @@ export type FindAllResult =
 const KNN_CANDIDATES = 24
 
 /**
- * Snippet length for {@link RetrievalService.findAll}, in tokens: FTS5's
- * maximum, so one stretch carries a meeting bullet, where search's short
- * snippet only identifies the note.
- */
-const FIND_SNIPPET_TOKENS = 64
-
-/**
  * Neighbors farther than this cosine distance are noise, not matches: KNN
  * always fills the candidate list with the nearest chunks however unrelated
  * they are (worst in small graphs), so without a cutoff a gibberish query
- * still "finds" notes. 0.7 is the old app's tuned cutoff for the same model
- * family, carried over for parity; with all-MiniLM-L6-v2 it also separates
- * query→chunk matching cleanly (real matches land under ~0.65, gibberish and
- * unrelated queries at ~0.72+). The `embedding_vectors` table's metric is
- * cosine (migration 0003), so vec0 distances threshold directly.
+ * still "finds" notes. Calibrated for EmbeddingGemma on an English and
+ * Chinese notes corpus. The `embedding_vectors` table's metric is cosine, so
+ * vec0 distances threshold directly.
  */
-const MAX_COSINE_DISTANCE = 0.7
-
-export interface ChunkHitRow {
-  path: string
-  title: string
-  heading: string | null
-  text: string
-  isPrivate: number
-  distance: number
-}
+const MAX_COSINE_DISTANCE = 0.6
 
 /**
- * Collapse KNN chunk rows (ordered nearest-first) into one hit per note —
- * the best chunk wins. Rows past {@link MAX_COSINE_DISTANCE} are dropped
- * rather than padded in, and `excludePath` removes the seed note itself when
- * the query came from a stored note vector. The score is cosine similarity
- * (the vec0 table's metric is cosine) for callers that want magnitudes.
+ * Collapse KNN chunk rows (ordered nearest-first) into one hit per note: the
+ * best chunk wins. Rows past {@link MAX_COSINE_DISTANCE} are dropped rather
+ * than padded in. `excludePath` removes the seed note itself when the query
+ * came from a stored note vector. The score is cosine similarity.
  */
 export function bestChunkPerNote(
-  rows: readonly ChunkHitRow[],
+  rows: readonly ChunkHit[],
   limit: number,
   excludePath?: string,
 ): RetrievalHit[] {
@@ -131,16 +110,14 @@ export function bestChunkPerNote(
       score: 1 - row.distance,
       snippet: row.text.trim(),
       heading: row.heading,
-      isPrivate: row.isPrivate !== 0,
+      isPrivate: row.isPrivate,
     })
   }
   return [...byNote.values()].slice(0, limit)
 }
 
 /**
-
  * Reciprocal rank fusion: order-based, scale-free, deterministic.
-
  */
 export function fuseRanked(lists: RetrievalHit[][], limit: number): RetrievalHit[] {
   const K = 60 // the standard RRF damping constant
@@ -166,11 +143,6 @@ export function fuseRanked(lists: RetrievalHit[][], limit: number): RetrievalHit
     .map(({ hit, score }) => ({ ...hit, score }))
 }
 
-/**
-
- * Strip private notes' content while keeping the hit + flag.
-
- */
 function withPrivacy(hits: RetrievalHit[], excludePrivateContent: boolean): RetrievalHit[] {
   if (!excludePrivateContent) {
     return hits
@@ -182,23 +154,17 @@ function withPrivacy(hits: RetrievalHit[], excludePrivateContent: boolean): Retr
  * KNN result lists from several seed vectors, merged nearest-first so
  * {@link bestChunkPerNote} keeps each note's best distance across seeds.
  */
-export function mergeNearestFirst(lists: ReadonlyArray<readonly ChunkHitRow[]>): ChunkHitRow[] {
+export function mergeNearestFirst(lists: ReadonlyArray<readonly ChunkHit[]>): ChunkHit[] {
   return lists.flat().sort((a, b) => a.distance - b.distance)
 }
 
 /**
- * Seed-vector cap for {@link RetrievalService.relatedNotes}: one KNN query runs per seed, so
- * a pathological note (a huge import) must not turn every sidebar refetch
- * into hundreds of queries. Sixteen seeds cover ~16k chars of note text —
- * past any real daily note — before later topics stop influencing neighbors.
+ * Seed-vector cap for {@link RetrievalService.relatedNotes}. One KNN query runs
+ * per seed, so the cap keeps a huge imported note from turning every sidebar
+ * refetch into hundreds of queries.
  */
 const MAX_RELATED_SEEDS = 16
 
-/**
-
- * The one retrieval contract that search and AI share (Plan 09).
-
- */
 export interface RetrievalService {
   /**
    * The notes matching `query`. `lexical` is FTS, `semantic` is KNN over the
@@ -207,19 +173,14 @@ export interface RetrievalService {
    */
   retrieve(query: string, options?: RetrieveOptions): Promise<RetrievalHit[]>
   /**
-   * Semantic neighbors of an existing note, seeded by its own **stored** chunk
-   * vectors — no re-embedding, no pane-provided seed text: the embedding sync
-   * keeps chunks current on every save, so a call always reads the note as it
-   * was last embedded. Callers own their own refresh cadence (the desktop panel
-   * computes once per note per session); this is a read, and a costly one.
-   * Every chunk seeds its own
-   * KNN pass (capped at {@link MAX_RELATED_SEEDS}) and the lists merge
-   * nearest-first, so a multi-topic note — a daily note above all — surfaces
-   * neighbors for anything written in it, not just its lead paragraph.
-   * Returns [] when the note has no vectors yet (model never enabled, or not
-   * yet embedded). Candidates past {@link MAX_COSINE_DISTANCE} are dropped
-   * rather than padded in, so a sparse graph shows few (or no) neighbors
-   * instead of wrong ones.
+   * Semantic neighbors of an existing note, seeded by its own stored chunk
+   * vectors with no re-embedding. A call reads the note as it was last
+   * embedded. It is a costly read, so callers own their refresh cadence.
+   * Every chunk seeds its own KNN pass (capped at {@link MAX_RELATED_SEEDS})
+   * and the lists merge nearest-first, so a multi-topic note such as a daily
+   * note surfaces neighbors for anything written in it. Returns [] when the
+   * note has no vectors yet. Candidates past {@link MAX_COSINE_DISTANCE} are
+   * dropped, so a sparse graph shows few neighbors instead of wrong ones.
    */
   relatedNotes(path: string, limit?: number): Promise<RetrievalHit[]>
   /**
@@ -260,9 +221,8 @@ class RetrievalServiceImpl implements RetrievalService {
     if (mode === 'semantic') {
       return withPrivacy(await this.#semanticHits(query, limit), excludePrivateContent)
     }
-    // Hybrid degrades, never breaks: a failing semantic leg (embed error, vec
-    // query error — even while the runtime claims ready) must not take lexical
-    // search down with it. A failing lexical leg is a real error and throws.
+    // A failing semantic leg (even while the runtime claims ready) degrades
+    // hybrid to lexical. A failing lexical leg is a real error and throws.
     const [lexical, semantic] = await Promise.all([
       this.#lexicalHits(query, limit),
       this.#semanticHits(query, limit).catch((cause): RetrievalHit[] => {
@@ -275,32 +235,11 @@ class RetrievalServiceImpl implements RetrievalService {
 
   async relatedNotes(path: string, limit = 10): Promise<RetrievalHit[]> {
     const { database } = this.#deps
-    const seeds = await sql<{ vec: string }>`
-      SELECT vec_to_json(v.embedding) AS vec
-      FROM embedding_chunks c
-      JOIN embedding_vectors v ON v.rowid = c.id
-      WHERE c.note_path = ${path}
-      ORDER BY c.pos_from
-      LIMIT ${MAX_RELATED_SEEDS}
-    `.execute(database.db)
-    if (seeds.rows.length === 0) {
-      return []
-    }
-    const neighborLists = await Promise.all(
-      seeds.rows.map(async (seed) => {
-        const result = await sql<ChunkHitRow>`
-          SELECT c.note_path AS path, n.title, c.heading, c.text,
-                 n.is_private AS isPrivate, v.distance
-          FROM embedding_vectors v
-          JOIN embedding_chunks c ON c.id = v.rowid
-          JOIN notes n ON n.path = c.note_path
-          WHERE v.embedding MATCH ${seed.vec} AND k = ${KNN_CANDIDATES}
-            AND n.is_private = 0
-          ORDER BY v.distance
-        `.execute(database.db)
-        return result.rows
-      }),
-    )
+    const neighborLists = await database.read('embed_related_chunks', {
+      path,
+      seedLimit: MAX_RELATED_SEEDS,
+      candidates: KNN_CANDIDATES,
+    })
     return bestChunkPerNote(mergeNearestFirst(neighborLists), limit, path)
   }
 
@@ -312,41 +251,25 @@ class RetrievalServiceImpl implements RetrievalService {
     if (options.from != null && options.to != null && options.from > options.to) {
       return { ok: false, reason: 'reversedRange' }
     }
-    const conditions = [sql`n.is_private = 0`, sql`n.kind != 'template'`]
-    if (options.linksTo != null) {
-      const target = await this.#publicNotePath(options.linksTo)
-      if (target === null) {
-        return { ok: false, reason: 'unresolvedLink' }
-      }
-      conditions.push(
-        sql`EXISTS (SELECT 1 FROM backlinks b WHERE b.source_path = n.path AND b.target_path = ${target})`,
-      )
+    const linksToPath = options.linksTo == null ? null : await this.#publicNotePath(options.linksTo)
+    if (options.linksTo != null && linksToPath === null) {
+      return { ok: false, reason: 'unresolvedLink' }
     }
-    const match = buildFtsGroupsMatch(groups)
-    if (match === null) {
+    const found = await database.read('index_grouped_search', {
+      request: {
+        groups: groups.map((group) => [...group]),
+        from: options.from ?? null,
+        to: options.to ?? null,
+        linksToPath,
+        limit: options.limit + 1,
+      },
+    })
+    if (found === null) {
       return { ok: false, reason: 'unsearchableWords' }
     }
-    if (options.from != null) {
-      conditions.push(sql`n.daily_date >= ${options.from}`)
-    }
-    if (options.to != null) {
-      conditions.push(sql`n.daily_date <= ${options.to}`)
-    }
-    // `mtime` is epoch ms; a daily note sorts by its own date, which can
-    // differ from the day it was last edited.
-    const found = await sql<{ path: string; title: string; snippet: string }>`
-      SELECT n.path, n.title,
-             snippet(search_fts, 2, ${HIGHLIGHT_START}, ${HIGHLIGHT_END}, '…', ${FIND_SNIPPET_TOKENS}) AS snippet
-      FROM search_fts
-      JOIN notes n ON n.path = search_fts.path
-      WHERE search_fts MATCH ${match} AND ${sql.join(conditions, sql` AND `)}
-      ORDER BY coalesce(n.daily_date, date(n.mtime / 1000, 'unixepoch', 'localtime')) DESC,
-               n.mtime DESC, n.path
-      LIMIT ${options.limit + 1}
-    `.execute(database.db)
     return {
       ok: true,
-      hits: found.rows.slice(0, options.limit).map((row, index) => ({
+      hits: found.slice(0, options.limit).map((row, index) => ({
         path: row.path,
         title: row.title,
         score: 1 / (1 + index), // recency order, not relevance
@@ -356,7 +279,7 @@ class RetrievalServiceImpl implements RetrievalService {
         heading: null,
         isPrivate: false,
       })),
-      truncated: found.rows.length > options.limit,
+      truncated: found.length > options.limit,
     }
   }
 
@@ -370,27 +293,18 @@ class RetrievalServiceImpl implements RetrievalService {
     if (target.kind !== 'resolved') {
       return null
     }
-    const note = await this.#deps.database.db
-      .selectFrom('notes')
-      .where('path', '=', target.ref)
-      .select('isPrivate')
-      .executeTakeFirst()
-    return note?.isPrivate === 0 ? target.ref : null
+    const [note] = await this.#deps.database.read('index_note_privacy', { paths: [target.ref] })
+    return note?.isPrivate === false ? target.ref : null
   }
 
   async #semanticHits(query: string, limit: number): Promise<RetrievalHit[]> {
     const { database, embeddingRuntime } = this.#deps
-    const [vector] = await embeddingRuntime.embedTexts([query])
-    const result = await sql<ChunkHitRow>`
-      SELECT c.note_path AS path, n.title, c.heading, c.text,
-             n.is_private AS isPrivate, v.distance
-      FROM embedding_vectors v
-      JOIN embedding_chunks c ON c.id = v.rowid
-      JOIN notes n ON n.path = c.note_path
-      WHERE v.embedding MATCH ${JSON.stringify(vector)} AND k = ${KNN_CANDIDATES}
-      ORDER BY v.distance
-    `.execute(database.db)
-    return bestChunkPerNote(result.rows, limit)
+    const vector = await embeddingRuntime.embedQuery(query)
+    const rows = await database.read('embed_semantic_chunks', {
+      vector,
+      candidates: KNN_CANDIDATES,
+    })
+    return bestChunkPerNote(rows, limit)
   }
 
   async #lexicalHits(query: string, limit: number): Promise<RetrievalHit[]> {
@@ -402,16 +316,10 @@ class RetrievalServiceImpl implements RetrievalService {
     if (hits.length === 0) {
       return []
     }
-    const flags = await database.db
-      .selectFrom('notes')
-      .where(
-        'path',
-        'in',
-        hits.map((hit) => hit.path),
-      )
-      .select(['path', 'isPrivate'])
-      .execute()
-    const privateByPath = new Map(flags.map((row) => [row.path, row.isPrivate !== 0]))
+    const flags = await database.read('index_note_privacy', {
+      paths: hits.map((hit) => hit.path),
+    })
+    const privateByPath = new Map(flags.map((row) => [row.path, row.isPrivate]))
     return hits.map((hit, index) => ({
       path: hit.path,
       title: hit.title,

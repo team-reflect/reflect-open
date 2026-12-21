@@ -73,7 +73,7 @@ seam).
    meowdown's `<Editor>` is uncontrolled (Plan 05), mount **one editor per day keyed by
    date** (`<Editor key={date} initialContent={...} />`) so each day owns its own instance;
    unload offscreen days. Future dates are valid write targets (lightweight scheduling),
-   matching V1.
+   matching Reflect Classic.
 
 3. **Date links.** `[[2026-06-08]]` resolves to that daily note (create-on-demand if
    missing), via the resolution rules from Plan 03. ISO date links are the stable first
@@ -108,7 +108,7 @@ seam).
 7. **Loading gate as product states.** Model app-ready as explicit states
    (`choosing-graph` → `indexing` → `ready`), not ad-hoc spinners, so onboarding (Plan 15)
    and error/repair (Plan 04) have clear seams. No auth/encryption/billing gates exist in
-   V2 — keep this gate small.
+   Reflect Open — keep this gate small.
 
 ## Key decisions / contracts
 

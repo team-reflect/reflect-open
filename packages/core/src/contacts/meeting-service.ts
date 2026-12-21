@@ -3,6 +3,7 @@ import type { LoggerService } from '../ports/logger-service.ts'
 import { isAppError } from '../errors.ts'
 import type { GraphSessionService } from '../graph/graph-session-service.ts'
 import type { NoteCreationService } from '../graph/note-creation-service.ts'
+import type { NoteDocumentService } from '../documents/note-document-service.ts'
 import type { NoteFileService } from '../graph/note-file-service.ts'
 import { dailyPath, notePath } from '../graph/paths.ts'
 import { serializeWikiSuggestionAddress, type WikiSuggestion } from '../indexing/suggest.ts'
@@ -14,7 +15,7 @@ import { parseNote } from '../markdown/extract.ts'
 import { headingNamesSection, sectionEnd, topLevelHeadings } from '../markdown/heading-blocks.ts'
 import { foldKey } from '../markdown/keys.ts'
 import { slugForTitle } from '../markdown/slug.ts'
-import { appendListItem, type SectionTarget } from '../markdown/task-ast.ts'
+import { appendListItem, type SectionTarget } from '../markdown/list-insert.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
 import type { ContactsService } from './contacts-service.ts'
 import type { ContactMatch } from './commands.ts'
@@ -23,16 +24,16 @@ import type { PersonNoteService, PersonResolution } from './person-note-service.
 import { pickContactForEmail } from './resolve.ts'
 
 /**
- * "Add to daily note" for a calendar event — the write half of the calendar
+ * "Add to daily note" for a calendar event: the write half of the calendar
  * integration (docs/porting/calendar-meetings-integration.md). Submitting the
- * add-meeting dialog appends v1's exact line shape under the daily note's
+ * add-meeting dialog appends Reflect Classic's exact line shape under the daily note's
  * `## Meetings` heading:
  *
  *     - 9:00am met with [[Ada Lovelace]], [[Bob]] for [[Standup]]
  *
  * and creates the notes those links resolve to when they don't exist yet.
  * With "Create backlinked note" off, the meeting name is plain text (as in
- * v1), not a link — only attendees get `[[Person]]` links and notes.
+ * Reflect Classic), not a link. Only attendees get `[[Person]]` links and notes.
  *
  * Attendees resolve by all known emails first
  * ({@link MeetingService.resolveAttendeeTargets}). A unique `#person` owner supplies
@@ -44,21 +45,21 @@ import { pickContactForEmail } from './resolve.ts'
  * construction: a recurring "Standup" links the same `[[Standup]]` note from
  * every day it's added.
  *
- * One deliberate v1 deviation: v1 nested an empty bullet under the line as a
- * note-taking caret target. The v2 serializer drops empty list items (the
+ * One deliberate Reflect Classic deviation: Reflect Classic nested an empty bullet under the line as a
+ * note-taking caret target. The Reflect Open serializer drops empty list items (the
  * lazy-daily contract), so writing one would just be normalized away.
  */
 
 /**
-
  * Where the daily-note entry lands (`appendListItem` creates it).
-
  */
 export const MEETINGS_HEADING = 'Meetings'
 const MEETINGS_SECTION: SectionTarget = { titles: [MEETINGS_HEADING], linked: false }
 
-/** Created notes are typed like v1 tagged them (`- Type: #link` in capture is
- * the same convention); `#person` feeds the All Notes person filter. */
+/**
+ * Created notes carry Reflect Classic's type tags, the same convention as
+ * `- Type: #link` in capture.
+ */
 const MEETING_NOTE_BODY = '- Type: #meeting'
 const PERSON_NOTE_BODY = '- Type: #person'
 
@@ -68,15 +69,15 @@ export interface AddMeetingInput {
    */
   date: string
   /**
-   * Meeting name — becomes the `[[Meeting]]` link text and note title.
+   * Meeting name. It becomes the `[[Meeting]]` link text and note title.
    */
   title: string
   /**
-   * Attendees — each becomes a `[[Person]]` link and (maybe) a note.
+   * Each attendee becomes a `[[Person]]` link and, when missing, a note.
    */
   attendees: MeetingAttendee[]
   /**
-   * The dialog's "Create backlinked note?" choice (v1's `backlinkMeeting`):
+   * The dialog's "Create backlinked note?" choice (Reflect Classic's `backlinkMeeting`):
    * on links the meeting name and creates its note when missing; off writes
    * the name as plain text and creates nothing for it.
    */
@@ -90,7 +91,7 @@ export interface AddMeetingInput {
   lookupContacts?: boolean
   /**
    * The event's start time, already formatted for display (the caller owns
-   * the time-format preference, as v1 did). Omitted, the line starts at
+   * the time-format preference, as Reflect Classic did). Omitted, the line starts at
    * "Met with …".
    */
   startTime?: string
@@ -98,7 +99,7 @@ export interface AddMeetingInput {
 
 export interface AddMeetingOutcome {
   /**
-   * Whether the daily note gained a line — `false` means this meeting was
+   * Whether the daily note gained a line. `false` means this meeting was
    * already linked on that day (re-adding is idempotent).
    */
   appended: boolean
@@ -109,9 +110,7 @@ export interface AddMeetingOutcome {
 }
 
 /**
-
  * One attendee entering the flow: a display name and every known email.
-
  */
 export interface MeetingAttendee {
   name: string
@@ -119,9 +118,7 @@ export interface MeetingAttendee {
 }
 
 /**
-
  * An attendee classified for linked or plain-text meeting serialization.
-
  */
 export type ResolvedMeetingAttendee =
   | {
@@ -193,8 +190,8 @@ export interface AttendeeSuggestions {
  * Is `title` already linked under the daily note's `## Meetings` section?
  * The check mirrors wiki-link resolution: parsed links only, case-insensitive
  * (`foldKey`), and alias forms (`[[Standup|Daily sync]]`) count. Links
- * elsewhere in the note deliberately don't — mentioning a meeting in prose
- * must not swallow the calendar entry.
+ * elsewhere in the note do not count, so mentioning a meeting in prose still
+ * lets the calendar entry append.
  *
  * The scan spans the whole section, deliberately wider than where a new entry
  * would land (the section's first bullet list). "Already on the day's agenda"
@@ -227,9 +224,7 @@ function meetingAlreadyLinked(source: string, title: string): boolean {
 }
 
 /**
-
  * Attendees with sanitized names, case-insensitively name-deduplicated, order kept.
-
  */
 function normalizeAttendees(
   attendees: readonly ResolvedMeetingAttendee[],
@@ -251,16 +246,14 @@ function normalizeAttendees(
 }
 
 /**
-
  * One attendee fragment ready for daily-note Markdown serialization.
-
  */
 export type MeetingLineAttendee =
   | { readonly kind: 'linked'; readonly insertText: string }
   | { readonly kind: 'plain'; readonly text: string }
 
 /**
- * The daily-note bullet's text, in v1's `generateMeetingListItem` shape:
+ * The daily-note bullet's text, in Reflect Classic's `generateMeetingListItem` shape:
  * `9:00am met with [[Ada]], [[Bob]] for [[Standup]]`. Attendee-less events
  * shorten to `9:00am [[Standup]]`; without a start time the phrasing
  * capitalizes to `Met with`; an un-backlinked meeting name is plain text.
@@ -317,9 +310,7 @@ export function mergeAttendeeUpgrades(
 }
 
 /**
-
  * `current` plus `attendee`, or `current` itself when the name is already there (case-insensitive).
-
  */
 export function withAttendee(
   current: MeetingAttendee[],
@@ -331,9 +322,7 @@ export function withAttendee(
 }
 
 /**
-
  * Adds a calendar event to its daily note, with the attendee resolution around it.
-
  */
 export interface MeetingService {
   /**
@@ -378,8 +367,8 @@ export interface MeetingService {
   ): Promise<AttendeeSuggestions>
   /**
    * Write a meeting into the day's note (see the module doc). The daily append
-   * lands first — it is the durable, user-visible artifact — and note creation
-   * follows; a failure in between leaves unresolved links that create their
+   * lands first, since it is the durable, user-visible artifact, and note
+   * creation follows. A failure in between leaves unresolved links that create their
    * notes on click, so every partial outcome is still coherent. Every read and
    * write goes to the graph open when the call starts; with none it throws.
    */
@@ -388,6 +377,7 @@ export interface MeetingService {
 
 export interface MeetingServiceDeps {
   readonly noteFile: NoteFileService
+  readonly noteDocuments: NoteDocumentService
   readonly noteCreation: NoteCreationService
   readonly wikiResolver: WikiResolverService
   readonly suggestions: SuggestionService
@@ -453,7 +443,7 @@ class MeetingServiceImpl implements MeetingService {
   }
 
   async addMeetingToDaily(input: AddMeetingInput): Promise<AddMeetingOutcome> {
-    const { noteFile, noteCreation, personNotes, graphSession } = this.#deps
+    const { noteDocuments, noteCreation, personNotes, graphSession } = this.#deps
     const { generation } = requireGraphSession(graphSession)
     const title = wikiLinkSafe(input.title)
     if (title === '') {
@@ -463,11 +453,11 @@ class MeetingServiceImpl implements MeetingService {
 
     const daily = dailyPath(input.date)
     const source = await this.#noteSource(daily, generation)
-    // An already-linked meeting makes the whole call a no-op — appending
-    // nothing but still creating notes would be surprising. A run that failed
-    // between the append and note creation still heals: the line's unresolved
-    // links create their notes on click. (A plain-text line — backlink off —
-    // carries no link to match against, so, like v1, it always appends.)
+    // An already-linked meeting makes the whole call a no-op, including note
+    // creation. A run that failed between the append and note creation still
+    // heals: the line's unresolved links create their notes on click. A
+    // plain-text line (backlink off) carries no link to match against, so, like
+    // Reflect Classic, it always appends.
     if (input.backlinkMeeting && meetingAlreadyLinked(source, title)) {
       return { appended: false, createdNotes: [] }
     }
@@ -475,7 +465,7 @@ class MeetingServiceImpl implements MeetingService {
     // address an existing note owns takes that note's title, so two spellings
     // of one person collapse here and the link below lands on their note. An
     // attendee spelled like the meeting itself (a shared mailbox, a 1:1 named
-    // after the person) would just duplicate the link — drop it.
+    // after the person) duplicates the link, so drop it.
     const attendees = normalizeAttendees(
       await this.resolveAttendeeTargets(input.attendees, lookupContacts),
     ).filter(({ attendee }) => attendee.name.toLowerCase() !== title.toLowerCase())
@@ -489,10 +479,16 @@ class MeetingServiceImpl implements MeetingService {
       backlinkMeeting: input.backlinkMeeting,
       startTime: input.startTime,
     })
-    await noteFile.write(
+    await noteDocuments.commitSourceEdit(
       daily,
-      appendListItem(source, { kind: 'bullet', markdown: line, section: MEETINGS_SECTION }),
-      generation,
+      (current) => {
+        return appendListItem(current, {
+          kind: 'bullet',
+          markdown: line,
+          section: MEETINGS_SECTION,
+        })
+      },
+      { generation, createIfMissing: true },
     )
 
     const createdNotes: string[] = []
@@ -521,9 +517,8 @@ class MeetingServiceImpl implements MeetingService {
   }
 
   /**
-   * The contact rows of the attendee menu. A contacts hiccup costs only these
-   * rows, never the note suggestions (the same containment as the editor's
-   * `[[` menu), so a failure is logged and answers no contacts.
+   * A contacts failure costs only these rows, never the note suggestions (the
+   * same containment as the editor's `[[` menu).
    */
   async #suggestContacts(query: string): Promise<ContactMatch[]> {
     const { contacts, logger } = this.#deps

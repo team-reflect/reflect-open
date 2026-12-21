@@ -36,6 +36,10 @@ import {
 } from './ai/language-model-service.ts'
 import { createChatEngineService, type ChatEngineService } from './ai/chat/chat-engine-service.ts'
 import {
+  createChatGptAuthService,
+  type ChatGptAuthService,
+} from './ai/chatgpt/chatgpt-auth-service.ts'
+import {
   createChatGraphContextService,
   type ChatGraphContextService,
 } from './ai/chat/chat-graph-context-service.ts'
@@ -119,6 +123,10 @@ import {
   createAppStoreEnvironmentService,
   type AppStoreEnvironmentService,
 } from './monetization/app-store-environment-service.ts'
+import {
+  createInstallClockService,
+  type InstallClockService,
+} from './monetization/install-clock-service.ts'
 import { createPaywallService, type PaywallService } from './monetization/paywall-service.ts'
 import {
   createSubscriptionService,
@@ -141,8 +149,11 @@ import { createNoteFileService, type NoteFileService } from './graph/note-file-s
 import {
   createGraphSessionService,
   type GraphSessionService,
+  type GraphSessionState,
 } from './graph/graph-session-service.ts'
+import type { Store } from './store.ts'
 import { createDailyNoteService, type DailyNoteService } from './daily/daily-note-service.ts'
+import { createTodayService, type TodayService } from './daily/today-service.ts'
 import { createAttachmentService, type AttachmentService } from './documents/attachment-service.ts'
 import { createNoteMoveService, type NoteMoveService } from './documents/note-move-service.ts'
 import {
@@ -163,12 +174,12 @@ import {
   createNotePreviewService,
   type NotePreviewService,
 } from './documents/note-preview-service.ts'
+import {
+  createLinkedDailyNoteService,
+  type LinkedDailyNoteService,
+} from './documents/linked-daily-note-service.ts'
 import { createNoteSessionService } from './documents/note-session-service.ts'
 import type { NoteSessionService } from './documents/note-session-types.ts'
-import {
-  createOpenDocumentsService,
-  type OpenDocumentsService,
-} from './documents/open-documents-service.ts'
 import {
   createNoteLinkResolverService,
   type NoteLinkResolverService,
@@ -195,7 +206,6 @@ import {
   type IndexLifecycleService,
 } from './indexing/index-lifecycle-service.ts'
 import { createIndexQueryService, type IndexQueryService } from './indexing/index-query-service.ts'
-import { createNoteListService, type NoteListService } from './indexing/note-list-service.ts'
 import { createNotePathService, type NotePathService } from './indexing/note-path-service.ts'
 import { createSearchService, type SearchService } from './indexing/search-service.ts'
 import { createSuggestionService, type SuggestionService } from './indexing/suggestion-service.ts'
@@ -204,7 +214,7 @@ import {
   type WikiResolverService,
 } from './indexing/wiki-resolver-service.ts'
 import { createIndexStoreService, type IndexStoreService } from './indexing/index-store-service.ts'
-import { createAppStoreService } from './ipc/app-store-service.ts'
+import { createAppStoreService, type AppStoreService } from './ipc/app-store-service.ts'
 import { createIapService } from './ipc/iap-service.ts'
 import type { IpcBridgeService } from './ipc/ipc-service.ts'
 import {
@@ -212,6 +222,9 @@ import {
   type MobileStorageService,
 } from './ipc/mobile-storage-service.ts'
 import { createHapticsService, type HapticsService } from './ipc/haptics-service.ts'
+import { createDiagnosticsService, type DiagnosticsService } from './ipc/diagnostics-service.ts'
+import { createNetworkService, type NetworkService } from './ipc/network-service.ts'
+import { createScreenService } from './ipc/screen-service.ts'
 import { createWebAuthService, type WebAuthService } from './ipc/web-auth-service.ts'
 import {
   createSecretStoreService,
@@ -220,7 +233,6 @@ import {
 import { createPrivacyService, type PrivacyService } from './privacy/privacy-service.ts'
 import { createSettingsService, type SettingsService } from './settings/settings-service.ts'
 import { createAgentSkillService, type AgentSkillService } from './ai/agent-skill-service.ts'
-import { createAppInfoService, type AppInfoService } from './ports/app-info-service.ts'
 import { createBackgroundReconcilerFactory } from './reconcile/background-reconciler.ts'
 import type { ClockService } from './ports/clock-service.ts'
 import type { HttpService } from './ports/http-service.ts'
@@ -249,12 +261,9 @@ export interface CoreServices {
    * The typed IPC boundary that turns an untyped native response into a validated domain value.
    */
   readonly ipc: IpcBridgeService
-  /**
-   * Diagnostic logging.
-   */
   readonly logger: LoggerService
   /**
-   * Wall time, monotonic time, the local date, and timers.
+   * Wall time, monotonic time, and timers.
    */
   readonly clock: ClockService
   /**
@@ -273,10 +282,6 @@ export interface CoreServices {
    * Host filesystem path building, in the host platform's path syntax.
    */
   readonly path: PathService
-  /**
-   * Facts about the running application build.
-   */
-  readonly appInfo: AppInfoService
   /**
    * Live reads of the OS calendar database.
    */
@@ -321,6 +326,10 @@ export interface CoreServices {
    * The local embedding model: download, load, status, and text vectors.
    */
   readonly embeddingRuntime: EmbeddingRuntimeService
+  /**
+   * The cost of the current connection.
+   */
+  readonly network: NetworkService
   /**
    * The graph's persisted chat conversations.
    */
@@ -374,13 +383,9 @@ export interface CoreServices {
    */
   readonly attachments: AttachmentService
   /**
-   * Creates the document session of each open note.
+   * The note sessions of the open graph, one per note path.
    */
   readonly noteSessions: NoteSessionService
-  /**
-   * The open note documents, as one app-global registry.
-   */
-  readonly openDocuments: OpenDocumentsService
   /**
    * Moves note files, and tells the rest of the app that a note now lives somewhere else.
    */
@@ -410,6 +415,10 @@ export interface CoreServices {
    */
   readonly noteRows: NoteRowService
   /**
+   * The local calendar date, notified whenever it changes.
+   */
+  readonly today: TodayService
+  /**
    * The date questions about notes: today, which days have a daily note, and the wake onto a new day.
    */
   readonly dailyNotes: DailyNoteService
@@ -418,7 +427,7 @@ export interface CoreServices {
    */
   readonly templates: TemplateService
   /**
-   * Row lookups over the index's `notes` and `aliases` tables.
+   * Row lookups and listings over the index: notes, aliases, tags and visits.
    */
   readonly indexQuery: IndexQueryService
   /**
@@ -426,13 +435,9 @@ export interface CoreServices {
    */
   readonly backlinks: BacklinkService
   /**
-   * The palette's full-text search with filters.
+   * Full-text search over the notes, with filters.
    */
   readonly search: SearchService
-  /**
-   * The All Notes list, the recent-notes listing and the tag facets.
-   */
-  readonly noteList: NoteListService
   /**
    * Readable, collision-free paths for note and template titles.
    */
@@ -461,6 +466,14 @@ export interface CoreServices {
    * The configured AI provider entries, and which entry each AI feature uses.
    */
   readonly aiProviderConfig: AiProviderConfigService
+  /**
+   * Signs in with ChatGPT and keeps each ChatGPT entry's tokens valid.
+   */
+  readonly chatGptAuth: ChatGptAuthService
+  /**
+   * The system web sign-in session.
+   */
+  readonly webAuth: WebAuthService
   /**
    * Runs a prompt on an editor selection and streams the replacement text.
    */
@@ -494,6 +507,10 @@ export interface CoreServices {
    */
   readonly personNotes: PersonNoteService
   /**
+   * The app's diagnostic data for support.
+   */
+  readonly diagnostics: DiagnosticsService
+  /**
    * The services that only a mobile platform builds; `null` elsewhere.
    */
   readonly mobile: MobileServices | null
@@ -503,9 +520,6 @@ export interface CoreServices {
  * The mobile-only services that the app reads.
  */
 export interface MobileServices {
-  /**
-   * The haptic engine.
-   */
   readonly haptics: HapticsService
   /**
    * The current App Store subscription, seeded from the last launch.
@@ -516,7 +530,15 @@ export interface MobileServices {
    */
   readonly appStoreEnvironment: AppStoreEnvironmentService
   /**
-   * Whether the paywall replaces the app, and the actions that lift it.
+   * StoreKit's App Store sheets and prompts.
+   */
+  readonly appStore: AppStoreService
+  /**
+   * Time since this device's first launch, which schedules the paywall.
+   */
+  readonly installClock: InstallClockService
+  /**
+   * Whether the paywall covers the app, and the actions that lift it.
    */
   readonly paywall: PaywallService
   /**
@@ -602,19 +624,19 @@ export const coreServiceFactories = {
   appStore: createAppStoreService,
   subscription: createSubscriptionService,
   appStoreEnvironment: createAppStoreEnvironmentService,
+  installClock: createInstallClockService,
   haptics: createHapticsService,
+  diagnostics: createDiagnosticsService,
   nativeAction: createNativeActionService,
   paywall: createPaywallService,
   mobileAudioMemo: createMobileAudioMemoService,
   noteFile: createNoteFileService,
   assetStore: createAssetStoreService,
-  openDocuments: createOpenDocumentsService,
   indexQuery: createIndexQueryService,
   wikiResolver: createWikiResolverService,
   backlinks: createBacklinkService,
   search: createSearchService,
   suggestions: createSuggestionService,
-  noteList: createNoteListService,
   graphStats: createGraphStatsService,
   notePath: createNotePathService,
   indexStore: createIndexStoreService,
@@ -623,8 +645,10 @@ export const coreServiceFactories = {
   aiKeyValidation: createAiKeyValidationService,
   languageModel: createLanguageModelService,
   aiProviderConfig: createAiProviderConfigService,
+  chatGptAuth: createChatGptAuthService,
   noteLinkResolver: createNoteLinkResolverService,
   noteCreation: createNoteCreationService,
+  linkedDailyNotes: createLinkedDailyNoteService,
   privacy: createPrivacyService,
   calendar: createCalendarService,
   contacts: createContactsService,
@@ -655,17 +679,19 @@ export const coreServiceFactories = {
   syncEngines: createSyncEngineFactory,
   icloudNative: createICloudNativeService,
   embeddingRuntime: createEmbeddingRuntimeService,
+  network: createNetworkService,
+  screen: createScreenService,
   retrieval: createRetrievalService,
   embeddingIndex: createEmbeddingIndexService,
   transcription: createTranscriptionService,
   transcriptEnrichment: createTranscriptEnrichmentService,
   audioMemo: createAudioMemoService,
   chatHistory: createChatHistoryService,
+  today: createTodayService,
   dailyNotes: createDailyNoteService,
   noteTools: createNoteToolsService,
   chatEngine: createChatEngineService,
   chatGraphContext: createChatGraphContextService,
-  appInfo: createAppInfoService,
   contactSuggestions: createContactSuggestionService,
   meetings: createMeetingService,
   agentSkill: createAgentSkillService,
@@ -696,6 +722,10 @@ export type ServiceFactories = typeof coreServiceFactories
  * The services that {@link createCoreServices} builds but keeps out of {@link CoreServices}.
  */
 export interface CoreInternalServices {
+  /**
+   * Creates the empty daily note of a day that notes link to.
+   */
+  readonly linkedDailyNotes: LinkedDailyNoteService
   /**
    * Outbound HTTP, in the shape of the global `fetch`.
    */
@@ -753,7 +783,7 @@ export interface CoreInternalServices {
    */
   readonly assetStore: AssetStoreService
   /**
-   * Reads and writes Markdown notes by graph-relative path.
+   * Reads, creates and deletes Markdown notes by graph-relative path.
    */
   readonly noteFile: NoteFileService
   /**
@@ -862,11 +892,7 @@ export function composeCoreServices(
     localStorage: adapters.storage.local,
     sessionStorage: adapters.storage.session,
   })
-  const fileChanges = create.fileChanges({
-    ipc,
-    logger,
-    echoOwnWrites: isMobilePlatform(adapters.platform.appPlatform),
-  })
+  const fileChanges = create.fileChanges({ ipc, logger })
   const id = adapters.id ?? createSystemIdService()
   const secretStore = create.secretStore({ ipc })
   // The desktop shell's web-auth plugin answers every sign-in as cancelled.
@@ -891,17 +917,21 @@ export function composeCoreServices(
     const iap = create.iap({ ipc, logger })
     const appStore = create.appStore({ ipc })
     const subscription = create.subscription({ iap, storage, clock, platform, logger })
-    const appStoreEnvironment = create.appStoreEnvironment({ appStore, storage, platform })
+    const appStoreEnvironment = create.appStoreEnvironment({ appStore, storage, platform, logger })
+    const installClock = create.installClock({ secretStore, clock, activity, platform, logger })
     const haptics = create.haptics({ ipc, logger })
     const nativeAction = create.nativeAction({ audioRecorder, clock, platform, logger })
     return {
       haptics,
       subscription,
       appStoreEnvironment,
+      appStore,
+      installClock,
       paywall: create.paywall({
         subscription,
         classicAccess,
         appStoreEnvironment,
+        installClock,
         iap,
         appStore,
         platform,
@@ -920,22 +950,28 @@ export function composeCoreServices(
   }
   const noteFile = create.noteFile({ ipc, clock, fileChanges })
   const assetStore = create.assetStore({ ipc, clock, fileChanges })
-  const openDocuments = create.openDocuments({ fileChanges })
   // Read at call time: the graph session is built later.
-  const lateGraphSession = { getState: () => graphSession.getState() }
+  const lateGraphSession: Store<GraphSessionState<GraphServices>> = {
+    get: () => graphSession.get(),
+    subscribe: (listener) => graphSession.subscribe(listener),
+  }
   const indexQuery = create.indexQuery({ database })
   const wikiResolver = create.wikiResolver({ database })
   const backlinks = create.backlinks({ database, noteFile, graphSession: lateGraphSession })
   const search = create.search({ database, wikiResolver })
   const suggestions = create.suggestions({ database })
-  const noteList = create.noteList({ database })
   const graphStats = create.graphStats({ database })
   const notePath = create.notePath({ database, noteFile })
   const indexStore = create.indexStore({ ipc, database })
   const xArchive = create.xArchive({ ipc })
   const aiCredentials = create.aiCredentials({ secretStore })
   const aiKeyValidation = create.aiKeyValidation({ http: adapters.http })
-  const languageModel = create.languageModel({ http: adapters.http, sdk: createLazyAiSdkLoader() })
+  const chatGptAuth = create.chatGptAuth({ ipc, settings, id, activity, logger })
+  const languageModel = create.languageModel({
+    http: adapters.http,
+    sdk: createLazyAiSdkLoader(),
+    chatGptAuth,
+  })
   const aiProviderConfig = create.aiProviderConfig({
     settings,
     credentials: aiCredentials,
@@ -944,6 +980,18 @@ export function composeCoreServices(
   })
   const noteLinkResolver = create.noteLinkResolver({ wikiResolver, noteFile })
   const noteCreation = create.noteCreation({ noteFile, noteLinkResolver, id })
+  const linkedDailyNotes = create.linkedDailyNotes({ noteFile, wikiResolver, logger })
+  const noteSessions = create.noteSessions({
+    noteFile,
+    clock,
+    logger,
+    graphSession: lateGraphSession,
+    fileChanges,
+    noteCreation,
+    linkedDailyNotes,
+    // Read at call time: the title rename service is built later.
+    createCoordinator: (path) => titleRename.createCoordinator({ path }),
+  })
   const privacy = create.privacy({ noteFile, graphSession: lateGraphSession })
   const calendar = create.calendar({ ipc, logger })
   const contacts = create.contacts({ ipc, logger })
@@ -954,23 +1002,17 @@ export function composeCoreServices(
   })
   const path = create.path({ transport: adapters.path })
   const mobileStorage = create.mobileStorage({ ipc })
-  const noteDocuments = create.noteDocuments({
-    openDocuments,
-    noteFile,
-    // Read at call time: the graph session is built later.
-    graphSession: { getState: () => graphSession.getState() },
-  })
-  const noteMove = create.noteMove({ ipc, indexStore, openDocuments, logger })
+  const noteMove = create.noteMove({ ipc, indexStore, noteSessions, logger })
   const captureInbox = create.captureInbox({ ipc })
   const webFetch = create.webFetch({ ipc })
-  const pageDescriber = create.pageDescriber({ languageModel })
+  const pageDescriber = create.pageDescriber({ languageModel, logger })
   const reconcilers = create.reconcilers({ activity })
   const assetPrivacy = create.assetPrivacy({
     noteFile,
     xArchive,
     assetReferences: createAssetReferences({ database, xArchive }),
   })
-  const assetDescriber = create.assetDescriber({ languageModel })
+  const assetDescriber = create.assetDescriber({ languageModel, logger })
   const backlinkTarget = create.backlinkTarget({
     noteCreation,
     noteFile,
@@ -985,21 +1027,23 @@ export function composeCoreServices(
     clock,
     logger,
     progress,
-    // Read at call time: the graph session is built on this lifecycle.
-    graphSession: {
-      getState: () => graphSession.getState(),
-      subscribe: (listener) => graphSession.subscribe(listener),
-    },
+    // The graph session is built on this lifecycle.
+    graphSession: lateGraphSession,
     activity,
     platform,
     role: adapters.role,
   })
+  const noteDocuments = create.noteDocuments({
+    noteSessions,
+    noteFile,
+    graphSession: lateGraphSession,
+    indexLifecycle,
+    linkedDailyNotes,
+    logger,
+  })
   const noteRows = create.noteRows({
-    // Read at call time: the graph session is built on these rows.
-    graphSession: {
-      getState: () => graphSession.getState(),
-      subscribe: (listener) => graphSession.subscribe(listener),
-    },
+    // The graph session is built on these rows.
+    graphSession: lateGraphSession,
   })
   const icloudNative = create.icloudNative({ ipc, logger })
   const graphSession = create.graphSession({
@@ -1012,7 +1056,7 @@ export function composeCoreServices(
     role: adapters.role,
     mobileStorage,
     noteRows,
-    openDocuments,
+    noteSessions,
     noteMove,
     icloudNative,
     logger,
@@ -1023,6 +1067,7 @@ export function composeCoreServices(
         gitHostConnector: { git: gitRepository, gitHostCredentials },
         icloudSync: icloudSyncDeps,
         icloudDownload: icloudDownloadDeps,
+        icloudStall: { icloudNative, clock, storage, logger },
         capture: services.capture,
         assetDescription: services.assetDescription,
         chatSessions: services.chatSessions,
@@ -1039,10 +1084,11 @@ export function composeCoreServices(
     clock,
     platform: fileSrc,
     graphSession,
+    logger,
   })
   const persistenceFlush = create.persistenceFlush({
     settings,
-    openDocuments,
+    noteSessions,
     logger,
   })
   const gitRepository = create.gitRepository({ ipc })
@@ -1053,6 +1099,8 @@ export function composeCoreServices(
   const gists = create.gists({ http: adapters.http })
   const syncEngines = create.syncEngines({ git: gitRepository, clock })
   const embeddingRuntime = create.embeddingRuntime({ ipc, logger })
+  const network = create.network({ ipc })
+  const screen = create.screen({ ipc, platform, logger })
   const retrieval = create.retrieval({
     database,
     search,
@@ -1062,7 +1110,6 @@ export function composeCoreServices(
   })
   const embeddingIndex = create.embeddingIndex({
     ipc,
-    embeddingRuntime,
     noteFile,
     database,
     indexLifecycle,
@@ -1070,10 +1117,11 @@ export function composeCoreServices(
     clock,
   })
   const transcription = create.transcription({ http: adapters.http })
-  const transcriptEnrichment = create.transcriptEnrichment({ languageModel })
+  const transcriptEnrichment = create.transcriptEnrichment({ languageModel, logger })
   const audioMemo = create.audioMemo({
     assetStore,
     noteFile,
+    noteDocuments,
     backlinkTarget,
     transcription,
     transcriptEnrichment,
@@ -1098,11 +1146,12 @@ export function composeCoreServices(
       ? buildMobileServices()
       : null
   const chatHistory = create.chatHistory({ ipc, database, logger })
+  const today = create.today({ clock })
   const dailyNotes = create.dailyNotes({ database, clock, activity })
   const noteTools = create.noteTools({
     retrieval,
     noteFile,
-    noteList,
+    search,
     dailyNotes,
     assetReferences: createAssetReferences({ database, xArchive }),
     assetPrivacy,
@@ -1140,13 +1189,24 @@ export function composeCoreServices(
     icloudNative,
     fileChanges,
     indexLifecycle,
-    openDocuments,
+    noteSessions,
     activity,
     clock,
     logger,
     progress,
   }
   const icloudDownloadDeps: ICloudDownloadServiceDeps = { icloudNative, activity, clock, logger }
+  const titleRename = create.titleRename({
+    noteDocuments,
+    wikiResolver,
+    backlinks,
+    notePath,
+    noteMove,
+    progress,
+    clock,
+    logger,
+    graphSession,
+  })
   const services: CoreServices = {
     ipc,
     logger,
@@ -1155,20 +1215,18 @@ export function composeCoreServices(
     platform,
     storage,
     path,
-    appInfo: create.appInfo({ ipc }),
     calendar,
     contacts,
     contactSuggestions: create.contactSuggestions({
       contacts,
       noteDocuments,
-      openDocuments,
-      noteFile,
       settings,
       graphSession,
       logger,
     }),
     meetings: create.meetings({
       noteFile,
+      noteDocuments,
       noteCreation,
       wikiResolver,
       suggestions,
@@ -1184,6 +1242,7 @@ export function composeCoreServices(
     settings,
     persistenceFlush,
     embeddingRuntime,
+    network,
     chatHistory,
     deepLinkIntake: create.deepLinkIntake({
       source: adapters.deepLink ?? createNoDeepLinkSource(),
@@ -1227,26 +1286,9 @@ export function composeCoreServices(
     classicAccess,
     fileChanges,
     attachments,
-    noteSessions: create.noteSessions({
-      noteFile,
-      clock,
-      logger,
-      graphSession,
-    }),
-    openDocuments,
+    noteSessions,
     noteMove,
-    titleRename: create.titleRename({
-      noteFile,
-      wikiResolver,
-      backlinks,
-      notePath,
-      noteMove,
-      openDocuments,
-      progress,
-      clock,
-      logger,
-      graphSession,
-    }),
+    titleRename,
     noteDocuments,
     notePreview: create.notePreview({
       noteLinkResolver,
@@ -1261,15 +1303,12 @@ export function composeCoreServices(
       clock,
       logger,
       graphSession,
-      indexLifecycle,
-      role: adapters.role,
       ipc,
     }),
     noteActions: create.noteActions({
       noteDocuments,
       noteFile,
-      openDocuments,
-      indexLifecycle,
+      noteSessions,
       indexQuery,
       noteRows,
       progress,
@@ -1278,20 +1317,21 @@ export function composeCoreServices(
       graphSession,
     }),
     noteRows,
+    today,
     dailyNotes,
     templates: create.templates({
       noteFile,
+      noteDocuments,
       indexQuery,
       notePath,
       noteMove,
-      openDocuments,
+      noteSessions,
       progress,
       graphSession,
     }),
     indexQuery,
     backlinks,
     search,
-    noteList,
     notePath,
     noteCreation,
     indexLifecycle,
@@ -1305,10 +1345,16 @@ export function composeCoreServices(
       role: adapters.role,
       indexLifecycle,
       graphSession,
+      activity,
+      network,
+      screen,
+      unloadWhenHidden: isMobilePlatform(platform.appPlatform),
       logger,
     }),
     aiPrompts: create.aiPrompts({ settings, id }),
     aiProviderConfig,
+    chatGptAuth,
+    webAuth,
     selectionTransform: create.selectionTransform({
       logger,
       languageModel,
@@ -1325,6 +1371,7 @@ export function composeCoreServices(
       embeddingRuntime,
       settings,
       clock,
+      today,
       id,
       imageCodec,
       logger,
@@ -1333,7 +1380,7 @@ export function composeCoreServices(
       captureInbox,
       noteFile,
       assetStore,
-      openDocuments,
+      noteDocuments,
       backlinkTarget,
       xArchive,
       webFetch,
@@ -1347,6 +1394,7 @@ export function composeCoreServices(
       fileChanges,
       progress,
       platform,
+      settings,
       logger,
     }),
     audioMemo,
@@ -1367,9 +1415,11 @@ export function composeCoreServices(
     personNotes,
     suggestions,
     retrieval,
+    diagnostics: create.diagnostics({ ipc, platform }),
     mobile,
   }
   const internal: CoreInternalServices = {
+    linkedDailyNotes,
     http: adapters.http,
     secretStore,
     database,
@@ -1404,5 +1454,6 @@ export function composeCoreServices(
     assetPrivacy,
     captureInbox,
   }
+  persistenceFlush.registerFlusher('tasks', () => services.tasks.commands.commitDrafts())
   return { services, internal }
 }

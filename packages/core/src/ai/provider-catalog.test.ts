@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PROVIDERS, DEFAULT_CONTEXT_WINDOW, modelContextWindow } from './provider-catalog.ts'
+import {
+  AI_PROVIDERS,
+  API_KEY_AI_PROVIDERS,
+  DEFAULT_CONTEXT_WINDOW,
+  modelContextWindow,
+} from './provider-catalog.ts'
 
 describe('AI_PROVIDERS', () => {
   it('orders each provider’s models from most to least capable', () => {
     expect(
-      AI_PROVIDERS.map((provider) => ({
+      API_KEY_AI_PROVIDERS.map((provider) => ({
         id: provider.id,
         models: provider.models.map((model) => model.id),
       })),
@@ -12,8 +17,12 @@ describe('AI_PROVIDERS', () => {
       {
         id: 'openai',
         models: [
+          'gpt-6.3-astra',
+          'gpt-6.2-astra',
           'gpt-6-astra',
+          'gpt-6.2-sol',
           'gpt-6.1-sol',
+          'gpt-6.1-terra',
           'gpt-6-luna',
           'gpt-5.6-sol',
           'gpt-5.6-terra',
@@ -26,6 +35,7 @@ describe('AI_PROVIDERS', () => {
       {
         id: 'anthropic',
         models: [
+          'claude-fable-5-2',
           'claude-fable-5-1',
           'claude-opus-5-5',
           'claude-fable-5',
@@ -41,11 +51,15 @@ describe('AI_PROVIDERS', () => {
         id: 'google',
         models: [
           'gemini-pro-latest',
+          'gemini-4-neon',
+          'gemini-4-hydrogen',
           'gemini-4-argon',
+          'gemini-4-carbon',
           'gemini-3.1-pro-preview',
           'gemini-flash-latest',
           'gemini-3.8-flash',
           'gemini-3.6-flash',
+          'gemini-flash-lite-latest',
           'gemini-3.5-flash-lite',
         ],
       },
@@ -55,10 +69,14 @@ describe('AI_PROVIDERS', () => {
           'openrouter/auto',
           '~openai/gpt-sol-latest',
           '~anthropic/claude-sonnet-latest',
+          'openai/gpt-6.3-astra',
+          'openai/gpt-6.2-astra',
           'openai/gpt-6-astra',
+          'openai/gpt-6.2-sol',
           'openai/gpt-6.1-sol',
           'openai/gpt-6-luna',
           'openai/gpt-5.6-sol',
+          'google/gemini-4-neon',
         ],
       },
       {

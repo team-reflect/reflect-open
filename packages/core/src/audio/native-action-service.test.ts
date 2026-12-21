@@ -10,6 +10,7 @@ import {
   createNativeActionService,
   type NativeRecordActionHandler,
 } from './native-action-service.ts'
+import { noop } from '@ocavue/utils'
 
 const ORPHANED: AudioRecorderFinalSegment = {
   audio: { kind: 'staged', path: '/staging/recording-1700000050000.part-001-end.m4a' },
@@ -20,7 +21,7 @@ const ORPHANED: AudioRecorderFinalSegment = {
   durationMs: 30_000,
 }
 
-function setup(options?: { isNativeShell?: boolean }) {
+function setup(options?: { isSwiftMobile?: boolean }) {
   const recorder = createTestAudioRecorderService()
   const clock = createTestClockService()
   const logger = createTestLoggerService()
@@ -28,7 +29,7 @@ function setup(options?: { isNativeShell?: boolean }) {
     audioRecorder: recorder,
     clock,
     logger,
-    platform: createTestPlatformService({ isNativeShell: options?.isNativeShell ?? true }),
+    platform: createTestPlatformService({ isSwiftMobile: options?.isSwiftMobile ?? true }),
   })
   const handler = {
     start: vi.fn<NativeRecordActionHandler['start']>().mockResolvedValue(undefined),
@@ -104,7 +105,7 @@ describe('NativeActionService.open', () => {
 
   it('disposing during the handshake aborts its signal', async () => {
     const { recorder, clock, service, handler } = setup()
-    const handshake = vi.spyOn(recorder, 'actionsReady').mockReturnValue(new Promise(() => {}))
+    const handshake = vi.spyOn(recorder, 'actionsReady').mockReturnValue(new Promise(noop))
 
     const close = service.open(handler)
     await clock.advance(0)
@@ -123,8 +124,8 @@ describe('NativeActionService.open', () => {
     recorder.emitNativeAction({ action: 'recordAudio' })
     expect(handler.start).toHaveBeenCalledTimes(1)
 
-    // Confirmation waits until the recording UI has survived presentation —
-    // a crash in that window must leave the action queued for next launch.
+    // Confirmation waits until the recording UI has survived presentation, so
+    // a crash in that window leaves the action queued for the next launch.
     await clock.advance(1999)
     expect(methods()).not.toContain('actionPerformed')
     await clock.advance(1)
@@ -199,8 +200,8 @@ describe('NativeActionService.open', () => {
     expect(methods()).toEqual(['status'])
   })
 
-  it('does nothing outside the native shell', async () => {
-    const { recorder, clock, service, handler, methods } = setup({ isNativeShell: false })
+  it('does nothing outside the Swift shell', async () => {
+    const { recorder, clock, service, handler, methods } = setup({ isSwiftMobile: false })
 
     service.open(handler)
     await clock.advance(0)

@@ -1,24 +1,32 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createGraphSession, type GraphRole } from '../graph/graph-session.ts'
 import {
+  TEST_EMBED_MODEL,
+  createTestActivityPort,
+  createTestDatabaseService,
   createTestEmbeddingIndexService,
   createTestEmbeddingRuntimeService,
   createTestGraphSessionService,
   createTestIndexLifecycleService,
   createTestIndexStoreService,
   createTestLoggerService,
+  createTestNetworkService,
+  createTestNoteFileService,
   createTestProgressPort,
   createTestRetrievalService,
+  createTestScreenService,
   createTestSemanticSearchService,
   createTestSettingsService,
   createTestStorageService,
+  seedNotes,
 } from '../testing/index.ts'
+import { WritableStore } from '../store.ts'
 import type { EmbeddingBackfillResult } from './embedding-index-service.ts'
 import type { EmbedStatus } from './embedding-runtime-service.ts'
 import type { RetrievalHit } from './retrieval-service.ts'
+import { sleep } from '@ocavue/utils'
 
-const MODEL = 'all-MiniLM-L6-v2'
-const READY: EmbedStatus = { status: 'ready', model: MODEL }
+const READY: EmbedStatus = { status: 'ready', model: TEST_EMBED_MODEL }
 const GRAPH = { root: '/g', name: 'g', generation: 1 }
 
 /**
@@ -32,6 +40,20 @@ async function setup(options?: {
   failClear?: boolean
   backfill?: () => Promise<EmbeddingBackfillResult>
   relatedNotes?: (path: string, limit?: number) => RetrievalHit[]
+  unloadWhenHidden?: boolean
+  /**
+   * Whether the connection is expensive, `null` while it is unknown.
+   * Defaults to `false`.
+   */
+  expensive?: boolean | null
+  /**
+   * Whether the model file is on disk. Defaults to `true`.
+   */
+  downloaded?: boolean
+  /**
+   * Notes in the index and on disk for the embedding pass.
+   */
+  notes?: { path: string; markdown: string }[]
 }) {
   const logger = createTestLoggerService()
   const progress = createTestProgressPort()
@@ -44,12 +66,18 @@ async function setup(options?: {
       ? {}
       : { local: { 'reflect.semantic.enabled': options.legacyOptIn } },
   )
-  const runtime = createTestEmbeddingRuntimeService({ status: options?.status ?? READY })
+  const runtime = createTestEmbeddingRuntimeService({
+    status: options?.status ?? READY,
+    downloaded: options?.downloaded,
+  })
+  const network = createTestNetworkService(
+    options?.expensive === undefined ? {} : { expensive: options.expensive },
+  )
   const session = createGraphSession({ ...GRAPH, indexGeneration: 7 })
   const indexLifecycle = createTestIndexLifecycleService({
     logger,
     progress,
-    graphSession: { getState: () => ({ session }), subscribe: () => () => {} },
+    graphSession: new WritableStore({ session }),
     indexStore: createTestIndexStoreService({
       fail: (call) => {
         return options?.failClear === true && call.method === 'clear'
@@ -58,11 +86,18 @@ async function setup(options?: {
       },
     }),
   })
+  const notes = options?.notes ?? []
+  const database = createTestDatabaseService()
+  seedNotes(database, notes)
   const embeddingIndex = createTestEmbeddingIndexService({
     embeddingRuntime: runtime,
+    database,
+    noteFile: createTestNoteFileService({
+      files: Object.fromEntries(notes.map((note) => [note.path, note.markdown])),
+    }),
     indexLifecycle,
     logger,
-    ...(options?.backfill === undefined ? {} : { backfill: options.backfill }),
+    backfill: options?.backfill,
   })
   const retrieval = createTestRetrievalService(
     options?.relatedNotes === undefined ? {} : { relatedNotes: options.relatedNotes },
@@ -72,6 +107,8 @@ async function setup(options?: {
     logger,
     state: { graph: GRAPH, indexGeneration: 7 },
   })
+  const activity = createTestActivityPort()
+  const screen = createTestScreenService()
   const semanticSearch = createTestSemanticSearchService({
     embeddingRuntime: runtime,
     embeddingIndex,
@@ -81,10 +118,17 @@ async function setup(options?: {
     role: options?.role ?? 'main',
     indexLifecycle,
     graphSession,
+    activity,
+    network,
+    screen,
+    unloadWhenHidden: options?.unloadWhenHidden ?? false,
     logger,
   })
   return {
     semanticSearch,
+    activity,
+    network,
+    screen,
     settings,
     storage,
     runtime,
@@ -98,10 +142,10 @@ async function setup(options?: {
 }
 
 /**
- * One macrotask — long enough for a would-be reaction to have started.
+ * One macrotask: long enough for a would-be reaction to have started.
  */
 function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0))
+  return sleep(0)
 }
 
 describe('start', () => {
@@ -140,7 +184,7 @@ describe('start', () => {
     await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(1))
 
     expect(runtime.ensureCalls()).toBe(1)
-    expect(embeddingIndex.follows()).toEqual([{ generation: 7, modelId: MODEL }])
+    expect(embeddingIndex.follows()).toEqual([{ generation: 7, modelId: TEST_EMBED_MODEL }])
     stop()
   })
 
@@ -182,7 +226,7 @@ describe('start', () => {
 
     // The download ends: the backfill and the follow start by themselves.
     runtime.setStatus(READY)
-    expect(embeddingIndex.follows()).toEqual([{ generation: 7, modelId: MODEL }])
+    expect(embeddingIndex.follows()).toEqual([{ generation: 7, modelId: TEST_EMBED_MODEL }])
     stop()
   })
 
@@ -192,8 +236,7 @@ describe('start', () => {
     await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(1))
 
     settings.update({ semanticSearchEnabled: false })
-    // A batch still in flight when the teardown ran must be dropped, not
-    // embedded behind the user's back.
+    // A batch still in flight when the teardown ran is dropped, not embedded.
     indexLifecycle.emitApplied([{ kind: 'remove', path: 'notes/b.md' }], 7)
     await flush()
 
@@ -207,7 +250,7 @@ describe('start', () => {
     })
 
     const stop = semanticSearch.start()
-    await vi.waitFor(() => expect(runtime.lastStatus().status).toBe('failed'))
+    await vi.waitFor(() => expect(runtime.get().status).toBe('failed'))
     await flush()
 
     // The one load an untouched runtime gets; `failed` starts no second one.
@@ -216,11 +259,174 @@ describe('start', () => {
     stop()
   })
 
+  it('unloads the model while the app is hidden and loads it again when visible', async () => {
+    const { semanticSearch, runtime, embeddingIndex, activity } = await setup({
+      unloadWhenHidden: true,
+    })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(1))
+    const ensures = runtime.ensureCalls()
+
+    activity.emitHidden()
+    await vi.waitFor(() => expect(runtime.get().status).toBe('uninitialized'))
+    await flush()
+    expect(runtime.unloadCalls()).toBe(1)
+    expect(runtime.ensureCalls()).toBe(ensures)
+
+    runtime.setStatus(READY)
+    await flush()
+    expect(runtime.unloadCalls()).toBe(2) // a load that ends while hidden unloads too
+    expect(embeddingIndex.follows()).toHaveLength(1)
+
+    activity.emitVisible()
+    await vi.waitFor(() => expect(runtime.ensureCalls()).toBe(ensures + 1))
+    runtime.setStatus(READY)
+    await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(2))
+    stop()
+  })
+
+  it('reports the progress of the first backfill until the follow stops', async () => {
+    const { semanticSearch, settings } = await setup({
+      notes: [
+        { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+        { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+      ],
+    })
+    expect(semanticSearch.progress.get()).toBeNull()
+    const seen: unknown[] = []
+    const unsubscribe = semanticSearch.progress.subscribe(() => {
+      seen.push(semanticSearch.progress.get())
+    })
+    const stop = semanticSearch.start()
+
+    await vi.waitFor(() => expect(semanticSearch.progress.get()).toEqual({ done: 2, total: 2 }))
+    expect(seen).toContainEqual({ done: 1, total: 2 })
+    unsubscribe()
+    settings.update({ semanticSearchEnabled: false })
+    expect(semanticSearch.progress.get()).toBeNull()
+    stop()
+  })
+
+  it('reports no progress for a backfill that only re-checks embedded notes', async () => {
+    const { semanticSearch, settings, screen, logger } = await setup({
+      notes: [
+        { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+        { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+      ],
+    })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(semanticSearch.progress.get()).toEqual({ done: 2, total: 2 }))
+    settings.update({ semanticSearchEnabled: false })
+    const seen: unknown[] = []
+    let maxHolds = 0
+    const unsubscribe = semanticSearch.progress.subscribe(() => {
+      seen.push(semanticSearch.progress.get())
+      maxHolds = Math.max(maxHolds, screen.holds())
+    })
+
+    settings.update({ semanticSearchEnabled: true })
+    await vi.waitFor(() => {
+      return expect(
+        logger.getInfos().filter((entry) => entry.message === 'embedding backfill finished'),
+      ).toHaveLength(2)
+    })
+    expect(seen.filter((progress) => progress !== null)).toEqual([])
+    expect(maxHolds).toBe(0)
+    unsubscribe()
+    stop()
+  })
+
+  it('keeps the screen on while the first backfill runs', async () => {
+    const { semanticSearch, screen } = await setup({
+      notes: [
+        { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+        { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+      ],
+    })
+    const stop = semanticSearch.start()
+    const holds = new Map<number, number>()
+    const unsubscribe = semanticSearch.progress.subscribe(() => {
+      const progress = semanticSearch.progress.get()
+      if (progress !== null) {
+        holds.set(progress.done, screen.holds())
+      }
+    })
+
+    await vi.waitFor(() => expect(semanticSearch.progress.get()).toEqual({ done: 2, total: 2 }))
+    expect(holds).toEqual(
+      new Map([
+        [1, 1],
+        [2, 0],
+      ]),
+    )
+    unsubscribe()
+    stop()
+  })
+
+  it('lets the screen lock when the follow stops midway', async () => {
+    const { semanticSearch, screen, settings } = await setup({
+      notes: [
+        { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+        { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+      ],
+    })
+    const stop = semanticSearch.start()
+    let holdsBeforeDisable: number | null = null
+    let holdsAfterDisable: number | null = null
+    const unsubscribe = semanticSearch.progress.subscribe(() => {
+      const progress = semanticSearch.progress.get()
+      if (progress?.done === 1 && holdsAfterDisable === null) {
+        holdsBeforeDisable = screen.holds()
+        settings.update({ semanticSearchEnabled: false })
+        holdsAfterDisable = screen.holds()
+      }
+    })
+
+    await vi.waitFor(() => expect(holdsAfterDisable).toBe(0))
+    expect(holdsBeforeDisable).toBe(1)
+    expect(semanticSearch.progress.get()).toBeNull()
+    unsubscribe()
+    stop()
+  })
+
+  it('lets the screen lock when the service stops midway', async () => {
+    const { semanticSearch, screen } = await setup({
+      notes: [
+        { path: 'notes/a.md', markdown: '# A\n\nAlpha text.\n' },
+        { path: 'notes/b.md', markdown: '# B\n\nBeta text.\n' },
+      ],
+    })
+    const stop = semanticSearch.start()
+    let holdsAfterStop: number | null = null
+    const unsubscribe = semanticSearch.progress.subscribe(() => {
+      if (semanticSearch.progress.get()?.done === 1 && holdsAfterStop === null) {
+        stop()
+        holdsAfterStop = screen.holds()
+      }
+    })
+
+    await vi.waitFor(() => expect(holdsAfterStop).toBe(0))
+    unsubscribe()
+  })
+
+  it('keeps the model loaded while hidden without `unloadWhenHidden`', async () => {
+    const { semanticSearch, runtime, embeddingIndex, activity } = await setup()
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(embeddingIndex.follows()).toHaveLength(1))
+
+    activity.emitHidden()
+    await flush()
+
+    expect(runtime.unloadCalls()).toBe(0)
+    expect(runtime.get()).toEqual(READY)
+    stop()
+  })
+
   it('does nothing in a secondary note window', async () => {
     const { semanticSearch, runtime, embeddingIndex } = await setup({ role: 'note-window' })
 
     const stop = semanticSearch.start()
-    await vi.waitFor(() => expect(runtime.lastStatus()).toEqual(READY))
+    await vi.waitFor(() => expect(runtime.get()).toEqual(READY))
     await flush()
 
     expect(runtime.ensureCalls()).toBe(0)
@@ -236,8 +442,8 @@ describe('start', () => {
     graphSession.setState({ indexGeneration: 8 })
 
     expect(embeddingIndex.follows()).toEqual([
-      { generation: 7, modelId: MODEL },
-      { generation: 8, modelId: MODEL },
+      { generation: 7, modelId: TEST_EMBED_MODEL },
+      { generation: 8, modelId: TEST_EMBED_MODEL },
     ])
     // The first follow is over: a late batch of its generation is dropped.
     indexLifecycle.emitApplied([{ kind: 'remove', path: 'notes/a.md' }], 7)
@@ -251,7 +457,7 @@ describe('start', () => {
     graphSession.setState({ indexGeneration: null })
 
     const stop = semanticSearch.start()
-    await vi.waitFor(() => expect(runtime.lastStatus()).toEqual(READY))
+    await vi.waitFor(() => expect(runtime.get()).toEqual(READY))
     await flush()
 
     expect(embeddingIndex.follows()).toEqual([])
@@ -270,6 +476,84 @@ describe('start', () => {
     expect(runtime.ensureCalls()).toBe(0)
     expect(embeddingIndex.follows()).toEqual([])
     expect(semanticSearch.running()).toBe(0)
+  })
+})
+
+describe('on an expensive connection', () => {
+  it('waits for the connection status before it loads the model', async () => {
+    const { semanticSearch, runtime, network } = await setup({
+      status: { status: 'uninitialized' },
+      expensive: null,
+      downloaded: false,
+    })
+    const stop = semanticSearch.start()
+    await expect(semanticSearch.needsDownloadConsent()).resolves.toBe(true)
+    expect(runtime.ensureCalls()).toBe(0)
+
+    network.setExpensive(true)
+    await vi.waitFor(() => expect(semanticSearch.waitingForNetwork.get()).toBe(true))
+    expect(runtime.ensureCalls()).toBe(0)
+    stop()
+  })
+
+  it('waits for a free connection before it downloads the model', async () => {
+    const { semanticSearch, runtime, network } = await setup({
+      status: { status: 'uninitialized' },
+      expensive: true,
+      downloaded: false,
+    })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(semanticSearch.waitingForNetwork.get()).toBe(true))
+    expect(runtime.ensureCalls()).toBe(0)
+
+    network.setExpensive(false)
+    await vi.waitFor(() => expect(runtime.ensureCalls()).toBe(1))
+    expect(semanticSearch.waitingForNetwork.get()).toBe(false)
+    stop()
+  })
+
+  it('downloads the model once the user allows it', async () => {
+    const { semanticSearch, runtime } = await setup({
+      status: { status: 'uninitialized' },
+      expensive: true,
+      downloaded: false,
+    })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(semanticSearch.waitingForNetwork.get()).toBe(true))
+    await expect(semanticSearch.needsDownloadConsent()).resolves.toBe(true)
+
+    semanticSearch.allowExpensiveDownload()
+    await vi.waitFor(() => expect(runtime.ensureCalls()).toBe(1))
+    expect(semanticSearch.waitingForNetwork.get()).toBe(false)
+    await expect(semanticSearch.needsDownloadConsent()).resolves.toBe(false)
+    stop()
+  })
+
+  it('loads a downloaded model without asking', async () => {
+    const { semanticSearch, runtime } = await setup({
+      status: { status: 'uninitialized' },
+      expensive: true,
+    })
+    await expect(semanticSearch.needsDownloadConsent()).resolves.toBe(false)
+
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(runtime.ensureCalls()).toBe(1))
+    expect(semanticSearch.waitingForNetwork.get()).toBe(false)
+    stop()
+  })
+
+  it('stops waiting when semantic search is turned off', async () => {
+    const { semanticSearch, settings } = await setup({
+      status: { status: 'uninitialized' },
+      expensive: true,
+      downloaded: false,
+    })
+    const stop = semanticSearch.start()
+    await vi.waitFor(() => expect(semanticSearch.waitingForNetwork.get()).toBe(true))
+
+    settings.update({ semanticSearchEnabled: false })
+    expect(semanticSearch.waitingForNetwork.get()).toBe(false)
+    stop()
   })
 })
 
@@ -356,8 +640,8 @@ describe('after an index rebuild', () => {
 
     // index_clear wiped the embedding tables; each rebuild repopulates them once.
     expect(embeddingIndex.backfills()).toEqual([
-      { generation: 7, modelId: MODEL },
-      { generation: 7, modelId: MODEL },
+      { generation: 7, modelId: TEST_EMBED_MODEL },
+      { generation: 7, modelId: TEST_EMBED_MODEL },
     ])
   })
 
@@ -378,6 +662,21 @@ describe('after an index rebuild', () => {
     backfill.resolve('completed')
     await Promise.all([first, second])
     expect(embeddingIndex.backfills()).toHaveLength(1)
+  })
+
+  it('keeps the screen on while a rebuild backfill runs', async () => {
+    const backfill = Promise.withResolvers<EmbeddingBackfillResult>()
+    const { indexLifecycle, embeddingIndex, screen } = await setup({
+      backfill: () => backfill.promise,
+    })
+
+    const rebuild = indexLifecycle.rebuildVisibly()
+    await vi.waitFor(() => expect(embeddingIndex.backfills()).toHaveLength(1))
+    expect(screen.holds()).toBe(1)
+
+    backfill.resolve('completed')
+    await rebuild
+    expect(screen.holds()).toBe(0)
   })
 
   it('re-embeds nothing after a failed rebuild', async () => {

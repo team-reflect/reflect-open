@@ -1,17 +1,21 @@
-import type { UserContent } from '@reflect/modules/ai'
+import type {
+  APICallError,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  UserContent,
+} from '@reflect/modules/ai'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
 import { wikiLinkSafe } from '../markdown/edit.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import type { LanguageModelService } from './language-model-service.ts'
 import { clipAtWordBoundary } from './text.ts'
 
 /**
- * BYOK page enrichment for link capture (Plan 11): one short multimodal call
- * — the capture's screenshot plus its scraped context — returning a cleaned-up
- * display title and a one-to-two sentence description of the page. Runs on the
- * user's default configured entry (every curated model accepts image input);
- * the caller gates privacy before this module is ever reached.
+ * BYOK page enrichment for link capture (Plan 11): one multimodal call with the
+ * screenshot and scraped context. Runs on the user's default entry (every
+ * curated model accepts image input); the caller gates privacy.
  */
 
 const DESCRIBE_TIMEOUT_MS = 60_000
@@ -23,7 +27,7 @@ const MAX_SELECTION_CHARS = 1_000
 const MAX_CONTENT_TEXT_CHARS = 6_000
 
 /**
- * Caps the returned title — it renders as an H1 and a wiki-link display text.
+ * Caps the returned title, which renders as an H1 and a wiki-link display text.
  */
 const MAX_TITLE_CHARS = 100
 
@@ -36,9 +40,6 @@ export interface DescribePageRequest {
    * The BYOK API key, or an empty string for no-key compatible endpoints.
    */
   apiKey: string
-  /**
-   * The captured page.
-   */
   url: string
   title: string
   /**
@@ -46,7 +47,7 @@ export interface DescribePageRequest {
    */
   metaTitle?: string | undefined
   /**
-   * Scraped `og:site_name` — lets the model strip site suffixes from the title.
+   * Scraped `og:site_name`, so the model can strip site suffixes from the title.
    */
   siteName?: string | undefined
   /**
@@ -67,13 +68,10 @@ export interface DescribePageRequest {
   screenshotBase64?: string | undefined
 }
 
-/**
- * What one enrichment call produces for a captured page.
- */
 export interface PageEnrichment {
   /**
    * The cleaned-up display title, wiki-link safe and capped, or `null` when
-   * the model produced nothing usable — the caller keeps the captured title.
+   * the model produced nothing usable.
    */
   title: string | null
   /**
@@ -88,10 +86,8 @@ const pageDescriptionSchema = z.object({
 })
 
 /**
- * The provider refused this capture itself (an input too large, an unsupported
- * image, an answer that never parsed…) — retrying the same payload can't help,
- * so the caller falls back to the scraped description instead of blocking the
- * queue behind it.
+ * The provider refused this capture itself (input too large, unsupported
+ * image, an answer that never parsed). The same payload fails again on retry.
  */
 export class DescriptionRejectedError extends Error {
   constructor(message: string) {
@@ -100,19 +96,17 @@ export class DescriptionRejectedError extends Error {
   }
 }
 
-/**
- * Type guard for the provider-refusal path.
- */
 export function isDescriptionRejected(value: unknown): value is DescriptionRejectedError {
   return value instanceof DescriptionRejectedError
 }
 
 function classify(
   cause: unknown,
-  sdk: Pick<
-    typeof import('@reflect/modules/ai'),
-    'APICallError' | 'NoObjectGeneratedError' | 'NoOutputGeneratedError'
-  >,
+  sdk: {
+    APICallError: typeof APICallError
+    NoObjectGeneratedError: typeof NoObjectGeneratedError
+    NoOutputGeneratedError: typeof NoOutputGeneratedError
+  },
 ): Error {
   if (sdk.APICallError.isInstance(cause)) {
     const status = cause.statusCode ?? 0
@@ -167,10 +161,8 @@ function describePrompt(request: DescribePageRequest): string {
 }
 
 /**
- * Sanitize a candidate display title — from the model or from scraped meta
- * tags — for use as a capture note's H1 and wiki-link display text: wiki-link
- * safe and clipped at a word boundary, or `null` when nothing displayable
- * survives (the caller keeps the current title).
+ * Sanitize a candidate display title for a capture note's H1 and wiki-link
+ * display text, or `null` when nothing displayable survives.
  */
 export function normalizedPageTitle(candidate: string): string | null {
   const safe = clipAtWordBoundary(wikiLinkSafe(candidate), MAX_TITLE_CHARS)
@@ -179,6 +171,7 @@ export function normalizedPageTitle(candidate: string): string | null {
 
 export interface PageDescriberServiceDeps {
   readonly languageModel: LanguageModelService
+  readonly logger: LoggerService
 }
 
 /**
@@ -212,7 +205,7 @@ class PageDescriberServiceImpl implements PageDescriberService {
       })
     }
     try {
-      const result = await sdk.generateText({
+      const result = sdk.streamText({
         model: await this.#deps.languageModel.create(request.config, request.apiKey),
         output: sdk.Output.object({ schema: pageDescriptionSchema }),
         messages: [{ role: 'user', content }],
@@ -220,10 +213,17 @@ class PageDescriberServiceImpl implements PageDescriberService {
         // The enrichment pass is the retry layer (next trigger re-runs pending
         // captures); the SDK's own backoff would only delay that.
         maxRetries: 0,
+        onError: ({ error }) => {
+          this.#deps.logger.warn('page describer stream failed:', error)
+        },
       })
+      for await (const part of result.stream) {
+        if (part.type === 'error') throw part.error
+      }
+      const output = await result.output
       return {
-        title: result.output.title === null ? null : normalizedPageTitle(result.output.title),
-        description: result.output.description.trim(),
+        title: output.title === null ? null : normalizedPageTitle(output.title),
+        description: output.description.trim(),
       }
     } catch (cause) {
       throw classify(cause, sdk)

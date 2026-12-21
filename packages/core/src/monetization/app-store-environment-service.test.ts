@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestLoggerService, type TestLoggerService } from '../testing/logger.ts'
 import { createTestPlatformService } from '../testing/platform.ts'
 import { createTestAppStoreService } from '../testing/plugins.ts'
 import { createTestStorageService, type TestStorageService } from '../testing/storage.ts'
@@ -7,8 +8,10 @@ import {
   createAppStoreEnvironmentService,
   type AppStoreEnvironmentService,
 } from './app-store-environment-service.ts'
+import { noop } from '@ocavue/utils'
 
 let storage: TestStorageService
+let logger: TestLoggerService
 /**
  * What the install-channel probe answers, or how it fails to.
  */
@@ -17,6 +20,7 @@ let probes: number
 
 beforeEach(() => {
   storage = createTestStorageService()
+  logger = createTestLoggerService()
   probe = () => Promise.resolve('Production')
   probes = 0
 })
@@ -31,6 +35,7 @@ function service(appPlatform: 'ios' | 'desktop' = 'ios'): AppStoreEnvironmentSer
     appStore,
     storage,
     platform: createTestPlatformService({ appPlatform }),
+    logger,
   })
 }
 
@@ -42,10 +47,10 @@ describe('AppStoreEnvironmentService', () => {
   it('names the channel the probe reports', async () => {
     probe = () => Promise.resolve('Xcode')
     const environment = service()
-    expect(environment.getState()).toEqual({ value: null, isLoading: true, isError: false })
+    expect(environment.get()).toEqual({ value: null, isLoading: true, isError: false })
 
     await expect(environment.environment()).resolves.toBe('Xcode')
-    expect(environment.getState()).toEqual({ value: 'Xcode', isLoading: false, isError: false })
+    expect(environment.get()).toEqual({ value: 'Xcode', isLoading: false, isError: false })
   })
 
   it('reads an unrecognized channel as unknown', async () => {
@@ -58,7 +63,13 @@ describe('AppStoreEnvironmentService', () => {
     const environment = service()
 
     await expect(environment.environment()).resolves.toBeNull()
-    expect(environment.getState()).toEqual({ value: null, isLoading: false, isError: true })
+    expect(environment.get()).toEqual({ value: null, isLoading: false, isError: true })
+    expect(logger.getWarnings()).toEqual([
+      {
+        message: 'Probing the App Store environment failed',
+        cause: expect.any(Error) as Error,
+      },
+    ])
   })
 
   it('retries a failed probe once', async () => {
@@ -71,7 +82,7 @@ describe('AppStoreEnvironmentService', () => {
 
     await expect(environment.environment()).resolves.toBe('Xcode')
     expect(probes).toBe(2)
-    expect(environment.getState()).toEqual({ value: 'Xcode', isLoading: false, isError: false })
+    expect(environment.get()).toEqual({ value: 'Xcode', isLoading: false, isError: false })
   })
 
   it('probes once per launch', async () => {
@@ -92,8 +103,8 @@ describe('AppStoreEnvironmentService', () => {
     await service().environment()
     expect(remembered()).toBe(JSON.stringify('Sandbox'))
 
-    probe = () => new Promise(() => {})
-    expect(service().getState()).toEqual({ value: 'Sandbox', isLoading: false, isError: false })
+    probe = () => new Promise(noop)
+    expect(service().get()).toEqual({ value: 'Sandbox', isLoading: false, isError: false })
   })
 
   it('keeps a remembered channel when the live probe fails', async () => {
@@ -103,7 +114,7 @@ describe('AppStoreEnvironmentService', () => {
     probe = () => Promise.reject(new Error('no app transaction'))
     const environment = service()
     await environment.environment()
-    expect(environment.getState()).toEqual({ value: 'Sandbox', isLoading: false, isError: true })
+    expect(environment.get()).toEqual({ value: 'Sandbox', isLoading: false, isError: true })
   })
 
   it('corrects a remembered Sandbox once the build reaches the App Store', async () => {
@@ -113,7 +124,7 @@ describe('AppStoreEnvironmentService', () => {
     probe = () => Promise.resolve('Production')
     const environment = service()
     await environment.environment()
-    expect(environment.getState().value).toBe('Production')
+    expect(environment.get().value).toBe('Production')
     expect(remembered()).toBeNull()
   })
 
@@ -124,18 +135,18 @@ describe('AppStoreEnvironmentService', () => {
     await service().environment()
 
     expect(remembered()).toBeNull()
-    expect(service().getState().value).toBeNull()
+    expect(service().get().value).toBeNull()
   })
 
   it('does not answer from a channel an older build remembered as Production', () => {
     storage.local.set(APP_STORE_ENVIRONMENT_STORAGE_KEY, JSON.stringify('Production'))
-    expect(service().getState().value).toBeNull()
+    expect(service().get().value).toBeNull()
   })
 
   it('probes again after `invalidate` while subscribed', async () => {
     const environment = service()
     await environment.environment()
-    environment.subscribe(() => {})
+    environment.subscribe(noop)
 
     probe = () => Promise.resolve('Sandbox')
     environment.invalidate()
@@ -146,10 +157,37 @@ describe('AppStoreEnvironmentService', () => {
     await expect(environment.environment()).resolves.toBe('Sandbox')
   })
 
+  it('keeps the state reference and stays quiet when a probe repeats the answer', async () => {
+    const environment = service()
+    await environment.environment()
+    const state = environment.get()
+    const listener = vi.fn()
+    environment.subscribe(listener)
+
+    environment.invalidate()
+    await environment.environment()
+
+    expect(probes).toBe(2)
+    expect(environment.get()).toBe(state)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('stops probing on `invalidate` once the last subscriber leaves', async () => {
+    const environment = service()
+    await environment.environment()
+    const unsubscribe = environment.subscribe(noop)
+
+    unsubscribe()
+    unsubscribe()
+    environment.invalidate()
+
+    expect(probes).toBe(1)
+  })
+
   it('stays out of the way off iOS', async () => {
     storage.local.set(APP_STORE_ENVIRONMENT_STORAGE_KEY, JSON.stringify('Sandbox'))
     const environment = service('desktop')
-    expect(environment.getState()).toEqual({ value: null, isLoading: false, isError: false })
+    expect(environment.get()).toEqual({ value: null, isLoading: false, isError: false })
     await expect(environment.environment()).resolves.toBeNull()
     expect(probes).toBe(0)
   })

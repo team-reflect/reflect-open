@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
-import { createNodeTestDatabaseService, seedNotes } from '../testing/database.ts'
+import { createTestDatabaseService, seedNotes } from '../testing/database.ts'
 import { createTestNoteFileService } from '../testing/graph.ts'
 import { createIndexQueryService } from './index-query-service.ts'
 import { createMoveHealing } from './move-healing.ts'
@@ -24,7 +24,7 @@ const CONTENT = `---\nid: ${ID}\n---\n# Meeting Notes\n`
  * the id lookup.
  */
 function setup(options?: { read?: () => void; lookup?: () => void }) {
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   databases.push(database)
   seedNotes(database, [{ path: ORPHAN, markdown: CONTENT }])
   const files = createTestNoteFileService({ files: { [ARRIVAL]: CONTENT } })
@@ -52,7 +52,7 @@ describe('MoveHealing.detectExternalMoves', () => {
 
     const scan = await healing.detectExternalMoves([ORPHAN], [ARRIVAL], 1)
     expect(scan.moves).toEqual([{ from: ORPHAN, to: ARRIVAL }])
-    expect(scan.content.get(ARRIVAL)).toBe(CONTENT)
+    expect(scan.notes.get(ARRIVAL)?.content).toBe(CONTENT)
   })
 
   it('skips an unreadable arrival: no pair, no content, no throw', async () => {
@@ -64,7 +64,7 @@ describe('MoveHealing.detectExternalMoves', () => {
 
     const scan = await healing.detectExternalMoves([ORPHAN], [ARRIVAL], 1)
     expect(scan.moves).toEqual([])
-    expect(scan.content.size).toBe(0)
+    expect(scan.notes.size).toBe(0)
   })
 
   it('never reads or queries when either side is empty', async () => {

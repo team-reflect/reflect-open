@@ -1,0 +1,6 @@
+disallowed-methods = [
+  { path = "reqwest::Client::builder", reason = "use `reflect_utils::http::client_builder`, which installs the TLS crypto provider" },
+  { path = "reqwest::Client::new", reason = "use `reflect_utils::http::client_builder`, which installs the TLS crypto provider" },
+  { path = "reqwest::ClientBuilder::new", reason = "use `reflect_utils::http::client_builder`, which installs the TLS crypto provider" },
+  { path = "reqwest::get", reason = "use `reflect_utils::http::client_builder`, which installs the TLS crypto provider" },
+]

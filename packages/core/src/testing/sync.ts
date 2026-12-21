@@ -1,5 +1,6 @@
 import type { MaybePromise } from '@reflect/utils'
 import { AppError } from '../errors.ts'
+import { WritableStore } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type {
   ICloudNativeService,
@@ -10,8 +11,13 @@ import type {
 } from '../ipc/icloud-native-service.ts'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { HttpService } from '../ports/http-service.ts'
-import type { GitSyncService, GitSyncState } from '../sync/git-sync-service.ts'
-import type { ConnectExistingResult, GithubConnector } from '../sync/github-connector.ts'
+import { sameState, type GitSyncService, type GitSyncState } from '../sync/git-sync-service.ts'
+import type {
+  ConnectExistingRepoOptions,
+  ConnectExistingResult,
+  ConnectNewRepoOptions,
+  GithubConnector,
+} from '../sync/github-connector.ts'
 import type {
   ConnectGitHostInput,
   GitHostConnector,
@@ -55,7 +61,7 @@ export type GitRepositoryCall = {
 }[GitMethod]
 
 /**
- * Answers one {@link GitRepositoryService} method; may return the result directly or as a promise.
+ * Answers one {@link GitRepositoryService} method.
  */
 export type GitRepositoryHandler<M extends GitMethod> = (
   ...args: Parameters<GitRepositoryService[M]>
@@ -107,6 +113,7 @@ class TestGitRepositoryServiceImpl implements TestGitRepositoryService {
     remoteHead: (): RemoteTip => ({ remoteOid: null, trackingOid: null, defaultBranch: null }),
     push: (): PushOutcome => ({ pushed: true, nonFastForward: false, rejectionMessage: null }),
     pull: (): PullOutcome => ({
+      kind: 'merged',
       committed: false,
       ahead: 0,
       skippedLargeFiles: [],
@@ -239,6 +246,10 @@ export interface TestICloudNativeService extends ICloudNativeService {
    * What `downloadPending` and `pendingCount` report from now on.
    */
   setPendingCount(count: number): void
+  /**
+   * What `firstPending` reports from now on.
+   */
+  setFirstPending(path: string | null): void
   onConflictsScan(handler: (options: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome>): void
   emitConflicts(paths: string[]): void
   emitWatchFailed(): void
@@ -252,6 +263,7 @@ export interface TestICloudNativeService extends ICloudNativeService {
 class TestICloudNativeServiceImpl implements TestICloudNativeService {
   #status: IcloudStatus
   #pending: number
+  #firstPending: string | null = null
   #scan: (scanOptions: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome> = () => ({
     changed: [],
     copies: [],
@@ -307,6 +319,11 @@ class TestICloudNativeServiceImpl implements TestICloudNativeService {
     return this.#pending
   }
 
+  firstPending(root: string): string | null {
+    this.#log.push({ method: 'firstPending', args: [root] })
+    return this.#firstPending
+  }
+
   requestDownloads(paths: string[]): number {
     this.#log.push({ method: 'requestDownloads', args: [paths] })
     return paths.length
@@ -343,6 +360,10 @@ class TestICloudNativeServiceImpl implements TestICloudNativeService {
 
   setPendingCount(count: number): void {
     this.#pending = count
+  }
+
+  setFirstPending(path: string | null): void {
+    this.#firstPending = path
   }
 
   onConflictsScan(handler: (options: IcloudScanOptions) => MaybePromise<IcloudSweepOutcome>): void {
@@ -416,7 +437,7 @@ class TestGithubAuthServiceImpl implements TestGithubAuthService {
     })
   }
 
-  readonly getState = (): GithubAuthState => this.#inner.getState()
+  readonly get = (): GithubAuthState => this.#inner.get()
 
   load(): Promise<GithubAuth | null> {
     return this.#inner.load()
@@ -434,6 +455,10 @@ class TestGithubAuthServiceImpl implements TestGithubAuthService {
 
   getToken(): Promise<string | null> {
     return this.#inner.getToken()
+  }
+
+  peekToken(): Promise<string | null | undefined> {
+    return this.#inner.peekToken()
   }
 
   deviceFlowStart(clientId?: string): Promise<DeviceFlowStart> {
@@ -491,30 +516,20 @@ export interface TestGitSyncService extends GitSyncService {
  * only through `setState`; every action is recorded.
  */
 class TestGitSyncServiceImpl implements TestGitSyncService {
-  #state: GitSyncState
-  readonly #listeners = new Set<() => void>()
+  readonly #state: WritableStore<GitSyncState>
   readonly #log: GitSyncCall[] = []
 
   constructor(options?: { state?: GitSyncState }) {
-    this.#state = options?.state ?? { phase: 'loading' }
+    this.#state = new WritableStore<GitSyncState>(options?.state ?? { phase: 'loading' }, sameState)
   }
 
   start(): void {
     this.#log.push({ method: 'start' })
   }
 
-  readonly getState = (): GitSyncState => this.#state
+  readonly get = (): GitSyncState => this.#state.get()
 
-  readonly subscribe = (listener: () => void): Unlisten => {
-    // Wrapped for identity, so one function added twice detaches independently.
-    const deliver = (): void => {
-      listener()
-    }
-    this.#listeners.add(deliver)
-    return () => {
-      this.#listeners.delete(deliver)
-    }
-  }
+  readonly subscribe = (listener: () => void): Unlisten => this.#state.subscribe(listener)
 
   connectRemote(remoteUrl: string, branch: string | null): Promise<void> {
     this.#log.push({ method: 'connectRemote', remoteUrl, branch })
@@ -534,10 +549,7 @@ class TestGitSyncServiceImpl implements TestGitSyncService {
   }
 
   setState(next: GitSyncState): void {
-    this.#state = next
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#state.set(next)
   }
 
   calls(): readonly GitSyncCall[] {
@@ -585,14 +597,17 @@ class TestGithubConnectorImpl implements TestGithubConnector {
     return Promise.resolve('connected')
   }
 
-  async connectNewRepo(name: string): Promise<'connected' | 'manualCreateNeeded'> {
+  async connectNewRepo(
+    name: string,
+    options?: ConnectNewRepoOptions,
+  ): Promise<'connected' | 'manualCreateNeeded'> {
     this.#log.push({ method: 'connectNewRepo', name })
-    return await this.#connectNew(name)
+    return await this.#connectNew(name, options)
   }
 
   async connectExistingRepo(
     ref: GithubRepoRef,
-    connectOptions?: { allowPublic?: boolean | undefined },
+    connectOptions?: ConnectExistingRepoOptions,
   ): Promise<ConnectExistingResult> {
     this.#log.push({
       method: 'connectExistingRepo',

@@ -1,12 +1,8 @@
 /**
- * Converts a keymap-registry binding (`Mod-d`, `Mod-\`, …) into the
- * accelerator string Tauri's menu layer (muda) parses — `CmdOrCtrl+D`,
- * `CmdOrCtrl+\`. Same binding grammar as `keybindings.ts`: ProseMirror
- * style, parts joined by `-`, a trailing `-` meaning the literal `-` key.
- *
- * muda accepts single letters and punctuation verbatim (`[`, `]`, `\`, `,`,
- * `/`) plus named keys like `Enter`, so the key part passes through; only the
- * modifiers need translating.
+ * Converts a keymap-registry binding (`Mod-d`) into a muda accelerator
+ * (`CmdOrCtrl+D`). The binding grammar matches `keybindings.ts`: a trailing
+ * `-` means the literal `-` key. muda accepts the key part verbatim, so only
+ * the modifiers need translating.
  */
 
 const ACCELERATOR_MODIFIERS: Record<string, string> = {
@@ -17,7 +13,6 @@ const ACCELERATOR_MODIFIERS: Record<string, string> = {
   ctrl: 'Ctrl',
 }
 
-/** The muda accelerator string for a keymap-registry binding. */
 export function bindingToAccelerator(binding: string): string {
   const parts = binding.endsWith('-')
     ? [...binding.slice(0, -1).split('-').filter(Boolean), '-']

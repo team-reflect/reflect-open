@@ -1,11 +1,14 @@
+import type { PinnedNoteRow } from '@reflect/types'
 import { describe, expect, it } from 'vitest'
-import type { PinnedNote } from '../indexing/index-query-service.ts'
 import { getNextPinOrder, isValidPinOrder, updatePinOrder, renumberPinOrder } from './pin-order.ts'
+import { returnNull } from '@ocavue/utils'
 
 const HI = 2 ** 31 - 1
 
-/** A shelf in the order a drop left it, each note carrying the order it still has. */
-function shelf(...orders: (number | null)[]): PinnedNote[] {
+/**
+ * A shelf in the order a drop left it, each note carrying the order it still has.
+ */
+function shelf(...orders: (number | null)[]): PinnedNoteRow[] {
   return orders.map((pinnedOrder, index) => ({
     path: `${index}.md`,
     title: String(index),
@@ -16,7 +19,7 @@ function shelf(...orders: (number | null)[]): PinnedNote[] {
 
 describe('isValidPinOrder', () => {
   it('accepts whole numbers in range and rejects everything else', () => {
-    // `pinned: 0` is a real order, and the shelf writer used to start there.
+    // `pinned: 0` is a real order: files written by older shelf code start there.
     expect([0, 1024, HI].every(isValidPinOrder)).toBe(true)
     expect([null, undefined, -1, HI + 1, 1.5, NaN].some(isValidPinOrder)).toBe(false)
   })
@@ -85,7 +88,7 @@ describe('renumberPinOrder', () => {
   })
 
   it('stays in range and strictly ascending across a long shelf', () => {
-    const orders = renumberPinOrder(shelf(...Array.from({ length: 200 }, () => null)))
+    const orders = renumberPinOrder(shelf(...Array.from({ length: 200 }, returnNull)))
       .map((note) => note.pinnedOrder)
       .filter(isValidPinOrder)
     expect(orders).toHaveLength(200)

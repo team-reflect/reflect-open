@@ -1,5 +1,5 @@
 //! The shadow base store: `.reflect/sync-base/<note-path>` holds each note's
-//! content at its **last synced state** — the common-ancestor approximation
+//! content at its **last synced state**: the common-ancestor approximation
 //! that turns two-way conflicts into three-way merges.
 //!
 //! The advance rule is what makes it an ancestor and not just a copy: the
@@ -9,7 +9,7 @@
 //! - a conflict resolution lands (both devices converge on it), or
 //! - a graph is adopted into iCloud sync (initial snapshot).
 //!
-//! Never on local saves — advancing past content the other device hasn't seen
+//! Never on local saves: advancing past content the other device hasn't seen
 //! would make diff3 read our own additions as already-merged and drop them.
 //!
 //! A missing base is safe (the ladder degrades to two-way handling); a stale
@@ -17,7 +17,7 @@
 //! is a cache under the local-only `.reflect/`, rebuilt by use, never synced.
 //!
 //! Alongside each base lives an optional `<note-path>.pair` file recording
-//! the content-hash pair of the last **auto-merged** conflict — the
+//! the content-hash pair of the last **auto-merged** conflict, for the
 //! merge-loop breaker. When devices with different bases auto-merge the same
 //! pair to different results, iCloud re-conflicts them; seeing a pair you
 //! already merged once means base-dependent merging cannot converge, and the
@@ -33,8 +33,8 @@ use reflect_types::{AppError, AppResult};
 /// Content identity for merge-pair tracking, via the vendored libgit2
 /// (no extra hashing dependency). A hashing failure is an error, not a
 /// degraded hash: a silent fallback value would blind
-/// [`ShadowStore::is_repeated_merge`] to a real merge loop — the caller
-/// defers the file instead (the sweep retries it next round).
+/// [`ShadowStore::is_repeated_merge`] to a real merge loop. The caller
+/// defers the file instead, and the sweep retries it next round.
 pub fn content_hash(content: &str) -> AppResult<String> {
     git2::Oid::hash_object(git2::ObjectType::Blob, content.as_bytes())
         .map(|oid| oid.to_string())
@@ -56,7 +56,7 @@ pub struct ShadowStore {
 }
 
 impl ShadowStore {
-    /// Store for the graph at `root`. Creates nothing until first write.
+    /// Creates nothing until the first write.
     pub fn new(root: &Path) -> ShadowStore {
         ShadowStore {
             root: root.to_path_buf(),
@@ -66,13 +66,10 @@ impl ShadowStore {
 
     /// The base content for a note, when one has been recorded.
     ///
-    /// A definitively corrupt entry — the bytes read fine but aren't UTF-8 —
-    /// is removed on sight: [`has_base`](Self::has_base) answers by
-    /// existence, so a corrupt file left in place would make every baseline
-    /// fill skip the note while every merge sees no base. Forgetting it
-    /// restores the store's rebuildable contract (the next fill re-records).
-    /// A read *error* is left alone: it may be transient, and deleting a
-    /// possibly-good base over it would be worse than one degraded merge.
+    /// Removes an entry whose bytes are not UTF-8: [`has_base`](Self::has_base)
+    /// answers by existence, so a corrupt file left in place would make every
+    /// baseline fill skip the note while every merge sees no base. A read
+    /// *error* leaves the entry in place, since it may be transient.
     pub fn base(&self, rel: &str) -> Option<String> {
         let path = self.entry_path(rel, "")?;
         let bytes = fs::read(path).ok()?;
@@ -85,12 +82,9 @@ impl ShadowStore {
         }
     }
 
-    /// Whether a base is recorded for a note, without reading it. The
-    /// baseline fill pass probes every note on every start — as a `base()`
-    /// call that was a full read of the entire store per launch. Existence
-    /// is the honest answer here because [`base`](Self::base) deletes
-    /// definitively-corrupt entries, so a lingering entry is either usable
-    /// or transiently unreadable — never permanently dead.
+    /// Whether a base is recorded for a note, without reading it, because the
+    /// baseline fill probes every note on every start. Existence is enough:
+    /// [`base`](Self::base) deletes corrupt entries.
     pub fn has_base(&self, rel: &str) -> bool {
         self.entry_path(rel, "").is_some_and(|path| path.is_file())
     }
@@ -113,8 +107,8 @@ impl ShadowStore {
         }
     }
 
-    /// Carry base + pair across a rename so the ancestor survives Plan 17's
-    /// settled-title file moves. Best-effort: a miss just degrades one merge.
+    /// Carry base and pair across a rename so the ancestor survives the
+    /// settled-title file moves of Plan 17. Best-effort: a miss degrades one merge.
     pub fn record_move(&self, from: &str, to: &str) {
         for suffix in ["", ".pair"] {
             let (Some(source), Some(target)) =
@@ -152,7 +146,6 @@ impl ShadowStore {
         Ok(())
     }
 
-    /// Does the incoming conflict repeat the last auto-merged pair?
     pub fn is_repeated_merge(&self, rel: &str, a: &str, b: &str) -> bool {
         let Some((low, high)) = self.merge_pair(rel) else {
             return false;
@@ -169,10 +162,9 @@ impl ShadowStore {
     }
 
     /// Drop bases (and pair records) for notes that no longer exist. In-app
-    /// deletes route through `forget`, but external deletions (another
-    /// device, a file manager) don't — without this the store grows
-    /// monotonically. `keep` is the graph's live note listing, placeholders
-    /// included. Best-effort: pruning must never fail a sweep.
+    /// deletes route through `forget`; this covers external deletions
+    /// (another device, a file manager). `keep` is the graph's live note
+    /// listing, placeholders included. Best-effort: pruning never fails a sweep.
     pub fn prune_orphans(&self, keep: &std::collections::BTreeSet<&str>) {
         prune_orphan_dir(&self.dir, &self.dir, keep);
     }
@@ -242,7 +234,7 @@ mod tests {
         let entry = dir.path().join(".reflect/sync-base/notes/a.md");
         fs::create_dir_all(entry.parent().unwrap()).unwrap();
         fs::write(&entry, [0xff, 0xfe, 0x00]).unwrap(); // not UTF-8
-        assert!(store.has_base("notes/a.md")); // exists — fill would skip it
+        assert!(store.has_base("notes/a.md")); // exists, so fill would skip it
         assert_eq!(store.base("notes/a.md"), None); // unusable → forgotten
         assert!(!store.has_base("notes/a.md")); // next fill re-records
     }

@@ -122,7 +122,7 @@ private: true      # optional; hard-blocks cloud AI/capture for this note
 
 - **Graph root lives in Rust state.** The frontend addresses files by relative path
   only; Rust resolves + guards against traversal. This is the security boundary.
-- **Delete = OS trash.** Honors the V1 "restore" trust value without building history yet.
+- **Delete = OS trash.** Honors the Reflect Classic "restore" trust value without building history yet.
 - **Recents live in OS app-config**, graph-scoped state lives in that graph's `.reflect/`.
 
 ## Acceptance criteria

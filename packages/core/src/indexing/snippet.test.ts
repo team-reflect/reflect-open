@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { previewSnippet } from './snippet.ts'
 
-/** True when `text` contains a UTF-16 surrogate without its pair. */
 function hasLoneSurrogate(text: string): boolean {
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index)
@@ -53,9 +52,8 @@ describe('previewSnippet', () => {
   })
 
   it('never splits an astral character at the truncation boundary', () => {
-    // 𝐒 (U+1D5D2) is a surrogate pair; a raw slice(0, 50) would cut it in half
-    // and leave a lone high surrogate the Rust index writer's serde_json
-    // rejects ("unexpected end of hex escape"), dropping the note from the index.
+    // 𝐒 is a surrogate pair. A raw slice would leave a lone high surrogate,
+    // which the Rust index writer's serde_json rejects, dropping the note.
     const text = `${'x'.repeat(49)}𝐒𝐏𝐈𝐍 the rest is dropped`
     const snippet = previewSnippet(text, 'Title', 50)
     expect(hasLoneSurrogate(snippet)).toBe(false)

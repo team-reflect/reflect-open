@@ -1,0 +1,22 @@
+import type { ReactElement } from 'react'
+import { LicenseList } from '@/components/licenses/license-list.tsx'
+import { ChromeTopBar } from '@/mobile/chrome/chrome-top-bar.tsx'
+import { useScreenEntry, useRouterActions } from '@/routing/router.tsx'
+
+/**
+ * The Open Source Licenses screen (route kind `licenses`).
+ */
+export function MobileLicenses(): ReactElement {
+  const { canBack } = useScreenEntry()
+  const { back, navigate } = useRouterActions()
+  return (
+    <div className="flex h-full w-full flex-col pt-safe">
+      <ChromeTopBar
+        back={() => (canBack ? back() : navigate({ kind: 'settings', page: 'main' }))}
+        title="Licenses"
+        hidesTabBar
+      />
+      <LicenseList className="flex-1 px-safe-offset-4" />
+    </div>
+  )
+}

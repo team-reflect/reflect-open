@@ -1,5 +1,5 @@
 //! Graph file IO with no Tauri in it: the open graph session, atomic note
-//! writes, the traversal guard, the per-graph lock, the Reflect V1 import,
+//! writes, the traversal guard, the per-graph lock, the Reflect Classic import,
 //! the X archive store and the conflict ladder. The shell decides the thread,
 //! the trash policy and how a change reaches the frontend.
 
@@ -7,7 +7,6 @@ pub mod conflict;
 mod graph;
 pub mod graph_gitignore;
 mod graph_lock;
-pub mod hash;
 pub mod import;
 pub mod import_assets;
 pub mod io;

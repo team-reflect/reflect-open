@@ -11,6 +11,7 @@ import {
   type AudioMemoTestKitOptions,
 } from './audio-memo-test-kit.ts'
 import type { AudioMemoTranscriptionSession } from './audio-memo-transcription-service.ts'
+import { sleep, noop } from '@ocavue/utils'
 
 const LATER = audioMemoIdentity(new Date(2026, 5, 12, 9, 0, 0, 0), 'audio/mp4')
 
@@ -35,7 +36,7 @@ async function open(options?: AudioMemoTestKitOptions): Promise<{
  * Settle the microtask chain a resolved pass runs on.
  */
 function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0))
+  return sleep(0)
 }
 
 afterEach(() => {
@@ -170,7 +171,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
   })
 
   it('exposes the transcribing flag while a pass has memos, and notifies subscribers', async () => {
-    const { kit, subject } = await open()
+    const { kit, subject, passes } = await open()
     kit.addRecording(MEMO.audioPath)
     const provider = Promise.withResolvers<string>()
     kit.transcription.setResult(() => provider.promise)
@@ -179,16 +180,54 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     subject.start()
     await flush()
 
-    expect(subject.getTranscribing()).toBe(true)
+    expect(subject.get()).toBe(true)
     expect(notifications).toHaveBeenCalledTimes(1)
 
     provider.resolve('memo transcript')
     await flush()
-    expect(subject.getTranscribing()).toBe(false)
+    expect(subject.get()).toBe(false)
+    expect(notifications).toHaveBeenCalledTimes(2)
+
+    // A pass with nothing to transcribe leaves the flag at false: no notification.
+    const passesBefore = passes()
+    subject.schedule()
+    await flush()
+    expect(passes()).toBe(passesBefore + 1)
     expect(notifications).toHaveBeenCalledTimes(2)
   })
 
-  it('surfaces a stop that needs attention once, deduped across retries', async () => {
+  it('leaves the transcribing flag off when the only pending memo is not downloaded', async () => {
+    const { kit, subject, passes } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.noteFile.evict(MEMO.audioPath)
+    const notifications = vi.fn()
+    subject.subscribe(notifications)
+    subject.start()
+    await flush()
+
+    expect(passes()).toBe(1)
+    expect(subject.get()).toBe(false)
+    expect(notifications).not.toHaveBeenCalled()
+  })
+
+  it('stops notifying a subscriber once it unsubscribes', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    const provider = Promise.withResolvers<string>()
+    kit.transcription.setResult(() => provider.promise)
+    const notifications = vi.fn()
+    const unsubscribe = subject.subscribe(notifications)
+    unsubscribe()
+    subject.start()
+    await flush()
+
+    expect(subject.get()).toBe(true)
+    expect(notifications).not.toHaveBeenCalled()
+    provider.resolve('memo transcript')
+    await flush()
+  })
+
+  it('surfaces a stop that needs attention once while the memo waits for its retry', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)
     kit.transcription.setResult(() => {
@@ -203,11 +242,38 @@ describe('AudioMemoTranscriptionService.openSession', () => {
 
     kit.activity.emitWake()
     await flush()
-    expect(kit.transcription.calls()).toHaveLength(2)
-    expect(kit.progress.getAll()).toHaveLength(1)
+    expect(kit.transcription.calls()).toHaveLength(1)
+    expect(kit.progress.get()).toHaveLength(1)
   })
 
-  it('keeps expected stops silent — offline heals on the next trigger', async () => {
+  it('retry forces one pass on a failed memo', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
+    subject.start()
+    await flush()
+    kit.transcription.setResult('memo transcript')
+
+    await subject.retry(MEMO.base)
+
+    expect(kit.transcription.calls()).toHaveLength(2)
+    expect(kit.noteFile.getWrites(MEMO.notePath)[0]).toContain('memo transcript')
+  })
+
+  it('settles a retry when the session is disposed', async () => {
+    const { kit, subject } = await open()
+    kit.addRecording(MEMO.audioPath)
+    kit.transcription.setResult(() => new Promise<string>(noop))
+    subject.start()
+    await flush()
+
+    const retried = subject.retry(MEMO.base)
+    subject.dispose()
+
+    await expect(retried).resolves.toBeUndefined()
+  })
+
+  it('keeps expected stops silent', async () => {
     const { kit, subject } = await open()
     kit.addRecording(MEMO.audioPath)
     kit.transcription.setResult(() => Promise.reject(new AppError('network', 'provider down')))
@@ -215,7 +281,7 @@ describe('AudioMemoTranscriptionService.openSession', () => {
     await flush()
 
     expect(kit.transcription.calls()).toHaveLength(1)
-    expect(kit.progress.getAll()).toEqual([])
+    expect(kit.progress.get()).toEqual([])
   })
 
   it('dispose detaches every trigger and flips the pass abort gate', async () => {

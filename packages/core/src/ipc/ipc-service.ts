@@ -1,3 +1,4 @@
+import type { AssetReadBinaryArgs, Commands, EventName } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import type { ZodType } from 'zod'
 import type { LoggerService } from '../ports/logger-service.ts'
@@ -5,31 +6,45 @@ import { AppError, toAppError } from '../errors.ts'
 import type { Unlisten } from '../unlisten.ts'
 
 /**
- * The shell's broadcast after an index write command commits.
+ * The shell's broadcast to every window after note rows of the index were
+ * committed. Its payload is an `IndexCommitted`.
  */
-export const INDEX_WRITTEN_EVENT = 'index:written'
+export const INDEX_COMMITTED_EVENT = 'index:committed' satisfies EventName
+
+/**
+ * A command from the generated command table: the Rust core, the desktop
+ * shell or the Swift shell answers it.
+ */
+export type CommandName = keyof Commands
+
+/**
+ * The arguments of command `C`, as Rust deserializes them. Read-only, so
+ * callers can pass read-only arrays.
+ */
+export type CommandArgs<C extends CommandName> = DeepReadonly<Commands[C]['args']>
+
+type DeepReadonly<T> = T extends (infer Item)[]
+  ? readonly DeepReadonly<Item>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T
+
+export type CommandResult<C extends CommandName> = Commands[C]['result']
 
 /**
  * The raw transport a host implements: the desktop app adapts Tauri's
  * `invoke`/`listen`, plain-browser dev installs an in-memory bridge, and
- * tests use a fake. {@link createIpcBridgeService} wraps it with validation
- * and error coercion.
+ * tests use a fake. {@link createIpcBridgeService} wraps it with the
+ * command table's types and error coercion.
  */
 export interface IpcBridge {
-  /**
-   * Invoke a native command, resolving with its raw (untyped) response.
-   */
   invoke(command: string, args: Record<string, unknown>): Promise<unknown>
-  /**
-   * Subscribe to a native event stream, resolving with an unlisten function.
-   */
   listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten>
   /**
-   * Invoke a native command with a **raw binary body** instead of JSON args —
-   * asset bytes cross the IPC without base64 inflation. Since a raw body
-   * carries no args, per-call metadata travels in `headers`. Optional: hosts
-   * without a binary transport simply don't stream assets; `callBinary`
-   * throws loudly rather than degrading.
+   * Invoke a native command with a raw binary body instead of JSON args, so
+   * asset bytes cross the IPC without base64 inflation. A raw body carries no
+   * args, so per-call metadata travels in `headers`. Hosts without it cannot
+   * stream assets, and `callBinary` throws there.
    */
   invokeBinary?: (
     command: string,
@@ -37,9 +52,8 @@ export interface IpcBridge {
     headers: Record<string, string>,
   ) => Promise<unknown>
   /**
-   * Attach a handler to a plugin's event stream, Tauri's
-   * `addPluginListener` channel (`recordingLevel`, ...), which is distinct
-   * from the global event bus behind {@link listen}.
+   * Attach a handler to a plugin's event stream (`recordingLevel`, ...),
+   * which is distinct from the global event bus behind {@link listen}.
    */
   listenPlugin?: (
     plugin: string,
@@ -49,13 +63,11 @@ export interface IpcBridge {
 }
 
 /**
- * A live plugin-event subscription. Registration is asynchronous (an IPC
- * round-trip) and shared per event, so the two concerns are split: `ready`
- * reports the (possibly shared) registration outcome; `unlisten` is a
- * purely local, synchronous detach from the fan-out. There is no native
- * unregistration that could fail: the underlying listener is kept for the
- * service's lifetime. Callers should observe `ready`
- * (`void sub.ready.catch(...)`) to log a host without the event stream.
+ * A live plugin-event subscription. Registration is an asynchronous IPC
+ * round-trip shared per event: `ready` reports its (possibly shared) outcome,
+ * and `unlisten` is a local, synchronous detach from the fan-out. The native
+ * listener stays for the service's lifetime. Observe `ready` to log a host
+ * without the event stream.
  */
 export interface PluginSubscription {
   ready: Promise<void>
@@ -63,36 +75,42 @@ export interface PluginSubscription {
 }
 
 /**
- * The typed IPC boundary: the single place where an untyped native response
- * becomes a validated domain value. Every failure is an {@link AppError}: a
- * rejected command is coerced via {@link toAppError}; a response that doesn't
- * match its schema becomes a `parse` error.
+ * The typed IPC boundary. Arguments and results have the command table's
+ * types. Every failure is an {@link AppError}: a rejected command is coerced
+ * via {@link toAppError}, and a response that does not match an optional
+ * schema becomes a `parse` error.
  */
 export interface IpcBridgeService {
   /**
-   * Invoke a `#[tauri::command]` (snake_case name) and validate the response.
-   * The schema input is `unknown`, not `TOutput`: schemas that normalize
-   * (`.catch`, `.default`) have a wider input type than output.
+   * Invoke a command from the generated command table. The arguments and the
+   * result have the types Rust declares, so the result needs no schema.
    */
-  call<TOutput>(
-    command: string,
-    args: Record<string, unknown>,
+  call<C extends CommandName>(command: C, args: CommandArgs<C>): Promise<CommandResult<C>>
+  /**
+   * Invoke a command from the command table and check its result with a zod
+   * schema: for data from disk or the network, or checks stricter than the
+   * Rust type.
+   */
+  call<C extends CommandName, TOutput>(
+    command: C,
+    args: CommandArgs<C>,
     schema: ZodType<TOutput, unknown>,
   ): Promise<TOutput>
   /**
-   * {@link call}'s binary sibling: the payload is a raw byte body with
+   * Invoke `asset_read_binary`, whose reply is raw bytes. Rejects with a
+   * `parse` {@link AppError} when the reply is not an `ArrayBuffer`.
+   */
+  callBytes(command: 'asset_read_binary', args: AssetReadBinaryArgs): Promise<ArrayBuffer>
+  /**
+   * Invoke `asset_upload_append`, whose payload is a raw byte body with
    * per-call metadata in `headers`. Rejects with an `io` {@link AppError}
    * when the transport has no binary path.
    */
-  callBinary<TOutput>(
-    command: string,
+  callBinary(
+    command: 'asset_upload_append',
     body: Uint8Array,
     headers: Record<string, string>,
-    schema: ZodType<TOutput, unknown>,
-  ): Promise<TOutput>
-  /**
-   * Subscribe to a native event stream, resolving with an unlisten function.
-   */
+  ): Promise<void>
   listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten>
   /**
    * Attach a raw handler to a plugin event stream. Rejects with an `io`
@@ -112,9 +130,6 @@ export interface IpcBridgeService {
     schema: ZodType<Payload, unknown>,
     handler: (payload: Payload) => void,
   ): PluginSubscription
-  /**
-   * True when the transport can carry raw binary bodies.
-   */
   readonly hasBinaryTransport: boolean
 }
 
@@ -141,37 +156,46 @@ class IpcBridgeServiceImpl implements IpcBridgeService {
     this.hasBinaryTransport = deps.transport.invokeBinary !== undefined
   }
 
-  async call<TOutput>(
-    command: string,
-    args: Record<string, unknown>,
-    schema: ZodType<TOutput, unknown>,
-  ): Promise<TOutput> {
-    let raw: unknown
+  async call(
+    command: CommandName,
+    args: Readonly<Record<string, unknown>>,
+    schema?: ZodType,
+  ): Promise<unknown> {
+    const raw = await this.#invoke(command, args)
+    // Rust generates the result type from the value it serializes.
+    return schema === undefined ? raw : parseResponse(command, raw, schema)
+  }
+
+  async callBytes(command: 'asset_read_binary', args: AssetReadBinaryArgs): Promise<ArrayBuffer> {
+    const raw = await this.#invoke(command, args)
+    if (!(raw instanceof ArrayBuffer)) {
+      throw new AppError('parse', `"${command}" answered no bytes`)
+    }
+    return raw
+  }
+
+  async #invoke(command: string, args: Readonly<Record<string, unknown>>): Promise<unknown> {
     try {
-      raw = await this.#deps.transport.invoke(command, args)
+      return await this.#deps.transport.invoke(command, args)
     } catch (error) {
       throw toAppError(error)
     }
-    return parseResponse(command, raw, schema)
   }
 
-  async callBinary<TOutput>(
-    command: string,
+  async callBinary(
+    command: 'asset_upload_append',
     body: Uint8Array,
     headers: Record<string, string>,
-    schema: ZodType<TOutput, unknown>,
-  ): Promise<TOutput> {
+  ): Promise<void> {
     const { transport } = this.#deps
     if (transport.invokeBinary === undefined) {
       throw new AppError('io', `the installed IPC bridge has no binary transport for "${command}"`)
     }
-    let raw: unknown
     try {
-      raw = await transport.invokeBinary(command, body, headers)
+      await transport.invokeBinary(command, body, headers)
     } catch (error) {
       throw toAppError(error)
     }
-    return parseResponse(command, raw, schema)
   }
 
   listen(event: string, handler: (payload: unknown) => void): Promise<Unlisten> {
@@ -243,11 +267,7 @@ class IpcBridgeServiceImpl implements IpcBridgeService {
   }
 }
 
-function parseResponse<TOutput>(
-  command: string,
-  raw: unknown,
-  schema: ZodType<TOutput, unknown>,
-): TOutput {
+function parseResponse<TOutput>(command: string, raw: unknown, schema: ZodType<TOutput>): TOutput {
   const result = schema.safeParse(raw)
   if (!result.success) {
     throw new AppError(
@@ -278,9 +298,6 @@ export interface FanOut<T> {
    * the last detach stops it.
    */
   subscribe(handler: (value: T) => void): Unlisten
-  /**
-   * Deliver `value` to every current handler.
-   */
   emit(value: T): void
 }
 

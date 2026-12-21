@@ -1,6 +1,6 @@
 # Plan 18 — Tasks (post-release add-on)
 
-**Goal:** Port V1's third center of gravity — tasks embedded in notes, collected into
+**Goal:** Port Reflect Classic's third center of gravity — tasks embedded in notes, collected into
 one view — as a **lightweight markdown-backed projection**, per the decision docs
 (grounding brief §9.7 Option A: aggregate, schedule, complete; never a task manager).
 A task is a round Meowdown checkbox in a note (`+ [ ]` / `+ [x]`); the Tasks view is
@@ -12,7 +12,7 @@ Square checklist checkboxes (`- [ ]` / `- [x]`) stay in the note and do not aggr
 **Depends on:** Plan 03 (parser/extraction), Plan 04 (index + watcher), Plan 05
 (editor; step 8's upstream blocker is now **cleared** — see below), Plan 06 (daily
 dates), Plan 08 (commands/palette), Plan 17 (path-keyed projections survive moves).
-**Unlocks:** the V1 daily-capture → task-recall loop; future AI task extraction
+**Unlocks:** the Reflect Classic daily-capture → task-recall loop; future AI task extraction
 (grounding brief §9.6) over a real projection.
 
 ## What changed since tasks were deferred
@@ -44,15 +44,15 @@ markers in markdown, AI task extraction (later, over this projection), CLI
   typed-entity layer: the files stay meaningful in Meowdown and any markdown tool
   that preserves list markers. Lezer parses these as `Task`/`TaskMarker` via the
   GFM extension in `grammar.ts`; Reflect additionally checks the physical list marker.
-- **V1's task-vs-checklist distinction maps to marker shape.** Round task checkboxes
+- **Reflect Classic's task-vs-checklist distinction maps to marker shape.** Round task checkboxes
   (`+ [ ]`) aggregate into Tasks. Square checklist checkboxes (`- [ ]`, `* [ ]`, and
   ordered checkbox items) remain ordinary note checklists and are excluded from the
   projection. No frontmatter opt-out or markdown migration is needed.
-- **Scheduling is association, not metadata** — V1's own mechanism (scheduling a task
+- **Scheduling is association, not metadata** — Reflect Classic's own mechanism (scheduling a task
   inserted a daily-note backlink) restated in markdown. Scheduled date resolution, in
   order: (1) the first `[[YYYY-MM-DD]]` wiki link inside the item; (2) for tasks in a
   daily note, the note's own date (a task jotted today is "today", and becomes overdue
-  tomorrow — the V1 "current daily context" behavior); (3) unscheduled. Rescheduling
+  tomorrow — the Reflect Classic "current daily context" behavior); (3) unscheduled. Rescheduling
   *is* editing the date link.
 - **The `tasks` table is a pure projection** (rebuildable, wiped + rebuilt on schema
   bump), keyed by `notes(path)` with `ON UPDATE CASCADE ON DELETE CASCADE` like the
@@ -67,7 +67,7 @@ markers in markdown, AI task extraction (later, over this projection), CLI
   the item's first paragraph; a parent task labels its nested subtasks. The Tasks
   view shows one `Parent → Child` row above each consecutive run of rows **of one
   note** with the same visible breadcrumbs, so two notes' `House chore` sections
-  never merge (V1's context-row behavior, not a per-row label). Storage is
+  never merge (Reflect Classic's context-row behavior, not a per-row label). Storage is
   derived projection data: `tasks.breadcrumbs` holds one JSON string array written
   and read only through `encodeTaskBreadcrumbs`/`decodeTaskBreadcrumbs` (mirrored by
   `write.rs`). Task search matches task text, note title, and breadcrumb labels.
@@ -141,7 +141,7 @@ CREATE TABLE tasks (
    (`list` `kind:"task"` / `checked`) already exists; wire interactivity in the
    meowdown surface file (`editor/meowdown.ts` stays the single coupling point):
    checkbox click toggles `checked`; `⌘⏎` toggles the task under the caret and
-   converts a plain bullet to a task (V1 muscle memory) — registered through the
+   converts a plain bullet to a task (Reflect Classic muscle memory) — registered through the
    editor keymap registry (audit meowdown's own bound shortcuts first). Verify
    serialization stays marker-only (`[ ]`↔`[x]`), pinned by round-trip tests.
 
@@ -212,7 +212,7 @@ CREATE TABLE tasks (
   `[X]`→`[x]` and loose single-paragraph lists→tight (accepted, pinned in tests);
   externally-authored files using those shapes open protected today and will continue
   to — note it in docs, don't fight it here.
-- **Scope creep is the historical failure mode** (grounding brief §9.7): V1 grew
+- **Scope creep is the historical failure mode** (grounding brief §9.7): Reflect Classic grew
   task editing inside the view, pending inline task documents, and archive state.
   Everything in **Out** stays out until a deliberate later plan.
 - **Daily-date inheritance might over-schedule** for users who journal tasks in daily

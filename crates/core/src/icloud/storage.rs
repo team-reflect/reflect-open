@@ -1,0 +1,737 @@
+//! iCloud Drive document storage for the mobile graph (Plan 21).
+//!
+//! Per Plan 21 contract 1 the graph lives at `<container>/Documents/<name>/`
+//! in the app's iCloud Drive container (shown as "Reflect" in Files and
+//! Finder), and the OS moves the markdown between devices. Rust owns only the
+//! storage primitives: resolving the container, finding graphs inside it, and
+//! nudging undownloaded files ("dataless" `.icloud` placeholders) onto the
+//! device. Which root the graph opens in is frontend policy (`GraphProvider`
+//! and the onboarding screen).
+
+use std::path::{Path, PathBuf};
+
+use reflect_types::{AppError, AppResult, IcloudStatus, MobileStorageInfo};
+
+use crate::Core;
+
+/// The graph directory name used when a nameless root is adopted into the
+/// container. It reads as `iCloud Drive → Reflect → Notes` in Files and
+/// Finder, and becomes the graph's display name. The onboarding default lives
+/// frontend-side as `DEFAULT_ICLOUD_GRAPH_NAME`.
+const DEFAULT_ICLOUD_GRAPH_DIR: &str = "Notes";
+
+impl Core {
+    /// Command: resolve the mobile storage locations. Mobile-only; desktop picks
+    /// its graph folders through the chooser and has no fixed roots.
+    ///
+    /// Runs on a blocking thread: the first `URLForUbiquityContainerIdentifier`
+    /// call may extend the app sandbox and touch the network, and Apple forbids
+    /// it on the main thread.
+    pub async fn mobile_storage(&self) -> AppResult<MobileStorageInfo> {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        {
+            let local = self
+                .config
+                .document_dir
+                .clone()
+                .ok_or_else(|| AppError::io("no documents directory"))?;
+            self.spawn_blocking(move || {
+                let documents = platform::ubiquity_documents_dir();
+                let icloud_graph_roots = documents
+                    .as_deref()
+                    .map(find_graph_dirs)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|dir| dir.to_string_lossy().into_owned())
+                    .collect();
+                Ok(MobileStorageInfo {
+                    local_root: local.to_string_lossy().into_owned(),
+                    icloud_documents_root: documents.map(|dir| dir.to_string_lossy().into_owned()),
+                    icloud_graph_roots,
+                })
+            })
+            .await
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        {
+            Err(AppError::Unknown {
+                message: "mobile_storage is mobile-only".into(),
+            })
+        }
+    }
+}
+
+impl Core {
+    /// Command: ask iCloud to download every not-yet-local file under `root`,
+    /// returning how many placeholders were found. iCloud does not pull files
+    /// down eagerly on iOS, so an edit made on the Mac exists only as a
+    /// `.name.md.icloud` stub until something requests it. The frontend calls
+    /// this once per open/resume for iCloud graphs; while the count stays above
+    /// zero it polls [`Core::icloud_pending_count`], which never re-requests.
+    ///
+    /// `notes_only` restricts the request (and the count) to eligible Markdown
+    /// notes ([`placeholder_in_note_scope`]). A first sync requests notes
+    /// first, then makes one `notes_only: false` call once the note count
+    /// reaches zero. Requesting everything at once puts the asset downloads
+    /// under the first index pass, and the app crawls until they drain.
+    pub async fn icloud_download_pending(&self, root: String, notes_only: bool) -> AppResult<u32> {
+        self.spawn_blocking(move || Ok(platform::pending_walk(Path::new(&root), true, notes_only)))
+            .await
+    }
+}
+
+impl Core {
+    /// Command: the app-sandbox `Documents/` root alone, the cheap half of
+    /// [`Core::mobile_storage`]. On a fresh install the first
+    /// `URLForUbiquityContainerIdentifier` call provisions the container and
+    /// may touch the network; the local root needs none of that. Like every
+    /// container path, derive it fresh and never persist it.
+    pub fn mobile_storage_local(&self) -> AppResult<String> {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        {
+            let local = self
+                .config
+                .document_dir
+                .clone()
+                .ok_or_else(|| AppError::io("no documents directory"))?;
+            Ok(local.to_string_lossy().into_owned())
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        {
+            Err(AppError::Unknown {
+                message: "mobile_storage_local is mobile-only".into(),
+            })
+        }
+    }
+}
+
+impl Core {
+    /// Command: count the `.icloud` placeholders under `root` without requesting
+    /// anything. The poll loop calls this on every tick, and the open/resume
+    /// nudge and the metadata watch already own the requests. `notes_only`
+    /// matches the scope the nudge requested, so the poll drains when the
+    /// notes are in.
+    pub async fn icloud_pending_count(&self, root: String, notes_only: bool) -> AppResult<u32> {
+        self.spawn_blocking(move || Ok(platform::pending_walk(Path::new(&root), false, notes_only)))
+            .await
+    }
+
+    /// Command: the path of the first evicted note under `root`, or `None`
+    /// when every note is local.
+    pub async fn icloud_first_pending(&self, root: String) -> AppResult<Option<String>> {
+        self.spawn_blocking(move || Ok(platform::first_pending(Path::new(&root))))
+            .await
+    }
+}
+
+/// Whether a placeholder found under `rel_dir` (the stub's directory,
+/// graph-relative) standing for `target` falls in the notes-only download
+/// scope: an eligible Markdown note anywhere in the vault (the shared
+/// `reflect-graph-paths` policy). Assets, audio memos, and anything else
+/// wait for the follow-up full-scope request.
+///
+/// Compiled off Apple targets only for tests, because the platform walk has
+/// no non-Apple twin.
+#[cfg(any(target_os = "ios", target_os = "macos", test))]
+fn placeholder_in_note_scope(rel_dir: &Path, target: &str) -> bool {
+    reflect_graph_paths::wire_path(&rel_dir.join(target))
+        .is_some_and(|wire| reflect_graph_paths::is_note(&wire))
+}
+
+/// Every existing graph among the container `Documents/` subdirectories,
+/// name-sorted.
+fn find_graph_dirs(documents: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(documents) else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<PathBuf> = entries
+        .flatten()
+        // `file_type` never follows: a symlinked candidate could point out
+        // of the container and must not be offered as a graph.
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .filter(|path| dir_has_notes(path))
+        .collect();
+    dirs.sort();
+    dirs
+}
+
+/// True when `root` already contains note files (downloaded, or eviction
+/// placeholders, which the shared walk lists as their logical file).
+///
+/// Walks for notes rather than requiring `.reflect/meta.json`: the index
+/// directory is excluded from sync on purpose, so a synced-down graph
+/// arrives as bare Markdown content.
+fn dir_has_notes(root: &Path) -> bool {
+    !reflect_graph_paths::walk_catalog(root).notes.is_empty()
+}
+
+/// Ask iCloud to (re)download one item, best-effort. iOS never downloads
+/// content on its own, so without a live nudge a Mac edit stays a dataless
+/// placeholder until the next app resume. Requesting an in-flight download is
+/// a no-op for the OS.
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+pub(crate) fn request_download(abs: &Path) {
+    let manager = objc2_foundation::NSFileManager::defaultManager();
+    let _ = platform::start_download(&manager, abs);
+}
+
+/// No iCloud off Apple platforms; requesting a download is a no-op.
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
+pub(crate) fn request_download(_abs: &Path) {}
+
+impl Core {
+    /// Command: request iCloud downloads for specific graph-relative paths in the
+    /// active graph, for evicted notes whose stored rows are missing or stale.
+    /// Unlike [`Core::icloud_download_pending`], this fetches only the content
+    /// the index lacks, so Optimize Mac Storage stays respected. Resolves
+    /// against the current root: a request surviving a graph switch becomes a
+    /// harmless download nudge, never a read. Paths outside the graph are
+    /// logged and skipped. Returns how many requests were issued.
+    pub async fn icloud_request_downloads(&self, paths: Vec<String>) -> AppResult<u32> {
+        let root = reflect_graph_io::current_root(&self.graph)?;
+        self.spawn_blocking(move || {
+            let mut requested: u32 = 0;
+            for path in &paths {
+                match reflect_graph_io::resolve(&root, path) {
+                    Ok(abs) => {
+                        request_download(&abs);
+                        requested += 1;
+                    }
+                    Err(err) => {
+                        tracing::warn!(%path, ?err, "refusing download request outside the graph");
+                    }
+                }
+            }
+            Ok(requested)
+        })
+        .await
+    }
+}
+
+/// The app container's `Documents/` directory as a pure lookup that creates
+/// nothing. Can block on first use while the OS initializes the container, so
+/// call it off the main thread.
+pub(crate) fn ubiquity_documents_path() -> Option<PathBuf> {
+    platform::ubiquity_documents_path()
+}
+
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+mod platform {
+    use std::ops::ControlFlow;
+    use std::path::{Path, PathBuf};
+
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+
+    /// The container's `Documents/` directory, created if missing. `None`
+    /// when iCloud Drive is unavailable (signed out, entitlement missing).
+    pub fn ubiquity_documents_dir() -> Option<PathBuf> {
+        let documents = ubiquity_documents_path()?;
+        if let Err(err) = std::fs::create_dir_all(&documents) {
+            tracing::warn!(%err, "failed to create iCloud Documents directory");
+            return None;
+        }
+        Some(documents)
+    }
+
+    /// The same path without creating anything. Creating `Documents/` plants a
+    /// user-visible "Reflect" folder in iCloud Drive, so only adoption and
+    /// mobile storage may create it.
+    pub fn ubiquity_documents_path() -> Option<PathBuf> {
+        let manager = NSFileManager::defaultManager();
+        let container = manager.URLForUbiquityContainerIdentifier(None)?;
+        let path = container.path()?.to_string();
+        Some(PathBuf::from(path).join("Documents"))
+    }
+
+    /// Count the evicted files under `root` and, with `nudge`, request a
+    /// download for each. `notes_only` restricts both to eligible notes
+    /// ([`super::placeholder_in_note_scope`]).
+    pub fn pending_walk(root: &Path, nudge: bool, notes_only: bool) -> u32 {
+        let manager = NSFileManager::defaultManager();
+        let mut pending = 0;
+        let _ = walk_pending(root, notes_only, |stub, logical| {
+            pending += 1;
+            if nudge && !start_download(&manager, stub) {
+                // Some iOS releases want the logical URL, not the stub
+                // (a no-op retry for the dataless form, where the two
+                // paths coincide).
+                start_download(&manager, &logical);
+            }
+            ControlFlow::<()>::Continue(())
+        });
+        pending
+    }
+
+    /// The logical path of the first evicted note under `root`. The walk
+    /// stops at the first match.
+    pub fn first_pending(root: &Path) -> Option<String> {
+        walk_pending(root, true, |_, logical| {
+            ControlFlow::Break(logical.to_string_lossy().into_owned())
+        })
+        .break_value()
+    }
+
+    /// Walk `root` and call `visit` with the entry path and the logical path
+    /// of each evicted file: a legacy `.icloud` stub (spotted by name) or a
+    /// modern dataless file (spotted by kernel flag).
+    ///
+    /// The type check rides the `readdir` record (never a second stat), and
+    /// sync-excluded directories ([`super::local_only_name`], notably a backup
+    /// repo's `.git/`) are never entered, since iCloud holds no placeholder
+    /// under them.
+    fn walk_pending<B>(
+        root: &Path,
+        notes_only: bool,
+        mut visit: impl FnMut(&Path, PathBuf) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                // Never follow links: they can loop or point out of the graph.
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                if kind.is_symlink() {
+                    continue;
+                }
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if kind.is_dir() {
+                    if !super::local_only_name(&name) {
+                        stack.push(entry.path());
+                    }
+                    continue;
+                }
+                let target = match reflect_graph_paths::icloud_placeholder_target(&name) {
+                    Some(target) => target.to_string(),
+                    None => {
+                        let dataless = entry
+                            .metadata()
+                            .map(|meta| reflect_graph_paths::is_dataless(&meta))
+                            .unwrap_or(false);
+                        if !dataless {
+                            continue;
+                        }
+                        // A dataless file *is* its own logical file.
+                        name.into_owned()
+                    }
+                };
+                if notes_only {
+                    let in_scope = dir
+                        .strip_prefix(root)
+                        .is_ok_and(|rel_dir| super::placeholder_in_note_scope(rel_dir, &target));
+                    if !in_scope {
+                        continue;
+                    }
+                }
+                visit(&entry.path(), dir.join(&target))?;
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
+    pub(crate) fn start_download(manager: &NSFileManager, path: &Path) -> bool {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+        match manager.startDownloadingUbiquitousItemAtURL_error(&url) {
+            Ok(()) => true,
+            Err(err) => {
+                tracing::warn!(path = %path.display(), %err, "iCloud download request failed");
+                false
+            }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
+mod platform {
+    use std::path::{Path, PathBuf};
+
+    /// No iCloud Drive container off Apple platforms (Android, and
+    /// Windows/Linux desktop builds).
+    pub fn ubiquity_documents_dir() -> Option<PathBuf> {
+        None
+    }
+
+    /// No container to look up either.
+    pub fn ubiquity_documents_path() -> Option<PathBuf> {
+        None
+    }
+
+    /// Nothing to download without a container.
+    pub fn pending_walk(_root: &Path, _nudge: bool, _notes_only: bool) -> u32 {
+        0
+    }
+
+    /// Nothing is evicted without a container.
+    pub fn first_pending(_root: &Path) -> Option<String> {
+        None
+    }
+}
+
+impl Core {
+    /// Command: can this build reach the iCloud container? Runs on a blocking
+    /// thread because the first `URLForUbiquityContainerIdentifier` call may
+    /// extend the sandbox and touch the network, which Apple forbids on the
+    /// main thread.
+    pub async fn icloud_status(&self) -> AppResult<IcloudStatus> {
+        self.spawn_blocking(|| {
+            let documents = platform::ubiquity_documents_dir();
+            let existing_graph_roots = documents
+                .as_deref()
+                .map(find_graph_dirs)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|dir| dir.to_string_lossy().into_owned())
+                .collect();
+            Ok(IcloudStatus {
+                available: documents.is_some(),
+                documents_root: documents.map(|dir| dir.to_string_lossy().into_owned()),
+                existing_graph_roots,
+            })
+        })
+        .await
+    }
+}
+
+impl Core {
+    /// Command: copy the open graph into the iCloud container (Plan 21, the
+    /// desktop move-in) and return the new root. The copy is verified by file
+    /// count and byte totals. The original graph stays at its old path as the
+    /// recovery copy; the caller re-opens at the returned root, which
+    /// re-bootstraps `.reflect/` and rebuilds the index there.
+    ///
+    /// `.reflect/` and `.git/` are not copied: the index is rebuildable, and a
+    /// backup repo must never ride a file-sync provider. The caller first
+    /// disconnects any Git remote, because iCloud sync and a Git remote are
+    /// mutually exclusive per graph (Plan 21).
+    pub async fn icloud_adopt_graph(&self, generation: u64) -> AppResult<String> {
+        let root = reflect_graph_io::root_for_generation(&self.graph, generation)?;
+        self.spawn_blocking(move || adopt_graph(&root)).await
+    }
+}
+
+fn adopt_graph(root: &Path) -> AppResult<String> {
+    let documents = platform::ubiquity_documents_dir().ok_or_else(|| {
+        AppError::io("iCloud Drive is unavailable — sign in to iCloud and try again")
+    })?;
+    let name = root
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| DEFAULT_ICLOUD_GRAPH_DIR.to_string());
+    let target = documents.join(&name);
+    if dir_has_notes(&target) {
+        return Err(AppError::io(format!(
+            "iCloud Drive already contains a graph named \"{name}\" — open that one instead, or rename one of the two"
+        )));
+    }
+    adopt_into(root, &target)?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
+/// Copy and verify, removing a half-copied tree on failure so `dir_has_notes`
+/// does not refuse every retry. The target is removed only when it was
+/// missing or empty before; a pre-existing non-empty folder is never deleted.
+fn adopt_into(root: &Path, target: &Path) -> AppResult<()> {
+    let target_was_fresh = !target.exists()
+        || std::fs::read_dir(target)
+            .map(|mut entries| entries.next().is_none())
+            .unwrap_or(false);
+    let outcome = copy_and_verify(root, target);
+    if outcome.is_err() && target_was_fresh {
+        let _ = std::fs::remove_dir_all(target); // best-effort retry hygiene
+    }
+    outcome
+}
+
+/// The copy and verification half of [`adopt_into`], so its failure paths
+/// share one cleanup decision.
+fn copy_and_verify(root: &Path, target: &Path) -> AppResult<()> {
+    let copied = copy_graph_tree(root, target)?;
+    let landed = count_graph_tree(target)?;
+    if copied != landed {
+        return Err(AppError::io(format!(
+            "the iCloud copy did not verify (copied {} files / {} bytes, found {} / {}); the original graph is untouched",
+            copied.0, copied.1, landed.0, landed.1
+        )));
+    }
+    Ok(())
+}
+
+/// Names that never ride a file-sync provider: the rebuildable local state,
+/// the backup repo, and OS litter. A move-in leaves them behind
+/// ([`copy_graph_tree`]), and the pending-download walk never descends into
+/// them. `.reflect/` and `.git/` are marked sync-excluded at bootstrap
+/// (`reflect_graph_io::io::mark_dir_local_only`), so iCloud holds no placeholder under
+/// either.
+fn local_only_name(name: &str) -> bool {
+    matches!(name, ".reflect" | ".git" | ".DS_Store")
+}
+
+/// Recursively copy the graph tree, returning `(files, bytes)` copied.
+fn copy_graph_tree(source: &Path, target: &Path) -> AppResult<(u64, u64)> {
+    std::fs::create_dir_all(target)?;
+    let mut files = 0u64;
+    let mut bytes = 0u64;
+    let mut stack = vec![(source.to_path_buf(), target.to_path_buf())];
+    while let Some((from_dir, to_dir)) = stack.pop() {
+        for entry in std::fs::read_dir(&from_dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if local_only_name(&name.to_string_lossy()) {
+                continue;
+            }
+            let file_type = entry.file_type()?;
+            if file_type.is_symlink() {
+                continue; // never follow links out of the graph
+            }
+            let from = entry.path();
+            let to = to_dir.join(&name);
+            if file_type.is_dir() {
+                std::fs::create_dir_all(&to)?;
+                stack.push((from, to));
+            } else {
+                bytes += std::fs::copy(&from, &to)?;
+                files += 1;
+            }
+        }
+    }
+    Ok((files, bytes))
+}
+
+/// Count `(files, bytes)` in a copied tree, with the same skip rules.
+fn count_graph_tree(root: &Path) -> AppResult<(u64, u64)> {
+    let mut files = 0u64;
+    let mut bytes = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            if local_only_name(&entry.file_name().to_string_lossy()) {
+                continue;
+            }
+            let file_type = entry.file_type()?;
+            if file_type.is_symlink() {
+                continue;
+            }
+            if file_type.is_dir() {
+                stack.push(entry.path());
+            } else {
+                files += 1;
+                bytes += entry.metadata()?.len();
+            }
+        }
+    }
+    Ok((files, bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn find_graph_dirs_lists_directories_with_notes() {
+        let documents = tempfile::tempdir().expect("tempdir");
+        assert_eq!(find_graph_dirs(documents.path()), Vec::<PathBuf>::new());
+
+        // An empty graph dir (e.g. created then abandoned) is not a graph.
+        std::fs::create_dir_all(documents.path().join("Empty/daily")).expect("mkdir");
+        assert_eq!(find_graph_dirs(documents.path()), Vec::<PathBuf>::new());
+
+        std::fs::create_dir_all(documents.path().join("Notes/daily")).expect("mkdir");
+        std::fs::write(documents.path().join("Notes/daily/2026-07-04.md"), b"# hi").expect("write");
+        assert_eq!(
+            find_graph_dirs(documents.path()),
+            vec![documents.path().join("Notes")]
+        );
+
+        // Deterministic under multiple graphs: all of them, name-sorted;
+        // eviction placeholders count as notes.
+        std::fs::create_dir_all(documents.path().join("Archive/notes")).expect("mkdir");
+        std::fs::write(
+            documents.path().join("Archive/notes/.old.md.icloud"),
+            b"stub",
+        )
+        .expect("write");
+        assert_eq!(
+            find_graph_dirs(documents.path()),
+            vec![
+                documents.path().join("Archive"),
+                documents.path().join("Notes")
+            ]
+        );
+    }
+
+    #[test]
+    fn adopt_copy_skips_local_state_and_verifies() {
+        let source = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(source.path().join("notes")).expect("mkdir");
+        std::fs::create_dir_all(source.path().join(".reflect")).expect("mkdir");
+        std::fs::create_dir_all(source.path().join(".git")).expect("mkdir");
+        std::fs::write(source.path().join("notes/a.md"), b"# A").expect("write");
+        std::fs::write(source.path().join(".reflect/index.sqlite"), b"db").expect("write");
+        std::fs::write(source.path().join(".git/HEAD"), b"ref").expect("write");
+        std::fs::write(source.path().join(".DS_Store"), b"junk").expect("write");
+
+        let container = tempfile::tempdir().expect("tempdir");
+        let target = container.path().join("Notes");
+        let copied = copy_graph_tree(source.path(), &target).expect("copy");
+        assert_eq!(copied, (1, 3)); // the note alone
+        assert_eq!(count_graph_tree(&target).expect("count"), copied);
+        assert_eq!(
+            std::fs::read_to_string(target.join("notes/a.md")).expect("read"),
+            "# A"
+        );
+        assert!(!target.join(".reflect").exists());
+        assert!(!target.join(".git").exists());
+        assert!(!target.join(".DS_Store").exists());
+    }
+
+    /// The pending walk counts placeholders anywhere in the graph but never
+    /// descends into `.git/` or `.reflect/`, which are marked local-only at
+    /// bootstrap.
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    #[test]
+    fn pending_walk_skips_sync_excluded_directories() {
+        let root = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(root.path().join("notes")).expect("mkdir");
+        std::fs::create_dir_all(root.path().join(".git/objects")).expect("mkdir");
+        std::fs::create_dir_all(root.path().join(".reflect/tmp")).expect("mkdir");
+        std::fs::write(root.path().join("notes/.a.md.icloud"), b"stub").expect("write");
+        std::fs::write(root.path().join("notes/b.md"), b"# B").expect("write");
+        // Placeholder-shaped names under excluded dirs must not be reached.
+        std::fs::write(root.path().join(".git/objects/.x.md.icloud"), b"stub").expect("write");
+        std::fs::write(root.path().join(".reflect/tmp/.y.md.icloud"), b"stub").expect("write");
+
+        assert_eq!(platform::pending_walk(root.path(), false, false), 1);
+    }
+
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    #[test]
+    fn first_pending_finds_an_evicted_note() {
+        let root = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(root.path().join("notes")).expect("mkdir");
+        std::fs::write(root.path().join("notes/b.md"), b"# B").expect("write");
+        assert_eq!(platform::first_pending(root.path()), None);
+
+        std::fs::write(root.path().join("notes/.a.md.icloud"), b"stub").expect("write");
+        let expected = root
+            .path()
+            .join("notes/a.md")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(platform::first_pending(root.path()), Some(expected));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_adopt_cleans_a_fresh_target_so_retries_work() {
+        use std::os::unix::fs::PermissionsExt;
+
+        // An unreadable source subdir aborts the copy partway (CI runners
+        // and dev machines don't run tests as root).
+        let source = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(source.path().join("notes")).expect("mkdir");
+        std::fs::write(source.path().join("notes/a.md"), b"# A").expect("write");
+        let locked = source.path().join("zz-locked");
+        std::fs::create_dir_all(&locked).expect("mkdir");
+        std::fs::write(locked.join("f.md"), b"x").expect("write");
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+
+        let container = tempfile::tempdir().expect("tempdir");
+        let target = container.path().join("Notes");
+        let result = adopt_into(source.path(), &target);
+
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod back");
+        assert!(result.is_err());
+        // The half-copied tree is gone, so dir_has_notes allows the retry.
+        assert!(!target.exists(), "partial adopt tree left behind");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_adopt_never_deletes_a_preexisting_folder() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let source = tempfile::tempdir().expect("tempdir");
+        let locked = source.path().join("zz-locked");
+        std::fs::create_dir_all(&locked).expect("mkdir");
+        std::fs::write(locked.join("f.md"), b"x").expect("write");
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+
+        // The target already exists with unrelated content (no notes, so the
+        // has-notes gate upstream allowed the adopt).
+        let container = tempfile::tempdir().expect("tempdir");
+        let target = container.path().join("Notes");
+        std::fs::create_dir_all(&target).expect("mkdir");
+        std::fs::write(target.join("keep.txt"), b"precious").expect("write");
+
+        let result = adopt_into(source.path(), &target);
+
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod back");
+        assert!(result.is_err());
+        assert!(
+            target.join("keep.txt").exists(),
+            "pre-existing content deleted"
+        );
+    }
+
+    #[test]
+    fn dir_has_notes_sees_markdown_and_placeholders() {
+        let root = tempfile::tempdir().expect("tempdir");
+        assert!(!dir_has_notes(root.path()));
+
+        std::fs::create_dir_all(root.path().join("daily")).expect("mkdir");
+        assert!(!dir_has_notes(root.path()));
+
+        std::fs::write(root.path().join("daily/.2026-07-04.md.icloud"), b"stub").expect("write");
+        assert!(dir_has_notes(root.path()));
+
+        let downloaded = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(downloaded.path().join("notes")).expect("mkdir");
+        std::fs::write(downloaded.path().join("notes/idea.md"), b"# hi").expect("write");
+        assert!(dir_has_notes(downloaded.path()));
+    }
+
+    #[test]
+    fn note_scope_covers_markdown_under_note_dirs_only() {
+        // Markdown in the tracked directories (nested included) is in scope.
+        assert!(placeholder_in_note_scope(
+            Path::new("daily"),
+            "2026-07-04.md"
+        ));
+        assert!(placeholder_in_note_scope(Path::new("notes"), "idea.md"));
+        assert!(placeholder_in_note_scope(
+            Path::new("templates"),
+            "meeting.md"
+        ));
+        assert!(placeholder_in_note_scope(
+            Path::new("notes/archive"),
+            "old.md"
+        ));
+        // Adopted vaults keep Markdown anywhere visible: the root and
+        // nested folders are in scope too.
+        assert!(placeholder_in_note_scope(Path::new(""), "README.md"));
+        assert!(placeholder_in_note_scope(
+            Path::new("Projects/deep"),
+            "plan.md"
+        ));
+        // Assets, recordings, non-markdown, and hidden trees wait for the
+        // full-scope follow-up request.
+        assert!(!placeholder_in_note_scope(Path::new("assets"), "photo.png"));
+        assert!(!placeholder_in_note_scope(
+            Path::new("audio-memos"),
+            "memo.m4a"
+        ));
+        assert!(!placeholder_in_note_scope(Path::new("notes"), "photo.png"));
+        assert!(!placeholder_in_note_scope(
+            Path::new(".obsidian"),
+            "note.md"
+        ));
+    }
+}

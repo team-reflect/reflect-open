@@ -3,30 +3,26 @@ import { safeParseJson } from '@reflect/utils'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { HttpService } from '../ports/http-service.ts'
 import { isAppError, AppError } from '../errors.ts'
-import type { Unlisten } from '../unlisten.ts'
+import { WritableStore, type Store } from '../store.ts'
 import type { SecretStoreService } from '../secrets/secret-store-service.ts'
 import type { GitCredential } from './git-repository-service.ts'
 import { apiHeaders, JSON_HEADERS, readJson } from './github-api.ts'
 
 /**
- * The Reflect GitHub App's client id, used by the device flow. Public by
- * design — the device flow needs no client secret, even for refresh, so
- * there is no Reflect-hosted anything and nothing here is sensitive.
- * Registered 2026-06-11 (app id 4032425, owned by team-reflect).
+ * The Reflect GitHub App's client id (app id 4032425, owned by team-reflect).
+ * It is public: the device flow needs no client secret, even for refresh.
  */
 export const GITHUB_APP_CLIENT_ID = 'Iv23liURhf4d0EazsLl4'
 
 /**
- * The app's public slug — `github.com/apps/<slug>`.
+ * The app's public slug: `github.com/apps/<slug>`.
  */
 export const GITHUB_APP_SLUG = 'reflect-github-app'
 
 /**
  * Where the user grants the app access to repositories. Authorization
  * (device flow) and **installation** are separate GitHub App concepts: a
- * user access token can only reach repositories the app is installed on,
- * so a device-flow sign-in that can't see the backup repo sends the user
- * here to grant it.
+ * user access token reaches only repositories the app is installed on.
  */
 export function githubAppInstallUrl(): string {
   return `https://github.com/apps/${GITHUB_APP_SLUG}/installations/new`
@@ -39,7 +35,7 @@ export const GITHUB_AUTH_SECRET = 'github-auth'
 
 /**
  * The stored credential. `pat` covers fine-grained PATs and non-expiring App
- * tokens; `app` carries the 8-hour token + 6-month refresh token pair.
+ * tokens; `app` carries an expiring access token and its refresh token.
  */
 export const githubAuthSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pat'), token: z.string() }),
@@ -100,7 +96,7 @@ export type DevicePollResult =
 
 export interface RunDeviceFlowOptions {
   /**
-   * Called once GitHub issues the code — show it and the verification URI.
+   * Called once GitHub issues the code, to show it and the verification URI.
    */
   onCode: (code: { userCode: string; verificationUri: string }) => void
   /**
@@ -131,9 +127,14 @@ export function githubCredential(token: string): GitCredential {
 }
 
 /**
- * Proactive-refresh margin: refresh when within 5 minutes of expiry.
+ * How long before expiry an app token is refreshed.
  */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000
+
+/**
+ * How long a stored app token must stay valid for a push that may not refresh it.
+ */
+const PEEK_MARGIN_MS = 60 * 1000
 
 function toAuth(
   accessToken: string,
@@ -175,8 +176,7 @@ export interface GithubAuthState {
 /**
  * The one GitHub sign-in of this machine (not graph-scoped), kept in the keychain.
  */
-export interface GithubAuthService {
-  getState: () => GithubAuthState
+export interface GithubAuthService extends Store<GithubAuthState> {
   /**
    * The stored credential, or `null` when absent or unreadable (re-connect). Updates the state.
    */
@@ -190,47 +190,40 @@ export interface GithubAuthService {
    */
   clear(): Promise<void>
   /**
-   * Called after the state changes.
-   */
-  subscribe: (listener: () => void) => Unlisten
-  /**
    * The token for git/API calls, silently refreshing app tokens near expiry.
-   * `null` means not connected — or the refresh token lapsed and the user must
+   * `null` means not connected, or the refresh token lapsed and the user must
    * reconnect.
    */
   getToken(): Promise<string | null>
   /**
-   * Begin the device flow: returns the code to show + where the user enters it.
+   * The stored token without a refresh: `undefined` when an app token
+   * expires within `PEEK_MARGIN_MS`, `null` when none is stored.
    */
+  peekToken(): Promise<string | null | undefined>
   deviceFlowStart(clientId?: string): Promise<DeviceFlowStart>
   /**
    * One poll of the device flow; the caller loops on `pending`/`slowDown`.
    */
   deviceFlowPoll(deviceCode: string, clientId?: string): Promise<DevicePollResult>
   /**
-   * Drive the whole device flow: start it, surface the user code, poll at
-   * GitHub's pace (honoring `slow_down`) until it authorizes — the credential
-   * is persisted to the keychain and returned — or fails. Denial and expiry
-   * throw a AppError('auth'); an abort resolves `null`.
+   * Drive the whole device flow, polling at GitHub's pace (honoring
+   * `slow_down`). On success the credential is saved to the keychain and
+   * returned. Denial and expiry throw `AppError('auth')`; an abort resolves `null`.
    */
   runDeviceFlow(options: RunDeviceFlowOptions): Promise<GithubAuth | null>
   /**
-   * Who the token belongs to (`GET /user` — works with every token type,
-   * including fine-grained PATs). Doubles as instant token validation.
+   * Who the token belongs to. `GET /user` works with every token type,
+   * including fine-grained PATs, so it doubles as token validation.
    */
   getAuthenticatedUser(token: string): Promise<GithubUser>
   /**
-   * Resolves the stored credential to who it belongs to via `GET /user`.
-   * Doubles as token validation — the connect flow calls this right after a
-   * credential is stored so a mistyped token fails at entry ("GitHub rejected
-   * the token") instead of minutes later at the first sync.
+   * Resolves the stored credential to who it belongs to via `GET /user`, so a
+   * mistyped token fails at entry instead of at the first sync.
    *
    * Returns `null` when no credential is stored. A credential GitHub rejects
-   * is **cleared** before the auth error is rethrown — keeping it would make
-   * every later flow skip the sign-in step and fail somewhere worse. The
-   * clear is conditional on the keychain still holding the token GitHub
-   * actually rejected: a slow rejection of an old credential (the auth step
-   * probes on mount) must not wipe a newer one saved while it was in flight.
+   * is **cleared** before the auth error is rethrown, so later flows show the
+   * sign-in step again. The clear happens only while the keychain still holds
+   * the rejected token, so a newer credential saved meanwhile survives.
    */
   getSignedInUser(): Promise<GithubUser | null>
 }
@@ -243,8 +236,10 @@ export interface GithubAuthServiceDeps {
 
 class GithubAuthServiceImpl implements GithubAuthService {
   readonly #deps: GithubAuthServiceDeps
-  readonly #listeners = new Set<() => void>()
-  #state: GithubAuthState = { connected: null }
+  readonly #state = new WritableStore<GithubAuthState>(
+    { connected: null },
+    (a, b) => a.connected === b.connected,
+  )
   // Bumped by every save and clear, so a read that started before one does not
   // overwrite its answer.
   #writes = 0
@@ -253,7 +248,8 @@ class GithubAuthServiceImpl implements GithubAuthService {
     this.#deps = deps
   }
 
-  readonly getState = (): GithubAuthState => this.#state
+  readonly get = this.#state.get
+  readonly subscribe = this.#state.subscribe
 
   async load(): Promise<GithubAuth | null> {
     const before = this.#writes
@@ -276,17 +272,6 @@ class GithubAuthServiceImpl implements GithubAuthService {
     this.#setConnected(false)
   }
 
-  readonly subscribe = (listener: () => void): Unlisten => {
-    // Wrapped for identity, so one function added twice detaches independently.
-    const deliver = (): void => {
-      listener()
-    }
-    this.#listeners.add(deliver)
-    return () => {
-      this.#listeners.delete(deliver)
-    }
-  }
-
   async getToken(): Promise<string | null> {
     const { clock } = this.#deps
     const auth = await this.#readStored()
@@ -306,6 +291,17 @@ class GithubAuthServiceImpl implements GithubAuthService {
     // A refresh keeps the machine connected, so subscribers are not notified.
     await this.#store(refreshed)
     return refreshed.kind === 'pat' ? refreshed.token : refreshed.accessToken
+  }
+
+  async peekToken(): Promise<string | null | undefined> {
+    const auth = await this.#readStored()
+    if (auth === null) {
+      return null
+    }
+    if (auth.kind === 'app' && this.#deps.clock.now() >= auth.expiresAt - PEEK_MARGIN_MS) {
+      return undefined
+    }
+    return usableToken(auth)
   }
 
   async deviceFlowStart(clientId: string = GITHUB_APP_CLIENT_ID): Promise<DeviceFlowStart> {
@@ -456,18 +452,8 @@ class GithubAuthServiceImpl implements GithubAuthService {
     }
   }
 
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      listener()
-    }
-  }
-
   #setConnected(connected: boolean): void {
-    if (this.#state.connected === connected) {
-      return
-    }
-    this.#state = { connected }
-    this.#notify()
+    this.#state.set({ connected })
   }
 
   async #store(auth: GithubAuth): Promise<void> {
@@ -484,9 +470,9 @@ class GithubAuthServiceImpl implements GithubAuthService {
   }
 
   /**
-   * Refresh an expiring app token. `null` means the refresh token itself is
-   * dead (lapsed/revoked) and the user must reconnect — that is the **only**
-   * `null` case. Transient failures throw instead.
+   * Refresh an expiring app token. `null` means only that the refresh token
+   * itself is dead (lapsed or revoked) and the user must reconnect. Transient
+   * failures throw.
    */
   async #refresh(auth: Extract<GithubAuth, { kind: 'app' }>): Promise<GithubAuth | null> {
     const { http, clock } = this.#deps

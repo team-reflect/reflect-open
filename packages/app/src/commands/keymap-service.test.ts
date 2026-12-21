@@ -30,7 +30,7 @@ describe('createKeymapService', () => {
       /duplicate keybinding/,
     )
     expect(keymap.list().has('Mod-F13')).toBe(false)
-    expect(keymap.list().get('Mod-b')).toBe('editor') // untouched
+    expect(keymap.list().get('Mod-b')).toBe('editor')
   })
 
   it('compares bindings after normalizing them', () => {
@@ -66,7 +66,7 @@ describe('createKeymapService', () => {
   })
 
   it('formats one label with the platform symbols', () => {
-    expect(setup().formatLabel('Mod-Shift-p')).toBe('⌘⇧P')
+    expect(setup().formatLabel('Mod-Shift-p')).toBe('⇧⌘P')
     expect(setup({ isApplePlatform: false }).formatLabel('Mod-Shift-p')).toBe('Ctrl+Shift+P')
   })
 })

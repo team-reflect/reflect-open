@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../errors.ts'
-import type { NoteFileService } from '../graph/note-file-service.ts'
+import type { WritableNoteFileService } from '../graph/note-file-service.ts'
 import type {
   ExistingWikiTargetResolution,
   NoteLinkResolverService,
@@ -11,6 +11,7 @@ import {
   createTestAttachmentService,
   createTestClockService,
   createTestFileChangeService,
+  createTestLoggerService,
   createTestNoteFileService,
   createTestNoteLinkResolverService,
   createTestNoteSession,
@@ -18,10 +19,13 @@ import {
   createTestPlatformService,
 } from '../testing/index.ts'
 import { createAttachmentService } from './attachment-service.ts'
-import { createNoteDocumentService, type NoteDocumentService } from './note-document-service.ts'
+import type { NoteDocumentService } from './note-document-service.ts'
 import { createTestGraphSessionService } from '../testing/graph-session.ts'
 import { createNotePreviewService, type NotePreviewServiceDeps } from './note-preview-service.ts'
-import { createOpenDocumentsService } from './open-documents-service.ts'
+import {
+  createTestNoteSessionService,
+  createTestNoteDocumentService,
+} from '../testing/documents.ts'
 
 /**
  * A test graph session with a graph of generation 7 open.
@@ -49,8 +53,8 @@ function resolverWith(
  * Real note documents whose `readExisting` runs `read`.
  */
 function documentsWith(read: () => Promise<string>): NoteDocumentService {
-  const noteDocuments = createNoteDocumentService({
-    openDocuments: createOpenDocumentsService({ fileChanges: createTestFileChangeService() }),
+  const noteDocuments = createTestNoteDocumentService({
+    noteSessions: createTestNoteSessionService(),
     noteFile: createTestNoteFileService(),
     graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
   })
@@ -62,15 +66,15 @@ function documentsWith(read: () => Promise<string>): NoteDocumentService {
  * The real service over a link resolver and note documents over `noteFile` (empty by default).
  */
 function notePreviewOver(
-  options?: Partial<NotePreviewServiceDeps> & { noteFile?: NoteFileService },
+  options?: Partial<NotePreviewServiceDeps> & { noteFile?: WritableNoteFileService },
 ) {
   const noteFile = options?.noteFile ?? createTestNoteFileService()
   return createNotePreviewService({
     noteLinkResolver: options?.noteLinkResolver ?? createTestNoteLinkResolverService({ noteFile }),
     noteDocuments:
       options?.noteDocuments ??
-      createNoteDocumentService({
-        openDocuments: createOpenDocumentsService({ fileChanges: createTestFileChangeService() }),
+      createTestNoteDocumentService({
+        noteSessions: createTestNoteSessionService(),
         noteFile,
         graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
       }),
@@ -84,7 +88,7 @@ function notePreviewOver(
  */
 function attachmentsOver(listing: () => Promise<readonly { path: string; size: number }[]>) {
   const clock = createTestClockService()
-  const noteFile: NoteFileService = Object.assign(createTestNoteFileService(), {
+  const noteFile: WritableNoteFileService = Object.assign(createTestNoteFileService(), {
     async listAttachments(): Promise<FileMeta[]> {
       return (await listing()).map((entry) => ({ ...entry, modifiedMs: 0 }))
     },
@@ -97,6 +101,7 @@ function attachmentsOver(listing: () => Promise<readonly { path: string; size: n
     clock,
     platform: createTestPlatformService(),
     graphSession: openGraph(),
+    logger: createTestLoggerService(),
   })
 }
 
@@ -120,14 +125,14 @@ describe('previewWikiTarget', () => {
     const noteFile = createTestNoteFileService({
       files: { 'notes/alpha.md': '# Alpha\n\nOn disk' },
     })
-    const openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
-    openDocuments.register({
+    const noteSessions = createTestNoteSessionService()
+    noteSessions.register({
       session: createTestNoteSession({ path: 'notes/alpha.md', content: '# Alpha\n\nLive' }),
     })
     const notePreview = notePreviewOver({
       noteFile,
-      noteDocuments: createNoteDocumentService({
-        openDocuments,
+      noteDocuments: createTestNoteDocumentService({
+        noteSessions,
         noteFile,
         graphSession: createTestGraphSessionService({ graph: { generation: 3 } }),
       }),

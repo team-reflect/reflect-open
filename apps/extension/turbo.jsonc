@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:node": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/core/src/capture.rs"],
+    },
+  },
+}

@@ -1,5 +1,5 @@
 import type { MaybePromise } from '@reflect/utils'
-import { errorMessage, type LoggerService } from '@reflect/core'
+import { errorMessage, type LoggerService, type PlatformFacts } from '@reflect/core'
 
 /**
  * A macOS System Settings privacy pane.
@@ -10,17 +10,11 @@ export type SystemSettingsPane = 'calendar' | 'contacts'
  * Hands URLs and paths to the operating system.
  */
 export interface OpenerService {
-  /**
-   * Open `url` with its default handler.
-   */
   openUrl(url: string): Promise<void>
   /**
    * {@link openUrl} without a promise; a failure is logged.
    */
   openUrlSync(url: string): void
-  /**
-   * Show `path` in the system file manager.
-   */
   revealInFileManager(path: string): Promise<void>
   /**
    * Open a System Settings privacy pane; a failure is logged.
@@ -34,6 +28,21 @@ export interface OpenerService {
 export interface OpenerTransport {
   openUrl(url: string): MaybePromise<void>
   revealItemInDir(path: string): MaybePromise<void>
+}
+
+/**
+ * The menu label for {@link OpenerService.revealInFileManager}, in the platform's file manager terms.
+ */
+export function formatRevealLabel(platform: PlatformFacts, subject?: string): string {
+  const target = subject === undefined ? '' : ` ${subject}`
+  switch (platform.buildPlatform) {
+    case 'windows':
+      return `Show${target} in File Explorer`
+    case 'linux':
+      return `Show${target} in File Manager`
+    default:
+      return `Reveal${target} in Finder`
+  }
 }
 
 const SYSTEM_SETTINGS_URLS: Record<SystemSettingsPane, string> = {
