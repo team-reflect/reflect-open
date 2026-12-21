@@ -6,12 +6,6 @@ use crate::{Field, Result, Schema, Shape, Type, Variant, prefix_lines};
 
 const CONFORMANCES: &str = "Codable, Sendable, Equatable";
 
-/// The reserved words that need backticks as a property or a case.
-const KEYWORDS: &str = "as associatedtype break case catch class continue default defer deinit do \
-    else enum extension fallthrough false fileprivate for func guard if import in init inout \
-    internal is let nil operator precedencegroup private protocol public repeat rethrows return \
-    self static struct subscript super switch throw throws true try typealias var where while";
-
 /// The Swift file that declares every item of `schema`.
 pub fn swift(schema: &Schema) -> Result<String> {
     let mut out = String::new();
@@ -37,7 +31,7 @@ fn structure(name: &str, fields: &[Field]) -> Result<String> {
     let (mut properties, mut parameters) = (String::new(), Vec::new());
     let (mut assignments, mut encodes) = (String::new(), String::new());
     for field in fields {
-        let (name, ty) = (ident(&field.name)?, ty(&field.ty)?);
+        let (name, ty) = (ident(&field.name), ty(&field.ty)?);
         let (mark, default, encode) = if field.optional {
             ("?", " = nil", "encodeIfPresent")
         } else {
@@ -136,23 +130,12 @@ fn ty(ty: &Type) -> Result<String> {
 }
 
 fn case_name(variant: &Variant) -> String {
-    escape(&RenameRule::CamelCase.apply_to_field(&variant.ident))
+    ident(&RenameRule::CamelCase.apply_to_field(&variant.ident))
 }
 
-fn ident(name: &str) -> Result<String> {
-    if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-        Ok(escape(name))
-    } else {
-        Err(format!("`{name}` is not a Swift name").into())
-    }
-}
-
-fn escape(name: &str) -> String {
-    if KEYWORDS.split(' ').any(|keyword| keyword == name) {
-        format!("`{name}`")
-    } else {
-        name.into()
-    }
+/// `name` in backticks, which also allow a reserved word.
+fn ident(name: &str) -> String {
+    format!("`{name}`")
 }
 
 fn docs(docs: &str) -> String {

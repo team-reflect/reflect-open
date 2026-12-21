@@ -4,86 +4,86 @@
 /// The EventKit authorization state for events. Only `FullAccess` lets
 /// Reflect read events.
 public enum CalendarAuthorizationStatus: String, Codable, Sendable, Equatable, CaseIterable {
-  case notDetermined = "notDetermined"
-  case restricted = "restricted"
-  case denied = "denied"
-  case fullAccess = "fullAccess"
-  case writeOnly = "writeOnly"
+  case `notDetermined` = "notDetermined"
+  case `restricted` = "restricted"
+  case `denied` = "denied"
+  case `fullAccess` = "fullAccess"
+  case `writeOnly` = "writeOnly"
 }
 
 /// A calendar known to macOS, across every account the user has added in
 /// System Settings → Internet Accounts.
 public struct CalendarInfo: Codable, Sendable, Equatable {
   /// EventKit's stable calendar identifier: what user settings store.
-  public let id: String
-  public let title: String
+  public let `id`: String
+  public let `title`: String
   /// The owning account's display name ("iCloud", "Google", "On My Mac").
-  public let source: String
+  public let `source`: String
   /// Display color as `#rrggbb`, when one could be resolved.
-  public let color: String?
+  public let `color`: String?
 
-  public init(id: String, title: String, source: String, color: String?) {
-    self.id = id
-    self.title = title
-    self.source = source
-    self.color = color
+  public init(`id`: String, `title`: String, `source`: String, `color`: String?) {
+    self.`id` = `id`
+    self.`title` = `title`
+    self.`source` = `source`
+    self.`color` = `color`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(id, forKey: .id)
-    try container.encode(title, forKey: .title)
-    try container.encode(source, forKey: .source)
-    try container.encode(color, forKey: .color)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`source`, forKey: .`source`)
+    try container.encode(`color`, forKey: .`color`)
   }
 }
 
 /// An attendee's response to an invite.
 public enum CalendarAttendeeStatus: String, Codable, Sendable, Equatable, CaseIterable {
-  case accepted = "accepted"
-  case declined = "declined"
-  case tentative = "tentative"
-  case pending = "pending"
-  case unknown = "unknown"
+  case `accepted` = "accepted"
+  case `declined` = "declined"
+  case `tentative` = "tentative"
+  case `pending` = "pending"
+  case `unknown` = "unknown"
 }
 
 /// One attendee of a calendar event.
 public struct CalendarAttendee: Codable, Sendable, Equatable {
   /// Display name, falling back to the address in the participant URL.
-  public let name: String
+  public let `name`: String
   /// The invite email, when the participant URL is a `mailto:`: what the
   /// contacts integration resolves person notes by.
-  public let email: String?
-  public let isCurrentUser: Bool
+  public let `email`: String?
+  public let `isCurrentUser`: Bool
   /// Whether this attendee is a person (as opposed to a room or resource).
-  public let isPerson: Bool
-  public let status: CalendarAttendeeStatus
+  public let `isPerson`: Bool
+  public let `status`: CalendarAttendeeStatus
 
-  public init(name: String, email: String?, isCurrentUser: Bool, isPerson: Bool, status: CalendarAttendeeStatus) {
-    self.name = name
-    self.email = email
-    self.isCurrentUser = isCurrentUser
-    self.isPerson = isPerson
-    self.status = status
+  public init(`name`: String, `email`: String?, `isCurrentUser`: Bool, `isPerson`: Bool, `status`: CalendarAttendeeStatus) {
+    self.`name` = `name`
+    self.`email` = `email`
+    self.`isCurrentUser` = `isCurrentUser`
+    self.`isPerson` = `isPerson`
+    self.`status` = `status`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(name, forKey: .name)
-    try container.encode(email, forKey: .email)
-    try container.encode(isCurrentUser, forKey: .isCurrentUser)
-    try container.encode(isPerson, forKey: .isPerson)
-    try container.encode(status, forKey: .status)
+    try container.encode(`name`, forKey: .`name`)
+    try container.encode(`email`, forKey: .`email`)
+    try container.encode(`isCurrentUser`, forKey: .`isCurrentUser`)
+    try container.encode(`isPerson`, forKey: .`isPerson`)
+    try container.encode(`status`, forKey: .`status`)
   }
 }
 
 /// How an event blocks the user's time.
 public enum CalendarAvailability: String, Codable, Sendable, Equatable, CaseIterable {
-  case busy = "busy"
-  case free = "free"
-  case tentative = "tentative"
-  case unavailable = "unavailable"
-  case notSupported = "notSupported"
+  case `busy` = "busy"
+  case `free` = "free"
+  case `tentative` = "tentative"
+  case `unavailable` = "unavailable"
+  case `notSupported` = "notSupported"
 }
 
 /// A single event occurrence within a queried date range.
@@ -91,150 +91,150 @@ public enum CalendarAvailability: String, Codable, Sendable, Equatable, CaseIter
 /// Occurrences of a recurring event share an `id`; consumers needing a unique
 /// key should combine `id` with `starts_at`.
 public struct CalendarEvent: Codable, Sendable, Equatable {
-  public let id: String
-  public let calendarId: String
-  public let title: String
+  public let `id`: String
+  public let `calendarId`: String
+  public let `title`: String
   /// Start/end as Unix epoch milliseconds.
-  public let startsAt: Double
-  public let endsAt: Double
-  public let allDay: Bool
-  public let recurring: Bool
-  public let availability: CalendarAvailability
-  public let canceled: Bool
-  public let attendees: [CalendarAttendee]
+  public let `startsAt`: Double
+  public let `endsAt`: Double
+  public let `allDay`: Bool
+  public let `recurring`: Bool
+  public let `availability`: CalendarAvailability
+  public let `canceled`: Bool
+  public let `attendees`: [CalendarAttendee]
 
-  public init(id: String, calendarId: String, title: String, startsAt: Double, endsAt: Double, allDay: Bool, recurring: Bool, availability: CalendarAvailability, canceled: Bool, attendees: [CalendarAttendee]) {
-    self.id = id
-    self.calendarId = calendarId
-    self.title = title
-    self.startsAt = startsAt
-    self.endsAt = endsAt
-    self.allDay = allDay
-    self.recurring = recurring
-    self.availability = availability
-    self.canceled = canceled
-    self.attendees = attendees
+  public init(`id`: String, `calendarId`: String, `title`: String, `startsAt`: Double, `endsAt`: Double, `allDay`: Bool, `recurring`: Bool, `availability`: CalendarAvailability, `canceled`: Bool, `attendees`: [CalendarAttendee]) {
+    self.`id` = `id`
+    self.`calendarId` = `calendarId`
+    self.`title` = `title`
+    self.`startsAt` = `startsAt`
+    self.`endsAt` = `endsAt`
+    self.`allDay` = `allDay`
+    self.`recurring` = `recurring`
+    self.`availability` = `availability`
+    self.`canceled` = `canceled`
+    self.`attendees` = `attendees`
   }
 }
 
 /// Who produced a link capture.
 public enum CaptureSource: String, Codable, Sendable, Equatable, CaseIterable {
   case `extension` = "extension"
-  case iosShare = "ios-share"
+  case `iosShare` = "ios-share"
 }
 
 /// A captured web page.
 public struct LinkCaptureEnvelope: Codable, Sendable, Equatable {
   /// Always 1.
-  public let version: UInt32
+  public let `version`: UInt32
   /// A UUID; it names the spool files.
-  public let id: String
-  public let url: String
-  public let title: String
-  public let selection: String?
-  public let contentText: String?
+  public let `id`: String
+  public let `url`: String
+  public let `title`: String
+  public let `selection`: String?
+  public let `contentText`: String?
   /// In-page meta description; only the iOS share extension sets it.
-  public let metaDescription: String?
-  public let note: String?
+  public let `metaDescription`: String?
+  public let `note`: String?
   /// The screenshot file beside the envelope. The spooler sets it; the
   /// extension never sends it.
-  public let screenshotRef: String?
+  public let `screenshotRef`: String?
   /// ISO-8601 with an offset.
-  public let capturedAt: String
-  public let source: CaptureSource
+  public let `capturedAt`: String
+  public let `source`: CaptureSource
 
-  public init(version: UInt32, id: String, url: String, title: String, selection: String? = nil, contentText: String? = nil, metaDescription: String? = nil, note: String? = nil, screenshotRef: String? = nil, capturedAt: String, source: CaptureSource) {
-    self.version = version
-    self.id = id
-    self.url = url
-    self.title = title
-    self.selection = selection
-    self.contentText = contentText
-    self.metaDescription = metaDescription
-    self.note = note
-    self.screenshotRef = screenshotRef
-    self.capturedAt = capturedAt
-    self.source = source
+  public init(`version`: UInt32, `id`: String, `url`: String, `title`: String, `selection`: String? = nil, `contentText`: String? = nil, `metaDescription`: String? = nil, `note`: String? = nil, `screenshotRef`: String? = nil, `capturedAt`: String, `source`: CaptureSource) {
+    self.`version` = `version`
+    self.`id` = `id`
+    self.`url` = `url`
+    self.`title` = `title`
+    self.`selection` = `selection`
+    self.`contentText` = `contentText`
+    self.`metaDescription` = `metaDescription`
+    self.`note` = `note`
+    self.`screenshotRef` = `screenshotRef`
+    self.`capturedAt` = `capturedAt`
+    self.`source` = `source`
   }
 }
 
 /// The browser extension's message to the native host: an envelope and an
 /// optional screenshot.
 public struct CaptureWireMessage: Codable, Sendable, Equatable {
-  public let envelope: LinkCaptureEnvelope
+  public let `envelope`: LinkCaptureEnvelope
   /// Standard base64 JPEG bytes.
-  public let screenshotBase64: String?
+  public let `screenshotBase64`: String?
 
-  public init(envelope: LinkCaptureEnvelope, screenshotBase64: String? = nil) {
-    self.envelope = envelope
-    self.screenshotBase64 = screenshotBase64
+  public init(`envelope`: LinkCaptureEnvelope, `screenshotBase64`: String? = nil) {
+    self.`envelope` = `envelope`
+    self.`screenshotBase64` = `screenshotBase64`
   }
 }
 
 /// Where a text capture lands in the daily note.
 public enum TextCaptureKind: String, Codable, Sendable, Equatable, CaseIterable {
-  case append = "append"
-  case checkbox = "checkbox"
-  case task = "task"
+  case `append` = "append"
+  case `checkbox` = "checkbox"
+  case `task` = "task"
 }
 
 /// Who produced a text capture.
 public enum TextCaptureSource: String, Codable, Sendable, Equatable, CaseIterable {
-  case deepLink = "deep-link"
-  case iosShare = "ios-share"
-  case iosIntent = "ios-intent"
+  case `deepLink` = "deep-link"
+  case `iosShare` = "ios-share"
+  case `iosIntent` = "ios-intent"
 }
 
 /// Captured text: one folded line the drain writes into the capture day's
 /// daily note.
 public struct TextCaptureEnvelope: Codable, Sendable, Equatable {
   /// Always 1.
-  public let version: UInt32
+  public let `version`: UInt32
   /// A UUID; it names the spool file.
-  public let id: String
-  public let kind: TextCaptureKind
-  public let text: String
+  public let `id`: String
+  public let `kind`: TextCaptureKind
+  public let `text`: String
   /// The top-level bullet the entry nests under; none appends at the end.
-  public let parent: String?
+  public let `parent`: String?
   /// ISO-8601 with an offset.
-  public let capturedAt: String
-  public let source: TextCaptureSource
+  public let `capturedAt`: String
+  public let `source`: TextCaptureSource
 
-  public init(version: UInt32, id: String, kind: TextCaptureKind, text: String, parent: String? = nil, capturedAt: String, source: TextCaptureSource) {
-    self.version = version
-    self.id = id
-    self.kind = kind
-    self.text = text
-    self.parent = parent
-    self.capturedAt = capturedAt
-    self.source = source
+  public init(`version`: UInt32, `id`: String, `kind`: TextCaptureKind, `text`: String, `parent`: String? = nil, `capturedAt`: String, `source`: TextCaptureSource) {
+    self.`version` = `version`
+    self.`id` = `id`
+    self.`kind` = `kind`
+    self.`text` = `text`
+    self.`parent` = `parent`
+    self.`capturedAt` = `capturedAt`
+    self.`source` = `source`
   }
 }
 
 /// Why a capture was not spooled.
 public enum CaptureErrorCode: String, Codable, Sendable, Equatable, CaseIterable {
   /// The app has never opened a graph on this machine.
-  case noGraph = "no-graph"
-  case invalidPayload = "invalid-payload"
-  case io = "io"
+  case `noGraph` = "no-graph"
+  case `invalidPayload` = "invalid-payload"
+  case `io` = "io"
   /// The app that owns the graph cannot read this envelope version yet.
-  case unsupportedVersion = "unsupported-version"
+  case `unsupportedVersion` = "unsupported-version"
 }
 
 /// The native host's answer to one wire message: `{ ok: true, status:
 /// "queued" }`, or `{ ok: false, code, message }`.
 public struct CaptureAck: Codable, Sendable, Equatable {
-  public let ok: Bool
+  public let `ok`: Bool
   /// Always `"queued"` when `ok`: the host never sees the drain.
-  public let status: String?
-  public let code: CaptureErrorCode?
-  public let message: String?
+  public let `status`: String?
+  public let `code`: CaptureErrorCode?
+  public let `message`: String?
 
-  public init(ok: Bool, status: String? = nil, code: CaptureErrorCode? = nil, message: String? = nil) {
-    self.ok = ok
-    self.status = status
-    self.code = code
-    self.message = message
+  public init(`ok`: Bool, `status`: String? = nil, `code`: CaptureErrorCode? = nil, `message`: String? = nil) {
+    self.`ok` = `ok`
+    self.`status` = `status`
+    self.`code` = `code`
+    self.`message` = `message`
   }
 }
 
@@ -242,26 +242,26 @@ public struct CaptureAck: Codable, Sendable, Equatable {
 /// graph.
 public struct CapturePointer: Codable, Sendable, Equatable {
   /// Always 1.
-  public let version: UInt32
-  public let graphRoot: String
+  public let `version`: UInt32
+  public let `graphRoot`: String
   /// The X bookmark envelope version the app reads.
-  public let bookmarkVersion: UInt32?
+  public let `bookmarkVersion`: UInt32?
   /// The X like envelope version the app reads; none when it reads none.
-  public let xLikeVersion: UInt32?
+  public let `xLikeVersion`: UInt32?
 
-  public init(version: UInt32, graphRoot: String, bookmarkVersion: UInt32?, xLikeVersion: UInt32?) {
-    self.version = version
-    self.graphRoot = graphRoot
-    self.bookmarkVersion = bookmarkVersion
-    self.xLikeVersion = xLikeVersion
+  public init(`version`: UInt32, `graphRoot`: String, `bookmarkVersion`: UInt32?, `xLikeVersion`: UInt32?) {
+    self.`version` = `version`
+    self.`graphRoot` = `graphRoot`
+    self.`bookmarkVersion` = `bookmarkVersion`
+    self.`xLikeVersion` = `xLikeVersion`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(version, forKey: .version)
-    try container.encode(graphRoot, forKey: .graphRoot)
-    try container.encode(bookmarkVersion, forKey: .bookmarkVersion)
-    try container.encode(xLikeVersion, forKey: .xLikeVersion)
+    try container.encode(`version`, forKey: .`version`)
+    try container.encode(`graphRoot`, forKey: .`graphRoot`)
+    try container.encode(`bookmarkVersion`, forKey: .`bookmarkVersion`)
+    try container.encode(`xLikeVersion`, forKey: .`xLikeVersion`)
   }
 }
 
@@ -269,215 +269,215 @@ public struct CapturePointer: Codable, Sendable, Equatable {
 /// for the iOS App Intent.
 public struct QuickNoteDefaultsFile: Codable, Sendable, Equatable {
   /// Always 1.
-  public let version: UInt32
+  public let `version`: UInt32
   /// The bullet new entries nest under.
-  public let parent: String
+  public let `parent`: String
 
-  public init(version: UInt32, parent: String) {
-    self.version = version
-    self.parent = parent
+  public init(`version`: UInt32, `parent`: String) {
+    self.`version` = `version`
+    self.`parent` = `parent`
   }
 }
 
 /// What happened to a graph file. Serializes as `"upsert"` or `"remove"`.
 public enum ChangeKind: String, Codable, Sendable, Equatable, CaseIterable {
   /// Created or modified.
-  case upsert = "upsert"
+  case `upsert` = "upsert"
   /// Deleted.
-  case remove = "remove"
+  case `remove` = "remove"
 }
 
 /// One changed graph file.
 public struct FileChange: Codable, Sendable, Equatable {
   /// Graph-relative path, forward-slashed.
-  public let path: String
-  public let kind: ChangeKind
+  public let `path`: String
+  public let `kind`: ChangeKind
   /// Last-modified time in epoch milliseconds, set for upserts. The frontend
   /// stamps `notes.mtime` from this — without it, watcher-indexed rows would
   /// carry no real timestamp (and reconcile would never repair them, since it
   /// is content-hash gated).
-  public let modifiedMs: UInt64?
+  public let `modifiedMs`: UInt64?
 
-  public init(path: String, kind: ChangeKind, modifiedMs: UInt64? = nil) {
-    self.path = path
-    self.kind = kind
-    self.modifiedMs = modifiedMs
+  public init(`path`: String, `kind`: ChangeKind, `modifiedMs`: UInt64? = nil) {
+    self.`path` = `path`
+    self.`kind` = `kind`
+    self.`modifiedMs` = `modifiedMs`
   }
 }
 
 /// A started sign-in: the attempt to finish and the page to open.
 public struct ChatGptSignInStarted: Codable, Sendable, Equatable {
-  public let attemptId: String
-  public let url: String
+  public let `attemptId`: String
+  public let `url`: String
 
-  public init(attemptId: String, url: String) {
-    self.attemptId = attemptId
-    self.url = url
+  public init(`attemptId`: String, `url`: String) {
+    self.`attemptId` = `attemptId`
+    self.`url` = `url`
   }
 }
 
 /// The account a sign-in connected.
 public struct ChatGptAccount: Codable, Sendable, Equatable {
-  public let email: String
-  public let name: String
+  public let `email`: String
+  public let `name`: String
   /// Whether the user granted plan use (`chatgpt.tokens.use.direct`).
-  public let planEnabled: Bool
+  public let `planEnabled`: Bool
 
-  public init(email: String, name: String, planEnabled: Bool) {
-    self.email = email
-    self.name = name
-    self.planEnabled = planEnabled
+  public init(`email`: String, `name`: String, `planEnabled`: Bool) {
+    self.`email` = `email`
+    self.`name` = `name`
+    self.`planEnabled` = `planEnabled`
   }
 }
 
 /// A valid access token and whether it may use the plan.
 public struct ChatGptToken: Codable, Sendable, Equatable {
-  public let accessToken: String
-  public let planEnabled: Bool
+  public let `accessToken`: String
+  public let `planEnabled`: Bool
 
-  public init(accessToken: String, planEnabled: Bool) {
-    self.accessToken = accessToken
-    self.planEnabled = planEnabled
+  public init(`accessToken`: String, `planEnabled`: Bool) {
+    self.`accessToken` = `accessToken`
+    self.`planEnabled` = `planEnabled`
   }
 }
 
 /// One model the account lists.
 public struct ChatGptModel: Codable, Sendable, Equatable {
-  public let id: String
-  public let label: String
+  public let `id`: String
+  public let `label`: String
 
-  public init(id: String, label: String) {
-    self.id = id
-    self.label = label
+  public init(`id`: String, `label`: String) {
+    self.`id` = `id`
+    self.`label` = `label`
   }
 }
 
 /// A message the page posts to the shell.
 public enum ChromeMessage: Codable, Sendable, Equatable {
   /// The chrome state, after every change.
-  case state(State)
+  case `state`(State)
   /// A user back swipe starts to move the page, or settles back without a
   /// pop.
-  case backSwipe(BackSwipe)
+  case `backSwipe`(BackSwipe)
   /// The page listens for intents.
-  case chromeReady
+  case `chromeReady`
   /// Focuses the search field of the screen of `entry_id` and selects its
   /// text.
-  case focusSearch(FocusSearch)
+  case `focusSearch`(FocusSearch)
 
   public struct State: Codable, Sendable, Equatable {
     /// Grows with every state of one document.
-    public let generation: Int
+    public let `generation`: Int
     /// The history entry the state describes; intents echo it. A surface
     /// outside the router uses -1.
-    public let entryId: Int
-    public let chrome: ChromeKind
+    public let `entryId`: Int
+    public let `chrome`: ChromeKind
     /// The kind of the route on screen, for logs.
-    public let routeKind: String?
+    public let `routeKind`: String?
     /// The tab the page shows.
-    public let tab: ChromeTab
+    public let `tab`: ChromeTab
     /// The shell shows a back button before the `leading` buttons.
-    public let canBack: Bool
+    public let `canBack`: Bool
     /// The leading buttons of the top bar, after the back button.
-    public let leading: [BarButton]
+    public let `leading`: [BarButton]
     /// The trailing buttons of the top bar.
-    public let trailing: [BarButton]
-    public let keyboardVisible: Bool
+    public let `trailing`: [BarButton]
+    public let `keyboardVisible`: Bool
     /// A web drawer is open: the shell hides its bars.
-    public let modal: Bool
-    public let toolbar: ToolbarState?
+    public let `modal`: Bool
+    public let `toolbar`: ToolbarState?
     /// The `+` of the screen, or none for a screen without one.
-    public let plus: PlusState?
+    public let `plus`: PlusState?
     /// What the iPad sidebar shows, or none outside the shell.
-    public let sidebar: SidebarState?
+    public let `sidebar`: SidebarState?
     /// Where the history can move, while the window has a sidebar. The shell
     /// then shows a back and a forward button in place of the back button.
-    public let history: HistoryState?
+    public let `history`: HistoryState?
     /// The middle of the top bar: a title, or a title that picks a month.
-    public let title: ChromeTitle?
+    public let `title`: ChromeTitle?
     /// The search field of the top bar.
-    public let search: SearchState?
+    public let `search`: SearchState?
     /// A web surface covers the whole screen (the lightbox): the shell
     /// hides its bars.
-    public let fullscreen: Bool
+    public let `fullscreen`: Bool
     /// The screen shows no tab bar (Settings). The iPad sidebar and top
     /// tab bar stay.
-    public let hidesTabBar: Bool
-    public let theme: ChromeTheme
+    public let `hidesTabBar`: Bool
+    public let `theme`: ChromeTheme
 
-    public init(generation: Int, entryId: Int, chrome: ChromeKind, routeKind: String?, tab: ChromeTab, canBack: Bool, leading: [BarButton], trailing: [BarButton], keyboardVisible: Bool, modal: Bool, toolbar: ToolbarState?, plus: PlusState?, sidebar: SidebarState?, history: HistoryState?, title: ChromeTitle?, search: SearchState?, fullscreen: Bool, hidesTabBar: Bool, theme: ChromeTheme) {
-      self.generation = generation
-      self.entryId = entryId
-      self.chrome = chrome
-      self.routeKind = routeKind
-      self.tab = tab
-      self.canBack = canBack
-      self.leading = leading
-      self.trailing = trailing
-      self.keyboardVisible = keyboardVisible
-      self.modal = modal
-      self.toolbar = toolbar
-      self.plus = plus
-      self.sidebar = sidebar
-      self.history = history
-      self.title = title
-      self.search = search
-      self.fullscreen = fullscreen
-      self.hidesTabBar = hidesTabBar
-      self.theme = theme
+    public init(`generation`: Int, `entryId`: Int, `chrome`: ChromeKind, `routeKind`: String?, `tab`: ChromeTab, `canBack`: Bool, `leading`: [BarButton], `trailing`: [BarButton], `keyboardVisible`: Bool, `modal`: Bool, `toolbar`: ToolbarState?, `plus`: PlusState?, `sidebar`: SidebarState?, `history`: HistoryState?, `title`: ChromeTitle?, `search`: SearchState?, `fullscreen`: Bool, `hidesTabBar`: Bool, `theme`: ChromeTheme) {
+      self.`generation` = `generation`
+      self.`entryId` = `entryId`
+      self.`chrome` = `chrome`
+      self.`routeKind` = `routeKind`
+      self.`tab` = `tab`
+      self.`canBack` = `canBack`
+      self.`leading` = `leading`
+      self.`trailing` = `trailing`
+      self.`keyboardVisible` = `keyboardVisible`
+      self.`modal` = `modal`
+      self.`toolbar` = `toolbar`
+      self.`plus` = `plus`
+      self.`sidebar` = `sidebar`
+      self.`history` = `history`
+      self.`title` = `title`
+      self.`search` = `search`
+      self.`fullscreen` = `fullscreen`
+      self.`hidesTabBar` = `hidesTabBar`
+      self.`theme` = `theme`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(generation, forKey: .generation)
-      try container.encode(entryId, forKey: .entryId)
-      try container.encode(chrome, forKey: .chrome)
-      try container.encode(routeKind, forKey: .routeKind)
-      try container.encode(tab, forKey: .tab)
-      try container.encode(canBack, forKey: .canBack)
-      try container.encode(leading, forKey: .leading)
-      try container.encode(trailing, forKey: .trailing)
-      try container.encode(keyboardVisible, forKey: .keyboardVisible)
-      try container.encode(modal, forKey: .modal)
-      try container.encode(toolbar, forKey: .toolbar)
-      try container.encode(plus, forKey: .plus)
-      try container.encode(sidebar, forKey: .sidebar)
-      try container.encode(history, forKey: .history)
-      try container.encode(title, forKey: .title)
-      try container.encode(search, forKey: .search)
-      try container.encode(fullscreen, forKey: .fullscreen)
-      try container.encode(hidesTabBar, forKey: .hidesTabBar)
-      try container.encode(theme, forKey: .theme)
+      try container.encode(`generation`, forKey: .`generation`)
+      try container.encode(`entryId`, forKey: .`entryId`)
+      try container.encode(`chrome`, forKey: .`chrome`)
+      try container.encode(`routeKind`, forKey: .`routeKind`)
+      try container.encode(`tab`, forKey: .`tab`)
+      try container.encode(`canBack`, forKey: .`canBack`)
+      try container.encode(`leading`, forKey: .`leading`)
+      try container.encode(`trailing`, forKey: .`trailing`)
+      try container.encode(`keyboardVisible`, forKey: .`keyboardVisible`)
+      try container.encode(`modal`, forKey: .`modal`)
+      try container.encode(`toolbar`, forKey: .`toolbar`)
+      try container.encode(`plus`, forKey: .`plus`)
+      try container.encode(`sidebar`, forKey: .`sidebar`)
+      try container.encode(`history`, forKey: .`history`)
+      try container.encode(`title`, forKey: .`title`)
+      try container.encode(`search`, forKey: .`search`)
+      try container.encode(`fullscreen`, forKey: .`fullscreen`)
+      try container.encode(`hidesTabBar`, forKey: .`hidesTabBar`)
+      try container.encode(`theme`, forKey: .`theme`)
     }
   }
 
   public struct BackSwipe: Codable, Sendable, Equatable {
-    public let phase: BackSwipePhase
+    public let `phase`: BackSwipePhase
 
-    public init(phase: BackSwipePhase) {
-      self.phase = phase
+    public init(`phase`: BackSwipePhase) {
+      self.`phase` = `phase`
     }
   }
 
   public struct FocusSearch: Codable, Sendable, Equatable {
-    public let entryId: Int
+    public let `entryId`: Int
 
-    public init(entryId: Int) {
-      self.entryId = entryId
+    public init(`entryId`: Int) {
+      self.`entryId` = `entryId`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// The chrome state, after every change.
-    case state = "state"
+    case `state` = "state"
     /// A user back swipe starts to move the page, or settles back without a
     /// pop.
-    case backSwipe = "backSwipe"
+    case `backSwipe` = "backSwipe"
     /// The page listens for intents.
-    case chromeReady = "chromeReady"
+    case `chromeReady` = "chromeReady"
     /// Focuses the search field of the screen of `entry_id` and selects its
     /// text.
-    case focusSearch = "focusSearch"
+    case `focusSearch` = "focusSearch"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "type" }
@@ -485,26 +485,26 @@ public enum ChromeMessage: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .state: self = .state(try State(from: decoder))
-    case .backSwipe: self = .backSwipe(try BackSwipe(from: decoder))
-    case .chromeReady: self = .chromeReady
-    case .focusSearch: self = .focusSearch(try FocusSearch(from: decoder))
+    case .`state`: self = .`state`(try State(from: decoder))
+    case .`backSwipe`: self = .`backSwipe`(try BackSwipe(from: decoder))
+    case .`chromeReady`: self = .`chromeReady`
+    case .`focusSearch`: self = .`focusSearch`(try FocusSearch(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .state(let value):
-      try container.encode(Tag.state, forKey: .tag)
+    case .`state`(let value):
+      try container.encode(Tag.`state`, forKey: .tag)
       try value.encode(to: encoder)
-    case .backSwipe(let value):
-      try container.encode(Tag.backSwipe, forKey: .tag)
+    case .`backSwipe`(let value):
+      try container.encode(Tag.`backSwipe`, forKey: .tag)
       try value.encode(to: encoder)
-    case .chromeReady:
-      try container.encode(Tag.chromeReady, forKey: .tag)
-    case .focusSearch(let value):
-      try container.encode(Tag.focusSearch, forKey: .tag)
+    case .`chromeReady`:
+      try container.encode(Tag.`chromeReady`, forKey: .tag)
+    case .`focusSearch`(let value):
+      try container.encode(Tag.`focusSearch`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -512,34 +512,34 @@ public enum ChromeMessage: Codable, Sendable, Equatable {
 
 /// The middle of the top bar.
 public enum ChromeTitle: Codable, Sendable, Equatable {
-  case text(Text)
+  case `text`(Text)
   /// A title that opens a month picker. `text` is the label the page
   /// formatted; `month` is the picker's start value, `YYYY-MM`.
-  case month(Month)
+  case `month`(Month)
 
   public struct Text: Codable, Sendable, Equatable {
-    public let text: String
+    public let `text`: String
 
-    public init(text: String) {
-      self.text = text
+    public init(`text`: String) {
+      self.`text` = `text`
     }
   }
 
   public struct Month: Codable, Sendable, Equatable {
-    public let text: String
-    public let month: String
+    public let `text`: String
+    public let `month`: String
 
-    public init(text: String, month: String) {
-      self.text = text
-      self.month = month
+    public init(`text`: String, `month`: String) {
+      self.`text` = `text`
+      self.`month` = `month`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
-    case text = "text"
+    case `text` = "text"
     /// A title that opens a month picker. `text` is the label the page
     /// formatted; `month` is the picker's start value, `YYYY-MM`.
-    case month = "month"
+    case `month` = "month"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -547,19 +547,19 @@ public enum ChromeTitle: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .text: self = .text(try Text(from: decoder))
-    case .month: self = .month(try Month(from: decoder))
+    case .`text`: self = .`text`(try Text(from: decoder))
+    case .`month`: self = .`month`(try Month(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .text(let value):
-      try container.encode(Tag.text, forKey: .tag)
+    case .`text`(let value):
+      try container.encode(Tag.`text`, forKey: .tag)
       try value.encode(to: encoder)
-    case .month(let value):
-      try container.encode(Tag.month, forKey: .tag)
+    case .`month`(let value):
+      try container.encode(Tag.`month`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -567,58 +567,58 @@ public enum ChromeTitle: Codable, Sendable, Equatable {
 
 /// The search field of the top bar.
 public struct SearchState: Codable, Sendable, Equatable {
-  public let placeholder: String
+  public let `placeholder`: String
   /// The accessibility label.
-  public let label: String
-  public let text: String
+  public let `label`: String
+  public let `text`: String
   /// Grows only when the page itself changes `text`. The shell writes
   /// `text` into the field only when `revision` changes, so the echo of
   /// what the user typed never replaces newer typing.
-  public let revision: Int
+  public let `revision`: Int
 
-  public init(placeholder: String, label: String, text: String, revision: Int) {
-    self.placeholder = placeholder
-    self.label = label
-    self.text = text
-    self.revision = revision
+  public init(`placeholder`: String, `label`: String, `text`: String, `revision`: Int) {
+    self.`placeholder` = `placeholder`
+    self.`label` = `label`
+    self.`text` = `text`
+    self.`revision` = `revision`
   }
 }
 
 /// The phase of a user back swipe.
 public enum BackSwipePhase: String, Codable, Sendable, Equatable, CaseIterable {
-  case start = "start"
-  case cancel = "cancel"
+  case `start` = "start"
+  case `cancel` = "cancel"
 }
 
 /// Whether the page shows its shell, or a full-screen page with no bars
 /// (onboarding, loading, the crash card).
 public enum ChromeKind: String, Codable, Sendable, Equatable, CaseIterable {
-  case shell = "shell"
-  case none = "none"
+  case `shell` = "shell"
+  case `none` = "none"
 }
 
 /// The theme preference of the page.
 public enum ChromeTheme: String, Codable, Sendable, Equatable, CaseIterable {
-  case system = "system"
-  case light = "light"
-  case dark = "dark"
+  case `system` = "system"
+  case `light` = "light"
+  case `dark` = "dark"
 }
 
 /// A tab of the shell.
 public enum ChromeTab: String, Codable, Sendable, Equatable, CaseIterable {
-  case daily = "daily"
-  case all = "all"
-  case tasks = "tasks"
+  case `daily` = "daily"
+  case `all` = "all"
+  case `tasks` = "tasks"
 }
 
 /// Whether the history can move back and forward.
 public struct HistoryState: Codable, Sendable, Equatable {
-  public let back: Bool
-  public let forward: Bool
+  public let `back`: Bool
+  public let `forward`: Bool
 
-  public init(back: Bool, forward: Bool) {
-    self.back = back
-    self.forward = forward
+  public init(`back`: Bool, `forward`: Bool) {
+    self.`back` = `back`
+    self.`forward` = `forward`
   }
 }
 
@@ -626,42 +626,42 @@ public struct HistoryState: Codable, Sendable, Equatable {
 public struct SidebarState: Codable, Sendable, Equatable {
   /// The row to select: a tab, `chat`, or a pinned note's path after
   /// `pinned:`.
-  public let selection: String
+  public let `selection`: String
   /// The pinned notes, in shelf order.
-  public let pinned: [PinnedNote]
-  public let graphName: String
+  public let `pinned`: [PinnedNote]
+  public let `graphName`: String
   /// The graph's color as `#rrggbb`, or none for the app's tint.
-  public let graphColor: String?
+  public let `graphColor`: String?
   /// The menu of the graph button.
-  public let graphMenu: [MenuItem]
+  public let `graphMenu`: [MenuItem]
 
-  public init(selection: String, pinned: [PinnedNote], graphName: String, graphColor: String?, graphMenu: [MenuItem]) {
-    self.selection = selection
-    self.pinned = pinned
-    self.graphName = graphName
-    self.graphColor = graphColor
-    self.graphMenu = graphMenu
+  public init(`selection`: String, `pinned`: [PinnedNote], `graphName`: String, `graphColor`: String?, `graphMenu`: [MenuItem]) {
+    self.`selection` = `selection`
+    self.`pinned` = `pinned`
+    self.`graphName` = `graphName`
+    self.`graphColor` = `graphColor`
+    self.`graphMenu` = `graphMenu`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(selection, forKey: .selection)
-    try container.encode(pinned, forKey: .pinned)
-    try container.encode(graphName, forKey: .graphName)
-    try container.encode(graphColor, forKey: .graphColor)
-    try container.encode(graphMenu, forKey: .graphMenu)
+    try container.encode(`selection`, forKey: .`selection`)
+    try container.encode(`pinned`, forKey: .`pinned`)
+    try container.encode(`graphName`, forKey: .`graphName`)
+    try container.encode(`graphColor`, forKey: .`graphColor`)
+    try container.encode(`graphMenu`, forKey: .`graphMenu`)
   }
 }
 
 /// A pinned note in the iPad sidebar.
 public struct PinnedNote: Codable, Sendable, Equatable {
-  public let path: String
+  public let `path`: String
   /// The name the sidebar shows.
-  public let title: String
+  public let `title`: String
 
-  public init(path: String, title: String) {
-    self.path = path
-    self.title = title
+  public init(`path`: String, `title`: String) {
+    self.`path` = `path`
+    self.`title` = `title`
   }
 }
 
@@ -669,37 +669,37 @@ public struct PinnedNote: Codable, Sendable, Equatable {
 public enum PlusState: Codable, Sendable, Equatable {
   /// The capture menu. `audio` is the audio memo phase, or none where the
   /// recorder is unavailable: the menu then has no audio item.
-  case capture(Capture)
+  case `capture`(Capture)
   /// One action. `label` is the accessibility label.
-  case action(Action)
+  case `action`(Action)
 
   public struct Capture: Codable, Sendable, Equatable {
-    public let audio: AudioPhase?
+    public let `audio`: AudioPhase?
 
-    public init(audio: AudioPhase?) {
-      self.audio = audio
+    public init(`audio`: AudioPhase?) {
+      self.`audio` = `audio`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(audio, forKey: .audio)
+      try container.encode(`audio`, forKey: .`audio`)
     }
   }
 
   public struct Action: Codable, Sendable, Equatable {
-    public let label: String
+    public let `label`: String
 
-    public init(label: String) {
-      self.label = label
+    public init(`label`: String) {
+      self.`label` = `label`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// The capture menu. `audio` is the audio memo phase, or none where the
     /// recorder is unavailable: the menu then has no audio item.
-    case capture = "capture"
+    case `capture` = "capture"
     /// One action. `label` is the accessibility label.
-    case action = "action"
+    case `action` = "action"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -707,19 +707,19 @@ public enum PlusState: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .capture: self = .capture(try Capture(from: decoder))
-    case .action: self = .action(try Action(from: decoder))
+    case .`capture`: self = .`capture`(try Capture(from: decoder))
+    case .`action`: self = .`action`(try Action(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .capture(let value):
-      try container.encode(Tag.capture, forKey: .tag)
+    case .`capture`(let value):
+      try container.encode(Tag.`capture`, forKey: .tag)
       try value.encode(to: encoder)
-    case .action(let value):
-      try container.encode(Tag.action, forKey: .tag)
+    case .`action`(let value):
+      try container.encode(Tag.`action`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -727,56 +727,56 @@ public enum PlusState: Codable, Sendable, Equatable {
 
 /// The phase of the audio memo recorder.
 public enum AudioPhase: String, Codable, Sendable, Equatable, CaseIterable {
-  case idle = "idle"
-  case requesting = "requesting"
-  case recording = "recording"
-  case transcribing = "transcribing"
-  case error = "error"
+  case `idle` = "idle"
+  case `requesting` = "requesting"
+  case `recording` = "recording"
+  case `transcribing` = "transcribing"
+  case `error` = "error"
 }
 
 /// One row of a menu, or a section of rows, in the order the shell shows
 /// them.
 public enum MenuItem: Codable, Sendable, Equatable {
   /// One row.
-  case action(Action)
-  case section(Section)
+  case `action`(Action)
+  case `section`(Section)
 
   public struct Action: Codable, Sendable, Equatable {
-    public let id: String
-    public let title: String
+    public let `id`: String
+    public let `title`: String
     /// An SF Symbol name.
-    public let icon: String?
-    public let destructive: Bool
-    public let disabled: Bool?
+    public let `icon`: String?
+    public let `destructive`: Bool
+    public let `disabled`: Bool?
     /// Shows a checkmark.
-    public let checked: Bool?
-    public let confirm: MenuConfirm?
+    public let `checked`: Bool?
+    public let `confirm`: MenuConfirm?
 
-    public init(id: String, title: String, icon: String? = nil, destructive: Bool, disabled: Bool? = nil, checked: Bool? = nil, confirm: MenuConfirm? = nil) {
-      self.id = id
-      self.title = title
-      self.icon = icon
-      self.destructive = destructive
-      self.disabled = disabled
-      self.checked = checked
-      self.confirm = confirm
+    public init(`id`: String, `title`: String, `icon`: String? = nil, `destructive`: Bool, `disabled`: Bool? = nil, `checked`: Bool? = nil, `confirm`: MenuConfirm? = nil) {
+      self.`id` = `id`
+      self.`title` = `title`
+      self.`icon` = `icon`
+      self.`destructive` = `destructive`
+      self.`disabled` = `disabled`
+      self.`checked` = `checked`
+      self.`confirm` = `confirm`
     }
   }
 
   public struct Section: Codable, Sendable, Equatable {
-    public let title: String?
-    public let items: [MenuItem]
+    public let `title`: String?
+    public let `items`: [MenuItem]
 
-    public init(title: String? = nil, items: [MenuItem]) {
-      self.title = title
-      self.items = items
+    public init(`title`: String? = nil, `items`: [MenuItem]) {
+      self.`title` = `title`
+      self.`items` = `items`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// One row.
-    case action = "action"
-    case section = "section"
+    case `action` = "action"
+    case `section` = "section"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "type" }
@@ -784,19 +784,19 @@ public enum MenuItem: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .action: self = .action(try Action(from: decoder))
-    case .section: self = .section(try Section(from: decoder))
+    case .`action`: self = .`action`(try Action(from: decoder))
+    case .`section`: self = .`section`(try Section(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .action(let value):
-      try container.encode(Tag.action, forKey: .tag)
+    case .`action`(let value):
+      try container.encode(Tag.`action`, forKey: .tag)
       try value.encode(to: encoder)
-    case .section(let value):
-      try container.encode(Tag.section, forKey: .tag)
+    case .`section`(let value):
+      try container.encode(Tag.`section`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -805,210 +805,210 @@ public enum MenuItem: Codable, Sendable, Equatable {
 /// A confirmation the shell shows before it sends the item's intent: an
 /// alert with one destructive button and Cancel.
 public struct MenuConfirm: Codable, Sendable, Equatable {
-  public let title: String
-  public let message: String?
+  public let `title`: String
+  public let `message`: String?
   /// The label of the destructive button.
-  public let action: String
+  public let `action`: String
 
-  public init(title: String, message: String? = nil, action: String) {
-    self.title = title
-    self.message = message
-    self.action = action
+  public init(`title`: String, `message`: String? = nil, `action`: String) {
+    self.`title` = `title`
+    self.`message` = `message`
+    self.`action` = `action`
   }
 }
 
 /// A button of the native top bar. A tap opens
 /// `menu` when it has one, and sends an `action` intent with `id` otherwise.
 public struct BarButton: Codable, Sendable, Equatable {
-  public let id: String
+  public let `id`: String
   /// The label, also the accessibility label of an icon button.
-  public let title: String
+  public let `title`: String
   /// An SF Symbol name; without it the button shows `title`.
-  public let icon: String?
-  public let menu: [MenuItem]?
+  public let `icon`: String?
+  public let `menu`: [MenuItem]?
 
-  public init(id: String, title: String, icon: String? = nil, menu: [MenuItem]? = nil) {
-    self.id = id
-    self.title = title
-    self.icon = icon
-    self.menu = menu
+  public init(`id`: String, `title`: String, `icon`: String? = nil, `menu`: [MenuItem]? = nil) {
+    self.`id` = `id`
+    self.`title` = `title`
+    self.`icon` = `icon`
+    self.`menu` = `menu`
   }
 }
 
 /// The formatting toolbar of the focused editor.
 public struct ToolbarState: Codable, Sendable, Equatable {
-  public let canIndent: Bool
-  public let canDedent: Bool
-  public let canMoveUp: Bool
-  public let canMoveDown: Bool
+  public let `canIndent`: Bool
+  public let `canDedent`: Bool
+  public let `canMoveUp`: Bool
+  public let `canMoveDown`: Bool
   /// Whether the editor can save files.
-  public let canAttachFiles: Bool
+  public let `canAttachFiles`: Bool
 
-  public init(canIndent: Bool, canDedent: Bool, canMoveUp: Bool, canMoveDown: Bool, canAttachFiles: Bool) {
-    self.canIndent = canIndent
-    self.canDedent = canDedent
-    self.canMoveUp = canMoveUp
-    self.canMoveDown = canMoveDown
-    self.canAttachFiles = canAttachFiles
+  public init(`canIndent`: Bool, `canDedent`: Bool, `canMoveUp`: Bool, `canMoveDown`: Bool, `canAttachFiles`: Bool) {
+    self.`canIndent` = `canIndent`
+    self.`canDedent` = `canDedent`
+    self.`canMoveUp` = `canMoveUp`
+    self.`canMoveDown` = `canMoveDown`
+    self.`canAttachFiles` = `canAttachFiles`
   }
 }
 
 /// What the shell sends the page: a tap on a native control, or a change of
 /// the shell's layout.
 public enum ChromeIntent: Codable, Sendable, Equatable {
-  case back(Back)
+  case `back`(Back)
   /// A move in the history, from the screen of `entry_id`.
-  case history(History)
-  case tab(Tab)
-  case action(Action)
-  case command(Command)
-  case files(Files)
+  case `history`(History)
+  case `tab`(Tab)
+  case `action`(Action)
+  case `command`(Command)
+  case `files`(Files)
   /// How far the window controls reach into the page's top row from its
   /// leading edge, in points. Zero outside a window.
-  case windowControls(WindowControls)
+  case `windowControls`(WindowControls)
   /// A tap on the `+` of the screen of `entry_id`.
-  case plus(Plus)
+  case `plus`(Plus)
   /// Whether the iPad sidebar shows, or none without a sidebar.
-  case sidebarVisible(SidebarVisible)
+  case `sidebarVisible`(SidebarVisible)
   /// A tap in the iPad sidebar.
-  case sidebar(Sidebar)
+  case `sidebar`(Sidebar)
   /// The text of the search field of `entry_id` changed.
-  case search(Search)
+  case `search`(Search)
   /// The user picked `month` (`YYYY-MM`) in the title's month picker.
-  case pickMonth(PickMonth)
+  case `pickMonth`(PickMonth)
 
   public struct Back: Codable, Sendable, Equatable {
-    public let entryId: Int
+    public let `entryId`: Int
 
-    public init(entryId: Int) {
-      self.entryId = entryId
+    public init(`entryId`: Int) {
+      self.`entryId` = `entryId`
     }
   }
 
   public struct History: Codable, Sendable, Equatable {
-    public let entryId: Int
-    public let direction: HistoryDirection
+    public let `entryId`: Int
+    public let `direction`: HistoryDirection
 
-    public init(entryId: Int, direction: HistoryDirection) {
-      self.entryId = entryId
-      self.direction = direction
+    public init(`entryId`: Int, `direction`: HistoryDirection) {
+      self.`entryId` = `entryId`
+      self.`direction` = `direction`
     }
   }
 
   public struct Tab: Codable, Sendable, Equatable {
-    public let tab: ChromeTab
+    public let `tab`: ChromeTab
 
-    public init(tab: ChromeTab) {
-      self.tab = tab
+    public init(`tab`: ChromeTab) {
+      self.`tab` = `tab`
     }
   }
 
   public struct Action: Codable, Sendable, Equatable {
-    public let entryId: Int
-    public let id: String
+    public let `entryId`: Int
+    public let `id`: String
 
-    public init(entryId: Int, id: String) {
-      self.entryId = entryId
-      self.id = id
+    public init(`entryId`: Int, `id`: String) {
+      self.`entryId` = `entryId`
+      self.`id` = `id`
     }
   }
 
   public struct Command: Codable, Sendable, Equatable {
-    public let id: FormattingCommand
+    public let `id`: FormattingCommand
 
-    public init(id: FormattingCommand) {
-      self.id = id
+    public init(`id`: FormattingCommand) {
+      self.`id` = `id`
     }
   }
 
   public struct Files: Codable, Sendable, Equatable {
-    public let files: [IntentFile]
+    public let `files`: [IntentFile]
 
-    public init(files: [IntentFile]) {
-      self.files = files
+    public init(`files`: [IntentFile]) {
+      self.`files` = `files`
     }
   }
 
   public struct WindowControls: Codable, Sendable, Equatable {
-    public let width: Double
+    public let `width`: Double
 
-    public init(width: Double) {
-      self.width = width
+    public init(`width`: Double) {
+      self.`width` = `width`
     }
   }
 
   public struct Plus: Codable, Sendable, Equatable {
-    public let entryId: Int
-    public let command: PlusCommand
+    public let `entryId`: Int
+    public let `command`: PlusCommand
 
-    public init(entryId: Int, command: PlusCommand) {
-      self.entryId = entryId
-      self.command = command
+    public init(`entryId`: Int, `command`: PlusCommand) {
+      self.`entryId` = `entryId`
+      self.`command` = `command`
     }
   }
 
   public struct SidebarVisible: Codable, Sendable, Equatable {
-    public let visible: Bool?
+    public let `visible`: Bool?
 
-    public init(visible: Bool?) {
-      self.visible = visible
+    public init(`visible`: Bool?) {
+      self.`visible` = `visible`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(visible, forKey: .visible)
+      try container.encode(`visible`, forKey: .`visible`)
     }
   }
 
   public struct Sidebar: Codable, Sendable, Equatable {
-    public let command: SidebarIntent
+    public let `command`: SidebarIntent
 
-    public init(command: SidebarIntent) {
-      self.command = command
+    public init(`command`: SidebarIntent) {
+      self.`command` = `command`
     }
   }
 
   public struct Search: Codable, Sendable, Equatable {
-    public let entryId: Int
-    public let text: String
+    public let `entryId`: Int
+    public let `text`: String
 
-    public init(entryId: Int, text: String) {
-      self.entryId = entryId
-      self.text = text
+    public init(`entryId`: Int, `text`: String) {
+      self.`entryId` = `entryId`
+      self.`text` = `text`
     }
   }
 
   public struct PickMonth: Codable, Sendable, Equatable {
-    public let entryId: Int
-    public let month: String
+    public let `entryId`: Int
+    public let `month`: String
 
-    public init(entryId: Int, month: String) {
-      self.entryId = entryId
-      self.month = month
+    public init(`entryId`: Int, `month`: String) {
+      self.`entryId` = `entryId`
+      self.`month` = `month`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
-    case back = "back"
+    case `back` = "back"
     /// A move in the history, from the screen of `entry_id`.
-    case history = "history"
-    case tab = "tab"
-    case action = "action"
-    case command = "command"
-    case files = "files"
+    case `history` = "history"
+    case `tab` = "tab"
+    case `action` = "action"
+    case `command` = "command"
+    case `files` = "files"
     /// How far the window controls reach into the page's top row from its
     /// leading edge, in points. Zero outside a window.
-    case windowControls = "windowControls"
+    case `windowControls` = "windowControls"
     /// A tap on the `+` of the screen of `entry_id`.
-    case plus = "plus"
+    case `plus` = "plus"
     /// Whether the iPad sidebar shows, or none without a sidebar.
-    case sidebarVisible = "sidebarVisible"
+    case `sidebarVisible` = "sidebarVisible"
     /// A tap in the iPad sidebar.
-    case sidebar = "sidebar"
+    case `sidebar` = "sidebar"
     /// The text of the search field of `entry_id` changed.
-    case search = "search"
+    case `search` = "search"
     /// The user picked `month` (`YYYY-MM`) in the title's month picker.
-    case pickMonth = "pickMonth"
+    case `pickMonth` = "pickMonth"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "type" }
@@ -1016,59 +1016,59 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .back: self = .back(try Back(from: decoder))
-    case .history: self = .history(try History(from: decoder))
-    case .tab: self = .tab(try Tab(from: decoder))
-    case .action: self = .action(try Action(from: decoder))
-    case .command: self = .command(try Command(from: decoder))
-    case .files: self = .files(try Files(from: decoder))
-    case .windowControls: self = .windowControls(try WindowControls(from: decoder))
-    case .plus: self = .plus(try Plus(from: decoder))
-    case .sidebarVisible: self = .sidebarVisible(try SidebarVisible(from: decoder))
-    case .sidebar: self = .sidebar(try Sidebar(from: decoder))
-    case .search: self = .search(try Search(from: decoder))
-    case .pickMonth: self = .pickMonth(try PickMonth(from: decoder))
+    case .`back`: self = .`back`(try Back(from: decoder))
+    case .`history`: self = .`history`(try History(from: decoder))
+    case .`tab`: self = .`tab`(try Tab(from: decoder))
+    case .`action`: self = .`action`(try Action(from: decoder))
+    case .`command`: self = .`command`(try Command(from: decoder))
+    case .`files`: self = .`files`(try Files(from: decoder))
+    case .`windowControls`: self = .`windowControls`(try WindowControls(from: decoder))
+    case .`plus`: self = .`plus`(try Plus(from: decoder))
+    case .`sidebarVisible`: self = .`sidebarVisible`(try SidebarVisible(from: decoder))
+    case .`sidebar`: self = .`sidebar`(try Sidebar(from: decoder))
+    case .`search`: self = .`search`(try Search(from: decoder))
+    case .`pickMonth`: self = .`pickMonth`(try PickMonth(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .back(let value):
-      try container.encode(Tag.back, forKey: .tag)
+    case .`back`(let value):
+      try container.encode(Tag.`back`, forKey: .tag)
       try value.encode(to: encoder)
-    case .history(let value):
-      try container.encode(Tag.history, forKey: .tag)
+    case .`history`(let value):
+      try container.encode(Tag.`history`, forKey: .tag)
       try value.encode(to: encoder)
-    case .tab(let value):
-      try container.encode(Tag.tab, forKey: .tag)
+    case .`tab`(let value):
+      try container.encode(Tag.`tab`, forKey: .tag)
       try value.encode(to: encoder)
-    case .action(let value):
-      try container.encode(Tag.action, forKey: .tag)
+    case .`action`(let value):
+      try container.encode(Tag.`action`, forKey: .tag)
       try value.encode(to: encoder)
-    case .command(let value):
-      try container.encode(Tag.command, forKey: .tag)
+    case .`command`(let value):
+      try container.encode(Tag.`command`, forKey: .tag)
       try value.encode(to: encoder)
-    case .files(let value):
-      try container.encode(Tag.files, forKey: .tag)
+    case .`files`(let value):
+      try container.encode(Tag.`files`, forKey: .tag)
       try value.encode(to: encoder)
-    case .windowControls(let value):
-      try container.encode(Tag.windowControls, forKey: .tag)
+    case .`windowControls`(let value):
+      try container.encode(Tag.`windowControls`, forKey: .tag)
       try value.encode(to: encoder)
-    case .plus(let value):
-      try container.encode(Tag.plus, forKey: .tag)
+    case .`plus`(let value):
+      try container.encode(Tag.`plus`, forKey: .tag)
       try value.encode(to: encoder)
-    case .sidebarVisible(let value):
-      try container.encode(Tag.sidebarVisible, forKey: .tag)
+    case .`sidebarVisible`(let value):
+      try container.encode(Tag.`sidebarVisible`, forKey: .tag)
       try value.encode(to: encoder)
-    case .sidebar(let value):
-      try container.encode(Tag.sidebar, forKey: .tag)
+    case .`sidebar`(let value):
+      try container.encode(Tag.`sidebar`, forKey: .tag)
       try value.encode(to: encoder)
-    case .search(let value):
-      try container.encode(Tag.search, forKey: .tag)
+    case .`search`(let value):
+      try container.encode(Tag.`search`, forKey: .tag)
       try value.encode(to: encoder)
-    case .pickMonth(let value):
-      try container.encode(Tag.pickMonth, forKey: .tag)
+    case .`pickMonth`(let value):
+      try container.encode(Tag.`pickMonth`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -1076,101 +1076,101 @@ public enum ChromeIntent: Codable, Sendable, Equatable {
 
 /// The direction of a move in the history.
 public enum HistoryDirection: String, Codable, Sendable, Equatable, CaseIterable {
-  case back = "back"
-  case forward = "forward"
+  case `back` = "back"
+  case `forward` = "forward"
 }
 
 /// A command of the page's formatting toolbar.
 public enum FormattingCommand: String, Codable, Sendable, Equatable, CaseIterable {
-  case slash = "slash"
-  case list = "list"
-  case todo = "todo"
-  case link = "link"
-  case tag = "tag"
-  case dedent = "dedent"
-  case indent = "indent"
-  case up = "up"
-  case down = "down"
-  case dismiss = "dismiss"
+  case `slash` = "slash"
+  case `list` = "list"
+  case `todo` = "todo"
+  case `link` = "link"
+  case `tag` = "tag"
+  case `dedent` = "dedent"
+  case `indent` = "indent"
+  case `up` = "up"
+  case `down` = "down"
+  case `dismiss` = "dismiss"
 }
 
 /// A file the user picked, for the editor to attach.
 public struct IntentFile: Codable, Sendable, Equatable {
-  public let name: String
+  public let `name`: String
   /// The MIME type.
-  public let type: String
+  public let `type`: String
   /// The bytes, base64.
-  public let data: String
+  public let `data`: String
 
-  public init(name: String, type: String, data: String) {
-    self.name = name
-    self.type = type
-    self.data = data
+  public init(`name`: String, `type`: String, `data`: String) {
+    self.`name` = `name`
+    self.`type` = `type`
+    self.`data` = `data`
   }
 }
 
 /// A tap on the `+` (`tap`) or on one item of the capture menu.
 public enum PlusCommand: String, Codable, Sendable, Equatable, CaseIterable {
-  case tap = "tap"
-  case note = "note"
-  case task = "task"
-  case audio = "audio"
+  case `tap` = "tap"
+  case `note` = "note"
+  case `task` = "task"
+  case `audio` = "audio"
 }
 
 /// A tap in the iPad sidebar.
 public enum SidebarIntent: Codable, Sendable, Equatable {
-  case chat
-  case search
-  case settings
+  case `chat`
+  case `search`
+  case `settings`
   /// Opens a pinned note.
-  case openNote(OpenNote)
-  case unpin(Unpin)
-  case share(Share)
+  case `openNote`(OpenNote)
+  case `unpin`(Unpin)
+  case `share`(Share)
   /// An item of the graph menu.
-  case menu(Menu)
+  case `menu`(Menu)
 
   public struct OpenNote: Codable, Sendable, Equatable {
-    public let path: String
+    public let `path`: String
 
-    public init(path: String) {
-      self.path = path
+    public init(`path`: String) {
+      self.`path` = `path`
     }
   }
 
   public struct Unpin: Codable, Sendable, Equatable {
-    public let path: String
+    public let `path`: String
 
-    public init(path: String) {
-      self.path = path
+    public init(`path`: String) {
+      self.`path` = `path`
     }
   }
 
   public struct Share: Codable, Sendable, Equatable {
-    public let path: String
+    public let `path`: String
 
-    public init(path: String) {
-      self.path = path
+    public init(`path`: String) {
+      self.`path` = `path`
     }
   }
 
   public struct Menu: Codable, Sendable, Equatable {
-    public let id: String
+    public let `id`: String
 
-    public init(id: String) {
-      self.id = id
+    public init(`id`: String) {
+      self.`id` = `id`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
-    case chat = "chat"
-    case search = "search"
-    case settings = "settings"
+    case `chat` = "chat"
+    case `search` = "search"
+    case `settings` = "settings"
     /// Opens a pinned note.
-    case openNote = "openNote"
-    case unpin = "unpin"
-    case share = "share"
+    case `openNote` = "openNote"
+    case `unpin` = "unpin"
+    case `share` = "share"
     /// An item of the graph menu.
-    case menu = "menu"
+    case `menu` = "menu"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -1178,36 +1178,36 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .chat: self = .chat
-    case .search: self = .search
-    case .settings: self = .settings
-    case .openNote: self = .openNote(try OpenNote(from: decoder))
-    case .unpin: self = .unpin(try Unpin(from: decoder))
-    case .share: self = .share(try Share(from: decoder))
-    case .menu: self = .menu(try Menu(from: decoder))
+    case .`chat`: self = .`chat`
+    case .`search`: self = .`search`
+    case .`settings`: self = .`settings`
+    case .`openNote`: self = .`openNote`(try OpenNote(from: decoder))
+    case .`unpin`: self = .`unpin`(try Unpin(from: decoder))
+    case .`share`: self = .`share`(try Share(from: decoder))
+    case .`menu`: self = .`menu`(try Menu(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .chat:
-      try container.encode(Tag.chat, forKey: .tag)
-    case .search:
-      try container.encode(Tag.search, forKey: .tag)
-    case .settings:
-      try container.encode(Tag.settings, forKey: .tag)
-    case .openNote(let value):
-      try container.encode(Tag.openNote, forKey: .tag)
+    case .`chat`:
+      try container.encode(Tag.`chat`, forKey: .tag)
+    case .`search`:
+      try container.encode(Tag.`search`, forKey: .tag)
+    case .`settings`:
+      try container.encode(Tag.`settings`, forKey: .tag)
+    case .`openNote`(let value):
+      try container.encode(Tag.`openNote`, forKey: .tag)
       try value.encode(to: encoder)
-    case .unpin(let value):
-      try container.encode(Tag.unpin, forKey: .tag)
+    case .`unpin`(let value):
+      try container.encode(Tag.`unpin`, forKey: .tag)
       try value.encode(to: encoder)
-    case .share(let value):
-      try container.encode(Tag.share, forKey: .tag)
+    case .`share`(let value):
+      try container.encode(Tag.`share`, forKey: .tag)
       try value.encode(to: encoder)
-    case .menu(let value):
-      try container.encode(Tag.menu, forKey: .tag)
+    case .`menu`(let value):
+      try container.encode(Tag.`menu`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -1216,30 +1216,30 @@ public enum SidebarIntent: Codable, Sendable, Equatable {
 /// The arguments of `asset_read_binary`, a command with a binary reply. The
 /// table holds JSON commands only.
 public struct AssetReadBinaryArgs: Codable, Sendable, Equatable {
-  public let path: String
-  public let generation: UInt64
+  public let `path`: String
+  public let `generation`: UInt64
 
-  public init(path: String, generation: UInt64) {
-    self.path = path
-    self.generation = generation
+  public init(`path`: String, `generation`: UInt64) {
+    self.`path` = `path`
+    self.`generation` = `generation`
   }
 }
 
 /// The Contacts permission state, as the settings UI consumes it.
 public enum ContactsAuthorization: String, Codable, Sendable, Equatable, CaseIterable {
   /// The user has not been asked yet — enabling the toggle should prompt.
-  case notDetermined = "notDetermined"
+  case `notDetermined` = "notDetermined"
   /// Access is blocked by policy (parental controls, MDM); the user cannot
   /// grant it from the app.
-  case restricted = "restricted"
+  case `restricted` = "restricted"
   /// The user said no — point them at System Settings.
-  case denied = "denied"
+  case `denied` = "denied"
   /// Full access granted.
-  case authorized = "authorized"
+  case `authorized` = "authorized"
   /// Partial access (iOS 18+); reads work against the shared subset.
-  case limited = "limited"
+  case `limited` = "limited"
   /// No Contacts framework on this platform.
-  case unavailable = "unavailable"
+  case `unavailable` = "unavailable"
 }
 
 /// One matched contact, flattened to the fields Reflect can write into a
@@ -1247,18 +1247,18 @@ public enum ContactsAuthorization: String, Codable, Sendable, Equatable, CaseIte
 public struct ContactMatch: Codable, Sendable, Equatable {
   /// Locale-aware display name from `CNContactFormatter` (given/family
   /// ordering differs by locale, so it is not composed by hand).
-  public let fullName: String
-  public let givenName: String
-  public let familyName: String
-  public let emails: [String]
-  public let phones: [String]
+  public let `fullName`: String
+  public let `givenName`: String
+  public let `familyName`: String
+  public let `emails`: [String]
+  public let `phones`: [String]
 
-  public init(fullName: String, givenName: String, familyName: String, emails: [String], phones: [String]) {
-    self.fullName = fullName
-    self.givenName = givenName
-    self.familyName = familyName
-    self.emails = emails
-    self.phones = phones
+  public init(`fullName`: String, `givenName`: String, `familyName`: String, `emails`: [String], `phones`: [String]) {
+    self.`fullName` = `fullName`
+    self.`givenName` = `givenName`
+    self.`familyName` = `familyName`
+    self.`emails` = `emails`
+    self.`phones` = `phones`
   }
 }
 
@@ -1266,68 +1266,68 @@ public struct ContactMatch: Codable, Sendable, Equatable {
 /// starts (cache probing, or a cached model that skips downloading); after
 /// the last byte it stays at 100% through the model-load phase.
 public struct EmbedProgress: Codable, Sendable, Equatable {
-  public let downloaded: UInt64
-  public let total: UInt64
+  public let `downloaded`: UInt64
+  public let `total`: UInt64
 
-  public init(downloaded: UInt64, total: UInt64) {
-    self.downloaded = downloaded
-    self.total = total
+  public init(`downloaded`: UInt64, `total`: UInt64) {
+    self.`downloaded` = `downloaded`
+    self.`total` = `total`
   }
 }
 
 public enum EmbedStatus: Codable, Sendable, Equatable {
   /// No model loaded yet; `embed_ensure` will download/load it.
-  case uninitialized
+  case `uninitialized`
   /// Download/load in progress (the first run downloads the model). The runtime
   /// keeps the latest byte counts, so polls and `embed:status` events
   /// report the same progress.
-  case loading(Loading)
+  case `loading`(Loading)
   /// `embed_query` and `embed_note_chunks` are ready; `model` is recorded per
   /// vector (rebuild key).
-  case ready(Ready)
+  case `ready`(Ready)
   /// Load failed; semantic search is unavailable (lexical still works).
-  case failed(Failed)
+  case `failed`(Failed)
   /// This platform or CPU has no embedding runtime.
-  case unsupported
+  case `unsupported`
 
   public struct Loading: Codable, Sendable, Equatable {
-    public let progress: EmbedProgress?
+    public let `progress`: EmbedProgress?
 
-    public init(progress: EmbedProgress? = nil) {
-      self.progress = progress
+    public init(`progress`: EmbedProgress? = nil) {
+      self.`progress` = `progress`
     }
   }
 
   public struct Ready: Codable, Sendable, Equatable {
-    public let model: String
+    public let `model`: String
 
-    public init(model: String) {
-      self.model = model
+    public init(`model`: String) {
+      self.`model` = `model`
     }
   }
 
   public struct Failed: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// No model loaded yet; `embed_ensure` will download/load it.
-    case uninitialized = "uninitialized"
+    case `uninitialized` = "uninitialized"
     /// Download/load in progress (the first run downloads the model). The runtime
     /// keeps the latest byte counts, so polls and `embed:status` events
     /// report the same progress.
-    case loading = "loading"
+    case `loading` = "loading"
     /// `embed_query` and `embed_note_chunks` are ready; `model` is recorded per
     /// vector (rebuild key).
-    case ready = "ready"
+    case `ready` = "ready"
     /// Load failed; semantic search is unavailable (lexical still works).
-    case failed = "failed"
+    case `failed` = "failed"
     /// This platform or CPU has no embedding runtime.
-    case unsupported = "unsupported"
+    case `unsupported` = "unsupported"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "status" }
@@ -1335,145 +1335,145 @@ public enum EmbedStatus: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .uninitialized: self = .uninitialized
-    case .loading: self = .loading(try Loading(from: decoder))
-    case .ready: self = .ready(try Ready(from: decoder))
-    case .failed: self = .failed(try Failed(from: decoder))
-    case .unsupported: self = .unsupported
+    case .`uninitialized`: self = .`uninitialized`
+    case .`loading`: self = .`loading`(try Loading(from: decoder))
+    case .`ready`: self = .`ready`(try Ready(from: decoder))
+    case .`failed`: self = .`failed`(try Failed(from: decoder))
+    case .`unsupported`: self = .`unsupported`
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .uninitialized:
-      try container.encode(Tag.uninitialized, forKey: .tag)
-    case .loading(let value):
-      try container.encode(Tag.loading, forKey: .tag)
+    case .`uninitialized`:
+      try container.encode(Tag.`uninitialized`, forKey: .tag)
+    case .`loading`(let value):
+      try container.encode(Tag.`loading`, forKey: .tag)
       try value.encode(to: encoder)
-    case .ready(let value):
-      try container.encode(Tag.ready, forKey: .tag)
+    case .`ready`(let value):
+      try container.encode(Tag.`ready`, forKey: .tag)
       try value.encode(to: encoder)
-    case .failed(let value):
-      try container.encode(Tag.failed, forKey: .tag)
+    case .`failed`(let value):
+      try container.encode(Tag.`failed`, forKey: .tag)
       try value.encode(to: encoder)
-    case .unsupported:
-      try container.encode(Tag.unsupported, forKey: .tag)
+    case .`unsupported`:
+      try container.encode(Tag.`unsupported`, forKey: .tag)
     }
   }
 }
 
 public enum AppError: Codable, Sendable, Equatable {
   /// Filesystem / IO failure.
-  case io(Io)
+  case `io`(Io)
   /// A requested note or file does not exist.
-  case notFound(NotFound)
+  case `notFound`(NotFound)
   /// A path escaped the graph root (security guard).
-  case traversal(Traversal)
+  case `traversal`(Traversal)
   /// An operation needs an open graph but none is set.
-  case noGraph(NoGraph)
+  case `noGraph`(NoGraph)
   /// Parse / validation failure.
-  case parse(Parse)
+  case `parse`(Parse)
   /// A remote rejected our credentials (token invalid/expired/insufficient).
-  case auth(Auth)
+  case `auth`(Auth)
   /// The remote is unreachable (offline, DNS, timeout) — retryable.
-  case network(Network)
+  case `network`(Network)
   /// The graph's index comes from a newer app whose schema this app cannot use.
-  case indexTooNew(IndexTooNew)
+  case `indexTooNew`(IndexTooNew)
   /// Anything not covered above.
-  case unknown(Unknown)
+  case `unknown`(Unknown)
 
   public struct Io: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct NotFound: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct Traversal: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct NoGraph: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct Parse: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct Auth: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct Network: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct IndexTooNew: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public struct Unknown: Codable, Sendable, Equatable {
-    public let message: String
+    public let `message`: String
 
-    public init(message: String) {
-      self.message = message
+    public init(`message`: String) {
+      self.`message` = `message`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// Filesystem / IO failure.
-    case io = "io"
+    case `io` = "io"
     /// A requested note or file does not exist.
-    case notFound = "notFound"
+    case `notFound` = "notFound"
     /// A path escaped the graph root (security guard).
-    case traversal = "traversal"
+    case `traversal` = "traversal"
     /// An operation needs an open graph but none is set.
-    case noGraph = "noGraph"
+    case `noGraph` = "noGraph"
     /// Parse / validation failure.
-    case parse = "parse"
+    case `parse` = "parse"
     /// A remote rejected our credentials (token invalid/expired/insufficient).
-    case auth = "auth"
+    case `auth` = "auth"
     /// The remote is unreachable (offline, DNS, timeout) — retryable.
-    case network = "network"
+    case `network` = "network"
     /// The graph's index comes from a newer app whose schema this app cannot use.
-    case indexTooNew = "indexTooNew"
+    case `indexTooNew` = "indexTooNew"
     /// Anything not covered above.
-    case unknown = "unknown"
+    case `unknown` = "unknown"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -1481,47 +1481,47 @@ public enum AppError: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .io: self = .io(try Io(from: decoder))
-    case .notFound: self = .notFound(try NotFound(from: decoder))
-    case .traversal: self = .traversal(try Traversal(from: decoder))
-    case .noGraph: self = .noGraph(try NoGraph(from: decoder))
-    case .parse: self = .parse(try Parse(from: decoder))
-    case .auth: self = .auth(try Auth(from: decoder))
-    case .network: self = .network(try Network(from: decoder))
-    case .indexTooNew: self = .indexTooNew(try IndexTooNew(from: decoder))
-    case .unknown: self = .unknown(try Unknown(from: decoder))
+    case .`io`: self = .`io`(try Io(from: decoder))
+    case .`notFound`: self = .`notFound`(try NotFound(from: decoder))
+    case .`traversal`: self = .`traversal`(try Traversal(from: decoder))
+    case .`noGraph`: self = .`noGraph`(try NoGraph(from: decoder))
+    case .`parse`: self = .`parse`(try Parse(from: decoder))
+    case .`auth`: self = .`auth`(try Auth(from: decoder))
+    case .`network`: self = .`network`(try Network(from: decoder))
+    case .`indexTooNew`: self = .`indexTooNew`(try IndexTooNew(from: decoder))
+    case .`unknown`: self = .`unknown`(try Unknown(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .io(let value):
-      try container.encode(Tag.io, forKey: .tag)
+    case .`io`(let value):
+      try container.encode(Tag.`io`, forKey: .tag)
       try value.encode(to: encoder)
-    case .notFound(let value):
-      try container.encode(Tag.notFound, forKey: .tag)
+    case .`notFound`(let value):
+      try container.encode(Tag.`notFound`, forKey: .tag)
       try value.encode(to: encoder)
-    case .traversal(let value):
-      try container.encode(Tag.traversal, forKey: .tag)
+    case .`traversal`(let value):
+      try container.encode(Tag.`traversal`, forKey: .tag)
       try value.encode(to: encoder)
-    case .noGraph(let value):
-      try container.encode(Tag.noGraph, forKey: .tag)
+    case .`noGraph`(let value):
+      try container.encode(Tag.`noGraph`, forKey: .tag)
       try value.encode(to: encoder)
-    case .parse(let value):
-      try container.encode(Tag.parse, forKey: .tag)
+    case .`parse`(let value):
+      try container.encode(Tag.`parse`, forKey: .tag)
       try value.encode(to: encoder)
-    case .auth(let value):
-      try container.encode(Tag.auth, forKey: .tag)
+    case .`auth`(let value):
+      try container.encode(Tag.`auth`, forKey: .tag)
       try value.encode(to: encoder)
-    case .network(let value):
-      try container.encode(Tag.network, forKey: .tag)
+    case .`network`(let value):
+      try container.encode(Tag.`network`, forKey: .tag)
       try value.encode(to: encoder)
-    case .indexTooNew(let value):
-      try container.encode(Tag.indexTooNew, forKey: .tag)
+    case .`indexTooNew`(let value):
+      try container.encode(Tag.`indexTooNew`, forKey: .tag)
       try value.encode(to: encoder)
-    case .unknown(let value):
-      try container.encode(Tag.unknown, forKey: .tag)
+    case .`unknown`(let value):
+      try container.encode(Tag.`unknown`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -1531,33 +1531,33 @@ public enum AppError: Codable, Sendable, Equatable {
 /// `pnpm gen:types` exports it to TypeScript and Swift.
 public enum EventName: String, Codable, Sendable, Equatable, CaseIterable {
   /// Batched [`crate::FileChange`]s for files that changed outside the editor.
-  case indexChanged = "index:changed"
+  case `indexChanged` = "index:changed"
   /// Asks the frontend for one full reconcile pass. Carries no payload.
-  case indexReconcile = "index:reconcile"
+  case `indexReconcile` = "index:reconcile"
   /// Fired after note-projection writes committed, with an
   /// [`IndexCommitted`]. Every window hears it.
-  case indexCommitted = "index:committed"
+  case `indexCommitted` = "index:committed"
   /// Fired after a note's rows move to a new path (an in-app rename or an
   /// id-healed external one), with `{ "from": ..., "to": ... }`.
-  case noteMoved = "note:moved"
+  case `noteMoved` = "note:moved"
 }
 
 /// The payload of [`EventName::IndexCommitted`].
 public struct IndexCommitted: Codable, Sendable, Equatable {
   /// A commit sequence of the index that covers the announced writes.
-  public let seq: UInt64
+  public let `seq`: UInt64
   /// The notes whose rows changed, or `None` when any note may have.
-  public let paths: [String]?
+  public let `paths`: [String]?
 
-  public init(seq: UInt64, paths: [String]?) {
-    self.seq = seq
-    self.paths = paths
+  public init(`seq`: UInt64, `paths`: [String]?) {
+    self.`seq` = `seq`
+    self.`paths` = `paths`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(seq, forKey: .seq)
-    try container.encode(paths, forKey: .paths)
+    try container.encode(`seq`, forKey: .`seq`)
+    try container.encode(`paths`, forKey: .`paths`)
   }
 }
 
@@ -1565,28 +1565,28 @@ public struct IndexCommitted: Codable, Sendable, Equatable {
 /// the wire name, and `pnpm gen:types` exports it to TypeScript and Swift.
 public enum WindowEventName: String, Codable, Sendable, Equatable, CaseIterable {
   /// Asks a secondary note window to re-navigate to a `reflect://` link.
-  case windowNavigate = "window:navigate"
+  case `windowNavigate` = "window:navigate"
   /// Delivers an app command id from one window to another.
-  case windowCommand = "window:command"
+  case `windowCommand` = "window:command"
 }
 
 /// The directories and user agent a native shell starts the core with.
 public struct CoreStartConfig: Codable, Sendable, Equatable {
-  public let appDataDir: String?
-  public let documentDir: String?
-  public let userAgent: String?
+  public let `appDataDir`: String?
+  public let `documentDir`: String?
+  public let `userAgent`: String?
 
-  public init(appDataDir: String?, documentDir: String?, userAgent: String?) {
-    self.appDataDir = appDataDir
-    self.documentDir = documentDir
-    self.userAgent = userAgent
+  public init(`appDataDir`: String?, `documentDir`: String?, `userAgent`: String?) {
+    self.`appDataDir` = `appDataDir`
+    self.`documentDir` = `documentDir`
+    self.`userAgent` = `userAgent`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(appDataDir, forKey: .appDataDir)
-    try container.encode(documentDir, forKey: .documentDir)
-    try container.encode(userAgent, forKey: .userAgent)
+    try container.encode(`appDataDir`, forKey: .`appDataDir`)
+    try container.encode(`documentDir`, forKey: .`documentDir`)
+    try container.encode(`userAgent`, forKey: .`userAgent`)
   }
 }
 
@@ -1594,56 +1594,56 @@ public struct CoreStartConfig: Codable, Sendable, Equatable {
 public enum AssetResolveReply: Codable, Sendable, Equatable {
   /// Serve the file at the absolute `path`. `range` selects bytes; `None`
   /// serves the whole file.
-  case file(File)
+  case `file`(File)
   /// Refuse the request with an HTTP status. `total` is the length of the
   /// file, for the `Content-Range` of a 416.
-  case refused(Refused)
+  case `refused`(Refused)
 
   public struct File: Codable, Sendable, Equatable {
-    public let path: String
-    public let mime: String
-    public let total: UInt64
-    public let range: ByteRange?
+    public let `path`: String
+    public let `mime`: String
+    public let `total`: UInt64
+    public let `range`: ByteRange?
 
-    public init(path: String, mime: String, total: UInt64, range: ByteRange?) {
-      self.path = path
-      self.mime = mime
-      self.total = total
-      self.range = range
+    public init(`path`: String, `mime`: String, `total`: UInt64, `range`: ByteRange?) {
+      self.`path` = `path`
+      self.`mime` = `mime`
+      self.`total` = `total`
+      self.`range` = `range`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(path, forKey: .path)
-      try container.encode(mime, forKey: .mime)
-      try container.encode(total, forKey: .total)
-      try container.encode(range, forKey: .range)
+      try container.encode(`path`, forKey: .`path`)
+      try container.encode(`mime`, forKey: .`mime`)
+      try container.encode(`total`, forKey: .`total`)
+      try container.encode(`range`, forKey: .`range`)
     }
   }
 
   public struct Refused: Codable, Sendable, Equatable {
-    public let status: UInt16
-    public let total: UInt64?
+    public let `status`: UInt16
+    public let `total`: UInt64?
 
-    public init(status: UInt16, total: UInt64?) {
-      self.status = status
-      self.total = total
+    public init(`status`: UInt16, `total`: UInt64?) {
+      self.`status` = `status`
+      self.`total` = `total`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(status, forKey: .status)
-      try container.encode(total, forKey: .total)
+      try container.encode(`status`, forKey: .`status`)
+      try container.encode(`total`, forKey: .`total`)
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// Serve the file at the absolute `path`. `range` selects bytes; `None`
     /// serves the whole file.
-    case file = "file"
+    case `file` = "file"
     /// Refuse the request with an HTTP status. `total` is the length of the
     /// file, for the `Content-Range` of a 416.
-    case refused = "refused"
+    case `refused` = "refused"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -1651,19 +1651,19 @@ public enum AssetResolveReply: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .file: self = .file(try File(from: decoder))
-    case .refused: self = .refused(try Refused(from: decoder))
+    case .`file`: self = .`file`(try File(from: decoder))
+    case .`refused`: self = .`refused`(try Refused(from: decoder))
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .file(let value):
-      try container.encode(Tag.file, forKey: .tag)
+    case .`file`(let value):
+      try container.encode(Tag.`file`, forKey: .tag)
       try value.encode(to: encoder)
-    case .refused(let value):
-      try container.encode(Tag.refused, forKey: .tag)
+    case .`refused`(let value):
+      try container.encode(Tag.`refused`, forKey: .tag)
       try value.encode(to: encoder)
     }
   }
@@ -1671,35 +1671,35 @@ public enum AssetResolveReply: Codable, Sendable, Equatable {
 
 /// The first and last byte of a single-range `Range` header.
 public struct ByteRange: Codable, Sendable, Equatable {
-  public let start: UInt64
-  public let end: UInt64
+  public let `start`: UInt64
+  public let `end`: UInt64
 
-  public init(start: UInt64, end: UInt64) {
-    self.start = start
-    self.end = end
+  public init(`start`: UInt64, `end`: UInt64) {
+    self.`start` = `start`
+    self.`end` = `end`
   }
 }
 
 /// Metadata for a file inside the graph.
 public struct FileMeta: Codable, Sendable, Equatable {
   /// Graph-relative path, forward-slashed.
-  public let path: String
-  public let size: UInt64
+  public let `path`: String
+  public let `size`: UInt64
   /// Last-modified time in epoch milliseconds.
-  public let modifiedMs: UInt64
+  public let `modifiedMs`: UInt64
   /// True when the file is iCloud-evicted: the note exists but its content
   /// is not on disk until re-downloaded. Consumers must not read it — a
   /// read blocks on an on-demand download — and must not treat it as
   /// deleted (Plan 21). Covers both eviction forms: for a legacy `.icloud`
   /// stub, `size` and `modified_ms` describe the stub; for a modern
   /// dataless file they are the real (preserved) values.
-  public let placeholder: Bool?
+  public let `placeholder`: Bool?
 
-  public init(path: String, size: UInt64, modifiedMs: UInt64, placeholder: Bool? = nil) {
-    self.path = path
-    self.size = size
-    self.modifiedMs = modifiedMs
-    self.placeholder = placeholder
+  public init(`path`: String, `size`: UInt64, `modifiedMs`: UInt64, `placeholder`: Bool? = nil) {
+    self.`path` = `path`
+    self.`size` = `size`
+    self.`modifiedMs` = `modifiedMs`
+    self.`placeholder` = `placeholder`
   }
 }
 
@@ -1707,28 +1707,28 @@ public struct FileMeta: Codable, Sendable, Equatable {
 /// Deliberately cheap — refs and config only, no working-tree scan.
 public struct GitStatus: Codable, Sendable, Equatable {
   /// Whether the graph has a repository at all (backup set up).
-  public let initialized: Bool
-  public let branch: String?
-  public let remoteUrl: String?
+  public let `initialized`: Bool
+  public let `branch`: String?
+  public let `remoteUrl`: String?
   /// Commits ahead/behind the last-fetched remote branch (no network).
-  public let ahead: UInt
-  public let behind: UInt
+  public let `ahead`: UInt
+  public let `behind`: UInt
 
-  public init(initialized: Bool, branch: String?, remoteUrl: String?, ahead: UInt, behind: UInt) {
-    self.initialized = initialized
-    self.branch = branch
-    self.remoteUrl = remoteUrl
-    self.ahead = ahead
-    self.behind = behind
+  public init(`initialized`: Bool, `branch`: String?, `remoteUrl`: String?, `ahead`: UInt, `behind`: UInt) {
+    self.`initialized` = `initialized`
+    self.`branch` = `branch`
+    self.`remoteUrl` = `remoteUrl`
+    self.`ahead` = `ahead`
+    self.`behind` = `behind`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(initialized, forKey: .initialized)
-    try container.encode(branch, forKey: .branch)
-    try container.encode(remoteUrl, forKey: .remoteUrl)
-    try container.encode(ahead, forKey: .ahead)
-    try container.encode(behind, forKey: .behind)
+    try container.encode(`initialized`, forKey: .`initialized`)
+    try container.encode(`branch`, forKey: .`branch`)
+    try container.encode(`remoteUrl`, forKey: .`remoteUrl`)
+    try container.encode(`ahead`, forKey: .`ahead`)
+    try container.encode(`behind`, forKey: .`behind`)
   }
 }
 
@@ -1736,24 +1736,24 @@ public struct GitStatus: Codable, Sendable, Equatable {
 /// fetched remote branch.
 public struct PullOutcome: Codable, Sendable, Equatable {
   /// Whether local changes were committed before the merge.
-  public let committed: Bool
+  public let `committed`: Bool
   /// Commits the local branch is ahead of the last-fetched remote after the
   /// merge (no network).
-  public let ahead: UInt
-  public let skippedLargeFiles: [SkippedFile]
-  public let kind: MergeKind
+  public let `ahead`: UInt
+  public let `skippedLargeFiles`: [SkippedFile]
+  public let `kind`: MergeKind
   /// Graph-relative paths of the conflict copies the merge wrote.
-  public let reviewPaths: [String]
+  public let `reviewPaths`: [String]
   /// Every file the merge changed on disk.
-  public let changedFiles: [ChangedFile]
+  public let `changedFiles`: [ChangedFile]
 
-  public init(committed: Bool, ahead: UInt, skippedLargeFiles: [SkippedFile], kind: MergeKind, reviewPaths: [String], changedFiles: [ChangedFile]) {
-    self.committed = committed
-    self.ahead = ahead
-    self.skippedLargeFiles = skippedLargeFiles
-    self.kind = kind
-    self.reviewPaths = reviewPaths
-    self.changedFiles = changedFiles
+  public init(`committed`: Bool, `ahead`: UInt, `skippedLargeFiles`: [SkippedFile], `kind`: MergeKind, `reviewPaths`: [String], `changedFiles`: [ChangedFile]) {
+    self.`committed` = `committed`
+    self.`ahead` = `ahead`
+    self.`skippedLargeFiles` = `skippedLargeFiles`
+    self.`kind` = `kind`
+    self.`reviewPaths` = `reviewPaths`
+    self.`changedFiles` = `changedFiles`
   }
 }
 
@@ -1761,37 +1761,37 @@ public struct PullOutcome: Codable, Sendable, Equatable {
 /// guardrail. An unchanged oversized file is not reported.
 public struct SkippedFile: Codable, Sendable, Equatable {
   /// Graph-relative path (forward-slashed) of the withheld file.
-  public let path: String
-  public let size: UInt64
+  public let `path`: String
+  public let `size`: UInt64
 
-  public init(path: String, size: UInt64) {
-    self.path = path
-    self.size = size
+  public init(`path`: String, `size`: UInt64) {
+    self.`path` = `path`
+    self.`size` = `size`
   }
 }
 
 /// Result of a commit attempt. `committed: false` means the tree was clean.
 public struct CommitOutcome: Codable, Sendable, Equatable {
-  public let committed: Bool
-  public let sha: String?
+  public let `committed`: Bool
+  public let `sha`: String?
   /// Commits the local branch is ahead of the last-fetched remote (no
   /// network).
-  public let ahead: UInt
-  public let skippedLargeFiles: [SkippedFile]
+  public let `ahead`: UInt
+  public let `skippedLargeFiles`: [SkippedFile]
 
-  public init(committed: Bool, sha: String?, ahead: UInt, skippedLargeFiles: [SkippedFile]) {
-    self.committed = committed
-    self.sha = sha
-    self.ahead = ahead
-    self.skippedLargeFiles = skippedLargeFiles
+  public init(`committed`: Bool, `sha`: String?, `ahead`: UInt, `skippedLargeFiles`: [SkippedFile]) {
+    self.`committed` = `committed`
+    self.`sha` = `sha`
+    self.`ahead` = `ahead`
+    self.`skippedLargeFiles` = `skippedLargeFiles`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(committed, forKey: .committed)
-    try container.encode(sha, forKey: .sha)
-    try container.encode(ahead, forKey: .ahead)
-    try container.encode(skippedLargeFiles, forKey: .skippedLargeFiles)
+    try container.encode(`committed`, forKey: .`committed`)
+    try container.encode(`sha`, forKey: .`sha`)
+    try container.encode(`ahead`, forKey: .`ahead`)
+    try container.encode(`skippedLargeFiles`, forKey: .`skippedLargeFiles`)
   }
 }
 
@@ -1802,26 +1802,26 @@ public struct CommitOutcome: Codable, Sendable, Equatable {
 ///
 /// No `Debug`: a derived one would print `secret`.
 public struct GitCredential: Codable, Sendable, Equatable {
-  public let origin: String
-  public let username: String
-  public let secret: String
+  public let `origin`: String
+  public let `username`: String
+  public let `secret`: String
 
-  public init(origin: String, username: String, secret: String) {
-    self.origin = origin
-    self.username = username
-    self.secret = secret
+  public init(`origin`: String, `username`: String, `secret`: String) {
+    self.`origin` = `origin`
+    self.`username` = `username`
+    self.`secret` = `secret`
   }
 }
 
 /// Where the local branch stands relative to its last-fetched remote
 /// counterpart (no network — call after `fetch`).
 public struct RemoteDelta: Codable, Sendable, Equatable {
-  public let ahead: UInt
-  public let behind: UInt
+  public let `ahead`: UInt
+  public let `behind`: UInt
 
-  public init(ahead: UInt, behind: UInt) {
-    self.ahead = ahead
-    self.behind = behind
+  public init(`ahead`: UInt, `behind`: UInt) {
+    self.`ahead` = `ahead`
+    self.`behind` = `behind`
   }
 }
 
@@ -1830,21 +1830,21 @@ public struct RemoteDelta: Codable, Sendable, Equatable {
 /// `default_branch` is the branch the remote's HEAD points at, `None` when
 /// the remote is empty.
 public struct RemoteTip: Codable, Sendable, Equatable {
-  public let remoteOid: String?
-  public let trackingOid: String?
-  public let defaultBranch: String?
+  public let `remoteOid`: String?
+  public let `trackingOid`: String?
+  public let `defaultBranch`: String?
 
-  public init(remoteOid: String?, trackingOid: String?, defaultBranch: String?) {
-    self.remoteOid = remoteOid
-    self.trackingOid = trackingOid
-    self.defaultBranch = defaultBranch
+  public init(`remoteOid`: String?, `trackingOid`: String?, `defaultBranch`: String?) {
+    self.`remoteOid` = `remoteOid`
+    self.`trackingOid` = `trackingOid`
+    self.`defaultBranch` = `defaultBranch`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(remoteOid, forKey: .remoteOid)
-    try container.encode(trackingOid, forKey: .trackingOid)
-    try container.encode(defaultBranch, forKey: .defaultBranch)
+    try container.encode(`remoteOid`, forKey: .`remoteOid`)
+    try container.encode(`trackingOid`, forKey: .`trackingOid`)
+    try container.encode(`defaultBranch`, forKey: .`defaultBranch`)
   }
 }
 
@@ -1852,97 +1852,97 @@ public struct RemoteTip: Codable, Sendable, Equatable {
 /// the normal two-device case (pull, merge, retry); a `rejection_message`
 /// carries anything else the remote said (e.g. GitHub push protection).
 public struct PushOutcome: Codable, Sendable, Equatable {
-  public let pushed: Bool
+  public let `pushed`: Bool
   /// Auth and network failures are `AppError`s, never this.
-  public let nonFastForward: Bool
-  public let rejectionMessage: String?
+  public let `nonFastForward`: Bool
+  public let `rejectionMessage`: String?
 
-  public init(pushed: Bool, nonFastForward: Bool, rejectionMessage: String?) {
-    self.pushed = pushed
-    self.nonFastForward = nonFastForward
-    self.rejectionMessage = rejectionMessage
+  public init(`pushed`: Bool, `nonFastForward`: Bool, `rejectionMessage`: String?) {
+    self.`pushed` = `pushed`
+    self.`nonFastForward` = `nonFastForward`
+    self.`rejectionMessage` = `rejectionMessage`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(pushed, forKey: .pushed)
-    try container.encode(nonFastForward, forKey: .nonFastForward)
-    try container.encode(rejectionMessage, forKey: .rejectionMessage)
+    try container.encode(`pushed`, forKey: .`pushed`)
+    try container.encode(`nonFastForward`, forKey: .`nonFastForward`)
+    try container.encode(`rejectionMessage`, forKey: .`rejectionMessage`)
   }
 }
 
 public enum MergeKind: String, Codable, Sendable, Equatable, CaseIterable {
-  case upToDate = "upToDate"
-  case fastForward = "fastForward"
-  case merged = "merged"
+  case `upToDate` = "upToDate"
+  case `fastForward` = "fastForward"
+  case `merged` = "merged"
 }
 
 /// One working-tree file a merge/fast-forward rewrote, in the same shape as
 /// the watcher's `FileChange` so the caller can reindex directly.
 public struct ChangedFile: Codable, Sendable, Equatable {
   /// Graph-relative path, forward-slashed.
-  public let path: String
-  public let kind: ChangeKind
+  public let `path`: String
+  public let `kind`: ChangeKind
   /// Last-modified time of the written file (epoch ms; upserts only).
-  public let modifiedMs: UInt64?
+  public let `modifiedMs`: UInt64?
 
-  public init(path: String, kind: ChangeKind, modifiedMs: UInt64?) {
-    self.path = path
-    self.kind = kind
-    self.modifiedMs = modifiedMs
+  public init(`path`: String, `kind`: ChangeKind, `modifiedMs`: UInt64?) {
+    self.`path` = `path`
+    self.`kind` = `kind`
+    self.`modifiedMs` = `modifiedMs`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(kind, forKey: .kind)
-    try container.encode(modifiedMs, forKey: .modifiedMs)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
   }
 }
 
 /// Identity of an open graph, returned to the frontend.
 public struct GraphInfo: Codable, Sendable, Equatable {
   /// Absolute path of the graph root.
-  public let root: String
+  public let `root`: String
   /// Display name (the root folder name).
-  public let name: String
+  public let `name`: String
   /// Open-session generation, bumped on every graph open. Mutating file
   /// commands echo it back and are rejected when stale, so a write enqueued
   /// for one graph can never land in another graph's same-named file.
-  public let generation: UInt64
+  public let `generation`: UInt64
 
-  public init(root: String, name: String, generation: UInt64) {
-    self.root = root
-    self.name = name
-    self.generation = generation
+  public init(`root`: String, `name`: String, `generation`: UInt64) {
+    self.`root` = `root`
+    self.`name` = `name`
+    self.`generation` = `generation`
   }
 }
 
 /// Result of claiming a note path without overwriting an existing file.
 public enum NoteCreateOutcome: Codable, Sendable, Equatable {
   /// The path was free and now contains the supplied bytes.
-  case created(Created)
+  case `created`(Created)
   /// A file or iCloud eviction placeholder already owns the path.
-  case collision
+  case `collision`
 
   public struct Created: Codable, Sendable, Equatable {
-    public let modifiedMs: UInt64?
+    public let `modifiedMs`: UInt64?
 
-    public init(modifiedMs: UInt64?) {
-      self.modifiedMs = modifiedMs
+    public init(`modifiedMs`: UInt64?) {
+      self.`modifiedMs` = `modifiedMs`
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(modifiedMs, forKey: .modifiedMs)
+      try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// The path was free and now contains the supplied bytes.
-    case created = "created"
+    case `created` = "created"
     /// A file or iCloud eviction placeholder already owns the path.
-    case collision = "collision"
+    case `collision` = "collision"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -1950,19 +1950,19 @@ public enum NoteCreateOutcome: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .created: self = .created(try Created(from: decoder))
-    case .collision: self = .collision
+    case .`created`: self = .`created`(try Created(from: decoder))
+    case .`collision`: self = .`collision`
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .created(let value):
-      try container.encode(Tag.created, forKey: .tag)
+    case .`created`(let value):
+      try container.encode(Tag.`created`, forKey: .tag)
       try value.encode(to: encoder)
-    case .collision:
-      try container.encode(Tag.collision, forKey: .tag)
+    case .`collision`:
+      try container.encode(Tag.`collision`, forKey: .tag)
     }
   }
 }
@@ -1970,13 +1970,13 @@ public enum NoteCreateOutcome: Codable, Sendable, Equatable {
 /// A note's text as the `note_read` command returns it.
 public struct NoteRead: Codable, Sendable, Equatable {
   /// The note's markdown, with `\n` line endings.
-  public let content: String
+  public let `content`: String
   /// Lowercase hex SHA-256 of `content`.
-  public let hash: String
+  public let `hash`: String
 
-  public init(content: String, hash: String) {
-    self.content = content
-    self.hash = hash
+  public init(`content`: String, `hash`: String) {
+    self.`content` = `content`
+    self.`hash` = `hash`
   }
 }
 
@@ -1984,27 +1984,27 @@ public struct NoteRead: Codable, Sendable, Equatable {
 /// note on disk.
 public enum LocalNoteRead: Codable, Sendable, Equatable {
   /// The bytes are local; here they are.
-  case content(Content)
+  case `content`(Content)
   /// The note is iCloud-evicted (a dataless file, or an `.icloud` stub in
   /// the logical path's place). Reading it would block on an on-demand
   /// download — this command refuses instead.
-  case evicted
+  case `evicted`
 
   public struct Content: Codable, Sendable, Equatable {
-    public let content: String
+    public let `content`: String
 
-    public init(content: String) {
-      self.content = content
+    public init(`content`: String) {
+      self.`content` = `content`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
     /// The bytes are local; here they are.
-    case content = "content"
+    case `content` = "content"
     /// The note is iCloud-evicted (a dataless file, or an `.icloud` stub in
     /// the logical path's place). Reading it would block on an on-demand
     /// download — this command refuses instead.
-    case evicted = "evicted"
+    case `evicted` = "evicted"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "kind" }
@@ -2012,19 +2012,19 @@ public enum LocalNoteRead: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .content: self = .content(try Content(from: decoder))
-    case .evicted: self = .evicted
+    case .`content`: self = .`content`(try Content(from: decoder))
+    case .`evicted`: self = .`evicted`
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .content(let value):
-      try container.encode(Tag.content, forKey: .tag)
+    case .`content`(let value):
+      try container.encode(Tag.`content`, forKey: .tag)
       try value.encode(to: encoder)
-    case .evicted:
-      try container.encode(Tag.evicted, forKey: .tag)
+    case .`evicted`:
+      try container.encode(Tag.`evicted`, forKey: .tag)
     }
   }
 }
@@ -2032,27 +2032,27 @@ public enum LocalNoteRead: Codable, Sendable, Equatable {
 /// What a note write left on disk.
 public struct NoteWriteOutcome: Codable, Sendable, Equatable {
   /// The note's on-disk mtime (epoch ms) after the call.
-  public let modifiedMs: UInt64?
+  public let `modifiedMs`: UInt64?
   /// The full note text now on disk, when the note had moved past the
   /// expected revision and the file holds something other than `contents`:
   /// the merge of both, or the file's own text when the write rejects a
   /// mismatch.
-  public let merged: String?
+  public let `merged`: String?
   /// Lowercase hex SHA-256 of the note text now on disk, read with `\n`
   /// line endings.
-  public let hash: String
+  public let `hash`: String
 
-  public init(modifiedMs: UInt64?, merged: String?, hash: String) {
-    self.modifiedMs = modifiedMs
-    self.merged = merged
-    self.hash = hash
+  public init(`modifiedMs`: UInt64?, `merged`: String?, `hash`: String) {
+    self.`modifiedMs` = `modifiedMs`
+    self.`merged` = `merged`
+    self.`hash` = `hash`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(modifiedMs, forKey: .modifiedMs)
-    try container.encode(merged, forKey: .merged)
-    try container.encode(hash, forKey: .hash)
+    try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
+    try container.encode(`merged`, forKey: .`merged`)
+    try container.encode(`hash`, forKey: .`hash`)
   }
 }
 
@@ -2060,52 +2060,52 @@ public struct NoteWriteOutcome: Codable, Sendable, Equatable {
 /// failed to list (unreadable directories, symlinks, default-pruned trees) —
 /// the number that keeps "why isn't my file showing up" diagnosable.
 public struct VaultScanStats: Codable, Sendable, Equatable {
-  public let notes: UInt32
-  public let attachments: UInt32
-  public let skipped: UInt32
+  public let `notes`: UInt32
+  public let `attachments`: UInt32
+  public let `skipped`: UInt32
 
-  public init(notes: UInt32, attachments: UInt32, skipped: UInt32) {
-    self.notes = notes
-    self.attachments = attachments
-    self.skipped = skipped
+  public init(`notes`: UInt32, `attachments`: UInt32, `skipped`: UInt32) {
+    self.`notes` = `notes`
+    self.`attachments` = `attachments`
+    self.`skipped` = `skipped`
   }
 }
 
 /// A previously-opened graph, newest first in the stored list.
 public struct RecentGraph: Codable, Sendable, Equatable {
-  public let root: String
-  public let name: String
-  public let openedMs: UInt64
+  public let `root`: String
+  public let `name`: String
+  public let `openedMs`: UInt64
 
-  public init(root: String, name: String, openedMs: UInt64) {
-    self.root = root
-    self.name = name
-    self.openedMs = openedMs
+  public init(`root`: String, `name`: String, `openedMs`: UInt64) {
+    self.`root` = `root`
+    self.`name` = `name`
+    self.`openedMs` = `openedMs`
   }
 }
 
 /// What a secondary window needs to boot: the open graph's identity (both
 /// session generations, unbumped) and the deep link it was created to show.
 public struct WindowBootstrap: Codable, Sendable, Equatable {
-  public let graph: GraphInfo
+  public let `graph`: GraphInfo
   /// The open index session's generation, or null when the main window's
   /// index failed to open (the note window then boots without index reads).
-  public let indexGeneration: UInt64?
+  public let `indexGeneration`: UInt64?
   /// The `reflect://` link this window was opened for — one-shot, absent on
   /// a reload (the router simply stays where the reloaded window was).
-  public let initialDeepLink: String?
+  public let `initialDeepLink`: String?
 
-  public init(graph: GraphInfo, indexGeneration: UInt64?, initialDeepLink: String?) {
-    self.graph = graph
-    self.indexGeneration = indexGeneration
-    self.initialDeepLink = initialDeepLink
+  public init(`graph`: GraphInfo, `indexGeneration`: UInt64?, `initialDeepLink`: String?) {
+    self.`graph` = `graph`
+    self.`indexGeneration` = `indexGeneration`
+    self.`initialDeepLink` = `initialDeepLink`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(graph, forKey: .graph)
-    try container.encode(indexGeneration, forKey: .indexGeneration)
-    try container.encode(initialDeepLink, forKey: .initialDeepLink)
+    try container.encode(`graph`, forKey: .`graph`)
+    try container.encode(`indexGeneration`, forKey: .`indexGeneration`)
+    try container.encode(`initialDeepLink`, forKey: .`initialDeepLink`)
   }
 }
 
@@ -2115,30 +2115,30 @@ public struct MobileStorageInfo: Codable, Sendable, Equatable {
   /// The app-sandbox `Documents/` directory — always available, never
   /// synced. iOS container paths embed a UUID that changes across
   /// restore/update, so callers must never persist this absolute path.
-  public let localRoot: String
+  public let `localRoot`: String
   /// The container's `Documents/` directory when iCloud Drive is usable
   /// (entitled build + signed-in account) — where a new graph directory
   /// is created. `None` when signed out or the platform has no iCloud.
   /// Same rule as `local_root`: derive fresh, never persist.
-  public let icloudDocumentsRoot: String?
+  public let `icloudDocumentsRoot`: String?
   /// Every existing graph directory inside the container (name-sorted,
   /// same listing as desktop's `icloud_status`) — onboarding and the
   /// graph switcher list them. Best-effort: content still syncing down at
   /// first launch can grow this later. The persisted selector is the
   /// graph's *name*, never these absolute paths.
-  public let icloudGraphRoots: [String]
+  public let `icloudGraphRoots`: [String]
 
-  public init(localRoot: String, icloudDocumentsRoot: String?, icloudGraphRoots: [String]) {
-    self.localRoot = localRoot
-    self.icloudDocumentsRoot = icloudDocumentsRoot
-    self.icloudGraphRoots = icloudGraphRoots
+  public init(`localRoot`: String, `icloudDocumentsRoot`: String?, `icloudGraphRoots`: [String]) {
+    self.`localRoot` = `localRoot`
+    self.`icloudDocumentsRoot` = `icloudDocumentsRoot`
+    self.`icloudGraphRoots` = `icloudGraphRoots`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(localRoot, forKey: .localRoot)
-    try container.encode(icloudDocumentsRoot, forKey: .icloudDocumentsRoot)
-    try container.encode(icloudGraphRoots, forKey: .icloudGraphRoots)
+    try container.encode(`localRoot`, forKey: .`localRoot`)
+    try container.encode(`icloudDocumentsRoot`, forKey: .`icloudDocumentsRoot`)
+    try container.encode(`icloudGraphRoots`, forKey: .`icloudGraphRoots`)
   }
 }
 
@@ -2147,42 +2147,42 @@ public struct IcloudStatus: Codable, Sendable, Equatable {
   /// True when the app can reach its iCloud Drive container (entitled
   /// build, signed-in account). Dev builds without the provisioning
   /// profile honestly report `false`.
-  public let available: Bool
+  public let `available`: Bool
   /// The container's `Documents/` directory when available.
-  public let documentsRoot: String?
+  public let `documentsRoot`: String?
   /// Every existing graph inside the container (name-sorted) — the
   /// returning-user fast path: onboarding lists them to open alongside
   /// creating a fresh one. Same rule as every container path: derive
   /// fresh, never persist.
-  public let existingGraphRoots: [String]
+  public let `existingGraphRoots`: [String]
 
-  public init(available: Bool, documentsRoot: String?, existingGraphRoots: [String]) {
-    self.available = available
-    self.documentsRoot = documentsRoot
-    self.existingGraphRoots = existingGraphRoots
+  public init(`available`: Bool, `documentsRoot`: String?, `existingGraphRoots`: [String]) {
+    self.`available` = `available`
+    self.`documentsRoot` = `documentsRoot`
+    self.`existingGraphRoots` = `existingGraphRoots`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(available, forKey: .available)
-    try container.encode(documentsRoot, forKey: .documentsRoot)
-    try container.encode(existingGraphRoots, forKey: .existingGraphRoots)
+    try container.encode(`available`, forKey: .`available`)
+    try container.encode(`documentsRoot`, forKey: .`documentsRoot`)
+    try container.encode(`existingGraphRoots`, forKey: .`existingGraphRoots`)
   }
 }
 
 /// What one sweep did.
 public struct IcloudSweepOutcome: Codable, Sendable, Equatable {
   /// Every file the sweep changed on disk — reindex these directly.
-  public let changed: [FileChange]
+  public let `changed`: [FileChange]
   /// Graph-relative paths of the conflict copies the sweep wrote.
-  public let copies: [String]
+  public let `copies`: [String]
   /// Conflicts resolved without user interaction.
-  public let autoResolved: UInt32
+  public let `autoResolved`: UInt32
 
-  public init(changed: [FileChange], copies: [String], autoResolved: UInt32) {
-    self.changed = changed
-    self.copies = copies
-    self.autoResolved = autoResolved
+  public init(`changed`: [FileChange], `copies`: [String], `autoResolved`: UInt32) {
+    self.`changed` = `changed`
+    self.`copies` = `copies`
+    self.`autoResolved` = `autoResolved`
   }
 }
 
@@ -2190,77 +2190,77 @@ public struct IcloudSweepOutcome: Codable, Sendable, Equatable {
 public enum SweepScope: String, Codable, Sendable, Equatable, CaseIterable {
   /// Check every note, and run the store-housekeeping passes. Used on
   /// resume, adoption baseline, and any sweep without a live watch.
-  case full = "full"
+  case `full` = "full"
   /// Restrict the per-note `NSFileVersion` checks to the paths the live
   /// metadata query flags as conflicted
   /// (`reflect_core::icloud::watch::conflicted_paths`). Each check is a
   /// synchronous round-trip to `fileproviderd`. Mobile's signal and arrival
   /// sweeps. Degrades to `Full` whenever the watch cannot answer completely.
-  case candidates = "candidates"
+  case `candidates` = "candidates"
   /// Restrict the version checks to this sweep's `ingested_paths`. Desktop's
   /// arrival sweeps: no metadata watch runs there (see
   /// `reflect_core::icloud::watch`). A conflict version that never touches the
   /// working file is the `Full` sweep's job.
-  case ingested = "ingested"
+  case `ingested` = "ingested"
 }
 
 /// Summary returned to the settings UI after an import completes.
 public struct GraphImportSummary: Codable, Sendable, Equatable {
   /// Zip files newly written to the open graph.
-  public let importedFiles: UInt
+  public let `importedFiles`: UInt
   /// Zip files already present with identical bytes, left untouched.
-  public let skippedFiles: UInt
+  public let `skippedFiles`: UInt
   /// Remote attachments now stored locally under `assets/` (whether newly
   /// written or already present from an earlier import).
-  public let downloadedAssets: UInt
+  public let `downloadedAssets`: UInt
   /// Remote attachments that are permanently gone (4xx); their notes keep
   /// the remote link.
-  public let failedAssetDownloads: UInt
+  public let `failedAssetDownloads`: UInt
   /// Zip files written under a `-2`-style suffixed name because their own
   /// name is held by a differing existing file — a genuine same-name file,
   /// or one the filesystem merely aliases to the same path
   /// (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
   /// the Reflect Classic export keeps them distinct notes). Renamed assets have the
   /// imported notes' `assets/…` links rewritten to the suffixed name.
-  public let renamedFiles: UInt
+  public let `renamedFiles`: UInt
   /// Existing daily notes that gained the imported entry's body: the day
   /// already had a note with different content, so the import appends
   /// rather than duplicating the day under a suffixed name.
-  public let mergedFiles: UInt
+  public let `mergedFiles`: UInt
   /// Graph-relative paths written to the open graph (new files and merged
   /// daily notes).
-  public let changedPaths: [String]
+  public let `changedPaths`: [String]
 
-  public init(importedFiles: UInt, skippedFiles: UInt, downloadedAssets: UInt, failedAssetDownloads: UInt, renamedFiles: UInt, mergedFiles: UInt, changedPaths: [String]) {
-    self.importedFiles = importedFiles
-    self.skippedFiles = skippedFiles
-    self.downloadedAssets = downloadedAssets
-    self.failedAssetDownloads = failedAssetDownloads
-    self.renamedFiles = renamedFiles
-    self.mergedFiles = mergedFiles
-    self.changedPaths = changedPaths
+  public init(`importedFiles`: UInt, `skippedFiles`: UInt, `downloadedAssets`: UInt, `failedAssetDownloads`: UInt, `renamedFiles`: UInt, `mergedFiles`: UInt, `changedPaths`: [String]) {
+    self.`importedFiles` = `importedFiles`
+    self.`skippedFiles` = `skippedFiles`
+    self.`downloadedAssets` = `downloadedAssets`
+    self.`failedAssetDownloads` = `failedAssetDownloads`
+    self.`renamedFiles` = `renamedFiles`
+    self.`mergedFiles` = `mergedFiles`
+    self.`changedPaths` = `changedPaths`
   }
 }
 
 /// Which phase of the import a progress tick belongs to.
 public enum GraphImportStage: String, Codable, Sendable, Equatable, CaseIterable {
   /// Long remote downloads first.
-  case downloading = "downloading"
+  case `downloading` = "downloading"
   /// Then fast local writes.
-  case writing = "writing"
+  case `writing` = "writing"
 }
 
 /// Progress of the running import, emitted to the frontend as
 /// `import:progress` events.
 public struct GraphImportProgress: Codable, Sendable, Equatable {
-  public let stage: GraphImportStage
-  public let done: UInt
-  public let total: UInt
+  public let `stage`: GraphImportStage
+  public let `done`: UInt
+  public let `total`: UInt
 
-  public init(stage: GraphImportStage, done: UInt, total: UInt) {
-    self.stage = stage
-    self.done = done
-    self.total = total
+  public init(`stage`: GraphImportStage, `done`: UInt, `total`: UInt) {
+    self.`stage` = `stage`
+    self.`done` = `done`
+    self.`total` = `total`
   }
 }
 
@@ -2269,27 +2269,27 @@ public struct GraphImportProgress: Codable, Sendable, Equatable {
 /// facts ride along so the reconcile needs no follow-up query — a `None`
 /// hash marks an arrival (move-healing candidate).
 public struct ScanCandidate: Codable, Sendable, Equatable {
-  public let path: String
+  public let `path`: String
   /// The file's listed on-disk mtime (epoch ms).
-  public let modifiedMs: UInt64
+  public let `modifiedMs`: UInt64
   /// The stored row's mtime, or `None` when the path has no row.
-  public let storedMtime: Int64?
+  public let `storedMtime`: Int64?
   /// The stored row's content hash, or `None` when the path has no row.
-  public let storedHash: String?
+  public let `storedHash`: String?
 
-  public init(path: String, modifiedMs: UInt64, storedMtime: Int64?, storedHash: String?) {
-    self.path = path
-    self.modifiedMs = modifiedMs
-    self.storedMtime = storedMtime
-    self.storedHash = storedHash
+  public init(`path`: String, `modifiedMs`: UInt64, `storedMtime`: Int64?, `storedHash`: String?) {
+    self.`path` = `path`
+    self.`modifiedMs` = `modifiedMs`
+    self.`storedMtime` = `storedMtime`
+    self.`storedHash` = `storedHash`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(modifiedMs, forKey: .modifiedMs)
-    try container.encode(storedMtime, forKey: .storedMtime)
-    try container.encode(storedHash, forKey: .storedHash)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`modifiedMs`, forKey: .`modifiedMs`)
+    try container.encode(`storedMtime`, forKey: .`storedMtime`)
+    try container.encode(`storedHash`, forKey: .`storedHash`)
   }
 }
 
@@ -2297,23 +2297,23 @@ public struct ScanCandidate: Codable, Sendable, Equatable {
 /// id-based move healing pairs orphans with arrivals and, on a heal, the
 /// moved row's hash decides whether the new path needs a re-index at all.
 public struct ScanOrphan: Codable, Sendable, Equatable {
-  public let path: String
-  public let storedMtime: Int64
-  public let storedHash: String
+  public let `path`: String
+  public let `storedMtime`: Int64
+  public let `storedHash`: String
 
-  public init(path: String, storedMtime: Int64, storedHash: String) {
-    self.path = path
-    self.storedMtime = storedMtime
-    self.storedHash = storedHash
+  public init(`path`: String, `storedMtime`: Int64, `storedHash`: String) {
+    self.`path` = `path`
+    self.`storedMtime` = `storedMtime`
+    self.`storedHash` = `storedHash`
   }
 }
 
 /// The reconcile delta: what changed on disk relative to the index.
 public struct ReconcileScan: Codable, Sendable, Equatable {
   /// Markdown files listed (eviction placeholders included).
-  public let total: UInt64
-  public let candidates: [ScanCandidate]
-  public let orphans: [ScanOrphan]
+  public let `total`: UInt64
+  public let `candidates`: [ScanCandidate]
+  public let `orphans`: [ScanOrphan]
   /// Evicted files whose **content the index lacks**: no stored row (never
   /// indexed on this device), or a listed mtime differing from the stored
   /// row (a remote edit that synced while the file was evicted). The
@@ -2326,13 +2326,13 @@ public struct ReconcileScan: Codable, Sendable, Equatable {
   /// `.icloud` stubs the listed mtime is the stub's own, so an
   /// evicted-after-indexing note re-requests on each reconcile — matching
   /// mobile's existing download-all-pending-notes behavior on open/resume.
-  public let stalePlaceholders: [String]
+  public let `stalePlaceholders`: [String]
 
-  public init(total: UInt64, candidates: [ScanCandidate], orphans: [ScanOrphan], stalePlaceholders: [String]) {
-    self.total = total
-    self.candidates = candidates
-    self.orphans = orphans
-    self.stalePlaceholders = stalePlaceholders
+  public init(`total`: UInt64, `candidates`: [ScanCandidate], `orphans`: [ScanOrphan], `stalePlaceholders`: [String]) {
+    self.`total` = `total`
+    self.`candidates` = `candidates`
+    self.`orphans` = `orphans`
+    self.`stalePlaceholders` = `stalePlaceholders`
   }
 }
 
@@ -2342,193 +2342,193 @@ public struct ReconcileScan: Codable, Sendable, Equatable {
 /// `rename_all = "camelCase"` matches the camelCase payload); a change on either
 /// side must be mirrored on the other.
 public struct IndexedNote: Codable, Sendable, Equatable {
-  public let path: String
-  public let id: String?
-  public let title: String
-  public let titleKey: String
+  public let `path`: String
+  public let `id`: String?
+  public let `title`: String
+  public let `titleKey`: String
   /// ASCII-folded graph path: what a path-qualified link joins against.
-  public let pathKey: String
+  public let `pathKey`: String
   /// Derived from the path; templates are excluded from note surfaces.
-  public let kind: NoteKind
-  public let dailyDate: String?
-  public let isPrivate: Bool
-  public let isPinned: Bool
+  public let `kind`: NoteKind
+  public let `dailyDate`: String?
+  public let `isPrivate`: Bool
+  public let `isPinned`: Bool
   /// Explicit pin order (`pinned: <n>`); None for bare `pinned: true`.
-  public let pinnedOrder: Double?
+  public let `pinnedOrder`: Double?
   /// The note is not blank: it has display text, or a body the FTS can match.
-  public let hasContent: Bool
+  public let `hasContent`: Bool
   /// The published GitHub Gist's html url, when the note has one.
-  public let gistUrl: String?
+  public let `gistUrl`: String?
   /// The body changed since it was last published to the gist.
-  public let gistStale: Bool
-  public let fileHash: String
-  public let mtime: Int64
-  public let text: String
+  public let `gistStale`: Bool
+  public let `fileHash`: String
+  public let `mtime`: Int64
+  public let `text`: String
   /// Description text of referenced assets (Plan 20), folded into the FTS
   /// `body` only — never `preview` or anything AI-reachable.
-  public let assetText: String?
+  public let `assetText`: String?
   /// The All Notes row snippet, derived once here rather than per query.
-  public let preview: String
-  public let links: [IndexedLink]
-  public let tags: [IndexedTag]
-  public let aliases: [IndexedAlias]
+  public let `preview`: String
+  public let `links`: [IndexedLink]
+  public let `tags`: [IndexedTag]
+  public let `aliases`: [IndexedAlias]
   /// Every folded spelling this note answers to (see `note_claims`).
-  public let claims: [IndexedClaim]
+  public let `claims`: [IndexedClaim]
   /// Emails the note owns via `- Email:` contact-field bullets.
-  public let emails: [IndexedEmail]
-  public let assets: [String]
+  public let `emails`: [IndexedEmail]
+  public let `assets`: [String]
   /// Task rows for the Tasks projection (Plan 18).
-  public let tasks: [IndexedTask]
+  public let `tasks`: [IndexedTask]
 
-  public init(path: String, id: String?, title: String, titleKey: String, pathKey: String, kind: NoteKind, dailyDate: String?, isPrivate: Bool, isPinned: Bool, pinnedOrder: Double?, hasContent: Bool, gistUrl: String?, gistStale: Bool, fileHash: String, mtime: Int64, text: String, assetText: String? = nil, preview: String, links: [IndexedLink], tags: [IndexedTag], aliases: [IndexedAlias], claims: [IndexedClaim], emails: [IndexedEmail], assets: [String], tasks: [IndexedTask]) {
-    self.path = path
-    self.id = id
-    self.title = title
-    self.titleKey = titleKey
-    self.pathKey = pathKey
-    self.kind = kind
-    self.dailyDate = dailyDate
-    self.isPrivate = isPrivate
-    self.isPinned = isPinned
-    self.pinnedOrder = pinnedOrder
-    self.hasContent = hasContent
-    self.gistUrl = gistUrl
-    self.gistStale = gistStale
-    self.fileHash = fileHash
-    self.mtime = mtime
-    self.text = text
-    self.assetText = assetText
-    self.preview = preview
-    self.links = links
-    self.tags = tags
-    self.aliases = aliases
-    self.claims = claims
-    self.emails = emails
-    self.assets = assets
-    self.tasks = tasks
+  public init(`path`: String, `id`: String?, `title`: String, `titleKey`: String, `pathKey`: String, `kind`: NoteKind, `dailyDate`: String?, `isPrivate`: Bool, `isPinned`: Bool, `pinnedOrder`: Double?, `hasContent`: Bool, `gistUrl`: String?, `gistStale`: Bool, `fileHash`: String, `mtime`: Int64, `text`: String, `assetText`: String? = nil, `preview`: String, `links`: [IndexedLink], `tags`: [IndexedTag], `aliases`: [IndexedAlias], `claims`: [IndexedClaim], `emails`: [IndexedEmail], `assets`: [String], `tasks`: [IndexedTask]) {
+    self.`path` = `path`
+    self.`id` = `id`
+    self.`title` = `title`
+    self.`titleKey` = `titleKey`
+    self.`pathKey` = `pathKey`
+    self.`kind` = `kind`
+    self.`dailyDate` = `dailyDate`
+    self.`isPrivate` = `isPrivate`
+    self.`isPinned` = `isPinned`
+    self.`pinnedOrder` = `pinnedOrder`
+    self.`hasContent` = `hasContent`
+    self.`gistUrl` = `gistUrl`
+    self.`gistStale` = `gistStale`
+    self.`fileHash` = `fileHash`
+    self.`mtime` = `mtime`
+    self.`text` = `text`
+    self.`assetText` = `assetText`
+    self.`preview` = `preview`
+    self.`links` = `links`
+    self.`tags` = `tags`
+    self.`aliases` = `aliases`
+    self.`claims` = `claims`
+    self.`emails` = `emails`
+    self.`assets` = `assets`
+    self.`tasks` = `tasks`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(id, forKey: .id)
-    try container.encode(title, forKey: .title)
-    try container.encode(titleKey, forKey: .titleKey)
-    try container.encode(pathKey, forKey: .pathKey)
-    try container.encode(kind, forKey: .kind)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(isPrivate, forKey: .isPrivate)
-    try container.encode(isPinned, forKey: .isPinned)
-    try container.encode(pinnedOrder, forKey: .pinnedOrder)
-    try container.encode(hasContent, forKey: .hasContent)
-    try container.encode(gistUrl, forKey: .gistUrl)
-    try container.encode(gistStale, forKey: .gistStale)
-    try container.encode(fileHash, forKey: .fileHash)
-    try container.encode(mtime, forKey: .mtime)
-    try container.encode(text, forKey: .text)
-    try container.encodeIfPresent(assetText, forKey: .assetText)
-    try container.encode(preview, forKey: .preview)
-    try container.encode(links, forKey: .links)
-    try container.encode(tags, forKey: .tags)
-    try container.encode(aliases, forKey: .aliases)
-    try container.encode(claims, forKey: .claims)
-    try container.encode(emails, forKey: .emails)
-    try container.encode(assets, forKey: .assets)
-    try container.encode(tasks, forKey: .tasks)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`id`, forKey: .`id`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`titleKey`, forKey: .`titleKey`)
+    try container.encode(`pathKey`, forKey: .`pathKey`)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
+    try container.encode(`isPinned`, forKey: .`isPinned`)
+    try container.encode(`pinnedOrder`, forKey: .`pinnedOrder`)
+    try container.encode(`hasContent`, forKey: .`hasContent`)
+    try container.encode(`gistUrl`, forKey: .`gistUrl`)
+    try container.encode(`gistStale`, forKey: .`gistStale`)
+    try container.encode(`fileHash`, forKey: .`fileHash`)
+    try container.encode(`mtime`, forKey: .`mtime`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encodeIfPresent(`assetText`, forKey: .`assetText`)
+    try container.encode(`preview`, forKey: .`preview`)
+    try container.encode(`links`, forKey: .`links`)
+    try container.encode(`tags`, forKey: .`tags`)
+    try container.encode(`aliases`, forKey: .`aliases`)
+    try container.encode(`claims`, forKey: .`claims`)
+    try container.encode(`emails`, forKey: .`emails`)
+    try container.encode(`assets`, forKey: .`assets`)
+    try container.encode(`tasks`, forKey: .`tasks`)
   }
 }
 
 /// What a note file is, from its path.
 public enum NoteKind: String, Codable, Sendable, Equatable, CaseIterable {
-  case daily = "daily"
-  case note = "note"
-  case template = "template"
+  case `daily` = "daily"
+  case `note` = "note"
+  case `template` = "template"
 }
 
 /// The syntax of a link: `[[wiki]]` or `[md](path)`.
 public enum LinkKind: String, Codable, Sendable, Equatable, CaseIterable {
-  case wiki = "wiki"
-  case md = "md"
+  case `wiki` = "wiki"
+  case `md` = "md"
 }
 
 public struct IndexedLink: Codable, Sendable, Equatable {
-  public let kind: LinkKind
-  public let targetRaw: String
+  public let `kind`: LinkKind
+  public let `targetRaw`: String
   /// Name key the link answers to: for wiki links, the folded name key
   /// (empty when the target has no name reading: a rooted path, `#self`, or
   /// a refused URI); for md links, the lowercased href.
-  public let targetKey: String
+  public let `targetKey`: String
   /// Folded vault path when the link names a file; None when it names a note.
-  public let targetPathKey: String?
-  public let alias: String?
-  public let posFrom: Int64
-  public let posTo: Int64
+  public let `targetPathKey`: String?
+  public let `alias`: String?
+  public let `posFrom`: Int64
+  public let `posTo`: Int64
 
-  public init(kind: LinkKind, targetRaw: String, targetKey: String, targetPathKey: String?, alias: String?, posFrom: Int64, posTo: Int64) {
-    self.kind = kind
-    self.targetRaw = targetRaw
-    self.targetKey = targetKey
-    self.targetPathKey = targetPathKey
-    self.alias = alias
-    self.posFrom = posFrom
-    self.posTo = posTo
+  public init(`kind`: LinkKind, `targetRaw`: String, `targetKey`: String, `targetPathKey`: String?, `alias`: String?, `posFrom`: Int64, `posTo`: Int64) {
+    self.`kind` = `kind`
+    self.`targetRaw` = `targetRaw`
+    self.`targetKey` = `targetKey`
+    self.`targetPathKey` = `targetPathKey`
+    self.`alias` = `alias`
+    self.`posFrom` = `posFrom`
+    self.`posTo` = `posTo`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(kind, forKey: .kind)
-    try container.encode(targetRaw, forKey: .targetRaw)
-    try container.encode(targetKey, forKey: .targetKey)
-    try container.encode(targetPathKey, forKey: .targetPathKey)
-    try container.encode(alias, forKey: .alias)
-    try container.encode(posFrom, forKey: .posFrom)
-    try container.encode(posTo, forKey: .posTo)
+    try container.encode(`kind`, forKey: .`kind`)
+    try container.encode(`targetRaw`, forKey: .`targetRaw`)
+    try container.encode(`targetKey`, forKey: .`targetKey`)
+    try container.encode(`targetPathKey`, forKey: .`targetPathKey`)
+    try container.encode(`alias`, forKey: .`alias`)
+    try container.encode(`posFrom`, forKey: .`posFrom`)
+    try container.encode(`posTo`, forKey: .`posTo`)
   }
 }
 
 public struct IndexedTag: Codable, Sendable, Equatable {
   /// Display casing (first-seen in the document).
-  public let tag: String
+  public let `tag`: String
   /// Case-folded match key: what queries compare against.
-  public let tagKey: String
+  public let `tagKey`: String
 
-  public init(tag: String, tagKey: String) {
-    self.tag = tag
-    self.tagKey = tagKey
+  public init(`tag`: String, `tagKey`: String) {
+    self.`tag` = `tag`
+    self.`tagKey` = `tagKey`
   }
 }
 
 public struct IndexedAlias: Codable, Sendable, Equatable {
-  public let alias: String
-  public let aliasKey: String
+  public let `alias`: String
+  public let `aliasKey`: String
 
-  public init(alias: String, aliasKey: String) {
-    self.alias = alias
-    self.aliasKey = aliasKey
+  public init(`alias`: String, `aliasKey`: String) {
+    self.`alias` = `alias`
+    self.`aliasKey` = `aliasKey`
   }
 }
 
 public struct IndexedClaim: Codable, Sendable, Equatable {
   /// Folded spelling this note answers to.
-  public let key: String
+  public let `key`: String
   /// One of the `claim_tier` constants in `reflect-index` (`CLAIM_TIER` in TS).
-  public let tier: Int64
+  public let `tier`: Int64
 
-  public init(key: String, tier: Int64) {
-    self.key = key
-    self.tier = tier
+  public init(`key`: String, `tier`: Int64) {
+    self.`key` = `key`
+    self.`tier` = `tier`
   }
 }
 
 public struct IndexedEmail: Codable, Sendable, Equatable {
   /// Display casing (as written in the field bullet).
-  public let email: String
+  public let `email`: String
   /// Case-folded match key: what resolution compares against.
-  public let emailKey: String
+  public let `emailKey`: String
 
-  public init(email: String, emailKey: String) {
-    self.email = email
-    self.emailKey = emailKey
+  public init(`email`: String, `emailKey`: String) {
+    self.`email` = `email`
+    self.`emailKey` = `emailKey`
   }
 }
 
@@ -2536,53 +2536,53 @@ public struct IndexedEmail: Codable, Sendable, Equatable {
 /// body's block AST (a JSON array of child indexes) and, with `note_path`, the
 /// row's primary key.
 public struct IndexedTask: Codable, Sendable, Equatable {
-  public let astPath: String
+  public let `astPath`: String
   /// The task's first paragraph as Markdown, marker excluded.
-  public let markdown: String
+  public let `markdown`: String
   /// The headings above the task, then its ancestor list items' first
   /// paragraphs, as Markdown, outermost first.
-  public let breadcrumbs: [String]?
-  public let checked: Bool
+  public let `breadcrumbs`: [String]?
+  public let `checked`: Bool
   /// Explicit due date (first `[[YYYY-MM-DD]]` in the item), or None.
-  public let dueDate: String?
+  public let `dueDate`: String?
 
-  public init(astPath: String, markdown: String, breadcrumbs: [String]? = nil, checked: Bool, dueDate: String?) {
-    self.astPath = astPath
-    self.markdown = markdown
-    self.breadcrumbs = breadcrumbs
-    self.checked = checked
-    self.dueDate = dueDate
+  public init(`astPath`: String, `markdown`: String, `breadcrumbs`: [String]? = nil, `checked`: Bool, `dueDate`: String?) {
+    self.`astPath` = `astPath`
+    self.`markdown` = `markdown`
+    self.`breadcrumbs` = `breadcrumbs`
+    self.`checked` = `checked`
+    self.`dueDate` = `dueDate`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(astPath, forKey: .astPath)
-    try container.encode(markdown, forKey: .markdown)
-    try container.encodeIfPresent(breadcrumbs, forKey: .breadcrumbs)
-    try container.encode(checked, forKey: .checked)
-    try container.encode(dueDate, forKey: .dueDate)
+    try container.encode(`astPath`, forKey: .`astPath`)
+    try container.encode(`markdown`, forKey: .`markdown`)
+    try container.encodeIfPresent(`breadcrumbs`, forKey: .`breadcrumbs`)
+    try container.encode(`checked`, forKey: .`checked`)
+    try container.encode(`dueDate`, forKey: .`dueDate`)
   }
 }
 
 /// Path-derived addressing for a moved row: the folded destination path plus
 /// the claims that derive from it. Folded in TypeScript — Rust never folds.
 public struct MovedNoteAddress: Codable, Sendable, Equatable {
-  public let pathKey: String
-  public let basenameKey: String
+  public let `pathKey`: String
+  public let `basenameKey`: String
   /// Set only for a calendar-valid `daily/YYYY-MM-DD.md` destination.
-  public let dailyDate: String?
+  public let `dailyDate`: String?
 
-  public init(pathKey: String, basenameKey: String, dailyDate: String?) {
-    self.pathKey = pathKey
-    self.basenameKey = basenameKey
-    self.dailyDate = dailyDate
+  public init(`pathKey`: String, `basenameKey`: String, `dailyDate`: String?) {
+    self.`pathKey` = `pathKey`
+    self.`basenameKey` = `basenameKey`
+    self.`dailyDate` = `dailyDate`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(pathKey, forKey: .pathKey)
-    try container.encode(basenameKey, forKey: .basenameKey)
-    try container.encode(dailyDate, forKey: .dailyDate)
+    try container.encode(`pathKey`, forKey: .`pathKey`)
+    try container.encode(`basenameKey`, forKey: .`basenameKey`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
   }
 }
 
@@ -2591,27 +2591,27 @@ public struct IndexCommit: Codable, Sendable, Equatable {
   /// The commit sequence of the index after the write: the number of
   /// projection write transactions the running index session committed.
   /// Absent when the generation was stale, so nothing was written.
-  public let seq: UInt64?
+  public let `seq`: UInt64?
 
-  public init(seq: UInt64?) {
-    self.seq = seq
+  public init(`seq`: UInt64?) {
+    self.`seq` = `seq`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(seq, forKey: .seq)
+    try container.encode(`seq`, forKey: .`seq`)
   }
 }
 
 /// One `touch` entry: re-stamp `path`'s stored mtime to `mtime` (epoch ms, as
 /// listed by the file walk).
 public struct IndexTouch: Codable, Sendable, Equatable {
-  public let path: String
-  public let mtime: Int64
+  public let `path`: String
+  public let `mtime`: Int64
 
-  public init(path: String, mtime: Int64) {
-    self.path = path
-    self.mtime = mtime
+  public init(`path`: String, `mtime`: Int64) {
+    self.`path` = `path`
+    self.`mtime` = `mtime`
   }
 }
 
@@ -2619,16 +2619,16 @@ public struct IndexTouch: Codable, Sendable, Equatable {
 /// the destination's for the forward row move, the source's for the
 /// compensating reverse move when the disk refuses.
 public struct NoteMoveRequest: Codable, Sendable, Equatable {
-  public let from: String
-  public let to: String
-  public let toAddress: MovedNoteAddress
-  public let fromAddress: MovedNoteAddress
+  public let `from`: String
+  public let `to`: String
+  public let `toAddress`: MovedNoteAddress
+  public let `fromAddress`: MovedNoteAddress
 
-  public init(from: String, to: String, toAddress: MovedNoteAddress, fromAddress: MovedNoteAddress) {
-    self.from = from
-    self.to = to
-    self.toAddress = toAddress
-    self.fromAddress = fromAddress
+  public init(`from`: String, `to`: String, `toAddress`: MovedNoteAddress, `fromAddress`: MovedNoteAddress) {
+    self.`from` = `from`
+    self.`to` = `to`
+    self.`toAddress` = `toAddress`
+    self.`fromAddress` = `fromAddress`
   }
 }
 
@@ -2636,16 +2636,16 @@ public struct NoteMoveRequest: Codable, Sendable, Equatable {
 /// created lazily on the first message. Mirrors the zod contract in
 /// `packages/core/src/ai/chat/store.ts` field-for-field.
 public struct ChatConversation: Codable, Sendable, Equatable {
-  public let id: String
-  public let title: String
-  public let createdMs: Int64
-  public let updatedMs: Int64
+  public let `id`: String
+  public let `title`: String
+  public let `createdMs`: Int64
+  public let `updatedMs`: Int64
 
-  public init(id: String, title: String, createdMs: Int64, updatedMs: Int64) {
-    self.id = id
-    self.title = title
-    self.createdMs = createdMs
-    self.updatedMs = updatedMs
+  public init(`id`: String, `title`: String, `createdMs`: Int64, `updatedMs`: Int64) {
+    self.`id` = `id`
+    self.`title` = `title`
+    self.`createdMs` = `createdMs`
+    self.`updatedMs` = `updatedMs`
   }
 }
 
@@ -2653,22 +2653,22 @@ public struct ChatConversation: Codable, Sendable, Equatable {
 /// in response. The JSON columns are opaque strings here — the TS store owns
 /// their shapes and validates them on read.
 public struct ChatMessageRow: Codable, Sendable, Equatable {
-  public let id: String
-  public let conversationId: String
-  public let userText: String
-  public let attachments: String
-  public let parts: String
-  public let responseMessages: String
-  public let createdMs: Int64
+  public let `id`: String
+  public let `conversationId`: String
+  public let `userText`: String
+  public let `attachments`: String
+  public let `parts`: String
+  public let `responseMessages`: String
+  public let `createdMs`: Int64
 
-  public init(id: String, conversationId: String, userText: String, attachments: String, parts: String, responseMessages: String, createdMs: Int64) {
-    self.id = id
-    self.conversationId = conversationId
-    self.userText = userText
-    self.attachments = attachments
-    self.parts = parts
-    self.responseMessages = responseMessages
-    self.createdMs = createdMs
+  public init(`id`: String, `conversationId`: String, `userText`: String, `attachments`: String, `parts`: String, `responseMessages`: String, `createdMs`: Int64) {
+    self.`id` = `id`
+    self.`conversationId` = `conversationId`
+    self.`userText` = `userText`
+    self.`attachments` = `attachments`
+    self.`parts` = `parts`
+    self.`responseMessages` = `responseMessages`
+    self.`createdMs` = `createdMs`
   }
 }
 
@@ -2677,27 +2677,27 @@ public struct ChatMessageRow: Codable, Sendable, Equatable {
 /// keeps its vector and refreshes its metadata. The runtime embeds every other
 /// chunk.
 public struct ChunkToEmbed: Codable, Sendable, Equatable {
-  public let heading: String?
-  public let posFrom: Int64
-  public let posTo: Int64
-  public let text: String
-  public let contentHash: String
+  public let `heading`: String?
+  public let `posFrom`: Int64
+  public let `posTo`: Int64
+  public let `text`: String
+  public let `contentHash`: String
 
-  public init(heading: String?, posFrom: Int64, posTo: Int64, text: String, contentHash: String) {
-    self.heading = heading
-    self.posFrom = posFrom
-    self.posTo = posTo
-    self.text = text
-    self.contentHash = contentHash
+  public init(`heading`: String?, `posFrom`: Int64, `posTo`: Int64, `text`: String, `contentHash`: String) {
+    self.`heading` = `heading`
+    self.`posFrom` = `posFrom`
+    self.`posTo` = `posTo`
+    self.`text` = `text`
+    self.`contentHash` = `contentHash`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(heading, forKey: .heading)
-    try container.encode(posFrom, forKey: .posFrom)
-    try container.encode(posTo, forKey: .posTo)
-    try container.encode(text, forKey: .text)
-    try container.encode(contentHash, forKey: .contentHash)
+    try container.encode(`heading`, forKey: .`heading`)
+    try container.encode(`posFrom`, forKey: .`posFrom`)
+    try container.encode(`posTo`, forKey: .`posTo`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encode(`contentHash`, forKey: .`contentHash`)
   }
 }
 
@@ -2706,227 +2706,227 @@ public struct ChunkToEmbed: Codable, Sendable, Equatable {
 /// keep its vector, refresh its metadata" (positions and headings shift when
 /// text moves above an unchanged chunk).
 public struct EmbeddedChunk: Codable, Sendable, Equatable {
-  public let heading: String?
-  public let posFrom: Int64
-  public let posTo: Int64
-  public let text: String
-  public let contentHash: String
-  public let modelId: String
-  public let vector: [Float]?
+  public let `heading`: String?
+  public let `posFrom`: Int64
+  public let `posTo`: Int64
+  public let `text`: String
+  public let `contentHash`: String
+  public let `modelId`: String
+  public let `vector`: [Float]?
 
-  public init(heading: String?, posFrom: Int64, posTo: Int64, text: String, contentHash: String, modelId: String, vector: [Float]?) {
-    self.heading = heading
-    self.posFrom = posFrom
-    self.posTo = posTo
-    self.text = text
-    self.contentHash = contentHash
-    self.modelId = modelId
-    self.vector = vector
+  public init(`heading`: String?, `posFrom`: Int64, `posTo`: Int64, `text`: String, `contentHash`: String, `modelId`: String, `vector`: [Float]?) {
+    self.`heading` = `heading`
+    self.`posFrom` = `posFrom`
+    self.`posTo` = `posTo`
+    self.`text` = `text`
+    self.`contentHash` = `contentHash`
+    self.`modelId` = `modelId`
+    self.`vector` = `vector`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(heading, forKey: .heading)
-    try container.encode(posFrom, forKey: .posFrom)
-    try container.encode(posTo, forKey: .posTo)
-    try container.encode(text, forKey: .text)
-    try container.encode(contentHash, forKey: .contentHash)
-    try container.encode(modelId, forKey: .modelId)
-    try container.encode(vector, forKey: .vector)
+    try container.encode(`heading`, forKey: .`heading`)
+    try container.encode(`posFrom`, forKey: .`posFrom`)
+    try container.encode(`posTo`, forKey: .`posTo`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encode(`contentHash`, forKey: .`contentHash`)
+    try container.encode(`modelId`, forKey: .`modelId`)
+    try container.encode(`vector`, forKey: .`vector`)
   }
 }
 
 /// One tag with the number of notes that carry it.
 public struct TagFacet: Codable, Sendable, Equatable {
   /// One display casing of the tag.
-  public let tag: String
-  public let count: UInt32
+  public let `tag`: String
+  public let `count`: UInt32
 
-  public init(tag: String, count: UInt32) {
-    self.tag = tag
-    self.count = count
+  public init(`tag`: String, `count`: UInt32) {
+    self.`tag` = `tag`
+    self.`count` = `count`
   }
 }
 
 /// The aggregates of one graph, private notes excluded throughout.
 public struct GraphStats: Codable, Sendable, Equatable {
   /// Non-daily notes.
-  public let noteCount: UInt32
+  public let `noteCount`: UInt32
   /// Days with a daily note.
-  public let dailyNoteCount: UInt32
+  public let `dailyNoteCount`: UInt32
   /// ISO date of the first daily note.
-  public let earliestDailyDate: String?
+  public let `earliestDailyDate`: String?
   /// ISO date of the latest daily note.
-  public let latestDailyDate: String?
+  public let `latestDailyDate`: String?
   /// Tag facets over non-daily notes, most-used first, then by tag key.
-  public let tags: [TagFacet]
+  public let `tags`: [TagFacet]
   /// More tags exist than the requested limit.
-  public let tagsTruncated: Bool
+  public let `tagsTruncated`: Bool
 
-  public init(noteCount: UInt32, dailyNoteCount: UInt32, earliestDailyDate: String?, latestDailyDate: String?, tags: [TagFacet], tagsTruncated: Bool) {
-    self.noteCount = noteCount
-    self.dailyNoteCount = dailyNoteCount
-    self.earliestDailyDate = earliestDailyDate
-    self.latestDailyDate = latestDailyDate
-    self.tags = tags
-    self.tagsTruncated = tagsTruncated
+  public init(`noteCount`: UInt32, `dailyNoteCount`: UInt32, `earliestDailyDate`: String?, `latestDailyDate`: String?, `tags`: [TagFacet], `tagsTruncated`: Bool) {
+    self.`noteCount` = `noteCount`
+    self.`dailyNoteCount` = `dailyNoteCount`
+    self.`earliestDailyDate` = `earliestDailyDate`
+    self.`latestDailyDate` = `latestDailyDate`
+    self.`tags` = `tags`
+    self.`tagsTruncated` = `tagsTruncated`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(noteCount, forKey: .noteCount)
-    try container.encode(dailyNoteCount, forKey: .dailyNoteCount)
-    try container.encode(earliestDailyDate, forKey: .earliestDailyDate)
-    try container.encode(latestDailyDate, forKey: .latestDailyDate)
-    try container.encode(tags, forKey: .tags)
-    try container.encode(tagsTruncated, forKey: .tagsTruncated)
+    try container.encode(`noteCount`, forKey: .`noteCount`)
+    try container.encode(`dailyNoteCount`, forKey: .`dailyNoteCount`)
+    try container.encode(`earliestDailyDate`, forKey: .`earliestDailyDate`)
+    try container.encode(`latestDailyDate`, forKey: .`latestDailyDate`)
+    try container.encode(`tags`, forKey: .`tags`)
+    try container.encode(`tagsTruncated`, forKey: .`tagsTruncated`)
   }
 }
 
 /// One daily note, as a listing shows it.
 public struct DailyNoteRow: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let dailyDate: String
+  public let `path`: String
+  public let `title`: String
+  public let `dailyDate`: String
   /// The indexed row preview; may be empty.
-  public let preview: String
+  public let `preview`: String
   /// File modification time (epoch ms).
-  public let mtime: Int64
-  public let isPrivate: Bool
+  public let `mtime`: Int64
+  public let `isPrivate`: Bool
 
-  public init(path: String, title: String, dailyDate: String, preview: String, mtime: Int64, isPrivate: Bool) {
-    self.path = path
-    self.title = title
-    self.dailyDate = dailyDate
-    self.preview = preview
-    self.mtime = mtime
-    self.isPrivate = isPrivate
+  public init(`path`: String, `title`: String, `dailyDate`: String, `preview`: String, `mtime`: Int64, `isPrivate`: Bool) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`dailyDate` = `dailyDate`
+    self.`preview` = `preview`
+    self.`mtime` = `mtime`
+    self.`isPrivate` = `isPrivate`
   }
 }
 
 /// The core fields of one note row.
 public struct NoteRow: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let dailyDate: String?
+  public let `path`: String
+  public let `title`: String
+  public let `dailyDate`: String?
   /// The `private: true` frontmatter flag.
-  public let isPrivate: Bool
+  public let `isPrivate`: Bool
   /// The html url of the published gist.
-  public let gistUrl: String?
+  public let `gistUrl`: String?
   /// The body changed since it was last published.
-  public let gistStale: Bool
+  public let `gistStale`: Bool
 
-  public init(path: String, title: String, dailyDate: String?, isPrivate: Bool, gistUrl: String?, gistStale: Bool) {
-    self.path = path
-    self.title = title
-    self.dailyDate = dailyDate
-    self.isPrivate = isPrivate
-    self.gistUrl = gistUrl
-    self.gistStale = gistStale
+  public init(`path`: String, `title`: String, `dailyDate`: String?, `isPrivate`: Bool, `gistUrl`: String?, `gistStale`: Bool) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`dailyDate` = `dailyDate`
+    self.`isPrivate` = `isPrivate`
+    self.`gistUrl` = `gistUrl`
+    self.`gistStale` = `gistStale`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(isPrivate, forKey: .isPrivate)
-    try container.encode(gistUrl, forKey: .gistUrl)
-    try container.encode(gistStale, forKey: .gistStale)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
+    try container.encode(`gistUrl`, forKey: .`gistUrl`)
+    try container.encode(`gistStale`, forKey: .`gistStale`)
   }
 }
 
 /// One pinned note.
 public struct PinnedNoteRow: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let dailyDate: String?
+  public let `path`: String
+  public let `title`: String
+  public let `dailyDate`: String?
   /// The explicit `pinned: <n>` order.
-  public let pinnedOrder: Double?
+  public let `pinnedOrder`: Double?
 
-  public init(path: String, title: String, dailyDate: String?, pinnedOrder: Double?) {
-    self.path = path
-    self.title = title
-    self.dailyDate = dailyDate
-    self.pinnedOrder = pinnedOrder
+  public init(`path`: String, `title`: String, `dailyDate`: String?, `pinnedOrder`: Double?) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`dailyDate` = `dailyDate`
+    self.`pinnedOrder` = `pinnedOrder`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(pinnedOrder, forKey: .pinnedOrder)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`pinnedOrder`, forKey: .`pinnedOrder`)
   }
 }
 
 /// One template.
 public struct TemplateEntry: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
+  public let `path`: String
+  public let `title`: String
   /// File modification time (epoch ms).
-  public let mtime: Int64
+  public let `mtime`: Int64
 
-  public init(path: String, title: String, mtime: Int64) {
-    self.path = path
-    self.title = title
-    self.mtime = mtime
+  public init(`path`: String, `title`: String, `mtime`: Int64) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`mtime` = `mtime`
   }
 }
 
 /// The stored hash and modification time of one indexed note.
 public struct NoteFileFacts: Codable, Sendable, Equatable {
-  public let path: String
-  public let fileHash: String
+  public let `path`: String
+  public let `fileHash`: String
   /// File modification time (epoch ms).
-  public let mtime: Int64
+  public let `mtime`: Int64
 
-  public init(path: String, fileHash: String, mtime: Int64) {
-    self.path = path
-    self.fileHash = fileHash
-    self.mtime = mtime
+  public init(`path`: String, `fileHash`: String, `mtime`: Int64) {
+    self.`path` = `path`
+    self.`fileHash` = `fileHash`
+    self.`mtime` = `mtime`
   }
 }
 
 /// One note that gets embeddings, with the state a backfill compares.
 public struct EmbeddableNote: Codable, Sendable, Equatable {
-  public let path: String
-  public let fileHash: String
+  public let `path`: String
+  public let `fileHash`: String
   /// Whether the note has embedding chunks.
-  public let embedded: Bool
+  public let `embedded`: Bool
 
-  public init(path: String, fileHash: String, embedded: Bool) {
-    self.path = path
-    self.fileHash = fileHash
-    self.embedded = embedded
+  public init(`path`: String, `fileHash`: String, `embedded`: Bool) {
+    self.`path` = `path`
+    self.`fileHash` = `fileHash`
+    self.`embedded` = `embedded`
   }
 }
 
 /// The frontmatter `id` of one indexed note.
 public struct NoteId: Codable, Sendable, Equatable {
-  public let path: String
-  public let id: String?
+  public let `path`: String
+  public let `id`: String?
 
-  public init(path: String, id: String?) {
-    self.path = path
-    self.id = id
+  public init(`path`: String, `id`: String?) {
+    self.`path` = `path`
+    self.`id` = `id`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(id, forKey: .id)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`id`, forKey: .`id`)
   }
 }
 
 /// One note this device opened, for the palette's Recent list.
 public struct VisitedNote: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
+  public let `path`: String
+  public let `title`: String
 
-  public init(path: String, title: String) {
-    self.path = path
-    self.title = title
+  public init(`path`: String, `title`: String) {
+    self.`path` = `path`
+    self.`title` = `title`
   }
 }
 
@@ -2934,70 +2934,70 @@ public struct VisitedNote: Codable, Sendable, Equatable {
 public struct TaskRow: Codable, Sendable, Equatable {
   /// The address of the task: the child indexes from the root of the note's
   /// Markdown tree down to the task's list item.
-  public let astPath: [UInt32]
-  public let markdown: String
+  public let `astPath`: [UInt32]
+  public let `markdown`: String
   /// The headings above the task, then the labels of its ancestor list
   /// items, outermost first, as Markdown.
-  public let breadcrumbs: [String]
-  public let checked: Bool
+  public let `breadcrumbs`: [String]
+  public let `checked`: Bool
   /// The first `[[YYYY-MM-DD]]` link of the task, or `None`.
-  public let dueDate: String?
+  public let `dueDate`: String?
 
-  public init(astPath: [UInt32], markdown: String, breadcrumbs: [String], checked: Bool, dueDate: String?) {
-    self.astPath = astPath
-    self.markdown = markdown
-    self.breadcrumbs = breadcrumbs
-    self.checked = checked
-    self.dueDate = dueDate
+  public init(`astPath`: [UInt32], `markdown`: String, `breadcrumbs`: [String], `checked`: Bool, `dueDate`: String?) {
+    self.`astPath` = `astPath`
+    self.`markdown` = `markdown`
+    self.`breadcrumbs` = `breadcrumbs`
+    self.`checked` = `checked`
+    self.`dueDate` = `dueDate`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(astPath, forKey: .astPath)
-    try container.encode(markdown, forKey: .markdown)
-    try container.encode(breadcrumbs, forKey: .breadcrumbs)
-    try container.encode(checked, forKey: .checked)
-    try container.encode(dueDate, forKey: .dueDate)
+    try container.encode(`astPath`, forKey: .`astPath`)
+    try container.encode(`markdown`, forKey: .`markdown`)
+    try container.encode(`breadcrumbs`, forKey: .`breadcrumbs`)
+    try container.encode(`checked`, forKey: .`checked`)
+    try container.encode(`dueDate`, forKey: .`dueDate`)
   }
 }
 
 /// One note with the tasks that a read selected from it.
 public struct NoteTasks: Codable, Sendable, Equatable {
-  public let path: String
+  public let `path`: String
   /// Lowercase hex SHA-256 of the note text that the tasks were projected
   /// from, read with `\n` line endings.
-  public let hash: String
-  public let title: String
-  public let dailyDate: String?
-  public let isPinned: Bool
+  public let `hash`: String
+  public let `title`: String
+  public let `dailyDate`: String?
+  public let `isPinned`: Bool
   /// The explicit `pinned: <n>` order of the note.
-  public let pinnedOrder: Double?
+  public let `pinnedOrder`: Double?
   /// When the note's row last changed (epoch ms).
-  public let updatedAt: Int64
+  public let `updatedAt`: Int64
   /// In no fixed order.
-  public let tasks: [TaskRow]
+  public let `tasks`: [TaskRow]
 
-  public init(path: String, hash: String, title: String, dailyDate: String?, isPinned: Bool, pinnedOrder: Double?, updatedAt: Int64, tasks: [TaskRow]) {
-    self.path = path
-    self.hash = hash
-    self.title = title
-    self.dailyDate = dailyDate
-    self.isPinned = isPinned
-    self.pinnedOrder = pinnedOrder
-    self.updatedAt = updatedAt
-    self.tasks = tasks
+  public init(`path`: String, `hash`: String, `title`: String, `dailyDate`: String?, `isPinned`: Bool, `pinnedOrder`: Double?, `updatedAt`: Int64, `tasks`: [TaskRow]) {
+    self.`path` = `path`
+    self.`hash` = `hash`
+    self.`title` = `title`
+    self.`dailyDate` = `dailyDate`
+    self.`isPinned` = `isPinned`
+    self.`pinnedOrder` = `pinnedOrder`
+    self.`updatedAt` = `updatedAt`
+    self.`tasks` = `tasks`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(hash, forKey: .hash)
-    try container.encode(title, forKey: .title)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(isPinned, forKey: .isPinned)
-    try container.encode(pinnedOrder, forKey: .pinnedOrder)
-    try container.encode(updatedAt, forKey: .updatedAt)
-    try container.encode(tasks, forKey: .tasks)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`hash`, forKey: .`hash`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`isPinned`, forKey: .`isPinned`)
+    try container.encode(`pinnedOrder`, forKey: .`pinnedOrder`)
+    try container.encode(`updatedAt`, forKey: .`updatedAt`)
+    try container.encode(`tasks`, forKey: .`tasks`)
   }
 }
 
@@ -3005,386 +3005,386 @@ public struct NoteTasks: Codable, Sendable, Equatable {
 public struct TaskRead: Codable, Sendable, Equatable {
   /// A commit sequence of the index that the state of `notes` covers: the
   /// rows hold every write up to it, and may hold later ones.
-  public let seq: UInt64
+  public let `seq`: UInt64
   /// The notes with a selected task, by path.
-  public let notes: [NoteTasks]
+  public let `notes`: [NoteTasks]
 
-  public init(seq: UInt64, notes: [NoteTasks]) {
-    self.seq = seq
-    self.notes = notes
+  public init(`seq`: UInt64, `notes`: [NoteTasks]) {
+    self.`seq` = `seq`
+    self.`notes` = `notes`
   }
 }
 
 /// The notes that claim a wiki key in its strongest tier.
 public struct WikiClaimMatch: Codable, Sendable, Equatable {
   /// The strongest tier that claims the key; a lower number is stronger.
-  public let tier: Int64
+  public let `tier`: Int64
   /// Every note that claims the key in that tier, by path.
-  public let paths: [String]
+  public let `paths`: [String]
 
-  public init(tier: Int64, paths: [String]) {
-    self.tier = tier
-    self.paths = paths
+  public init(`tier`: Int64, `paths`: [String]) {
+    self.`tier` = `tier`
+    self.`paths` = `paths`
   }
 }
 
 /// One note as a wiki link suggestion candidate, found by its title.
 public struct WikiTitleCandidate: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let titleKey: String
-  public let dailyDate: String?
+  public let `path`: String
+  public let `title`: String
+  public let `titleKey`: String
+  public let `dailyDate`: String?
   /// File modification time (epoch ms).
-  public let mtime: Int64
+  public let `mtime`: Int64
   /// The number of links that point at a key the note claims.
-  public let linkCount: UInt32
+  public let `linkCount`: UInt32
 
-  public init(path: String, title: String, titleKey: String, dailyDate: String?, mtime: Int64, linkCount: UInt32) {
-    self.path = path
-    self.title = title
-    self.titleKey = titleKey
-    self.dailyDate = dailyDate
-    self.mtime = mtime
-    self.linkCount = linkCount
+  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int64, `linkCount`: UInt32) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`titleKey` = `titleKey`
+    self.`dailyDate` = `dailyDate`
+    self.`mtime` = `mtime`
+    self.`linkCount` = `linkCount`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(titleKey, forKey: .titleKey)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(mtime, forKey: .mtime)
-    try container.encode(linkCount, forKey: .linkCount)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`titleKey`, forKey: .`titleKey`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`mtime`, forKey: .`mtime`)
+    try container.encode(`linkCount`, forKey: .`linkCount`)
   }
 }
 
 /// One link that points at a note.
 public struct Backlink: Codable, Sendable, Equatable {
-  public let sourcePath: String
+  public let `sourcePath`: String
   /// The link target as written.
-  public let targetRaw: String
-  public let alias: String?
+  public let `targetRaw`: String
+  public let `alias`: String?
   /// The UTF-16 offsets of the link in the source body.
-  public let posFrom: Int64
-  public let posTo: Int64
+  public let `posFrom`: Int64
+  public let `posTo`: Int64
 
-  public init(sourcePath: String, targetRaw: String, alias: String?, posFrom: Int64, posTo: Int64) {
-    self.sourcePath = sourcePath
-    self.targetRaw = targetRaw
-    self.alias = alias
-    self.posFrom = posFrom
-    self.posTo = posTo
+  public init(`sourcePath`: String, `targetRaw`: String, `alias`: String?, `posFrom`: Int64, `posTo`: Int64) {
+    self.`sourcePath` = `sourcePath`
+    self.`targetRaw` = `targetRaw`
+    self.`alias` = `alias`
+    self.`posFrom` = `posFrom`
+    self.`posTo` = `posTo`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(sourcePath, forKey: .sourcePath)
-    try container.encode(targetRaw, forKey: .targetRaw)
-    try container.encode(alias, forKey: .alias)
-    try container.encode(posFrom, forKey: .posFrom)
-    try container.encode(posTo, forKey: .posTo)
+    try container.encode(`sourcePath`, forKey: .`sourcePath`)
+    try container.encode(`targetRaw`, forKey: .`targetRaw`)
+    try container.encode(`alias`, forKey: .`alias`)
+    try container.encode(`posFrom`, forKey: .`posFrom`)
+    try container.encode(`posTo`, forKey: .`posTo`)
   }
 }
 
 /// The position after one source in a backlink listing.
 public struct BacklinkSourceCursor: Codable, Sendable, Equatable {
   /// The recency of the source: its daily date, else its last change (epoch ms).
-  public let recencyMs: Int64
-  public let sourcePath: String
+  public let `recencyMs`: Int64
+  public let `sourcePath`: String
 
-  public init(recencyMs: Int64, sourcePath: String) {
-    self.recencyMs = recencyMs
-    self.sourcePath = sourcePath
+  public init(`recencyMs`: Int64, `sourcePath`: String) {
+    self.`recencyMs` = `recencyMs`
+    self.`sourcePath` = `sourcePath`
   }
 }
 
 /// One source note of a backlink page.
 public struct BacklinkSource: Codable, Sendable, Equatable {
-  public let sourcePath: String
-  public let sourceTitle: String
+  public let `sourcePath`: String
+  public let `sourceTitle`: String
   /// The start offset of each link to the target, ascending.
-  public let positions: [Int64]
+  public let `positions`: [Int64]
 
-  public init(sourcePath: String, sourceTitle: String, positions: [Int64]) {
-    self.sourcePath = sourcePath
-    self.sourceTitle = sourceTitle
-    self.positions = positions
+  public init(`sourcePath`: String, `sourceTitle`: String, `positions`: [Int64]) {
+    self.`sourcePath` = `sourcePath`
+    self.`sourceTitle` = `sourceTitle`
+    self.`positions` = `positions`
   }
 }
 
 /// One page of the sources that link to a note, most recent first.
 public struct BacklinkPage: Codable, Sendable, Equatable {
-  public let sources: [BacklinkSource]
+  public let `sources`: [BacklinkSource]
   /// Where the next page starts; `None` on the last page.
-  public let nextCursor: BacklinkSourceCursor?
+  public let `nextCursor`: BacklinkSourceCursor?
   /// The number of links to the target, over all pages.
-  public let indexedLinkCount: UInt32
+  public let `indexedLinkCount`: UInt32
   /// Every wiki key that resolves to the target.
-  public let targetKeys: [String]
+  public let `targetKeys`: [String]
 
-  public init(sources: [BacklinkSource], nextCursor: BacklinkSourceCursor?, indexedLinkCount: UInt32, targetKeys: [String]) {
-    self.sources = sources
-    self.nextCursor = nextCursor
-    self.indexedLinkCount = indexedLinkCount
-    self.targetKeys = targetKeys
+  public init(`sources`: [BacklinkSource], `nextCursor`: BacklinkSourceCursor?, `indexedLinkCount`: UInt32, `targetKeys`: [String]) {
+    self.`sources` = `sources`
+    self.`nextCursor` = `nextCursor`
+    self.`indexedLinkCount` = `indexedLinkCount`
+    self.`targetKeys` = `targetKeys`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(sources, forKey: .sources)
-    try container.encode(nextCursor, forKey: .nextCursor)
-    try container.encode(indexedLinkCount, forKey: .indexedLinkCount)
-    try container.encode(targetKeys, forKey: .targetKeys)
+    try container.encode(`sources`, forKey: .`sources`)
+    try container.encode(`nextCursor`, forKey: .`nextCursor`)
+    try container.encode(`indexedLinkCount`, forKey: .`indexedLinkCount`)
+    try container.encode(`targetKeys`, forKey: .`targetKeys`)
   }
 }
 
 /// One note as a wiki link suggestion candidate, found by an alias.
 public struct WikiAliasCandidate: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let titleKey: String
-  public let dailyDate: String?
+  public let `path`: String
+  public let `title`: String
+  public let `titleKey`: String
+  public let `dailyDate`: String?
   /// File modification time (epoch ms).
-  public let mtime: Int64
-  public let alias: String
-  public let aliasKey: String
+  public let `mtime`: Int64
+  public let `alias`: String
+  public let `aliasKey`: String
   /// The number of links that point at a key the note claims.
-  public let linkCount: UInt32
+  public let `linkCount`: UInt32
 
-  public init(path: String, title: String, titleKey: String, dailyDate: String?, mtime: Int64, alias: String, aliasKey: String, linkCount: UInt32) {
-    self.path = path
-    self.title = title
-    self.titleKey = titleKey
-    self.dailyDate = dailyDate
-    self.mtime = mtime
-    self.alias = alias
-    self.aliasKey = aliasKey
-    self.linkCount = linkCount
+  public init(`path`: String, `title`: String, `titleKey`: String, `dailyDate`: String?, `mtime`: Int64, `alias`: String, `aliasKey`: String, `linkCount`: UInt32) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`titleKey` = `titleKey`
+    self.`dailyDate` = `dailyDate`
+    self.`mtime` = `mtime`
+    self.`alias` = `alias`
+    self.`aliasKey` = `aliasKey`
+    self.`linkCount` = `linkCount`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(titleKey, forKey: .titleKey)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(mtime, forKey: .mtime)
-    try container.encode(alias, forKey: .alias)
-    try container.encode(aliasKey, forKey: .aliasKey)
-    try container.encode(linkCount, forKey: .linkCount)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`titleKey`, forKey: .`titleKey`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`mtime`, forKey: .`mtime`)
+    try container.encode(`alias`, forKey: .`alias`)
+    try container.encode(`aliasKey`, forKey: .`aliasKey`)
+    try container.encode(`linkCount`, forKey: .`linkCount`)
   }
 }
 
 /// The notes that a wiki link query can suggest, before ranking.
 public struct WikiCandidates: Codable, Sendable, Equatable {
-  public let titles: [WikiTitleCandidate]
-  public let aliases: [WikiAliasCandidate]
+  public let `titles`: [WikiTitleCandidate]
+  public let `aliases`: [WikiAliasCandidate]
 
-  public init(titles: [WikiTitleCandidate], aliases: [WikiAliasCandidate]) {
-    self.titles = titles
-    self.aliases = aliases
+  public init(`titles`: [WikiTitleCandidate], `aliases`: [WikiAliasCandidate]) {
+    self.`titles` = `titles`
+    self.`aliases` = `aliases`
   }
 }
 
 /// The note that wins one wiki key.
 public struct WikiKeyWinner: Codable, Sendable, Equatable {
-  public let key: String
-  public let path: String
-  public let dailyDate: String?
+  public let `key`: String
+  public let `path`: String
+  public let `dailyDate`: String?
   /// The number of notes that claim the key in the winning tier.
-  public let claimCount: Int64
+  public let `claimCount`: Int64
 
-  public init(key: String, path: String, dailyDate: String?, claimCount: Int64) {
-    self.key = key
-    self.path = path
-    self.dailyDate = dailyDate
-    self.claimCount = claimCount
+  public init(`key`: String, `path`: String, `dailyDate`: String?, `claimCount`: Int64) {
+    self.`key` = `key`
+    self.`path` = `path`
+    self.`dailyDate` = `dailyDate`
+    self.`claimCount` = `claimCount`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(key, forKey: .key)
-    try container.encode(path, forKey: .path)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(claimCount, forKey: .claimCount)
+    try container.encode(`key`, forKey: .`key`)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`claimCount`, forKey: .`claimCount`)
   }
 }
 
 /// One alias that resolves to its own note and to no other.
 public struct WikiWinningAlias: Codable, Sendable, Equatable {
-  public let notePath: String
-  public let alias: String
+  public let `notePath`: String
+  public let `alias`: String
 
-  public init(notePath: String, alias: String) {
-    self.notePath = notePath
-    self.alias = alias
+  public init(`notePath`: String, `alias`: String) {
+    self.`notePath` = `notePath`
+    self.`alias` = `alias`
   }
 }
 
 /// One embedding chunk near a query vector.
 public struct ChunkHit: Codable, Sendable, Equatable {
   /// The path of the note that holds the chunk.
-  public let path: String
-  public let title: String
-  public let heading: String?
-  public let text: String
-  public let isPrivate: Bool
+  public let `path`: String
+  public let `title`: String
+  public let `heading`: String?
+  public let `text`: String
+  public let `isPrivate`: Bool
   /// The cosine distance to the query vector; 0 is identical.
-  public let distance: Double
+  public let `distance`: Double
 
-  public init(path: String, title: String, heading: String?, text: String, isPrivate: Bool, distance: Double) {
-    self.path = path
-    self.title = title
-    self.heading = heading
-    self.text = text
-    self.isPrivate = isPrivate
-    self.distance = distance
+  public init(`path`: String, `title`: String, `heading`: String?, `text`: String, `isPrivate`: Bool, `distance`: Double) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`heading` = `heading`
+    self.`text` = `text`
+    self.`isPrivate` = `isPrivate`
+    self.`distance` = `distance`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(heading, forKey: .heading)
-    try container.encode(text, forKey: .text)
-    try container.encode(isPrivate, forKey: .isPrivate)
-    try container.encode(distance, forKey: .distance)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`heading`, forKey: .`heading`)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
+    try container.encode(`distance`, forKey: .`distance`)
   }
 }
 
 /// The `private` flag of one indexed note.
 public struct NotePrivacy: Codable, Sendable, Equatable {
-  public let path: String
-  public let isPrivate: Bool
+  public let `path`: String
+  public let `isPrivate`: Bool
 
-  public init(path: String, isPrivate: Bool) {
-    self.path = path
-    self.isPrivate = isPrivate
+  public init(`path`: String, `isPrivate`: Bool) {
+    self.`path` = `path`
+    self.`isPrivate` = `isPrivate`
   }
 }
 
 /// One search over the notes: free text plus filters.
 public struct SearchRequest: Codable, Sendable, Equatable {
   /// The free text as typed; empty for a filter-only search.
-  public let text: String
+  public let `text`: String
   /// The folded key of `text`, for title recall.
-  public let titleKey: String
+  public let `titleKey`: String
   /// The folded keys of the tags a note must all carry.
-  public let tagKeys: [String]
+  public let `tagKeys`: [String]
   /// Only daily notes.
-  public let dailyOnly: Bool
+  public let `dailyOnly`: Bool
   /// Only non-daily notes.
-  public let notesOnly: Bool
+  public let `notesOnly`: Bool
   /// Only pinned notes.
-  public let pinnedOnly: Bool
+  public let `pinnedOnly`: Bool
   /// Only notes with a link to this path.
-  public let linksToPath: String?
+  public let `linksToPath`: String?
   /// Only notes that this path links to.
-  public let linkedFromPath: String?
+  public let `linkedFromPath`: String?
   /// Only notes changed at or after this time (epoch ms).
-  public let updatedAfterMs: Double?
+  public let `updatedAfterMs`: Double?
   /// Only notes changed before this time (epoch ms).
-  public let updatedBeforeMs: Double?
+  public let `updatedBeforeMs`: Double?
   /// Lists pinned notes first when there is no free text.
-  public let pinnedFirst: Bool
+  public let `pinnedFirst`: Bool
   /// Leaves private notes out.
-  public let excludePrivate: Bool
+  public let `excludePrivate`: Bool
   /// Fills each hit's `tags`.
-  public let includeTags: Bool
+  public let `includeTags`: Bool
   /// The most hits to return; `None` returns all.
-  public let limit: UInt32?
+  public let `limit`: UInt32?
 
-  public init(text: String, titleKey: String, tagKeys: [String], dailyOnly: Bool, notesOnly: Bool, pinnedOnly: Bool, linksToPath: String?, linkedFromPath: String?, updatedAfterMs: Double?, updatedBeforeMs: Double?, pinnedFirst: Bool, excludePrivate: Bool, includeTags: Bool, limit: UInt32?) {
-    self.text = text
-    self.titleKey = titleKey
-    self.tagKeys = tagKeys
-    self.dailyOnly = dailyOnly
-    self.notesOnly = notesOnly
-    self.pinnedOnly = pinnedOnly
-    self.linksToPath = linksToPath
-    self.linkedFromPath = linkedFromPath
-    self.updatedAfterMs = updatedAfterMs
-    self.updatedBeforeMs = updatedBeforeMs
-    self.pinnedFirst = pinnedFirst
-    self.excludePrivate = excludePrivate
-    self.includeTags = includeTags
-    self.limit = limit
+  public init(`text`: String, `titleKey`: String, `tagKeys`: [String], `dailyOnly`: Bool, `notesOnly`: Bool, `pinnedOnly`: Bool, `linksToPath`: String?, `linkedFromPath`: String?, `updatedAfterMs`: Double?, `updatedBeforeMs`: Double?, `pinnedFirst`: Bool, `excludePrivate`: Bool, `includeTags`: Bool, `limit`: UInt32?) {
+    self.`text` = `text`
+    self.`titleKey` = `titleKey`
+    self.`tagKeys` = `tagKeys`
+    self.`dailyOnly` = `dailyOnly`
+    self.`notesOnly` = `notesOnly`
+    self.`pinnedOnly` = `pinnedOnly`
+    self.`linksToPath` = `linksToPath`
+    self.`linkedFromPath` = `linkedFromPath`
+    self.`updatedAfterMs` = `updatedAfterMs`
+    self.`updatedBeforeMs` = `updatedBeforeMs`
+    self.`pinnedFirst` = `pinnedFirst`
+    self.`excludePrivate` = `excludePrivate`
+    self.`includeTags` = `includeTags`
+    self.`limit` = `limit`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(text, forKey: .text)
-    try container.encode(titleKey, forKey: .titleKey)
-    try container.encode(tagKeys, forKey: .tagKeys)
-    try container.encode(dailyOnly, forKey: .dailyOnly)
-    try container.encode(notesOnly, forKey: .notesOnly)
-    try container.encode(pinnedOnly, forKey: .pinnedOnly)
-    try container.encode(linksToPath, forKey: .linksToPath)
-    try container.encode(linkedFromPath, forKey: .linkedFromPath)
-    try container.encode(updatedAfterMs, forKey: .updatedAfterMs)
-    try container.encode(updatedBeforeMs, forKey: .updatedBeforeMs)
-    try container.encode(pinnedFirst, forKey: .pinnedFirst)
-    try container.encode(excludePrivate, forKey: .excludePrivate)
-    try container.encode(includeTags, forKey: .includeTags)
-    try container.encode(limit, forKey: .limit)
+    try container.encode(`text`, forKey: .`text`)
+    try container.encode(`titleKey`, forKey: .`titleKey`)
+    try container.encode(`tagKeys`, forKey: .`tagKeys`)
+    try container.encode(`dailyOnly`, forKey: .`dailyOnly`)
+    try container.encode(`notesOnly`, forKey: .`notesOnly`)
+    try container.encode(`pinnedOnly`, forKey: .`pinnedOnly`)
+    try container.encode(`linksToPath`, forKey: .`linksToPath`)
+    try container.encode(`linkedFromPath`, forKey: .`linkedFromPath`)
+    try container.encode(`updatedAfterMs`, forKey: .`updatedAfterMs`)
+    try container.encode(`updatedBeforeMs`, forKey: .`updatedBeforeMs`)
+    try container.encode(`pinnedFirst`, forKey: .`pinnedFirst`)
+    try container.encode(`excludePrivate`, forKey: .`excludePrivate`)
+    try container.encode(`includeTags`, forKey: .`includeTags`)
+    try container.encode(`limit`, forKey: .`limit`)
   }
 }
 
 /// One search hit, before the frontend derives its display fields.
 public struct SearchHitRow: Codable, Sendable, Equatable {
-  public let path: String
-  public let title: String
-  public let dailyDate: String?
+  public let `path`: String
+  public let `title`: String
+  public let `dailyDate`: String?
   /// The indexed row preview; may be empty.
-  public let preview: String
+  public let `preview`: String
   /// File modification time (epoch ms).
-  public let mtime: Int64
-  public let isPinned: Bool
-  public let isPrivate: Bool
+  public let `mtime`: Int64
+  public let `isPinned`: Bool
+  public let `isPrivate`: Bool
   /// The title with FTS5 highlight markers, when the search index matched.
-  public let ftsHighlightedTitle: String?
+  public let `ftsHighlightedTitle`: String?
   /// The FTS5 body snippet, when the search index matched.
-  public let snippet: String?
+  public let `snippet`: String?
   /// The display casing of each tag, ordered by tag key. Empty unless the
   /// request asks for tags.
-  public let tags: [String]
+  public let `tags`: [String]
 
-  public init(path: String, title: String, dailyDate: String?, preview: String, mtime: Int64, isPinned: Bool, isPrivate: Bool, ftsHighlightedTitle: String?, snippet: String?, tags: [String]) {
-    self.path = path
-    self.title = title
-    self.dailyDate = dailyDate
-    self.preview = preview
-    self.mtime = mtime
-    self.isPinned = isPinned
-    self.isPrivate = isPrivate
-    self.ftsHighlightedTitle = ftsHighlightedTitle
-    self.snippet = snippet
-    self.tags = tags
+  public init(`path`: String, `title`: String, `dailyDate`: String?, `preview`: String, `mtime`: Int64, `isPinned`: Bool, `isPrivate`: Bool, `ftsHighlightedTitle`: String?, `snippet`: String?, `tags`: [String]) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`dailyDate` = `dailyDate`
+    self.`preview` = `preview`
+    self.`mtime` = `mtime`
+    self.`isPinned` = `isPinned`
+    self.`isPrivate` = `isPrivate`
+    self.`ftsHighlightedTitle` = `ftsHighlightedTitle`
+    self.`snippet` = `snippet`
+    self.`tags` = `tags`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(path, forKey: .path)
-    try container.encode(title, forKey: .title)
-    try container.encode(dailyDate, forKey: .dailyDate)
-    try container.encode(preview, forKey: .preview)
-    try container.encode(mtime, forKey: .mtime)
-    try container.encode(isPinned, forKey: .isPinned)
-    try container.encode(isPrivate, forKey: .isPrivate)
-    try container.encode(ftsHighlightedTitle, forKey: .ftsHighlightedTitle)
-    try container.encode(snippet, forKey: .snippet)
-    try container.encode(tags, forKey: .tags)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`dailyDate`, forKey: .`dailyDate`)
+    try container.encode(`preview`, forKey: .`preview`)
+    try container.encode(`mtime`, forKey: .`mtime`)
+    try container.encode(`isPinned`, forKey: .`isPinned`)
+    try container.encode(`isPrivate`, forKey: .`isPrivate`)
+    try container.encode(`ftsHighlightedTitle`, forKey: .`ftsHighlightedTitle`)
+    try container.encode(`snippet`, forKey: .`snippet`)
+    try container.encode(`tags`, forKey: .`tags`)
   }
 }
 
 public struct LinkPreviewHtml: Codable, Sendable, Equatable {
-  public let html: String
-  public let finalUrl: String
+  public let `html`: String
+  public let `finalUrl`: String
 
-  public init(html: String, finalUrl: String) {
-    self.html = html
-    self.finalUrl = finalUrl
+  public init(`html`: String, `finalUrl`: String) {
+    self.`html` = `html`
+    self.`finalUrl` = `finalUrl`
   }
 }
 
@@ -3392,93 +3392,93 @@ public struct LinkPreviewHtml: Codable, Sendable, Equatable {
 public struct StartRecordingOptions: Codable, Sendable, Equatable {
   /// Rotate the recorder after this much audio, natively, so rotation holds
   /// even if JS never wakes. Each segment is one staged file.
-  public let segmentMs: Double
+  public let `segmentMs`: Double
   /// Remind the user this often while the session runs. The shell schedules
   /// the notification itself, so it survives a sleeping web view and is
   /// cleared by whatever ends the session.
-  public let reminderMs: Double
+  public let `reminderMs`: Double
 
-  public init(segmentMs: Double, reminderMs: Double) {
-    self.segmentMs = segmentMs
-    self.reminderMs = reminderMs
+  public init(`segmentMs`: Double, `reminderMs`: Double) {
+    self.`segmentMs` = `segmentMs`
+    self.`reminderMs` = `reminderMs`
   }
 }
 
 /// The identity every segment of a session shares.
 public struct RecordingSessionStart: Codable, Sendable, Equatable {
   /// Epoch milliseconds.
-  public let sessionStartedMs: Double
+  public let `sessionStartedMs`: Double
 
-  public init(sessionStartedMs: Double) {
-    self.sessionStartedMs = sessionStartedMs
+  public init(`sessionStartedMs`: Double) {
+    self.`sessionStartedMs` = `sessionStartedMs`
   }
 }
 
 /// A session's final segment, still in staging.
 public struct RecordingStopResponse: Codable, Sendable, Equatable {
   /// Absolute path of the staged `.m4a`, already `-end`-marked.
-  public let path: String
-  public let sessionStartedMs: Double
+  public let `path`: String
+  public let `sessionStartedMs`: Double
   /// 1-based position of this final segment.
-  public let part: UInt32
+  public let `part`: UInt32
   /// The whole session's recorded length.
-  public let durationMs: Double
+  public let `durationMs`: Double
 
-  public init(path: String, sessionStartedMs: Double, part: UInt32, durationMs: Double) {
-    self.path = path
-    self.sessionStartedMs = sessionStartedMs
-    self.part = part
-    self.durationMs = durationMs
+  public init(`path`: String, `sessionStartedMs`: Double, `part`: UInt32, `durationMs`: Double) {
+    self.`path` = `path`
+    self.`sessionStartedMs` = `sessionStartedMs`
+    self.`part` = `part`
+    self.`durationMs` = `durationMs`
   }
 }
 
 /// Whether a session runs, and its recorded length so far.
 public struct RecordingStatus: Codable, Sendable, Equatable {
-  public let recording: Bool
+  public let `recording`: Bool
   /// Across every segment of the session.
-  public let elapsedMs: Double
+  public let `elapsedMs`: Double
 
-  public init(recording: Bool, elapsedMs: Double) {
-    self.recording = recording
-    self.elapsedMs = elapsedMs
+  public init(`recording`: Bool, `elapsedMs`: Double) {
+    self.`recording` = `recording`
+    self.`elapsedMs` = `elapsedMs`
   }
 }
 
 /// One staged segment file.
 public struct StagedRecordingFile: Codable, Sendable, Equatable {
   /// Absolute path of the staged `.m4a`.
-  public let path: String
-  public let sessionStartedMs: Double
+  public let `path`: String
+  public let `sessionStartedMs`: Double
   /// 1-based position within the session.
-  public let part: UInt32
+  public let `part`: UInt32
   /// True for the final segment of a session.
-  public let end: Bool
-  public let modifiedMs: Double
+  public let `end`: Bool
+  public let `modifiedMs`: Double
 
-  public init(path: String, sessionStartedMs: Double, part: UInt32, end: Bool, modifiedMs: Double) {
-    self.path = path
-    self.sessionStartedMs = sessionStartedMs
-    self.part = part
-    self.end = end
-    self.modifiedMs = modifiedMs
+  public init(`path`: String, `sessionStartedMs`: Double, `part`: UInt32, `end`: Bool, `modifiedMs`: Double) {
+    self.`path` = `path`
+    self.`sessionStartedMs` = `sessionStartedMs`
+    self.`part` = `part`
+    self.`end` = `end`
+    self.`modifiedMs` = `modifiedMs`
   }
 }
 
 /// `plugin:recording|list_staged` result.
 public struct StagedRecordingList: Codable, Sendable, Equatable {
-  public let files: [StagedRecordingFile]
+  public let `files`: [StagedRecordingFile]
 
-  public init(files: [StagedRecordingFile]) {
-    self.files = files
+  public init(`files`: [StagedRecordingFile]) {
+    self.`files` = `files`
   }
 }
 
 /// One staged segment file, by its absolute path.
 public struct StagedRecordingPath: Codable, Sendable, Equatable {
-  public let path: String
+  public let `path`: String
 
-  public init(path: String) {
-    self.path = path
+  public init(`path`: String) {
+    self.`path` = `path`
   }
 }
 
@@ -3486,13 +3486,13 @@ public struct StagedRecordingPath: Codable, Sendable, Equatable {
 /// recording in the foreground.
 public struct RecordingLevelEvent: Codable, Sendable, Equatable {
   /// Linear input level from 0 to 1.
-  public let level: Float
+  public let `level`: Float
   /// Recorded time so far, pauses excluded.
-  public let elapsedMs: Double
+  public let `elapsedMs`: Double
 
-  public init(level: Float, elapsedMs: Double) {
-    self.level = level
-    self.elapsedMs = elapsedMs
+  public init(`level`: Float, `elapsedMs`: Double) {
+    self.`level` = `level`
+    self.`elapsedMs` = `elapsedMs`
   }
 }
 
@@ -3500,32 +3500,32 @@ public struct RecordingLevelEvent: Codable, Sendable, Equatable {
 /// still records. The final segment arrives in the stop result or in
 /// `recordingStopped`.
 public struct RecordingSegmentEvent: Codable, Sendable, Equatable {
-  public let path: String
-  public let sessionStartedMs: Double
-  public let part: UInt32
+  public let `path`: String
+  public let `sessionStartedMs`: Double
+  public let `part`: UInt32
 
-  public init(path: String, sessionStartedMs: Double, part: UInt32) {
-    self.path = path
-    self.sessionStartedMs = sessionStartedMs
-    self.part = part
+  public init(`path`: String, `sessionStartedMs`: Double, `part`: UInt32) {
+    self.`path` = `path`
+    self.`sessionStartedMs` = `sessionStartedMs`
+    self.`part` = `part`
   }
 }
 
 /// `plugin:recording:recordingStopped`: the shell ended a session.
 public struct RecordingStoppedEvent: Codable, Sendable, Equatable {
-  public let path: String
-  public let sessionStartedMs: Double
-  public let part: UInt32
+  public let `path`: String
+  public let `sessionStartedMs`: Double
+  public let `part`: UInt32
   /// The whole session's recorded length.
-  public let durationMs: Double
-  public let reason: String
+  public let `durationMs`: Double
+  public let `reason`: String
 
-  public init(path: String, sessionStartedMs: Double, part: UInt32, durationMs: Double, reason: String) {
-    self.path = path
-    self.sessionStartedMs = sessionStartedMs
-    self.part = part
-    self.durationMs = durationMs
-    self.reason = reason
+  public init(`path`: String, `sessionStartedMs`: Double, `part`: UInt32, `durationMs`: Double, `reason`: String) {
+    self.`path` = `path`
+    self.`sessionStartedMs` = `sessionStartedMs`
+    self.`part` = `part`
+    self.`durationMs` = `durationMs`
+    self.`reason` = `reason`
   }
 }
 
@@ -3533,37 +3533,37 @@ public struct RecordingStoppedEvent: Codable, Sendable, Equatable {
 /// only the web view can present.
 public struct RecordingNativeActionEvent: Codable, Sendable, Equatable {
   /// Currently only `recordAudio`.
-  public let action: String
+  public let `action`: String
 
-  public init(action: String) {
-    self.action = action
+  public init(`action`: String) {
+    self.`action` = `action`
   }
 }
 
 /// A system web sign-in.
 public struct WebAuthOptions: Codable, Sendable, Equatable {
   /// The page that starts the sign-in.
-  public let url: String
+  public let `url`: String
   /// The URL scheme that ends the sign-in.
-  public let callbackScheme: String
+  public let `callbackScheme`: String
   /// When true, the session shares no cookies or website data with the
   /// system browser.
-  public let ephemeral: Bool
+  public let `ephemeral`: Bool
 
-  public init(url: String, callbackScheme: String, ephemeral: Bool) {
-    self.url = url
-    self.callbackScheme = callbackScheme
-    self.ephemeral = ephemeral
+  public init(`url`: String, `callbackScheme`: String, `ephemeral`: Bool) {
+    self.`url` = `url`
+    self.`callbackScheme` = `callbackScheme`
+    self.`ephemeral` = `ephemeral`
   }
 }
 
 /// `plugin:web-auth|start` result.
 public struct WebAuthCallback: Codable, Sendable, Equatable {
   /// The callback URL; none when the user cancels.
-  public let url: String?
+  public let `url`: String?
 
-  public init(url: String? = nil) {
-    self.url = url
+  public init(`url`: String? = nil) {
+    self.`url` = `url`
   }
 }
 
@@ -3571,259 +3571,259 @@ public struct WebAuthCallback: Codable, Sendable, Equatable {
 public struct NetworkStatus: Codable, Sendable, Equatable {
   /// The connection costs the user money or data: cellular, a personal
   /// hotspot, or Low Data Mode.
-  public let expensive: Bool
+  public let `expensive`: Bool
 
-  public init(expensive: Bool) {
-    self.expensive = expensive
+  public init(`expensive`: Bool) {
+    self.`expensive` = `expensive`
   }
 }
 
 /// `plugin:app-store|get_environment` result.
 public struct AppStoreEnvironmentReply: Codable, Sendable, Equatable {
   /// `Production`, `Sandbox` or `Xcode`.
-  public let environment: String
+  public let `environment`: String
 
-  public init(environment: String) {
-    self.environment = environment
+  public init(`environment`: String) {
+    self.`environment` = `environment`
   }
 }
 
 /// The kind of store product.
 public enum IapProductType: String, Codable, Sendable, Equatable, CaseIterable {
   /// An auto-renewable subscription.
-  case subs = "subs"
+  case `subs` = "subs"
 }
 
 /// The products to look up.
 public struct IapProductsQuery: Codable, Sendable, Equatable {
-  public let productIds: [String]
-  public let productType: IapProductType
+  public let `productIds`: [String]
+  public let `productType`: IapProductType
 
-  public init(productIds: [String], productType: IapProductType) {
-    self.productIds = productIds
-    self.productType = productType
+  public init(`productIds`: [String], `productType`: IapProductType) {
+    self.`productIds` = `productIds`
+    self.`productType` = `productType`
   }
 }
 
 /// `plugin:iap|get_products` result.
 public struct IapProducts: Codable, Sendable, Equatable {
-  public let products: [IapProduct]
+  public let `products`: [IapProduct]
 
-  public init(products: [IapProduct]) {
-    self.products = products
+  public init(`products`: [IapProduct]) {
+    self.`products` = `products`
   }
 }
 
 /// One store product.
 public struct IapProduct: Codable, Sendable, Equatable {
-  public let productId: String
+  public let `productId`: String
   /// The store-localized display price, such as `$4.99`.
-  public let formattedPrice: String?
+  public let `formattedPrice`: String?
 
-  public init(productId: String, formattedPrice: String? = nil) {
-    self.productId = productId
-    self.formattedPrice = formattedPrice
+  public init(`productId`: String, `formattedPrice`: String? = nil) {
+    self.`productId` = `productId`
+    self.`formattedPrice` = `formattedPrice`
   }
 }
 
 /// One product.
 public struct IapProductQuery: Codable, Sendable, Equatable {
-  public let productId: String
-  public let productType: IapProductType
+  public let `productId`: String
+  public let `productType`: IapProductType
 
-  public init(productId: String, productType: IapProductType) {
-    self.productId = productId
-    self.productType = productType
+  public init(`productId`: String, `productType`: IapProductType) {
+    self.`productId` = `productId`
+    self.`productType` = `productType`
   }
 }
 
 /// `plugin:iap|get_product_status` result.
 public struct IapProductStatus: Codable, Sendable, Equatable {
   /// Whether a verified transaction entitles the user to the product now.
-  public let isOwned: Bool
+  public let `isOwned`: Bool
 
-  public init(isOwned: Bool) {
-    self.isOwned = isOwned
+  public init(`isOwned`: Bool) {
+    self.`isOwned` = `isOwned`
   }
 }
 
 /// The severity of a `host.log` line.
 public enum HostLogLevel: String, Codable, Sendable, Equatable, CaseIterable {
-  case error = "error"
-  case warn = "warn"
-  case info = "info"
+  case `error` = "error"
+  case `warn` = "warn"
+  case `info` = "info"
 }
 
 /// Where the installed skill file stands relative to what this app would
 /// write today.
 public enum AgentSkillInstallState: String, Codable, Sendable, Equatable, CaseIterable {
   /// No file at the target path.
-  case missing = "missing"
+  case `missing` = "missing"
   /// Byte-identical to what we would write.
-  case current = "current"
+  case `current` = "current"
   /// Ours (marker present) but rendered from older inputs — a template
   /// change, an app move, or a graph rename/move. Safe to rewrite.
-  case stale = "stale"
+  case `stale` = "stale"
   /// A file we don't manage: no marker, or marker with edited content.
   /// Never overwritten, never deleted.
-  case conflict = "conflict"
+  case `conflict` = "conflict"
 }
 
 /// Answer for the settings card: where the skill goes, what it's called, and
 /// whether the file on disk is ours.
 public struct AgentSkillStatus: Codable, Sendable, Equatable {
-  public let skillName: String
-  public let skillPath: String
-  public let cliPath: String
-  public let installState: AgentSkillInstallState
+  public let `skillName`: String
+  public let `skillPath`: String
+  public let `cliPath`: String
+  public let `installState`: AgentSkillInstallState
 
-  public init(skillName: String, skillPath: String, cliPath: String, installState: AgentSkillInstallState) {
-    self.skillName = skillName
-    self.skillPath = skillPath
-    self.cliPath = cliPath
-    self.installState = installState
+  public init(`skillName`: String, `skillPath`: String, `cliPath`: String, `installState`: AgentSkillInstallState) {
+    self.`skillName` = `skillName`
+    self.`skillPath` = `skillPath`
+    self.`cliPath` = `cliPath`
+    self.`installState` = `installState`
   }
 }
 
 public enum ShellCommands: Codable, Sendable, Equatable {
-  case recordingStart(RecordingStart)
-  case recordingStop
-  case recordingCancel
-  case recordingStatus
-  case recordingListStaged
-  case recordingDeleteStaged(RecordingDeleteStaged)
-  case recordingActionsReady
-  case recordingActionPerformed
-  case webAuthStart(WebAuthStart)
-  case hapticsImpactLight
-  case networkStatus
-  case dialogConfirm(DialogConfirm)
-  case screenKeepAwake(ScreenKeepAwake)
-  case appStoreGetEnvironment
-  case appStoreSync
-  case appStorePresentOfferCodeRedeemSheet
-  case appStoreRequestReview
-  case iapGetProducts(IapGetProducts)
-  case iapPurchase(IapPurchase)
-  case iapGetProductStatus(IapGetProductStatus)
-  case hostLog(HostLog)
-  case hostOpenUrl(HostOpenUrl)
-  case hostShareLogs
+  case `recordingStart`(RecordingStart)
+  case `recordingStop`
+  case `recordingCancel`
+  case `recordingStatus`
+  case `recordingListStaged`
+  case `recordingDeleteStaged`(RecordingDeleteStaged)
+  case `recordingActionsReady`
+  case `recordingActionPerformed`
+  case `webAuthStart`(WebAuthStart)
+  case `hapticsImpactLight`
+  case `networkStatus`
+  case `dialogConfirm`(DialogConfirm)
+  case `screenKeepAwake`(ScreenKeepAwake)
+  case `appStoreGetEnvironment`
+  case `appStoreSync`
+  case `appStorePresentOfferCodeRedeemSheet`
+  case `appStoreRequestReview`
+  case `iapGetProducts`(IapGetProducts)
+  case `iapPurchase`(IapPurchase)
+  case `iapGetProductStatus`(IapGetProductStatus)
+  case `hostLog`(HostLog)
+  case `hostOpenUrl`(HostOpenUrl)
+  case `hostShareLogs`
 
   public struct RecordingStart: Codable, Sendable, Equatable {
-    public let request: StartRecordingOptions
+    public let `request`: StartRecordingOptions
 
-    public init(request: StartRecordingOptions) {
-      self.request = request
+    public init(`request`: StartRecordingOptions) {
+      self.`request` = `request`
     }
   }
 
   public struct RecordingDeleteStaged: Codable, Sendable, Equatable {
-    public let request: StagedRecordingPath
+    public let `request`: StagedRecordingPath
 
-    public init(request: StagedRecordingPath) {
-      self.request = request
+    public init(`request`: StagedRecordingPath) {
+      self.`request` = `request`
     }
   }
 
   public struct WebAuthStart: Codable, Sendable, Equatable {
-    public let payload: WebAuthOptions
+    public let `payload`: WebAuthOptions
 
-    public init(payload: WebAuthOptions) {
-      self.payload = payload
+    public init(`payload`: WebAuthOptions) {
+      self.`payload` = `payload`
     }
   }
 
   public struct DialogConfirm: Codable, Sendable, Equatable {
-    public let title: String
-    public let message: String
-    public let confirm: String
-    public let cancel: String
-    public let destructive: Bool
+    public let `title`: String
+    public let `message`: String
+    public let `confirm`: String
+    public let `cancel`: String
+    public let `destructive`: Bool
 
-    public init(title: String, message: String, confirm: String, cancel: String, destructive: Bool) {
-      self.title = title
-      self.message = message
-      self.confirm = confirm
-      self.cancel = cancel
-      self.destructive = destructive
+    public init(`title`: String, `message`: String, `confirm`: String, `cancel`: String, `destructive`: Bool) {
+      self.`title` = `title`
+      self.`message` = `message`
+      self.`confirm` = `confirm`
+      self.`cancel` = `cancel`
+      self.`destructive` = `destructive`
     }
   }
 
   public struct ScreenKeepAwake: Codable, Sendable, Equatable {
-    public let keepAwake: Bool
+    public let `keepAwake`: Bool
 
-    public init(keepAwake: Bool) {
-      self.keepAwake = keepAwake
+    public init(`keepAwake`: Bool) {
+      self.`keepAwake` = `keepAwake`
     }
   }
 
   public struct IapGetProducts: Codable, Sendable, Equatable {
-    public let payload: IapProductsQuery
+    public let `payload`: IapProductsQuery
 
-    public init(payload: IapProductsQuery) {
-      self.payload = payload
+    public init(`payload`: IapProductsQuery) {
+      self.`payload` = `payload`
     }
   }
 
   public struct IapPurchase: Codable, Sendable, Equatable {
-    public let payload: IapProductQuery
+    public let `payload`: IapProductQuery
 
-    public init(payload: IapProductQuery) {
-      self.payload = payload
+    public init(`payload`: IapProductQuery) {
+      self.`payload` = `payload`
     }
   }
 
   public struct IapGetProductStatus: Codable, Sendable, Equatable {
-    public let payload: IapProductQuery
+    public let `payload`: IapProductQuery
 
-    public init(payload: IapProductQuery) {
-      self.payload = payload
+    public init(`payload`: IapProductQuery) {
+      self.`payload` = `payload`
     }
   }
 
   public struct HostLog: Codable, Sendable, Equatable {
-    public let level: HostLogLevel
-    public let message: String
+    public let `level`: HostLogLevel
+    public let `message`: String
 
-    public init(level: HostLogLevel, message: String) {
-      self.level = level
-      self.message = message
+    public init(`level`: HostLogLevel, `message`: String) {
+      self.`level` = `level`
+      self.`message` = `message`
     }
   }
 
   public struct HostOpenUrl: Codable, Sendable, Equatable {
-    public let url: String
+    public let `url`: String
 
-    public init(url: String) {
-      self.url = url
+    public init(`url`: String) {
+      self.`url` = `url`
     }
   }
 
   public enum Tag: String, Codable, Sendable, Equatable, CaseIterable {
-    case recordingStart = "plugin:recording|start_recording"
-    case recordingStop = "plugin:recording|stop_recording"
-    case recordingCancel = "plugin:recording|cancel_recording"
-    case recordingStatus = "plugin:recording|recording_status"
-    case recordingListStaged = "plugin:recording|list_staged"
-    case recordingDeleteStaged = "plugin:recording|delete_staged"
-    case recordingActionsReady = "plugin:recording|actions_ready"
-    case recordingActionPerformed = "plugin:recording|action_performed"
-    case webAuthStart = "plugin:web-auth|start"
-    case hapticsImpactLight = "plugin:mobile-haptics|impact_light"
-    case networkStatus = "plugin:network|status"
-    case dialogConfirm = "plugin:mobile-dialog|confirm"
-    case screenKeepAwake = "plugin:screen|keep_awake"
-    case appStoreGetEnvironment = "plugin:app-store|get_environment"
-    case appStoreSync = "plugin:app-store|sync"
-    case appStorePresentOfferCodeRedeemSheet = "plugin:app-store|present_offer_code_redeem_sheet"
-    case appStoreRequestReview = "plugin:app-store|request_review"
-    case iapGetProducts = "plugin:iap|get_products"
-    case iapPurchase = "plugin:iap|purchase"
-    case iapGetProductStatus = "plugin:iap|get_product_status"
-    case hostLog = "host.log"
-    case hostOpenUrl = "host.open_url"
-    case hostShareLogs = "host.share_logs"
+    case `recordingStart` = "plugin:recording|start_recording"
+    case `recordingStop` = "plugin:recording|stop_recording"
+    case `recordingCancel` = "plugin:recording|cancel_recording"
+    case `recordingStatus` = "plugin:recording|recording_status"
+    case `recordingListStaged` = "plugin:recording|list_staged"
+    case `recordingDeleteStaged` = "plugin:recording|delete_staged"
+    case `recordingActionsReady` = "plugin:recording|actions_ready"
+    case `recordingActionPerformed` = "plugin:recording|action_performed"
+    case `webAuthStart` = "plugin:web-auth|start"
+    case `hapticsImpactLight` = "plugin:mobile-haptics|impact_light"
+    case `networkStatus` = "plugin:network|status"
+    case `dialogConfirm` = "plugin:mobile-dialog|confirm"
+    case `screenKeepAwake` = "plugin:screen|keep_awake"
+    case `appStoreGetEnvironment` = "plugin:app-store|get_environment"
+    case `appStoreSync` = "plugin:app-store|sync"
+    case `appStorePresentOfferCodeRedeemSheet` = "plugin:app-store|present_offer_code_redeem_sheet"
+    case `appStoreRequestReview` = "plugin:app-store|request_review"
+    case `iapGetProducts` = "plugin:iap|get_products"
+    case `iapPurchase` = "plugin:iap|purchase"
+    case `iapGetProductStatus` = "plugin:iap|get_product_status"
+    case `hostLog` = "host.log"
+    case `hostOpenUrl` = "host.open_url"
+    case `hostShareLogs` = "host.share_logs"
   }
 
   private enum CodingKeys: String, CodingKey { case tag = "command" }
@@ -3831,119 +3831,119 @@ public enum ShellCommands: Codable, Sendable, Equatable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     switch try container.decode(Tag.self, forKey: .tag) {
-    case .recordingStart: self = .recordingStart(try RecordingStart(from: decoder))
-    case .recordingStop: self = .recordingStop
-    case .recordingCancel: self = .recordingCancel
-    case .recordingStatus: self = .recordingStatus
-    case .recordingListStaged: self = .recordingListStaged
-    case .recordingDeleteStaged: self = .recordingDeleteStaged(try RecordingDeleteStaged(from: decoder))
-    case .recordingActionsReady: self = .recordingActionsReady
-    case .recordingActionPerformed: self = .recordingActionPerformed
-    case .webAuthStart: self = .webAuthStart(try WebAuthStart(from: decoder))
-    case .hapticsImpactLight: self = .hapticsImpactLight
-    case .networkStatus: self = .networkStatus
-    case .dialogConfirm: self = .dialogConfirm(try DialogConfirm(from: decoder))
-    case .screenKeepAwake: self = .screenKeepAwake(try ScreenKeepAwake(from: decoder))
-    case .appStoreGetEnvironment: self = .appStoreGetEnvironment
-    case .appStoreSync: self = .appStoreSync
-    case .appStorePresentOfferCodeRedeemSheet: self = .appStorePresentOfferCodeRedeemSheet
-    case .appStoreRequestReview: self = .appStoreRequestReview
-    case .iapGetProducts: self = .iapGetProducts(try IapGetProducts(from: decoder))
-    case .iapPurchase: self = .iapPurchase(try IapPurchase(from: decoder))
-    case .iapGetProductStatus: self = .iapGetProductStatus(try IapGetProductStatus(from: decoder))
-    case .hostLog: self = .hostLog(try HostLog(from: decoder))
-    case .hostOpenUrl: self = .hostOpenUrl(try HostOpenUrl(from: decoder))
-    case .hostShareLogs: self = .hostShareLogs
+    case .`recordingStart`: self = .`recordingStart`(try RecordingStart(from: decoder))
+    case .`recordingStop`: self = .`recordingStop`
+    case .`recordingCancel`: self = .`recordingCancel`
+    case .`recordingStatus`: self = .`recordingStatus`
+    case .`recordingListStaged`: self = .`recordingListStaged`
+    case .`recordingDeleteStaged`: self = .`recordingDeleteStaged`(try RecordingDeleteStaged(from: decoder))
+    case .`recordingActionsReady`: self = .`recordingActionsReady`
+    case .`recordingActionPerformed`: self = .`recordingActionPerformed`
+    case .`webAuthStart`: self = .`webAuthStart`(try WebAuthStart(from: decoder))
+    case .`hapticsImpactLight`: self = .`hapticsImpactLight`
+    case .`networkStatus`: self = .`networkStatus`
+    case .`dialogConfirm`: self = .`dialogConfirm`(try DialogConfirm(from: decoder))
+    case .`screenKeepAwake`: self = .`screenKeepAwake`(try ScreenKeepAwake(from: decoder))
+    case .`appStoreGetEnvironment`: self = .`appStoreGetEnvironment`
+    case .`appStoreSync`: self = .`appStoreSync`
+    case .`appStorePresentOfferCodeRedeemSheet`: self = .`appStorePresentOfferCodeRedeemSheet`
+    case .`appStoreRequestReview`: self = .`appStoreRequestReview`
+    case .`iapGetProducts`: self = .`iapGetProducts`(try IapGetProducts(from: decoder))
+    case .`iapPurchase`: self = .`iapPurchase`(try IapPurchase(from: decoder))
+    case .`iapGetProductStatus`: self = .`iapGetProductStatus`(try IapGetProductStatus(from: decoder))
+    case .`hostLog`: self = .`hostLog`(try HostLog(from: decoder))
+    case .`hostOpenUrl`: self = .`hostOpenUrl`(try HostOpenUrl(from: decoder))
+    case .`hostShareLogs`: self = .`hostShareLogs`
     }
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
-    case .recordingStart(let value):
-      try container.encode(Tag.recordingStart, forKey: .tag)
+    case .`recordingStart`(let value):
+      try container.encode(Tag.`recordingStart`, forKey: .tag)
       try value.encode(to: encoder)
-    case .recordingStop:
-      try container.encode(Tag.recordingStop, forKey: .tag)
-    case .recordingCancel:
-      try container.encode(Tag.recordingCancel, forKey: .tag)
-    case .recordingStatus:
-      try container.encode(Tag.recordingStatus, forKey: .tag)
-    case .recordingListStaged:
-      try container.encode(Tag.recordingListStaged, forKey: .tag)
-    case .recordingDeleteStaged(let value):
-      try container.encode(Tag.recordingDeleteStaged, forKey: .tag)
+    case .`recordingStop`:
+      try container.encode(Tag.`recordingStop`, forKey: .tag)
+    case .`recordingCancel`:
+      try container.encode(Tag.`recordingCancel`, forKey: .tag)
+    case .`recordingStatus`:
+      try container.encode(Tag.`recordingStatus`, forKey: .tag)
+    case .`recordingListStaged`:
+      try container.encode(Tag.`recordingListStaged`, forKey: .tag)
+    case .`recordingDeleteStaged`(let value):
+      try container.encode(Tag.`recordingDeleteStaged`, forKey: .tag)
       try value.encode(to: encoder)
-    case .recordingActionsReady:
-      try container.encode(Tag.recordingActionsReady, forKey: .tag)
-    case .recordingActionPerformed:
-      try container.encode(Tag.recordingActionPerformed, forKey: .tag)
-    case .webAuthStart(let value):
-      try container.encode(Tag.webAuthStart, forKey: .tag)
+    case .`recordingActionsReady`:
+      try container.encode(Tag.`recordingActionsReady`, forKey: .tag)
+    case .`recordingActionPerformed`:
+      try container.encode(Tag.`recordingActionPerformed`, forKey: .tag)
+    case .`webAuthStart`(let value):
+      try container.encode(Tag.`webAuthStart`, forKey: .tag)
       try value.encode(to: encoder)
-    case .hapticsImpactLight:
-      try container.encode(Tag.hapticsImpactLight, forKey: .tag)
-    case .networkStatus:
-      try container.encode(Tag.networkStatus, forKey: .tag)
-    case .dialogConfirm(let value):
-      try container.encode(Tag.dialogConfirm, forKey: .tag)
+    case .`hapticsImpactLight`:
+      try container.encode(Tag.`hapticsImpactLight`, forKey: .tag)
+    case .`networkStatus`:
+      try container.encode(Tag.`networkStatus`, forKey: .tag)
+    case .`dialogConfirm`(let value):
+      try container.encode(Tag.`dialogConfirm`, forKey: .tag)
       try value.encode(to: encoder)
-    case .screenKeepAwake(let value):
-      try container.encode(Tag.screenKeepAwake, forKey: .tag)
+    case .`screenKeepAwake`(let value):
+      try container.encode(Tag.`screenKeepAwake`, forKey: .tag)
       try value.encode(to: encoder)
-    case .appStoreGetEnvironment:
-      try container.encode(Tag.appStoreGetEnvironment, forKey: .tag)
-    case .appStoreSync:
-      try container.encode(Tag.appStoreSync, forKey: .tag)
-    case .appStorePresentOfferCodeRedeemSheet:
-      try container.encode(Tag.appStorePresentOfferCodeRedeemSheet, forKey: .tag)
-    case .appStoreRequestReview:
-      try container.encode(Tag.appStoreRequestReview, forKey: .tag)
-    case .iapGetProducts(let value):
-      try container.encode(Tag.iapGetProducts, forKey: .tag)
+    case .`appStoreGetEnvironment`:
+      try container.encode(Tag.`appStoreGetEnvironment`, forKey: .tag)
+    case .`appStoreSync`:
+      try container.encode(Tag.`appStoreSync`, forKey: .tag)
+    case .`appStorePresentOfferCodeRedeemSheet`:
+      try container.encode(Tag.`appStorePresentOfferCodeRedeemSheet`, forKey: .tag)
+    case .`appStoreRequestReview`:
+      try container.encode(Tag.`appStoreRequestReview`, forKey: .tag)
+    case .`iapGetProducts`(let value):
+      try container.encode(Tag.`iapGetProducts`, forKey: .tag)
       try value.encode(to: encoder)
-    case .iapPurchase(let value):
-      try container.encode(Tag.iapPurchase, forKey: .tag)
+    case .`iapPurchase`(let value):
+      try container.encode(Tag.`iapPurchase`, forKey: .tag)
       try value.encode(to: encoder)
-    case .iapGetProductStatus(let value):
-      try container.encode(Tag.iapGetProductStatus, forKey: .tag)
+    case .`iapGetProductStatus`(let value):
+      try container.encode(Tag.`iapGetProductStatus`, forKey: .tag)
       try value.encode(to: encoder)
-    case .hostLog(let value):
-      try container.encode(Tag.hostLog, forKey: .tag)
+    case .`hostLog`(let value):
+      try container.encode(Tag.`hostLog`, forKey: .tag)
       try value.encode(to: encoder)
-    case .hostOpenUrl(let value):
-      try container.encode(Tag.hostOpenUrl, forKey: .tag)
+    case .`hostOpenUrl`(let value):
+      try container.encode(Tag.`hostOpenUrl`, forKey: .tag)
       try value.encode(to: encoder)
-    case .hostShareLogs:
-      try container.encode(Tag.hostShareLogs, forKey: .tag)
+    case .`hostShareLogs`:
+      try container.encode(Tag.`hostShareLogs`, forKey: .tag)
     }
   }
 }
 
 public enum ShellCommandName: String, Codable, Sendable, Equatable, CaseIterable {
-  case recordingStart = "plugin:recording|start_recording"
-  case recordingStop = "plugin:recording|stop_recording"
-  case recordingCancel = "plugin:recording|cancel_recording"
-  case recordingStatus = "plugin:recording|recording_status"
-  case recordingListStaged = "plugin:recording|list_staged"
-  case recordingDeleteStaged = "plugin:recording|delete_staged"
-  case recordingActionsReady = "plugin:recording|actions_ready"
-  case recordingActionPerformed = "plugin:recording|action_performed"
-  case webAuthStart = "plugin:web-auth|start"
-  case hapticsImpactLight = "plugin:mobile-haptics|impact_light"
-  case networkStatus = "plugin:network|status"
-  case dialogConfirm = "plugin:mobile-dialog|confirm"
-  case screenKeepAwake = "plugin:screen|keep_awake"
-  case appStoreGetEnvironment = "plugin:app-store|get_environment"
-  case appStoreSync = "plugin:app-store|sync"
-  case appStorePresentOfferCodeRedeemSheet = "plugin:app-store|present_offer_code_redeem_sheet"
-  case appStoreRequestReview = "plugin:app-store|request_review"
-  case iapGetProducts = "plugin:iap|get_products"
-  case iapPurchase = "plugin:iap|purchase"
-  case iapGetProductStatus = "plugin:iap|get_product_status"
-  case hostLog = "host.log"
-  case hostOpenUrl = "host.open_url"
-  case hostShareLogs = "host.share_logs"
+  case `recordingStart` = "plugin:recording|start_recording"
+  case `recordingStop` = "plugin:recording|stop_recording"
+  case `recordingCancel` = "plugin:recording|cancel_recording"
+  case `recordingStatus` = "plugin:recording|recording_status"
+  case `recordingListStaged` = "plugin:recording|list_staged"
+  case `recordingDeleteStaged` = "plugin:recording|delete_staged"
+  case `recordingActionsReady` = "plugin:recording|actions_ready"
+  case `recordingActionPerformed` = "plugin:recording|action_performed"
+  case `webAuthStart` = "plugin:web-auth|start"
+  case `hapticsImpactLight` = "plugin:mobile-haptics|impact_light"
+  case `networkStatus` = "plugin:network|status"
+  case `dialogConfirm` = "plugin:mobile-dialog|confirm"
+  case `screenKeepAwake` = "plugin:screen|keep_awake"
+  case `appStoreGetEnvironment` = "plugin:app-store|get_environment"
+  case `appStoreSync` = "plugin:app-store|sync"
+  case `appStorePresentOfferCodeRedeemSheet` = "plugin:app-store|present_offer_code_redeem_sheet"
+  case `appStoreRequestReview` = "plugin:app-store|request_review"
+  case `iapGetProducts` = "plugin:iap|get_products"
+  case `iapPurchase` = "plugin:iap|purchase"
+  case `iapGetProductStatus` = "plugin:iap|get_product_status"
+  case `hostLog` = "host.log"
+  case `hostOpenUrl` = "host.open_url"
+  case `hostShareLogs` = "host.share_logs"
 }
 
 /// The capture inbox names and limits of `crates/types/src/capture.rs`.
