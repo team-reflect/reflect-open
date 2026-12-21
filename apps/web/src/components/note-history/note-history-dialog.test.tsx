@@ -92,7 +92,7 @@ describe('NoteHistoryDialog', () => {
     await expect
       .element(page.getByRole('dialog').getByRole('img', { name: 'plan' }))
       .toBeInTheDocument()
-    expect(document.querySelector('img[src^="https:"]')).toBeNull()
+    expect(document.querySelector('img[src^="http"]')).toBeNull()
   })
 
   it('follows the note when a rename moves it', async () => {
