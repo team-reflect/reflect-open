@@ -52,7 +52,7 @@ function ChipFrame({ part, icon, children }: ChipFrameProps): ReactElement {
       <MarkerIcon>{isToolPending(part) ? <Spinner /> : icon}</MarkerIcon>
       <MarkerContent className={cn(!failed && 'truncate')}>
         {children}
-        {failed ? ` — ${part.error}` : null}
+        {failed ? <span>{` — ${part.error}`}</span> : null}
       </MarkerContent>
     </Marker>
   )
