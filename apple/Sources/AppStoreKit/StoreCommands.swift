@@ -56,7 +56,7 @@ public final class StoreCommands {
     }
   }
 
-  public var commands: [ShellCommandName: StoreCommand] {
+  public var commands: [ShellCommands.Tag: StoreCommand] {
     [
       .iapGetProducts: { [client] args in
         await Self.getProducts(client, args)

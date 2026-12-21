@@ -19,7 +19,7 @@ enum HostCommands {
     openURL: @escaping @MainActor (URL) async -> Bool,
     logsDirectory: URL?,
     presenter: @escaping @MainActor () -> UIViewController?
-  ) -> [ShellCommandName: ShellCommand] {
+  ) -> [ShellCommands.Tag: ShellCommand] {
     [
       .hostLog: log,
       .hostOpenUrl: { request in await open(request, with: openURL) },

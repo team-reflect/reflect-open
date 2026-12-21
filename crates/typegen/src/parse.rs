@@ -60,21 +60,19 @@ impl Schema {
         let mut inputs = Vec::new();
         for (source, text) in sources {
             let file = syn::parse_file(text).map_err(|error| at(source, &error))?;
-            let types = file.items.into_iter().filter_map(|item| match item {
-                syn::Item::Struct(item) => Some(DeriveInput::from(item)),
-                syn::Item::Enum(item) => Some(item.into()),
-                _ => None,
-            });
-            let types: Vec<_> = types.collect();
-            self.names
-                .extend(types.iter().map(|ty| ty.ident.to_string()));
-            inputs.push((source, types));
-        }
-        for (source, types) in inputs {
-            for ty in types {
-                let item = self.item(&ty).map_err(|error| at(source, &error))?;
-                self.items.push(item);
+            for item in file.items {
+                let input = match item {
+                    syn::Item::Struct(item) => DeriveInput::from(item),
+                    syn::Item::Enum(item) => item.into(),
+                    _ => continue,
+                };
+                self.names.insert(input.ident.to_string());
+                inputs.push((source, input));
             }
+        }
+        for (source, input) in inputs {
+            let item = self.item(&input).map_err(|error| at(source, &error))?;
+            self.items.push(item);
         }
         Ok(())
     }
@@ -82,6 +80,12 @@ impl Schema {
     fn item(&self, input: &DeriveInput) -> syn::Result<Item> {
         let input = TypeInput::from_derive_input(input)?;
         let shape = match input.data {
+            Data::Struct(_) if input.tag.is_some() => {
+                return Err(Error::new_spanned(
+                    input.ident,
+                    "a struct cannot have `tag`",
+                ));
+            }
             Data::Struct(fields) => Shape::Struct(self.fields(fields, input.rename_all)?),
             Data::Enum(variants) => {
                 let variants = variants.into_iter().map(|variant| {

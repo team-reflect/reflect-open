@@ -28,9 +28,6 @@ macro_rules! table {
         const RESULTS: Source = ("CommandResults", stringify!(
             pub struct CommandResults { $( $( $( #[serde(rename = $name)] )? pub $command: $result, )* )* }
         ));
-        const SHELL_NAMES: Source = ("ShellCommandName", stringify!(
-            pub enum ShellCommandName { $( $( $( #[serde(rename = $name)] $command, )? )* )* }
-        ));
     };
 }
 reflect_types::commands!(table);
@@ -49,7 +46,7 @@ pub fn generate(root: &Path) -> Result {
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str())),
     )?;
-    schema.add([shell, SHELL_NAMES])?;
+    schema.add([shell])?;
     fs::write(
         root.join("apple/Sources/TypesShared/Wire.gen.swift"),
         format!(

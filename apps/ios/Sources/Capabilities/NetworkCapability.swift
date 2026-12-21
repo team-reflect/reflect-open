@@ -42,7 +42,7 @@ final class NetworkCapability {
     return await withCheckedContinuation { waiters.append($0) }
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [.networkStatus: { [self] _ in .value(await currentStatus()) }]
   }
 }

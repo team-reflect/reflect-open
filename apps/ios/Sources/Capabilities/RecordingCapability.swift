@@ -52,7 +52,7 @@ final class RecordingCapability {
     engine.queueAction("recordAudio")
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [
       .recordingStart: { [engine] request in
         guard let args = request.decodeArgs(ShellCommands.RecordingStart.self)?.request else {

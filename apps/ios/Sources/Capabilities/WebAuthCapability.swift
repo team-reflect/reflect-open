@@ -13,7 +13,7 @@ final class WebAuthCapability {
     session = WebAuthSession(anchor: anchor)
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [.webAuthStart: { [self] request in await start(request) }]
   }
 

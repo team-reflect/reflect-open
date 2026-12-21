@@ -13,7 +13,7 @@ final class DialogCapability {
     self.presenter = presenter
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [.dialogConfirm: { [self] request in await confirm(request) }]
   }
 

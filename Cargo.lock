@@ -6278,8 +6278,6 @@ dependencies = [
  "expect-test",
  "ident_case",
  "proc-macro2",
- "serde",
- "serde_json",
  "syn 3.0.10",
 ]
 

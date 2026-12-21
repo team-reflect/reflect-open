@@ -2069,31 +2069,6 @@ export type ShellCommands =
     command: "host.share_logs"
   }
 
-export type ShellCommandName =
-  | "plugin:recording|start_recording"
-  | "plugin:recording|stop_recording"
-  | "plugin:recording|cancel_recording"
-  | "plugin:recording|recording_status"
-  | "plugin:recording|list_staged"
-  | "plugin:recording|delete_staged"
-  | "plugin:recording|actions_ready"
-  | "plugin:recording|action_performed"
-  | "plugin:web-auth|start"
-  | "plugin:mobile-haptics|impact_light"
-  | "plugin:network|status"
-  | "plugin:mobile-dialog|confirm"
-  | "plugin:screen|keep_awake"
-  | "plugin:app-store|get_environment"
-  | "plugin:app-store|sync"
-  | "plugin:app-store|present_offer_code_redeem_sheet"
-  | "plugin:app-store|request_review"
-  | "plugin:iap|get_products"
-  | "plugin:iap|purchase"
-  | "plugin:iap|get_product_status"
-  | "host.log"
-  | "host.open_url"
-  | "host.share_logs"
-
 export type CoreCommands =
   | {
     command: "settings_load"

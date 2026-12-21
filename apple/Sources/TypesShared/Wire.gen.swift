@@ -3920,32 +3920,6 @@ public enum ShellCommands: Codable, Sendable, Equatable {
   }
 }
 
-public enum ShellCommandName: String, Codable, Sendable, Equatable, CaseIterable {
-  case `recordingStart` = "plugin:recording|start_recording"
-  case `recordingStop` = "plugin:recording|stop_recording"
-  case `recordingCancel` = "plugin:recording|cancel_recording"
-  case `recordingStatus` = "plugin:recording|recording_status"
-  case `recordingListStaged` = "plugin:recording|list_staged"
-  case `recordingDeleteStaged` = "plugin:recording|delete_staged"
-  case `recordingActionsReady` = "plugin:recording|actions_ready"
-  case `recordingActionPerformed` = "plugin:recording|action_performed"
-  case `webAuthStart` = "plugin:web-auth|start"
-  case `hapticsImpactLight` = "plugin:mobile-haptics|impact_light"
-  case `networkStatus` = "plugin:network|status"
-  case `dialogConfirm` = "plugin:mobile-dialog|confirm"
-  case `screenKeepAwake` = "plugin:screen|keep_awake"
-  case `appStoreGetEnvironment` = "plugin:app-store|get_environment"
-  case `appStoreSync` = "plugin:app-store|sync"
-  case `appStorePresentOfferCodeRedeemSheet` = "plugin:app-store|present_offer_code_redeem_sheet"
-  case `appStoreRequestReview` = "plugin:app-store|request_review"
-  case `iapGetProducts` = "plugin:iap|get_products"
-  case `iapPurchase` = "plugin:iap|purchase"
-  case `iapGetProductStatus` = "plugin:iap|get_product_status"
-  case `hostLog` = "host.log"
-  case `hostOpenUrl` = "host.open_url"
-  case `hostShareLogs` = "host.share_logs"
-}
-
 /// The capture inbox names and limits of `crates/types/src/capture.rs`.
 public enum CaptureConstants {
   public static let appGroupKey = "ReflectAppGroup"

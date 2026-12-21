@@ -1,9 +1,4 @@
-use std::collections::BTreeMap;
-
-use serde::{Deserialize, Serialize};
-
 /// Where a note lives.
-#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Place {
     LocalDisk,
@@ -12,7 +7,6 @@ pub enum Place {
     Other,
 }
 
-#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     /// The path.
@@ -30,7 +24,6 @@ pub struct Note {
     pub cached: bool,
 }
 
-#[derive(Serialize, Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
