@@ -1,11 +1,6 @@
 import type { DailyNoteRow } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
-import type {
-  Tool,
-  ToolExecutionOptions,
-  TypedToolCall,
-  TypedToolResult,
-} from '@reflect/modules/ai'
+import type { Tool, ToolExecutionOptions } from '@reflect/modules/ai'
 import { z } from 'zod'
 import type { RetrievalService, RetrieveOptions } from '../../embeddings/retrieval-service.ts'
 import type { AssetPrivacyService } from '../../assets/asset-privacy-service.ts'
@@ -37,11 +32,9 @@ import {
 } from './read-notes.ts'
 
 /**
- * The read-only note tools the chat model can call, plus everything else that
- * knows their names: the {@link NoteToolCall}/{@link NoteToolResult} unions
- * and the mappers from SDK stream parts onto them. Adding a tool means
- * registering it here and extending the chip that renders it; nothing else
- * switches on tool names.
+ * The read-only note tools the chat model can call. A new tool also extends
+ * `./note-tool-activity`, the part of its calls a transcript keeps, and the
+ * chip that renders it.
  *
  * Note content enters tool outputs only as {@link CloudSafe} values, minted
  * by the injected `PrivacyService`. Search drops private hits entirely, and
@@ -364,175 +357,4 @@ export type NoteTools = {
   list_daily_notes: PromiseTool<z.infer<typeof listDailyNotesInput>, ListDailyNotesOutput>
   read_notes: PromiseTool<z.infer<typeof readNotesInput>, ReadNotesOutput>
   read_assets: PromiseTool<z.infer<typeof readAssetsInput>, ReadAssetsOutput>
-}
-
-const noteHitSummarySchema = z.object({ path: z.string(), title: z.string() })
-
-/**
- * The hit slice tool-activity UI renders (full hits stay engine-side).
- */
-export type NoteHitSummary = z.infer<typeof noteHitSummarySchema>
-
-const readNoteSummarySchema = z.object({
-  path: z.string(),
-  title: z.string().nullable(),
-  /**
-   * The per-note refusal/miss text, or `null` when the read succeeded.
-   */
-  error: z.string().nullable(),
-})
-
-/**
- * One note's outcome in a read_notes call, for the tool-activity UI.
- */
-export type ReadNoteSummary = z.infer<typeof readNoteSummarySchema>
-
-/**
- * One tool invocation, as the transcript renders and persists it.
- */
-export const noteToolCallSchema = z.discriminatedUnion('tool', [
-  z.object({ tool: z.literal('search'), toolCallId: z.string(), query: z.string() }),
-  z.object({ tool: z.literal('read'), toolCallId: z.string(), paths: z.array(z.string()) }),
-  z.object({ tool: z.literal('assets'), toolCallId: z.string(), paths: z.array(z.string()) }),
-  z.object({ tool: z.literal('recents'), toolCallId: z.string(), tag: z.string().nullable() }),
-  z.object({
-    tool: z.literal('dailies'),
-    toolCallId: z.string(),
-    start: z.string(),
-    end: z.string(),
-  }),
-])
-
-export type NoteToolCall = z.infer<typeof noteToolCallSchema>
-
-/**
- * One settled tool invocation. A failed read or listing keeps its refusal.
- */
-export const noteToolResultSchema = z.discriminatedUnion('tool', [
-  z.object({
-    tool: z.literal('search'),
-    toolCallId: z.string(),
-    query: z.string(),
-    hits: z.array(noteHitSummarySchema),
-  }),
-  z.object({
-    tool: z.literal('read'),
-    toolCallId: z.string(),
-    notes: z.array(readNoteSummarySchema),
-  }),
-  z.object({
-    tool: z.literal('assets'),
-    toolCallId: z.string(),
-    assets: z.array(z.object({ path: z.string(), error: z.string().nullable() })),
-  }),
-  z.object({
-    tool: z.literal('recents'),
-    toolCallId: z.string(),
-    tag: z.string().nullable(),
-    notes: z.array(noteHitSummarySchema),
-    error: z.string().nullable(),
-  }),
-  z.object({
-    tool: z.literal('dailies'),
-    toolCallId: z.string(),
-    start: z.string(),
-    end: z.string(),
-    days: z.array(noteHitSummarySchema),
-  }),
-])
-
-export type NoteToolResult = z.infer<typeof noteToolResultSchema>
-
-/**
- * Map an SDK tool-call part onto {@link NoteToolCall} (null for dynamic).
- */
-export function noteToolCall(part: TypedToolCall<NoteTools>): NoteToolCall | null {
-  if (part.dynamic) {
-    return null
-  }
-  switch (part.toolName) {
-    case 'search_notes':
-      return { tool: 'search', toolCallId: part.toolCallId, query: part.input.query }
-    case 'read_notes':
-      return { tool: 'read', toolCallId: part.toolCallId, paths: part.input.paths }
-    case 'read_assets':
-      return { tool: 'assets', toolCallId: part.toolCallId, paths: part.input.paths }
-    case 'list_recent_notes':
-      return { tool: 'recents', toolCallId: part.toolCallId, tag: part.input.tag ?? null }
-    case 'list_daily_notes':
-      return {
-        tool: 'dailies',
-        toolCallId: part.toolCallId,
-        start: part.input.start,
-        end: part.input.end,
-      }
-  }
-}
-
-function listingSummary(entry: CloudNoteListing): NoteHitSummary {
-  return { path: entry.path, title: entry.title }
-}
-
-/**
- * Map an SDK tool-result part onto {@link NoteToolResult} (null for dynamic).
- */
-export function noteToolResult(part: TypedToolResult<NoteTools>): NoteToolResult | null {
-  if (part.dynamic) {
-    return null
-  }
-  switch (part.toolName) {
-    case 'search_notes':
-      return {
-        tool: 'search',
-        toolCallId: part.toolCallId,
-        query: part.input.query,
-        hits: part.output.hits.map((hit) => ({ path: hit.path, title: hit.title })),
-      }
-    case 'read_notes':
-      return {
-        tool: 'read',
-        toolCallId: part.toolCallId,
-        notes: part.output.notes.map((entry) => {
-          return entry.ok
-            ? { path: entry.note.path, title: entry.note.title, error: null }
-            : { path: entry.path, title: null, error: entry.error }
-        }),
-      }
-    case 'read_assets':
-      return {
-        tool: 'assets',
-        toolCallId: part.toolCallId,
-        assets: part.output.assets.map((entry) => {
-          return entry.ok
-            ? { path: entry.asset.path, error: null }
-            : { path: entry.path, error: entry.error }
-        }),
-      }
-    case 'list_recent_notes': {
-      const output = part.output
-      return output.ok
-        ? {
-            tool: 'recents',
-            toolCallId: part.toolCallId,
-            tag: part.input.tag ?? null,
-            notes: output.notes.map(listingSummary),
-            error: null,
-          }
-        : {
-            tool: 'recents',
-            toolCallId: part.toolCallId,
-            tag: output.tag,
-            notes: [],
-            error: output.error,
-          }
-    }
-    case 'list_daily_notes':
-      return {
-        tool: 'dailies',
-        toolCallId: part.toolCallId,
-        start: part.input.start,
-        end: part.input.end,
-        days: part.output.days.map(listingSummary),
-      }
-  }
 }

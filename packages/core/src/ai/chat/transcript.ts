@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ModelMessage } from '@reflect/modules/ai'
 import type { ChatStreamEvent } from './chat-engine-service.ts'
-import { noteToolCallSchema, noteToolResultSchema } from './note-tools-service.ts'
+import { noteToolCallSchema, noteToolResultSchema } from './note-tool-activity.ts'
 
 /**
  * The chat conversation model. A {@link ChatTurn} is the single source of
@@ -16,22 +16,27 @@ import { noteToolCallSchema, noteToolResultSchema } from './note-tools-service.t
  * pure {@link appendEvent}.
  */
 
-export interface ChatAttachment {
-  id: string
+export const chatAttachmentSchema = z.object({
+  id: z.string(),
   /**
    * Original filename, used as the preview's alt text.
    */
-  name: string
+  name: z.string(),
   /**
    * IANA media type, e.g. `image/png`.
    */
-  mediaType: string
+  mediaType: z.string(),
   /**
    * The image bytes as a `data:` URL, rendered as-is and sent to the provider.
    */
-  dataUrl: string
-}
+  dataUrl: z.string(),
+})
 
+export type ChatAttachment = z.infer<typeof chatAttachmentSchema>
+
+/**
+ * Saved as JSON, so a shape change must still read saved parts.
+ */
 export const assistantPartSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('text'), text: z.string() }),
   z.object({

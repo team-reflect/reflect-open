@@ -1,4 +1,4 @@
-import type { ChatConversation } from '@reflect/types'
+import type { ChatConversation, ChatMessageRow } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
 import { safeParseJson } from '@reflect/utils'
 import { z } from 'zod'
@@ -6,7 +6,7 @@ import type { ModelMessage } from '@reflect/modules/ai'
 import type { LoggerService } from '../../ports/logger-service.ts'
 import type { DatabaseService } from '../../indexing/database-service.ts'
 import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
-import { assistantPartSchema, type ChatTurn } from './transcript.ts'
+import { assistantPartSchema, chatAttachmentSchema, type ChatTurn } from './transcript.ts'
 
 /**
  * Chat history persistence (the `chat_*` tables in the graph's index
@@ -60,14 +60,7 @@ function upgradeLegacyReadPart(part: unknown): unknown {
 
 const partsSchema = z.array(z.preprocess(upgradeLegacyReadPart, assistantPartSchema))
 
-const attachmentsSchema = z.array(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    mediaType: z.string(),
-    dataUrl: z.string(),
-  }),
-)
+const attachmentsSchema = z.array(chatAttachmentSchema)
 
 /**
  * Persisted model messages are validated by envelope only: the AI SDK's
@@ -174,15 +167,7 @@ export function createChatHistoryService(deps: ChatHistoryServiceDeps): ChatHist
   return new ChatHistoryServiceImpl(deps)
 }
 
-interface StoredMessageRow {
-  id: string
-  userText: string
-  attachments: string
-  parts: string
-  responseMessages: string
-}
-
-function parseTurn(row: StoredMessageRow): ChatTurn | null {
+function parseTurn(row: ChatMessageRow): ChatTurn | null {
   const attachments = parseJson(row.attachments, attachmentsSchema)
   const parts = parseJson(row.parts, partsSchema)
   const responseMessages = parseJson(row.responseMessages, responseMessagesSchema)
