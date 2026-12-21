@@ -6690,7 +6690,7 @@
       "name": "trash",
       "ecosystem": "cargo",
       "license": "MIT",
-      "url": "https://github.com/ArturKovacs/trash",
+      "url": "https://github.com/Byron/trash-rs",
       "texts": [
         "LlCW"
       ]
