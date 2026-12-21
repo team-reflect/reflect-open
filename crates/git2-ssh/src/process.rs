@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use git2::{Error, ErrorClass, ErrorCode};
+
 use crate::command::Remote;
 use crate::transport::Config;
 
@@ -33,6 +35,18 @@ pub(crate) enum Failure {
     Network(String),
     /// Anything else, with the stderr of `ssh`.
     Ssh(String),
+}
+
+impl From<Failure> for Error {
+    fn from(failure: Failure) -> Self {
+        let (code, class, message) = match failure {
+            Failure::Auth(message) => (ErrorCode::Auth, ErrorClass::Ssh, message),
+            Failure::Certificate(message) => (ErrorCode::Certificate, ErrorClass::Ssh, message),
+            Failure::Network(message) => (ErrorCode::GenericError, ErrorClass::Net, message),
+            Failure::Ssh(message) => (ErrorCode::GenericError, ErrorClass::Ssh, message),
+        };
+        Self::new(code, class, message)
+    }
 }
 
 pub(crate) struct Process {
@@ -96,9 +110,9 @@ impl Process {
         })
     }
 
-    /// Reads at most `buffer.len()` bytes. `Ok(0)` is the end of the output
-    /// of an `ssh` that succeeded.
-    pub(crate) fn read(&mut self, buffer: &mut [u8]) -> Result<usize, Failure> {
+    /// Waits until `pending` holds output. It stays empty at the end of the
+    /// output of an `ssh` that succeeded.
+    pub(crate) fn wait_for_output(&mut self) -> Result<(), Failure> {
         if self.pending.is_empty() {
             match self.stdout.recv_timeout(self.idle_timeout) {
                 Ok(Ok(chunk)) if !chunk.is_empty() => self.pending = chunk,
@@ -107,6 +121,13 @@ impl Process {
                 Err(RecvTimeoutError::Timeout) => return Err(self.stalled("sent nothing")),
             }
         }
+        Ok(())
+    }
+
+    /// Reads at most `buffer.len()` bytes. `Ok(0)` is the end of the output
+    /// of an `ssh` that succeeded.
+    pub(crate) fn receive(&mut self, buffer: &mut [u8]) -> Result<usize, Failure> {
+        self.wait_for_output()?;
         let read = buffer.len().min(self.pending.len());
         buffer[..read].copy_from_slice(&self.pending[..read]);
         self.pending.drain(..read);
@@ -115,7 +136,7 @@ impl Process {
 
     /// Writes `data` in chunks, so the idle timeout bounds each chunk, not
     /// the whole buffer.
-    pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
+    pub(crate) fn send(&mut self, data: &[u8]) -> Result<(), Failure> {
         for chunk in data.chunks(CHUNK_BYTES) {
             self.write_chunk(chunk)?;
         }
@@ -152,9 +173,9 @@ impl Process {
     }
 
     /// The output ended: an error unless `ssh` exited with success.
-    fn ended(&mut self) -> Result<usize, Failure> {
+    fn ended(&mut self) -> Result<(), Failure> {
         match self.wait(EXIT_WAIT) {
-            Some(status) if status.success() => Ok(0),
+            Some(status) if status.success() => Ok(()),
             _ => Err(self.failed(None)),
         }
     }
@@ -494,7 +515,7 @@ mod tests {
     fn fails_with_a_network_error_when_the_child_stays_silent() {
         let mut process = sleeper(Duration::from_millis(200));
 
-        let failure = process.read(&mut [0; 16]).unwrap_err();
+        let failure = process.receive(&mut [0; 16]).unwrap_err();
 
         assert!(matches!(failure, Failure::Network(_)), "{failure:?}");
     }
@@ -504,7 +525,7 @@ mod tests {
         let mut process = sleeper(Duration::from_millis(200));
 
         // More than a pipe holds.
-        let failure = process.write(&vec![0; 1024 * 1024]).unwrap_err();
+        let failure = process.send(&vec![0; 1024 * 1024]).unwrap_err();
 
         assert!(
             matches!(&failure, Failure::Network(message) if message.contains("took nothing")),
@@ -519,7 +540,7 @@ mod tests {
             Duration::from_secs(5),
         );
 
-        let failure = process.read(&mut [0; 16]).unwrap_err();
+        let failure = process.receive(&mut [0; 16]).unwrap_err();
 
         assert_eq!(failure, Failure::Ssh("bad[31m red text".to_owned()));
     }

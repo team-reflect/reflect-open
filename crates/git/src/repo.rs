@@ -37,7 +37,8 @@ pub(super) fn open_existing(root: &Path) -> AppResult<Repository> {
 }
 
 /// Clear a merge or rebase state this app did not start (a git CLI left it),
-/// and the caches of the CLI in the index. The working tree is untouched: its content commits like any other edit.
+/// and the caches of the CLI in the index. The working tree is untouched: its
+/// content commits like any other edit.
 pub(super) fn clear_foreign_state(repo: &Repository) -> AppResult<()> {
     let state = repo.state();
     if state != git2::RepositoryState::Clean {

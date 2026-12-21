@@ -1963,7 +1963,6 @@ name = "git2-ssh"
 version = "0.0.0"
 dependencies = [
  "git2",
- "libgit2-sys",
  "percent-encoding",
  "tempfile",
 ]
