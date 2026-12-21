@@ -1,6 +1,7 @@
+import { z } from 'zod'
 import type { ModelMessage } from '@reflect/modules/ai'
 import type { ChatStreamEvent } from './chat-engine-service.ts'
-import type { NoteToolCall, NoteToolResult } from './note-tools-service.ts'
+import { noteToolCallSchema, noteToolResultSchema } from './note-tools-service.ts'
 
 /**
  * The chat conversation model. A {@link ChatTurn} is the single source of
@@ -31,10 +32,18 @@ export interface ChatAttachment {
   dataUrl: string
 }
 
-export type AssistantPart =
-  | { kind: 'text'; text: string }
-  | { kind: 'tool'; call: NoteToolCall; result: NoteToolResult | null; error: string | null }
-  | { kind: 'notice'; tone: 'error' | 'info'; text: string }
+export const assistantPartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('text'), text: z.string() }),
+  z.object({
+    kind: z.literal('tool'),
+    call: noteToolCallSchema,
+    result: noteToolResultSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal('notice'), tone: z.enum(['error', 'info']), text: z.string() }),
+])
+
+export type AssistantPart = z.infer<typeof assistantPartSchema>
 
 /**
  * One user message and everything the assistant did in response.

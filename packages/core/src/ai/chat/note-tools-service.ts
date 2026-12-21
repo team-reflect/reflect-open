@@ -366,59 +366,82 @@ export type NoteTools = {
   read_assets: PromiseTool<z.infer<typeof readAssetsInput>, ReadAssetsOutput>
 }
 
+const noteHitSummarySchema = z.object({ path: z.string(), title: z.string() })
+
 /**
  * The hit slice tool-activity UI renders (full hits stay engine-side).
  */
-export type NoteHitSummary = Pick<CloudSearchHit, 'path' | 'title'>
+export type NoteHitSummary = z.infer<typeof noteHitSummarySchema>
+
+const readNoteSummarySchema = z.object({
+  path: z.string(),
+  title: z.string().nullable(),
+  /**
+   * The per-note refusal/miss text, or `null` when the read succeeded.
+   */
+  error: z.string().nullable(),
+})
 
 /**
  * One note's outcome in a read_notes call, for the tool-activity UI.
  */
-export interface ReadNoteSummary {
-  path: string
-  title: string | null
-  /**
-   * The per-note refusal/miss text, or `null` when the read succeeded.
-   */
-  error: string | null
-}
+export type ReadNoteSummary = z.infer<typeof readNoteSummarySchema>
 
 /**
- * One asset's outcome in a read_assets call, for the tool-activity UI.
+ * One tool invocation, as the transcript renders and persists it.
  */
-export interface ReadAssetSummary {
-  path: string
-  /**
-   * The per-asset refusal/miss text, or `null` when the read succeeded.
-   */
-  error: string | null
-}
+export const noteToolCallSchema = z.discriminatedUnion('tool', [
+  z.object({ tool: z.literal('search'), toolCallId: z.string(), query: z.string() }),
+  z.object({ tool: z.literal('read'), toolCallId: z.string(), paths: z.array(z.string()) }),
+  z.object({ tool: z.literal('assets'), toolCallId: z.string(), paths: z.array(z.string()) }),
+  z.object({ tool: z.literal('recents'), toolCallId: z.string(), tag: z.string().nullable() }),
+  z.object({
+    tool: z.literal('dailies'),
+    toolCallId: z.string(),
+    start: z.string(),
+    end: z.string(),
+  }),
+])
 
-/**
- * One tool invocation, as the transcript sees it.
- */
-export type NoteToolCall =
-  | { tool: 'search'; toolCallId: string; query: string }
-  | { tool: 'read'; toolCallId: string; paths: string[] }
-  | { tool: 'assets'; toolCallId: string; paths: string[] }
-  | { tool: 'recents'; toolCallId: string; tag: string | null }
-  | { tool: 'dailies'; toolCallId: string; start: string; end: string }
+export type NoteToolCall = z.infer<typeof noteToolCallSchema>
 
 /**
  * One settled tool invocation. A failed read or listing keeps its refusal.
  */
-export type NoteToolResult =
-  | { tool: 'search'; toolCallId: string; query: string; hits: NoteHitSummary[] }
-  | { tool: 'read'; toolCallId: string; notes: ReadNoteSummary[] }
-  | { tool: 'assets'; toolCallId: string; assets: ReadAssetSummary[] }
-  | {
-      tool: 'recents'
-      toolCallId: string
-      tag: string | null
-      notes: NoteHitSummary[]
-      error: string | null
-    }
-  | { tool: 'dailies'; toolCallId: string; start: string; end: string; days: NoteHitSummary[] }
+export const noteToolResultSchema = z.discriminatedUnion('tool', [
+  z.object({
+    tool: z.literal('search'),
+    toolCallId: z.string(),
+    query: z.string(),
+    hits: z.array(noteHitSummarySchema),
+  }),
+  z.object({
+    tool: z.literal('read'),
+    toolCallId: z.string(),
+    notes: z.array(readNoteSummarySchema),
+  }),
+  z.object({
+    tool: z.literal('assets'),
+    toolCallId: z.string(),
+    assets: z.array(z.object({ path: z.string(), error: z.string().nullable() })),
+  }),
+  z.object({
+    tool: z.literal('recents'),
+    toolCallId: z.string(),
+    tag: z.string().nullable(),
+    notes: z.array(noteHitSummarySchema),
+    error: z.string().nullable(),
+  }),
+  z.object({
+    tool: z.literal('dailies'),
+    toolCallId: z.string(),
+    start: z.string(),
+    end: z.string(),
+    days: z.array(noteHitSummarySchema),
+  }),
+])
+
+export type NoteToolResult = z.infer<typeof noteToolResultSchema>
 
 /**
  * Map an SDK tool-call part onto {@link NoteToolCall} (null for dynamic).

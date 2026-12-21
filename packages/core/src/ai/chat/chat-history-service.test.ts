@@ -30,6 +30,16 @@ const turn: ChatTurn = {
       },
       error: null,
     },
+    {
+      kind: 'tool',
+      call: { tool: 'assets', toolCallId: 'tool-2', paths: ['assets/cat.png'] },
+      result: {
+        tool: 'assets',
+        toolCallId: 'tool-2',
+        assets: [{ path: 'assets/cat.png', error: null }],
+      },
+      error: null,
+    },
     { kind: 'text', text: 'A cat, per [[Cats]].' },
     { kind: 'notice', tone: 'info', text: 'Stopped.' },
   ],

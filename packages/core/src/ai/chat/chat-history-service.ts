@@ -6,7 +6,7 @@ import type { ModelMessage } from '@reflect/modules/ai'
 import type { LoggerService } from '../../ports/logger-service.ts'
 import type { DatabaseService } from '../../indexing/database-service.ts'
 import type { IpcBridgeService } from '../../ipc/ipc-service.ts'
-import type { AssistantPart, ChatTurn } from './transcript.ts'
+import { assistantPartSchema, type ChatTurn } from './transcript.ts'
 
 /**
  * Chat history persistence (the `chat_*` tables in the graph's index
@@ -19,65 +19,6 @@ import type { AssistantPart, ChatTurn } from './transcript.ts'
  */
 
 export type { ChatConversation }
-
-const hitSummarySchema = z.object({ path: z.string(), title: z.string() })
-
-const readNoteSummarySchema = z.object({
-  path: z.string(),
-  title: z.string().nullable(),
-  error: z.string().nullable(),
-})
-
-const toolCallSchema = z.discriminatedUnion('tool', [
-  z.object({ tool: z.literal('search'), toolCallId: z.string(), query: z.string() }),
-  z.object({ tool: z.literal('read'), toolCallId: z.string(), paths: z.array(z.string()) }),
-  z.object({ tool: z.literal('recents'), toolCallId: z.string(), tag: z.string().nullable() }),
-  z.object({
-    tool: z.literal('dailies'),
-    toolCallId: z.string(),
-    start: z.string(),
-    end: z.string(),
-  }),
-])
-
-const toolResultSchema = z.discriminatedUnion('tool', [
-  z.object({
-    tool: z.literal('search'),
-    toolCallId: z.string(),
-    query: z.string(),
-    hits: z.array(hitSummarySchema),
-  }),
-  z.object({
-    tool: z.literal('read'),
-    toolCallId: z.string(),
-    notes: z.array(readNoteSummarySchema),
-  }),
-  z.object({
-    tool: z.literal('recents'),
-    toolCallId: z.string(),
-    tag: z.string().nullable(),
-    notes: z.array(hitSummarySchema),
-    error: z.string().nullable(),
-  }),
-  z.object({
-    tool: z.literal('dailies'),
-    toolCallId: z.string(),
-    start: z.string(),
-    end: z.string(),
-    days: z.array(hitSummarySchema),
-  }),
-])
-
-const partSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), text: z.string() }),
-  z.object({
-    kind: z.literal('tool'),
-    call: toolCallSchema,
-    result: toolResultSchema.nullable(),
-    error: z.string().nullable(),
-  }),
-  z.object({ kind: z.literal('notice'), tone: z.enum(['error', 'info']), text: z.string() }),
-])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === 'object'
@@ -117,9 +58,7 @@ function upgradeLegacyReadPart(part: unknown): unknown {
   return upgraded
 }
 
-const partsSchema: z.ZodType<AssistantPart[]> = z.array(
-  z.preprocess(upgradeLegacyReadPart, partSchema),
-)
+const partsSchema = z.array(z.preprocess(upgradeLegacyReadPart, assistantPartSchema))
 
 const attachmentsSchema = z.array(
   z.object({
