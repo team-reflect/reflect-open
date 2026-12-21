@@ -95,6 +95,7 @@ export function CapturePopup(): ReactElement {
             type: 'x-archive:save',
             tabId: captured.tabId,
             postId,
+            selection: captured.page.selection,
           }),
         )
         if (!result.ok) throw new Error(result.message ?? 'Capture failed')

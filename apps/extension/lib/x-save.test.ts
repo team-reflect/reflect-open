@@ -33,7 +33,7 @@ it.each(['not-observed', 'page-changed', 'timeout', 'missing-bridge', 'wrong-pos
     } else if (failure === 'wrong-post') {
       sendMessage.mockResolvedValue({ ok: true, pageUrl, post: { ...post, id: '456' } })
     } else sendMessage.mockResolvedValue({ ok: false, reason: failure })
-    await saveXPost(1, '123', '2026-09-14T00:00:00Z')
+    await saveXPost(1, '123', { capturedAt: '2026-09-14T00:00:00Z' })
     expect(enqueueCapture).toHaveBeenCalledWith(
       {
         envelope: {
@@ -60,7 +60,7 @@ it('still refuses incognito capture', async () => {
 it.each([true, false])('preserves the like kind with snapshot available=%s', async (available) => {
   if (!available) sendMessage.mockRejectedValue(new Error('No receiver'))
   const shouldAdmit = vi.fn(() => Promise.resolve(true))
-  await saveXPost(1, '123', '2026-09-14T00:00:00Z', { kind: 'x-like', shouldAdmit })
+  await saveXPost(1, '123', { capturedAt: '2026-09-14T00:00:00Z', kind: 'x-like', shouldAdmit })
   expect(enqueueCapture).toHaveBeenCalledWith(
     {
       envelope: expect.objectContaining({
@@ -69,5 +69,17 @@ it.each([true, false])('preserves the like kind with snapshot available=%s', asy
       }) as ExtensionCaptureWire['envelope'],
     },
     shouldAdmit,
+  )
+})
+
+it('carries the selection', async () => {
+  await saveXPost(1, '123', { selection: 'Highlighted' })
+  expect(enqueueCapture).toHaveBeenCalledWith(
+    {
+      envelope: expect.objectContaining({
+        selection: 'Highlighted',
+      }) as ExtensionCaptureWire['envelope'],
+    },
+    undefined,
   )
 })
