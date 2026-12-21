@@ -284,11 +284,12 @@ describe('findAll', () => {
     await expect(foundPaths([['Bob']], { linksTo: 'Andrew' })).resolves.toBe('unresolvedLink')
   })
 
-  it('accepts a link target written as a wiki link', async () => {
-    await expect(foundPaths([['Bob']], { linksTo: ' [[Andy]] ' })).resolves.toEqual([
-      'daily/2026-07-14.md',
-    ])
-  })
+  it.each([' [[Andy]] ', '[[Andy|Andrew]]', '[[Andy#Plans]]', '[[Andy#Plans|Andrew]]'])(
+    'resolves the note targeted by %s',
+    async (linksTo) => {
+      await expect(foundPaths([['Bob']], { linksTo })).resolves.toEqual(['daily/2026-07-14.md'])
+    },
+  )
 
   it('checks the link target even when no word is searchable', async () => {
     await expect(foundPaths([['--']], { linksTo: 'Andrew' })).resolves.toBe('unresolvedLink')

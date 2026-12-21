@@ -1,4 +1,5 @@
 import type { ChunkHit } from '@reflect/types'
+import { wikiTargetPath } from '../graph/note-reference.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { DatabaseService } from '../indexing/database-service.ts'
 import { literalSearchQuery } from '../indexing/filter-query.ts'
@@ -288,7 +289,10 @@ class RetrievalServiceImpl implements RetrievalService {
    * `[[Title]]` is accepted as well: models copy targets the way notes spell them.
    */
   async #publicNotePath(title: string): Promise<string | null> {
-    const bare = title.trim().replace(/^\[\[(.*)\]\]$/, '$1')
+    const bare = title.trim().replace(/^\[\[(.*)\]\]$/, (_link, inner: string) => {
+      const pipe = inner.indexOf('|')
+      return wikiTargetPath(pipe === -1 ? inner : inner.slice(0, pipe))
+    })
     const target = await this.#deps.wikiResolver.resolveWikiTarget(bare)
     if (target.kind !== 'resolved') {
       return null
