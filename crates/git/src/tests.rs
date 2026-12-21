@@ -1056,7 +1056,7 @@ fn commit_removes_the_fsmonitor_cache_of_the_git_cli() {
 }
 
 #[test]
-fn fetch_from_a_remote_with_another_object_format_needs_attention() {
+fn fetch_from_a_remote_with_another_object_format_names_the_formats() {
     let sha1 = fixture();
     let sha256 = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
     commit_file(&sha256.graph_a, "notes/a.md", "# A\n", true);
@@ -1064,7 +1064,8 @@ fn fetch_from_a_remote_with_another_object_format_needs_attention() {
 
     let error = fetch(&sha1.graph_a, None).unwrap_err();
 
-    assert!(matches!(error, AppError::Auth { .. }), "{error:?}");
+    assert!(matches!(error, AppError::Io { .. }), "{error:?}");
+    assert!(error.message().contains("SHA-256"), "{error:?}");
 }
 
 #[test]

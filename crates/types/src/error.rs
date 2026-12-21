@@ -129,9 +129,15 @@ impl From<git2::Error> for AppError {
         // in Network.
         //
         // A libgit2 build without a transport for the remote's scheme (ssh on
-        // Android) and a remote with another object format (SHA-1 or SHA-256)
-        // fail with the Net class, but no retry fixes them.
+        // Android) fails with the Net class, but no retry fixes it. The same
+        // holds for a remote with another object format, which is no sign-in
+        // problem.
         let lowered = message.to_lowercase();
+        if lowered.contains("object ids, but the repository uses") {
+            return Self::io(
+                "The remote repository and this graph use different object formats (SHA-1 and SHA-256). Connect a repository with the same format as this graph.",
+            );
+        }
         if err.code() == ErrorCode::Auth
             || err.code() == ErrorCode::Certificate
             || err.class() == ErrorClass::Ssh
@@ -140,7 +146,6 @@ impl From<git2::Error> for AppError {
             || lowered.contains("authentication")
             || lowered.contains("authorization")
             || lowered.contains("unsupported url protocol")
-            || lowered.contains("object ids, but the repository uses")
         {
             return Self::Auth { message };
         }
