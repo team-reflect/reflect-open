@@ -4,7 +4,6 @@ use serde::Serialize;
 
 /// One tag with the number of notes that carry it.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TagFacet {
     /// One display casing of the tag.
@@ -14,7 +13,6 @@ pub struct TagFacet {
 
 /// The aggregates of one graph, private notes excluded throughout.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct GraphStats {
     /// Non-daily notes.
@@ -33,7 +31,6 @@ pub struct GraphStats {
 
 /// One daily note, as a listing shows it.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct DailyNoteRow {
     pub path: String,
@@ -48,7 +45,6 @@ pub struct DailyNoteRow {
 
 /// The core fields of one note row.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct NoteRow {
     pub path: String,
@@ -64,7 +60,6 @@ pub struct NoteRow {
 
 /// One pinned note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct PinnedNoteRow {
     pub path: String,
@@ -76,7 +71,6 @@ pub struct PinnedNoteRow {
 
 /// One template.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TemplateEntry {
     pub path: String,
@@ -87,7 +81,6 @@ pub struct TemplateEntry {
 
 /// The stored hash and modification time of one indexed note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct NoteFileFacts {
     pub path: String,
@@ -98,7 +91,6 @@ pub struct NoteFileFacts {
 
 /// One note that gets embeddings, with the state a backfill compares.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct EmbeddableNote {
     pub path: String,
@@ -109,7 +101,6 @@ pub struct EmbeddableNote {
 
 /// The frontmatter `id` of one indexed note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct NoteId {
     pub path: String,
@@ -125,7 +116,6 @@ pub struct ChunkHash {
 
 /// One note this device opened, for the palette's Recent list.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct VisitedNote {
     pub path: String,
@@ -134,7 +124,6 @@ pub struct VisitedNote {
 
 /// One task of a note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskRow {
     /// The address of the task: the child indexes from the root of the note's
@@ -151,7 +140,6 @@ pub struct TaskRow {
 
 /// One note with the tasks that a read selected from it.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct NoteTasks {
     pub path: String,
@@ -171,7 +159,6 @@ pub struct NoteTasks {
 
 /// The result of one read of the tasks.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskRead {
     /// A commit sequence of the index that the state of `notes` covers: the
@@ -183,7 +170,6 @@ pub struct TaskRead {
 
 /// The notes that claim a wiki key in its strongest tier.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiClaimMatch {
     /// The strongest tier that claims the key; a lower number is stronger.
@@ -194,7 +180,6 @@ pub struct WikiClaimMatch {
 
 /// One note as a wiki link suggestion candidate, found by its title.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiTitleCandidate {
     pub path: String,
@@ -209,7 +194,6 @@ pub struct WikiTitleCandidate {
 
 /// One link that points at a note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Backlink {
     pub source_path: String,
@@ -223,7 +207,6 @@ pub struct Backlink {
 
 /// The position after one source in a backlink listing.
 #[derive(Clone, Debug, serde::Deserialize, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BacklinkSourceCursor {
     /// The recency of the source: its daily date, else its last change (epoch ms).
@@ -233,7 +216,6 @@ pub struct BacklinkSourceCursor {
 
 /// One source note of a backlink page.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BacklinkSource {
     pub source_path: String,
@@ -244,7 +226,6 @@ pub struct BacklinkSource {
 
 /// One page of the sources that link to a note, most recent first.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BacklinkPage {
     pub sources: Vec<BacklinkSource>,
@@ -258,7 +239,6 @@ pub struct BacklinkPage {
 
 /// One note as a wiki link suggestion candidate, found by an alias.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiAliasCandidate {
     pub path: String,
@@ -275,7 +255,6 @@ pub struct WikiAliasCandidate {
 
 /// The notes that a wiki link query can suggest, before ranking.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiCandidates {
     pub titles: Vec<WikiTitleCandidate>,
@@ -284,7 +263,6 @@ pub struct WikiCandidates {
 
 /// The note that wins one wiki key.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiKeyWinner {
     pub key: String,
@@ -296,7 +274,6 @@ pub struct WikiKeyWinner {
 
 /// One alias that resolves to its own note and to no other.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiWinningAlias {
     pub note_path: String,
@@ -305,7 +282,6 @@ pub struct WikiWinningAlias {
 
 /// One embedding chunk near a query vector.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ChunkHit {
     /// The path of the note that holds the chunk.
@@ -320,7 +296,6 @@ pub struct ChunkHit {
 
 /// The `private` flag of one indexed note.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct NotePrivacy {
     pub path: String,
@@ -329,7 +304,6 @@ pub struct NotePrivacy {
 
 /// One search over the notes: free text plus filters.
 #[derive(Debug, Default, serde::Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRequest {
     /// The free text as typed; empty for a filter-only search.
@@ -364,7 +338,6 @@ pub struct SearchRequest {
 
 /// One search hit, before the frontend derives its display fields.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHitRow {
     pub path: String,

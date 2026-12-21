@@ -4,6 +4,11 @@
 //!   writes its bindings to `packages/index-wasm/pkg`.
 //! - `ffi-header`: writes the C header of `reflect-ffi` to
 //!   `crates/ffi/include/reflect_core.h`.
+//! - `types`: writes the TypeScript and Swift types of `crates/types` to
+//!   `packages/types/src/wire-gen.ts` and
+//!   `apple/Sources/TypesShared/Wire.gen.swift`.
+
+mod types;
 
 use std::env;
 use std::error::Error;
@@ -24,7 +29,8 @@ fn main() -> Result {
     {
         ["index-wasm"] => index_wasm(),
         ["ffi-header"] => ffi_header(),
-        _ => Err("usage: cargo xtask <index-wasm | ffi-header>".into()),
+        ["types"] => types::generate(root()?),
+        _ => Err("usage: cargo xtask <index-wasm | ffi-header | types>".into()),
     }
 }
 

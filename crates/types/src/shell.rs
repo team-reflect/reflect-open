@@ -4,13 +4,13 @@
 use serde::{Deserialize, Serialize};
 
 /// `plugin:recording|start_recording` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct RecordingStartArgs {
     pub request: StartRecordingOptions,
 }
 
 /// How a recording session runs.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartRecordingOptions {
     /// Rotate the recorder after this much audio, natively, so rotation holds
@@ -23,7 +23,7 @@ pub struct StartRecordingOptions {
 }
 
 /// The identity every segment of a session shares.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingSessionStart {
     /// Epoch milliseconds.
@@ -31,7 +31,7 @@ pub struct RecordingSessionStart {
 }
 
 /// A session's final segment, still in staging.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingStopResponse {
     /// Absolute path of the staged `.m4a`, already `-end`-marked.
@@ -44,7 +44,7 @@ pub struct RecordingStopResponse {
 }
 
 /// Whether a session runs, and its recorded length so far.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingStatus {
     pub recording: bool,
@@ -53,7 +53,7 @@ pub struct RecordingStatus {
 }
 
 /// One staged segment file.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StagedRecordingFile {
     /// Absolute path of the staged `.m4a`.
@@ -67,26 +67,26 @@ pub struct StagedRecordingFile {
 }
 
 /// `plugin:recording|list_staged` result.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct StagedRecordingList {
     pub files: Vec<StagedRecordingFile>,
 }
 
 /// `plugin:recording|delete_staged` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct RecordingDeleteStagedArgs {
     pub request: StagedRecordingPath,
 }
 
 /// One staged segment file, by its absolute path.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct StagedRecordingPath {
     pub path: String,
 }
 
 /// `plugin:recording:recordingLevel`, about 10 times a second while
 /// recording in the foreground.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingLevelEvent {
     /// Linear input level from 0 to 1.
@@ -98,7 +98,7 @@ pub struct RecordingLevelEvent {
 /// `plugin:recording:recordingSegment`: a finished segment of a session that
 /// still records. The final segment arrives in the stop result or in
 /// `recordingStopped`.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingSegmentEvent {
     pub path: String,
@@ -107,7 +107,7 @@ pub struct RecordingSegmentEvent {
 }
 
 /// `plugin:recording:recordingStopped`: the shell ended a session.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingStoppedEvent {
     pub path: String,
@@ -120,20 +120,20 @@ pub struct RecordingStoppedEvent {
 
 /// `plugin:recording:nativeAction`: an OS entry point asked for something
 /// only the web view can present.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct RecordingNativeActionEvent {
     /// Currently only `recordAudio`.
     pub action: String,
 }
 
 /// `plugin:web-auth|start` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct WebAuthStartArgs {
     pub payload: WebAuthOptions,
 }
 
 /// A system web sign-in.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebAuthOptions {
     /// The page that starts the sign-in.
@@ -146,7 +146,7 @@ pub struct WebAuthOptions {
 }
 
 /// `plugin:web-auth|start` result.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct WebAuthCallback {
     /// The callback URL; none when the user cancels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,7 +155,7 @@ pub struct WebAuthCallback {
 
 /// `plugin:mobile-dialog|confirm` arguments: an alert with a title, a
 /// message, and two buttons. The result is whether the user chose `confirm`.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct DialogConfirmArgs {
     pub title: String,
     pub message: String,
@@ -168,7 +168,7 @@ pub struct DialogConfirmArgs {
 }
 
 /// `plugin:network|status` result, and the `plugin:network:changed` payload.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct NetworkStatus {
     /// The connection costs the user money or data: cellular, a personal
     /// hotspot, or Low Data Mode.
@@ -177,21 +177,21 @@ pub struct NetworkStatus {
 
 /// `plugin:screen|keep_awake` arguments: whether the web app needs the screen
 /// to stay on.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenKeepAwakeArgs {
     pub keep_awake: bool,
 }
 
 /// `plugin:app-store|get_environment` result.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct AppStoreEnvironmentReply {
     /// `Production`, `Sandbox` or `Xcode`.
     pub environment: String,
 }
 
 /// The kind of store product.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IapProductType {
     /// An auto-renewable subscription.
@@ -199,13 +199,13 @@ pub enum IapProductType {
 }
 
 /// `plugin:iap|get_products` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct IapProductsArgs {
     pub payload: IapProductsQuery,
 }
 
 /// The products to look up.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IapProductsQuery {
     pub product_ids: Vec<String>,
@@ -213,13 +213,13 @@ pub struct IapProductsQuery {
 }
 
 /// `plugin:iap|get_products` result.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct IapProducts {
     pub products: Vec<IapProduct>,
 }
 
 /// One store product.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IapProduct {
     pub product_id: String,
@@ -229,13 +229,13 @@ pub struct IapProduct {
 }
 
 /// `plugin:iap|purchase` and `plugin:iap|get_product_status` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct IapProductArgs {
     pub payload: IapProductQuery,
 }
 
 /// One product.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IapProductQuery {
     pub product_id: String,
@@ -243,7 +243,7 @@ pub struct IapProductQuery {
 }
 
 /// `plugin:iap|get_product_status` result.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IapProductStatus {
     /// Whether a verified transaction entitles the user to the product now.
@@ -251,7 +251,7 @@ pub struct IapProductStatus {
 }
 
 /// The severity of a `host.log` line.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HostLogLevel {
     Error,
@@ -260,19 +260,19 @@ pub enum HostLogLevel {
 }
 
 /// `host.log` arguments: one line of the web app.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct HostLogArgs {
     pub level: HostLogLevel,
     pub message: String,
 }
 
 /// `host.open_url` arguments.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct HostOpenUrlArgs {
     /// An absolute URL.
     pub url: String,
 }
 
 /// The arguments of a command that takes none.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct NoArgs {}

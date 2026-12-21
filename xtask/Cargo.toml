@@ -9,4 +9,6 @@ publish.workspace = true
 
 [dependencies]
 cbindgen = { workspace = true }
+reflect-types = { workspace = true }
+typegen = { workspace = true }
 wasm-bindgen-cli-support = { workspace = true }

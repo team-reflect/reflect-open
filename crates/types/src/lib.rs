@@ -2,15 +2,13 @@
 //! Rust crate, and the command table.
 //!
 //! Nothing here depends on Tauri or on a platform. The serde shapes are the
-//! wire contract: `pnpm gen:types` (the `codegen` feature) generates
+//! wire contract: `pnpm gen:types` generates
 //! `@reflect/types` and the `TypesShared` Swift module from them.
 
 mod calendar;
 mod capture;
 mod change;
 mod chatgpt;
-// Only TypeScript and Swift use the chrome protocol and the Swift shell types.
-#[cfg(feature = "codegen")]
 mod chrome;
 pub mod commands;
 mod contacts;
@@ -27,7 +25,6 @@ mod index;
 mod index_read;
 mod link_preview;
 mod settings;
-#[cfg(feature = "codegen")]
 mod shell;
 mod skill;
 
@@ -43,7 +40,6 @@ pub use capture::{
 };
 pub use change::{ChangeKind, FileChange};
 pub use chatgpt::{ChatGptAccount, ChatGptModel, ChatGptSignInStarted, ChatGptToken};
-#[cfg(feature = "codegen")]
 pub use chrome::*;
 pub use contacts::{ContactMatch, ContactsAuthorization};
 pub use embed::{EmbedProgress, EmbedStatus};
@@ -75,6 +71,5 @@ pub use index_read::{
 };
 pub use link_preview::LinkPreviewHtml;
 pub use settings::SettingsDoc;
-#[cfg(feature = "codegen")]
 pub use shell::*;
 pub use skill::{AgentSkillInstallState, AgentSkillStatus};

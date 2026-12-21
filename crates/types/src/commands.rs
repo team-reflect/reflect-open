@@ -215,76 +215,18 @@ macro_rules! commands {
     };
 }
 
-/// Defines one module per command with its `Args`, and the `Commands`
-/// manifest the codegen exports.
+/// Defines one module per command with its `Args` and `Result`.
 macro_rules! define_commands {
     (
         core { $( $method:ident ( $( $arg:ident : $ty:ty ),* ) $( . $await:tt )? $( $infallible:ident )? -> $ret:ty ),* $(,)? }
         index_write { $( $write:ident ( $( $write_arg:ident : $write_ty:ty ),* ) -> $write_ret:ty ),* $(,)? }
         index_read { $( $read:ident ( $( $read_arg:ident : $read_ty:ty ),* ) -> $read_ret:ty ),* $(,)? }
-        desktop { $( $module:ident :: $desktop:ident ( $( $desktop_arg:ident : $desktop_ty:ty ),* ) -> $desktop_ret:ty ),* $(,)? }
-        shell { $( $name:literal => $shell:ident ( $shell_args:ty ) -> $shell_ret:ty ),* $(,)? }
+        desktop { $( $desktop:tt )* }
+        shell { $( $shell:tt )* }
     ) => {
         $( define_commands!(@one $method ( $( $arg : $ty ),* ) -> $ret); )*
         $( define_commands!(@one $write ( $( $write_arg : $write_ty ),* ) -> $write_ret); )*
         $( define_commands!(@one $read ( $( $read_arg : $read_ty ),* ) -> $read_ret); )*
-        $( define_commands!(@one $desktop ( $( $desktop_arg : $desktop_ty ),* ) -> $desktop_ret); )*
-        $( define_commands!(@shell $shell ( $shell_args ) -> $shell_ret); )*
-
-        /// Registers the argument and result types of every command.
-        #[cfg(feature = "codegen")]
-        pub fn register(types: specta::Types) -> specta::Types {
-            types
-                $( .register::<$method::Signature>() )*
-                $( .register::<$write::Signature>() )*
-                $( .register::<$read::Signature>() )*
-                $( .register::<$desktop::Signature>() )*
-                $( .register::<$shell::Signature>() )*
-        }
-
-        /// Every command with its arguments and result. A Swift shell command
-        /// field is named after its identifier; the codegen renames it after
-        /// the command (`SHELL_COMMANDS`).
-        #[cfg(feature = "codegen")]
-        #[derive(specta::Type)]
-        pub struct Commands {
-            $( pub $method: $method::Signature, )*
-            $( pub $write: $write::Signature, )*
-            $( pub $read: $read::Signature, )*
-            $( pub $desktop: $desktop::Signature, )*
-            $( pub $shell: $shell::Signature, )*
-        }
-
-        /// The name of every command that writes the index.
-        #[cfg(feature = "codegen")]
-        pub const INDEX_WRITE_COMMANDS: &[&str] = &[$( stringify!($write) ),*];
-
-        /// The name of every command that reads the index.
-        #[cfg(feature = "codegen")]
-        pub const INDEX_READ_COMMANDS: &[&str] = &[$( stringify!($read) ),*];
-
-        /// The identifier and the name of every Swift shell command.
-        #[cfg(feature = "codegen")]
-        pub const SHELL_COMMANDS: &[(&str, &str)] = &[$( (stringify!($shell), $name) ),*];
-    };
-    (@shell $shell:ident ( $args:ty ) -> $ret:ty) => {
-        #[allow(non_camel_case_types)]
-        pub mod $shell {
-            #[allow(unused_imports)]
-            use super::*;
-
-            define_commands!(@signature $args, $ret);
-        }
-    };
-    (@signature $args:ty, $ret:ty) => {
-        /// The command's arguments and result.
-        #[cfg(feature = "codegen")]
-        #[derive(specta::Type)]
-        #[specta(inline)]
-        pub struct Signature {
-            pub args: $args,
-            pub result: $ret,
-        }
     };
     (@one $method:ident ( $( $arg:ident : $ty:ty ),* ) -> $ret:ty) => {
         #[allow(non_camel_case_types)]
@@ -294,7 +236,6 @@ macro_rules! define_commands {
 
             /// The command's arguments.
             #[derive(serde::Deserialize)]
-            #[cfg_attr(feature = "codegen", derive(specta::Type), specta(inline))]
             #[serde(rename_all = "camelCase")]
             pub struct Args {
                 $( pub $arg: $ty, )*
@@ -302,8 +243,6 @@ macro_rules! define_commands {
 
             /// The command's result.
             pub type Result = $ret;
-
-            define_commands!(@signature Args, $ret);
         }
     };
 }
@@ -313,7 +252,6 @@ commands!(define_commands);
 /// The arguments of `asset_read_binary`, a command with a binary reply. The
 /// table holds JSON commands only.
 #[derive(serde::Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct AssetReadBinaryArgs {
     pub path: String,

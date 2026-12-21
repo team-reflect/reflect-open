@@ -5,7 +5,6 @@ use serde::Serialize;
 /// The EventKit authorization state for events. Only `FullAccess` lets
 /// Reflect read events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum CalendarAuthorizationStatus {
     NotDetermined,
@@ -18,7 +17,6 @@ pub enum CalendarAuthorizationStatus {
 /// A calendar known to macOS, across every account the user has added in
 /// System Settings → Internet Accounts.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarInfo {
     /// EventKit's stable calendar identifier: what user settings store.
@@ -32,7 +30,6 @@ pub struct CalendarInfo {
 
 /// An attendee's response to an invite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum CalendarAttendeeStatus {
     Accepted,
@@ -44,7 +41,6 @@ pub enum CalendarAttendeeStatus {
 
 /// One attendee of a calendar event.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarAttendee {
     /// Display name, falling back to the address in the participant URL.
@@ -60,7 +56,6 @@ pub struct CalendarAttendee {
 
 /// How an event blocks the user's time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum CalendarAvailability {
     Busy,
@@ -75,7 +70,6 @@ pub enum CalendarAvailability {
 /// Occurrences of a recurring event share an `id`; consumers needing a unique
 /// key should combine `id` with `starts_at`.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarEvent {
     pub id: String,

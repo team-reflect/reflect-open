@@ -17,6 +17,7 @@ members = [
   "crates/index-schema",
   "crates/index-wasm",
   "crates/oauth",
+  "crates/typegen",
   "crates/types",
   "crates/utils",
   "xtask",
@@ -47,6 +48,7 @@ reflect-index = { path = "crates/index", default-features = false }
 reflect-index-schema = { path = "crates/index-schema", default-features = false }
 reflect-oauth = { path = "crates/oauth" }
 reflect-chatgpt = { path = "crates/chatgpt" }
+typegen = { path = "crates/typegen" }
 reflect-types = { path = "crates/types" }
 reflect-utils = { path = "crates/utils" }
 
@@ -95,6 +97,7 @@ objc2-foundation = { version = "0.3.2", default-features = false }
 objc2-link-presentation = { version = "0.3.2", default-features = false }
 objc2-ui-kit = { version = "0.3.2", default-features = false }
 percent-encoding = "2.3.2"
+proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
 rand = "0.10.4"
@@ -113,14 +116,10 @@ sea-query = { version = "1.0.2", default-features = false, features = ["backend-
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
-specta = { version = "=2.0.0-rc.28", features = ["derive"] }
-specta-serde = "=0.0.15"
-specta-swift = "=0.0.6"
-specta-typescript = "=0.0.15"
-specta-util = "=0.0.15"
 sqlite-vec = "0.1.9"
 sqlite-wasm-vec = "0.1.3"
 strum = { version = "0.28.0", features = ["derive"] }
+syn = { version = "3.0.10", features = ["full"] }
 tauri = "2.13.1"
 tauri-build = "2.8.1"
 tauri-plugin-deep-link = "2.6.3"

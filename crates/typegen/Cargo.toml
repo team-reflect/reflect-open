@@ -1,0 +1,17 @@
+[package]
+name = "typegen"
+version = "0.0.0"
+description = "Generates TypeScript and Swift types from the serde types in Rust source files."
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+proc-macro2 = { workspace = true }
+syn = { workspace = true }
+
+[dev-dependencies]
+expect-test = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
