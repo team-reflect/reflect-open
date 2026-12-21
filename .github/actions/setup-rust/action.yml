@@ -60,19 +60,18 @@ runs:
       shell: bash
       run: echo "MBX_BUILD_SCRIPT_EXECUTION=0" >> "$GITHUB_ENV"
 
-    - name: Find the workspace drive
-      id: workspace
+    - name: Pick the mbx cache key prefix
+      id: mbx-key
       shell: bash
+      env:
+        SCOPE: ${{ inputs.cache-scope }}
       # actions/cache stores paths outside the workspace relative to it, so Windows caches must be keyed by workspace drive.
       run: |
-        if [ "$RUNNER_OS" = Windows ]; then
-          echo "drive-segment=${GITHUB_WORKSPACE:0:1}" >> "$GITHUB_OUTPUT"
+        drive=""
+        if [ "${RUNNER_OS}" = Windows ]; then
+          drive="${GITHUB_WORKSPACE:0:1}"
         fi
-
-    - name: Find the runner image version
-      id: image
-      shell: bash
-      run: echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+        echo "prefix=mbx-v8-${RUNNER_OS}-${RUNNER_ARCH}-${ImageVersion:?}-${drive}-${SCOPE}" >> "${GITHUB_OUTPUT}"
 
     - name: Set up mbx
       uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
@@ -80,8 +79,6 @@ runs:
         backend: ${{ inputs.cache == 'true' && 'github' || 'local' }}
         cache-links: ${{ inputs.cache-links }}
         github-cache-mode: target
-        cache-key: |
-          mbx-v8-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-${{ hashFiles('Cargo.lock') }}
-        restore-keys: |
-          mbx-v8-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.workspace.outputs.drive-segment }}-${{ inputs.cache-scope }}-
+        cache-key: ${{ steps.mbx-key.outputs.prefix }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: ${{ steps.mbx-key.outputs.prefix }}-
         save-on-workflow-dispatch: true
