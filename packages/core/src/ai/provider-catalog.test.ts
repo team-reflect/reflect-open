@@ -37,10 +37,12 @@ describe('AI_PROVIDERS', () => {
         models: [
           'claude-fable-5-2',
           'claude-fable-5-1',
+          'claude-opus-5-6',
           'claude-opus-5-5',
           'claude-fable-5',
           'claude-opus-5',
           'claude-opus-4-8',
+          'claude-sonnet-5-6',
           'claude-sonnet-5-5',
           'claude-sonnet-4-6',
           'claude-haiku-5-5',
@@ -52,6 +54,7 @@ describe('AI_PROVIDERS', () => {
         models: [
           'gemini-pro-latest',
           'gemini-4-neon',
+          'gemini-helium',
           'gemini-4-hydrogen',
           'gemini-4-argon',
           'gemini-4-carbon',
@@ -76,7 +79,10 @@ describe('AI_PROVIDERS', () => {
           'openai/gpt-6.1-sol',
           'openai/gpt-6-luna',
           'openai/gpt-5.6-sol',
+          'anthropic/claude-opus-5.6',
+          'anthropic/claude-sonnet-5.6',
           'google/gemini-4-neon',
+          'google/gemini-helium',
         ],
       },
       {
