@@ -171,25 +171,24 @@ export function buildHistory(turns: readonly ChatTurn[]): ModelMessage[] {
 /**
  * One turn's messages without the parts a later turn cannot resend:
  *
- * - Tool calls without a result, left by a step that was cut off before its
- *   tools ran. Providers reject them.
+ * - Tool calls that the next message does not answer, left by a step that was
+ *   cut off before its tools ran. The AI SDK refuses to send them.
  * - Reasoning. Providers need it only between tool calls of the same turn, and
  *   encrypted reasoning from one OpenAI account cannot be read by another when
  *   a conversation moves between BYOK and a ChatGPT plan.
  */
 function resendableMessages(messages: readonly ModelMessage[]): ModelMessage[] {
-  const answeredCallIds = new Set(
-    messages
-      .flatMap((message) => (message.role === 'tool' ? message.content : []))
-      .flatMap((part) => (part.type === 'tool-result' ? part.toolCallId : [])),
-  )
-  return messages.flatMap((message): ModelMessage[] => {
+  return messages.flatMap((message, index): ModelMessage[] => {
     if (message.role !== 'assistant' || typeof message.content === 'string') {
       return [message]
     }
+    const next = messages[index + 1]
+    const results = next?.role === 'tool' ? next.content : []
     const content = message.content.filter((part) => {
       return part.type === 'tool-call'
-        ? answeredCallIds.has(part.toolCallId)
+        ? results.some((result) => {
+            return result.type === 'tool-result' && result.toolCallId === part.toolCallId
+          })
         : part.type !== 'reasoning'
     })
     return content.length === 0 ? [] : [{ ...message, content }]

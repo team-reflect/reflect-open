@@ -159,6 +159,24 @@ describe('appendEvent', () => {
 })
 
 describe('buildHistory', () => {
+  const toolCall = {
+    type: 'tool-call' as const,
+    toolCallId: 'call-1',
+    toolName: 'search_notes',
+    input: { query: 'plan' },
+  }
+  const toolMessage: ChatTurn['responseMessages'][number] = {
+    role: 'tool',
+    content: [
+      {
+        type: 'tool-result',
+        toolCallId: 'call-1',
+        toolName: 'search_notes',
+        output: { type: 'json', value: { hits: [] } },
+      },
+    ],
+  }
+
   it('derives the model history from settled turns, tool messages included', () => {
     const turns: ChatTurn[] = [
       {
@@ -240,12 +258,6 @@ describe('buildHistory', () => {
   })
 
   it('drops reasoning parts from earlier turns', () => {
-    const toolCall = {
-      type: 'tool-call' as const,
-      toolCallId: 'call-1',
-      toolName: 'search_notes',
-      input: { query: 'plan' },
-    }
     const turns: ChatTurn[] = [
       {
         id: 'turn-1',
@@ -257,17 +269,7 @@ describe('buildHistory', () => {
             role: 'assistant',
             content: [{ type: 'reasoning', text: 'Search first.' }, toolCall],
           },
-          {
-            role: 'tool',
-            content: [
-              {
-                type: 'tool-result',
-                toolCallId: 'call-1',
-                toolName: 'search_notes',
-                output: { type: 'json', value: { hits: [] } },
-              },
-            ],
-          },
+          toolMessage,
           { role: 'assistant', content: [{ type: 'reasoning', text: 'Nothing found.' }] },
           {
             role: 'assistant',
@@ -283,9 +285,47 @@ describe('buildHistory', () => {
     expect(buildHistory(turns)).toEqual([
       { role: 'user', content: 'where is the plan?' },
       { role: 'assistant', content: [toolCall] },
-      turns[0]!.responseMessages[1],
+      toolMessage,
       { role: 'assistant', content: [{ type: 'text', text: 'In [[Atlas]].' }] },
     ])
+  })
+
+  it('drops tool calls cut off before they ran, even when the id was answered earlier', () => {
+    const text = { type: 'text' as const, text: 'Searching again.' }
+    const turns: ChatTurn[] = [
+      {
+        id: 'turn-1',
+        userText: 'where is the plan?',
+        attachments: [],
+        parts: [],
+        responseMessages: [
+          { role: 'assistant', content: [toolCall] },
+          toolMessage,
+          { role: 'assistant', content: [text, toolCall] },
+        ],
+        status: 'done',
+      },
+    ]
+    expect(buildHistory(turns)).toEqual([
+      { role: 'user', content: 'where is the plan?' },
+      { role: 'assistant', content: [toolCall] },
+      toolMessage,
+      { role: 'assistant', content: [text] },
+    ])
+  })
+
+  it('omits a turn whose only reply was a cut-off tool call', () => {
+    const turns: ChatTurn[] = [
+      {
+        id: 'turn-1',
+        userText: 'where is the plan?',
+        attachments: [],
+        parts: [],
+        responseMessages: [{ role: 'assistant', content: [toolCall] }],
+        status: 'done',
+      },
+    ]
+    expect(buildHistory(turns)).toEqual([])
   })
 })
 
@@ -316,55 +356,5 @@ describe('userMessage', () => {
       role: 'user',
       content: [{ type: 'file', data: photo.dataUrl, mediaType: 'image/png' }],
     })
-  })
-
-  it('drops tool calls that never ran', () => {
-    const answered = {
-      type: 'tool-call' as const,
-      toolCallId: 'call-1',
-      toolName: 'search_notes',
-      input: { query: 'plan' },
-    }
-    const cutOff = { ...answered, toolCallId: 'call-2' }
-    const toolMessage: ChatTurn['responseMessages'][number] = {
-      role: 'tool',
-      content: [
-        {
-          type: 'tool-result',
-          toolCallId: 'call-1',
-          toolName: 'search_notes',
-          output: { type: 'json', value: { hits: [] } },
-        },
-      ],
-    }
-    const text = { type: 'text' as const, text: 'Searching again.' }
-    const turns: ChatTurn[] = [
-      {
-        id: 'turn-1',
-        userText: 'where is the plan?',
-        attachments: [],
-        parts: [],
-        responseMessages: [
-          { role: 'assistant', content: [answered] },
-          toolMessage,
-          { role: 'assistant', content: [text, cutOff] },
-        ],
-        status: 'done',
-      },
-      {
-        id: 'turn-2',
-        userText: 'and the budget?',
-        attachments: [],
-        parts: [],
-        responseMessages: [{ role: 'assistant', content: [cutOff] }],
-        status: 'done',
-      },
-    ]
-    expect(buildHistory(turns)).toEqual([
-      { role: 'user', content: 'where is the plan?' },
-      { role: 'assistant', content: [answered] },
-      toolMessage,
-      { role: 'assistant', content: [text] },
-    ])
   })
 })
