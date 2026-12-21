@@ -76,7 +76,7 @@ ignore = "0.4.34"
 image = { version = "0.25.10", default-features = false }
 infer = "0.22.0"
 js-sys = "0.3.103"
-jiff = { version = "1.0.0", default-features = false, features = ["std"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 jni = "0.22.4"
 keyring-core = "1.0.1"
 libgit2-sys = "0.18.9"
@@ -146,7 +146,7 @@ wasm-bindgen = "0.2.130"
 wasm-bindgen-cli-support = "0.2.130"
 windows-native-keyring-store = "1.1.0"
 xattr = "1.7.0"
-zip = { version = "9.0.5", default-features = false }
+zip = { version = "9.10.0", default-features = false }
 
 [profile.release]
 # One codegen unit lets LLVM optimize each crate as a whole: about 10% smaller

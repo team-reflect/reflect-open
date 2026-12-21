@@ -25,7 +25,7 @@
     "@meowdown/core": "^0.87.1",
     "@meowdown/markdown": "^0.78.0",
     "@meowdown/react": "^0.85.7",
-    "@ocavue/utils": "^1.13.0",
+    "@ocavue/utils": "^1.14.0",
     "@post-embed/schema": "^0.5.2",
     "@post-embed/types": "^0.5.0",
     "@reflect/app": "workspace:*",
