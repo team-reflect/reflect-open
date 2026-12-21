@@ -12,16 +12,15 @@ import {
   noteToolResult,
   type NoteToolCall,
   type NoteToolResult,
-  type NoteTools,
-  type NoteToolsService,
-} from './note-tools-service.ts'
+} from './note-tool-activity.ts'
+import type { NoteTools, NoteToolsService } from './note-tools-service.ts'
 import { chatSystemPrompt } from './system-prompt.ts'
 
 /**
  * The streaming chat engine: one BYOK call direct from the app to the user's
  * provider, grounded in local notes via read-only tools. The provider stream
  * is normalized into one typed event union for every provider. Tool payloads
- * stay opaque here; their shapes and tool names live in `./note-tools-service`.
+ * stay opaque here; their shapes and tool names live in `./note-tool-activity`.
  */
 
 /**
@@ -237,6 +236,12 @@ export async function* streamChatTurn(
           break
         }
         case 'tool-error':
+          ctx.logger.warn(`chat tool failed: ${part.toolName}`, part.error)
+          // The SDK rejected the call before running it. The model gets the
+          // error as the tool result and can retry.
+          if (part.dynamic) {
+            break
+          }
           yield {
             type: 'tool-error',
             toolCallId: part.toolCallId,

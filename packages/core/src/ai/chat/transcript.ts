@@ -1,6 +1,7 @@
+import { z } from 'zod'
 import type { ModelMessage } from '@reflect/modules/ai'
 import type { ChatStreamEvent } from './chat-engine-service.ts'
-import type { NoteToolCall, NoteToolResult } from './note-tools-service.ts'
+import { noteToolCallSchema, noteToolResultSchema } from './note-tool-activity.ts'
 
 /**
  * The chat conversation model. A {@link ChatTurn} is the single source of
@@ -15,26 +16,39 @@ import type { NoteToolCall, NoteToolResult } from './note-tools-service.ts'
  * pure {@link appendEvent}.
  */
 
-export interface ChatAttachment {
-  id: string
+export const chatAttachmentSchema = z.object({
+  id: z.string(),
   /**
    * Original filename, used as the preview's alt text.
    */
-  name: string
+  name: z.string(),
   /**
    * IANA media type, e.g. `image/png`.
    */
-  mediaType: string
+  mediaType: z.string(),
   /**
    * The image bytes as a `data:` URL, rendered as-is and sent to the provider.
    */
-  dataUrl: string
-}
+  dataUrl: z.string(),
+})
 
-export type AssistantPart =
-  | { kind: 'text'; text: string }
-  | { kind: 'tool'; call: NoteToolCall; result: NoteToolResult | null; error: string | null }
-  | { kind: 'notice'; tone: 'error' | 'info'; text: string }
+export type ChatAttachment = z.infer<typeof chatAttachmentSchema>
+
+/**
+ * Saved as JSON, so a shape change must still read saved parts.
+ */
+export const assistantPartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('text'), text: z.string() }),
+  z.object({
+    kind: z.literal('tool'),
+    call: noteToolCallSchema,
+    result: noteToolResultSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal('notice'), tone: z.enum(['error', 'info']), text: z.string() }),
+])
+
+export type AssistantPart = z.infer<typeof assistantPartSchema>
 
 /**
  * One user message and everything the assistant did in response.
@@ -92,10 +106,7 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
           : part
       })
     case 'tool-error':
-      return [
-        ...settleTools(parts, event.message, event.toolCallId),
-        { kind: 'notice', tone: 'error', text: event.message },
-      ]
+      return settleTools(parts, event.message, event.toolCallId)
     case 'error':
       // A terminal event settles every pending tool call, so no chip keeps
       // spinning after its turn ends.
@@ -105,11 +116,15 @@ export function appendEvent(parts: AssistantPart[], event: ChatStreamEvent): Ass
       ]
     case 'aborted':
       return [...settleTools(parts, 'Stopped.'), { kind: 'notice', tone: 'info', text: 'Stopped.' }]
-    case 'complete':
+    case 'complete': {
+      // The SDK runs no tools after a step cut off by a length limit or a
+      // content filter, and the turn still completes.
+      const settled = settleTools(parts, 'Not run.')
       // A turn that settles with no reply gets a notice instead of silence.
-      return hasRenderableReply(parts)
-        ? parts
-        : [...parts, { kind: 'notice', tone: 'info', text: NO_REPLY_NOTICE }]
+      return hasRenderableReply(settled)
+        ? settled
+        : [...settled, { kind: 'notice', tone: 'info', text: NO_REPLY_NOTICE }]
+    }
   }
 }
 
@@ -156,33 +171,40 @@ export function userMessage(text: string, attachments: readonly ChatAttachment[]
  * The model-facing history a new turn resends: each user message followed by
  * the messages its turn contributed, including tool calls and results.
  *
- * A turn that produced nothing is omitted with its user message. Resending an
+ * A turn with nothing to resend is omitted with its user message. Resending an
  * unanswered question would break the role alternation some providers
  * enforce, and invite an answer to a question the transcript shows as failed.
- *
- * Reasoning parts are dropped: providers need them only between tool calls of
- * the same turn, and encrypted reasoning from one OpenAI account cannot be
- * read by another when a conversation moves between BYOK and a ChatGPT plan.
  */
 export function buildHistory(turns: readonly ChatTurn[]): ModelMessage[] {
-  return turns
-    .filter((turn) => turn.responseMessages.length > 0)
-    .flatMap((turn): ModelMessage[] => [
-      userMessage(turn.userText, turn.attachments),
-      ...turn.responseMessages.flatMap(withoutReasoning),
-    ])
+  return turns.flatMap((turn): ModelMessage[] => {
+    const replies = resendableMessages(turn.responseMessages)
+    return replies.length === 0 ? [] : [userMessage(turn.userText, turn.attachments), ...replies]
+  })
 }
 
 /**
- * Returns nothing when the message held only reasoning.
+ * One turn's messages without the parts a later turn cannot resend:
+ *
+ * - Tool calls that the next message does not answer, left by a step that was
+ *   cut off before its tools ran. The AI SDK refuses to send them.
+ * - Reasoning. Providers need it only between tool calls of the same turn, and
+ *   encrypted reasoning from one OpenAI account cannot be read by another when
+ *   a conversation moves between BYOK and a ChatGPT plan.
  */
-function withoutReasoning(message: ModelMessage): ModelMessage[] {
-  if (message.role !== 'assistant' || typeof message.content === 'string') {
-    return [message]
-  }
-  const content = message.content.filter((part) => part.type !== 'reasoning')
-  if (content.length === message.content.length) {
-    return [message]
-  }
-  return content.length === 0 ? [] : [{ ...message, content }]
+function resendableMessages(messages: readonly ModelMessage[]): ModelMessage[] {
+  return messages.flatMap((message, index): ModelMessage[] => {
+    if (message.role !== 'assistant' || typeof message.content === 'string') {
+      return [message]
+    }
+    const next = messages[index + 1]
+    const results = next?.role === 'tool' ? next.content : []
+    const content = message.content.filter((part) => {
+      return part.type === 'tool-call'
+        ? results.some((result) => {
+            return result.type === 'tool-result' && result.toolCallId === part.toolCallId
+          })
+        : part.type !== 'reasoning'
+    })
+    return content.length === 0 ? [] : [{ ...message, content }]
+  })
 }

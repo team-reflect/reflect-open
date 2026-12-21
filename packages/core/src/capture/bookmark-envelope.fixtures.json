@@ -64,6 +64,17 @@
           "body": []
         }
       }
+    },
+    {
+      "envelope": {
+        "version": 2,
+        "kind": "x-bookmark",
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae9",
+        "source": "extension",
+        "capturedAt": "2026-09-09T04:00:00Z",
+        "selection": "A highlighted passage",
+        "postId": "20"
+      }
     }
   ],
   "spooled": [
@@ -89,6 +100,15 @@
       "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
       "source": "extension",
       "capturedAt": "2026-09-09T04:00:00Z",
+      "postId": "20"
+    },
+    {
+      "version": 2,
+      "kind": "x-bookmark",
+      "id": "7c9e6679-7425-40de-944b-e07fc1f90ae9",
+      "source": "extension",
+      "capturedAt": "2026-09-09T04:00:00Z",
+      "selection": "A highlighted passage",
       "postId": "20"
     }
   ],

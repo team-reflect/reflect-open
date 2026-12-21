@@ -15,12 +15,20 @@ import type { FilteredSearchHit, FilteredSearchOptions } from '../../indexing/se
 import {
   ASSET_UNAVAILABLE_ERROR,
   MAX_ASSET_DESCRIPTION_CHARS,
+  MAX_READ_ASSETS,
   NO_ASSET_DESCRIPTION_ERROR,
   NOT_AN_ASSET_ERROR,
+  readAssetsInput,
   type ReadAssetResult,
   type ReadAssetsOutput,
 } from './read-assets.ts'
-import { MAX_NOTE_CONTENT_CHARS, type ReadNoteResult, type ReadNotesOutput } from './read-notes.ts'
+import {
+  MAX_NOTE_CONTENT_CHARS,
+  MAX_READ_NOTES,
+  readNotesInput,
+  type ReadNoteResult,
+  type ReadNotesOutput,
+} from './read-notes.ts'
 import { createAssetPrivacyService } from '../../assets/asset-privacy-service.ts'
 import { createPrivacyService } from '../../privacy/privacy-service.ts'
 import {
@@ -412,6 +420,20 @@ describe('read_notes', () => {
     expect(output.notes[1]).toMatchObject({ ok: false, path: 'notes/gone.md' })
   })
 
+  it('reads the first paths of an over-cap call and returns the rest as skipped', async () => {
+    const readPaths: string[] = []
+    const tools = buildNoteTools({
+      readNoteFn: (path) => {
+        readPaths.push(path)
+        return Promise.resolve('# Note\n')
+      },
+    })
+    const paths = Array.from({ length: MAX_READ_NOTES + 2 }, (_, i) => `notes/${i}.md`)
+    const output = await runReadNotes(tools, readNotesInput.parse({ paths }).paths)
+    expect(readPaths).toEqual(paths.slice(0, MAX_READ_NOTES))
+    expect(output.skipped).toEqual(paths.slice(MAX_READ_NOTES))
+  })
+
   it('returns the body without frontmatter, titled from the note', async () => {
     const tools = buildNoteTools({
       readNoteFn: () => {
@@ -571,6 +593,14 @@ describe('read_assets', () => {
       path: 'assets/undescribed.pdf',
       error: NO_ASSET_DESCRIPTION_ERROR,
     })
+  })
+
+  it('reads the first paths of an over-cap call and returns the rest as skipped', async () => {
+    const tools = assetTools({}, [])
+    const paths = Array.from({ length: MAX_READ_ASSETS + 2 }, (_, i) => `assets/${i}.png`)
+    const output = await runReadAssets(tools, readAssetsInput.parse({ paths }).paths)
+    expect(output.assets).toHaveLength(MAX_READ_ASSETS)
+    expect(output.skipped).toEqual(paths.slice(MAX_READ_ASSETS))
   })
 
   it('refuses when any referencing note is private — live, and without the description', async () => {

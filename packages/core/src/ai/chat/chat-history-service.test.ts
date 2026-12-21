@@ -5,7 +5,7 @@ import { createTestDatabaseService } from '../../testing/database.ts'
 import { createTestIpcBridgeService } from '../../testing/ipc.ts'
 import { createTestLoggerService } from '../../testing/logger.ts'
 import { createChatHistoryService } from './chat-history-service.ts'
-import type { ChatTurn } from './transcript.ts'
+import { appendEvent, buildHistory, type ChatTurn } from './transcript.ts'
 
 const turn: ChatTurn = {
   id: 'turn-1',
@@ -30,6 +30,16 @@ const turn: ChatTurn = {
       },
       error: null,
     },
+    {
+      kind: 'tool',
+      call: { tool: 'assets', toolCallId: 'tool-2', paths: ['assets/cat.png'] },
+      result: {
+        tool: 'assets',
+        toolCallId: 'tool-2',
+        assets: [{ path: 'assets/cat.png', error: null }],
+      },
+      error: null,
+    },
     { kind: 'text', text: 'A cat, per [[Cats]].' },
     { kind: 'notice', tone: 'info', text: 'Stopped.' },
   ],
@@ -46,7 +56,7 @@ function setup() {
   const history = createChatHistoryService({ ipc, database, logger })
 
   function insertMessage(
-    overrides: Partial<Record<'id' | 'parts', string>> = {},
+    overrides: Partial<Record<'id' | 'parts' | 'responseMessages', string>> = {},
     row: typeof conversation = conversation,
   ): void {
     database.invoke('chat_message_save', {
@@ -57,7 +67,7 @@ function setup() {
         userText: turn.userText,
         attachments: JSON.stringify(turn.attachments),
         parts: overrides.parts ?? JSON.stringify(turn.parts),
-        responseMessages: JSON.stringify(turn.responseMessages),
+        responseMessages: overrides.responseMessages ?? JSON.stringify(turn.responseMessages),
         createdMs: 2_000,
       },
       generation: database.generation(),
@@ -151,6 +161,29 @@ describe('createChatHistoryService', () => {
 
     const [restored] = await history.loadConversation('conv-1')
     expect(restored?.parts).toEqual(parts)
+  })
+
+  it('restores a cut-off find chip without resending the unanswered call', async () => {
+    const { history, insertMessage } = setup()
+    const groups = [['Andy']]
+    const toolCallId = 'tool-1'
+    const pending = appendEvent([], {
+      type: 'tool-call',
+      call: { tool: 'find', toolCallId, groups, from: null, to: null, linksTo: null },
+    })
+    const messages: ChatTurn['responseMessages'] = [
+      {
+        role: 'assistant',
+        content: [{ type: 'tool-call', toolCallId, toolName: 'find_in_notes', input: { groups } }],
+      },
+    ]
+    const parts = appendEvent(pending, { type: 'complete', messages })
+    insertMessage({ parts: JSON.stringify(parts), responseMessages: JSON.stringify(messages) })
+
+    const restored = await history.loadConversation('conv-1')
+    expect(restored[0]?.parts).toEqual(parts)
+    expect(restored[0]?.parts[0]).toMatchObject({ result: null, error: 'Not run.' })
+    expect(buildHistory(restored)).toEqual([])
   })
 
   it('drops an unreadable row but keeps the rest', async () => {

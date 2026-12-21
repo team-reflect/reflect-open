@@ -66,7 +66,7 @@ export function chatSystemPrompt({
 
 function searchNotesGuidance(semanticSearchEnabled: boolean): string {
   const shared =
-    'To widen the net, raise its “limit” (up to 20) in one call instead of searching again. When you need the full text of several notes, pass all their paths to read_notes in one call rather than reading them one at a time.'
+    'To widen the net, raise its “limit” instead of searching again. When you need the full text of several notes, batch their paths into read_notes rather than reading them one at a time.'
   if (semanticSearchEnabled) {
     return `- search_notes matches on both keywords and meaning, so it finds relevant notes even when your wording differs from theirs — repeating a search with reordered or reworded terms returns the same notes. ${shared}`
   }

@@ -588,6 +588,25 @@ describe('ChatScreen', () => {
       .toBeInTheDocument()
   })
 
+  it('shows a failed tool call on its chip', async () => {
+    configureModel()
+    scriptTurn([
+      { type: 'tool-call', call: { tool: 'search', toolCallId: 'tool-1', query: 'atlas' } },
+      { type: 'tool-error', toolCallId: 'tool-1', message: 'index unavailable' },
+      { type: 'tool-call', call: { tool: 'read', toolCallId: 'tool-2', paths: ['notes/a.md'] } },
+      { type: 'tool-error', toolCallId: 'tool-2', message: 'file unreadable' },
+      { type: 'text-delta', text: 'I could not read your notes.' },
+      { type: 'complete', messages: [{ role: 'assistant', content: 'Done.' }] },
+    ])
+    const view = await renderChat()
+
+    await userEvent.type(view.getByLabelText('Chat message'), 'when does atlas ship?{Enter}')
+
+    await expect.element(view.getByText('Searched “atlas” — index unavailable')).toBeInTheDocument()
+    await expect.element(view.getByText('Read notes/a.md — file unreadable')).toBeInTheDocument()
+    expect(view.getByRole('button', { name: 'notes/a.md' }).query()).toBeNull()
+  })
+
   it('renders markdown as chunks arrive and keeps it mounted when the turn settles', async () => {
     configureModel()
     const nextChunk = Promise.withResolvers<void>()
