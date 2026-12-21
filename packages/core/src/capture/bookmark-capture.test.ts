@@ -129,6 +129,17 @@ describe('appendXPost with a selection', () => {
     expect(parseNote({ path: '', source: saved }).links).toHaveLength(1)
   })
 
+  it('quotes after a blockquote that holds the list, and replays once', () => {
+    const list = '> - ![](https://x.com/i/status/20)\n> - next\n'
+    const saved = appendXPost(list, quoted('One\n\nTwo'))
+    expect(saved).toBe(`${list}\n> One\n>\n> Two\n`)
+    expect(appendXPost(saved, quoted('One\n\nTwo'))).toBe(saved)
+    const inner = '- > - ![](https://x.com/i/status/20)\n- next\n'
+    const savedInner = appendXPost(inner, quoted('One'))
+    expect(savedInner).toBe('- > - ![](https://x.com/i/status/20)\n\n  > One\n- next\n')
+    expect(appendXPost(savedInner, quoted('One'))).toBe(savedInner)
+  })
+
   it('replays without quoting twice, and adds a new passage below the others', () => {
     const saved = appendXPost('', highlighted)
     expect(appendXPost(saved, highlighted)).toBe(saved)

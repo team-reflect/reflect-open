@@ -57,14 +57,16 @@ function selectionQuote(selection: string | undefined): string | undefined {
  * Inserts `quote` after the block that holds the link at `linkAt`: the list
  * item's own block when the link sits in a list (indented to its content, so
  * the list stays one list), else the top-level block (a whole table or
- * paragraph). It goes below the quotes already there, and is skipped when
- * one of them is the same passage, so a replay quotes once.
+ * paragraph). A blockquote around the link counts as one block, so the quote
+ * lands after it. It goes below the quotes already there, and is skipped
+ * when one of them is the same passage, so a replay quotes once.
  */
 function quoteUnderLink(source: string, linkAt: number, quote: string): string {
   const { body, bodyOffset } = splitFrontmatter(source)
   const tree = parseBody(body)
   const inner = tree.resolveInner(linkAt - bodyOffset, 1)
-  const container = closest(inner, LEZER_NODE_IDS.ListItem) ?? tree.topNode
+  const block = outermost(inner, LEZER_NODE_IDS.Blockquote) ?? inner
+  const container = closest(block, LEZER_NODE_IDS.ListItem) ?? tree.topNode
   let anchor = childContaining(container, inner)
   for (
     let next = anchor.nextSibling;
@@ -79,8 +81,8 @@ function quoteUnderLink(source: string, linkAt: number, quote: string): string {
   const at = bodyOffset + anchor.to
   if (container.type.id === LEZER_NODE_IDS.ListItem) {
     const lineStart = body.lastIndexOf('\n', anchor.from - 1) + 1
-    // Keep any outer `>` markers; pad the list marker to its content column.
-    const indent = body.slice(lineStart, anchor.from).replaceAll(/[^>\s]/g, ' ')
+    // Pad the list marker to the item's content column.
+    const indent = body.slice(lineStart, anchor.from).replaceAll(/\S/g, ' ')
     const indented = quote
       .split('\n')
       .map((line) => `${indent}${line}`.trimEnd())
@@ -97,6 +99,14 @@ function closest(node: SyntaxNode, typeId: number): SyntaxNode | null {
     if (current.type.id === typeId) return current
   }
   return null
+}
+
+function outermost(node: SyntaxNode, typeId: number): SyntaxNode | null {
+  let found: SyntaxNode | null = null
+  for (let current: SyntaxNode | null = node; current; current = current.parent) {
+    if (current.type.id === typeId) found = current
+  }
+  return found
 }
 
 /** The direct child of `container` that holds `node`. */
