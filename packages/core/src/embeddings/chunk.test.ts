@@ -49,7 +49,7 @@ describe('chunkNote', () => {
     ['a list without blank lines', '- An item of a long list\n'.repeat(200), /\n$/],
     ['Chinese text', '这是一个没有空格的中文句子。'.repeat(300), /。$/],
     ['words without punctuation', 'word '.repeat(1000), / $/],
-    ['text without any boundary', '😀'.repeat(2000), /😀$/u],
+    ['text without any boundary', `a${'😀'.repeat(2000)}`, /😀$/u],
   ])('splits %s', async (_name, source, end) => {
     const chunks = await chunkNote(PATH, source)
     expect(chunks.length).toBeGreaterThan(1)
