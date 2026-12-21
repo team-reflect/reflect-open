@@ -1,4 +1,5 @@
 import type { ModelMessage } from '@reflect/modules/ai'
+import { MAX_NOTE_CONTENT_CHARS, MAX_READ_NOTES } from './read-notes.ts'
 
 /**
  * The moving context window: fit a conversation's model-facing history into
@@ -39,11 +40,10 @@ const MESSAGE_OVERHEAD_TOKENS = 4
 const PRACTICAL_WINDOW_CEILING = 200_000
 
 /**
- * Reserve for what the turn adds after trimming: up to `MAX_STEPS` tool
- * round-trips, each returning up to `MAX_NOTE_CONTENT_CHARS`, plus the
- * streamed reply. A reply-only reserve would let the window overflow mid-turn.
+ * Reserve for what the turn adds after trimming, sized to one full read_notes
+ * batch. A reply-only reserve would let the window overflow mid-turn.
  */
-const TURN_RESERVE_TOKENS = 60_000
+const TURN_RESERVE_TOKENS = (MAX_READ_NOTES * MAX_NOTE_CONTENT_CHARS) / CHARS_PER_TOKEN
 
 /**
  * Spend at most this share of the budget, to absorb estimation error.

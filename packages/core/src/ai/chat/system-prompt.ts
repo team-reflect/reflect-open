@@ -1,7 +1,6 @@
 import type { CloudGraphContext } from '../../privacy/privacy-service.ts'
 import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 import { normalizeChatSystemPrompt } from '../../settings/schema.ts'
-import { MAX_READ_NOTES } from './read-notes.ts'
 
 /**
  * The grounded chat system prompt. Reflect's chat is deliberately
@@ -65,7 +64,8 @@ export function chatSystemPrompt({
 }
 
 function searchNotesGuidance(semanticSearchEnabled: boolean): string {
-  const shared = `To widen the net, raise its “limit” (up to 20) in one call instead of searching again. When you need the full text of several notes, pass their paths to read_notes in batches of up to ${MAX_READ_NOTES} rather than reading them one at a time.`
+  const shared =
+    'To widen the net, raise its “limit” instead of searching again. When you need the full text of several notes, batch their paths into read_notes rather than reading them one at a time.'
   if (semanticSearchEnabled) {
     return `- search_notes matches on both keywords and meaning, so it finds relevant notes even when your wording differs from theirs — repeating a search with reordered or reworded terms returns the same notes. ${shared}`
   }

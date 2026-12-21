@@ -15,13 +15,12 @@ import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 import type { XArchiveService } from '../../embeds/x-archive-service.ts'
 
 /**
- * The read_assets tool's executor: resolve an `assets/…` path to its stored
- * description sidecar (`<asset>.reflect.md`) and gate it for the provider.
- * The tool registration lives in `./note-tools-service`.
+ * The read_assets tool's input, output, and per-asset reader. An asset is read
+ * through its description sidecar (`<asset>.reflect.md`).
  */
 
 /**
- * Cap on assets one read_assets call returns, mirroring `MAX_READ_NOTES`.
+ * Cap on assets one read_assets call returns.
  */
 export const MAX_READ_ASSETS = 10
 
@@ -68,9 +67,7 @@ export const readAssetsInput = z.object({
     .array(z.string().min(1))
     .min(1)
     .describe(
-      'Graph-relative asset paths as they appear in note markdown, e.g. ' +
-        `["assets/photo.png"]. Reads the first ${MAX_READ_ASSETS} and returns the rest ` +
-        'in "skipped"; pass those in another call.',
+      'Graph-relative asset paths as they appear in note markdown, e.g. ["assets/photo.png"]',
     ),
 })
 

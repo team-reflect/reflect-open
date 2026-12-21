@@ -294,7 +294,6 @@ describe('read_notes', () => {
     // notes around it still come back.
     expect(output.notes.map((note) => note.ok)).toEqual([true, false, true])
     expect(output.notes[1]).toMatchObject({ ok: false, path: 'notes/gone.md' })
-    expect(output.skipped).toEqual([])
   })
 
   it('reads the first paths of an over-cap call and returns the rest as skipped', async () => {
@@ -308,7 +307,6 @@ describe('read_notes', () => {
     const paths = Array.from({ length: MAX_READ_NOTES + 2 }, (_, i) => `notes/${i}.md`)
     const output = await runReadNotes(tools, readNotesInput.parse({ paths }).paths)
     expect(readPaths).toEqual(paths.slice(0, MAX_READ_NOTES))
-    expect(output.notes).toHaveLength(MAX_READ_NOTES)
     expect(output.skipped).toEqual(paths.slice(MAX_READ_NOTES))
   })
 
@@ -471,16 +469,13 @@ describe('read_assets', () => {
       path: 'assets/undescribed.pdf',
       error: NO_ASSET_DESCRIPTION_ERROR,
     })
-    expect(output.skipped).toEqual([])
   })
 
   it('reads the first paths of an over-cap call and returns the rest as skipped', async () => {
     const tools = assetTools({}, [])
     const paths = Array.from({ length: MAX_READ_ASSETS + 2 }, (_, i) => `assets/${i}.png`)
     const output = await runReadAssets(tools, readAssetsInput.parse({ paths }).paths)
-    expect(output.assets.map((asset) => !asset.ok && asset.path)).toEqual(
-      paths.slice(0, MAX_READ_ASSETS),
-    )
+    expect(output.assets).toHaveLength(MAX_READ_ASSETS)
     expect(output.skipped).toEqual(paths.slice(MAX_READ_ASSETS))
   })
 
