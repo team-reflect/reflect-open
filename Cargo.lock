@@ -4355,7 +4355,6 @@ dependencies = [
  "git2",
  "git2-rustls",
  "git2-ssh",
- "libgit2-sys",
  "reflect-graph-io",
  "reflect-graph-paths",
  "reflect-types",

@@ -8,8 +8,6 @@ use git2::{IndexEntry, IndexTime, Oid, Repository, RepositoryInitOptions, Signat
 use reflect_graph_io::graph_gitignore;
 use reflect_types::{AppError, AppResult};
 
-use super::index_caches::remove_index_caches;
-
 /// The branch Reflect creates for new backup repos. Adopted repos keep
 /// whatever branch their HEAD already points at — nothing below hardcodes it.
 const DEFAULT_BRANCH: &str = "main";
@@ -36,16 +34,15 @@ pub(super) fn open_existing(root: &Path) -> AppResult<Repository> {
     Ok(Repository::open(root)?)
 }
 
-/// Clear a merge or rebase state this app did not start (a git CLI left it),
-/// and the caches of the CLI in the index. The working tree is untouched: its
-/// content commits like any other edit.
+/// Clear a merge or rebase state this app did not start (a git CLI left it).
+/// The working tree is untouched: its content commits like any other edit.
 pub(super) fn clear_foreign_state(repo: &Repository) -> AppResult<()> {
     let state = repo.state();
     if state != git2::RepositoryState::Clean {
         tracing::warn!(?state, "clearing a repository state this app did not start");
         repo.cleanup_state()?;
     }
-    remove_index_caches(repo)
+    Ok(())
 }
 
 /// The branch HEAD points at. Works on an unborn HEAD (where `repo.head()`

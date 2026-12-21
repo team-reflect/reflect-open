@@ -17,7 +17,6 @@ mod commit;
 mod commit_message;
 #[cfg(test)]
 mod fault;
-mod index_caches;
 mod locks;
 mod maintenance;
 mod merge;

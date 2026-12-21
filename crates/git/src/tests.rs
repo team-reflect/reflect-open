@@ -1033,29 +1033,6 @@ fn rename_rename_conflict_keeps_both_names_and_confirms_the_removal() {
 }
 
 #[test]
-fn commit_removes_the_fsmonitor_cache_of_the_git_cli() {
-    let fixture = fixture();
-    let root = &fixture.graph_a;
-    commit_file(root, "notes/a.md", "# A\n", false);
-    let path = root.join(".git/index");
-    let mut index = fs::read(&path).unwrap();
-    // An all-zero checksum is valid, as with `index.skipHash` in Git.
-    index.truncate(index.len() - 20);
-    index.extend(b"FSMN\0\0\0\x04data");
-    index.extend([0; 20]);
-    fs::write(&path, index).unwrap();
-
-    commit_file(root, "notes/b.md", "# B\n", false);
-
-    let index = fs::read(&path).unwrap();
-    assert!(!index.windows(4).any(|bytes| bytes == b"FSMN"));
-    assert_eq!(
-        head_tree_paths(root),
-        [".gitignore", "notes/a.md", "notes/b.md"]
-    );
-}
-
-#[test]
 fn fetch_from_a_remote_with_another_object_format_names_the_formats() {
     let sha1 = fixture();
     let sha256 = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
