@@ -241,6 +241,46 @@ fn a_touched_file_is_hashed_once() {
     assert_eq!(entry.mtime.seconds(), 1_700_000_000);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_case_only_rename_keeps_the_tracked_spelling() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/foo.md", "# Foo\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    fs::rename(root.join("notes/foo.md"), root.join("notes/Foo.md")).unwrap();
+
+    let outcome = commit_all(root, "renamed", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+    let paths = head_tree_paths(root);
+    assert!(paths.contains(&"notes/foo.md".to_string()), "{paths:?}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_case_only_rename_merges_with_an_edit_on_the_other_device() {
+    let fixture = fixture();
+    let root_a = &fixture.graph_a;
+    write(root_a, "notes/foo.md", "# Foo\n\none\n\ntwo\n\nthree\n");
+    commit_all(root_a, "base", MAX_FILE_BYTES).unwrap();
+    push(root_a, None).unwrap();
+    let root_b = second_device(&fixture);
+    write(&root_b, "notes/foo.md", "# Foo\n\none\n\ntwo\n\nbravo\n");
+    commit_all(&root_b, "b edit", MAX_FILE_BYTES).unwrap();
+    push(&root_b, None).unwrap();
+
+    fs::rename(root_a.join("notes/foo.md"), root_a.join("notes/Foo.md")).unwrap();
+    commit_all(root_a, "renamed", MAX_FILE_BYTES).unwrap();
+    write(root_a, "notes/Foo.md", "# Foo\n\nalpha\n\ntwo\n\nthree\n");
+    fetch(root_a, None).unwrap();
+    pull_all(root_a, "a edit", MAX_FILE_BYTES).unwrap();
+
+    let merged = head_blob(root_a, "notes/foo.md");
+    assert!(merged.contains("alpha"), "{merged}");
+    assert!(merged.contains("bravo"), "{merged}");
+}
+
 #[test]
 fn tracked_reflect_entries_are_dropped_from_the_next_commit() {
     // A repository adopted from another tool already tracked the runtime

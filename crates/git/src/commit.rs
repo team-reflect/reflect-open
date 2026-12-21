@@ -1,6 +1,5 @@
 //! Stage-everything commit with the large-file guardrail.
 
-use std::collections::HashMap;
 use std::fs::Metadata;
 use std::path::Path;
 use std::time::{Duration, Instant, UNIX_EPOCH};
@@ -91,10 +90,7 @@ fn stage_all_with_size_guard(
     max_file_bytes: u64,
 ) -> AppResult<Vec<SkippedFile>> {
     let started = Instant::now();
-    let before: HashMap<Vec<u8>, IndexEntry> = index
-        .iter()
-        .map(|entry| (entry.path.clone(), entry))
-        .collect();
+    let before: Vec<IndexEntry> = index.iter().collect();
 
     let mut options = DiffOptions::new();
     options
@@ -107,6 +103,7 @@ fn stage_all_with_size_guard(
         .update_index(true);
     let diff = repo.diff_index_to_workdir(Some(index), Some(&mut options))?;
     log_scan(&before, index, started.elapsed());
+    keep_tracked_spelling(&before, index)?;
 
     let mut skipped = Vec::new();
     for delta in diff.deltas() {
@@ -122,11 +119,9 @@ fn stage_all_with_size_guard(
         match root.join(path).metadata() {
             Ok(meta) if meta.is_file() && meta.len() >= max_file_bytes => {
                 // An oversized file that is unchanged is skipped silently.
-                if !delta
-                    .old_file()
-                    .path_bytes()
-                    .and_then(|path| before.get(path))
-                    .is_some_and(|entry| matches_stat(entry, &meta))
+                if !index
+                    .get_path(path, 0)
+                    .is_some_and(|entry| matches_stat(&entry, &meta))
                 {
                     skipped.push(SkippedFile {
                         path: to_slash_lossy(path),
@@ -139,6 +134,29 @@ fn stage_all_with_size_guard(
     }
     index.write()?;
     Ok(skipped)
+}
+
+/// Restore the path of each index entry that the scan renamed. On a
+/// case-insensitive disk, `update_index` replaces the tracked spelling of a
+/// path with the spelling on disk.
+fn keep_tracked_spelling(before: &[IndexEntry], index: &mut Index) -> AppResult<()> {
+    let respelled: Vec<IndexEntry> = before
+        .iter()
+        .zip(index.iter())
+        .filter(|(old, new)| old.path != new.path)
+        .map(|(old, new)| IndexEntry {
+            path: old.path.clone(),
+            ..new
+        })
+        .collect();
+    if respelled.is_empty() {
+        return Ok(());
+    }
+    for entry in &respelled {
+        index.add(entry)?;
+    }
+    index.write()?;
+    Ok(())
 }
 
 /// Whether size and mtime (nanoseconds when the index has them) of `meta`
@@ -155,14 +173,11 @@ fn matches_stat(entry: &IndexEntry, meta: &Metadata) -> bool {
         && (entry.mtime.nanoseconds() == 0 || entry.mtime.nanoseconds() == nsecs)
 }
 
-/// Log the duration of a scan, how many unchanged files it hashed, and which
-/// stat fields of their index entries were out of date.
-fn log_scan(before: &HashMap<Vec<u8>, IndexEntry>, index: &Index, elapsed: Duration) {
+/// Log the duration of a scan, how many index entries got new stat data, and
+/// which stat fields were out of date.
+fn log_scan(before: &[IndexEntry], index: &Index, elapsed: Duration) {
     let (mut refreshed, mut size, mut mtime, mut ctime, mut inode, mut owner) = (0, 0, 0, 0, 0, 0);
-    for new in index.iter() {
-        let Some(old) = before.get(&new.path) else {
-            continue;
-        };
+    for (old, new) in before.iter().zip(index.iter()) {
         let changed = [
             (&mut size, old.file_size != new.file_size),
             (&mut mtime, old.mtime != new.mtime),
