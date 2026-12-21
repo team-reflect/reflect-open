@@ -42,7 +42,7 @@ describe('chatSystemPrompt', () => {
     })
     expect(prompt).toContain('search_notes matches on both keywords and meaning')
     expect(prompt).toContain('raise its “limit” (up to 20) in one call')
-    expect(prompt).toContain('pass all their paths to read_notes in one call')
+    expect(prompt).toContain('pass their paths to read_notes in batches of up to 10')
     expect(prompt).toContain('limited number of tool rounds')
   })
 

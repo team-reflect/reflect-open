@@ -23,8 +23,18 @@ import type {
 } from '../../privacy/privacy-service.ts'
 import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 import type { XArchiveService } from '../../embeds/x-archive-service.ts'
-import { buildReadOneAsset, readAssetsInput, type ReadAssetsOutput } from './read-assets.ts'
-import { buildReadOneNote, readNotesInput, type ReadNotesOutput } from './read-notes.ts'
+import {
+  buildReadOneAsset,
+  MAX_READ_ASSETS,
+  readAssetsInput,
+  type ReadAssetsOutput,
+} from './read-assets.ts'
+import {
+  buildReadOneNote,
+  MAX_READ_NOTES,
+  readNotesInput,
+  type ReadNotesOutput,
+} from './read-notes.ts'
 
 /**
  * The read-only note tools the chat model can call, plus everything else that
@@ -287,11 +297,14 @@ class NoteToolsServiceImpl implements NoteToolsService {
         providerOptions: NOTE_TOOLS_PROVIDER_OPTIONS,
         description:
           'Read the full markdown content of one or more notes by their graph-relative ' +
-          'paths (from search_notes results). Pass every note you need in a single call ' +
-          'rather than reading them one at a time. Private notes cannot be read.',
+          `paths (from search_notes results). Pass up to ${MAX_READ_NOTES} paths per call, and ` +
+          'split a longer list across several calls. Private notes cannot be read.',
         inputSchema: readNotesInput,
         execute: async ({ paths }): Promise<ReadNotesOutput> => {
-          return { notes: await Promise.all(paths.map(readOneNote)) }
+          return {
+            notes: await Promise.all(paths.slice(0, MAX_READ_NOTES).map(readOneNote)),
+            skipped: paths.slice(MAX_READ_NOTES),
+          }
         },
       },
 
@@ -301,11 +314,14 @@ class NoteToolsServiceImpl implements NoteToolsService {
           'Read the stored text description and OCR transcription of image or PDF ' +
           'attachments that notes embed as assets/… markdown links, e.g. ' +
           '![sketch](assets/sketch.png). Returns descriptive text about each file, not ' +
-          'the file itself. Pass every attachment you need in a single call. ' +
-          'Attachments of private notes cannot be read.',
+          `the file itself. Pass up to ${MAX_READ_ASSETS} paths per call, and split a longer ` +
+          'list across several calls. Attachments of private notes cannot be read.',
         inputSchema: readAssetsInput,
         execute: async ({ paths }): Promise<ReadAssetsOutput> => {
-          return { assets: await Promise.all(paths.map(readOneAsset)) }
+          return {
+            assets: await Promise.all(paths.slice(0, MAX_READ_ASSETS).map(readOneAsset)),
+            skipped: paths.slice(MAX_READ_ASSETS),
+          }
         },
       },
     }

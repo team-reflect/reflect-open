@@ -34,20 +34,24 @@ export type ReadNoteResult =
   | { ok: false; path: string; error: string }
 
 /**
- * The read_notes output: one {@link ReadNoteResult} per requested path, in order.
+ * The read_notes output: one {@link ReadNoteResult} per path read, in order.
  */
 export interface ReadNotesOutput {
   notes: ReadNoteResult[]
+  /**
+   * Requested paths past {@link MAX_READ_NOTES}, not read.
+   */
+  skipped: string[]
 }
 
 export const readNotesInput = z.object({
   paths: z
     .array(z.string().min(1))
     .min(1)
-    .max(MAX_READ_NOTES)
     .describe(
       'Graph-relative note paths to read, e.g. ["notes/abc.md"] (from search_notes ' +
-        `results). Pass every note you need in one call, up to ${MAX_READ_NOTES}.`,
+        `results). Reads the first ${MAX_READ_NOTES} and returns the rest in "skipped"; ` +
+        'pass those in another call.',
     ),
 })
 
