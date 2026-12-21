@@ -71,3 +71,15 @@ it.each([true, false])('preserves the like kind with snapshot available=%s', asy
     shouldAdmit,
   )
 })
+
+it('carries the selection', async () => {
+  await saveXPost(1, '123', '2026-09-14T00:00:00Z', { selection: 'Highlighted' })
+  expect(enqueueCapture).toHaveBeenCalledWith(
+    {
+      envelope: expect.objectContaining({
+        selection: 'Highlighted',
+      }) as ExtensionCaptureWire['envelope'],
+    },
+    undefined,
+  )
+})

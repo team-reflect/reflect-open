@@ -6,6 +6,7 @@ import { enqueueCapture, flushQueue } from './flush.ts'
 interface SaveXPostOptions {
   kind?: XPostKind
   shouldAdmit?: () => Promise<boolean>
+  selection?: string | undefined
 }
 
 export async function saveXPost(
@@ -39,6 +40,7 @@ export async function saveXPost(
     id: crypto.randomUUID(),
     source: 'extension',
     capturedAt,
+    selection: options.selection,
     ...(post ? { data: post } : { postId }),
   })
   await enqueueCapture({ envelope }, options.shouldAdmit)

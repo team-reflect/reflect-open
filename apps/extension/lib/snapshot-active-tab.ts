@@ -23,6 +23,26 @@ async function currentTabFor(tab: Browser.tabs.Tab): Promise<Browser.tabs.Tab | 
 }
 
 /**
+ * The text selected in a tab, or undefined when nothing is selected, the page
+ * cannot be read, or the tab no longer shows `expectedUrl`.
+ */
+export async function readSelection(
+  tabId: number,
+  expectedUrl: string,
+): Promise<string | undefined> {
+  try {
+    const [injection] = await browser.scripting.executeScript({
+      target: { tabId },
+      func: () => ({ url: location.href, text: window.getSelection()?.toString() ?? '' }),
+    })
+    const page = injection?.result
+    return page && samePageUrl(page.url, expectedUrl) && page.text.trim() ? page.text : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Snapshot a tab: URL + title from the tab, an optional screenshot,
  * and the page's current selection. Chrome-restricted pages degrade to URL +
  * title when possible, and non-http(s) pages are rejected.
@@ -52,19 +72,7 @@ export async function snapshotTab(tab: Browser.tabs.Tab | undefined): Promise<Ca
     }
   }
 
-  let selection: string | undefined
-  if (canReadLivePage && currentTab.id !== undefined) {
-    try {
-      const [result] = await browser.scripting.executeScript({
-        target: { tabId: currentTab.id },
-        func: () => window.getSelection()?.toString() ?? '',
-      })
-      const text = result?.result
-      selection = typeof text === 'string' && text.trim() !== '' ? text : undefined
-    } catch {
-      selection = undefined
-    }
-  }
+  const selection = canReadLivePage ? await readSelection(tab.id, tab.url) : undefined
 
   return {
     status: 'ready',

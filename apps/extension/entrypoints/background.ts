@@ -9,7 +9,7 @@ import { enqueueCapture, flushQueue } from '@/lib/flush'
 import { isFlushRequest } from '@/lib/messages'
 import { readIncludePageTextPreference } from '@/lib/popup-preferences'
 import { saveCapture } from '@/lib/save-capture'
-import { snapshotTab } from '@/lib/snapshot-active-tab'
+import { readSelection, snapshotTab } from '@/lib/snapshot-active-tab'
 import { registerXPostObserver } from '@/lib/x-post-capture'
 import { tryExtractPageText } from './popup/extract-page-text.ts'
 
@@ -26,8 +26,9 @@ const RETRY_PERIOD_MINUTES = 15
 
 async function saveTabWithDefaults(tab: Parameters<typeof snapshotTab>[0]): Promise<void> {
   const postId = tab?.url ? parseXPostId(tab.url) : undefined
-  if (postId && tab?.id !== undefined) {
-    await saveXPost(tab.id, postId)
+  if (postId && tab?.id !== undefined && tab.url) {
+    const selection = await readSelection(tab.id, tab.url)
+    await saveXPost(tab.id, postId, undefined, { selection })
     return
   }
   const captured = await snapshotTab(tab)
@@ -65,10 +66,12 @@ export default defineBackground(() => {
           type: z.literal('x-archive:save'),
           tabId: z.number().int().nonnegative(),
           postId: postIdSchema,
+          selection: z.string().optional(),
         })
         .safeParse(message)
       if (save.success) {
-        saveXPost(save.data.tabId, save.data.postId).then(
+        const { tabId, postId, selection } = save.data
+        saveXPost(tabId, postId, undefined, { selection }).then(
           () => sendResponse({ ok: true }),
           (error: unknown) => {
             sendResponse({
