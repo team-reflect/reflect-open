@@ -26,6 +26,12 @@ const MENUS_BODY =
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
   '0.23.0': [
     {
+      id: 'faster-git-sync',
+      title: 'Faster Git sync',
+      body: 'Syncing with Git now takes less time, most of all when you have many notes and attachments.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
       id: 'ai-models-2026-12-22',
       title: 'New AI models',
       body: 'Now available: Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Gemini 4 Neon, GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6.2 Sol.',
