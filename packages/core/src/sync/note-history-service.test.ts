@@ -27,8 +27,8 @@ const REVISION: NoteRevision = {
   summary: 'Update Atlas',
 }
 
-function setup(options?: { open?: boolean; liveContent?: string }) {
-  const files = createTestNoteFileService({ files: { [PATH]: NOW } })
+function setup(options?: { open?: boolean; liveContent?: string; files?: Record<string, string> }) {
+  const files = createTestNoteFileService({ files: options?.files ?? { [PATH]: NOW } })
   const graphSession = createTestGraphSessionService(
     options?.open === false ? undefined : { graph: { generation: 4 } },
   )
@@ -147,6 +147,18 @@ describe('createNoteHistoryService', () => {
     await service.restore(PATH, REVISION)
 
     expect(session?.liveContent()).toBe('---\nid: 01j\nprivate: true\n---\n\n# Atlas\n\nthen\n')
+  })
+
+  it('keeps the frontmatter when the closing fence ends the file', async () => {
+    const fenceOnly = '---\nid: 01j\nprivate: true\n---'
+    const { service, files, setHead } = setup({ files: { [PATH]: fenceOnly } })
+    setHead(fenceOnly)
+
+    await service.restore(PATH, REVISION)
+
+    await expect(files.read(PATH, 4)).resolves.toBe(
+      '---\nid: 01j\nprivate: true\n---\n# Atlas\n\nthen\n',
+    )
   })
 
   it('waits for the pre-restore commit before it writes', async () => {

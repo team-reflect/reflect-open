@@ -141,7 +141,9 @@ fn path_in_parent(
         return Ok(Some(path.to_string()));
     }
     let mut diff = repo.diff_tree_to_tree(Some(parent_tree), Some(tree), None)?;
-    diff.find_similar(None)?;
+    // Explicit, so a repository's `diff.renames = false` can't end the history
+    // at a rename.
+    diff.find_similar(Some(git2::DiffFindOptions::new().renames(true)))?;
     Ok(diff
         .deltas()
         .filter(|delta| delta.status() == Delta::Renamed)
@@ -264,6 +266,16 @@ mod history_tests {
 
     #[test]
     fn follows_a_rename_into_older_revisions() {
+        assert_follows_rename(None);
+    }
+
+    #[test]
+    fn follows_a_rename_when_the_repository_disables_rename_detection() {
+        assert_follows_rename(Some(false));
+    }
+
+    /// A rename is followed into older revisions whatever `diff.renames` says.
+    fn assert_follows_rename(diff_renames: Option<bool>) {
         let fixture = fixture();
         let root = &fixture.graph_a;
         let body = "A long enough body that the file stays similar across the rename.\n";
@@ -273,6 +285,14 @@ mod history_tests {
             &format!("---\nid: 01j\n---\n# Untitled\n\n{body}"),
         );
         let born = commit(root);
+        if let Some(renames) = diff_renames {
+            git2::Repository::open(root)
+                .unwrap()
+                .config()
+                .unwrap()
+                .set_bool("diff.renames", renames)
+                .unwrap();
+        }
         // A title edit renames the file (Plan 17): both land in one commit.
         fs::remove_file(root.join("notes/01j.md")).unwrap();
         write(

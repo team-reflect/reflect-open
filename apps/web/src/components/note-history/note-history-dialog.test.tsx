@@ -25,7 +25,7 @@ const OLDER: NoteRevision = {
   summary: 'Add Untitled',
 }
 const TEXT: Record<string, string> = {
-  b2: '---\nid: 01j\n---\n# Atlas\n\nnewer words\n',
+  b2: '---\nid: 01j\n---\n# Atlas\n\nnewer words\n\n![plan](attachments/plan.png)\n',
   a1: '---\nid: 01j\n---\n# Untitled\n\nolder words\n',
 }
 
@@ -74,6 +74,15 @@ describe('NoteHistoryDialog', () => {
     await expect
       .element(page.getByRole('option', { name: /Add Untitled/ }))
       .toHaveAttribute('aria-selected', 'true')
+  })
+
+  it("shows the revision's images from the graph", async () => {
+    await renderHistory()
+    await userEvent.click(page.getByRole('button', { name: 'Note history' }))
+
+    await expect
+      .element(page.getByRole('dialog').getByRole('img', { name: 'plan' }))
+      .toHaveAttribute('src', expect.stringContaining('reflect-asset://'))
   })
 
   it('restores the selected revision and closes', async () => {

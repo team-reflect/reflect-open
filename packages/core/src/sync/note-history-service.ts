@@ -91,7 +91,11 @@ class NoteHistoryServiceImpl implements NoteHistoryService {
         if (!sameNoteText(current, committed)) {
           throw new AppError('io', 'Couldn’t save the current version to history first')
         }
-        return current.slice(0, splitFrontmatter(current).bodyOffset) + body
+        const header = current.slice(0, splitFrontmatter(current).bodyOffset)
+        // A closing fence at the very end of the file has no newline after it;
+        // without one the body would run into the fence and the frontmatter,
+        // `private` included, would stop parsing.
+        return (header === '' || header.endsWith('\n') ? header : `${header}\n`) + body
       },
       { generation },
     )
