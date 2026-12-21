@@ -45,6 +45,21 @@ describe('chunkNote', () => {
     }
   })
 
+  it.each([
+    ['a list without blank lines', '- An item of a long list\n'.repeat(200), /\n$/],
+    ['Chinese text', '这是一个没有空格的中文句子。'.repeat(300), /。$/],
+    ['words without punctuation', 'word '.repeat(1000), / $/],
+    ['text without any boundary', '😀'.repeat(2000), /😀$/u],
+  ])('splits %s', async (_name, source, end) => {
+    const chunks = await chunkNote(PATH, source)
+    expect(chunks.length).toBeGreaterThan(1)
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeLessThanOrEqual(1500)
+      expect(chunk.text).toMatch(end)
+    }
+    expect(chunks.map((chunk) => chunk.text).join('')).toBe(source)
+  })
+
   it('skips frontmatter and handles heading-less notes', async () => {
     const source = '---\ntitle: Meta\n---\n\nJust a body without headings.\n'
     const chunks = await chunkNote(PATH, source)

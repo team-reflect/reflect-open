@@ -32,6 +32,28 @@ const TARGET_CHARS = 1000
  * A trailing chunk smaller than this merges into its predecessor.
  */
 const MIN_CHARS = 200
+/**
+ * A longer run without a sentence boundary (a list, Chinese text) is cut into
+ * pieces: the embedding model ignores the end of a chunk above its window.
+ */
+const MAX_SPAN_CHARS = 1000
+const PIECE_CHARS = 500
+
+/**
+ * Where to end the piece of `text` that starts at `from`: after its last line,
+ * else its last Chinese sentence, else its last word, else at full length.
+ */
+function pieceEnd(text: string, from: number): number {
+  const piece = text.slice(from, from + PIECE_CHARS)
+  for (const boundary of [/\n/g, /[。！？；]/g, /\s/g]) {
+    const last = [...piece.matchAll(boundary)].at(-1)
+    if (last !== undefined) {
+      return from + last.index + 1
+    }
+  }
+  const splitsPair = /[\uD800-\uDBFF]$/.test(piece)
+  return from + piece.length - (splitsPair ? 1 : 0)
+}
 
 /**
  * Sentence-ish boundaries: end punctuation and space, or a blank line.
@@ -39,14 +61,23 @@ const MIN_CHARS = 200
 function sentenceSpans(text: string, base: number): Array<{ from: number; to: number }> {
   const spans: Array<{ from: number; to: number }> = []
   let start = 0
-  const breaks = /[.!?][)"'”]?\s+|\n{2,}/g
-  for (const match of text.matchAll(breaks)) {
-    const end = match.index + match[0].length
+  const push = (end: number): void => {
+    if (end - start > MAX_SPAN_CHARS) {
+      while (end - start > PIECE_CHARS) {
+        const cut = pieceEnd(text, start)
+        spans.push({ from: base + start, to: base + cut })
+        start = cut
+      }
+    }
     spans.push({ from: base + start, to: base + end })
     start = end
   }
+  const breaks = /[.!?][)"'”]?\s+|\n{2,}/g
+  for (const match of text.matchAll(breaks)) {
+    push(match.index + match[0].length)
+  }
   if (start < text.length) {
-    spans.push({ from: base + start, to: base + text.length })
+    push(text.length)
   }
   return spans
 }
