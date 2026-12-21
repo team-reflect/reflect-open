@@ -33,26 +33,24 @@ const TARGET_CHARS = 1000
  */
 const MIN_CHARS = 200
 /**
- * A longer run without a sentence boundary (a list, Chinese text) is cut into
- * pieces: the embedding model ignores the end of a chunk above its window.
+ * Units for text above {@link TARGET_CHARS}, largest first. The locale is
+ * fixed, so chunks do not depend on the device language.
  */
-const MAX_SPAN_CHARS = 1000
-const PIECE_CHARS = 500
+const SEGMENTERS = (['sentence', 'word', 'grapheme'] as const).map(
+  (granularity) => new Intl.Segmenter('en', { granularity }),
+)
 
 /**
- * Where to end the piece of `text` that starts at `from`: after its last line,
- * else its last Chinese or Japanese sentence, else its last word, else at full length.
+ * Split `text` into the largest units that fit {@link TARGET_CHARS}.
  */
-function pieceEnd(text: string, from: number): number {
-  const piece = text.slice(from, from + PIECE_CHARS)
-  for (const boundary of [/\n/g, /[。！？；]/g, /\s/g]) {
-    const last = [...piece.matchAll(boundary)].at(-1)
-    if (last !== undefined) {
-      return from + last.index + 1
-    }
+function* splitLongText(text: string, [segmenter, ...smaller] = SEGMENTERS): Generator<string> {
+  if (text.length <= TARGET_CHARS || segmenter === undefined) {
+    yield text
+    return
   }
-  const splitsPair = /[\uD800-\uDBFF]$/.test(piece)
-  return from + piece.length - (splitsPair ? 1 : 0)
+  for (const { segment } of segmenter.segment(text)) {
+    yield* splitLongText(segment, smaller)
+  }
 }
 
 /**
@@ -62,15 +60,10 @@ function sentenceSpans(text: string, base: number): Array<{ from: number; to: nu
   const spans: Array<{ from: number; to: number }> = []
   let start = 0
   const push = (end: number): void => {
-    if (end - start > MAX_SPAN_CHARS) {
-      while (end - start > PIECE_CHARS + MIN_CHARS) {
-        const cut = pieceEnd(text, start)
-        spans.push({ from: base + start, to: base + cut })
-        start = cut
-      }
+    for (const part of splitLongText(text.slice(start, end))) {
+      spans.push({ from: base + start, to: base + start + part.length })
+      start += part.length
     }
-    spans.push({ from: base + start, to: base + end })
-    start = end
   }
   const breaks = /[.!?][)"'”]?\s+|\n{2,}/g
   for (const match of text.matchAll(breaks)) {
