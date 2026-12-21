@@ -59,7 +59,7 @@ type GoogleModelId = KnownId<Parameters<GoogleProvider>[0]>
 type OpenAIModelId = KnownId<Parameters<OpenAIProvider>[0]>
 
 // https://developers.openai.com/api/docs/models/all
-// https://github.com/vercel/ai/blob/@ai-sdk/openai@4.0.134/packages/openai/src/openai-model-catalog.ts#L194
+// https://github.com/vercel/ai/blob/@ai-sdk/openai@4.0.134/packages/openai/src/openai-model-catalog.ts#L193
 const OPENAI_MODELS: NonEmptyArray<AiModelOption<OpenAIModelId>> = [
   { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', contextWindow: 1_000_000 },
   { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', contextWindow: 1_000_000 },
@@ -77,24 +77,28 @@ const OPENAI_MODELS: NonEmptyArray<AiModelOption<OpenAIModelId>> = [
 ]
 
 // https://platform.claude.com/docs/en/models/overview
-// https://github.com/vercel/ai/blob/ai@7.0.173/packages/anthropic/src/anthropic-model-catalog.ts#L251
+// https://github.com/vercel/ai/blob/@ai-sdk/anthropic@4.0.125/packages/anthropic/src/anthropic-model-catalog.ts#L185
+// @ts-expect-error Remove when @ai-sdk/anthropic lists Claude Opus 5.6 and Sonnet 5.6.
 const ANTHROPIC_MODELS: NonEmptyArray<AiModelOption<AnthropicModelId>> = [
   { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', contextWindow: 1_000_000 },
   { id: 'claude-fable-5-1', label: 'Claude Fable 5.1', contextWindow: 1_000_000 },
+  { id: 'claude-opus-5-6', label: 'Claude Opus 5.6', contextWindow: 1_000_000 },
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', contextWindow: 1_000_000 },
   { id: 'claude-fable-5', label: 'Claude Fable 5', contextWindow: 1_000_000 },
   { id: 'claude-opus-5', label: 'Claude Opus 5', contextWindow: 1_000_000 },
   { id: 'claude-opus-4-8', label: 'Claude Opus 4.8', contextWindow: 1_000_000 },
+  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', contextWindow: 1_000_000 },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', contextWindow: 1_000_000 },
   { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', contextWindow: 1_000_000 },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', contextWindow: 1_000_000 },
   { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', contextWindow: 200_000 },
 ]
 
-// https://github.com/vercel/ai/blob/@ai-sdk/google@4.0.138/packages/google/src/google-model-catalog.ts#L370
+// https://github.com/vercel/ai/blob/@ai-sdk/google@4.0.146/packages/google/src/google-model-catalog.ts#L206
 const GOOGLE_MODELS: NonEmptyArray<AiModelOption<GoogleModelId>> = [
   { id: 'gemini-pro-latest', label: 'Gemini Pro Latest', contextWindow: 1_000_000 },
   { id: 'gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
+  { id: 'gemini-helium', label: 'Gemini Helium', contextWindow: 1_000_000 },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', contextWindow: 1_000_000 },
   { id: 'gemini-4-argon', label: 'Gemini 4 Argon', contextWindow: 1_000_000 },
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', contextWindow: 1_000_000 },
@@ -151,7 +155,18 @@ export const API_KEY_AI_PROVIDERS: NonEmptyArray<AiProviderInfo<ApiKeyAiProvider
       { id: 'openai/gpt-6.1-sol', label: 'GPT-6.1 Sol', contextWindow: 1_000_000 },
       { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', contextWindow: 1_000_000 },
       { id: 'openai/gpt-5.6-sol', label: 'GPT-5.6 Sol', contextWindow: 1_000_000 },
+      {
+        id: 'anthropic/claude-opus-5.6',
+        label: 'Claude Opus 5.6',
+        contextWindow: 1_000_000,
+      },
+      {
+        id: 'anthropic/claude-sonnet-5.6',
+        label: 'Claude Sonnet 5.6',
+        contextWindow: 1_000_000,
+      },
       { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon', contextWindow: 1_000_000 },
+      { id: 'google/gemini-helium', label: 'Gemini Helium', contextWindow: 1_000_000 },
     ],
   },
   {
