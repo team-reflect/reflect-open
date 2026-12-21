@@ -79,7 +79,7 @@ js-sys = "0.3.103"
 jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 jni = "0.22.4"
 keyring-core = "1.0.1"
-libgit2-sys = "0.18.8"
+libgit2-sys = "0.18.9"
 # The default features add OpenMP and llama.cpp's `common` library, which the
 # embedding runtime does not use.
 llama-cpp-2 = { version = "0.1.161", default-features = false }
@@ -137,7 +137,7 @@ tokio = "1.54.1"
 tracing = "0.1.44"
 trash = "5.3.0"
 unicode-normalization = "0.1.26"
-ureq = { version = "3.5.2", default-features = false }
+ureq = { version = "3.6.0", default-features = false }
 url = "2.5.9"
 urlpattern = "0.6.0"
 uuid = { version = "1.29.3", features = ["v4"] }
