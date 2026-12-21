@@ -75,11 +75,12 @@ export function useSuggestedBacklinks(path: string): SuggestedBacklinks {
     // here, even before the index catches up; a refused one comes back with
     // fresh offsets. A list nobody shows any more (the user moved to another
     // note, or another graph) is forgotten rather than re-read: the service
-    // reads the open graph, and the next mount loads it fresh. Both steps
-    // cancel a fetch that read the source before the write.
+    // reads the open graph, and the next mount loads it fresh.
     onSettled: async () => {
       const queryKey = queryKeys.suggestedBacklinks.all
       queryClient.removeQueries({ queryKey, type: 'inactive' })
+      // Invalidation alone reuses a pending first fetch with no cached data.
+      await queryClient.cancelQueries({ queryKey })
       await queryClient.invalidateQueries({ queryKey })
     },
   })

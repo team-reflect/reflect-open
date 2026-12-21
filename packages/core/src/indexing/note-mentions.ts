@@ -267,6 +267,7 @@ function nameSpans(
       // backslash (a path segment or an escape), or inside plain brackets.
       before === '!' ||
       before === '\\' ||
+      after === '\\' ||
       before === '[' ||
       after === ']' ||
       // `[[name]](...)` and `[[name]][...]` can become Markdown links.

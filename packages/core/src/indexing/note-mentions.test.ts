@@ -111,7 +111,7 @@ describe('findNoteMentions', () => {
   it('judges word boundaries by the text a reader sees, past emphasis marks and escapes', () => {
     // "Acmes", "snake_Acme" and "Acme_v2" as rendered: longer words, not mentions.
     expect(mentionTexts('Acme*s* and **Acme**s, then **Acme**.\n', ['Acme'])).toEqual(['Acme'])
-    expect(mentionTexts('snake\\_Acme, Acme\\_v2, Acme\\*.\n', ['Acme'])).toEqual(['Acme'])
+    expect(mentionTexts('snake\\_Acme, Acme\\_v2, Acme\\*.\n', ['Acme'])).toEqual([])
   })
 
   it('matches a name whether its accents are stored composed or decomposed', () => {
@@ -160,6 +160,8 @@ describe('findNoteMentions', () => {
   })
 
   it('skips a name glued to a backslash: a path segment, not a mention', () => {
+    expect(mentionTexts('Acme\\config.json', ['Acme'])).toEqual([])
+    expect(mentionTexts('Acme \\ x', ['Acme'])).toEqual(['Acme'])
     expect(mentionTexts('Files in C:\\Users\\Alice\\docs, ask Alice.\n', ['Alice'])).toEqual([
       'Alice',
     ])

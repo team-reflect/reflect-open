@@ -139,6 +139,31 @@ describe('SuggestedBacklinksSection', () => {
     await view.unmount()
   })
 
+  it('discards a first fetch that started before a link settled', async () => {
+    const write = Promise.withResolvers<void>()
+    const firstFetch = Promise.withResolvers<SuggestedBacklink[]>()
+    linkMention.mockReturnValueOnce(write.promise)
+    getSuggestedBacklinks
+      .mockResolvedValueOnce([meetingMention])
+      .mockReturnValueOnce(firstFetch.promise)
+      .mockResolvedValue([])
+    const view = await renderSection('notes/roadmap.md')
+
+    await view.getByRole('button', { name: 'Link “roadmap” in Meeting Notes' }).click()
+    await vi.waitFor(() => expect(linkMention).toHaveBeenCalled())
+    await view.rerender(<SuggestedBacklinksSection path="notes/plans.md" />)
+    await vi.waitFor(() => expect(getSuggestedBacklinks).toHaveBeenCalledWith('notes/plans.md'))
+
+    write.resolve()
+    await vi.waitFor(() => expect(getSuggestedBacklinks).toHaveBeenCalledTimes(3))
+    firstFetch.resolve([meetingMention])
+    await vi.waitFor(() => expect(view.queryClient.isMutating()).toBe(0))
+    expect(
+      view.queryClient.getQueryData(queryKeys.suggestedBacklinks.note('/g', 'notes/plans.md')),
+    ).toEqual([])
+    await view.unmount()
+  })
+
   it('settles a link made on another note, re-reading the list on screen', async () => {
     let finishLink: () => void = noop
     linkMention.mockImplementation(async () => {
