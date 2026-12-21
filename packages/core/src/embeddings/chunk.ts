@@ -41,7 +41,7 @@ const PIECE_CHARS = 500
 
 /**
  * Where to end the piece of `text` that starts at `from`: after its last line,
- * else its last Chinese sentence, else its last word, else at full length.
+ * else its last Chinese or Japanese sentence, else its last word, else at full length.
  */
 function pieceEnd(text: string, from: number): number {
   const piece = text.slice(from, from + PIECE_CHARS)
@@ -63,7 +63,7 @@ function sentenceSpans(text: string, base: number): Array<{ from: number; to: nu
   let start = 0
   const push = (end: number): void => {
     if (end - start > MAX_SPAN_CHARS) {
-      while (end - start > PIECE_CHARS) {
+      while (end - start > PIECE_CHARS + MIN_CHARS) {
         const cut = pieceEnd(text, start)
         spans.push({ from: base + start, to: base + cut })
         start = cut

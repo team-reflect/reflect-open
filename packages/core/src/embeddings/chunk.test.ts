@@ -46,18 +46,32 @@ describe('chunkNote', () => {
   })
 
   it.each([
-    ['a list without blank lines', '- An item of a long list\n'.repeat(200), /\n$/],
+    ['a list without blank lines', '- 买牛奶。再买一些面包\n'.repeat(300), /\n$/],
     ['Chinese text', '这是一个没有空格的中文句子。'.repeat(300), /。$/],
-    ['words without punctuation', 'word '.repeat(1000), / $/],
+    ['words without punctuation', 'words '.repeat(900), / $/],
     ['text without any boundary', `a${'😀'.repeat(2000)}`, /😀$/u],
   ])('splits %s', async (_name, source, end) => {
     const chunks = await chunkNote(PATH, source)
     expect(chunks.length).toBeGreaterThan(1)
     for (const chunk of chunks) {
-      expect(chunk.text.length).toBeLessThanOrEqual(1500)
+      expect(chunk.text.length).toBeLessThanOrEqual(1700)
       expect(chunk.text).toMatch(end)
     }
     expect(chunks.map((chunk) => chunk.text).join('')).toBe(source)
+  })
+
+  it('keeps a list of up to 1000 characters whole', async () => {
+    const intro = `${'a'.repeat(600)}\n\n`
+    const list = `${'- An entry of a long list\n'.repeat(38)}\n`
+    const chunks = await chunkNote(PATH, `${intro}${list}${'b'.repeat(300)}`)
+    expect(chunks.map((chunk) => chunk.text)).toEqual([`${intro}${list}`, 'b'.repeat(300)])
+  })
+
+  it('leaves no tiny chunk at the end of a split list', async () => {
+    const source = `# A\n${'- An entry of a long list\n'.repeat(115)}\n# B\n`
+    const chunks = await chunkNote(PATH, source)
+    const sizes = chunks.filter((chunk) => chunk.heading === 'A').map((chunk) => chunk.text.length)
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(200)
   })
 
   it('skips frontmatter and handles heading-less notes', async () => {
