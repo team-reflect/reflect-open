@@ -3094,6 +3094,27 @@ fn mention_sources_combine_literal_phrases_and_substrings_and_exclude_linked_not
 }
 
 #[test]
+fn mention_phrases_match_across_unicode_normal_forms() {
+    use unicode_normalization::UnicodeNormalization;
+
+    let composed = "Андрей";
+    let decomposed = composed.nfd().collect::<String>();
+    for (body, name) in [
+        (composed, decomposed.as_str()),
+        (decomposed.as_str(), composed),
+    ] {
+        let conn = migrated();
+        let mut source = note("notes/source.md", "Lunch", vec![]);
+        source.text = format!("Met {body} today");
+        apply_note(&conn, &source).unwrap();
+        let sources =
+            crate::read::mentions::sources(&conn, "notes/target.md", &[name.into()]).unwrap();
+        assert_eq!(sources.len(), 1, "body {body:?}, name {name:?}");
+        assert_eq!(sources[0].source_path, source.path);
+    }
+}
+
+#[test]
 fn mention_sources_stop_at_one_hundred_in_path_order_for_equal_recency() {
     let conn = migrated();
     for index in 0..101 {

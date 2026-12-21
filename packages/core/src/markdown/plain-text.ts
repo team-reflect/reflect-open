@@ -83,6 +83,11 @@ function appendPlainTextChunk(
   return kept
 }
 
+/** Syntax to omit or replace with a space between adjacent table cells. */
+export interface PlainTextCut extends Span {
+  readonly replaceWithSpace?: boolean
+}
+
 /**
  * Plain text of `[start, end)` minus the cut (syntax) ranges, with wiki
  * brackets and pipes flattened and code kept literal.
@@ -91,7 +96,7 @@ export function plainTextOfRange(
   body: string,
   start: number,
   end: number,
-  cuts: Span[],
+  cuts: PlainTextCut[],
   literalRanges: Span[],
 ): string {
   const sorted = [...cuts].sort((a, b) => a.from - b.from)
@@ -108,6 +113,9 @@ export function plainTextOfRange(
     const cutFrom = Math.max(start, cut.from)
     if (cutFrom > pos) {
       kept += appendPlainTextChunk(body, pos, cutFrom, sortedLiteralRanges)
+    }
+    if (cut.replaceWithSpace) {
+      kept += ' '
     }
     pos = Math.max(pos, Math.min(end, cut.to))
   }

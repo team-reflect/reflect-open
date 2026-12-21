@@ -55,11 +55,12 @@ pub(crate) fn sources(
     let mut phrases = Vec::new();
     let mut substrings = Cond::any();
     for name in names {
+        // unicode61 can tokenize composed and decomposed spellings differently.
+        let nfc = name.nfc().collect::<String>();
+        let nfd = name.nfd().collect::<String>();
         if contains_unsegmented_script(name) {
             // unicode61 indexes a continuous run as one token. Search both
             // normal forms with the same ASCII-only lowercasing as SQLite.
-            let nfc = name.nfc().collect::<String>();
-            let nfd = name.nfd().collect::<String>();
             let contains = |text: &str| {
                 Expr::from(
                     Func::cust("instr")
@@ -73,7 +74,10 @@ pub(crate) fn sources(
                 substrings = substrings.add(contains(&nfd));
             }
         } else {
-            phrases.push(format!("body : {}", quote_fts_literal(name)));
+            phrases.push(format!("body : {}", quote_fts_literal(&nfc)));
+            if nfd != nfc {
+                phrases.push(format!("body : {}", quote_fts_literal(&nfd)));
+            }
         }
     }
     let paths = || {

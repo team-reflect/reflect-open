@@ -138,7 +138,9 @@ function mentionRanges(source: BlockContextSource): MentionRanges {
   })
   // `plainTextSpans` leaves wiki links whole and resolves escapes as text, so
   // their brackets and backslashes are added here.
-  const dropped = plainTextSpans(tree).cuts.map(({ from, to }) => [from, to] as const)
+  const dropped = plainTextSpans(tree)
+    .cuts.filter((cut) => !cut.replaceWithSpace)
+    .map(({ from, to }) => [from, to] as const)
   tree.iterate({
     enter: (node) => {
       if (node.name === 'WikilinkMark' || node.name === 'WikiEmbedMark') {

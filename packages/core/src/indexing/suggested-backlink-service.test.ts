@@ -202,6 +202,16 @@ describe('getSuggestedBacklinks', () => {
     expect(mentions.map((mention) => mention.line)).toEqual(['ＡＢＣ商事に電話した。'])
   })
 
+  it('keeps table cells separate with or without padding', async () => {
+    const { service } = setup([
+      { path: 'notes/sarah.md', markdown: '# Sarah\n' },
+      { path: 'notes/table.md', markdown: '|A|B|\n|---|---|\n|Bob|Sarah|\n| Bob | Sarah |\n' },
+    ])
+
+    const mentions = await service.getSuggestedBacklinks('notes/sarah.md')
+    expect(mentions.map((mention) => mention.line)).toEqual(['Bob Sarah', 'Bob Sarah'])
+  })
+
   it('shows table rows and lines of multi-line constructs as plain text', async () => {
     const { service } = setup([
       { path: 'notes/acme.md', markdown: '# Acme\n' },

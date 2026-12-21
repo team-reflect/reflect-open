@@ -6,7 +6,12 @@ import { parseBody } from './grammar.ts'
 import { foldTag } from './keys.ts'
 import { parseInlineLink } from './link-syntax.ts'
 import { headingLevelOf } from './node-types.ts'
-import { buildPlainText, stripAtxHeadingMarks, unescapeMarkdownText } from './plain-text.ts'
+import {
+  buildPlainText,
+  stripAtxHeadingMarks,
+  unescapeMarkdownText,
+  type PlainTextCut,
+} from './plain-text.ts'
 import { projectTasks } from './task-project.ts'
 import { isWikiNodeName, wikiBracketStart } from './wiki-nodes.ts'
 import type {
@@ -346,15 +351,15 @@ function collectPlainTextSpans(
  * (wiki links are left whole for `plainTextOfRange` to flatten), plus table
  * cell delimiters: a single table row is read as one line of text.
  */
-export function plainTextSpans(tree: Tree): { cuts: Span[]; literalRanges: Span[] } {
-  const cuts: Span[] = []
+export function plainTextSpans(tree: Tree): { cuts: PlainTextCut[]; literalRanges: Span[] } {
+  const cuts: PlainTextCut[] = []
   const literalRanges: Span[] = []
   tree.iterate({
     enter: (node) => {
       const { name, from, to } = node
       collectPlainTextSpans(name, { from, to }, cuts, literalRanges)
       if (name === ('TableDelimiter' satisfies LezerNodeName)) {
-        cuts.push({ from, to })
+        cuts.push({ from, to, replaceWithSpace: true })
       }
       return !isWikiNodeName(name)
     },
