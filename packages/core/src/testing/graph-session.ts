@@ -7,11 +7,11 @@ import {
   type GraphSessionServiceDeps,
   type GraphSessionState,
 } from '../graph/graph-session-service.ts'
+import { combineStores, WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { GraphInfo, RecentGraph } from '../graph/schemas.ts'
 import { createTestFileChangeService } from './file-change.ts'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
-import { createTestNoteMoveService } from './documents.ts'
+import { createTestNoteMoveService, createTestNoteSessionService } from './documents.ts'
 import { createTestNoteFileService } from './graph.ts'
 import { createTestIdService } from './id.ts'
 import { createTestIndexLifecycleService } from './index-lifecycle.ts'
@@ -20,6 +20,7 @@ import { createTestIpcBridgeService } from './ipc.ts'
 import { createTestLoggerService } from './logger.ts'
 import { createTestMobileStorageService } from './mobile-storage.ts'
 import { createTestICloudNativeService } from './sync.ts'
+import { returnNull } from '@ocavue/utils'
 
 /**
  * An open graph as a test names it. The defaults are the graph `test` at
@@ -34,9 +35,7 @@ export interface TestOpenGraph {
 }
 
 /**
-
  * The services a test graph session runs on; each defaults to a fresh test double.
-
  */
 export interface TestGraphSessionServiceOptions<Services = unknown> extends Partial<
   GraphSessionServiceDeps<Services>
@@ -79,7 +78,6 @@ function graphPatch(
       status: 'choosing',
       graph: null,
       indexGeneration: null,
-      indexing: false,
       error: null,
       session: null,
       services: null,
@@ -95,7 +93,6 @@ function graphPatch(
     status: 'ready',
     graph: info,
     indexGeneration,
-    indexing: false,
     error: null,
     session: createGraphSession({ ...info, indexGeneration, role }, signal),
     services: null,
@@ -110,15 +107,10 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
   readonly #inner: GraphSessionService<Services>
   readonly #role: GraphRole
   readonly #createServices: GraphSessionServiceDeps<Services>['createServices']
-  readonly #listeners = new Set<() => void>()
   // Ends the session of the last `setGraph`.
   #seeded = new AbortController()
-  #overlay: Partial<GraphSessionState<Services>>
-  #merged: {
-    base: GraphSessionState<Services>
-    overlay: Partial<GraphSessionState<Services>>
-  } | null = null
-  #snapshot: GraphSessionState<Services>
+  readonly #overlay: WritableStore<Partial<GraphSessionState<Services>>>
+  readonly #store: Store<GraphSessionState<Services>>
 
   constructor(
     inner: GraphSessionService<Services>,
@@ -132,30 +124,19 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
     this.#inner = inner
     this.#role = options.role
     this.#createServices = options.createServices
-    this.#overlay = {
+    this.#overlay = new WritableStore({
       ...(options.graph === undefined ? {} : this.#seedGraph(options.graph)),
       ...options.state,
-    }
-    this.#snapshot = inner.getState()
+    })
+    this.#store = combineStores([inner, this.#overlay], (base, overlay) => ({
+      ...base,
+      ...overlay,
+    }))
   }
 
-  readonly getState = (): GraphSessionState<Services> => {
-    const base = this.#inner.getState()
-    if (this.#merged?.base !== base || this.#merged.overlay !== this.#overlay) {
-      this.#merged = { base, overlay: this.#overlay }
-      this.#snapshot = { ...base, ...this.#overlay }
-    }
-    return this.#snapshot
-  }
+  readonly get = (): GraphSessionState<Services> => this.#store.get()
 
-  readonly subscribe = (listener: () => void): Unlisten => {
-    const unlisten = this.#inner.subscribe(listener)
-    this.#listeners.add(listener)
-    return () => {
-      unlisten()
-      this.#listeners.delete(listener)
-    }
-  }
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#store.subscribe(listener)
 
   attach(): Unlisten {
     return this.#inner.attach()
@@ -210,10 +191,7 @@ class TestGraphSessionServiceImpl<Services> implements TestGraphSessionService<S
   }
 
   setState(patch: Partial<GraphSessionState<Services>>): void {
-    this.#overlay = { ...this.#overlay, ...patch }
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#overlay.set({ ...this.#overlay.get(), ...patch })
   }
 
   setGraph(graph: TestOpenGraph | null): void {
@@ -260,22 +238,28 @@ export function createTestGraphSessionService<Services = never>(
           generation += 1
           return { root, name: baseName(root), generation }
         },
-        graph_delete: () => null,
+        graph_delete: returnNull,
       },
     })
   }
-  const indexStore = options?.indexStore ?? createTestIndexStoreService()
+  const defaultIndexStore = createTestIndexStoreService()
   const noteFile = options?.noteFile ?? createTestNoteFileService()
   const fileChanges = createTestFileChangeService()
   const logger = options?.logger ?? createTestLoggerService()
   const role = options?.role ?? 'main'
   const createServices = options?.createServices
+  const noteSessions = options?.noteSessions ?? createTestNoteSessionService()
   const inner: GraphSessionService<Services> = createGraphSessionService<Services>({
     ipc: options?.ipc ?? createDefaultIpc(),
     indexLifecycle:
       options?.indexLifecycle ??
-      createTestIndexLifecycleService({ indexStore, noteFile, fileChanges, logger }),
-    indexStore,
+      createTestIndexLifecycleService({
+        indexStore: defaultIndexStore,
+        noteFile,
+        fileChanges,
+        logger,
+      }),
+    indexStore: options?.indexStore ?? defaultIndexStore,
     noteFile,
     id: options?.id ?? createTestIdService(),
     fileChanges: options?.fileChanges ?? fileChanges,
@@ -285,15 +269,15 @@ export function createTestGraphSessionService<Services = never>(
       options?.noteRows ??
       createNoteRowService({
         graphSession: {
-          getState: () => testService.getState(),
+          get: () => testService.get(),
           subscribe: (listener) => testService.subscribe(listener),
         },
       }),
-    openDocuments: options?.openDocuments ?? createOpenDocumentsService({ fileChanges }),
-    noteMove: options?.noteMove ?? createTestNoteMoveService(),
+    noteSessions,
+    noteMove: options?.noteMove ?? createTestNoteMoveService({ noteSessions }),
     icloudNative: options?.icloudNative ?? createTestICloudNativeService(),
     logger,
-    ...(createServices === undefined ? {} : { createServices }),
+    createServices,
   })
   const testService: TestGraphSessionService<Services> = new TestGraphSessionServiceImpl<Services>(
     inner,

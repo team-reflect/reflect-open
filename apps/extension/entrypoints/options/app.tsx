@@ -20,7 +20,9 @@ import { useStoredSetting } from './use-stored-setting.ts'
  * single capture. Chrome opens it in a dialog over chrome://extensions.
  */
 
-const SITE_ACCESS_FALLBACK = 'Allow it under Site access in chrome://extensions.'
+const SITE_ACCESS_FALLBACK = import.meta.env.SAFARI
+  ? 'Allow it for x.com in Safari Settings → Extensions.'
+  : 'Allow it under Site access in chrome://extensions.'
 
 function useXAccess(): [granted: boolean | null, request: () => Promise<boolean>] {
   const [granted, setGranted] = useState<boolean | null>(null)
@@ -121,8 +123,7 @@ export function OptionsPage(): ReactElement {
         {showXAccessNotice ? (
           <div className="flex items-center justify-between gap-4 px-4 py-3 text-xs text-text-muted">
             <span>
-              Reflect Capture can’t see x.com right now, so enabled X captures are not being saved.
-              {xAccessRefused ? ` ${SITE_ACCESS_FALLBACK}` : null}
+              {`Reflect Capture can’t see x.com right now, so enabled X captures are not being saved.${xAccessRefused ? ` ${SITE_ACCESS_FALLBACK}` : ''}`}
             </span>
             <button
               type="button"

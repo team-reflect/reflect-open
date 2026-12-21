@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allNotesTabForRoute,
   effectiveDailyDate,
   focusedNotePathForRoute,
   notePathForRoute,
@@ -17,10 +18,24 @@ describe('routeForPath', () => {
   })
 
   it('routes a daily file with an impossible calendar date as a plain note', () => {
-    // dailyPath() would throw on 2026-02-31 — navigation must not crash.
+    // `dailyPath()` throws on 2026-02-31, so the path stays a plain note.
+
     expect(routeForPath('daily/2026-02-31.md')).toEqual({
       kind: 'note',
       path: 'daily/2026-02-31.md',
+    })
+  })
+})
+
+describe('allNotesTabForRoute', () => {
+  it('shows one tab for a route', () => {
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: null })).toEqual({ kind: 'all' })
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: null, pinned: true })).toEqual({
+      kind: 'pinned',
+    })
+    expect(allNotesTabForRoute({ kind: 'allNotes', tag: 'book', pinned: true })).toEqual({
+      kind: 'tag',
+      tag: 'book',
     })
   })
 })
@@ -38,8 +53,12 @@ describe('routesEqual', () => {
   })
 
   it('treats singleton screens as equal to themselves', () => {
-    expect(routesEqual({ kind: 'chat' }, { kind: 'chat' })).toBe(true)
-    expect(routesEqual({ kind: 'chat' }, { kind: 'settings' })).toBe(false)
+    expect(
+      routesEqual({ kind: 'chat', conversationId: null }, { kind: 'chat', conversationId: null }),
+    ).toBe(true)
+    expect(
+      routesEqual({ kind: 'chat', conversationId: null }, { kind: 'settings', page: 'main' }),
+    ).toBe(false)
   })
 })
 
@@ -55,10 +74,9 @@ describe('notePathForRoute', () => {
   })
 
   it('is null on screens that edit no note', () => {
-    expect(notePathForRoute({ kind: 'search', query: 'x' }, TODAY)).toBeNull()
-    expect(notePathForRoute({ kind: 'settings' }, TODAY)).toBeNull()
+    expect(notePathForRoute({ kind: 'settings', page: 'main' }, TODAY)).toBeNull()
     expect(notePathForRoute({ kind: 'allNotes', tag: null }, TODAY)).toBeNull()
-    expect(notePathForRoute({ kind: 'chat' }, TODAY)).toBeNull()
+    expect(notePathForRoute({ kind: 'chat', conversationId: null }, TODAY)).toBeNull()
   })
 })
 
@@ -81,8 +99,7 @@ describe('effectiveDailyDate', () => {
 
   it('is null off the daily views, even with a focused day (focus is irrelevant)', () => {
     expect(effectiveDailyDate({ kind: 'note', path: 'notes/a.md' }, TODAY, '2026-06-01')).toBeNull()
-    expect(effectiveDailyDate({ kind: 'search', query: 'x' }, TODAY, '2026-06-01')).toBeNull()
-    expect(effectiveDailyDate({ kind: 'settings' }, TODAY, '2026-06-01')).toBeNull()
+    expect(effectiveDailyDate({ kind: 'settings', page: 'main' }, TODAY, '2026-06-01')).toBeNull()
   })
 })
 
@@ -99,6 +116,8 @@ describe('focusedNotePathForRoute', () => {
     expect(focusedNotePathForRoute({ kind: 'note', path: 'notes/a.md' }, TODAY, '2026-06-01')).toBe(
       'notes/a.md',
     )
-    expect(focusedNotePathForRoute({ kind: 'settings' }, TODAY, '2026-06-01')).toBeNull()
+    expect(
+      focusedNotePathForRoute({ kind: 'settings', page: 'main' }, TODAY, '2026-06-01'),
+    ).toBeNull()
   })
 })

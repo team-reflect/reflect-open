@@ -153,20 +153,13 @@ pub fn eviction_placeholder(path: &Path) -> Option<PathBuf> {
 }
 
 /// The kernel's dataless-file flag (`SF_DATALESS` in `<sys/stat.h>`): set on
-/// files whose bytes have been evicted to a file provider (modern macOS
-/// iCloud Drive). The file keeps its real path, logical size, and mtime, but
-/// any read blocks while `fileproviderd` re-materializes the bytes — so bulk
-/// passes must check this before reading, or a single pass turns into
-/// thousands of serial on-demand downloads.
+/// files whose bytes were evicted to a file provider (iCloud Drive). The file
+/// keeps its path, size, and mtime, but a read blocks while `fileproviderd`
+/// re-materializes the bytes, so bulk passes check this before reading.
 ///
-/// Checking `st_flags` for `SF_DATALESS` is Apple's documented detection for
-/// POSIX-level access (TN3150, "Getting ready for dataless files":
-/// <https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files>);
-/// the flag is also documented in `chflags(2)`, which marks it (with
-/// `UF_COMPRESSED`) as kernel-internal: userland can observe but never set
-/// it. The value is public ABI from the macOS SDK's `<sys/stat.h>` (also in
-/// Apple's open-source XNU, `bsd/sys/stat.h`), spelled out here because the
-/// `libc` crate does not bind it yet.
+/// Apple documents this check for POSIX-level access in TN3150:
+/// <https://developer.apple.com/documentation/technotes/tn3150-getting-ready-for-data-less-files>.
+/// The `libc` crate does not bind the flag yet.
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 const SF_DATALESS: u32 = 0x4000_0000;
 
@@ -230,22 +223,13 @@ fn wire_components(path: &str) -> Option<Vec<&str>> {
         .then_some(components)
 }
 
-/// Note text uses `\n` line endings in memory: `\r\n` and a lone `\r` both
-/// become `\n`.
-pub fn normalize_line_endings(text: String) -> String {
-    if !text.contains('\r') {
-        return text;
-    }
-    text.replace("\r\n", "\n").replace('\r', "\n")
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
     use super::{
         GraphPathKind, classify, evicted_logical_path, eviction_placeholder, is_safe_visible,
-        normalize_line_endings, to_slash, to_slash_lossy, wire_path,
+        to_slash, to_slash_lossy, wire_path,
     };
     use serde::Deserialize;
 
@@ -362,13 +346,5 @@ mod tests {
         assert_eq!(icloud_placeholder_target("a.md.icloud"), None);
         assert_eq!(icloud_placeholder_target(".a.md"), None);
         assert_eq!(icloud_placeholder_target(".icloud"), None);
-    }
-
-    #[test]
-    fn line_endings_normalize_to_lf() {
-        assert_eq!(normalize_line_endings("a\nb\n".to_string()), "a\nb\n");
-        assert_eq!(normalize_line_endings("a\r\nb\r\n".to_string()), "a\nb\n");
-        assert_eq!(normalize_line_endings("a\rb".to_string()), "a\nb");
-        assert_eq!(normalize_line_endings("a\r\r\nb".to_string()), "a\n\nb");
     }
 }

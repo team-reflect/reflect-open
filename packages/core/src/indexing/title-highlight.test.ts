@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HIGHLIGHT_END, HIGHLIGHT_START, parseHighlights } from './search.ts'
+import { markHighlight, parseHighlights } from './search.ts'
 import { highlightTitle } from './title-highlight.ts'
 
 function segments(title: string, query: string, ftsHighlightedTitle: string | null = null) {
@@ -46,7 +46,7 @@ describe('highlightTitle', () => {
   })
 
   it('unions FTS token matches with title-recall matches', () => {
-    const ftsTitle = `${HIGHLIGHT_START}Car${HIGHLIGHT_END}, ${HIGHLIGHT_START}car${HIGHLIGHT_END}`
+    const ftsTitle = `${markHighlight('Car')}, ${markHighlight('car')}`
     expect(segments('Car, car', 'car,', ftsTitle)).toEqual([
       { text: 'Car,', highlighted: true },
       { text: ' ', highlighted: false },
@@ -55,7 +55,7 @@ describe('highlightTitle', () => {
   })
 
   it('clips FTS prefix tokens to the partial terms typed in a mixed query', () => {
-    const ftsTitle = `${HIGHLIGHT_START}Security${HIGHLIGHT_END} rollout`
+    const ftsTitle = `${markHighlight('Security')} rollout`
     expect(segments('Security rollout', 'secur migr', ftsTitle)).toEqual([
       { text: 'Secur', highlighted: true },
       { text: 'ity rollout', highlighted: false },

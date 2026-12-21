@@ -2,11 +2,9 @@ import { LEZER_NODE_IDS } from '@meowdown/markdown'
 
 /**
  * Node-type predicates for trees produced by `parseBody` (meowdown's
- * `gfmParser` — Plan 03's one canonical grammar). Keyed by node **id** from
- * meowdown's `LEZER_NODE_IDS`, so a `@lezer/markdown` node rename is a compile
- * error here rather than a name test that silently stops matching. Node ids are
- * per-parser-configuration; `LEZER_NODE_IDS` is derived from `gfmParser` itself,
- * which is the only parser this package ever runs.
+ * `gfmParser`). Keyed by node id from `LEZER_NODE_IDS`, so a
+ * `@lezer/markdown` node rename is a compile error here. Node ids hold per
+ * parser configuration, and `gfmParser` is the only parser this package runs.
  */
 
 /** Both heading spellings, mapped to the level they render at. */

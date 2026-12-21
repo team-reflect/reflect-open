@@ -1,12 +1,21 @@
 import type { MaybePromise } from '@reflect/utils'
 import type { LanguageModel } from '@reflect/modules/ai'
-import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import { convertArrayToReadableStream, MockLanguageModelV3 } from '@reflect/modules/ai/test'
+import type {
+  LanguageModelV3FinishReason,
+  LanguageModelV3StreamPart,
+  LanguageModelV3StreamResult,
+} from '@ai-sdk/provider'
 import type {
   AiKeyValidationService,
   ApiKeyValidation,
   ApiKeyValidationInput,
 } from '../ai/ai-key-validation-service.ts'
-import type { LanguageModelService } from '../ai/language-model-service.ts'
+import type {
+  LanguageModelService,
+  LanguageModelServiceDeps,
+} from '../ai/language-model-service.ts'
+import type { ChatGptEntryStatus } from '../ai/chatgpt/chatgpt-auth-service.ts'
 import type { AssetDescriberService, DescribeAssetRequest } from '../ai/asset-describer-service.ts'
 import type {
   DescribePageRequest,
@@ -21,28 +30,73 @@ import {
 import type { AiProviderConfig } from '../settings/schema.ts'
 
 /**
- * A model, or a function that answers each `create` call.
+ * The ChatGPT token source of a language model service: hands out
+ * `accessToken` (a rejected token gets `refreshedToken`) and records
+ * each reported status.
  */
+export function createTestChatGptAuth(
+  accessToken = 'chatgpt-token',
+  refreshedToken = 'chatgpt-token-2',
+): LanguageModelServiceDeps['chatGptAuth'] & {
+  readonly reported: Array<[configId: string, status: ChatGptEntryStatus]>
+} {
+  const reported: Array<[string, ChatGptEntryStatus]> = []
+  return {
+    reported,
+    accessToken: (_configId, options) => {
+      return Promise.resolve(options?.rejected === undefined ? accessToken : refreshedToken)
+    },
+    reportStatus: (configId, status) => {
+      reported.push([configId, status])
+    },
+  }
+}
+
+/**
+ * A `doStream` result that emits `parts`, then finishes with `finishReason`.
+ */
+export function createTestModelStream(
+  parts: LanguageModelV3StreamPart[],
+  finishReason: LanguageModelV3FinishReason['unified'],
+): LanguageModelV3StreamResult {
+  return {
+    stream: convertArrayToReadableStream<LanguageModelV3StreamPart>([
+      { type: 'stream-start', warnings: [] },
+      ...parts,
+      {
+        type: 'finish',
+        finishReason: { unified: finishReason, raw: undefined },
+        usage: {
+          inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+          outputTokens: { total: 1, text: 1, reasoning: undefined },
+        },
+      },
+    ]),
+  }
+}
+
+export function createTestModelTextStream(text: string): LanguageModelV3StreamResult {
+  return createTestModelStream(
+    [
+      { type: 'text-start', id: 'text-1' },
+      { type: 'text-delta', id: 'text-1', delta: text },
+      { type: 'text-end', id: 'text-1' },
+    ],
+    'stop',
+  )
+}
+
 export type TestLanguageModelSource =
   | LanguageModel
   | ((config: AiProviderConfig, apiKey: string) => MaybePromise<LanguageModel>)
 
-/**
- * A `create` call the fake received.
- */
 export interface TestLanguageModelCall {
   config: AiProviderConfig
   apiKey: string
 }
 
 export interface TestLanguageModelService extends LanguageModelService {
-  /**
-   * Every `create` call, in order.
-   */
   calls(): readonly TestLanguageModelCall[]
-  /**
-   * Replaces the model that later `create` calls answer with.
-   */
   setModel(model: TestLanguageModelSource): void
 }
 
@@ -71,8 +125,7 @@ class TestLanguageModelServiceImpl implements TestLanguageModelService {
 
 /**
  * A {@link LanguageModelService} that answers every `create` call with
- * `model`, an empty `MockLanguageModelV3` by default. No provider SDK loads
- * and no request leaves the process.
+ * `model`. No provider SDK loads and no request leaves the process.
  */
 export function createTestLanguageModelService(
   model: TestLanguageModelSource = new MockLanguageModelV3(),
@@ -81,13 +134,7 @@ export function createTestLanguageModelService(
 }
 
 export interface TestAiKeyValidationService extends AiKeyValidationService {
-  /**
-   * Every input passed to `validate()`, in order.
-   */
   calls(): readonly ApiKeyValidationInput[]
-  /**
-   * Replaces the result that later `validate()` calls answer with.
-   */
   setResult(result: ApiKeyValidation): void
 }
 
@@ -122,21 +169,12 @@ export function createTestAiKeyValidationService(
   return new TestAiKeyValidationServiceImpl(result)
 }
 
-/**
- * A page enrichment, or a function that answers each `describe` call.
- */
 export type TestPageDescriberSource =
   | PageEnrichment
   | ((request: DescribePageRequest) => MaybePromise<PageEnrichment>)
 
 export interface TestPageDescriberService extends PageDescriberService {
-  /**
-   * Every request passed to `describe()`, in order.
-   */
   calls(): readonly DescribePageRequest[]
-  /**
-   * Replaces the result that later `describe()` calls answer with.
-   */
   setResult(result: TestPageDescriberSource): void
 }
 
@@ -165,7 +203,7 @@ class TestPageDescriberServiceImpl implements TestPageDescriberService {
 
 /**
  * A {@link PageDescriberService} that answers `result` without any provider
- * call: no title and an empty description by default.
+ * call.
  */
 export function createTestPageDescriberService(
   result: TestPageDescriberSource = { title: null, description: '' },
@@ -173,21 +211,12 @@ export function createTestPageDescriberService(
   return new TestPageDescriberServiceImpl(result)
 }
 
-/**
- * A description, or a function that answers each `describe` call.
- */
 export type TestAssetDescriberSource =
   | string
   | ((request: DescribeAssetRequest) => MaybePromise<string>)
 
 export interface TestAssetDescriberService extends AssetDescriberService {
-  /**
-   * Every request passed to `describe()`, in order.
-   */
   calls(): readonly DescribeAssetRequest[]
-  /**
-   * Replaces the result that later `describe()` calls answer with.
-   */
   setResult(result: TestAssetDescriberSource): void
 }
 
@@ -216,7 +245,7 @@ class TestAssetDescriberServiceImpl implements TestAssetDescriberService {
 
 /**
  * An {@link AssetDescriberService} that answers `result` without any provider
- * call: an empty description by default.
+ * call.
  */
 export function createTestAssetDescriberService(
   result: TestAssetDescriberSource = '',
@@ -224,21 +253,12 @@ export function createTestAssetDescriberService(
   return new TestAssetDescriberServiceImpl(result)
 }
 
-/**
- * A transcript, or a function that answers each `transcribe` call.
- */
 export type TestTranscriptionSource =
   | string
   | ((request: TranscriptionRequest) => MaybePromise<string>)
 
 export interface TestTranscriptionService extends TranscriptionService {
-  /**
-   * Every request passed to `transcribe()`, in order.
-   */
   calls(): readonly TranscriptionRequest[]
-  /**
-   * Replaces the result that later `transcribe()` calls answer with.
-   */
   setResult(result: TestTranscriptionSource): void
 }
 
@@ -276,9 +296,9 @@ class TestTranscriptionServiceImpl implements TestTranscriptionService {
 }
 
 /**
- * A {@link TranscriptionService} that answers `result` without any request:
- * an empty transcript by default. `sessionTranscript` is the real one, so the
- * App Review demo key gets its canned transcript.
+ * A {@link TranscriptionService} that answers `result` without any request.
+ * `sessionTranscript` is the real one, so the App Review demo key gets its
+ * canned transcript.
  */
 export function createTestTranscriptionService(
   result: TestTranscriptionSource = '',

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AppError, isAppError } from '../errors.ts'
 import { createIpcBridgeService, listenNow, type IpcBridge } from './ipc-service.ts'
+import { noop } from '@ocavue/utils'
 
 function createLogger() {
   return {
@@ -17,12 +18,11 @@ function serviceOver(transport: IpcBridge) {
 }
 
 describe('call', () => {
-  it('returns the schema-validated response', async () => {
+  it('returns the raw response without a schema', async () => {
     const invoke = vi.fn().mockResolvedValue({ root: '/g', generation: 1 })
-    const { ipc } = serviceOver({ invoke, listen: () => Promise.resolve(() => {}) })
+    const { ipc } = serviceOver({ invoke, listen: () => Promise.resolve(noop) })
 
-    const schema = z.object({ root: z.string(), generation: z.number() })
-    await expect(ipc.call('graph_open', { path: '/g' }, schema)).resolves.toEqual({
+    await expect(ipc.call('graph_open', { path: '/g' })).resolves.toEqual({
       root: '/g',
       generation: 1,
     })
@@ -37,11 +37,11 @@ describe('call', () => {
           throw rustError
         })
       },
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
     const error = await ipc
-      .call('note_read', { path: 'x' }, z.string())
+      .call('note_read', { path: 'x', generation: null })
       .catch((caught: unknown) => caught)
     expect(isAppError(error)).toBe(true)
     expect(error).toEqual(new AppError('notFound', 'missing'))
@@ -50,11 +50,11 @@ describe('call', () => {
   it('coerces a foreign rejection into an unknown AppError', async () => {
     const { ipc } = serviceOver({
       invoke: () => Promise.reject(new Error('socket closed')),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
     const error = await ipc
-      .call('note_read', { path: 'x' }, z.string())
+      .call('note_read', { path: 'x', generation: null })
       .catch((caught: unknown) => caught)
     expect(error).toEqual(new AppError('unknown', 'socket closed'))
   })
@@ -62,10 +62,13 @@ describe('call', () => {
   it('turns a response that fails validation into a parse error naming the command', async () => {
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve({ wrong: true }),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
-    const error = await ipc.call('graph_open', {}, z.string()).catch((caught: unknown) => caught)
+    const schema = z.object({ root: z.string() })
+    const error = await ipc
+      .call('graph_open', { path: '/g' }, schema)
+      .catch((caught: unknown) => caught)
     expect(isAppError(error)).toBe(true)
     if (isAppError(error)) {
       expect(error.kind).toBe('parse')
@@ -75,32 +78,30 @@ describe('call', () => {
 })
 
 describe('callBinary', () => {
-  it('sends the raw body and headers and validates the response', async () => {
-    const invokeBinary = vi.fn().mockResolvedValue({ written: 3 })
+  it('sends the raw body and headers', async () => {
+    const invokeBinary = vi.fn().mockResolvedValue(null)
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
       invokeBinary,
     })
 
     const body = new Uint8Array([1, 2, 3])
-    await expect(
-      ipc.callBinary('asset_write', body, { path: 'a.png' }, z.object({ written: z.number() })),
-    ).resolves.toEqual({ written: 3 })
-    expect(invokeBinary).toHaveBeenCalledWith('asset_write', body, { path: 'a.png' })
+    await ipc.callBinary('asset_upload_append', body, { 'x-upload-id': 'u1' })
+    expect(invokeBinary).toHaveBeenCalledWith('asset_upload_append', body, { 'x-upload-id': 'u1' })
     expect(ipc.hasBinaryTransport).toBe(true)
   })
 
   it('rejects with an io AppError when the transport has no binary path', async () => {
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
     expect(ipc.hasBinaryTransport).toBe(false)
-    await expect(
-      ipc.callBinary('asset_write', new Uint8Array(), {}, z.unknown()),
-    ).rejects.toMatchObject({ kind: 'io' })
+    await expect(ipc.callBinary('asset_upload_append', new Uint8Array(), {})).rejects.toMatchObject(
+      { kind: 'io' },
+    )
   })
 })
 
@@ -109,7 +110,7 @@ describe('listen', () => {
     const unlisten = vi.fn()
     const listen = vi.fn().mockResolvedValue(unlisten)
     const { ipc } = serviceOver({ invoke: () => Promise.resolve(null), listen })
-    const handler = (): void => {}
+    const handler = noop
 
     await expect(ipc.listen('fs:changed', handler)).resolves.toBe(unlisten)
     expect(listen).toHaveBeenCalledWith('fs:changed', handler)
@@ -120,10 +121,10 @@ describe('listenPlugin', () => {
   it('rejects with an io AppError when the transport has no plugin events', async () => {
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
-    await expect(ipc.listenPlugin('demo', 'demoEvent', () => {})).rejects.toMatchObject({
+    await expect(ipc.listenPlugin('demo', 'demoEvent', noop)).rejects.toMatchObject({
       kind: 'io',
     })
   })
@@ -142,7 +143,7 @@ describe('subscribePlugin', () => {
     )
     const { ipc, logger } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
       listenPlugin,
     })
     return { ipc, logger, handlers, listenPlugin }
@@ -187,8 +188,8 @@ describe('subscribePlugin', () => {
   it('keeps registrations per service instance', async () => {
     const a = serviceWithPluginEvents()
     const b = serviceWithPluginEvents()
-    await a.ipc.subscribePlugin('demo', 'demoEvent', schema, () => {}).ready
-    await b.ipc.subscribePlugin('demo', 'demoEvent', schema, () => {}).ready
+    await a.ipc.subscribePlugin('demo', 'demoEvent', schema, noop).ready
+    await b.ipc.subscribePlugin('demo', 'demoEvent', schema, noop).ready
     expect(a.listenPlugin).toHaveBeenCalledTimes(1)
     expect(b.listenPlugin).toHaveBeenCalledTimes(1)
   })
@@ -198,7 +199,7 @@ describe('subscribePlugin', () => {
     const handlers = new Map<string, (payload: unknown) => void>()
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
       listenPlugin: async (plugin, event, handler) => {
         await gate.promise
         handlers.set(`${plugin}:${event}`, handler)
@@ -226,11 +227,11 @@ describe('subscribePlugin', () => {
       .mockRejectedValueOnce(new Error('webview teardown'))
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
       listenPlugin,
     })
 
-    await expect(ipc.subscribePlugin('demo', 'demoEvent', schema, () => {}).ready).rejects.toThrow(
+    await expect(ipc.subscribePlugin('demo', 'demoEvent', schema, noop).ready).rejects.toThrow(
       'webview teardown',
     )
 
@@ -247,10 +248,10 @@ describe('subscribePlugin', () => {
   it('ready rejects loudly when the transport has no plugin events', async () => {
     const { ipc } = serviceOver({
       invoke: () => Promise.resolve(null),
-      listen: () => Promise.resolve(() => {}),
+      listen: () => Promise.resolve(noop),
     })
 
-    const subscription = ipc.subscribePlugin('demo', 'demoEvent', schema, () => {})
+    const subscription = ipc.subscribePlugin('demo', 'demoEvent', schema, noop)
     await expect(subscription.ready).rejects.toMatchObject({ kind: 'io' })
   })
 })

@@ -1,20 +1,13 @@
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { IpcBridgeService, PluginSubscription } from '../ipc/ipc-service.ts'
+import { WritableStore, type Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { PluginEvent } from '../ipc/plugin.ts'
 import {
-  actionPerformedCommand,
-  actionsReadyCommand,
-  cancelRecordingCommand,
-  deleteStagedCommand,
-  listStagedCommand,
   recordingLevelEvent,
   recordingNativeActionEvent,
   recordingSegmentEvent,
-  recordingStatusCommand,
   recordingStoppedEvent,
-  startRecordingCommand,
-  stopRecordingCommand,
   type RecordingLevelEvent,
   type RecordingNativeActionEvent,
   type RecordingSegmentEvent,
@@ -33,6 +26,7 @@ import {
   type AudioRecorderState,
   type AudioRecorderStopped,
 } from './audio-recorder-service.ts'
+import { noop } from '@ocavue/utils'
 
 /**
  * All native recordings are AAC in an `.m4a` container.
@@ -98,8 +92,8 @@ class PluginEventFanOut<Payload, Value> {
 
 class NativeAudioRecorderImpl implements AudioRecorderService {
   readonly #deps: NativeAudioRecorderDeps
-  #state: AudioRecorderState = 'idle'
-  readonly #stateListeners = new Set<(state: AudioRecorderState) => void>()
+  readonly #state = new WritableStore<AudioRecorderState>('idle')
+  readonly state: Store<AudioRecorderState> = this.#state
   readonly #claimed = new Set<string>()
   #stopping: Promise<AudioRecorderFinalSegment | null> | null = null
   readonly #levelEvents: PluginEventFanOut<RecordingLevelEvent, RecordingLevelEvent>
@@ -113,7 +107,7 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
   constructor(deps: NativeAudioRecorderDeps) {
     this.#deps = deps
     this.#levelEvents = new PluginEventFanOut(deps, recordingLevelEvent, (event, deliver) => {
-      if (this.#state === 'recording') {
+      if (this.#state.get() === 'recording') {
         deliver(event)
       }
     })
@@ -128,7 +122,7 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
       })
     })
     this.#stoppedEvents = new PluginEventFanOut(deps, recordingStoppedEvent, (event, deliver) => {
-      this.#setState('idle')
+      this.#state.set('idle')
       deliver({ segment: this.#claimFinal(event), reason: event.reason })
     })
     this.#nativeActionEvents = new PluginEventFanOut(
@@ -144,43 +138,29 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
     return true
   }
 
-  state(): AudioRecorderState {
-    return this.#state
-  }
-
-  subscribeState(listener: (state: AudioRecorderState) => void): Unlisten {
-    const entry = (next: AudioRecorderState): void => {
-      listener(next)
-    }
-    this.#stateListeners.add(entry)
-    return () => {
-      this.#stateListeners.delete(entry)
-    }
-  }
-
   stream(): MediaStream | null {
     return null
   }
 
   async start(options: StartRecordingOptions): Promise<RecordingSessionStart | null> {
     const { ipc } = this.#deps
-    if (this.#currentState() !== 'idle') {
+    if (this.#state.get() !== 'idle') {
       return null
     }
-    this.#setState('requesting')
+    this.#state.set('requesting')
     let session: RecordingSessionStart
     try {
-      session = await startRecordingCommand(ipc, {
+      session = await ipc.call('plugin:recording|start_recording', {
         request: { segmentMs: options.segmentMs, reminderMs: options.reminderMs },
       })
     } catch (error) {
-      this.#setState('idle')
+      this.#state.set('idle')
       throw error
     }
     // A `recordingStopped` event can end the session while the start is in
     // flight; do not resurrect it.
-    if (this.#currentState() === 'requesting') {
-      this.#setState('recording')
+    if (this.#state.get() === 'requesting') {
+      this.#state.set('recording')
     }
     return session
   }
@@ -192,9 +172,9 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
     }
     const stopped = (async (): Promise<AudioRecorderFinalSegment | null> => {
       try {
-        return this.#claimFinal(await stopRecordingCommand(ipc, {}))
+        return this.#claimFinal(await ipc.call('plugin:recording|stop_recording', {}))
       } finally {
-        this.#setState('idle')
+        this.#state.set('idle')
       }
     })().finally(() => {
       this.#stopping = null
@@ -206,22 +186,22 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
   async cancel(): Promise<void> {
     // Also aborts a pending permission request natively.
     try {
-      await cancelRecordingCommand(this.#deps.ipc, {})
+      await this.#deps.ipc.call('plugin:recording|cancel_recording', {})
     } finally {
-      this.#setState('idle')
+      this.#state.set('idle')
     }
   }
 
   status(): Promise<RecordingStatus> {
-    return recordingStatusCommand(this.#deps.ipc, {})
+    return this.#deps.ipc.call('plugin:recording|recording_status', {})
   }
 
   async listStaged(): Promise<StagedRecordingFile[]> {
-    return (await listStagedCommand(this.#deps.ipc, {})).files
+    return (await this.#deps.ipc.call('plugin:recording|list_staged', {})).files
   }
 
   async deleteStaged(path: string): Promise<void> {
-    await deleteStagedCommand(this.#deps.ipc, { request: { path } })
+    await this.#deps.ipc.call('plugin:recording|delete_staged', { request: { path } })
   }
 
   claimStaged(path: string): void {
@@ -240,7 +220,7 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
     const { ipc } = this.#deps
     // A queued action is delivered on this call, so the `nativeAction`
     // listener must be registered first.
-    const probe = recordingNativeActionEvent(ipc, () => {})
+    const probe = recordingNativeActionEvent(ipc, noop)
     try {
       await probe.ready
     } finally {
@@ -249,11 +229,11 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
     if (options?.signal?.aborted === true) {
       return
     }
-    await actionsReadyCommand(ipc, {})
+    await ipc.call('plugin:recording|actions_ready', {})
   }
 
   async actionPerformed(): Promise<void> {
-    await actionPerformedCommand(this.#deps.ipc, {})
+    await this.#deps.ipc.call('plugin:recording|action_performed', {})
   }
 
   subscribeLevel(listener: (event: RecordingLevelEvent) => void): Unlisten {
@@ -270,27 +250,11 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
 
   // The plugin schedules reminders as notifications itself.
   subscribeReminder(): Unlisten {
-    return () => {}
+    return noop
   }
 
   subscribeNativeAction(listener: (event: RecordingNativeActionEvent) => void): Unlisten {
     return this.#nativeActionEvents.subscribe(listener)
-  }
-
-  // Read through a method so narrowing from an earlier check does not
-  // survive an await that a `recordingStopped` event can cross.
-  #currentState(): AudioRecorderState {
-    return this.#state
-  }
-
-  #setState(next: AudioRecorderState): void {
-    if (next === this.#state) {
-      return
-    }
-    this.#state = next
-    for (const listener of this.#stateListeners) {
-      listener(next)
-    }
   }
 
   /**
@@ -301,7 +265,7 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
   #claimFinal(stop: RecordingStopResponse): AudioRecorderFinalSegment | null {
     this.#claimed.add(stop.path)
     if (stop.part === 1 && stop.durationMs < MIN_RECORDING_DURATION_MS) {
-      void deleteStagedCommand(this.#deps.ipc, { request: { path: stop.path } }).catch(() => {})
+      void this.#deleteMisclick(stop.path)
       this.#claimed.delete(stop.path)
       return null
     }
@@ -314,11 +278,22 @@ class NativeAudioRecorderImpl implements AudioRecorderService {
       durationMs: stop.durationMs,
     }
   }
+
+  /**
+   * Delete the staged file of a misclick. A failure is logged and the file stays.
+   */
+  async #deleteMisclick(path: string): Promise<void> {
+    try {
+      await this.deleteStaged(path)
+    } catch (cause) {
+      this.#deps.logger.warn('deleting a misclick recording failed:', cause)
+    }
+  }
 }
 
 /**
- * The recorder over `plugins/tauri-plugin-recording`. Capture is native:
- * the plugin writes straight into a staging directory it owns, rotates
+ * The recorder over the `plugin:recording` commands. Capture is native:
+ * the iOS app writes straight into a staging directory it owns, rotates
  * segments and schedules reminders itself, and finalizes the file on
  * interruptions without JS. This service presents that state and claims the
  * staged files it hands out.

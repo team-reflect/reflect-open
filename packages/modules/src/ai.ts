@@ -1,15 +1,16 @@
 export {
   APICallError,
-  generateText,
   isStepCount,
   NoObjectGeneratedError,
   NoOutputGeneratedError,
   Output,
   simulateReadableStream,
   streamText,
+  wrapLanguageModel,
 } from 'ai'
 export type {
   LanguageModel,
+  LanguageModelMiddleware,
   ModelMessage,
   Tool,
   ToolExecutionOptions,

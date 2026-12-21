@@ -1,6 +1,6 @@
-import { defineProject } from 'vitest/config'
+import { defineVitestConfig } from '@reflect/vitest-config'
 
-export default defineProject({
+export default defineVitestConfig({
   test: {
     name: { label: 'utils', color: 'magenta' },
   },

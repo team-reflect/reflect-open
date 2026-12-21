@@ -11,6 +11,7 @@ import {
   type CloseRequestedHandler,
   type WindowHost,
 } from './window-service.ts'
+import { noop, returnNull } from '@ocavue/utils'
 
 const BOOT = {
   graph: { root: '/g', name: 'g', generation: 3 },
@@ -88,12 +89,28 @@ describe('createWindowService', () => {
 
     await expect(window.openNoteWindow('reflect://note/a')).resolves.toBe(false)
     await window.closeSecondaryWindows()
+    await window.focusMainWindow()
     expect(ipc.calls()).toEqual([])
+  })
+
+  it('focuses the main window and logs a failure instead of rejecting', async () => {
+    const { window, ipc, logger } = setup()
+    ipc.onCommand('focus_main_window', returnNull)
+    await window.focusMainWindow()
+    expect(ipc.calls().map((call) => call.command)).toEqual(['focus_main_window'])
+
+    ipc.onCommand('focus_main_window', () => {
+      throw new Error('gone')
+    })
+    await expect(window.focusMainWindow()).resolves.toBeUndefined()
+    expect(logger.getErrors()).toEqual([
+      { message: 'focusing the main window failed:', cause: 'gone' },
+    ])
   })
 
   it('closes note windows and logs a failure instead of rejecting', async () => {
     const { window, ipc, logger } = setup()
-    ipc.onCommand('close_note_windows', () => null)
+    ipc.onCommand('close_note_windows', returnNull)
     await window.closeSecondaryWindows()
     expect(ipc.calls().map((call) => call.command)).toEqual(['close_note_windows'])
 
@@ -107,13 +124,21 @@ describe('createWindowService', () => {
   })
 
   it('bootstraps a note window and toggles devtools over IPC', async () => {
-    const { window, ipc } = setup()
+    const { window, ipc, logger } = setup()
     ipc.onCommand('window_bootstrap', () => BOOT)
-    ipc.onCommand('toggle_devtools', () => null)
+    ipc.onCommand('toggle_devtools', returnNull)
 
     await expect(window.bootstrap()).resolves.toEqual(BOOT)
     await window.toggleDevtools()
     expect(ipc.calls().map((call) => call.command)).toEqual(['window_bootstrap', 'toggle_devtools'])
+
+    ipc.onCommand('toggle_devtools', () => {
+      throw new Error('inspector unavailable')
+    })
+    await expect(window.toggleDevtools()).resolves.toBeUndefined()
+    expect(logger.getErrors()).toEqual([
+      { message: 'toggling devtools failed:', cause: 'inspector unavailable' },
+    ])
   })
 
   it('delivers navigate requests and drops malformed payloads', async () => {
@@ -145,10 +170,10 @@ describe('createWindowService', () => {
     const { window } = setup({ ipc })
     const written = vi.fn()
 
-    window.subscribeIndexWritten(written)
+    window.subscribeIndexCommitted(written)
     listen.resolve()
     await settle()
-    ipc.emit('index:written', null)
+    ipc.emit('index:committed', null)
 
     expect(written).toHaveBeenCalledOnce()
   })
@@ -158,11 +183,11 @@ describe('createWindowService', () => {
     ipc.transport.listen = () => Promise.reject(new Error('denied'))
     const { window, logger } = setup({ ipc })
 
-    window.subscribeIndexWritten(() => {})
+    window.subscribeIndexCommitted(noop)
     await settle()
 
     expect(logger.getErrors()).toEqual([
-      { message: 'index:written listener failed:', cause: new AppError('unknown', 'denied') },
+      { message: 'index:committed listener failed:', cause: new AppError('unknown', 'denied') },
     ])
   })
 
@@ -178,7 +203,7 @@ describe('createWindowService', () => {
         emitTo,
         hide,
         listen: (event, handler): Unlisten => {
-          handlers.set(event, handler)
+          handlers.set(event, (payload) => handler(payload as never))
           return removed
         },
         onCloseRequested: (handler) => {
@@ -189,18 +214,18 @@ describe('createWindowService', () => {
     })
     const received = vi.fn()
 
-    const unlistenEvent = window.subscribeWindowEvent('menu', received)
-    const unlistenClose = window.onCloseRequested(() => {})
+    const unlistenEvent = window.subscribeWindowEvent('window:command', received)
+    const unlistenClose = window.onCloseRequested(noop)
     await settle()
-    handlers.get('menu')?.('note.find')
-    await window.emitTo('note-2', 'menu', 'note.find')
+    handlers.get('window:command')?.('note.find')
+    await window.emitTo('note-2', 'window:command', 'note.find')
     await window.hide()
     unlistenEvent()
     unlistenClose()
 
     expect(await window.focusedWindowLabel()).toBe('note-2')
     expect(received).toHaveBeenCalledWith('note.find')
-    expect(emitTo).toHaveBeenCalledWith('note-2', 'menu', 'note.find')
+    expect(emitTo).toHaveBeenCalledWith('note-2', 'window:command', 'note.find')
     expect(hide).toHaveBeenCalledOnce()
     expect(closeHandler).not.toBeNull()
     expect(removed).toHaveBeenCalledTimes(2)

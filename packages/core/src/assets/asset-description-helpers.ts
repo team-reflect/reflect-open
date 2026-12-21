@@ -3,7 +3,9 @@ import type { AssetKind } from '../ai/asset-describer-service.ts'
 import { ASSETS_DIR, DESCRIPTION_SUFFIX } from '../graph/paths.ts'
 import { parseFrontmatter, splitFrontmatter, upsertFrontmatter } from '../markdown/frontmatter.ts'
 
-/** The eligible asset type and how it enters a provider request. */
+/**
+ * The eligible asset type and how it enters a provider request.
+ */
 export interface AssetType {
   kind: AssetKind
   mediaType: string
@@ -20,9 +22,9 @@ const ASSET_TYPES: Readonly<Record<string, AssetType>> = {
 }
 
 /**
- * The asset type for a graph-relative path, or `null` when it is not an
- * eligible asset: outside `assets/`, a description itself, or an unsupported
- * extension. Pure — the watcher's Rust filter mirrors this rule.
+ * `null` when the path is not an eligible asset: outside `assets/`, a
+ * description itself, or an unsupported extension. Keep in sync with the
+ * watcher's Rust filter.
  */
 export function assetTypeFor(path: string): AssetType | null {
   if (!path.startsWith(`${ASSETS_DIR}/`) || path.endsWith(DESCRIPTION_SUFFIX)) {
@@ -35,28 +37,34 @@ export function assetTypeFor(path: string): AssetType | null {
   return ASSET_TYPES[path.slice(dot + 1).toLowerCase()] ?? null
 }
 
-/** Whether a graph-relative path is an asset this feature describes. */
 export function isEligibleAssetPath(path: string): boolean {
   return assetTypeFor(path) !== null
 }
 
-/** Provenance recorded in a managed description's frontmatter. */
+/**
+ * Provenance recorded in a managed description's frontmatter.
+ */
 export interface AssetDescriptionMeta {
-  /** The graph-relative source asset path. */
   source: string
-  /** sha256 of the source bytes (as base64) — the change-detection key. */
+  /**
+   * sha256 of the base64-encoded source bytes: the change-detection key.
+   */
   sourceHash: string
-  /** Source size in bytes. */
+  /**
+   * Source size in bytes.
+   */
   sourceSize: number
-  /** The provider the description was generated with. */
   provider: string
-  /** The model id. */
   model: string
-  /** ISO-8601 generation timestamp. */
+  /**
+   * ISO-8601 timestamp.
+   */
   generatedAt: string
 }
 
-/** The managed marker; its presence means Reflect owns the file. */
+/**
+ * The managed marker. Its presence means Reflect owns the file.
+ */
 const managedDescriptionSchema = z.object({
   reflectAsset: z.literal(true),
   sourceHash: z.string().optional(),
@@ -64,19 +72,27 @@ const managedDescriptionSchema = z.object({
   generatedAt: z.string().optional(),
 })
 
-/** A managed description's identity, as read back from disk. */
+/**
+ * A managed description's identity, as read back from disk.
+ */
 export interface ManagedDescription {
-  /** The recorded source hash, or `null` if absent (forces a rewrite). */
+  /**
+   * `null` when absent, which forces a rewrite.
+   */
   sourceHash: string | null
-  /** The recorded source size in bytes, or `null` if absent. */
+  /**
+   * Bytes, or `null` when absent.
+   */
   sourceSize: number | null
-  /** `generatedAt` parsed to epoch ms, or `null` if absent/unparseable. */
+  /**
+   * `generatedAt` as epoch ms, or `null` when absent or unparseable.
+   */
   generatedAtMs: number | null
 }
 
 /**
- * Read a description's managed marker. `null` means the file is **user-authored**
- * (no `reflectAsset: true`) and must never be overwritten or trusted.
+ * `null` means the file is user-authored (no `reflectAsset: true`) and must
+ * never be overwritten or trusted.
  */
 export function readManagedDescription(source: string): ManagedDescription | null {
   const parsed = managedDescriptionSchema.safeParse(
@@ -93,7 +109,6 @@ export function readManagedDescription(source: string): ManagedDescription | nul
   }
 }
 
-/** Assemble a managed description's full source from its provenance + body. */
 export function buildDescriptionSource(meta: AssetDescriptionMeta, body: string): string {
   return upsertFrontmatter(`${body.trimEnd()}\n`, {
     reflectAsset: true,

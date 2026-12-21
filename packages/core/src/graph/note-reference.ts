@@ -11,8 +11,7 @@ import { isNotePath, isSafeVisibleGraphPath } from './paths.ts'
  *
  * A `#fragment` is stripped and discarded: it must not reach the lookup (or
  * `[[Plan#Next]]` would search for a note called `Plan#Next`), and Reflect
- * does not navigate to headings. Restoring that feature means returning the
- * stripped value from here, nothing more.
+ * does not navigate to headings.
  */
 export type NoteReference =
   | { readonly kind: 'path'; readonly path: string }
@@ -40,7 +39,9 @@ function wikiTargetPath(raw: string): string {
   return (hash === -1 ? raw : raw.slice(0, hash)).trim()
 }
 
-/** Everything before the first `#`, percent-decoded; null on a malformed escape. */
+/**
+ * Everything before the first `#`, percent-decoded; null on a malformed escape.
+ */
 function decodedHrefPath(raw: string): string | null {
   const hash = raw.indexOf('#')
   try {
@@ -102,7 +103,7 @@ function parentSegments(sourcePath: string): readonly string[] {
  *
  * Path-shaped means every slash segment is non-empty and trim-stable (plus an
  * optional explicit leading `/`). A slash inside loose text stays a name:
- * Reflect's own v1 subject aliases (`[[Tim MacCaw // Dad]]`) are names with a
+ * Reflect's own Reflect Classic subject aliases (`[[Tim MacCaw // Dad]]`) are names with a
  * `//` separator, and no filesystem path has components wrapped in spaces.
  *
  * A non-rooted path-shaped target is genuinely ambiguous (`[[john/sally
@@ -143,9 +144,8 @@ export function wikiNoteReference(target: string): NoteReference | null {
 
 /**
  * Reduce a Markdown href. `/x` is vault-root relative; everything else is
- * source-relative, which is what CommonMark says and what every tool that
- * wrote these files assumed. Reflect has never emitted a Markdown note link,
- * so there is no legacy root-relative spelling to keep working here.
+ * source-relative, as CommonMark says. Reflect never emitted a Markdown note
+ * link, so no legacy root-relative spelling exists.
  */
 export function markdownNoteReference(sourcePath: string, href: string): NoteReference | null {
   const trimmed = href.trim()
@@ -172,7 +172,9 @@ export function markdownNoteReference(sourcePath: string, href: string): NoteRef
   return resolved === null ? null : { kind: 'path', path: resolved }
 }
 
-/** The filename-stem key a note publishes as its weakest address. */
+/**
+ * The filename-stem key a note publishes as its weakest address.
+ */
 export function noteBasenameKey(path: string): string {
   const filename = path.split('/').at(-1) ?? path
   return foldKey(filename.replace(MARKDOWN_EXTENSION_RE, ''))

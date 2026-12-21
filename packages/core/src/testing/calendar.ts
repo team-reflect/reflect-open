@@ -24,13 +24,7 @@ export interface TestCalendarService extends CalendarService {
   setStatus(status: CalendarAuthorizationStatus): void
   setCalendars(calendars: readonly CalendarInfo[]): void
   setEvents(events: readonly CalendarEvent[]): void
-  /**
-   * Notify every `subscribeChanged` listener.
-   */
   emitChanged(): void
-  /**
-   * How many times `requestAccess` ran.
-   */
   accessRequests(): number
 }
 

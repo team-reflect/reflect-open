@@ -18,8 +18,7 @@ popover for the suggestion menu. See [Libraries](libraries.md).
 rename + link rewrite + alias preservation, alias frontmatter, case-insensitive
 resolution.
 **Out:** typed entities/people/companies (deferred — backlinks stay plain `[[Alice]]`),
-graph-map view (deferred), suggested backlinks (nice-to-have; Plan 09 first folded them
-into related notes — they have since shipped on their own, see the Plan 09 update).
+graph-map view (deferred), suggested backlinks (see Plan 09).
 
 **Carried in from Plan 06 review:** clicking a wiki link that fails to resolve currently
 logs to the console only — surface it to the user (toast/inline) as part of this plan's
@@ -78,7 +77,7 @@ link UX (create-from-unresolved largely subsumes the failure case).
 
 4. **Aliases.** Support `aliases:` in frontmatter (Plan 03 schema). Aliases participate in
    resolution + autocomplete so links survive renames and external edits. The `//`-style
-   V1 alias-in-title convention is *not* required; frontmatter aliases are the contract.
+   Reflect Classic alias-in-title convention is *not* required; frontmatter aliases are the contract.
 
 5. **Rename with rewrite.** Renaming a note (title and/or file):
    - rewrites known incoming `[[links]]` across the graph to the new title (minimal-diff

@@ -9,15 +9,18 @@ import {
   type MeetingService,
 } from './meeting-service.ts'
 import type { ContactMatch } from './commands.ts'
+import { createTestNoteSessionService } from '../testing/documents.ts'
 import { createSuggestionService } from '../indexing/suggestion-service.ts'
 import { createWikiResolverService } from '../indexing/wiki-resolver-service.ts'
 import {
   createTestContactsService,
-  createNodeTestDatabaseService,
+  createTestDatabaseService,
   createTestGraphSessionService,
   createTestLoggerService,
   createTestNoteCreationService,
+  createTestNoteDocumentService,
   createTestNoteFileService,
+  createTestNoteSession,
   createTestSettingsService,
   seedNotes,
   type NoteFileWrite,
@@ -72,8 +75,8 @@ const JANE_CONTACT: ContactMatch = {
  * The emails of the most recent person-owner query.
  */
 function lastResolvedEmails(): readonly unknown[] {
-  const owners = database.getQueries().filter((query) => query.sql.includes('note_emails'))
-  return owners.at(-1)?.params.slice(0, -2) ?? []
+  const owners = database.getReads().filter((read) => read.command === 'index_person_owners')
+  return (owners.at(-1)?.args['emailKeys'] as readonly unknown[] | undefined) ?? []
 }
 
 /**
@@ -91,6 +94,7 @@ function meetingService(
 ): MeetingService {
   return createMeetingService({
     noteFile,
+    noteDocuments: createTestNoteDocumentService({ noteFile }),
     noteCreation,
     wikiResolver: createWikiResolverService({ database }),
     suggestions: createSuggestionService({ database }),
@@ -104,7 +108,7 @@ function meetingService(
 }
 
 beforeEach(() => {
-  database = createNodeTestDatabaseService()
+  database = createTestDatabaseService()
   noteFile = createTestNoteFileService()
   noteCreation = createTestNoteCreationService({ noteFile })
   contacts = createTestContactsService()
@@ -365,6 +369,20 @@ describe('addMeetingToDaily', () => {
     })
   })
 
+  it('appends to the buffer of an open daily', async () => {
+    const noteSessions = createTestNoteSessionService()
+    const daily = createTestNoteSession({ path: DAILY, content: 'Unsaved draft\n' })
+    noteSessions.register({ session: daily })
+    const service = meetingService({
+      noteDocuments: createTestNoteDocumentService({ noteFile, noteSessions }),
+    })
+
+    await service.addMeetingToDaily(input())
+
+    expect(daily.liveContent()).toBe('Unsaved draft\n\n## Meetings\n\n- [[Standup]]\n')
+    expect(dailyWrites()).toEqual([])
+  })
+
   it('appends to an existing Meetings section of a non-empty daily', async () => {
     noteFile.set(DAILY, 'Some notes\n\n## Meetings\n\n- [[Kickoff]]\n\n## Later\n\nx\n')
     await meetings.addMeetingToDaily(input())
@@ -411,7 +429,7 @@ describe('addMeetingToDaily', () => {
     })
     expect(noteFile.writes()).toEqual([])
     // No attendee was resolved and no note was created.
-    expect(database.getQueries()).toEqual([])
+    expect(database.getReads()).toEqual([])
     expect(noteCreation.created()).toEqual([])
   })
 
@@ -454,7 +472,7 @@ describe('addMeetingToDaily', () => {
     expect(written).toContain('## Meetings\n\n- [[Standup]]')
   })
 
-  it('an un-backlinked meeting always appends, like v1 (plain text has no link to match)', async () => {
+  it('an un-backlinked meeting always appends, like Reflect Classic (plain text has no link to match)', async () => {
     noteFile.set(DAILY, '## Meetings\n\n- [[Standup]]\n')
     const outcome = await meetings.addMeetingToDaily(input({ backlinkMeeting: false }))
     expect(outcome.appended).toBe(true)
@@ -713,7 +731,7 @@ describe('canLookupContacts', () => {
     async ({ enabled, status, expected }) => {
       const settings = createTestSettingsService({ contactsEnabled: enabled })
       await settings.whenLoaded()
-      contacts.setStatus(status)
+      await contacts.setStatus(status)
 
       expect(meetingService({ settings }).canLookupContacts()).toBe(expected)
     },

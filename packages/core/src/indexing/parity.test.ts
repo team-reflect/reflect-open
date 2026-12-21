@@ -14,9 +14,8 @@ import { buildFtsMatch } from './search-query.ts'
  * contract in Rust. This test derives `fixtures/parity/expected.json` from the
  * real core pipeline and fails when the committed file drifts; the CLI's
  * `tests/parity.rs` asserts its mirror produces the same values. A behavior
- * change here therefore can't ship without regenerating the expectations
- * (`UPDATE_PARITY=1 pnpm --filter @reflect/core test --run parity`) — and the
- * regenerated file forces the Rust mirror to follow in the same PR.
+ * change here needs regenerated expectations (`UPDATE_PARITY=1 pnpm test
+ * parity`), which force the Rust mirror to follow in the same PR.
  */
 
 const corpusDir = join(import.meta.dirname, '..', '..', '..', '..', 'fixtures', 'parity')
@@ -45,8 +44,10 @@ interface ScalarInputs {
   ftsMatch: string[]
 }
 
-/** Graph-relative paths of every eligible fixture note, mirroring the CLI's
- * full-vault walk: any depth, gated by the shared classifier. */
+/**
+ * Graph-relative paths of every eligible fixture note, mirroring the CLI's
+ * full-vault walk: any depth, gated by the shared classifier.
+ */
 function walkCorpusNotes(): string[] {
   const paths: string[] = []
   const stack = [corpusDir]

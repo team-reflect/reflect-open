@@ -1,3 +1,4 @@
+import type { AppError as AppErrorWire } from '@reflect/types'
 import { z } from 'zod'
 
 /**
@@ -12,6 +13,7 @@ const appErrorKinds = [
   'parse',
   'auth',
   'network',
+  'indexTooNew',
   'unknown',
 ] as const
 
@@ -22,7 +24,10 @@ export type AppErrorKind = (typeof appErrorKinds)[number]
  * and reject with `{ kind, message }`. {@link toAppError} turns it into an
  * {@link AppError} at the IPC boundary.
  */
-const appErrorWireSchema = z.object({ kind: z.enum(appErrorKinds), message: z.string() })
+const appErrorWireSchema: z.ZodType<AppErrorWire> = z.object({
+  kind: z.enum(appErrorKinds),
+  message: z.string(),
+})
 
 /**
  * The shared error contract. Rust-originated errors become instances at the
@@ -39,7 +44,6 @@ export class AppError extends Error {
   }
 }
 
-/** Type guard: is this value an {@link AppError}? */
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError
 }
@@ -75,9 +79,8 @@ export function toAppError(value: unknown): AppError {
 }
 
 /**
- * The display message for any thrown/rejected value — {@link toAppError}'s
- * normalization, as a string. The standard way to render a caught `unknown`
- * to the user (or a log line) without `[object Object]` surprises.
+ * The display message for any thrown or rejected value, normalized by
+ * {@link toAppError}, so a caught `unknown` never renders as `[object Object]`.
  */
 export function errorMessage(value: unknown): string {
   return toAppError(value).message

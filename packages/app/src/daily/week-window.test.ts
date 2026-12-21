@@ -8,8 +8,7 @@ import {
 } from './week-window.ts'
 
 /**
- * 2026-06-12 is a Friday; 2026-06-14 a Sunday — fixed anchors for the
- * week-start math.
+ * 2026-06-12 is a Friday; 2026-06-14 is a Sunday.
  */
 describe('weekOf', () => {
   it('builds a Monday-first week containing the date', () => {

@@ -11,7 +11,8 @@ describe('initialRouteForDeepLink', () => {
   })
 
   it('derives path-shaped note targets without the index', () => {
-    // ⌘-click builds these via deepLinkForRoute, so the target IS the path.
+    // `deepLinkForRoute` builds these, so the target is the path.
+
     expect(initialRouteForDeepLink('reflect://note/notes%2Ffoo.md')).toEqual({
       kind: 'note',
       path: 'notes/foo.md',
@@ -28,8 +29,9 @@ describe('initialRouteForDeepLink', () => {
     expect(initialRouteForDeepLink('reflect://note/01hzx4abc')).toBeNull()
   })
 
-  it('declines capture links, garbage, and absence', () => {
+  it('declines capture and search links, garbage, and absence', () => {
     expect(initialRouteForDeepLink('reflect://append?text=hi')).toBeNull()
+    expect(initialRouteForDeepLink('reflect://search?q=x')).toBeNull()
     expect(initialRouteForDeepLink('not a url')).toBeNull()
     expect(initialRouteForDeepLink(null)).toBeNull()
   })
@@ -37,14 +39,12 @@ describe('initialRouteForDeepLink', () => {
 
 describe('routeForDeepLinkTarget', () => {
   it('routes places and notes, and nothing else', () => {
-    expect(routeForDeepLinkTarget({ kind: 'search', query: 'q' })).toEqual({
-      kind: 'search',
-      query: 'q',
-    })
+    expect(routeForDeepLinkTarget({ kind: 'tasks' })).toEqual({ kind: 'tasks' })
     expect(routeForDeepLinkTarget({ kind: 'note', path: 'daily/2026-07-01.md' })).toEqual({
       kind: 'daily',
       date: '2026-07-01',
     })
+    expect(routeForDeepLinkTarget({ kind: 'search', query: 'q' })).toBeNull()
     expect(routeForDeepLinkTarget({ kind: 'capture' })).toBeNull()
     expect(routeForDeepLinkTarget({ kind: 'none' })).toBeNull()
   })

@@ -1,7 +1,7 @@
-import { formatIsoDate } from '@reflect/utils'
+import { addDays, formatIsoDate } from '@reflect/utils'
 import { captureFromPath, type CaptureIdentity } from './capture-identity.ts'
-import { captureNoteMeta, displayTitle, noteSource } from './capture-note.ts'
-import type { OpenDocumentsService } from '../documents/open-documents-service.ts'
+import { captureNoteMeta, displayTitle } from './capture-note.ts'
+import type { NoteDocumentService } from '../documents/note-document-service.ts'
 import { isAppError } from '../errors.ts'
 import type { NoteFileService } from '../graph/note-file-service.ts'
 import { dailyPath } from '../graph/paths.ts'
@@ -9,6 +9,7 @@ import { isWikiLinkSafeText } from '../indexing/suggest.ts'
 import { parseNote } from '../markdown/extract.ts'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
+import { NoteEditError } from '../documents/note-edit-error.ts'
 
 /**
  * One capture whose Daily link text is still the drain's placeholder.
@@ -18,9 +19,6 @@ export interface CaptureLinkRepair {
    * The link text the drain wrote before any title was known (the URL host).
    */
   placeholder: string
-  /**
-   * The capture note's current title.
-   */
   title: string
 }
 
@@ -78,11 +76,11 @@ function findCaptureRepair(source: string, identity: CaptureIdentity): CaptureLi
  * How far back the sweep looks. Sync races happen soon after a capture, and
  * the bound keeps the per-pass cost independent of the graph's history.
  */
-export const CAPTURE_LINK_REPAIR_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
+export const CAPTURE_LINK_REPAIR_WINDOW_DAYS = 30
 
 export interface CaptureLinkRepairServiceDeps {
   readonly noteFile: NoteFileService
-  readonly openDocuments: OpenDocumentsService
+  readonly noteDocuments: NoteDocumentService
   readonly clock: ClockService
   readonly logger: LoggerService
 }
@@ -95,8 +93,8 @@ export interface CaptureLinkRepairServiceDeps {
  */
 export interface CaptureLinkRepairService {
   /**
-   * Repair the placeholder links of captures from the last
-   * {@link CAPTURE_LINK_REPAIR_WINDOW_MS} in their Daily notes. Never throws.
+   * Covers captures from the last {@link CAPTURE_LINK_REPAIR_WINDOW_DAYS}
+   * days. Never throws.
    */
   sweep(generation: number): Promise<void>
 }
@@ -133,7 +131,7 @@ class CaptureLinkRepairServiceImpl implements CaptureLinkRepairService {
     generation: number,
   ): Promise<Map<string, Map<string, CaptureLinkRepair>>> {
     const { noteFile, clock } = this.#deps
-    const cutoff = formatIsoDate(new Date(clock.now() - CAPTURE_LINK_REPAIR_WINDOW_MS))
+    const cutoff = formatIsoDate(addDays(clock.now(), -CAPTURE_LINK_REPAIR_WINDOW_DAYS))
     const repairsByDailyPath = new Map<string, Map<string, CaptureLinkRepair>>()
     for (const file of await noteFile.listNotes(generation)) {
       const identity = captureFromPath(file.path)
@@ -159,24 +157,22 @@ class CaptureLinkRepairServiceImpl implements CaptureLinkRepairService {
     repairs: ReadonlyMap<string, CaptureLinkRepair>,
     generation: number,
   ): Promise<void> {
-    const { noteFile, openDocuments } = this.#deps
-    const source = await noteSource(noteFile, path, generation)
-    if (source === '') {
-      return
+    try {
+      await this.#deps.noteDocuments.commitSourceEdit(
+        path,
+        (source) => repairCaptureLinks(source, repairs),
+        { generation },
+      )
+    } catch (cause) {
+      // A missing daily holds no link, and a busy session takes the repair on a later sweep.
+      if (
+        (cause instanceof NoteEditError && cause.kind === 'notWritable') ||
+        (isAppError(cause) && cause.kind === 'notFound')
+      ) {
+        return
+      }
+      throw cause
     }
-    const next = repairCaptureLinks(source, repairs)
-    if (next === source) {
-      return
-    }
-    const session = openDocuments.sessionFor(path)
-    if (session !== null) {
-      // Edit the live buffer so unsaved typing survives; a busy session retries next pass.
-      await session.commitSourceEdit((current) => {
-        return current === source ? next : repairCaptureLinks(current, repairs)
-      })
-      return
-    }
-    await noteFile.write(path, next, generation, source)
   }
 
   async #readCapture(identity: CaptureIdentity, generation: number): Promise<string | null> {

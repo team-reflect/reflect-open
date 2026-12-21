@@ -3,13 +3,10 @@ import type { HttpService } from '../ports/http-service.ts'
 import { AppError } from '../errors.ts'
 import { apiHeaders, readJson } from './github-api.ts'
 
-/**
- * A published gist, as the publish flow records it.
- */
 export interface PublishedGist {
   id: string
   /**
-   * The gist page url — what publishing copies to the clipboard.
+   * The gist page URL.
    */
   htmlUrl: string
 }
@@ -23,41 +20,33 @@ function toPublished(parsed: z.infer<typeof gistResponseSchema>): PublishedGist 
   return { id: parsed.id, htmlUrl: parsed.html_url }
 }
 
-/**
- * What one publish sends: the gist filename and the note body it carries.
- */
 export interface GistFile {
   name: string
   content: string
 }
 
 /**
- * The GitHub Gists REST surface behind "Publish to gist": create a secret
- * gist, update it in place on republish. Same conventions as the repo service
- * — zod-validated responses, `AppError` kinds.
+ * The GitHub Gists REST surface: create a secret gist, and update it in place
+ * on republish.
  *
  * Gists need the GitHub App's **Gists** user permission (or a PAT with gist
- * access); GitHub deliberately answers **404** — not 403 — when a token lacks
- * it, so a 404 from *create* maps to a reconnect-and-grant message. A 404
- * from *update* stays ambiguous (the gist may simply have been deleted on
- * github.com), so it returns `null` and the caller falls back to creating a
- * fresh gist — which then settles which 404 it was.
+ * access). GitHub answers **404**, not 403, when a token lacks it, so a 404
+ * from create maps to a reconnect-and-grant message. A 404 from update may
+ * also mean the gist was deleted, so it returns `null` and the caller creates
+ * a fresh gist, which then settles which 404 it was.
  */
 export interface GistService {
   /**
-   * Create a **secret** gist holding `file`. Secret is not negotiable here:
-   * the share flow is copy-the-link, and a public gist would also list on the
-   * user's profile feed.
+   * Create a **secret** gist holding `file`. The share flow is copy-the-link,
+   * and a public gist would also list on the user's profile.
    */
   create(token: string, file: GistFile): Promise<PublishedGist>
   /**
    * Update an existing gist in place. `previousFilename` is the name the body
-   * was last published under (from the `gist` frontmatter block): PATCH keys
-   * files by their *current* name, so addressing the old name and setting
-   * `filename` renames on a title change instead of adding a second file —
-   * and never touches files the user added to the gist by hand. Returns `null`
-   * when the gist is gone (deleted on github.com, or gist access was revoked);
-   * the caller falls back to {@link GistService.create}.
+   * was last published under. PATCH keys files by their current name, so
+   * addressing the old name and setting `filename` renames on a title change
+   * and leaves files the user added by hand alone. Returns `null` when the
+   * gist is gone or gist access was revoked.
    */
   update(
     token: string,
@@ -66,10 +55,8 @@ export interface GistService {
     file: GistFile,
   ): Promise<PublishedGist | null>
   /**
-   * Delete a gist. The publish flow's compensating action: a gist created
-   * moments ago whose local frontmatter record then failed to land would be
-   * orphaned on GitHub — and re-created on the next publish. A 404 counts as
-   * success (already gone is the goal state).
+   * The publish flow's compensating action, for a new gist whose local
+   * frontmatter record failed to land. A 404 counts as success.
    */
   delete(token: string, gistId: string): Promise<void>
 }

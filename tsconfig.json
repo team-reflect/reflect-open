@@ -2,10 +2,16 @@
   "extends": "@ocavue/tsconfig/dom/root.json",
   "references": [
     {
-      "path": "./apps/desktop/tsconfig.json"
+      "path": "./apps/extension/tsconfig.json"
     },
     {
-      "path": "./apps/extension/tsconfig.json"
+      "path": "./apps/ios/tsconfig.json"
+    },
+    {
+      "path": "./apps/tauri/tsconfig.json"
+    },
+    {
+      "path": "./apps/web/tsconfig.json"
     },
     {
       "path": "./packages/app/tsconfig.json"
@@ -14,13 +20,22 @@
       "path": "./packages/core/tsconfig.json"
     },
     {
-      "path": "./packages/db/tsconfig.json"
+      "path": "./packages/index-wasm/tsconfig.json"
     },
     {
       "path": "./packages/modules/tsconfig.json"
     },
     {
+      "path": "./packages/types/tsconfig.json"
+    },
+    {
       "path": "./packages/utils/tsconfig.json"
+    },
+    {
+      "path": "./packages/vitest-config/tsconfig.json"
+    },
+    {
+      "path": "./scripts/tsconfig.json"
     }
   ]
 }

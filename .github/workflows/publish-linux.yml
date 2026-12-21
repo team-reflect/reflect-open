@@ -28,7 +28,7 @@ defaults:
 
 jobs:
   linux:
-    name: Build Linux ${{ matrix.name }}
+    name: Linux ${{ matrix.name }}
     if: github.repository == 'team-reflect/reflect-open'
     environment: release_app
     runs-on: ${{ matrix.runner }}
@@ -37,9 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         # Each runner's host triple is the build target, so no extra rustup
-        # target and no cross-compilation. Ubuntu 24.04 is the oldest release
-        # that can link the prebuilt ONNX Runtime, which needs glibc 2.38 and
-        # the libstdc++ of GCC 14.
+        # target and no cross-compilation. The runner's glibc is the oldest
+        # glibc that the app runs on.
         include:
           - name: x64
             runner: ubuntu-24.04
@@ -53,14 +52,13 @@ jobs:
           ref: ${{ inputs.commit }}
           persist-credentials: false
 
-      # Any master job can write the caches, so a release build starts cold.
+      - uses: ./.github/actions/setup-apt
+
       - uses: ./.github/actions/setup-node
-        with:
-          cache: false
 
       - uses: ./.github/actions/setup-rust
         with:
-          cache: false
+          cache-links: 'false'
 
       - name: Build Linux packages
         env:
@@ -78,11 +76,17 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      # Uploads clobber, so a failed run can be retried.
+      # Uploads clobber, so a failed upload can be retried.
       - name: Upload the assets to the draft release
         working-directory: ${{ runner.temp }}/linux-artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" ./* --clobber
+        run: |
+          for attempt in 1 2 3; do
+            gh release upload "$TAG" ./* --clobber && exit 0
+            echo "::warning::gh release upload failed (attempt $attempt)"
+            sleep $((attempt * 10))
+          done
+          exit 1

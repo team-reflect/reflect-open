@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
-import { createNoteDocumentService } from '../documents/note-document-service.ts'
+import { createTestNoteDocumentService } from '../testing/documents.ts'
 import {
-  createNodeTestDatabaseService,
+  createTestDatabaseService,
   seedNotes,
   type TestDatabaseService,
   type TestNote,
 } from '../testing/database.ts'
-import { createTestFileChangeService } from '../testing/file-change.ts'
 import { createTestNoteFileService, type TestNoteFileService } from '../testing/graph.ts'
 import { createTestGraphSessionService } from '../testing/graph-session.ts'
 import { createTestProgressPort, type TestProgressPort } from '../testing/ports.ts'
@@ -22,7 +20,7 @@ function setup(notes: readonly TestNote[]): {
   files: TestNoteFileService
   progress: TestProgressPort
 } {
-  const database = createNodeTestDatabaseService()
+  const database = createTestDatabaseService()
   seedNotes(database, notes)
   const files = createTestNoteFileService({
     files: Object.fromEntries(notes.map((note) => [note.path, note.markdown])),
@@ -32,11 +30,7 @@ function setup(notes: readonly TestNote[]): {
   return {
     service: createSuggestedBacklinkService({
       database,
-      noteDocuments: createNoteDocumentService({
-        openDocuments: createOpenDocumentsService({ fileChanges: createTestFileChangeService() }),
-        noteFile: files,
-        graphSession,
-      }),
+      noteDocuments: createTestNoteDocumentService({ noteFile: files, graphSession }),
       progress,
       graphSession,
     }),
@@ -134,13 +128,13 @@ describe('getSuggestedBacklinks', () => {
 
   it('finds a name whose accents the source stores decomposed', async () => {
     const { service } = setup([
-      { path: 'notes/cafe.md', markdown: '# Caf\u{E9} Nero\n' },
-      { path: 'notes/source.md', markdown: 'Coffee at Cafe\u{301} Nero.\n' },
+      { path: 'notes/cafe.md', markdown: '# Café Nero\n' },
+      { path: 'notes/source.md', markdown: 'Coffee at Café Nero.\n'.normalize('NFD') },
     ])
 
     const mentions = await service.getSuggestedBacklinks('notes/cafe.md')
 
-    expect(mentions.map((mention) => mention.mention.text)).toEqual(['Cafe\u{301} Nero'])
+    expect(mentions.map((mention) => mention.mention.text)).toEqual(['Café Nero'.normalize('NFD')])
   })
 
   function notes(count: number, markdown: string, firstMtime: number, prefix: string): TestNote[] {

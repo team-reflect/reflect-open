@@ -8,7 +8,7 @@ pick a prompt (built-in or saved in Settings → AI prompts), and the result
 streams into a preview with Accept / Discard / Retry (with a one-shot model
 switch).
 
-## What v1 did
+## What Reflect Classic did
 
 - An editor prompt picker ran a prompt against the selection and streamed
   the reply into the note.
@@ -17,29 +17,29 @@ switch).
 - Anthropic / OpenAI / Google with bundled metered access; personal API keys
   lifted the quotas.
 
-## How it works in v2
+## How it works in Reflect Open
 
 ### User experience
 
 1. Select text and invoke the AI menu by keyboard shortcut or the selection
    affordance.
-2. The picker lists the user's saved prompts first (v1's order), then a
-   curated built-in set with v1's bodies (fix grammar, copy editor, rephrase,
+2. The picker lists the user's saved prompts first (Reflect Classic's order), then a
+   curated built-in set with Reflect Classic's bodies (fix grammar, copy editor, rephrase,
    simplify, format paragraphs, short summary, key takeaways, action items,
    points to document, next paragraph, decorate with backlinks), with label
-   filtering. Typed text that matches nothing runs as a one-off prompt (v1's
-   "Ask anything to AI"). The rest of v1's 23 stay unported; users can
+   filtering. Typed text that matches nothing runs as a one-off prompt (Reflect Classic's
+   "Ask anything to AI"). The rest of Reflect Classic's 23 stay unported; users can
    recreate them as saved prompts.
 3. The result streams into a preview with **Accept / Discard / Retry**, plus
-   the alternate placement (v1's Replace-vs-Insert: "Insert below" on a
+   the alternate placement (Reflect Classic's Replace-vs-Insert: "Insert below" on a
    replace prompt, "Replace selection" on an append one). Nothing is written
    until the user accepts; a discard leaves the note byte-identical.
 4. Saved prompts live in **Settings → AI**: a label and a body with a
-   `{{selectedText}}` placeholder (v1 syntax, so v1 prompts port verbatim).
+   `{{selectedText}}` placeholder (Reflect Classic syntax, so Reflect Classic prompts port verbatim).
 
-### What changes from v1, and why
+### What changes from Reflect Classic, and why
 
-| v1                                        | v2                                                      |
+| Reflect Classic                                        | Reflect Open                                                      |
 | ----------------------------------------- | ------------------------------------------------------- |
 | Bundled AI with free/paid daily quotas    | BYOK only — no quotas, no upgrade prompts, no metering  |
 | Prompts synced to the cloud account       | Prompts in the user settings file (`reflect.json`), global across graphs |
@@ -55,8 +55,7 @@ switch).
   (one ProseMirror transaction) / discard (no-op). That preview is also the
   natural home for future copilot edits.
 - **`@reflect/core`** owns policy: the prompt schema (zod, in
-  `settings/schema.ts` per
-  [adding-a-setting](../contributing/adding-a-setting.md)), placeholder
+  `settings/schema.ts`), placeholder
   substitution, and the provider call, reusing the copilot's AI layer
   (`packages/core/src/ai/`), provider catalog, keychain keys, and Vercel AI
   SDK streaming.
@@ -71,7 +70,7 @@ switch).
 - Usage limits, quota errors, and the free/paid distinction.
 - The "Default (Anthropic)" bundled provider. With no key, the menu is
   disabled with a pointer to Settings (same as audio memos).
-- Context beyond the selection (same as v1; broader context is the
+- Context beyond the selection (same as Reflect Classic; broader context is the
   copilot's job).
 
 ## Resolved questions

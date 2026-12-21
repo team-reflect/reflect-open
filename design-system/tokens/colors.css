@@ -66,9 +66,10 @@
   /* ============================================================
      SEMANTIC ALIASES — light (default) app theme
      ============================================================ */
-  --surface: #ffffff; /* cards, editor canvas        */
+  --surface: #ffffff; /* cards, popovers, sheets     */
+  --surface-canvas: #ffffff; /* editor canvas, list pages   */
   --surface-sunken: var(--coolgray-50); /* sidebar, rails              */
-  --surface-app: #f8fafa; /* whole-app background        */
+  --surface-app: #f8fafa; /* window, grouped pages       */
   --surface-hover: rgba(229, 231, 235, 0.5); /* menu/list hover (gray-200/50)*/
   --surface-active: rgba(229, 231, 235, 0.5); /* today's calendar square     */
   --surface-inverse: hsl(222.2 47.4% 11.2%); /* selected calendar square  */
@@ -99,7 +100,12 @@
   --shadow-md: 0 4px 12px rgba(11, 19, 36, 0.08);
   --shadow-pop: 0 8px 28px rgba(11, 19, 36, 0.16);
   --border-hairline: 0 1px 0 rgba(11, 19, 36, 0.05); /* shadow-border-b */
-  /* V1's layered search-field shadow (boxShadow['app-input']) */
+  /* Both side edges of a surface that slides over the content behind it: a
+     hairline in the divider color, then a soft shadow that falls on that content. */
+  --shadow-edge:
+    1px 0 0 0 var(--border), -1px 0 0 0 var(--border), 4px 0 8px -2px rgba(11, 19, 36, 0.1),
+    -4px 0 8px -2px rgba(11, 19, 36, 0.1);
+  /* Reflect Classic's layered search-field shadow (boxShadow['app-input']) */
   --shadow-app-input:
     0 1px 0 -1px rgba(0, 0, 0, 0.05), 0 1px 1px -1px rgba(0, 0, 0, 0.05),
     0 1px 2px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05),
@@ -108,36 +114,43 @@
 
 /* ============================================================
    DARK app theme — opt in with .dark on a wrapper
-   Deep navy, indigo-500 brand, near-white text.
+   Deep navy, indigo-500 brand, near-white text. Screen only:
+   printing always uses the light tokens.
    ============================================================ */
-.dark {
-  --surface: #0b1020;
-  --surface-sunken: rgba(31, 41, 55, 0.3);
-  --surface-app: #0a0f1e; /* hsl(224 49% 8%)             */
-  --surface-hover: rgba(255, 255, 255, 0.03);
-  --surface-active: rgba(55, 65, 81, 0.5); /* gray-700/50                 */
-  --surface-inverse: var(--indigo-500);
+@media screen {
+  .dark {
+    --surface: #161d30; /* hsl(224 37% 14%)            */
+    --surface-canvas: #0a0f1e; /* hsl(224 49% 8%)             */
+    --surface-sunken: rgba(31, 41, 55, 0.3);
+    --surface-app: #0a0f1e; /* hsl(224 49% 8%)             */
+    --surface-hover: rgba(255, 255, 255, 0.03);
+    --surface-active: rgba(55, 65, 81, 0.5); /* gray-700/50                 */
+    --surface-inverse: var(--indigo-500);
 
-  --text: var(--near-white);
-  --text-secondary: var(--coolgray-400);
-  --text-muted: var(--coolgray-500);
-  --text-on-inverse: hsl(210 40% 98%);
+    --text: var(--near-white);
+    --text-secondary: var(--coolgray-400);
+    --text-muted: var(--coolgray-500);
+    --text-on-inverse: hsl(210 40% 98%);
 
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.05);
-  --input-bg: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.06);
+    --border-strong: rgba(255, 255, 255, 0.05);
+    --input-bg: rgba(255, 255, 255, 0.05);
 
-  --accent: var(--indigo-500);
-  --accent-hover: var(--indigo-400);
-  --accent-soft: var(--indigo-900);
-  --accent-soft-text: #ffffff;
+    --accent: var(--indigo-500);
+    --accent-hover: var(--indigo-400);
+    --accent-soft: var(--indigo-900);
+    --accent-soft-text: #ffffff;
 
-  --focus-ring: var(--indigo-500);
-  --border-hairline: 0 1px 0 rgba(255, 255, 255, 0.05);
-  --shadow-app-input:
-    0 1px 0 -1px rgba(0, 0, 0, 0.1), 0 1px 1px -1px rgba(0, 0, 0, 0.1),
-    0 1px 2px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1),
-    0 3px 6px -3px rgba(0, 0, 0, 0.1);
+    --focus-ring: var(--indigo-500);
+    --border-hairline: 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-edge:
+      1px 0 0 0 var(--border), -1px 0 0 0 var(--border), 4px 0 8px -2px rgba(0, 0, 0, 0.4),
+      -4px 0 8px -2px rgba(0, 0, 0, 0.4);
+    --shadow-app-input:
+      0 1px 0 -1px rgba(0, 0, 0, 0.1), 0 1px 1px -1px rgba(0, 0, 0, 0.1),
+      0 1px 2px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1),
+      0 3px 6px -3px rgba(0, 0, 0, 0.1);
+  }
 }
 
 /* ============================================================

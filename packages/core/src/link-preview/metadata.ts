@@ -1,23 +1,32 @@
 import { z } from 'zod'
 
-/** Metadata shared by capture enrichment and editor link previews. */
-
 export interface PageMeta {
-  /** `og:title`, falling back to `<title>`. */
+  /**
+   * `og:title`, falling back to `<title>`.
+   */
   readonly title: string | null
-  /** `og:description`, falling back to `<meta name="description">`. */
+  /**
+   * `og:description`, falling back to `<meta name="description">`.
+   */
   readonly description: string | null
-  /** `og:site_name`. */
+  /**
+   * `og:site_name`.
+   */
   readonly siteName: string | null
 }
 
-/** Display metadata extracted for an editor link preview. */
 export interface LinkPreviewMeta {
-  /** A bounded `og:title` or document title. */
+  /**
+   * A bounded `og:title` or document title.
+   */
   readonly title: string
-  /** A bounded OpenGraph or standard description. */
+  /**
+   * A bounded OpenGraph or standard description.
+   */
   readonly description: string | null
-  /** A declared raster icon URL, or the conventional `/favicon.ico`. */
+  /**
+   * A declared raster icon URL, or the conventional `/favicon.ico`.
+   */
   readonly iconUrl: string
 }
 
@@ -44,7 +53,9 @@ const linkPreviewMetaSchema: z.ZodType<LinkPreviewMeta> = z.object({
   }),
 })
 
-/** Collapse metadata whitespace, reject blanks, and cap its display length. */
+/**
+ * Collapse metadata whitespace, reject blanks, and cap its display length.
+ */
 export function normalizePageMetaValue(
   value: string | null | undefined,
   maxCharacters = MAX_PAGE_META_CHARS,
@@ -69,7 +80,9 @@ function pageMetaFromDocument(document: Document): PageMeta {
   }
 }
 
-/** Extract {@link PageMeta} from an HTML document's text. Never throws. */
+/**
+ * Never throws.
+ */
 export function parsePageMeta(html: string): PageMeta {
   const parsed = pageMetaSchema.safeParse(
     pageMetaFromDocument(new DOMParser().parseFromString(html, 'text/html')),
@@ -101,8 +114,8 @@ function rasterIconUrl(document: Document, pageUrl: string): string {
 }
 
 /**
- * Parse editor link-preview metadata and resolve its favicon against the final
- * page URL after redirects. A missing title is not a usable rich preview.
+ * Resolves the favicon against the final page URL after redirects. A page
+ * without a title answers `null`.
  */
 export function parseLinkPreviewMeta(html: string, finalUrl: string): LinkPreviewMeta | null {
   const document = new DOMParser().parseFromString(html, 'text/html')

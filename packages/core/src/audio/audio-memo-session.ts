@@ -10,21 +10,16 @@ import { safeParseJson } from '@reflect/utils'
  * daily-note backlink stay per *session*, so the tombstone contract is
  * unchanged from single-file memos (which parse as one-part closed sessions).
  *
- * Everything here is pure bookkeeping over already-parsed parts — grouping,
- * closed/ready judgement, transcript stitching, and the codec for the
- * per-part transcript cache under `.reflect/transcripts/`. The cache is what
- * makes retries cheap: a pass that dies at part 7 of 12 never re-bills the
- * first six.
+ * Everything here is pure bookkeeping over already-parsed parts. The per-part
+ * transcript cache under `.reflect/transcripts/` makes retries cheap: a pass
+ * that dies midway never re-bills the parts it already finished.
  */
 
 /**
- * Rotate the recorder after this much audio; each segment is one file.
- * Twenty minutes is the ceiling the provider walls allow with margin: the
- * OpenAI 4o transcription models refuse audio over 1500 s, and a throttled
- * webview timer can overshoot the rotation tick, so the target must sit
- * well under 25 minutes. At the requested 64 kbps a segment is ~9.6 MB;
- * even an encoder that ignores the bitrate hint (~128 kbps) stays under
- * OpenAI's 25 MiB request cap at ~19.2 MB.
+ * The OpenAI 4o transcription models refuse audio over 1500 s, and a throttled
+ * webview timer can overshoot the rotation tick, so this sits well under that
+ * limit. Even an encoder that ignores the bitrate hint stays under OpenAI's
+ * 25 MiB request cap.
  */
 export const AUDIO_MEMO_SEGMENT_MS = 20 * 60_000
 
@@ -42,7 +37,11 @@ export const AUDIO_MEMO_REMINDER_MS = 30 * 60_000
  */
 const SESSION_CLOSE_SLACK_MS = 10 * 60_000
 
-/** Everything derivable from a memo's shared basename. */
+/**
+
+ * Everything derivable from a memo's shared basename.
+
+ */
 export interface AudioMemoIdentity {
   /**
    * The shared basename, e.g. `audio-memo-2026-06-11-153022-845` — also the
@@ -50,45 +49,80 @@ export interface AudioMemoIdentity {
    * frontmatter alias.
    */
   base: string
-  /** Local ISO day it was recorded — the daily note that backlinks it. */
+  /**
+   * Local ISO day it was recorded: the daily note that backlinks it.
+   */
   date: string
-  /** The timestamp fallback title, before the transcript-derived name exists. */
+  /**
+   * The timestamp fallback title, before the transcript-derived name exists.
+   */
   title: string
-  /** Timestamp fallback alias for the daily-note link, e.g. `Audio memo 15:30`. */
+  /**
+   * Timestamp fallback alias for the daily-note link, e.g. `Audio memo 15:30`.
+   */
   alias: string
-  /** Graph-relative path of the recording under `audio-memos/`. */
+  /**
+   * Graph-relative path of the recording under `audio-memos/`.
+   */
   audioPath: string
-  /** Graph-relative path of the transcription note, `notes/<base>.md`. */
+  /**
+   * Graph-relative path of the transcription note, `notes/<base>.md`.
+   */
   notePath: string
-  /** The recording's MIME type, as stored (derived from the extension). */
+  /**
+   * The recording's MIME type, as stored (derived from the extension).
+   */
   mimeType: string
 }
 
-/** One recording segment, parsed from its `audio-memos/` listing entry. */
+/**
+
+ * One recording segment, parsed from its `audio-memos/` listing entry.
+
+ */
 export interface AudioMemoPart {
-  /** The session every sibling segment shares. */
   memo: AudioMemoIdentity
-  /** Graph-relative path of this segment's audio file. */
+  /**
+   * Graph-relative path of this segment's audio file.
+   */
   path: string
-  /** 1-based position within the session. */
+  /**
+   * 1-based position within the session.
+   */
   part: number
-  /** True on the final segment of a cleanly stopped session. */
+  /**
+   * True on the final segment of a cleanly stopped session.
+   */
   end: boolean
-  /** iCloud eviction placeholder — the bytes are not local (Plan 21). */
+  /**
+   * iCloud eviction placeholder: the bytes are not local.
+   */
   placeholder: boolean
-  /** Listing size, for the transcription size guard. */
+  /**
+   * Listing size, for the transcription size guard.
+   */
   sizeBytes: number
-  /** Listing mtime, for the age-based close fallback. */
+  /**
+   * Listing mtime, for the age-based close fallback.
+   */
   modifiedMs: number
 }
 
-/** All known segments of one recording session, ordered by part number. */
+/**
+
+ * All known segments of one recording session, ordered by part number.
+
+ */
 export interface AudioMemoSession {
   memo: AudioMemoIdentity
   parts: AudioMemoPart[]
 }
 
-/** Group parsed parts into sessions, oldest session first. */
+/**
+
+ * Group parsed parts into sessions, oldest session first.
+
+ */
 export function groupAudioMemoSessions(parts: AudioMemoPart[]): AudioMemoSession[] {
   const byBase = new Map<string, AudioMemoPart[]>()
   for (const part of parts) {
@@ -131,25 +165,42 @@ export function isSessionReady(session: AudioMemoSession, nowMs: number): boolea
   )
 }
 
-/** A segment's terminal transcription result, as cached and as stitched. */
-export type AudioMemoPartResult = { text: string } | { rejected: string }
-
 /**
  * Per-part transcript cache, inside the graph but under `.reflect/` so the
  * watcher, indexer, and sync never see it. Derived data: deleting it costs a
- * re-transcription, never content.
+ * re-transcription, never content. This is the entry's filename there.
  */
-/** The cache entry's filename under `.reflect/transcripts/`. */
 export function partTranscriptName(part: AudioMemoPart): string {
   return `${part.path.slice(part.path.lastIndexOf('/') + 1)}.json`
 }
 
-const partResultSchema = z.union([
-  z.object({ text: z.string() }),
-  z.object({ rejected: z.string() }),
-])
+const partResultSchema = z.object({
+  text: z.string().optional(),
+  /**
+   * Why the segment failed for good.
+   */
+  rejected: z.string().optional(),
+  /**
+   * How many transcription attempts failed so far.
+   */
+  failures: z.number().optional(),
+  /**
+   * When the last attempt failed, in epoch milliseconds.
+   */
+  failedAt: z.number().optional(),
+})
 
-/** Parse a cached result, or `null` for anything unrecognizable. */
+/**
+ * A segment's cache entry. Every field is optional: `text` wins over `rejected`, and an
+ * entry with neither is a segment still to transcribe.
+ */
+export type AudioMemoPartResult = z.infer<typeof partResultSchema>
+
+/**
+
+ * Parse a cache entry, or `null` for anything that is not an object of these fields.
+
+ */
 export function decodePartResult(raw: string): AudioMemoPartResult | null {
   const parsed = partResultSchema.safeParse(safeParseJson(raw))
   return parsed.success ? parsed.data : null
@@ -168,13 +219,11 @@ export function encodePartResult(result: AudioMemoPartResult): string {
 export function stitchSessionTranscript(results: AudioMemoPartResult[]): string {
   if (results.length === 1) {
     const only = results[0]!
-    return 'rejected' in only ? `Transcription failed: ${only.rejected}` : only.text
+    return only.text ?? `Transcription failed: ${only.rejected}`
   }
   return results
     .map((result, index) => {
-      return 'rejected' in result
-        ? `Part ${index + 1} transcription failed: ${result.rejected}`
-        : result.text
+      return result.text ?? `Part ${index + 1} transcription failed: ${result.rejected}`
     })
     .filter((section) => section !== '')
     .join('\n\n')

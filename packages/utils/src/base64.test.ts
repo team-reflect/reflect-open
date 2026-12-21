@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { base64ByteLength, base64ToBytes, base64ToUtf8, bytesToBase64 } from './index.ts'
 
+const REPLACEMENT_CHAR = '\u{FFFD}'
+
 describe('bytesToBase64', () => {
   it('matches btoa on small payloads', () => {
     expect(bytesToBase64(new TextEncoder().encode('abc'))).toBe(btoa('abc'))
@@ -40,7 +42,7 @@ describe('base64ToUtf8', () => {
   })
 
   it('replaces invalid UTF-8 sequences', () => {
-    expect(base64ToUtf8('/w==')).toBe('\u{FFFD}')
+    expect(base64ToUtf8('/w==')).toBe(REPLACEMENT_CHAR)
   })
 
   it('rejects invalid Base64', () => {

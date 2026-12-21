@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The Swift package and the Xcode that setup-xcode selects decide the
+    // results.
+    "test:swift": {
+      "outputLogs": "new-only",
+      "outputs": [],
+    },
+    "build:ios-simulator": {
+      "outputLogs": "new-only",
+      "outputs": [],
+    },
+    "build:ios-device": {
+      "outputLogs": "new-only",
+      "outputs": [],
+    },
+  },
+}

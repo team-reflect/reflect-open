@@ -1,25 +1,29 @@
-# Workspace for all Rust crates: the Tauri desktop shell, the `reflect` CLI,
-# the shared index-schema crate, and first-party mobile plugins. One lockfile
-# pins one SQLite everywhere — the desktop writer and the CLI reader can
-# never skew.
 [workspace]
 resolver = "3"
 members = [
   "apps/cli",
-  "apps/desktop/src-tauri",
+  "apps/tauri",
   "apps/native-host",
+  "crates/chatgpt",
+  "crates/core",
+  "crates/embed",
+  "crates/ffi",
   "crates/graph-io",
   "crates/git",
+  "crates/git2-rustls",
+  "crates/git2-ssh",
   "crates/graph-paths",
   "crates/index",
   "crates/index-schema",
+  "crates/index-wasm",
+  "crates/oauth",
   "crates/types",
-  "plugins/tauri-plugin-app-store",
-  "plugins/tauri-plugin-keyboard",
-  "plugins/tauri-plugin-mobile-haptics",
-  "plugins/tauri-plugin-recording",
-  "plugins/tauri-plugin-web-auth",
+  "crates/utils",
+  "xtask",
 ]
+
+[workspace.metadata]
+name = "reflect-workspace"
 
 [workspace.package]
 authors = ["Reflect App, LLC"]
@@ -34,54 +38,55 @@ publish = false
 # the default features adds `features = ["default"]`.
 
 # Workspace crates
+reflect-core = { path = "crates/core" }
+reflect-embed = { path = "crates/embed" }
 reflect-graph-io = { path = "crates/graph-io" }
 reflect-graph-paths = { path = "crates/graph-paths" }
 reflect-git = { path = "crates/git" }
-reflect-index = { path = "crates/index" }
+reflect-index = { path = "crates/index", default-features = false }
 reflect-index-schema = { path = "crates/index-schema", default-features = false }
+reflect-oauth = { path = "crates/oauth" }
+reflect-chatgpt = { path = "crates/chatgpt" }
 reflect-types = { path = "crates/types" }
-tauri-plugin-app-store = { path = "plugins/tauri-plugin-app-store" }
-tauri-plugin-keyboard = { path = "plugins/tauri-plugin-keyboard" }
-tauri-plugin-mobile-haptics = { path = "plugins/tauri-plugin-mobile-haptics" }
-tauri-plugin-recording = { path = "plugins/tauri-plugin-recording" }
-tauri-plugin-web-auth = { path = "plugins/tauri-plugin-web-auth" }
+reflect-utils = { path = "crates/utils" }
 
 # Third-party crates
+android-native-keyring-store = "2.0.0"
 apple-native-keyring-store = "1.0.2"
 base64 = "0.23.1"
 block2 = "0.6.2"
-clap = "4.6.7"
+# The library only: the default `clap` feature builds the CLI.
+cbindgen = { version = "0.29.4", default-features = false }
+clap = "4.6.8"
+console_error_panic_hook = "0.1.7"
 core-foundation = "0.10.1"
 dbus-secret-service-keyring-store = "1.0.1"
 dirs = "7.0.0"
 dispatch2 = "0.3.1"
-# Text embeddings only. The default `image-models` feature turns on every
-# `image` format (AVIF encoder, EXR, TIFF, ...) through feature unification.
-fastembed = { version = "7.5.0", default-features = false, features = [
-  "hf-hub-native-tls",
-  "ort-download-binaries-native-tls",
-] }
-file-id = "0.2.3"
-# Everything is vendored/static: libssh2 and openssl must never link against
-# homebrew dylibs the distributed app won't have (libssh2-sys only consults
-# pkg-config when LIBSSH2_SYS_USE_PKG_CONFIG is set, and vendored-openssl pins
-# the rest).
-git2 = { version = "0.21.0", default-features = false, features = [
-  "https",
-  "ssh",
-  "vendored-libgit2",
-  "vendored-openssl",
-] }
-hf-hub = { version = "0.5.0", default-features = false }
-http-range-header = "0.4.2"
-ignore = "0.4.33"
+expect-test = "1.5.1"
+form_urlencoded = "1.2.3"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+# `crates/git` adds the network features per platform. `git2-rustls` is the
+# HTTP and HTTPS transport on Unix.
+git2 = { version = "0.21.0", default-features = false, features = ["cred", "vendored-libgit2"] }
+git2-rustls = { path = "crates/git2-rustls" }
+git2-ssh = { path = "crates/git2-ssh" }
+http-range-header = "1.0.0"
+ignore = "0.4.34"
 image = { version = "0.25.10", default-features = false }
 infer = "0.22.0"
-jiff = { version = "0.2.38", default-features = false, features = ["std"] }
+js-sys = "0.3.103"
+jiff = { version = "1.0.0", default-features = false, features = ["std"] }
+jni = "0.22.4"
 keyring-core = "1.0.1"
-log = "0.4.34"
-notify = "9.0.0-rc.6"
-notify-debouncer-full = "0.8.0-rc.2"
+libgit2-sys = "0.18.8"
+# The default features add OpenMP and llama.cpp's `common` library, which the
+# embedding runtime does not use.
+llama-cpp-2 = { version = "0.1.161", default-features = false }
+llama-cpp-sys-2 = { version = "0.1.161", default-features = false }
+log = "0.4.35"
+ndk-context = "0.1.1"
+notify-debouncer-full = "0.8.0"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false }
 objc2-contacts = "0.3.2"
@@ -91,39 +96,56 @@ objc2-link-presentation = { version = "0.3.2", default-features = false }
 objc2-ui-kit = { version = "0.3.2", default-features = false }
 percent-encoding = "2.3.2"
 proptest = "1.12.0"
-pulldown-cmark = "0.13.4"
-reconcile-text = "0.13.2"
-# reqwest 0.12 rides the exact version tauri-plugin-http already compiles.
-reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls"] }
-rusqlite = { version = "0.40.2", features = ["bundled"] }
-rusqlite_migration = "2.6.0"
-saphyr = "0.2.2"
+pulldown-cmark = "0.13.6"
+rand = "0.10.4"
+reconcile-text = "0.15.1"
+regex = "1.13.1"
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "http2",
+  "rustls-no-provider",
+  "system-proxy",
+] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+saphyr = "0.4.0"
+sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-sha2 = "0.11.1"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-serde = "=0.0.15"
+specta-swift = "=0.0.6"
+specta-typescript = "=0.0.15"
+specta-util = "=0.0.15"
 sqlite-vec = "0.1.9"
-tauri = "2.12.5"
-tauri-build = "2.7.4"
-tauri-plugin = { version = "2.7.2", features = ["build"] }
+sqlite-wasm-vec = "0.1.3"
+strum = { version = "0.28.0", features = ["derive"] }
+tauri = "2.13.1"
+tauri-build = "2.8.1"
 tauri-plugin-deep-link = "2.6.3"
-tauri-plugin-dialog = "2.8.4"
-tauri-plugin-http = "2.8.3"
-tauri-plugin-iap = "0.9.1"
-tauri-plugin-log = "2.10.1"
-tauri-plugin-opener = "2.7.2"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-http = "2.10.0"
+tauri-plugin-log = "2.10.2"
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "2.14.1"
-tauri-plugin-window-state = "2.5.0"
+tauri-plugin-window-state = "2.5.1"
 tempfile = "3.27.0"
-thiserror = "2.0.21"
-tokio = "1.53.3"
+tokio = "1.54.1"
 tracing = "0.1.44"
-trash = "5.2.9"
+trash = "5.3.0"
 unicode-normalization = "0.1.26"
+ureq = { version = "3.5.2", default-features = false }
+url = "2.5.9"
+urlpattern = "0.6.0"
+uuid = { version = "1.29.3", features = ["v4"] }
 walkdir = "2.5.0"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-cli-support = "0.2.130"
 windows-native-keyring-store = "1.1.0"
-xattr = "1.6.1"
+xattr = "1.7.0"
 zip = { version = "9.0.5", default-features = false }
 
 [profile.release]
@@ -131,3 +153,11 @@ zip = { version = "9.0.5", default-features = false }
 # downloads, for slower release builds. Set CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 # for faster local release builds.
 codegen-units = 1
+
+# The index for browsers and tests (`crates/index-wasm`), built for size.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+panic = "abort"
+strip = true

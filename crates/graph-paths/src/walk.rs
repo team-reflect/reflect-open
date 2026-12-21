@@ -1,4 +1,4 @@
-//! The one vault walk, shared by the desktop shell and the CLI.
+//! The vault walk.
 //!
 //! Built on the `ignore` crate (ripgrep's walker): per-entry errors instead of
 //! aborting the listing, no symlink following, and `.gitignore`-aware pruning
@@ -178,9 +178,8 @@ fn is_pruned_dir(name: &str, path: &Path) -> bool {
 }
 
 /// Whether a single name is on the default prune list ([`PRUNED_DIR_NAMES`]),
-/// case-folded. The name-level half of [`has_pruned_component`], exported for
-/// walkers that filter by component as they descend (the desktop watcher's
-/// file-ID cache) rather than by assembled wire path.
+/// case-folded. The name-level half of [`has_pruned_component`], for walkers
+/// that filter by component as they descend rather than by wire path.
 pub fn is_pruned_dir_name(name: &str) -> bool {
     PRUNED_DIR_NAMES
         .iter()

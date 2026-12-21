@@ -3,11 +3,10 @@ import fixtures from './capture-envelope.fixtures.json' with { type: 'json' }
 import { captureWireMessageSchema } from './capture-envelope.ts'
 
 /**
- * One half of the shared contract pin — the other half is the parity test in
- * `apps/native-host/src/envelope.rs`, which runs the SAME fixtures through
- * the host's serde mirror. Together they enforce: the host never spools an
- * envelope this schema would quarantine at drain, and the two validators
- * cannot drift apart silently. Add new cases to the fixtures file, never to
+ * One half of the shared contract pin. The other half is the parity test in
+ * `apps/native-host/src/envelope.rs`, which runs the same fixtures through
+ * the host's serde mirror, so the host never spools an envelope this schema
+ * would quarantine at drain. Add new cases to the fixtures file, never to
  * one side only.
  */
 

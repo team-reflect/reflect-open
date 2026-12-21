@@ -73,6 +73,7 @@ import { createTestMobileStorageService } from './mobile-storage.ts'
 import {
   createTestAppStoreEnvironmentService,
   createTestClassicAccessService,
+  createTestInstallClockService,
   createTestSubscriptionService,
 } from './monetization.ts'
 import { createTestPersistenceFlushService } from './persistence-flush.ts'
@@ -82,9 +83,11 @@ import {
   createTestAppStoreService,
   createTestHapticsService,
   createTestIapService,
+  createTestNetworkService,
+  createTestScreenService,
   createTestWebAuthService,
 } from './plugins.ts'
-import { createTestAppInfoService, createTestSecretStoreService } from './secrets.ts'
+import { createTestSecretStoreService } from './secrets.ts'
 import { createTestSettingsService } from './settings.ts'
 import { createTestActivityPort } from './shell.ts'
 import { createTestStorageService } from './storage.ts'
@@ -110,13 +113,7 @@ export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServic
    * The host connector of every main-window graph session.
    */
   readonly gitHostConnector?: GitHostConnector
-  /**
-   * The activity signals the services follow.
-   */
   readonly activity?: ActivityPort
-  /**
-   * The progress port the services report to.
-   */
   readonly progress?: ProgressPort
   /**
    * Which window the services run in; defaults to the main window.
@@ -127,15 +124,11 @@ export type TestCoreServiceOverrides = Partial<CoreServices & CoreInternalServic
    * {@link createGraphServices} with the lifecycles of {@link testGraphLifecycles}.
    */
   readonly createGraphServices?: (session: GraphSession, deps: GraphServicesDeps) => GraphServices
-  /**
-   * The index database: `createNodeTestDatabaseService()` in Node.js tests,
-   * `createWasmTestDatabaseService()` in desktop browser tests.
-   */
   readonly database: TestDatabaseService
 }
 
 /**
- * The lifecycles a test session runs: the main window runs the backup, the
+ * The lifecycles a test session runs: the main window runs git sync, the
  * capture drain, the iCloud conflict sweeps of an iCloud root and, off
  * mobile, the asset descriptions. No session refreshes iCloud downloads.
  */
@@ -153,7 +146,7 @@ function testGraphLifecycles(session: GraphSession, platform: PlatformFacts): Gr
 }
 
 /**
- * The services that {@link createTestCoreServices} passes as adapters.
+ * The test doubles of the edge adapters.
  */
 function createTestEdgeServices() {
   return {
@@ -186,6 +179,7 @@ function createTestServiceFactories(overrides: TestCoreServiceOverrides) {
     subscription: () => createTestSubscriptionService(),
     // A sandbox install keeps the paywall hidden until a test asks for it.
     appStoreEnvironment: () => createTestAppStoreEnvironmentService('Sandbox'),
+    installClock: () => createTestInstallClockService(),
     haptics: () => createTestHapticsService(),
     noteFile: () => createTestNoteFileService(),
     assetStore: () => createTestAssetStoreService(),
@@ -212,18 +206,19 @@ function createTestServiceFactories(overrides: TestCoreServiceOverrides) {
       )
     },
     attachments: ({ graphSession }) => createTestAttachmentService({ graphSession }),
-    persistenceFlush: ({ openDocuments }) => createTestPersistenceFlushService({ openDocuments }),
+    persistenceFlush: ({ noteSessions }) => createTestPersistenceFlushService({ noteSessions }),
     gitRepository: () => createTestGitRepositoryService(),
     githubAuth: (deps) => createTestGithubAuthService(deps),
     icloudNative: () => createTestICloudNativeService(),
     embeddingRuntime: () => createTestEmbeddingRuntimeService(),
+    network: () => createTestNetworkService(),
+    screen: () => createTestScreenService(),
     retrieval: () => createTestRetrievalService(),
     embeddingIndex: (deps) => createTestEmbeddingIndexService(deps),
     transcription: () => createTestTranscriptionService(),
     chatHistory: () => createTestChatHistoryService(),
     chatEngine: () => createTestChatEngineService(),
     chatGraphContext: () => createTestChatGraphContextService(),
-    appInfo: () => createTestAppInfoService(),
     semanticSearch: (deps) => createTestSemanticSearchService(deps),
     capture: () => createTestCaptureService(),
   } satisfies Partial<ServiceFactories>
@@ -250,7 +245,10 @@ type Override<Base, Narrow> = Omit<Base, keyof Narrow> & Narrow
  */
 export type TestMobileServices = Override<
   MobileServices,
-  Pick<Built<TestServiceFactories>, 'haptics' | 'subscription' | 'appStoreEnvironment'>
+  Pick<
+    Built<TestServiceFactories>,
+    'haptics' | 'subscription' | 'appStoreEnvironment' | 'installClock'
+  >
 >
 
 /**

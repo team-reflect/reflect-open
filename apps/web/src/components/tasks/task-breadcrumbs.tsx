@@ -1,0 +1,44 @@
+import type { ReactElement } from 'react'
+import { cn } from '@/lib/utils.ts'
+
+interface TaskBreadcrumbsProps {
+  breadcrumbs: readonly string[]
+  /**
+   * Select every task row sharing this outline context; omit on read-only surfaces.
+   */
+  onSelect?: () => void
+  className?: string
+}
+
+/**
+ * One outline-context row above the consecutive tasks it labels.
+ */
+export function TaskBreadcrumbs({
+  breadcrumbs,
+  onSelect,
+  className,
+}: TaskBreadcrumbsProps): ReactElement {
+  const label = breadcrumbs.join(' → ')
+
+  return (
+    <div className={cn('min-w-0 px-4 pt-1.5 lg:px-12', className)}>
+      {onSelect === undefined ? (
+        <span
+          title={label}
+          className="block max-w-full truncate text-left text-xs leading-5 text-text-muted"
+        >
+          {label}
+        </span>
+      ) : (
+        <button
+          type="button"
+          title={label}
+          onClick={onSelect}
+          className="block max-w-full truncate text-left text-xs leading-5 text-text-muted transition-colors hover:text-text focus-visible:text-text focus-visible:outline-none"
+        >
+          {label}
+        </button>
+      )}
+    </div>
+  )
+}

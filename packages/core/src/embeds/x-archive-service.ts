@@ -10,9 +10,6 @@ export interface ArchivedXPost {
   data: XPost
 }
 
-/**
- * One adapter shared by captured messages and archive files.
- */
 export const xPostSchema = z.unknown().transform((value, context) => {
   const result = parseXPost(value)
   if (!result.issues) return result.value
@@ -83,9 +80,6 @@ export interface XArchiveService {
    * The archive files that reference an `assets/x/` media file. Other paths have no owners.
    */
   owners(assetPath: string, generation?: number): Promise<string[]>
-  /**
-   * Save one archived post.
-   */
   write(generation: number, post: ArchivedXPost): Promise<void>
   /**
    * The post from X's syndication API, or `null` when X has no renderable public post with this id.
@@ -110,15 +104,14 @@ class XArchiveServiceImpl implements XArchiveService {
 
   async owners(assetPath: string, generation?: number): Promise<string[]> {
     if (!assetPath.startsWith('assets/x/')) return []
-    return await this.#deps.ipc.call(
-      'x_archive_owners',
-      { assetPath, generation },
-      z.array(z.string()),
-    )
+    return await this.#deps.ipc.call('x_archive_owners', {
+      assetPath,
+      generation: generation ?? null,
+    })
   }
 
   async write(generation: number, post: ArchivedXPost): Promise<void> {
-    await this.#deps.ipc.call('x_archive_write', { generation, value: post }, z.null())
+    await this.#deps.ipc.call('x_archive_write', { generation, value: post })
   }
 
   async fetchSyndication(postId: string): Promise<XPost | null> {

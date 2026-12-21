@@ -4,33 +4,23 @@ import { foldKey } from '../markdown/keys.ts'
 
 /**
  * Settled-title detection for the auto-rename flow. A title change triggers a
- * graph-wide link rewrite *and* a file move (`docs/readable-filenames.md`),
- * so it must fire on **settled** titles only — never per keystroke: editing
- * "My Note" → "My Notebook" passes through garbage intermediate titles
- * ("My N…") as each debounced save lands, and rewriting backlinks to those
- * would spray the graph with junk.
+ * graph-wide link rewrite and a file move (`docs/readable-filenames.md`), so it
+ * fires on settled titles only: each debounced save of a half-typed title would
+ * otherwise rewrite backlinks to junk.
  *
- * The tracker consumes the session's `onContent` stream and reduces it to at
- * most one pending event:
+ * The tracker reduces the session's `onContent` stream to at most one pending
+ * event:
  *
- * - `load`/`external` content **re-baselines** — external edits never trigger
- *   rewrites, only edits the user made here;
+ * - `load`/`external` content re-baselines, so only local edits rewrite;
  * - `saved` content arms (or re-arms) a quiet timer;
  * - a settle point (blur, pane teardown, quit) fires the pending event now.
- *
- * Two event shapes come out: a **rename** (`from` is the old title) and a
- * **birth** (`from: null` — the first authored title on an untitled note;
- * nothing links to a title that never existed, but the file still sheds its
- * placeholder name). Renames chain: the previous auto-added alias rides along
- * so a re-rename can prune it instead of accreting one alias per edit.
  */
 
 export interface TitleRename {
   /**
-   * The settled-away-from title — or `null` for a **birth**: the first
-   * authored title on an untitled note. Births rewrite no links and add no
-   * alias (nothing links to a title that never existed), but the file still
-   * adopts its slug name (Plan 17), on the same settled cadence as renames.
+   * The settled-away-from title, or `null` for a birth: the first authored
+   * title on an untitled note. A birth rewrites no links and adds no alias, but
+   * the file still adopts its slug name (Plan 17).
    */
   from: string | null
   to: string
@@ -48,9 +38,6 @@ export interface TitleRenameTrackerOptions {
   path: string
   onRename: (rename: TitleRename) => void
   quietMs?: number | undefined
-  /**
-   * Runs the quiet timer.
-   */
   clock: ClockService
 }
 
@@ -105,27 +92,23 @@ class TitleRenameTrackerImpl implements TitleRenameTracker {
     }
     const title = this.#titleOf(content)
     if (title === null) {
-      // The title was removed mid-edit (or the note is still untitled): there
-      // is nothing to rename *to*. Clear any pending rename but keep the
-      // baseline — re-titling later still compares against the old title.
+      // No title to rename to. Keep the baseline, so a later title still
+      // compares against the old one.
       this.#cancelTimer()
       this.#pending = null
       return
     }
     if (this.#baselineTitle === null) {
-      // The first authored title on an untitled note is a **birth**, not a
-      // rename — nothing links to a title that never existed, so no rewrite.
-      // It still settles through the quiet timer: the birth event is what
-      // moves the file onto its slug name (Plan 17), and firing it per save
-      // would rename the file under a half-typed title.
+      // A birth. It still waits for the quiet timer, because it moves the file
+      // onto its slug name (Plan 17).
       this.#pending = title
       this.#cancelTimer()
       this.#timer = this.#clock.setTimeout(this.#fire, this.#quietMs)
       return
     }
     if (foldKey(title) === foldKey(this.#baselineTitle)) {
-      // Same key: resolution is case-insensitive, so a pure case tweak is not
-      // a rename — and a reverted edit clears whatever was pending.
+      // Resolution is case-insensitive, so a case change is not a rename, and a
+      // reverted edit clears what was pending.
       this.#cancelTimer()
       this.#pending = null
       return
@@ -147,14 +130,9 @@ class TitleRenameTrackerImpl implements TitleRenameTracker {
     this.#pending = null
   }
 
-  // A title only counts when the *content* declares one (frontmatter `title:`
-  // or an H1) — `hasAuthoredTitle`, the same predicate the title derivation
-  // and the 17c migration share, so "is this note titled?" can never drift
-  // between birth/rename detection and the rest of the app. parseNote falls
-  // back to the filename stem for untitled notes — baselining on that would
-  // make a fresh lazy note's first heading look like a rename from its ULID
-  // filename, spraying a junk alias (and potentially rewrites) on every new
-  // note. Untitled is `null` here.
+  // Only an authored title counts. `parseNote` falls back to the filename stem,
+  // and a baseline on that would make a new note's first heading a rename from
+  // its ULID filename.
   #titleOf(content: string): string | null {
     const parsed = parseNote({ path: this.#path, source: content })
     return hasAuthoredTitle(parsed) ? parsed.title : null
@@ -177,9 +155,8 @@ class TitleRenameTrackerImpl implements TitleRenameTracker {
       to: this.#pending,
       previousAutoAlias: this.#baselineTitle === null ? null : this.#previousAutoAlias,
     }
-    // The title we just renamed away from marks the chain: a follow-up rename
-    // prunes what this one added instead of accreting one alias per edit. A
-    // birth (`from: null`) leaves no alias behind, so the chain stays empty.
+    // A follow-up rename prunes the alias this one added, instead of adding
+    // one alias per edit.
     this.#previousAutoAlias = this.#baselineTitle
     this.#baselineTitle = this.#pending
     this.#pending = null

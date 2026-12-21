@@ -14,6 +14,10 @@ chunking, the `retrieve()` API, and ranking live in `@reflect/core` (`actions/em
 **Libraries:** `fastembed` (Rust, local embeddings) + `sqlite-vec` (vectors). See
 [Libraries](libraries.md).
 
+> **Update (2026-11-27):** the runtime is now llama.cpp (`llama-cpp-2`) with
+> EmbeddingGemma 300M, 256-dim. See [TDR 0006](../decisions/0006-llama-cpp-embeddings.md).
+> The `fastembed` and all-MiniLM-L6-v2 notes below are history.
+
 ## Delivery (decided 2026-06-09)
 
 Both halves ship together on one branch, commits sequenced runtime-first so the
@@ -35,17 +39,12 @@ native risk is reviewable in isolation:
   (deterministic, no tuned weights); **⌘K goes hybrid by default with no
   toggle** (decided — exact lexical matches keep top billing through RRF, and
   the surface degrades invisibly to lexical-only without the model); and the
-  **related-notes panel** (decided — the Plan 07 "suggested backlinks"
-  deferral lands here) under the backlinks panel, seeded by the note's own
-  content, self-excluded, hidden when unavailable.
+  **Similar notes** panel, seeded by the note's own content, self-excluded,
+  hidden when unavailable.
 
-  > **Update (2026-10-30):** related notes did not replace suggested backlinks;
-  > they answer a different question. Related notes (shipped as the sidebar's
-  > Similar notes) find notes about similar things, need the optional model,
-  > and offer no action. V1's suggested backlinks find notes that *name* this
-  > one without linking it and turn the mention into a link in one click. They
-  > now ship separately as a lexical, model-free sidebar section
-  > (`indexing/suggested-backlink-service.ts`), with no index schema change.
+  **Suggested backlinks** uses the local text index to find mentions of a
+  note's title or aliases in other notes. The sidebar offers to turn each
+  mention into a wiki link. This works without an embedding model.
 
 **Recorded consequences:** `fastembed` pulls ONNX Runtime — its dylib must be
 code-signed at notarization time (Plan 15), and model-dependent Rust tests are
@@ -85,7 +84,7 @@ embedding execution should leave the WebView for performance.
 
 1. **Chunking.** Split note plain text (Plan 03 extraction) into sentence-aware chunks
    with stable back-references (note path/id, heading, range). Hash each chunk so
-   unchanged chunks are not re-embedded — mirrors V1 behavior.
+   unchanged chunks are not re-embedded — mirrors Reflect Classic behavior.
 
 2. **Rust embedding service** (`src-tauri/src/embed/`): load/download model; `embed(texts)
    → vectors`; commands `embed_index_note(id)` and `embed_rebuild()`. Runs off the UI

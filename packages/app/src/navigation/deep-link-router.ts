@@ -11,12 +11,15 @@ import { routeForDeepLinkTarget } from './deep-link-route.ts'
 import type { Route } from './route.ts'
 
 /**
-
  * What acting on a deep link needs from the open graph session.
-
  */
 export interface DeepLinkIo {
   navigate: (route: Route) => void
+  /**
+   * Show the results for `query`. A search link is an intent, not a place,
+   * so it adds no history entry.
+   */
+  search: (query: string) => void
   /**
    * Whether the graph session or navigation intent changed while the handler
    * awaited; a stale note resolution is dropped, never navigated.
@@ -25,12 +28,14 @@ export interface DeepLinkIo {
 }
 
 /**
-
  * The open graph session that acts on incoming deep links.
-
  */
 export interface DeepLinkSession {
   navigate: (route: Route) => void
+  /**
+   * See {@link DeepLinkIo.search}.
+   */
+  search: (query: string) => void
   /**
    * Start one navigation intent for a link that addresses a place. The
    * returned probe answers whether the intent went stale since.
@@ -55,18 +60,17 @@ export interface DeepLinkRouter {
    */
   handle(url: string, io: DeepLinkIo): Promise<void>
   /**
-   * Route incoming URLs into `session` until the returned function is called:
-   * subscribes a listener that runs {@link DeepLinkRouter.handle} for each URL
-   * and logs a rejection. Only a link that addresses a place begins a
-   * navigation intent. The graph open when `serve` is called is the one every
-   * URL acts on; a note resolution that outlives it is dropped.
+   * Route incoming URLs into `session` until the returned function is called.
+   * Only a link that addresses a place begins a navigation intent. The graph
+   * open when `serve` is called is the one every URL acts on; a note
+   * resolution that outlives it is dropped.
    */
   serve(session: DeepLinkSession): Unlisten
   /**
    * Record a note window's first route, derived from its initial deep link
-   * BEFORE the router mounts — so the window's first workspace render is
-   * already the ⌘-clicked note instead of flashing today's daily note while
-   * the link rides the async intake.
+   * before the router mounts, so the first workspace render shows the linked
+   * note instead of today's daily note while the async intake resolves.
+
    */
   setInitialWindowRoute(route: Route): void
   /**
@@ -96,21 +100,21 @@ class DeepLinkRouterImpl implements DeepLinkRouter {
   }
 
   handle(url: string, io: DeepLinkIo): Promise<void> {
-    return this.#handleIn(url, io, this.#deps.graphSession.getState().session)
+    return this.#handleIn(url, io, this.#deps.graphSession.get().session)
   }
 
   serve(session: DeepLinkSession): Unlisten {
     const { intake, logger, graphSession } = this.#deps
-    const { navigate } = session
-    const graph = graphSession.getState().session
+    const { navigate, search } = session
+    const graph = graphSession.get().session
     return intake.onUrl((url) => {
       const link = parseDeepLink(url)
       // Capture and rejected URLs do not express a navigation intent, so they
       // must not supersede a note target that is still resolving.
-      let io: DeepLinkIo = { navigate }
+      let io: DeepLinkIo = { navigate, search }
       if (link !== null && link.kind !== 'capture') {
         const intentStale = session.beginNavigationIntent()
-        io = { navigate, isStale: () => graph?.signal.aborted === true || intentStale() }
+        io = { navigate, search, isStale: () => graph?.signal.aborted === true || intentStale() }
       }
       this.#handleIn(url, io, graph).catch((cause: unknown) => {
         logger.error(`deep link failed: ${url}`, cause)
@@ -130,7 +134,11 @@ class DeepLinkRouterImpl implements DeepLinkRouter {
     // A place link navigates synchronously, with no round-trip through the intake.
     const link = parseDeepLink(url)
     if (link?.kind === 'navigate') {
-      io.navigate(link.place)
+      if (link.place.kind === 'search') {
+        io.search(link.place.query)
+      } else {
+        io.navigate(link.place)
+      }
       return
     }
     const options: DeepLinkResolveOptions =

@@ -5,7 +5,6 @@ import type { CalendarAuthorizationStatus } from './calendar-service.ts'
  * `CalendarService`.
  */
 
-/** True when events can actually be read under `status`. */
 export function canReadCalendars(status: CalendarAuthorizationStatus): boolean {
   return status === 'fullAccess'
 }

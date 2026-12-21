@@ -6,13 +6,11 @@ import type { AudioMemoIdentity } from './audio-memo-session.ts'
 
 /**
  * Names and paths of audio memos: the identity of a recording session, and
- * the stored path of each of its segments under `audio-memos/`. The capture
- * and transcription pipeline over them is `AudioMemoService`
- * (`audio/audio-memo-service`).
+ * the stored path of each of its segments under `audio-memos/`.
  */
 
 /**
- * `audio/mp4` ← `m4a` etc. — the inverse of the storage-naming map.
+ * The inverse of `AUDIO_EXTENSION_BY_MIME` (`m4a` to `audio/mp4`).
  */
 const MIME_BY_EXTENSION: Record<string, string> = Object.fromEntries(
   Object.entries(AUDIO_EXTENSION_BY_MIME).map(([mime, extension]) => [extension, mime]),
@@ -62,9 +60,8 @@ export function audioMemoIdentity(recordedAt: Date, mimeType: string): AudioMemo
 
 /**
  * Recover a memo's identity from its recording path, or `null` for anything
- * that isn't a well-formed memo recording (a stray file dropped into
- * `audio-memos/` is never touched — reconciliation must not transcribe
- * arbitrary user files).
+ * that is not a well-formed memo recording, so a stray user file in
+ * `audio-memos/` is never transcribed.
  */
 export function audioMemoFromPath(path: string): AudioMemoIdentity | null {
   return audioMemoPartFromPath(path)?.memo ?? null

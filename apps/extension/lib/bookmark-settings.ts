@@ -8,7 +8,7 @@ export type BookmarkSettings = z.infer<typeof bookmarkSettingsSchema>
 /** The host the bookmark observer needs; Chrome lets the user withhold it under Site access. */
 export const X_BOOKMARK_ACCESS = { origins: ['https://x.com/*'] }
 
-/** Capture is on by default; the options page opts out. */
+/** Capture is on until the user turns it off. */
 export async function readBookmarkSettings(): Promise<BookmarkSettings> {
   const stored = await browser.storage.local.get(BOOKMARK_SETTINGS_KEY)
   const result = bookmarkSettingsSchema.safeParse(stored[BOOKMARK_SETTINGS_KEY])

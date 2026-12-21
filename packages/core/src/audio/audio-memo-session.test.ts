@@ -111,13 +111,18 @@ describe('session close and readiness', () => {
 })
 
 describe('transcript cache codec', () => {
-  it('round-trips both result shapes and rejects junk', () => {
+  it('round-trips every cache shape, drops unknown fields, and rejects junk', () => {
     expect(decodePartResult(encodePartResult({ text: 'hello' }))).toEqual({ text: 'hello' })
     expect(decodePartResult(encodePartResult({ rejected: 'bad container' }))).toEqual({
       rejected: 'bad container',
     })
+    expect(decodePartResult(encodePartResult({ failures: 2, failedAt: 5 }))).toEqual({
+      failures: 2,
+      failedAt: 5,
+    })
     expect(decodePartResult('not json')).toBeNull()
-    expect(decodePartResult('{"other": 1}')).toBeNull()
+    expect(decodePartResult('{"other": 1}')).toEqual({})
+    expect(decodePartResult('{"text": 1}')).toBeNull()
   })
 
   it('names the cache entry after the segment file', () => {

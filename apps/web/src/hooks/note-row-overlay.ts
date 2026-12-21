@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useMemo } from 'react'
+import { applyNoteRowOverlays, type NoteListRowFacts, type NoteRowOverlay } from '@reflect/core'
+import { useSelector, useStore } from '@/lib/use-store.ts'
+import { useCoreServices } from '@/services/services-provider.tsx'
+
+/*
+ * React view of the optimistic note-row overlay (`NoteRowService` in `@reflect/core`).
+ */
+
+/**
+ * The overlay of `path` on the open graph, or `null`.
+ */
+export function useNoteRowOverlay(path: string): NoteRowOverlay | null {
+  const { noteRows } = useCoreServices()
+  const selector = useCallback(
+    (overlays: ReadonlyMap<string, NoteRowOverlay>) => overlays.get(path) ?? null,
+    [path],
+  )
+  return useSelector(noteRows, selector)
+}
+
+/**
+ * Every overlay on the open graph, by path.
+ */
+export function useNoteRowOverlays(): ReadonlyMap<string, NoteRowOverlay> {
+  const { noteRows } = useCoreServices()
+  return useStore(noteRows)
+}
+
+export interface UseNoteRowsOptions {
+  /**
+   * The rows list every note a trashed note could be listed under, so a
+   * trashed note missing from them is gone from the index.
+   */
+  complete?: boolean
+}
+
+/**
+ * Listed index rows with the overlay merged over them: a trashed note leaves
+ * the list and an overlay field the row type has takes the overlay's value.
+ * The overlay retires as the rows catch up. `undefined` (still loading)
+ * passes through.
+ */
+export function useNoteRows<Row extends NoteListRowFacts>(
+  rows: readonly Row[] | undefined,
+  options?: UseNoteRowsOptions,
+): readonly Row[] | undefined {
+  const { noteRows } = useCoreServices()
+  const overlays = useNoteRowOverlays()
+  const complete = options?.complete ?? false
+
+  // An effect, not a render-time mutation: the store is shared, and writing it
+  // during render would tear other subscribers.
+  useEffect(() => {
+    if (rows !== undefined && overlays.size > 0) {
+      noteRows.reconcileRows(rows, { complete })
+    }
+  }, [noteRows, rows, overlays, complete])
+
+  return useMemo(
+    () => (rows === undefined ? undefined : applyNoteRowOverlays(rows, overlays)),
+    [rows, overlays],
+  )
+}

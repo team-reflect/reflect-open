@@ -51,9 +51,9 @@ BYOK AI description), provenance frontmatter, privacy enforcement.
 deliberately platform-agnostic so mobile reuses them), full article
 extraction / read-later (deferred), dedup-heavy clipping (basic dedup only).
 
-## Architecture (inverted from V1: desktop owns writes)
+## Architecture (inverted from Reflect Classic: desktop owns writes)
 
-V1 called a Reflect-hosted `link-description-api`. V2 must not. Instead:
+Reflect Classic called a Reflect-hosted `link-description-api`. Reflect Open must not. Instead:
 
 - The **extension** captures and forwards; it stores **no model keys** and makes **no AI
   calls** — enrichment never happens in the extension.

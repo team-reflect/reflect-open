@@ -7,15 +7,12 @@ import {
   type CaptureLinkRepairService,
 } from './capture-link-repair-service.ts'
 import { captureNoteSource } from './capture-note.ts'
-import {
-  createOpenDocumentsService,
-  type OpenDocumentsService,
-} from '../documents/open-documents-service.ts'
+import { createTestNoteSessionService, type TestNoteSessionService } from '../testing/documents.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import {
   createTestClockService,
-  createTestFileChangeService,
   createTestLoggerService,
+  createTestNoteDocumentService,
   createTestNoteFileService,
   createTestNoteSession,
   type TestNoteFileService,
@@ -96,15 +93,15 @@ describe('repairCaptureLinks', () => {
 
 describe('CaptureLinkRepairService', () => {
   let noteFile: TestNoteFileService
-  let openDocuments: OpenDocumentsService
+  let noteSessions: TestNoteSessionService
   let repair: CaptureLinkRepairService
 
   beforeEach(() => {
     noteFile = createTestNoteFileService()
-    openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+    noteSessions = createTestNoteSessionService()
     repair = createCaptureLinkRepairService({
       noteFile,
-      openDocuments,
+      noteDocuments: createTestNoteDocumentService({ noteFile, noteSessions }),
       clock: createTestClockService({ now: CAPTURED_AT.getTime() + 60_000 }),
       logger: createTestLoggerService(),
     })
@@ -155,6 +152,25 @@ describe('CaptureLinkRepairService', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  it('counts the repair window in calendar days across a DST change', async () => {
+    const capturedAt = new Date(2026, 2, 1, 12, 0, 0, 0)
+    const { identity, source } = await captureNote({ capturedAt })
+    noteFile.set(identity.notePath, source)
+    const oldDaily = `daily/${formatIsoDate(capturedAt)}.md`
+    const daily = `- [[${identity.base}|www.instagram.com]]\n`
+    noteFile.set(oldDaily, daily)
+    const lateNight = createCaptureLinkRepairService({
+      noteFile,
+      noteDocuments: createTestNoteDocumentService({ noteFile, noteSessions }),
+      clock: createTestClockService({ now: new Date(2026, 3, 1, 0, 30).getTime() }),
+      logger: createTestLoggerService(),
+    })
+
+    await lateNight.sweep(3)
+
+    expect(noteFile.files().get(oldDaily)).toBe(daily)
+  })
+
   it('repairs a private daily, which only changes local text', async () => {
     await addCapture()
     noteFile.set(DAILY, `---\nprivate: true\n---\n\n- ${PLACEHOLDER_LINK}\n`)
@@ -181,29 +197,34 @@ describe('CaptureLinkRepairService', () => {
       path: DAILY,
       content: `- ${PLACEHOLDER_LINK}\n- unsaved typing\n`,
     })
-    openDocuments.register({ session })
+    noteSessions.register({ session })
     const write = vi.spyOn(noteFile, 'write')
 
     await repair.sweep(3)
 
-    expect(session.content()).toBe(`- ${TITLED_LINK}\n- unsaved typing\n`)
+    expect(session.liveContent()).toBe(`- ${TITLED_LINK}\n- unsaved typing\n`)
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('skips an open daily that cannot take the edit', async () => {
+  it('skips an open daily with unsaved edits that cannot take the edit', async () => {
     await addCapture()
     const daily = `- ${PLACEHOLDER_LINK}\n`
     noteFile.set(DAILY, daily)
-    const session = createTestNoteSession({ path: DAILY, content: daily, accepts: false })
-    openDocuments.register({ session })
+    const session = createTestNoteSession({
+      path: DAILY,
+      content: daily,
+      accepts: false,
+      dirty: true,
+    })
+    noteSessions.register({ session })
 
     await repair.sweep(3)
 
-    expect(session.content()).toBe(daily)
+    expect(session.liveContent()).toBe(daily)
     expect(noteFile.files().get(DAILY)).toBe(daily)
   })
 
-  it('keeps going after a daily changed underneath the write', async () => {
+  it('repairs a daily that changed underneath the write', async () => {
     await addCapture()
     const { identity, source } = await captureNote({
       capturedAt: new Date(2026, 5, 12, 9, 0, 0, 0),
@@ -222,7 +243,7 @@ describe('CaptureLinkRepairService', () => {
 
     await repair.sweep(3)
 
-    expect(noteFile.files().get(DAILY)).toBe(`- ${PLACEHOLDER_LINK}\n- typed meanwhile\n`)
+    expect(noteFile.files().get(DAILY)).toBe(`- ${TITLED_LINK}\n- typed meanwhile\n`)
     expect(noteFile.files().get('daily/2026-06-12.md')).toBe(
       `- [[${identity.base}|Kitchen design decisions part 2]]\n`,
     )

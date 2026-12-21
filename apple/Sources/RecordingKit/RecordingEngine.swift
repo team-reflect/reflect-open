@@ -1,0 +1,728 @@
+#if os(iOS)
+import AVFoundation
+public import Foundation
+import RecordingShared
+public import TypesShared
+import UIKit
+import UserNotifications
+
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
+
+/// An event for the host to forward to the webview.
+public enum RecordingEvent {
+  /// `recordingLevel`, emitted while recording in the foreground.
+  case level(RecordingLevelEvent)
+  /// `recordingSegment`, a finished segment of a session still recording.
+  case segment(RecordingSegmentEvent)
+  /// `recordingStopped`, a stop the native side initiated.
+  case stopped(RecordingStoppedEvent)
+  /// `nativeAction`, an OS entry point's request for the webview.
+  case nativeAction(RecordingNativeActionEvent)
+}
+
+/// A failed command; `message` is what the host rejects the call with.
+public struct RecordingError: Error, Sendable {
+  public let message: String
+}
+
+/// Reflect's native audio-memo recorder, the mobile leg of the raw-first
+/// pipeline in `packages/core/src/audio/audio-memo.ts`.
+///
+/// Capture does not depend on the webview. The recorder writes `.m4a` segments
+/// straight into a staging directory. Audio-session interruptions and
+/// input-route loss finalize the file natively. A memo keeps recording in the
+/// background (`UIBackgroundModes: audio`); only level events pause. The
+/// webview ingests staged files when it can, including a launch-time orphan
+/// scan, and only then deletes them, so a crash anywhere loses nothing.
+///
+/// All state is confined to the main queue: host calls, the meter timer,
+/// AVFoundation notifications, and completions all run on it.
+public final class RecordingEngine: NSObject {
+
+  /// Why the native side is finalizing the file. `nil` while recording and
+  /// for webview-initiated stops (which resolve their invoke instead).
+  private enum NativeStopReason: String {
+    case interruption
+    case routeChange
+    case error
+    /// Siri "stop" or the Live Activity's stop button (in-process intents).
+    case remote
+  }
+
+  /// The persisted native-action queue (the Reflect Classic handshake): an action fired
+  /// from an OS entry point survives webview crashes and cold starts here
+  /// until the webview confirms it ran.
+  private static let pendingActionKey = "reflect.recording.pendingAction"
+  private static let pendingActionQueuedAtKey = "reflect.recording.pendingActionQueuedAt"
+  /// A queued action older than this is dropped: re-firing a crash-orphaned
+  /// request soon after is expected, but turning the microphone on long after
+  /// the tap is not.
+  private static let pendingActionMaxAgeSeconds: TimeInterval = 15 * 60
+  /// The repeating "still recording" reminder's request id; one per app, so a
+  /// later delivery replaces the banner instead of stacking another one.
+  private static let reminderRequestId = "app.reflect.recording.reminder"
+  /// `UNTimeIntervalNotificationTrigger` refuses anything under a minute.
+  private static let minimumReminderSeconds: TimeInterval = 60
+  /// Runs `UNUserNotificationCenter` calls off the main queue, in order. A
+  /// call can block on the notification daemon of a device that just booted.
+  private static let reminderQueue = DispatchQueue(label: "app.reflect.recording.reminder")
+
+  private var recorder: AVAudioRecorder?
+  private var meterTimer: Timer?
+  private var delegateProxy: RecorderDelegateProxy?
+  /// The live session's identity timestamp in epoch ms: the memo every
+  /// segment belongs to, and the staged filenames' session key. 0 between
+  /// sessions.
+  private var sessionStartedMs: Double = 0
+  /// 1-based index of the segment being recorded (0 between sessions).
+  private var partIndex = 0
+  /// Rotate the recorder after this much audio.
+  private var segmentMs: Double = 0
+  /// Finished segments' total duration: `currentTime` restarts at zero every
+  /// rotation, but the UI counts the whole session.
+  private var elapsedBeforeSegmentMs: Double = 0
+  /// The current segment's recorded milliseconds, captured before `stop()`
+  /// zeroes `currentTime`.
+  private var stoppedDurationMs: Double = 0
+  /// Refreshed by the meter timer — the current segment's duration fallback
+  /// for stops that never pass through `finalize` (a rotation boundary firing
+  /// the delegate directly), where `currentTime` already reads 0.
+  private var lastMeteredSegmentMs: Double = 0
+  /// The webview's `stopRecording` call, settled when the file finalizes.
+  private var pendingStop: ((Result<RecordingStopResponse, RecordingError>) -> Void)?
+  /// The webview's `cancelRecording` call — finalize, then delete.
+  private var pendingCancel: ((Result<Void, RecordingError>) -> Void)?
+  private var nativeStopReason: NativeStopReason?
+  /// Bumped by cancel so a permission grant arriving later starts nothing.
+  private var startSession = 0
+  /// True while the app is backgrounded — level events pause (a suspended
+  /// webview can't drain them) but the recording itself continues.
+  private var isBackgrounded = false
+  /// True once the webview called `actionsReady` — queued native actions
+  /// deliver immediately from then on.
+  private var webviewReadyForActions = false
+  #if canImport(ActivityKit)
+  private var liveActivity: Activity<RecordingActivityAttributes>?
+  #endif
+  private let stagingDirectory: () throws -> URL
+  private let keepScreenAwake: (Bool) -> Void
+
+  /// Receives every event; set before `activate()`.
+  public var onEvent: ((RecordingEvent) -> Void)?
+  /// Receives error log lines.
+  public var log: ((String) -> Void)?
+
+  /// `stagingDirectory` returns the directory to record into, creating it.
+  /// `keepScreenAwake` holds the screen on (`true`) or lets it lock (`false`).
+  public init(
+    stagingDirectory: @escaping () throws -> URL,
+    keepScreenAwake: @escaping (Bool) -> Void
+  ) {
+    self.stagingDirectory = stagingDirectory
+    self.keepScreenAwake = keepScreenAwake
+  }
+
+  /// Start observing the audio session, app lifecycle, and OS entry points,
+  /// and clear what a previous process left behind. Call once, when the host
+  /// loads.
+  public func activate() {
+    let center = NotificationCenter.default
+    center.addObserver(
+      self,
+      selector: #selector(handleInterruption(_:)),
+      name: AVAudioSession.interruptionNotification,
+      object: AVAudioSession.sharedInstance()
+    )
+    center.addObserver(
+      self,
+      selector: #selector(handleRouteChange(_:)),
+      name: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance()
+    )
+    // Backgrounding only gates event emission — with `UIBackgroundModes:
+    // audio` the recording itself continues through screen lock.
+    center.addObserver(
+      self,
+      selector: #selector(handleDidEnterBackground),
+      name: UIApplication.didEnterBackgroundNotification,
+      object: nil
+    )
+    center.addObserver(
+      self,
+      selector: #selector(handleWillEnterForeground),
+      name: UIApplication.willEnterForegroundNotification,
+      object: nil
+    )
+    // OS entry points handled in the app module (Siri App Intents, the
+    // home-screen quick action) reach the plugin through NotificationCenter.
+    center.addObserver(
+      self,
+      selector: #selector(handleStartRequested),
+      name: .recordingStartRequested,
+      object: nil
+    )
+    center.addObserver(
+      self,
+      selector: #selector(handleStopRequested),
+      name: .recordingStopRequested,
+      object: nil
+    )
+    // A crash mid-recording leaves its Live Activity and its reminder behind.
+    // A recording cannot outlive the app process, so nothing is legitimately
+    // live at plugin load: clear both.
+    endStaleLiveActivities()
+    clearReminder()
+  }
+
+  // MARK: - Commands
+
+  /// `segmentMs`: rotate the recorder after this much audio; each segment
+  /// lands as its own complete `.m4a`, so a session has no length limit.
+  /// `reminderMs`: remind the user this often while the session runs.
+  public func start(
+    segmentMs: Double, reminderMs: Double,
+    completion: @escaping (Result<RecordingSessionStart, RecordingError>) -> Void
+  ) {
+    guard self.recorder == nil else {
+      completion(.failure(RecordingError(message: "already recording")))
+      return
+    }
+    let session = self.startSession
+    AVAudioApplication.requestRecordPermission { granted in
+      DispatchQueue.main.async {
+        guard self.startSession == session, self.recorder == nil else {
+          // Cancelled while the permission prompt was up, or a retry beat
+          // this grant — nothing to start.
+          completion(.failure(RecordingError(message: "recording start was cancelled")))
+          return
+        }
+        guard granted else {
+          completion(.failure(RecordingError(message: "microphone access denied")))
+          return
+        }
+        do {
+          try self.beginSession(segmentMs: segmentMs, reminderMs: reminderMs)
+          completion(.success(RecordingSessionStart(sessionStartedMs: self.sessionStartedMs)))
+        } catch {
+          self.deactivateAudioSession()
+          completion(
+            .failure(
+              RecordingError(
+                message: "recording failed to start: \(error.localizedDescription)")))
+        }
+      }
+    }
+  }
+
+  public func stop(completion: @escaping (Result<RecordingStopResponse, RecordingError>) -> Void) {
+    guard let recorder = self.recorder else {
+      completion(.failure(RecordingError(message: "no active recording")))
+      return
+    }
+    guard self.pendingStop == nil, self.pendingCancel == nil else {
+      completion(.failure(RecordingError(message: "a stop is already in flight")))
+      return
+    }
+    self.pendingStop = completion
+    self.finalize(recorder)
+  }
+
+  public func cancel(completion: @escaping (Result<Void, RecordingError>) -> Void) {
+    // Cancel during the permission prompt: invalidate the pending start.
+    self.startSession += 1
+    guard let recorder = self.recorder else {
+      completion(.success(()))
+      return
+    }
+    guard self.pendingStop == nil, self.pendingCancel == nil else {
+      completion(.failure(RecordingError(message: "a stop is already in flight")))
+      return
+    }
+    self.pendingCancel = completion
+    self.finalize(recorder)
+  }
+
+  /// Whether a recording is live right now. A fresh webview mount asks this
+  /// to find a recording that outlived its UI (a reload or crash mid-memo)
+  /// and stop-and-save it instead of leaving a hidden hot microphone.
+  public func status() -> RecordingStatus {
+    let recorder = self.recorder
+    return RecordingStatus(
+      recording: recorder != nil,
+      elapsedMs: recorder.map { self.elapsedBeforeSegmentMs + $0.currentTime * 1000 } ?? 0
+    )
+  }
+
+  /// The staged recordings, without the segment being recorded.
+  public func listStaged() throws -> [StagedRecordingFile] {
+    try RecordingFiles.listStaged(
+      in: try self.stagingDirectory(),
+      excluding: self.recorder?.url.standardizedFileURL.path)
+  }
+
+  /// Delete one staged recording; a missing file is not an error.
+  public func deleteStaged(path: String) throws {
+    let url = try self.stagedURL(for: path)
+    if FileManager.default.fileExists(atPath: url.path) {
+      try FileManager.default.removeItem(at: url)
+    }
+  }
+
+  // MARK: - Recording lifecycle (main queue)
+
+  /// Open the audio session and start its first segment. Everything that
+  /// belongs to the *session* rather than to one segment lives here: the
+  /// audio session, the idle-timer hold, the meter timer, and the Live
+  /// Activity all survive rotations untouched.
+  private func beginSession(segmentMs: Double, reminderMs: Double) throws {
+    let audioSession = AVAudioSession.sharedInstance()
+    try audioSession.setCategory(.record, mode: .default, options: [.allowBluetoothHFP])
+    try audioSession.setActive(true)
+
+    // Whole milliseconds: the staged filenames carry `Int(sessionStartedMs)`,
+    // so the events must not report a fraction the filenames cannot.
+    self.sessionStartedMs = (Date().timeIntervalSince1970 * 1000).rounded(.down)
+    self.segmentMs = segmentMs
+    self.partIndex = 0
+    self.elapsedBeforeSegmentMs = 0
+    do {
+      try startSegment()
+    } catch {
+      resetSession()
+      throw error
+    }
+    // The screen must not sleep mid-memo (Reflect Classic parity).
+    keepScreenAwake(true)
+    self.meterTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) {
+      [weak self] _ in
+      self?.emitLevel()
+    }
+    startLiveActivity()
+    scheduleReminder(intervalMs: reminderMs)
+  }
+
+  /// Start the next segment on the already-open audio session.
+  /// `record(forDuration:)` ends it natively at the rotation boundary, so
+  /// rotation holds with the app backgrounded and the webview asleep.
+  private func startSegment() throws {
+    let part = partIndex + 1
+    let url = try stagingDirectory().appendingPathComponent(
+      RecordingFiles.stagedName(sessionStartedMs: sessionStartedMs, part: part, end: false))
+    // AAC mono 44.1 kHz — the Reflect Classic recorder's format, and the `.m4a` container
+    // the transcription providers accept (`AUDIO_EXTENSION_BY_MIME`).
+    let settings: [String: Any] = [
+      AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+      AVSampleRateKey: 44_100.0,
+      AVNumberOfChannelsKey: 1,
+      AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+    ]
+    let recorder = try AVAudioRecorder(url: url, settings: settings)
+    let proxy = RecorderDelegateProxy(
+      onFinish: { [weak self] successfully in
+        self?.recorderDidFinish(successfully: successfully)
+      },
+      onEncodeError: { [weak self] in
+        self?.nativeStopReason = self?.nativeStopReason ?? .error
+      }
+    )
+    recorder.delegate = proxy
+    recorder.isMeteringEnabled = true
+    guard recorder.record(forDuration: segmentMs / 1000) else {
+      // A refused start may still have created the file: leaving it behind
+      // would give the session a phantom segment with no end marker.
+      try? FileManager.default.removeItem(at: url)
+      throw NSError(
+        domain: "app.reflect.recording", code: 1,
+        userInfo: [NSLocalizedDescriptionKey: "the audio recorder refused to start"])
+    }
+
+    self.recorder = recorder
+    self.delegateProxy = proxy
+    self.partIndex = part
+    self.nativeStopReason = nil
+    self.stoppedDurationMs = 0
+    self.lastMeteredSegmentMs = 0
+  }
+
+  /// Rename a finished segment to carry the session's end marker; on failure
+  /// the segment keeps its open name.
+  private func markEnded(_ path: String) -> String {
+    do {
+      return try RecordingFiles.markEnded(
+        path: path, sessionStartedMs: sessionStartedMs, part: partIndex)
+    } catch {
+      self.log?("marking the session's final segment failed: \(error)")
+      return path
+    }
+  }
+
+  /// Delete every staged segment of the live session: a cancel must leave
+  /// nothing for the orphan scan to resurrect.
+  private func discardSession() throws {
+    let urls = try RecordingFiles.sessionFiles(
+      in: try stagingDirectory(), sessionStartedMs: sessionStartedMs)
+    for url in urls {
+      try FileManager.default.removeItem(at: url)
+    }
+  }
+
+  private func resetSession() {
+    sessionStartedMs = 0
+    partIndex = 0
+    segmentMs = 0
+    elapsedBeforeSegmentMs = 0
+    stoppedDurationMs = 0
+    lastMeteredSegmentMs = 0
+    nativeStopReason = nil
+  }
+
+  private func emitSegment(path: String, part: Int) {
+    onEvent?(
+      .segment(
+        RecordingSegmentEvent(path: path, sessionStartedMs: sessionStartedMs, part: UInt32(part))))
+  }
+
+  /// Capture the duration and ask the recorder to finalize the file; the
+  /// delegate callback (`recorderDidFinish`) settles whoever is waiting.
+  private func finalize(_ recorder: AVAudioRecorder, native reason: NativeStopReason? = nil) {
+    nativeStopReason = reason
+    stoppedDurationMs = recorder.currentTime * 1000
+    meterTimer?.invalidate()
+    meterTimer = nil
+    recorder.stop()
+  }
+
+  private func recorderDidFinish(successfully: Bool) {
+    guard let recorder = self.recorder else { return }
+    let path = recorder.url.standardizedFileURL.path
+    let segmentDurationMs = stoppedDurationMs > 0 ? stoppedDurationMs : lastMeteredSegmentMs
+    let sessionDurationMs = elapsedBeforeSegmentMs + segmentDurationMs
+    self.recorder = nil
+    self.delegateProxy = nil
+
+    // A segment that ended on its own boundary is a rotation, not a stop: the
+    // audio session, the idle-timer hold, the meter timer, and the Live
+    // Activity all stay as they are.
+    let rotating =
+      successfully && nativeStopReason == nil && pendingStop == nil && pendingCancel == nil
+    if rotating {
+      let finishedPart = partIndex
+      elapsedBeforeSegmentMs = sessionDurationMs
+      do {
+        try startSegment()
+        emitSegment(path: path, part: finishedPart)
+        return
+      } catch {
+        // Nothing is recording now: fall through to the teardown and close
+        // the session on the segment that just landed.
+        self.log?("rotating to the next segment failed: \(error)")
+        nativeStopReason = .error
+      }
+    }
+
+    if !successfully && nativeStopReason == nil {
+      nativeStopReason = .error
+    }
+    self.meterTimer?.invalidate()
+    self.meterTimer = nil
+    keepScreenAwake(false)
+    deactivateAudioSession()
+    endLiveActivity()
+    clearReminder()
+
+    if let cancel = pendingCancel {
+      pendingCancel = nil
+      // The orphan scan would resurrect any file left in staging, so every
+      // segment of the session goes, and a failure is reported.
+      do {
+        try discardSession()
+        cancel(.success(()))
+      } catch {
+        cancel(
+          .failure(
+            RecordingError(
+              message: "discarding the recording failed: \(error.localizedDescription)")))
+      }
+      resetSession()
+      return
+    }
+    if let stop = pendingStop {
+      pendingStop = nil
+      // A failed finalization produced no usable file — reject rather than
+      // hand back a RecordingStopResponse pointing at a corrupt/absent recording.
+      if !successfully {
+        stop(.failure(RecordingError(message: "the recording failed to finalize")))
+      } else {
+        stop(
+          .success(
+            RecordingStopResponse(
+              path: markEnded(path), sessionStartedMs: sessionStartedMs, part: UInt32(partIndex),
+              durationMs: sessionDurationMs)))
+      }
+      resetSession()
+      return
+    }
+    endSession(path: path, durationMs: sessionDurationMs)
+  }
+
+  /// Announce a session the native side ended: the final segment is staged
+  /// output now — tell the webview if it is alive; the orphan scan covers it
+  /// if it is not.
+  private func endSession(path: String, durationMs: Double) {
+    // Every path that lands here set a reason first (a rotation is the only
+    // causeless finish, and it returns above), so the fallback is a formality.
+    let reason = nativeStopReason ?? .error
+    let finalPath = markEnded(path)
+    onEvent?(
+      .stopped(
+        RecordingStoppedEvent(
+          path: finalPath, sessionStartedMs: sessionStartedMs, part: UInt32(partIndex),
+          durationMs: durationMs, reason: reason.rawValue)))
+    resetSession()
+  }
+
+  private func emitLevel() {
+    guard let recorder = self.recorder, recorder.isRecording else { return }
+    lastMeteredSegmentMs = recorder.currentTime * 1000
+    // A suspended webview can't drain events — keep tracking the duration
+    // above, but only emit while the app is in the foreground.
+    guard !isBackgrounded else { return }
+    recorder.updateMeters()
+    // Average power is dBFS (−160…0); linearize for the waveform.
+    let level = pow(10, recorder.averagePower(forChannel: 0) / 20)
+    onEvent?(
+      .level(
+        RecordingLevelEvent(level: level, elapsedMs: elapsedBeforeSegmentMs + lastMeteredSegmentMs))
+    )
+  }
+
+  private func deactivateAudioSession() {
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  // MARK: - Session notifications
+
+  @objc private func handleInterruption(_ notification: Notification) {
+    guard
+      let recorder = self.recorder,
+      let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      AVAudioSession.InterruptionType(rawValue: rawType) == .began
+    else { return }
+    // A call, Siri, or an alarm took the session: keep what was recorded
+    // rather than gambling on a resume that may never come (Reflect Classic parity).
+    finalize(recorder, native: .interruption)
+  }
+
+  @objc private func handleRouteChange(_ notification: Notification) {
+    guard
+      let recorder = self.recorder,
+      let rawReason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+      AVAudioSession.RouteChangeReason(rawValue: rawReason) == .oldDeviceUnavailable
+    else { return }
+    // The input device went away (headset unplugged, Bluetooth mic dropped):
+    // stop instead of silently recording the wrong microphone.
+    finalize(recorder, native: .routeChange)
+  }
+
+  @objc private func handleDidEnterBackground() {
+    isBackgrounded = true
+  }
+
+  @objc private func handleWillEnterForeground() {
+    isBackgrounded = false
+  }
+
+  // MARK: - Native actions (the Reflect Classic handshake)
+
+  /// The webview's action surface is mounted and listening: deliver the
+  /// queued action, if any. The action stays queued until `actionPerformed`
+  /// — a webview that crashes mid-delivery gets it again on the next launch.
+  public func actionsReady() {
+    self.webviewReadyForActions = true
+    self.deliverPendingAction()
+  }
+
+  /// The webview executed the delivered action — retire it from the queue.
+  public func actionPerformed() {
+    Self.clearPendingAction()
+  }
+
+  /// Queue a native action from the Rust side (the lock-screen widget's
+  /// `reflect://record-audio` URL arrives as a tao `Opened` event).
+  public func queueAction(_ action: String) {
+    self.queueNativeAction(action)
+  }
+
+  /// Persist the request, then deliver it if the webview is listening. The
+  /// two-step shape is the point (see `native-entry-points.md`): OS entry
+  /// points can fire before the webview exists or right before it dies, and
+  /// the action must be neither lost nor double-run.
+  private func queueNativeAction(_ action: String) {
+    UserDefaults.standard.set(action, forKey: Self.pendingActionKey)
+    UserDefaults.standard.set(
+      Date().timeIntervalSince1970, forKey: Self.pendingActionQueuedAtKey)
+    deliverPendingAction()
+  }
+
+  private func deliverPendingAction() {
+    guard
+      webviewReadyForActions,
+      let action = UserDefaults.standard.string(forKey: Self.pendingActionKey)
+    else { return }
+    let queuedAt = UserDefaults.standard.double(forKey: Self.pendingActionQueuedAtKey)
+    guard Date().timeIntervalSince1970 - queuedAt <= Self.pendingActionMaxAgeSeconds else {
+      Self.clearPendingAction()
+      return
+    }
+    onEvent?(.nativeAction(RecordingNativeActionEvent(action: action)))
+  }
+
+  private static func clearPendingAction() {
+    UserDefaults.standard.removeObject(forKey: pendingActionKey)
+    UserDefaults.standard.removeObject(forKey: pendingActionQueuedAtKey)
+  }
+
+  @objc private func handleStartRequested() {
+    // Starting needs the webview (recording UI, then capture) — queue it.
+    queueNativeAction("recordAudio")
+  }
+
+  @objc private func handleStopRequested() {
+    // Stopping is pure native work: finalize now, even with the app
+    // backgrounded or the webview dead; ingest follows the usual paths.
+    guard let recorder = self.recorder, pendingStop == nil, pendingCancel == nil else { return }
+    finalize(recorder, native: .remote)
+  }
+
+  // MARK: - Recording reminder
+
+  /// Remind the user that a recording is still running. Recording has no
+  /// duration cap, so this repeating notification is the only thing between a
+  /// forgotten tap and a microphone that runs until the battery dies. The
+  /// plugin owns the schedule rather than the webview: a session the native
+  /// side ends (a call, an encoder error) has to clear it even when the
+  /// webview is gone.
+  private func scheduleReminder(intervalMs: Double) {
+    let interval = max(intervalMs / 1000, Self.minimumReminderSeconds)
+    // Asked on the first recording rather than at launch, and never blocking:
+    // a denial is not an error, it just leaves the Live Activity as the only
+    // running indicator.
+    Self.reminderQueue.async {
+      let center = UNUserNotificationCenter.current()
+      center.requestAuthorization(options: [.alert]) { granted, error in
+        if let error {
+          self.log?("recording reminder authorization failed: \(error)")
+          return
+        }
+        guard granted else { return }
+        DispatchQueue.main.async {
+          // The session may have ended while the permission prompt was up.
+          guard self.recorder != nil else { return }
+          let content = UNMutableNotificationContent()
+          content.title = "Reflect is still recording"
+          content.body = "Open Reflect to stop the recording."
+          // Silent on purpose: the microphone is live, and an alert tone would
+          // land in the recording itself. The elapsed time lives on the Live
+          // Activity, since a repeating request cannot carry a changing body.
+          content.sound = nil
+          let request = UNNotificationRequest(
+            identifier: Self.reminderRequestId,
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: true)
+          )
+          Self.reminderQueue.async {
+            center.add(request) { error in
+              if let error {
+                self.log?("scheduling the recording reminder failed: \(error)")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /// Clear the reminder and any banner it already delivered.
+  private func clearReminder() {
+    Self.reminderQueue.async {
+      let center = UNUserNotificationCenter.current()
+      center.removePendingNotificationRequests(withIdentifiers: [Self.reminderRequestId])
+      center.removeDeliveredNotifications(withIdentifiers: [Self.reminderRequestId])
+    }
+  }
+
+  // MARK: - Live Activity
+
+  /// Show the recording on the lock screen and Dynamic Island. Starts only
+  /// while Live Activities are enabled; otherwise there is no activity.
+  private func startLiveActivity() {
+    #if canImport(ActivityKit)
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    let content = ActivityContent(
+      state: RecordingActivityAttributes.ContentState(startedAt: Date()),
+      staleDate: nil
+    )
+    do {
+      liveActivity = try Activity.request(
+        attributes: RecordingActivityAttributes(),
+        content: content,
+        pushType: nil
+      )
+    } catch {
+      self.log?("recording Live Activity failed to start: \(error)")
+    }
+    #endif
+  }
+
+  private func endLiveActivity() {
+    #if canImport(ActivityKit)
+    guard let activity = liveActivity else {
+      return
+    }
+    liveActivity = nil
+    Task {
+      await activity.end(nil, dismissalPolicy: .immediate)
+    }
+    #endif
+  }
+
+  private func endStaleLiveActivities() {
+    #if canImport(ActivityKit)
+    Task {
+      for activity in Activity<RecordingActivityAttributes>.activities {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
+    }
+    #endif
+  }
+
+  // MARK: - Staging directory
+
+  /// Resolve a caller-supplied path, refusing anything outside staging.
+  private func stagedURL(for path: String) throws -> URL {
+    try RecordingFiles.stagedURL(for: path, in: try stagingDirectory())
+  }
+}
+
+/// `AVAudioRecorderDelegate` requires `NSObject`; a tiny proxy keeps the
+/// engine free of that conformance and the callbacks on closures.
+private class RecorderDelegateProxy: NSObject, AVAudioRecorderDelegate {
+  private let onFinish: (Bool) -> Void
+  private let onEncodeError: () -> Void
+
+  init(onFinish: @escaping (Bool) -> Void, onEncodeError: @escaping () -> Void) {
+    self.onFinish = onFinish
+    self.onEncodeError = onEncodeError
+  }
+
+  func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+    onFinish(flag)
+  }
+
+  func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+    onEncodeError()
+  }
+}
+#endif

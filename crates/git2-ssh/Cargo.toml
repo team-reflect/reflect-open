@@ -1,0 +1,16 @@
+[package]
+name = "git2-ssh"
+version = "0.0.0"
+description = "An SSH transport for libgit2 that runs the ssh program of the system, so OpenSSH handles keys, the agent, known hosts and its config."
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libgit2-sys = { workspace = true }
+percent-encoding = { workspace = true }
+
+[dev-dependencies]
+git2 = { workspace = true }
+tempfile = { workspace = true }

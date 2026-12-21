@@ -1,16 +1,13 @@
-/**
- * What committing the inline editor should do with `current` vs the `initial` seed.
- */
 export type TaskDraftResolution =
   | { type: 'commit'; content: string }
   | { type: 'cancel' }
   | { type: 'delete' }
 
 /**
- * Decide the outcome of finishing an inline task edit (Plan 18). Whitespace-only
- * differences don't count, so re-selecting and tabbing away never rewrites the
- * file; clearing the content deletes the task (V1's empty-task behavior); any
- * other change commits the trimmed content.
+ * The outcome of finishing an inline task edit (Plan 18). Leading and
+ * trailing whitespace does not count, so tabbing away never rewrites the
+ * file. Clearing the content deletes the task (Reflect Classic's behavior).
+ * Any other change commits the trimmed content.
  */
 export function resolveTaskEdit(initial: string, current: string): TaskDraftResolution {
   const content = current.trim()

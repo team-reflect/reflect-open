@@ -1,4 +1,3 @@
-import { formatIsoDate } from '@reflect/utils'
 import {
   aliasHint,
   ambiguousNoteTitleMessage,
@@ -6,7 +5,6 @@ import {
   displayNoteTitle,
   errorMessage,
   formatDayLabel,
-  type ClockService,
   type ContactMatch,
   type ContactsService,
   type GraphSessionService,
@@ -16,6 +14,7 @@ import {
   type PersonNoteService,
   type SettingsService,
   type SuggestionService,
+  type TodayService,
 } from '@reflect/core'
 import type { OperationsService } from '../app/operations-service.ts'
 import { Counter, isNotNullish } from '@ocavue/utils'
@@ -33,7 +32,7 @@ export interface WikiLinkMenuItem {
   /**
    * Secondary text shown beside the label.
    */
-  detail?: string
+  detail?: string | undefined
   /**
    * Runs after the menu inserted the link, e.g. to create the note in the background.
    */
@@ -51,11 +50,9 @@ export interface TagMenuItem {
 }
 
 /**
- * The editor's `[[` and `#` autocomplete, shared by every note editor (the
- * note pane and the Tasks view's inline editor). The menu UI hands over the
- * raw text typed after `[[` (case preserved, spaces and slashes intact — only
- * `[`, `]`, and newlines close the menu); ranking stays the index's job, so
- * neither menu re-sorts the rows.
+ * The editor's `[[` and `#` autocomplete. The menu UI hands over the raw text
+ * typed after `[[`, with case, spaces, and slashes intact. Ranking is the
+ * index's job, so neither menu re-sorts the rows.
  */
 export interface AutocompleteSuggestionService {
   /**
@@ -77,7 +74,7 @@ export interface AutocompleteSuggestionServiceDeps {
   readonly contacts: ContactsService
   readonly personNotes: PersonNoteService
   readonly settings: SettingsService
-  readonly clock: ClockService
+  readonly today: TodayService
   readonly operations: OperationsService
   readonly logger: LoggerService
   readonly graphSession: GraphSessionService
@@ -91,19 +88,19 @@ class AutocompleteSuggestionServiceImpl implements AutocompleteSuggestionService
   }
 
   async suggestLinks(query: string): Promise<WikiLinkMenuItem[]> {
-    const { suggestions, contacts, settings, clock, operations, logger, graphSession } = this.#deps
-    const session = graphSession.getState().session
+    const { suggestions, contacts, settings, today, operations, logger, graphSession } = this.#deps
+    const session = graphSession.get().session
     if (session === null) {
       return []
     }
     const { generation } = session
     const current = settings.get()
     const { dateFormat, weekStartDay } = current
-    // Contacts join the menu (v1's backlink-menu behavior) only while the
-    // integration is on and the permission readable.
+    // Contacts join the menu only while the integration is on and the
+    // permission readable.
     const contactsInMenu = contacts.canLookup(current)
     const dateContext = {
-      today: formatIsoDate(new Date(clock.now())),
+      today: today.get(),
       dateFormat,
       weekStartDay,
     }
@@ -192,7 +189,7 @@ class AutocompleteSuggestionServiceImpl implements AutocompleteSuggestionService
             : path !== null && titleCounts.get(displayedTitle) > 1
               ? path
               : undefined
-      return { target, label, ...(detail !== undefined ? { detail } : {}) }
+      return { target, label, detail }
     })
   }
 

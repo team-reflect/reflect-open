@@ -1,0 +1,35 @@
+[settings]
+# mise installs the toolchain, components and targets in rust-toolchain.toml.
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+mr-boxington = "2.0.1"
+"github:Boshen/cargo-shear" = "1.14.1"
+"github:bbqsrc/cargo-ndk" = "4.1.2"
+"github:EmbarkStudios/cargo-about" = "0.9.3"
+"github:MobAI-App/simslim" = { version = "0.16.0", os = ["macos"] }
+
+[env]
+# The Android SDK for Gradle. CI and other setups keep their own `ANDROID_HOME`.
+ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/Library/Android/sdk') }}"
+# The NDK for `cargo ndk` and Gradle. CI installs this version with sdkmanager.
+ANDROID_NDK_VERSION = "30.0.16248370"
+ANDROID_NDK_HOME = "{{ env.ANDROID_HOME }}/ndk/{{ env.ANDROID_NDK_VERSION }}"
+
+# Runs cargo through mbx. The same as the `mr_boxington` option of mise's
+# `rust` tool, which needs a `rust` entry in [tools].
+# https://mise.jdx.dev/dev-tools/shims.html#command-wrappers
+[wrappers.cargo]
+command = "mbx"
+env = { MBX_CARGO_SHIM_MODE = "1" }
+
+[tasks.gradle]
+description = "Run Gradle, e.g. `mise run gradle :android-app:assembleDebug`"
+dir = "{{cwd}}"
+tools.gradle = "9.9.4"
+run = "gradle"
+
+[tasks."gradle:verification"]
+description = "Regenerate the Gradle dependency verification files after a dependency change"
+dir = "{{config_root}}"
+run = "./gradlew --write-verification-metadata sha256,pgp --export-keys --refresh-keys"

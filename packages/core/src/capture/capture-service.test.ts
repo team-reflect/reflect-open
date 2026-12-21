@@ -9,9 +9,10 @@ import { createBackgroundReconcilerFactory } from '../reconcile/background-recon
 import { AppError } from '../errors.ts'
 import { createAiCredentialService } from '../ai/ai-credential-service.ts'
 import { createAiProviderConfigService } from '../ai/ai-provider-config-service.ts'
-import { createOpenDocumentsService } from '../documents/open-documents-service.ts'
+import { createTestNoteSessionService } from '../testing/documents.ts'
 import { dailyPath } from '../graph/paths.ts'
 import { createPrivacyService } from '../privacy/privacy-service.ts'
+import type { Settings } from '../settings/schema.ts'
 import {
   createTestAiKeyValidationService,
   createTestAssetStoreService,
@@ -22,6 +23,7 @@ import {
   createTestActivityPort,
   createTestLoggerService,
   createTestNoteFileService,
+  createTestNoteDocumentService,
   createTestNoteSession,
   createTestProgressPort,
   createTestPageDescriberService,
@@ -32,6 +34,7 @@ import {
   createTestXArchiveService,
 } from '../testing/index.ts'
 import { createCaptureService } from './capture-service.ts'
+import { sleep } from '@ocavue/utils'
 
 const CAPTURED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 const DAILY = dailyPath(formatIsoDate(CAPTURED_AT))
@@ -55,13 +58,14 @@ const X_POST: XPostEnvelope = {
 }
 
 function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0))
+  return sleep(0)
 }
 
-function setup(options: { mobile?: boolean } = {}) {
+function setup(options: { mobile?: boolean; settings?: Partial<Settings> } = {}) {
+  const settings = createTestSettingsService(options.settings)
   const noteFile = createTestNoteFileService()
   const captureInbox = createTestCaptureInboxService()
-  const openDocuments = createOpenDocumentsService({ fileChanges: createTestFileChangeService() })
+  const noteSessions = createTestNoteSessionService()
   const activity = createTestActivityPort()
   const fileChanges = createTestFileChangeService()
   const progress = createTestProgressPort()
@@ -70,7 +74,7 @@ function setup(options: { mobile?: boolean } = {}) {
     captureInbox,
     noteFile,
     assetStore: createTestAssetStoreService(),
-    openDocuments,
+    noteDocuments: createTestNoteDocumentService({ noteSessions, noteFile }),
     backlinkTarget: { ensure: (title) => title },
     xArchive: createTestXArchiveService(),
     webFetch: createTestWebFetchService(),
@@ -92,13 +96,15 @@ function setup(options: { mobile?: boolean } = {}) {
     fileChanges,
     progress,
     platform: createTestPlatformService({ surface: { mobileApp: options.mobile ?? false } }),
+    settings,
     logger,
   })
   return {
     capture,
+    settings,
     noteFile,
     captureInbox,
-    openDocuments,
+    noteSessions,
     activity,
     fileChanges,
     progress,
@@ -182,6 +188,59 @@ describe('CaptureService (host registration)', () => {
   })
 })
 
+describe('CaptureService (quick note defaults mirror)', () => {
+  it('on mobile, mirrors the quick note parent at start and on every change', async () => {
+    const kit = setup({ mobile: true, settings: { quickNoteParent: 'Inbox' } })
+
+    const session = kit.capture.openSession({ generation: 3 })
+    session.start()
+    await flush()
+    kit.settings.update({ quickNoteParent: '[[Ideas]]' })
+    kit.settings.update({ editorSpellCheck: false })
+    await flush()
+
+    expect(kit.captureInbox.quickNoteDefaults()).toEqual(['Inbox', '[[Ideas]]'])
+    session.dispose()
+    kit.settings.update({ quickNoteParent: '' })
+    await flush()
+    expect(kit.captureInbox.quickNoteDefaults()).toEqual(['Inbox', '[[Ideas]]'])
+  })
+
+  it('writes the mirror one at a time, ending on the latest value', async () => {
+    const kit = setup({ mobile: true, settings: { quickNoteParent: 'Inbox' } })
+    const firstWrite = Promise.withResolvers<void>()
+    const started: string[] = []
+    vi.spyOn(kit.captureInbox, 'writeQuickNoteDefaults').mockImplementation((parent) => {
+      started.push(parent)
+      return started.length === 1 ? firstWrite.promise : Promise.resolve()
+    })
+
+    const session = kit.capture.openSession({ generation: 3 })
+    session.start()
+    await flush()
+    kit.settings.update({ quickNoteParent: 'Ideas' })
+    kit.settings.update({ quickNoteParent: 'Later' })
+    await flush()
+    expect(started).toEqual(['Inbox'])
+
+    firstWrite.resolve()
+    await flush()
+    expect(started.at(-1)).toBe('Later')
+    session.dispose()
+  })
+
+  it('on desktop, never mirrors the quick note parent', async () => {
+    const kit = setup({ settings: { quickNoteParent: 'Inbox' } })
+
+    const session = kit.capture.openSession({ generation: 3 })
+    session.start()
+    await flush()
+
+    expect(kit.captureInbox.quickNoteDefaults()).toEqual([])
+    session.dispose()
+  })
+})
+
 describe('CaptureService (shared-inbox relay)', () => {
   it('relays the shared inbox BEFORE the drain, every pass', async () => {
     const kit = setup({ mobile: true })
@@ -229,21 +288,30 @@ describe('CaptureService (shared-inbox relay)', () => {
     session.schedule()
     await flush()
     expect(kit.drains).toHaveBeenCalledTimes(2)
-    expect(kit.progress.getAll()).toHaveLength(1)
+    expect(kit.progress.get()).toHaveLength(1)
     session.dispose()
   })
 
-  it('on desktop, passes run drain-then-enrich only', async () => {
+  it('on desktop, relays the shared inbox (Safari) before the drain too', async () => {
     const kit = setup()
+    const order: string[] = []
+    kit.relays.mockImplementation(() => {
+      order.push('relay')
+      return Promise.resolve(0)
+    })
+    kit.drains.mockImplementation(() => {
+      order.push('drain')
+      return Promise.resolve([])
+    })
 
     const session = kit.capture.openSession({ generation: 3 })
     session.start()
     await flush()
 
-    expect(kit.relays).not.toHaveBeenCalled()
-    expect(kit.drains).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['relay', 'drain'])
+    expect(kit.relays).toHaveBeenCalledWith(3)
     expect(kit.enrichments).toHaveBeenCalledTimes(2)
-    expect(kit.progress.getAll()).toEqual([])
+    expect(kit.progress.get()).toEqual([])
     session.dispose()
   })
 
@@ -510,25 +578,39 @@ describe('CaptureService (X posts)', () => {
   it('routes an X post through the open daily document', async () => {
     const kit = setup()
     const daily = createTestNoteSession({ path: DAILY, content: 'Unsaved draft\n' })
-    kit.openDocuments.register({ session: daily })
+    kit.noteSessions.register({ session: daily })
     kit.captureInbox.add(`${X_POST.id}.json`, X_POST)
 
     const session = kit.capture.openSession({ generation: 3 })
     session.start()
-    await flush()
+    await vi.waitFor(() => expect(kit.captureInbox.files().size).toBe(0))
 
-    expect(daily.content()).toBe(
+    expect(daily.liveContent()).toBe(
       'Unsaved draft\n\n## X bookmarks\n\n![](https://x.com/i/status/20)\n',
     )
     expect(kit.noteFile.writes()).toEqual([])
-    expect(kit.captureInbox.files().size).toBe(0)
     session.dispose()
   })
 
-  it('keeps the X post queued while the open daily document cannot take it', async () => {
+  it('routes a text capture through the open daily document', async () => {
     const kit = setup()
-    kit.openDocuments.register({
-      session: createTestNoteSession({ path: DAILY, accepts: false }),
+    const daily = createTestNoteSession({ path: DAILY, content: 'Unsaved draft\n' })
+    kit.noteSessions.register({ session: daily })
+    kit.captureInbox.add(`${TEXT.id}.json`, TEXT)
+
+    const session = kit.capture.openSession({ generation: 3 })
+    session.start()
+    await vi.waitFor(() => expect(kit.captureInbox.files().size).toBe(0))
+
+    expect(daily.liveContent()).toBe('Unsaved draft\n\n- call the bank\n')
+    expect(kit.noteFile.writes()).toEqual([])
+    session.dispose()
+  })
+
+  it('keeps the X post queued while the open daily with unsaved edits cannot take it', async () => {
+    const kit = setup()
+    kit.noteSessions.register({
+      session: createTestNoteSession({ path: DAILY, accepts: false, dirty: true }),
     })
     kit.captureInbox.add(`${X_POST.id}.json`, X_POST)
 

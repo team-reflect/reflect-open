@@ -1,0 +1,60 @@
+import type { AppServices } from '@reflect/app'
+import type { CoreServices, Unlisten } from '@reflect/core'
+import {
+  dropIcloudStatusQuery,
+  dropSimilarNotesQueries,
+  dropXPostQueries,
+  invalidateChatQueries,
+  invalidateIndexQueries,
+  invalidateXPostQueries,
+  throttledInvalidateIndexQueries,
+} from '@/lib/query-client.ts'
+
+/**
+ * Invalidate the queries that service events make stale. Queries cache
+ * forever (`staleTime: Infinity`), so each write must signal here: the
+ * index-backed queries after index changes and new asset descriptions,
+ * archived X posts after a capture pass, the chat history after a saved turn,
+ * and what the app holds per graph when graphs change.
+ */
+export function installQueryInvalidation(core: CoreServices, { window }: AppServices): Unlisten {
+  const unlisteners = [
+    core.capture.onXPostsWritten(invalidateXPostQueries),
+    core.assetDescription.onDescriptionsIndexed(invalidateIndexQueries),
+    // The history menus list conversations through React Query.
+    core.chatSessions.onConversationsChanged(invalidateChatQueries),
+    // Applied watcher batches stream continuously during a bulk sync. The
+    // throttled variant collapses them to one refetch round per window (an
+    // isolated batch still invalidates immediately).
+    core.indexLifecycle.onApplied(throttledInvalidateIndexQueries),
+    core.indexLifecycle.onReconciled((event) => {
+      // A manual rebuild bypasses the watcher pipeline (whose onApplied
+      // refreshes the caches), so cached note lists, backlinks, and tags
+      // would otherwise show pre-rebuild rows until some unrelated change
+      // invalidated them.
+      if (event.source !== 'sync') {
+        invalidateIndexQueries()
+      }
+    }),
+    // On a switch, the session-held "Similar notes" results of the prior graph go.
+    core.graphSession.onGraphReleased((reason) => {
+      if (reason === 'switch') {
+        dropSimilarNotesQueries()
+      }
+    }),
+    core.graphSession.onGraphReleased(dropXPostQueries),
+    // The delete trashed a directory the chooser may list, so the chooser must
+    // refetch the iCloud listing.
+    core.graphSession.onGraphDeleted(dropIcloudStatusQuery),
+  ]
+  if (!window.isMainWindow()) {
+    // A note window runs no indexer: the `index:committed` broadcast of the
+    // main window's index writer keeps its index-backed queries fresh.
+    unlisteners.push(window.subscribeIndexCommitted(throttledInvalidateIndexQueries))
+  }
+  return () => {
+    for (const unlisten of unlisteners) {
+      unlisten()
+    }
+  }
+}

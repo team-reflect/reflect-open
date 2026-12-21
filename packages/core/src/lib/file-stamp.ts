@@ -6,12 +6,16 @@ import { formatDate, parseDate } from '@reflect/utils'
  */
 const FILE_STAMP_FORMAT = 'yyyy-MM-dd-HHmmss-SSS'
 
-/** The file-name stamp of `date`, in local time. */
+/**
+ * The file-name stamp of `date`, in local time.
+ */
 export function formatFileStamp(date: Date): string {
   return formatDate(date, FILE_STAMP_FORMAT)
 }
 
-/** The ISO date and `HH:mm:ss` time written in a {@link formatFileStamp} stamp. */
+/**
+ * The ISO date and `HH:mm:ss` time written in a {@link formatFileStamp} stamp.
+ */
 export interface FileStamp {
   date: string
   time: string

@@ -1,11 +1,6 @@
 /**
- * Pure helpers for keymap-registry bindings (`Mod-d`, `Mod-\`, …).
- *
- * The registry's binding strings are ProseMirror-style — modifiers and a final
- * key joined by `-`. {@link formatBinding} turns one into the per-key labels a
- * keycap row renders: platform symbols on Apple (⌘ ⇧ ⌥ ⌃), words elsewhere
- * (Ctrl, Shift, Alt). The platform is a parameter, so the mapping is
- * unit-testable.
+ * Helpers for keymap-registry bindings. A binding is ProseMirror-style:
+ * modifiers and a final key joined by `-` (`Mod-d`).
  */
 
 const APPLE_MODIFIERS: Record<string, string> = {
@@ -24,7 +19,6 @@ const GENERIC_MODIFIERS: Record<string, string> = {
   ctrl: 'Ctrl',
 }
 
-/** Named keys that read better as symbols (both platforms). */
 const KEY_SYMBOLS: Record<string, string> = {
   enter: '↩',
   backspace: '⌫',
@@ -64,6 +58,9 @@ export function normalizeBinding(binding: string, apple: boolean): string {
   ].join('-')
 }
 
+const APPLE_ORDER = ['ctrl', 'alt', 'shift', 'mod', 'meta']
+const GENERIC_ORDER = ['mod', 'ctrl', 'meta', 'alt', 'shift']
+
 /**
  * Split a binding into display labels, one per key, modifiers first.
  * A trailing `-` is the literal `-` key (`Mod--`), not a separator.
@@ -74,6 +71,10 @@ export function formatBinding(binding: string, apple: boolean): string[] {
     ? [...binding.slice(0, -1).split('-').filter(Boolean), '-']
     : binding.split('-')
 
+  const order = apple ? APPLE_ORDER : GENERIC_ORDER
+  const key = parts.pop()!
+  parts.sort((a, b) => order.indexOf(a.toLowerCase()) - order.indexOf(b.toLowerCase()))
+  parts.push(key)
   return parts.map((part, index) => {
     const lower = part.toLowerCase()
     if (index < parts.length - 1 && Object.hasOwn(modifiers, lower)) {

@@ -31,9 +31,6 @@ export interface TestActivityPort extends ActivityPort {
   emitVisible(): void
   emitHidden(): void
   setHidden(hidden: boolean): void
-  /**
-   * Every background task begun, in order.
-   */
   backgroundTasks(): readonly { token: BackgroundTaskToken; ended: boolean }[]
 }
 

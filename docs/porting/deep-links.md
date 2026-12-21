@@ -4,7 +4,7 @@
 deep link" landed as designed below; [docs/deep-links.md](../deep-links.md)
 is the user-facing grammar reference. Decisions made at implementation:
 
-- **Id minting on first copy.** "Copy deep link" (`⌥⌘L`) writes a ULID `id:`
+- **Id minting on first copy.** "Copy Deep Link" (`⌥⌘L`) writes a ULID `id:`
   into the frontmatter of a note that has none (pre-Plan-17 notes, files
   made outside Reflect), through the same session-or-disk channel as pin and
   private, so the link survives renames.
@@ -22,13 +22,13 @@ The original plan follows.
 
 ---
 
-v1 was addressable from outside: a `reflect://` action scheme, web URLs for
-every note, and "copy link". v2 had none, but the typed route model
+Reflect Classic was addressable from outside: a `reflect://` action scheme, web URLs for
+every note, and "copy link". Reflect Open had none, but the typed route model
 (`apps/desktop/src/routing/route.ts`) and the command registry's stable ids
 (`apps/desktop/src/lib/commands/types.ts`) both name "later deep links" as
 their integration point. This doc is that later.
 
-## What v1 did
+## What Reflect Classic did
 
 - **Action scheme**: `reflect://?command=<name>&…` with
   `append-to-daily-note`, `create-task`, `create-note`, and `edit-notes`
@@ -41,17 +41,17 @@ their integration point. This doc is that later.
   URL.
 - **REST API**: authenticated create-note and append-to-daily endpoints.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 Anything whose address *is* a server dies with it: web URLs, published
 pages, the REST API. What mattered is **local addressability**: other apps,
-scripts, and launchers saying "open this note" or "add this to today". v2
+scripts, and launchers saying "open this note" or "add this to today". Reflect Open
 already covers reads with the **CLI** ([docs/cli.md](../cli.md):
 `reflect show`, `search`, `path`) and outside content with the **capture
 inbox** (`.reflect/inbox/`). Deep links complete the triangle: a clickable
 way to **navigate** the running app.
 
-## How it will work in v2
+## How it will work in Reflect Open
 
 ### A `reflect://` scheme that mirrors the route model
 
@@ -71,14 +71,14 @@ reflect://tasks                     { kind: 'tasks' }
 first (stable across renames), then a calendar-valid date, a graph-relative
 path, a title, and an alias. Duplicate claims in a tier choose the first
 path alphabetically. This free-form resolver is separate from the wikilink
-`note_keys` mapping. "Copy deep link" prefers the id form so links outlive
+`note_keys` mapping. "Copy Deep Link" prefers the id form so links outlive
 renames; `reflect://note/Project%20X` still works by title. The command
-keeps v1's `alt+mod+l` shortcut.
+keeps Reflect Classic's `alt+mod+l` shortcut.
 
 ### Write actions go through the inbox, not straight into notes
 
-v1's `append-to-daily-note` and `create-task` are worth keeping for
-launchers and Shortcuts. But any web page can invoke `reflect://`, so v2
+Reflect Classic's `append-to-daily-note` and `create-task` are worth keeping for
+launchers and Shortcuts. But any web page can invoke `reflect://`, so Reflect Open
 splits by risk:
 
 - **Navigation links** act immediately: the worst case is the wrong screen.
@@ -86,8 +86,8 @@ splits by risk:
   land as a pending capture with visible provenance and go through the same
   path as browser captures, never silently spliced into a note.
   Size-limited, text-only.
-- **No remote-control surface.** v1's `edit-notes` could inject `content`
-  into any subject; v2 takes no content and runs no registry commands from
+- **No remote-control surface.** Reflect Classic's `edit-notes` could inject `content`
+  into any subject; Reflect Open takes no content and runs no registry commands from
   URLs. Command ids stay the vocabulary for the palette and a future
   `reflect open` CLI verb, where invocation is local and deliberate.
 
@@ -98,24 +98,24 @@ scheme navigates and captures. A follow-up `reflect open <note>` would
 shell out to the scheme URL: one resolver, three front doors (palette, CLI,
 links).
 
-## v1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| v1                                              | v2                                                    |
+| Reflect Classic                                              | Reflect Open                                                    |
 | ----------------------------------------------- | ----------------------------------------------------- |
 | `reflect://?command=edit-notes&id=…`            | `reflect://note/<id>` (route-shaped, id-first)        |
 | `reflect://?command=append-to-daily-note`       | `reflect://append?text=…` via the capture inbox       |
 | `reflect://?command=create-task`                | `reflect://task?text=…` via the capture inbox         |
 | Web URLs (`reflect.app/g/…`)                    | Not ported — no server; `reflect://` + file paths     |
-| "Copy link to note" (`alt+mod+l`)               | "Copy deep link" (palette + shortcut)                 |
+| "Copy link to note" (`alt+mod+l`)               | "Copy Deep Link" (palette + shortcut)                 |
 | Published `reflect.site` pages                  | Not ported here (a publishing story is separate)      |
 | REST API create/append                          | CLI + capture inbox + plain files                     |
-| `DDMMYYYY` daily ids                            | ISO `YYYY-MM-DD`, as everywhere in v2                 |
+| `DDMMYYYY` daily ids                            | ISO `YYYY-MM-DD`, as everywhere in Reflect Open                 |
 
 ## Explicitly not ported
 
 - Anything needing Reflect-hosted infrastructure: web URLs, publishing,
   REST endpoints.
-- Split-pane parameters (`splitPaneSubject`, …): v2 has no split editor.
+- Split-pane parameters (`splitPaneSubject`, …): Reflect Open has no split editor.
 - URL-initiated creation with content (`edit-notes` with `subject` +
   `content`): creation stays a deliberate in-app or inbox act.
 
@@ -126,5 +126,5 @@ links).
   about what the app can safely do.
 - **x-callback-url.** Shortcuts and Raycast like success/error callbacks.
   Decide once real integrations ask.
-- **Block/heading anchors.** v1 had none; markdown has no stable block ids.
+- **Block/heading anchors.** Reflect Classic had none; markdown has no stable block ids.
   `reflect://note/<id>#heading` fits the grammar later.

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { blockContextAt, blockContextLinesAt, prepareBlockContext } from './block-context.ts'
 
-/** Offset of the first `[[target]]` occurrence — the index's `pos_from`. */
+/**
+ * The offset of the first `[[target]]` occurrence: the index's `pos_from`.
+ */
 function posOf(content: string, link: string): number {
   const pos = content.indexOf(link)
   if (pos === -1) {
@@ -149,7 +151,7 @@ describe('blockContextAt', () => {
     )
   })
 
-  it('co-groups sibling branches through any of the target keys, like V1 id matching', () => {
+  it('co-groups sibling branches through any of the target keys, like Reflect Classic id matching', () => {
     const content = [
       '- parent line',
       '  - one [[Project X]]',

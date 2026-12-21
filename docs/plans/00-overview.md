@@ -1,7 +1,7 @@
-# Reflect V2 — First-Version Implementation Roadmap
+# Reflect Open — First-Version Implementation Roadmap
 
 This directory holds the numbered, dependency-ordered plans for building the **first
-version (first wave)** of Reflect V2: the open-source, local-first, markdown-native,
+version (first wave)** of Reflect Open: the open-source, local-first, markdown-native,
 AI-native rewrite described in the product docs.
 
 ## Current source status (2026-06-14)
@@ -14,8 +14,8 @@ messaging sidecar (`apps/native-host`), desktop capture commands
 `@reflect/core`.
 
 Plan 13 is **closed by product decision**: the graph folder itself is the portability
-surface, so no dedicated import/export suite is planned. Reflect V1 exports now use a
-V2-compatible markdown graph shape, so there is no separate V1 import surface. Plan 18
+surface, so no dedicated import/export suite is planned. Reflect Classic exports now use a
+Reflect Open-compatible markdown graph shape, so there is no separate Reflect Classic import surface. Plan 18
 remains an unbuilt add-on. Plan 19 is active implementation work, not just a future
 track: the existing Tauri app has a platform root gate, mobile UI tree, fixed-root
 onboarding, target-gated Rust capabilities, and the first-party iOS keyboard plugin;
@@ -30,11 +30,11 @@ wave, per the plan's revision note.
 
 Read these alongside the source docs they implement:
 
-- [V2 Product Vision](../reflect-v2-product-vision.md)
-- [V2 Indexing Strategy](../reflect-v2-indexing-strategy.md)
-- [V2 Sync Strategy](../reflect-v2-sync-strategy.md)
-- [V2 Grounding Brief](../reflect-v2-grounding-brief.md)
-- [V1 Overview](../reflect-v1-overview.md)
+- [Reflect Open Product Vision](../reflect-open-product-vision.md)
+- [Reflect Open Indexing Strategy](../reflect-open-indexing-strategy.md)
+- [Reflect Open Sync Strategy](../reflect-open-sync-strategy.md)
+- [Reflect Open Grounding Brief](../reflect-open-grounding-brief.md)
+- [Reflect Classic Overview](../reflect-classic-overview.md)
 - Repo conventions: [AGENTS.md](../../AGENTS.md)
 
 ## How to read this set
@@ -80,7 +80,7 @@ before the editor, and the editor lands before search/AI.
 | 20 | [Asset descriptions](20-asset-descriptions.md) | **Post-release add-on.** AI-generated `.reflect.md` description files for referenced, non-private images/PDFs under `assets/`; BYOK, privacy-gated, manual backfill |
 | 21 | [iCloud Drive sync](21-icloud-drive-sync.md) | **Shipped (2026-07-04).** iCloud Drive as the primary consumer sync path: graphs in the app's iCloud container, deterministic resolution ladder over per-device shadow bases (markers as the fallback), `.reflect/`/`.git/` sync-exclusion, iCloud-first onboarding on both platforms with multi-graph lists + the mobile switcher; git remotes stay the self-managed path. AI-assisted resolution deferred |
 | 22 | [Mobile GitHub connect](22-mobile-github-connect.md) | **Implemented; device pass pending.** The connect front door for local (non-iCloud) graphs on iOS: shared wizard hook, `ConnectGithubDrawer`, Settings entry point — no new sync mechanism |
-| 23 | [Mobile AI chat](23-mobile-ai-chat.md) | The Plan 10 chat on iOS as a fourth tab: same engine/store/privacy gate, mobile composer + history/model sheets, per-device BYOK provider settings, lexical-only `search_notes`; streaming-on-iOS spike gates the build |
+| 23 | [Mobile AI chat](23-mobile-ai-chat.md) | **Implemented; device streaming pass pending.** The Plan 10 chat on iOS, reached from the All tab ("Search or ask…" Ask row + header Chat button; a fourth tab until 2026-11): same engine/store/privacy gate, mobile composer + history/model sheets, per-device BYOK provider settings, lexical-only `search_notes` |
 
 ## Milestone map
 

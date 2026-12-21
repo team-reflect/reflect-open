@@ -1,6 +1,6 @@
 # Configuration for cargo-about (https://github.com/EmbarkStudios/cargo-about).
 # `cargo about generate --format json` reads it; that command runs from
-# apps/desktop/scripts/generate-licenses.ts.
+# apps/web/scripts/generate-licenses.ts.
 accepted = [
   "MIT",
   "Apache-2.0",
@@ -18,6 +18,8 @@ accepted = [
 ]
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
+# Scans only the files at the root of each crate.
+max-depth = 1
 targets = [
   "aarch64-apple-darwin",
   "x86_64-apple-darwin",
@@ -26,5 +28,7 @@ targets = [
   "aarch64-pc-windows-msvc",
   "x86_64-unknown-linux-gnu",
   "aarch64-unknown-linux-gnu",
+  "aarch64-linux-android",
+  "x86_64-linux-android",
 ]
 private = { ignore = true }

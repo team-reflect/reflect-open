@@ -1,7 +1,4 @@
 import type { MaybePromise } from '@reflect/utils'
-/**
- * A file type filter for {@link DialogService.pickFiles}.
- */
 export interface DialogFilter {
   name: string
   extensions: readonly string[]
@@ -21,8 +18,26 @@ export interface PickFolderOptions {
   defaultPath?: string
 }
 
+export interface ConfirmOptions {
+  title: string
+  message: string
+  /**
+   * The label of the confirm button.
+   */
+  confirm: string
+  /**
+   * The label of the cancel button.
+   */
+  cancel: string
+  /**
+   * The confirm button is red and is not the default.
+   */
+  destructive: boolean
+}
+
 /**
- * Native open panels. Every method resolves `null` when the user cancels.
+ * Native open panels and alerts. Every picker resolves `null` when the user
+ * cancels.
  */
 export interface DialogService {
   /**
@@ -33,4 +48,9 @@ export interface DialogService {
    * The absolute path of the picked folder.
    */
   pickFolder(options: PickFolderOptions): MaybePromise<string | null>
+  /**
+   * Ask a question with two buttons. Resolves whether the user chose
+   * `confirm`.
+   */
+  confirm(options: ConfirmOptions): Promise<boolean>
 }

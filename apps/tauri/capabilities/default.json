@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window and secondary note windows",
+  "windows": ["main", "note-*"],
+  "permissions": [
+    "core:default",
+    "core:app:allow-set-app-theme",
+    "core:window:allow-start-dragging",
+    "core:window:allow-destroy",
+    "core:window:allow-hide",
+    "core:window:allow-set-title",
+    "core:webview:allow-print",
+    "opener:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "x-apple.systempreferences:*" }, { "url": "*://*" }],
+      "deny": [{ "url": "file://*" }]
+    },
+    "dialog:default",
+    "log:default",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://*:*" }, { "url": "http://*:*" }]
+    }
+  ]
+}

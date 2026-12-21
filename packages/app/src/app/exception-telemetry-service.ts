@@ -38,9 +38,6 @@ class DisabledExceptionTelemetryImpl implements ExceptionTelemetryService {
   }
 }
 
-/**
- * An {@link ExceptionTelemetryService} that reports nothing.
- */
 export function createDisabledExceptionTelemetry(): ExceptionTelemetryService {
   return new DisabledExceptionTelemetryImpl()
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { captureFromPath, captureIdentity, isCaptureSpoolPath } from './capture-identity.ts'
 
-/** 2026-06-11 15:30:22.845 local — every derived name is asserted from it. */
+/**
+ * A local time. Every derived name is asserted from it.
+ */
 const CAPTURED_AT = new Date(2026, 5, 11, 15, 30, 22, 845)
 const IDENTITY = captureIdentity(CAPTURED_AT, '7c9e6679-7425-40de-944b-e07fc1f90ae7')
 

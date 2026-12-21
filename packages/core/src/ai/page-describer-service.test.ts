@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTestLanguageModelService, type TestLanguageModelService } from '../testing/index.ts'
+import {
+  createTestLanguageModelService,
+  createTestLoggerService,
+  createTestModelStream,
+  createTestModelTextStream,
+  type TestLanguageModelService,
+  type TestLoggerService,
+} from '../testing/index.ts'
 import { APICallError } from '@reflect/modules/ai'
 import { MockLanguageModelV3 } from '@reflect/modules/ai/test'
-import type { LanguageModelV3CallOptions, LanguageModelV3Usage } from '@ai-sdk/provider'
+import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
 import type { AiProviderConfig } from '../settings/schema.ts'
 import {
   createPageDescriberService,
@@ -12,17 +19,14 @@ import {
 } from './page-describer-service.ts'
 
 let languageModelService: TestLanguageModelService
+let logger: TestLoggerService
 let pageDescriber: PageDescriberService
 
 beforeEach(() => {
   languageModelService = createTestLanguageModelService()
-  pageDescriber = createPageDescriberService({ languageModel: languageModelService })
+  logger = createTestLoggerService()
+  pageDescriber = createPageDescriberService({ languageModel: languageModelService, logger })
 })
-
-const USAGE: LanguageModelV3Usage = {
-  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-  outputTokens: { total: 1, text: 1, reasoning: undefined },
-}
 
 const CONFIG: AiProviderConfig = {
   id: 'cfg-openai',
@@ -31,26 +35,22 @@ const CONFIG: AiProviderConfig = {
   keyHint: 'wxyz1',
 }
 
-/** Install a mock model answering `text`; returns the captured call options. */
+/**
+ * Install a mock model answering `text`; returns the captured call options.
+ */
 function modelAnswering(text: string): LanguageModelV3CallOptions[] {
   const calls: LanguageModelV3CallOptions[] = []
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: (options) => {
+      doStream: (options) => {
         calls.push(options)
-        return Promise.resolve({
-          content: [{ type: 'text', text }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: USAGE,
-          warnings: [],
-        })
+        return Promise.resolve(createTestModelTextStream(text))
       },
     }),
   )
   return calls
 }
 
-/** {@link modelAnswering}, for the well-formed `{title, description}` shape. */
 function modelAnsweringObject(title: string, description: string): LanguageModelV3CallOptions[] {
   return modelAnswering(JSON.stringify({ title, description }))
 }
@@ -58,7 +58,7 @@ function modelAnsweringObject(title: string, description: string): LanguageModel
 function modelThrowing(error: unknown): void {
   languageModelService.setModel(
     new MockLanguageModelV3({
-      doGenerate: () => {
+      doStream: () => {
         return Promise.try(() => {
           throw error
         })
@@ -215,13 +215,8 @@ describe('PageDescriberService', () => {
   it('a filtered answer with no text becomes DescriptionRejectedError', async () => {
     languageModelService.setModel(
       new MockLanguageModelV3({
-        doGenerate: () => {
-          return Promise.resolve({
-            content: [],
-            finishReason: { unified: 'content-filter' as const, raw: undefined },
-            usage: USAGE,
-            warnings: [],
-          })
+        doStream: () => {
+          return Promise.resolve(createTestModelStream([], 'content-filter'))
         },
       }),
     )
@@ -238,5 +233,21 @@ describe('PageDescriberService', () => {
     const cause = new Error('something else entirely')
     modelThrowing(cause)
     await expect(request()).rejects.toBe(cause)
+  })
+
+  it('an error part in a finished stream reads as the provider error, not a refusal', async () => {
+    languageModelService.setModel(
+      new MockLanguageModelV3({
+        doStream: () => {
+          return Promise.resolve(
+            createTestModelStream([{ type: 'error', error: apiError(429) }], 'error'),
+          )
+        },
+      }),
+    )
+    await expect(request()).rejects.toMatchObject({ kind: 'network' })
+    expect(logger.getWarnings().map((entry) => entry.cause)).toContainEqual(
+      expect.objectContaining({ statusCode: 429 }),
+    )
   })
 })

@@ -1,11 +1,11 @@
 # Porting the editor and keyboard experience
 
-**v2 status: v1 (editing is a hard requirement), with the toolbar
-deliberately re-designed.** v2 mounts the desktop editor stack on mobile
+**Reflect Open status: v1 (editing is a hard requirement), with the toolbar
+deliberately re-designed.** Reflect Open mounts the desktop editor stack on mobile
 (meowdown first, CodeMirror 6 live-preview fallback; Plan 19 decision 7) on
-the first-party `plugins/tauri-plugin-keyboard`. V1's native accessory
+the first-party `plugins/tauri-plugin-keyboard`. Reflect Classic's native accessory
 toolbar is **not** ported (its input-accessory swizzling was brittle). This
-doc records what V1's editor did on mobile, especially the toolbar item
+doc records what Reflect Classic's editor did on mobile, especially the toolbar item
 set, and the hard-won keyboard/focus lessons.
 
 > **Status (2026-07-02, PR #477): code-side parity shipped.**
@@ -20,13 +20,13 @@ set, and the hard-won keyboard/focus lessons.
 > write gestures focus: the `+` new-note flow (untitled autofocus) and the
 > Daily-tab double-tap (the router's one-shot `focusEditor` intent, shared
 > with desktop's ⌘D / Daily-notes-row capture, appending at the note's
-> end). No V1-style 500 ms timer: focus fires on editor mount, after the
+> end). No Reflect Classic-style 500 ms timer: focus fires on editor mount, after the
 > async load. Keyboard avoidance is **layout, in one place**: the mobile
 > shell root is `calc(100dvh - var(--keyboard-height))`, so scroll
 > containers, the editor, and floating-ui's boundary (`body`) all end at
 > the keyboard's top. The `[[`/`#`/`/` menus fit the visible viewport with
 > no per-popup logic; only `position: fixed` elements (the `+` button) read
-> the variable. The tab bar hides while the keyboard is up (V1 let the
+> the variable. The tab bar hides while the keyboard is up (Reflect Classic let the
 > keyboard cover it). Checkbox toggles fire the haptics plugin's
 > `impact_light`. **Owed to the spike-B gate:** the simulator/device pass
 > (smart-punctuation typing, menu tappability, caret visibility, haptic
@@ -37,7 +37,7 @@ set, and the hard-won keyboard/focus lessons.
 > the keyboard in wry's WKWebView by itself. WebKit gates it on
 > `userIsInteracting`, and Reflect's deliberate focuses (the Tasks "+"
 > quick-edit sheet, new-note autofocus) run after an async write, outside
-> the gesture's event loop (V1 hit the same wall and focused inside
+> the gesture's event loop (Reflect Classic hit the same wall and focused inside
 > gestures). The keyboard plugin swizzles `WKContentView`'s
 > `_elementDidFocus:userIsInteracting:…` to always report interaction (the
 > Capacitor/Cordova `keyboardDisplayRequiresUserAction = false` swizzle).
@@ -58,8 +58,8 @@ set, and the hard-won keyboard/focus lessons.
 > tab bar's slot at the bottom of the shell root while the keyboard is up.
 > Since the root ends at the keyboard's top, it sits on the keyboard edge
 > with no fixed positioning, and hardware keyboards suppress it for free
-> (their overlap is 0, so `keyboardVisible` never flips). Items are V1's
-> set below minus AI prediction and image (no v2 substrate yet), plus a
+> (their overlap is 0, so `keyboardVisible` never flips). Items are Reflect Classic's
+> set below minus AI prediction and image (no Reflect Open substrate yet), plus a
 > dismiss button (iOS gives a `contenteditable` no Done key).
 > Selection-aware enablement is live ProseKit `canExec`, recomputed on DOM
 > `selectionchange` and published through a module store
@@ -73,7 +73,7 @@ set, and the hard-won keyboard/focus lessons.
 > correctly; the fallback is a small upstream meowdown command to open
 > them), plus haptic feel and per-button focus retention on real WebKit.
 
-## What V1 mobile does
+## What Reflect Classic mobile does
 
 ### Editor configuration
 
@@ -133,12 +133,12 @@ Load-bearing behaviors:
   (`components/editor/editor-focusing.tsx`), working around iOS focus
   timing.
 - **Keyboard spacer**: bottom padding tracks keyboard height.
-- **Templates and AI palette** are passed in as on desktop V1.
+- **Templates and AI palette** are passed in as on desktop Reflect Classic.
 - **Scar tissue**: `y-prosemirror` is patched for a null-selection crash
-  (`patches/y-prosemirror+1.1.3.patch`). WKWebView selection/focus was V1
+  (`patches/y-prosemirror+1.1.3.patch`). WKWebView selection/focus was Reflect Classic
   mobile's deepest recurring bug source.
 
-## What changes in v2, and why
+## What changes in Reflect Open, and why
 
 - **Editor**: meowdown over the desktop document stack wholesale (note
   sessions, debounced atomic saves, title rename, round-trip protection,
@@ -146,9 +146,9 @@ Load-bearing behaviors:
   meowdown fails the device gate (spike B); read-only is not a fallback.
 - **No native accessory bar.** Plan 19 decision 8: the keyboard plugin's
   `--keyboard-height` is the stable primitive; a formatting toolbar, if
-  needed, is **webview-drawn**. V1's item set is its starting spec, and
+  needed, is **webview-drawn**. Reflect Classic's item set is its starting spec, and
   selection-aware enablement is what made it feel native.
-- **AI prediction** has no v2 home yet (no AI on mobile v1); slash commands
+- **AI prediction** has no Reflect Open home yet (no AI on mobile v1); slash commands
   and templates depend on meowdown, not a toolbar.
 - **iOS text-input hygiene is a gate criterion**, not polish: smart
   punctuation must not corrupt `[[`/code syntax; `autocapitalize`,
@@ -157,9 +157,9 @@ Load-bearing behaviors:
   mobile route state instead of a MobX flag; restoring the caret on the
   destination is what users feel.
 
-## V1 → v2 mapping
+## Reflect Classic → Reflect Open mapping
 
-| V1                                                | v2                                                              |
+| Reflect Classic                                                | Reflect Open                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------- |
 | reflect-editor (ProseMirror+Yjs), `mobile` mode   | meowdown (or CM6 fallback) over the shared document stack        |
 | Native accessory toolbar (swizzled)               | Not ported; webview-drawn toolbar later, on keyboard-height      |

@@ -5,8 +5,10 @@ import {
   type NavigationPosition,
   type NavigationService,
   type NavigationState,
+  type ScrollPosition,
+  type SelectionPosition,
 } from '../navigation/navigation-service.ts'
-import type { Route } from '../navigation/route.ts'
+import type { Route, Section } from '../navigation/route.ts'
 
 export interface TestNavigationServiceOptions {
   /**
@@ -16,9 +18,7 @@ export interface TestNavigationServiceOptions {
 }
 
 /**
-
  * One `navigate` call as the caller made it (before route normalization).
-
  */
 export interface TestNavigateCall {
   route: Route
@@ -40,17 +40,17 @@ class TestNavigationServiceImpl implements TestNavigationService {
     this.#inner = inner
   }
 
-  getState(): NavigationState {
-    return this.#inner.getState()
-  }
+  readonly get = (): NavigationState => this.#inner.get()
 
-  subscribe(listener: () => void): Unlisten {
-    return this.#inner.subscribe(listener)
-  }
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#inner.subscribe(listener)
 
   navigate(route: Route, navigateOptions?: NavigateOptions): void {
     this.#calls.push({ route, options: navigateOptions })
     this.#inner.navigate(route, navigateOptions)
+  }
+
+  selectSection(section: Section, navigateOptions?: NavigateOptions): void {
+    this.#inner.selectSection(section, navigateOptions)
   }
 
   back(): void {
@@ -65,24 +65,40 @@ class TestNavigationServiceImpl implements TestNavigationService {
     return this.#inner.navigationRevision()
   }
 
-  saveScrollState(offset: number, at?: NavigationPosition): void {
-    this.#inner.saveScrollState(offset, at)
+  saveScroll(position: ScrollPosition, at?: NavigationPosition): void {
+    this.#inner.saveScroll(position, at)
   }
 
-  clearScrollState(at?: NavigationPosition): void {
-    this.#inner.clearScrollState(at)
+  clearScroll(at?: NavigationPosition): void {
+    this.#inner.clearScroll(at)
   }
 
-  savedScroll(at?: NavigationPosition): number | null {
-    return this.#inner.savedScroll(at)
+  loadScroll(at?: NavigationPosition): ScrollPosition | null {
+    return this.#inner.loadScroll(at)
+  }
+
+  saveSelection(selection: SelectionPosition, at?: NavigationPosition): void {
+    this.#inner.saveSelection(selection, at)
+  }
+
+  loadSelection(at?: NavigationPosition): SelectionPosition | null {
+    return this.#inner.loadSelection(at)
   }
 
   noteMoved(from: string, to: string): void {
     this.#inner.noteMoved(from, to)
   }
 
-  reset(initialRoute?: Route): void {
-    this.#inner.reset(initialRoute)
+  forgetNotes(isGone: (path: string) => boolean): void {
+    this.#inner.forgetNotes(isGone)
+  }
+
+  reset(initialRoute?: Route, initialSection?: Section): void {
+    this.#inner.reset(initialRoute, initialSection)
+  }
+
+  setChatSection(section: Section): void {
+    this.#inner.setChatSection(section)
   }
 
   navigations(): readonly TestNavigateCall[] {
@@ -91,10 +107,9 @@ class TestNavigationServiceImpl implements TestNavigationService {
 }
 
 /**
-
  * The real {@link NavigationService}, recording each `navigate` call.
-
  */
+
 export function createTestNavigationService(
   options?: TestNavigationServiceOptions,
 ): TestNavigationService {

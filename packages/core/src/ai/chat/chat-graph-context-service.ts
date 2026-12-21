@@ -3,15 +3,14 @@ import type { CloudGraphContext, PrivacyService } from '../../privacy/privacy-se
 import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 
 /**
- * The graph-level grounding block for one chat turn's system prompt: what
- * the graph is called, how many notes the assistant can see, the span of
- * the daily journal, and which tags exist — so tag filters and date ranges
- * are typed from knowledge, not guessed. Loaded fresh per turn (the stats
- * are three local SQLite reads), computed over non-private rows only.
+ * The graph-level grounding block for one chat turn's system prompt: the
+ * graph name, the visible note count, the daily journal's span, and the
+ * tags, so the model knows tag filters and date ranges instead of guessing.
+ * Loaded fresh per turn from local SQLite, over non-private rows only.
  */
 
 /**
- * Most tags the prompt lists (token budget — the most-used tags win).
+ * Most tags the prompt lists, to bound tokens. The most-used tags win.
  */
 export const MAX_CONTEXT_TAGS = 40
 
@@ -20,13 +19,7 @@ export interface ChatGraphContextServiceDeps {
   readonly privacy: PrivacyService
 }
 
-/**
- * Loads the graph overview that a chat turn's system prompt carries.
- */
 export interface ChatGraphContextService {
-  /**
-   * Load the prompt context for the open graph, named `graphName`.
-   */
   load(graphName: string): Promise<CloudSafe<CloudGraphContext>>
 }
 

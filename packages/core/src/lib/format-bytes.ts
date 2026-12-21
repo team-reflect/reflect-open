@@ -1,4 +1,6 @@
-/** Human-readable file size: whole MB at megabyte scale, whole KB below it. */
+/**
+ * Human-readable file size: whole MB at megabyte scale, whole KB below it.
+ */
 export function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) {
     return `${Math.round(bytes / (1024 * 1024))} MB`

@@ -1,4 +1,3 @@
-# Run before setup-rust, which keys its cache on `xcrun clang`.
 name: Set up Xcode
 description: Select a fixed Xcode version
 inputs:
@@ -9,9 +8,20 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Turn off Spotlight
+      shell: bash
+      run: ./scripts/ci-spotlight-off.sh
+
     - name: List installed Xcode versions
       shell: bash
-      run: ls -d /Applications/Xcode*.app
+      run: |
+        for app in /Applications/Xcode*.app; do
+          echo "======="
+          echo "Xcode path: $app"
+          echo "Xcode real path: $(realpath "$app")"
+          echo "Xcode version: $(plutil -extract CFBundleShortVersionString raw "$app/Contents/version.plist")"
+          echo "Xcode build version: $(plutil -extract ProductBuildVersion raw "$app/Contents/version.plist")"
+        done
 
     - name: Print the Xcode version before
       shell: bash

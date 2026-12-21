@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Command } from '../commands/command-service.ts'
+import type { AppCommand } from '../commands/app-commands.ts'
 import type { WikiSuggestion } from '@reflect/core'
 import { buildPaletteSections, type PaletteHit } from './palette-entries.ts'
 
@@ -14,16 +14,17 @@ function hit(
 ): PaletteHit {
   return { path, title, snippet, dailyDate }
 }
-const COMMANDS: Command[] = [
-  { id: 'nav.today', title: 'Go to today', keywords: ['daily'], run: () => {} },
-  { id: 'theme.toggle', title: 'Toggle theme', keywords: ['dark'], run: () => {} },
+const COMMANDS: AppCommand[] = [
+  { id: 'nav.today', title: 'Go to Today', target: 'main-window', keywords: ['daily'] },
+  { id: 'theme.toggle', title: 'Toggle Theme', target: 'main-window', keywords: ['dark'] },
 ]
 
-/** Defaults for the common case; tests override what they exercise. */
 function sections(
-  overrides: Partial<Parameters<typeof buildPaletteSections<Command>>[0]> & { query: string },
+  overrides: Partial<Parameters<typeof buildPaletteSections<AppCommand>>[0]> & {
+    query: string
+  },
 ) {
-  return buildPaletteSections<Command>({
+  return buildPaletteSections<AppCommand>({
     dataQuery: overrides.query,
     suggestions: [],
     hits: [],
@@ -73,12 +74,12 @@ describe('buildPaletteSections', () => {
       suggestions: [suggestion('notes/rust.md', 'Rust')],
       hits: [hit('notes/stale.md', 'Stale Hit')],
     })
-    expect(result.notes).toEqual([]) // momentarily empty beats momentarily wrong
+    expect(result.notes).toEqual([])
   })
 
   it('body hits never join the recall feed, even when present', () => {
-    // Defensive belt: the search query is disabled for an empty input, but if
-    // an array arrives anyway the recall feed stays suggestions-only.
+    // The search query is disabled for an empty input, but if an array
+    // arrives anyway the recall feed stays suggestions-only.
     const result = sections({ query: '', hits: [hit('notes/stale.md', 'Stale Hit')] })
     expect(result.notes).toEqual([])
   })

@@ -85,7 +85,7 @@ describe('findNoteMentions', () => {
   })
 
   it('skips text that matches only by a fold links do not make', () => {
-    expect(mentionTexts('Read Gau\u{17F}s and Gauss.\n', ['Gauss'])).toEqual(['Gauss'])
+    expect(mentionTexts('Read Gauſs and Gauss.\n', ['Gauss'])).toEqual(['Gauss'])
   })
 
   it('treats a following combining mark as part of the word (Indic vowel signs)', () => {
@@ -108,8 +108,8 @@ describe('findNoteMentions', () => {
   })
 
   it('matches a name whether its accents are stored composed or decomposed', () => {
-    const composed = 'Caf\u{E9}'
-    const decomposed = 'Cafe\u{301}'
+    const composed = 'Café'
+    const decomposed = composed.normalize('NFD')
     expect(mentionTexts(`Met at ${decomposed}, then ${composed}.\n`, [composed])).toEqual([
       decomposed,
       composed,
@@ -123,27 +123,21 @@ describe('findNoteMentions', () => {
     expect(mentionTexts('ซื้อสมุดใหม่ แล้วเจอสม\n', ['สม'])).toEqual(['สม'])
     expect(mentionTexts(`${'トガ'.normalize('NFD')}とトカ\n`, ['トカ'])).toEqual(['トカ'])
     expect(mentionTexts(`${'가난'.normalize('NFD')} 가나\n`, ['가나'])).toEqual(['가나'])
-    expect(
-      mentionTexts('Ship it \u{1F44D}\u{1F3FD}, ship it \u{1F44D}.\n', ['ship it \u{1F44D}']),
-    ).toEqual(['ship it \u{1F44D}'])
+    expect(mentionTexts('Ship it 👍🏽, ship it 👍.\n', ['ship it 👍'])).toEqual(['ship it 👍'])
   })
 
   it('never starts a mention inside a character, however far back it began', () => {
     // Flag letters pair from the start of their run: in twenty US flags, an
     // "SU" pair always straddles two flags, however long the run.
-    const flags = '\u{1F1FA}\u{1F1F8}'.repeat(20)
-    expect(mentionTexts(`${flags}\n`, ['\u{1F1F8}\u{1F1FA}'])).toEqual([])
-    expect(mentionTexts(`${flags}\n`, ['\u{1F1FA}\u{1F1F8}'])).toHaveLength(20)
+    const flags = '🇺🇸'.repeat(20)
+    expect(mentionTexts(`${flags}\n`, ['🇸🇺'])).toEqual([])
+    expect(mentionTexts(`${flags}\n`, ['🇺🇸'])).toHaveLength(20)
   })
 
   it('finds a name beside an emoji or an astral character', () => {
-    expect(mentionTexts('Shipped Acme\u{1F389} today.\n', ['Acme'])).toEqual(['Acme'])
-    expect(mentionTexts('Kickoff for \u{1F680} Launch.\n', ['\u{1F680} Launch'])).toEqual([
-      '\u{1F680} Launch',
-    ])
-    expect(mentionTexts('昨日は\u{20BB7}野家に行った。\n', ['\u{20BB7}野家'])).toEqual([
-      '\u{20BB7}野家',
-    ])
+    expect(mentionTexts('Shipped Acme🎉 today.\n', ['Acme'])).toEqual(['Acme'])
+    expect(mentionTexts('Kickoff for 🚀 Launch.\n', ['🚀 Launch'])).toEqual(['🚀 Launch'])
+    expect(mentionTexts('昨日は𠮷野家に行った。\n', ['𠮷野家'])).toEqual(['𠮷野家'])
   })
 
   it('judges a boundary by the plain text the excerpt shows', () => {

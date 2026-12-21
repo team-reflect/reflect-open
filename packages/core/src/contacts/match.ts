@@ -5,17 +5,14 @@ import { contactDetailsMarkdown } from './markdown.ts'
  * The person-note matching rule: a note earns a suggested-contact card only
  * when its title **exactly equals** a contact's full name (case-insensitive,
  * diacritic-insensitive, whitespace-collapsed). Exactness is the
- * false-positive guard the porting doc asks for — a two-word note title like
- * "Meeting Notes" never matches, and no `#person` tag or other opt-in is
- * required.
+ * false-positive guard: a note title like "Meeting Notes" never matches, and no
+ * `#person` tag or other opt-in is required.
  */
 
 /**
- * Normalize a name for exact comparison: diacritics folded (NFD, marks
- * stripped), trimmed, collapsed, lowercased. Folding matches the framework's
- * own name predicate, which is diacritic-insensitive — without it a "Rene
- * Descartes" title would *receive* the "René Descartes" candidate and then
- * silently reject it here.
+ * Diacritics fold because the framework's own name predicate is
+ * diacritic-insensitive: a "Rene Descartes" title receives the "René
+ * Descartes" candidate and must match it here.
  */
 function normalizeName(value: string): string {
   return value
@@ -42,7 +39,7 @@ export function contactNamesEqual(left: string, right: string): boolean {
  * The framework's name predicate is word-prefix based (searching "Ada" also
  * returns "Ada Lovelace"), so this is where prefix hits are discarded. Among
  * several exact matches (two address-book entries for the same person), the
- * one with the most detail wins — a card offering an email beats an empty one.
+ * one with the most emails and phones wins.
  */
 export function matchContactForTitle(
   title: string,
@@ -64,11 +61,10 @@ export function matchContactForTitle(
 
 /**
  * The filter for contacts in the `[[` link menu, over name-lookup
- * `candidates`. v1 mixed contacts into the backlink autocomplete so a person
- * note could be born from the address book. Unlike the card's exact rule,
- * this keeps the framework's word-prefix matches (typing "Ada" should offer
- * "Ada Lovelace"). One row per name; contacts without a name or any details
- * are dropped, mirroring v1's valid-contact filter; at most `limit` rows.
+ * `candidates`. Unlike the card's exact rule, this keeps the framework's
+ * word-prefix matches (typing "Ada" offers "Ada Lovelace"). One row per name.
+ * Contacts without a name or any details are dropped, mirroring Reflect
+ * Classic's valid-contact filter. At most `limit` rows.
  */
 export function pickContactLinkSuggestions(
   candidates: readonly ContactMatch[],

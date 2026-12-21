@@ -10,34 +10,39 @@ import { isWikiLinkSafeText, serializeWikiSuggestionAddress } from './suggest.ts
 
 /**
  * The rename-rewrite pipeline (Plan 07b): when a note's settled title changes,
- * rewrite the `[[old title]]` links that point at it and preserve the old
- * title as an alias. Orchestration only — data access is injected (DI per
- * conventions §3) so the policy is testable without a database, and the
- * desktop binds the index query, file commands (generation-pinned), and the
- * shared resolver.
+ * rewrite the `[[old title]]` links that point at it and keep the old title as
+ * an alias. Data access is injected, so the policy is testable without a database.
  */
 
 export interface RenameIo {
-  /** Distinct source paths of links whose folded target key matches. */
+  /**
+   * Distinct source paths of links whose folded target key matches.
+   */
   sources: (targetKey: string) => MaybePromise<string[]>
-  /** Links that currently resolve to the renamed note's subject path. */
+  /**
+   * Links that currently resolve to the renamed note's subject path.
+   */
   backlinks: (path: string) => MaybePromise<RenameBacklink[]>
-  read: (path: string) => MaybePromise<string>
-  /** Write with the graph generation pre-bound (stale → loud rejection). */
-  write: (path: string, content: string) => MaybePromise<void>
+  edit: (path: string, transform: (content: string) => string) => MaybePromise<void>
   resolve: (target: string) => MaybePromise<Resolution>
 }
 
-/** Indexed fields needed to find title-mirroring displays for one subject. */
+/**
+ * Indexed fields needed to find title-mirroring displays for one subject.
+ */
 export interface RenameBacklink {
   sourcePath: string | null
   targetRaw: string | null
-  /** Only the *presence* of a pipe display is read; its text may lag the file. */
+  /**
+   * Only the *presence* of a pipe display is read; its text may lag the file.
+   */
   alias: string | null
 }
 
 export interface TitleRenameRewriteOptions {
-  /** Path of the renamed note. */
+  /**
+   * Path of the renamed note.
+   */
   path: string
   from: string
   to: string
@@ -46,25 +51,25 @@ export interface TitleRenameRewriteOptions {
 }
 
 export interface TitleRenameRewriteResult {
-  /** Sources whose targets or title-mirroring displays were rewritten. */
+  /**
+   * Sources whose targets or title-mirroring displays were rewritten.
+   */
   rewritten: string[]
-  /** Sources that failed to read/write — skipped; the alias keeps them resolving. */
+  /**
+   * Sources that failed to read or write. The alias keeps them resolving.
+   */
   failed: string[]
   /**
-   * True when `from` now belongs to a different note — its links stay pointed
-   * where they are, and the old title must NOT be claimed as an alias (it is
-   * theirs). Links that address this note through a *stable* target are not
-   * part of that dispute, so their title-mirroring displays still sync and
-   * `rewritten` can be non-empty.
+   * True when `from` now belongs to a different note. Its links stay where they
+   * point and the old title is not claimed as an alias. Links through a stable
+   * target still sync their displays, so `rewritten` can be non-empty.
    */
   collision: boolean
   /**
-   * True when the NEW title's linkable target is not a safe address for this
-   * note — unserializable as wiki-link text, or already resolving to a
-   * different note — so no target is repointed. Displays still sync: a pipe
-   * display is label text, not an address. Unlike a `collision`, the old-title
-   * alias MUST still be placed: the un-repointed links keep resolving to this
-   * note only through it.
+   * True when the new title's target is unserializable or already resolves to
+   * a different note, so no target is repointed. Displays still sync. Unlike a
+   * `collision`, the old-title alias is still placed: the links resolve only
+   * through it.
    */
   destinationBlocked: boolean
 }
@@ -80,32 +85,24 @@ export async function rewriteLinksForTitleChange(
   options: TitleRenameRewriteOptions,
 ): Promise<TitleRenameRewriteResult> {
   const { path, from, to, io, onProgress } = options
-  // Links carry the linkable form of a title, not the raw title — for a rich
-  // title (`Meeting with [[Ada]]`) the two differ, and only the linkable form
-  // ever appears inside `[[…]]`. Rewrite in that space.
+  // Links carry the linkable form of a title. For a rich title
+  // (`Meeting with [[Ada]]`) it differs from the raw title.
   const fromTarget = wikiLinkTargetForTitle(from)
   const toTarget = wikiLinkTargetForTitle(to)
   const fromDisplay = wikiLinkSafe(displayNoteTitle(from))
   const toDisplay = wikiLinkSafe(displayNoteTitle(to))
 
-  // Collision guard: if the old title now resolves to a *different* note (a
-  // second note owns it as title or alias), the existing links still point
-  // somewhere deliberate — rewriting would steal them. A stale index may
-  // briefly resolve `from` to the renamed note itself; that's not a collision.
-  // Accepted edge: the index lags the watcher debounce, so a note created
-  // with the old title inside that sub-second window can be missed here —
-  // resolution stays deterministic and the alias still lands, so nothing
-  // breaks; the late-created note simply wins future resolutions.
+  // Collision guard: when the old title resolves to a different note, its
+  // links point there on purpose. A stale index may resolve `from` to this
+  // note itself, which is not a collision. A note created with the old title
+  // inside the watcher debounce is missed; it wins future resolutions.
   const resolution = await io.resolve(fromTarget)
   const collision = resolution.kind === 'resolved' && resolution.ref !== path
 
-  // Destination guard: never write an address this note has not been proven
-  // to own. An unserializable target (`[[C:\notes Ada]]`) parses back to
-  // nothing, and a target already resolving to a *different* note would
-  // silently repoint every rewritten link there — the other note's title tier
-  // outranks this note's derived alias, so the collision is permanent, not a
-  // race. A still-missing destination is fine: the watcher may not have
-  // projected the renamed note's own derived alias yet.
+  // Destination guard: write only an address this note owns. An unserializable
+  // target (`[[C:\notes Ada]]`) parses to nothing. A target that resolves to a
+  // different note stays there for good: its title tier outranks our derived
+  // alias. A missing destination is fine: the watcher may not have projected it.
   let destinationBlocked = false
   if (!collision) {
     if (serializeWikiSuggestionAddress(toTarget, null) === null) {
@@ -125,13 +122,10 @@ export async function rewriteLinksForTitleChange(
     collision ? Promise.resolve([]) : io.sources(foldKey(fromTarget)),
     io.backlinks(path),
   ])
-  // Only *whether* a link carries a pipe display is read from the index, never
-  // its text. Reflect rewrites display text itself, so a second retitle can
-  // arrive before the watcher reprojects the source the first one just wrote,
-  // and an alias-equality filter would silently drop exactly those sources. A
-  // pipe's presence is safe to trust: Reflect never adds one to, or removes one
-  // from, a link that did not already have one. Whether a display still mirrors
-  // the old title is decided on the re-read file, in `retitleWikiLinks`.
+  // Read only whether a link has a pipe display, never its text: a second
+  // retitle can arrive before the watcher reprojects the first one's writes.
+  // Reflect never adds or removes a pipe, so its presence is reliable.
+  // `retitleWikiLinks` checks the display text on the re-read file.
   const backlinkSources = new Set<string>()
   const candidateTargets = new Map<string, string>()
   for (const backlink of backlinks) {
@@ -145,10 +139,8 @@ export async function rewriteLinksForTitleChange(
     }
   }
 
-  // Whether a target addresses this note is a property of the *target*, not of
-  // the source holding it: confirm each distinct one once rather than once per
-  // source. The set is this note's own addresses (title, aliases), so it stays
-  // small however many backlinks there are.
+  // Whether a target addresses this note depends only on the target, so
+  // resolve each distinct target once, not once per source.
   const subjectTargetKeys = new Set<string>()
   if (!collision) {
     subjectTargetKeys.add(foldKey(fromTarget))
@@ -180,10 +172,13 @@ export async function rewriteLinksForTitleChange(
   let done = 0
   for (const source of sources) {
     try {
-      const content = await io.read(source)
-      const next = retitleWikiLinks(content, { repoint, display, subjectTargetKeys })
-      if (next !== content) {
-        await io.write(source, next)
+      let changed = false
+      await io.edit(source, (content) => {
+        const next = retitleWikiLinks(content, { repoint, display, subjectTargetKeys })
+        changed = next !== content
+        return next
+      })
+      if (changed) {
         rewritten.push(source)
       }
     } catch {
@@ -196,14 +191,12 @@ export async function rewriteLinksForTitleChange(
 }
 
 /**
- * The renamed note's `aliases` after a rename, or `null` when nothing changes:
- * the aliases the previous rename in this session added (intermediate titles
- * from the rename chain) are pruned, and the old title joins so links Reflect
- * couldn't rewrite — and external ones — still resolve. A `//` title joins as
- * its family (each segment, then the whole title) minus what the new title
- * still derives, so `[[segment]]` links survive the rename. Only
- * `previousAutoAliases` are pruned, compared exactly: an alias the user
- * authored or re-spelled is never mistaken for an auto-added one.
+ * The renamed note's `aliases` after a rename, or `null` when nothing changes.
+ * The aliases the previous rename in this session added are pruned, and the old
+ * title joins so links Reflect could not rewrite still resolve. A `//` title
+ * joins as its family (each segment, then the whole title) minus what the new
+ * title still derives. Only exact `previousAutoAliases` are pruned, so a
+ * user-authored alias stays.
  */
 export function nextAliases(
   current: string[],
@@ -226,36 +219,40 @@ export function nextAliases(
   return unchanged ? null : next
 }
 
-/** A title's `//` segments, then the whole title. */
+/**
+ * A title's `//` segments, then the whole title.
+ */
 function aliasFamily(title: string): string[] {
   return [...subjectAliases(title), title]
 }
 
-/** Data access for {@link rewritePathLinksForMove}, injected like {@link RenameIo}. */
+/**
+ * Data access for {@link rewritePathLinksForMove}, injected like {@link RenameIo}.
+ */
 export interface PathLinkRewriteIo {
-  /** Distinct source paths of links whose folded target path key matches. */
+  /**
+   * Distinct source paths of links whose folded target path key matches.
+   */
   pathLinkSources: (targetPathKey: string) => MaybePromise<string[]>
-  read: (path: string) => MaybePromise<string>
-  /** Write with the graph generation pre-bound (stale → loud rejection). */
-  write: (path: string, content: string) => MaybePromise<void>
+  edit: (path: string, transform: (content: string) => string) => MaybePromise<void>
 }
 
-/** What {@link rewritePathLinksForMove} touched, mirroring the title result. */
+/**
+ * What {@link rewritePathLinksForMove} touched, mirroring the title result.
+ */
 export interface PathLinkRewriteResult {
   rewritten: string[]
-  /** Sources that failed to read/write — skipped; those links dangle until edited. */
+  /**
+   * Sources that failed to read or write. Their links dangle until edited.
+   */
   failed: string[]
 }
 
 /**
  * Retarget every inbound `[[vault/path]]` link when a managed file moves.
- * Unlike a title rewrite there is no ambiguity to arbitrate and no alias
- * safety net: a path names exactly one file, and after the move nothing else
- * answers to the old spelling — the autocomplete's path-address fallback
- * writes exactly these links, so the rename automation must keep them alive.
- * A source that cannot be read or written is skipped; its link shows as
- * missing until the user touches it, the same failure Obsidian leaves behind
- * when its own rewrite is off.
+ * A path names exactly one file and has no alias safety net, so nothing else
+ * answers to the old spelling after the move. A source that cannot be read or
+ * written is skipped, and its link shows as missing until edited.
  */
 export async function rewritePathLinksForMove(
   fromPath: string,
@@ -263,9 +260,8 @@ export async function rewritePathLinksForMove(
   io: PathLinkRewriteIo,
 ): Promise<PathLinkRewriteResult> {
   const to = toPath.replace(/\.md$/, '')
-  // The destination is a `slugForTitle` product today (lowercase word
-  // characters and hyphens); a caller handing over an arbitrary path must
-  // fail loudly rather than splice an unparseable target into user files.
+  // The destination is a `slugForTitle` product (lowercase word characters and
+  // hyphens). An arbitrary path throws rather than splice a bad target into files.
   if (/[[\]|\r\n#]/.test(to) || !to.includes('/')) {
     throw new Error(`move destination has no wiki spelling: ${toPath}`)
   }
@@ -277,10 +273,13 @@ export async function rewritePathLinksForMove(
   const failed: string[] = []
   for (const source of sources) {
     try {
-      const content = await io.read(source)
-      const next = repointPathWikiLinks(content, { fromPathKey, to })
-      if (next !== content) {
-        await io.write(source, next)
+      let changed = false
+      await io.edit(source, (content) => {
+        const next = repointPathWikiLinks(content, { fromPathKey, to })
+        changed = next !== content
+        return next
+      })
+      if (changed) {
         rewritten.push(source)
       }
     } catch {

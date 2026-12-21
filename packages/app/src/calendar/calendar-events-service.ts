@@ -1,5 +1,6 @@
 import {
   dayRange,
+  WritableStore,
   type CalendarAuthorizationStatus,
   type CalendarEvent,
   type CalendarInfo,
@@ -8,13 +9,11 @@ import {
   type PlatformFacts,
   type Settings,
   type SettingsService,
+  type Store,
   type Unlisten,
 } from '@reflect/core'
 import type { AppLifecycleService } from '../app/lifecycle-service.ts'
 
-/**
- * What a {@link CalendarEventsService} knows of the calendar permission.
- */
 export interface CalendarEventsState {
   /**
    * The macOS calendar permission state; `null` until the first read.
@@ -23,16 +22,10 @@ export interface CalendarEventsState {
 }
 
 /**
- * The calendar integration behind the daily note's events panel and the
- * settings field (docs/porting/calendar-meetings-integration.md). Events are
- * fetched live: nothing here is cached, and nothing is indexed.
+ * The calendar integration (docs/porting/calendar-meetings-integration.md).
+ * Events are fetched live: nothing here is cached, and nothing is indexed.
  */
-export interface CalendarEventsService {
-  getState: () => CalendarEventsState
-  /**
-   * Called after the state changes.
-   */
-  subscribe: (listener: () => void) => Unlisten
+export interface CalendarEventsService extends Store<CalendarEventsState> {
   /**
    * Read the permission state now, again whenever the page turns visible or
    * the calendar reports a change, until the returned function runs. The
@@ -43,9 +36,6 @@ export interface CalendarEventsService {
    * Whether calendar reads can run at all: the macOS desktop shell only.
    */
   isAvailable(): boolean
-  /**
-   * Every calendar on the Mac, for the settings chooser.
-   */
   listCalendars(): Promise<CalendarInfo[]>
   /**
    * The raw events of the local day `date` (ISO `YYYY-MM-DD`) from
@@ -54,8 +44,7 @@ export interface CalendarEventsService {
   listDayEvents(date: string, calendarIds: readonly string[]): Promise<CalendarEvent[]>
   /**
    * Call `listener` when EventKit reports a change (an edit in Calendar.app,
-   * an account sync, a permission flip): live reads instead of v1's
-   * ten-minute poll.
+   * an account sync, a permission flip).
    */
   subscribeChanged(listener: () => void): Unlisten
   /**
@@ -70,9 +59,6 @@ export interface CalendarEventsService {
    * `accessRequested` then tells the caller to re-read the calendars.
    */
   setEnabled(enabled: boolean): Promise<{ accessRequested: boolean }>
-  /**
-   * Add `id` to, or remove it from, the calendars the daily note shows.
-   */
   toggleCalendar(id: string, checked: boolean): void
 }
 
@@ -106,8 +92,7 @@ export function groupCalendarsBySource(
 
 /**
  * How many of `calendars` are chosen. Counts only ids the Mac still knows:
- * settings may hold identifiers from since-removed accounts, and "3/2
- * calendars" would be nonsense.
+ * settings may hold identifiers from since-removed accounts.
  */
 export function countSelectedCalendars(
   calendars: readonly CalendarInfo[],
@@ -126,8 +111,10 @@ export interface CalendarEventsServiceDeps {
 
 class CalendarEventsServiceImpl implements CalendarEventsService {
   readonly #deps: CalendarEventsServiceDeps
-  readonly #listeners = new Set<() => void>()
-  #state: CalendarEventsState = { authorization: null }
+  readonly #state = new WritableStore<CalendarEventsState>(
+    { authorization: null },
+    (a, b) => a.authorization === b.authorization,
+  )
   // Bumped by every read, so only the latest one publishes.
   #reads = 0
 
@@ -135,17 +122,9 @@ class CalendarEventsServiceImpl implements CalendarEventsService {
     this.#deps = deps
   }
 
-  readonly getState = (): CalendarEventsState => this.#state
+  readonly get = this.#state.get
 
-  readonly subscribe = (listener: () => void): Unlisten => {
-    const deliver = (): void => {
-      listener()
-    }
-    this.#listeners.add(deliver)
-    return () => {
-      this.#listeners.delete(deliver)
-    }
-  }
+  readonly subscribe = this.#state.subscribe
 
   watchAuthorization(): Unlisten {
     const { calendar, lifecycle } = this.#deps
@@ -214,13 +193,10 @@ class CalendarEventsServiceImpl implements CalendarEventsService {
       this.#deps.logger.error('calendar authorization read failed:', cause)
       return
     }
-    if (read !== this.#reads || authorization === this.#state.authorization) {
+    if (read !== this.#reads) {
       return
     }
-    this.#state = { authorization }
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#state.set({ authorization })
   }
 }
 

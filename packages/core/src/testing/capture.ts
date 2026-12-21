@@ -1,5 +1,6 @@
 import type { XPost } from '@post-embed/types'
-import type { LinkPreviewHtml, WebFetchService } from '../link-preview/web-fetch-service.ts'
+import type { LinkPreviewHtml } from '@reflect/types'
+import type { WebFetchService } from '../link-preview/web-fetch-service.ts'
 import type { CloudSafe } from '../privacy/cloud-safe.ts'
 import type {
   CaptureService,
@@ -31,14 +32,12 @@ export interface TestCaptureInboxService extends CaptureInboxService {
    * Put a file into the inbox. Non-string contents are stored as JSON.
    */
   add(name: string, contents: unknown, options?: { modifiedMs?: number }): void
-  /**
-   * The inbox files by spool filename.
-   */
   files(): ReadonlyMap<string, string>
   spooled(): readonly { name: string; json: string; generation: number }[]
   removed(): readonly string[]
   rejected(): readonly string[]
   hostRegistrations(): number
+  quickNoteDefaults(): readonly string[]
 }
 
 /**
@@ -51,6 +50,7 @@ class TestCaptureInboxServiceImpl implements TestCaptureInboxService {
   readonly #shared = new Map<string, string>()
   readonly #spoolLog: { name: string; json: string; generation: number }[] = []
   readonly #removeLog: string[] = []
+  readonly #quickNoteDefaults: string[] = []
   readonly #rejectLog: string[] = []
   #registrations = 0
 
@@ -106,6 +106,15 @@ class TestCaptureInboxServiceImpl implements TestCaptureInboxService {
     this.#rejectLog.push(name)
     this.#inbox.delete(name)
     return Promise.resolve()
+  }
+
+  writeQuickNoteDefaults(parent: string): Promise<void> {
+    this.#quickNoteDefaults.push(parent)
+    return Promise.resolve()
+  }
+
+  quickNoteDefaults(): readonly string[] {
+    return this.#quickNoteDefaults
   }
 
   relaySharedInbox(): Promise<number> {
@@ -349,25 +358,13 @@ export function createTestXArchiveService(options?: {
  */
 export interface TestCaptureSessionState {
   generation: number
-  /**
-   * How many times `start()` ran.
-   */
   starts: number
-  /**
-   * How many times `schedule()` ran.
-   */
   schedules: number
   disposed: boolean
 }
 
 export interface TestCaptureService extends CaptureService {
-  /**
-   * Every session opened, in order.
-   */
   sessions(): readonly TestCaptureSessionState[]
-  /**
-   * Notify every `onXPostsWritten` listener.
-   */
   emitXPostsWritten(): void
 }
 

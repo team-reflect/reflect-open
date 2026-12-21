@@ -16,29 +16,25 @@ import type { NoteFileService } from '../graph/note-file-service.ts'
 import { isAttachmentPath, isSafeVisibleGraphPath } from '../graph/paths.ts'
 import type { FileMeta } from '../graph/schemas.ts'
 import type { FileChangeService } from '../indexing/file-change-service.ts'
+import type { LoggerService } from '../ports/logger-service.ts'
 import type { Unlisten } from '../unlisten.ts'
+import { WritableStore, type Store } from '../store.ts'
 import { formatBytes } from '../lib/format-bytes.ts'
+import { noop } from '@ocavue/utils'
 
 /**
- * Above this size, a save gets a non-blocking status-line warning. Never a
- * wall (it's the user's disk), and not a modal either (the drop already
- * said what the user wants), but git backup is the quiet constraint: every
- * binary lives in history forever, and GitHub hard-rejects files over
- * 100 MB, so the size is worth a mention.
+ * Above this size, a save gets a non-blocking status-line warning: git
+ * history keeps every binary forever, and GitHub rejects files over 100 MB.
  */
 export const LARGE_FILE_BYTES = 25 * 1024 * 1024
 
 /**
-
  * The custom URI scheme the Rust shell serves graph attachments on.
-
  */
 const ASSET_PROTOCOL = 'reflect-asset'
 
 /**
-
  * Asset file extension for each image MIME type that gets `pasted-…` naming.
-
  */
 const EXTENSION_BY_MIME: Readonly<Record<string, string>> = {
   'image/png': 'png',
@@ -49,9 +45,7 @@ const EXTENSION_BY_MIME: Readonly<Record<string, string>> = {
 }
 
 /**
-
  * How an Obsidian `![[target]]` embed renders.
-
  */
 export type WikiEmbedDisplay =
   | { readonly kind: 'note' }
@@ -59,14 +53,9 @@ export type WikiEmbedDisplay =
   | { readonly kind: 'file'; readonly href: string }
 
 /**
-
  * The failed save a note pane reports on: which banner copy, and the cause.
-
  */
 export interface AssetSaveError {
-  /**
-   * 'image' for files named as pasted images, 'file' for everything else.
-   */
   readonly kind: 'image' | 'file'
   readonly message: string
 }
@@ -90,15 +79,12 @@ export interface AttachmentSaveScope {
   /**
    * The most recent failed save of this note session.
    */
-  error(): AssetSaveError | null
-  subscribe(listener: () => void): Unlisten
+  readonly error: Store<AssetSaveError | null>
   reset(): void
 }
 
 /**
-
  * Where {@link AttachmentService.attachFilesToNote} inserts its links.
-
  */
 export interface AttachmentInsertTarget {
   insertMarkdown(markdown: string): void
@@ -106,9 +92,6 @@ export interface AttachmentInsertTarget {
 }
 
 export interface AttachFilesRequest {
-  /**
-   * The absolute source paths the user picked.
-   */
   readonly sources: readonly string[]
   /**
    * The target note's mounted editor, or null; looked up again after every await.
@@ -124,9 +107,10 @@ export interface AttachFilesRequest {
  */
 export interface AttachmentService {
   /**
-   * The open graph's catalog, or null while its first listing loads or no graph is open.
+   * The catalog of the newest stored listing, or null until the first listing lands. It
+   * changes whenever a listing changes a catalog.
    */
-  peekCatalog(): AttachmentCatalog | null
+  readonly catalog: Store<AttachmentCatalog | null>
   /**
    * The open graph's catalog, waiting for its first listing. Rejects when no graph is open.
    */
@@ -136,10 +120,6 @@ export interface AttachmentService {
    * names an attachment path, or on a reconcile request.
    */
   watchCatalog(generation: number): Unlisten
-  /**
-   * Called whenever a listing changes a catalog.
-   */
-  onCatalogChanged(listener: () => void): Unlisten
   /**
    * The graph-relative attachment a link or image destination in `notePath`
    * names, from the catalog as loaded so far; null for URLs, notes, unsafe
@@ -207,18 +187,14 @@ export interface AttachmentService {
 }
 
 /**
-
  * A visible managed file, including formats that can only be revealed.
-
  */
 export function isManagedAssetPath(path: string): boolean {
   return path.startsWith('assets/') && !path.includes('\0') && isSafeVisibleGraphPath(path)
 }
 
 /**
-
  * The attachment a source opens, given how the note resolves attachment destinations.
-
  */
 function assetOpenPath(source: string, resolved: string | null): string | null {
   return resolved ?? (isManagedAssetPath(source) ? source : null)
@@ -239,18 +215,14 @@ function basenameOf(sourcePath: string): string {
 }
 
 /**
-
  * Escape `\`, `[`, and `]` so a filename stays inside its `[text]` label.
-
  */
 function escapeLinkLabel(name: string): string {
   return name.replaceAll(/[\\[\]]/g, String.raw`\$&`)
 }
 
 /**
-
  * How an Obsidian `![[target]]` embed renders; see {@link AttachmentService.resolveWikiEmbed}.
-
  */
 export function wikiEmbedDisplay(target: string): WikiEmbedDisplay | undefined {
   const embed = resolveWikiEmbedTarget(target)
@@ -271,9 +243,9 @@ export interface AttachmentSaveScopeDeps {
 
 class AttachmentSaveScopeImpl implements AttachmentSaveScope {
   readonly #deps: AttachmentSaveScopeDeps
-  readonly #listeners = new Set<() => void>()
+  readonly #error = new WritableStore<AssetSaveError | null>(null)
+  readonly error: Store<AssetSaveError | null> = this.#error
   #epoch = 0
-  #current: AssetSaveError | null = null
 
   constructor(deps: AttachmentSaveScopeDeps) {
     this.#deps = deps
@@ -286,52 +258,23 @@ class AttachmentSaveScopeImpl implements AttachmentSaveScope {
       return null
     }
     if (this.#epoch === started) {
-      this.#setError(result.ok ? null : result.error)
+      this.#error.set(result.ok ? null : result.error)
     }
     return result.ok ? result.path : null
   }
 
-  error(): AssetSaveError | null {
-    return this.#current
-  }
-
-  subscribe(listener: () => void): Unlisten {
-    const deliver = (): void => {
-      listener()
-    }
-    this.#listeners.add(deliver)
-    return () => {
-      this.#listeners.delete(deliver)
-    }
-  }
-
   reset(): void {
     this.#epoch += 1
-    this.#setError(null)
-  }
-
-  #setError(next: AssetSaveError | null): void {
-    if (next === this.#current) {
-      return
-    }
-    this.#current = next
-    for (const listener of this.#listeners) {
-      listener()
-    }
+    this.#error.set(null)
   }
 }
 
-/**
- * An {@link AttachmentSaveScope} over `save`.
- */
 export function createAttachmentSaveScope(deps: AttachmentSaveScopeDeps): AttachmentSaveScope {
   return new AttachmentSaveScopeImpl(deps)
 }
 
 /**
-
  * A listing reduced to what resolution reads, for change detection.
-
  */
 function listingKey(files: readonly Pick<FileMeta, 'path' | 'size'>[]): string {
   return files
@@ -346,7 +289,7 @@ interface CatalogEntry {
   key: string | null
   listing: Promise<AttachmentCatalog> | null
   /**
-   * Sequence number of the newest listing started, and of the one stored.
+   * Sequence numbers of the newest listing started and of the newest one stored.
    */
   started: number
   stored: number
@@ -360,11 +303,13 @@ export interface AttachmentServiceDeps {
   readonly clock: ClockService
   readonly platform: FileSrcSource
   readonly graphSession: GraphSessionSource
+  readonly logger: LoggerService
 }
 
 class AttachmentServiceImpl implements AttachmentService {
   readonly #deps: AttachmentServiceDeps
-  readonly #catalogListeners = new Set<() => void>()
+  readonly #catalog = new WritableStore<AttachmentCatalog | null>(null)
+  readonly catalog: Store<AttachmentCatalog | null> = this.#catalog
   #entry: CatalogEntry | null = null
   // Sizes of files saved this graph session, by generation and asset path:
   // the size is already in hand, while the catalog only lists the file once
@@ -375,18 +320,13 @@ class AttachmentServiceImpl implements AttachmentService {
     this.#deps = deps
   }
 
-  peekCatalog(): AttachmentCatalog | null {
-    const generation = this.#openGeneration()
-    return generation === null ? null : this.#peekCatalog(generation)
-  }
-
   async loadCatalog(): Promise<AttachmentCatalog> {
     return await this.#loadCatalog(requireGraphSession(this.#deps.graphSession).generation)
   }
 
   watchCatalog(generation: number): Unlisten {
     const { fileChanges } = this.#deps
-    this.#loadCatalog(generation).catch(() => {})
+    this.#loadCatalog(generation).catch(noop)
     const stopChanges = fileChanges.subscribe(({ changes }) => {
       if (changes.some((change) => isAttachmentPath(change.path))) {
         this.#relist(generation)
@@ -398,16 +338,6 @@ class AttachmentServiceImpl implements AttachmentService {
     return () => {
       stopChanges()
       stopReconcile()
-    }
-  }
-
-  onCatalogChanged(listener: () => void): Unlisten {
-    const deliver = (): void => {
-      listener()
-    }
-    this.#catalogListeners.add(deliver)
-    return () => {
-      this.#catalogListeners.delete(deliver)
     }
   }
 
@@ -503,9 +433,8 @@ class AttachmentServiceImpl implements AttachmentService {
       }
       return { ok: true, path }
     } catch (cause) {
-      // The kind mirrors the naming decision above: an image MIME without a
-      // known extension was saved as a named attachment, so its failure
-      // reads as a file, not a "pasted image".
+      // An image MIME without a known extension was saved as a named
+      // attachment, so its failure reads as a file.
       return {
         ok: false,
         error: {
@@ -530,8 +459,7 @@ class AttachmentServiceImpl implements AttachmentService {
     const attachedNames: string[] = []
     const failures: { name: string; cause: unknown }[] = []
     for (const source of sources) {
-      // Each copy is independent: one failure must not drop the files
-      // picked after it.
+      // Each copy is independent, so later files still copy after a failure.
       const name = basenameOf(source)
       try {
         const assetPath = await assetStore.importFile(source, assetFileName(name), generation)
@@ -591,7 +519,7 @@ class AttachmentServiceImpl implements AttachmentService {
   }
 
   #openGeneration(): number | null {
-    return this.#deps.graphSession.getState().session?.generation ?? null
+    return this.#deps.graphSession.get().session?.generation ?? null
   }
 
   #entryFor(generation: number): CatalogEntry {
@@ -599,12 +527,6 @@ class AttachmentServiceImpl implements AttachmentService {
       this.#entry = { generation, catalog: null, key: null, listing: null, started: 0, stored: 0 }
     }
     return this.#entry
-  }
-
-  #notifyCatalogChanged(): void {
-    for (const listener of this.#catalogListeners) {
-      listener()
-    }
   }
 
   #list(target: CatalogEntry): Promise<AttachmentCatalog> {
@@ -630,10 +552,11 @@ class AttachmentServiceImpl implements AttachmentService {
         const catalog = createAttachmentCatalog(files)
         target.catalog = catalog
         target.key = key
-        this.#notifyCatalogChanged()
+        this.#catalog.set(catalog)
         return catalog
       },
       (error: unknown) => {
+        this.#deps.logger.warn('listing attachments failed:', error)
         if (target.listing === listing) {
           target.listing = null
         }
@@ -658,7 +581,7 @@ class AttachmentServiceImpl implements AttachmentService {
 
   #relist(generation: number): void {
     if (this.#entry?.generation === generation) {
-      this.#list(this.#entry).catch(() => {})
+      this.#list(this.#entry).catch(noop)
     }
   }
 

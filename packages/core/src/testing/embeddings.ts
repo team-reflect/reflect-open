@@ -1,4 +1,9 @@
+import type { ChunkToEmbed } from '@reflect/types'
 import type { MaybePromise } from '@reflect/utils'
+import type { ActivityPort } from '../ports/activity-port.ts'
+import type { NetworkService } from '../ipc/network-service.ts'
+import type { ScreenService } from '../ipc/screen-service.ts'
+import { createTestNetworkService, createTestScreenService } from './plugins.ts'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import type { SettingsService } from '../settings/settings-service.ts'
@@ -6,10 +11,10 @@ import type { StorageService } from '../ports/storage-service.ts'
 import type { GraphRole } from '../graph/graph-session.ts'
 import {
   createEmbeddingIndexService,
-  type EmbedChunkPayload,
   type EmbedNoteOptions,
   type EmbeddingBackfillOptions,
   type EmbeddingBackfillResult,
+  type EmbeddingFollowOptions,
   type EmbeddingIndexService,
 } from '../embeddings/embedding-index-service.ts'
 import {
@@ -24,54 +29,78 @@ import type {
 } from '../embeddings/retrieval-service.ts'
 import {
   createSemanticSearchService,
+  type EmbeddingProgress,
   type SemanticSearchGraphSource,
   type SemanticSearchService,
 } from '../embeddings/semantic-search-service.ts'
 import { AppError } from '../errors.ts'
+import type { Store } from '../store.ts'
 import type { Unlisten } from '../unlisten.ts'
 import type { NoteFileService } from '../graph/note-file-service.ts'
-import type { DatabaseService } from '../indexing/database-service.ts'
 import type { IndexLifecycleService } from '../indexing/index-lifecycle-service.ts'
-import { createNodeTestDatabaseService } from './database.ts'
+import type { DatabaseService } from '../indexing/database-service.ts'
+import {
+  createTestDatabaseService,
+  type TestDatabaseService,
+  type TestEmbeddedChunk,
+} from './database.ts'
 import { createTestNoteFileService } from './graph.ts'
 import { createTestGraphSessionService } from './graph-session.ts'
 import { createTestIndexLifecycleService } from './index-lifecycle.ts'
 import { createTestIpcBridgeService, type TestIpcBridgeService } from './ipc.ts'
 import { createTestClockService } from './clock.ts'
+import { createTestActivityPort } from './shell.ts'
 import { createTestLoggerService } from './logger.ts'
 import { createTestSettingsService } from './settings.ts'
 import { createTestStorageService } from './storage.ts'
 
 export interface TestEmbeddingRuntimeServiceOptions {
   /**
-   * The runtime status. Defaults to `ready` with model `all-MiniLM-L6-v2`.
+   * The runtime status. Defaults to `ready` with model `TEST_EMBED_MODEL`.
    */
-  status?: EmbedStatus
+  status?: EmbedStatus | undefined
   /**
-   * The vector for one text. Defaults to a 384-dim unit vector.
+   * The vector for one text. Defaults to a unit vector.
    */
   vectors?: (text: string) => number[]
+  /**
+   * Whether the model file is on disk. Defaults to `true`.
+   */
+  downloaded?: boolean | undefined
 }
 
 export interface TestEmbeddingRuntimeService extends EmbeddingRuntimeService {
   /**
-   * Change the runtime status and emit it as a status event.
+   * Also emits the status as a status event.
    */
   setStatus(status: EmbedStatus): void
   /**
-   * The `texts` of every `embedTexts` call, in order.
+   * Gives each chunk a vector and the model id. Throws unless the status is
+   * `ready` or there are no chunks.
+   */
+  embedChunks(chunks: readonly ChunkToEmbed[]): TestEmbeddedChunk[]
+  /**
+   * The texts of every `embedQuery` (one text) and `embedChunks` call, in
+   * order.
    */
   embedCalls(): readonly (readonly string[])[]
-  /**
-   * How many times `ensure` ran.
-   */
   ensureCalls(): number
+  unloadCalls(): number
+  /**
+   * Set whether the model file is on disk.
+   */
+  setDownloaded(downloaded: boolean): void
 }
 
-const DIMENSIONS = 384
+export const TEST_EMBED_MODEL = 'test-model'
+
+/**
+ * The vector width of the index (`EMBEDDING_DIMS` in `reflect-index-schema`).
+ */
+export const TEST_EMBED_DIMENSIONS = 256
 
 function unitVector(): number[] {
-  const vector = Array.from({ length: DIMENSIONS }, () => 0)
+  const vector = Array.from({ length: TEST_EMBED_DIMENSIONS }, () => 0)
   vector[0] = 1
   return vector
 }
@@ -80,12 +109,16 @@ class TestEmbeddingRuntimeServiceImpl implements TestEmbeddingRuntimeService {
   readonly #inner: EmbeddingRuntimeService
   readonly #ipc: TestIpcBridgeService
   readonly #embedded: string[][] = []
+  readonly #vectors: (text: string) => number[]
   #status: EmbedStatus
   #ensures = 0
+  #unloads = 0
+  #downloaded: boolean
 
   constructor(options?: TestEmbeddingRuntimeServiceOptions) {
-    this.#status = options?.status ?? { status: 'ready', model: 'all-MiniLM-L6-v2' }
-    const vectors = options?.vectors ?? unitVector
+    this.#status = options?.status ?? { status: 'ready', model: TEST_EMBED_MODEL }
+    this.#vectors = options?.vectors ?? unitVector
+    this.#downloaded = options?.downloaded ?? true
     this.#ipc = createTestIpcBridgeService({
       commands: {
         embed_status: () => this.#status,
@@ -93,13 +126,14 @@ class TestEmbeddingRuntimeServiceImpl implements TestEmbeddingRuntimeService {
           this.#ensures++
           return this.#status
         },
-        embed_texts: (args) => {
-          if (this.#status.status !== 'ready') {
-            throw new AppError('unknown', `embedding model is ${this.#status.status}`)
+        embed_model_downloaded: () => this.#downloaded,
+        embed_query: (args) => this.#embed([String(args['text'])])[0],
+        embed_unload: () => {
+          this.#unloads++
+          if (this.#status.status === 'ready') {
+            this.setStatus({ status: 'uninitialized' })
           }
-          const texts = Array.isArray(args['texts']) ? args['texts'].map(String) : []
-          this.#embedded.push(texts)
-          return texts.map((text) => vectors(text))
+          return null
         },
       },
     })
@@ -117,6 +151,10 @@ class TestEmbeddingRuntimeServiceImpl implements TestEmbeddingRuntimeService {
     return this.#inner.ensure()
   }
 
+  modelDownloaded(): Promise<boolean> {
+    return this.#inner.modelDownloaded()
+  }
+
   awaitTerminalStatus(initial: EmbedStatus): Promise<EmbedStatus> {
     return this.#inner.awaitTerminalStatus(initial)
   }
@@ -125,17 +163,26 @@ class TestEmbeddingRuntimeServiceImpl implements TestEmbeddingRuntimeService {
     return this.#inner.retry()
   }
 
-  embedTexts(texts: readonly string[]): Promise<number[][]> {
-    return this.#inner.embedTexts(texts)
+  embedQuery(text: string): Promise<number[]> {
+    return this.#inner.embedQuery(text)
   }
 
-  subscribe(listener: (status: EmbedStatus) => void): Unlisten {
-    return this.#inner.subscribe(listener)
+  unload(): Promise<void> {
+    return this.#inner.unload()
   }
 
-  lastStatus(): EmbedStatus {
-    return this.#inner.lastStatus()
+  embedChunks(chunks: readonly ChunkToEmbed[]): TestEmbeddedChunk[] {
+    if (chunks.length === 0) {
+      return []
+    }
+    const vectors = this.#embed(chunks.map((chunk) => chunk.text))
+    const modelId = this.#status.status === 'ready' ? this.#status.model : ''
+    return chunks.map((chunk, i) => ({ ...chunk, modelId, vector: vectors[i]! }))
   }
+
+  readonly get = (): EmbedStatus => this.#inner.get()
+
+  readonly subscribe = (listener: VoidFunction): Unlisten => this.#inner.subscribe(listener)
 
   setStatus(next: EmbedStatus): void {
     this.#status = next
@@ -149,13 +196,31 @@ class TestEmbeddingRuntimeServiceImpl implements TestEmbeddingRuntimeService {
   ensureCalls(): number {
     return this.#ensures
   }
+
+  unloadCalls(): number {
+    return this.#unloads
+  }
+
+  setDownloaded(downloaded: boolean): void {
+    this.#downloaded = downloaded
+  }
+
+  #embed(texts: string[]): number[][] {
+    if (this.#status.status !== 'ready') {
+      throw new AppError('unknown', `embedding model is ${this.#status.status}`)
+    }
+    if (texts.length > 0) {
+      this.#embedded.push(texts)
+    }
+    return texts.map((text) => this.#vectors(text))
+  }
 }
 
 /**
  * The real {@link EmbeddingRuntimeService} over a scripted runtime. `ensure`
  * answers the current status without loading anything: drive loads with
- * `setStatus`. `embedTexts` rejects unless the status is `ready`, like the
- * native runtime.
+ * `setStatus`. `embedQuery` rejects and `embedChunks` throws unless the status
+ * is `ready`, like the native runtime.
  */
 export function createTestEmbeddingRuntimeService(
   options?: TestEmbeddingRuntimeServiceOptions,
@@ -226,20 +291,16 @@ export function createTestRetrievalService(
 }
 
 /**
-
- * One recorded `embed_apply`: the complete new chunk set of a note.
-
+ * One recorded `embed_note_chunks`: the complete new chunk set of a note.
  */
 export interface TestEmbeddingApply {
   readonly path: string
-  readonly chunks: readonly EmbedChunkPayload[]
+  readonly chunks: readonly ChunkToEmbed[]
   readonly generation: number
 }
 
 /**
-
- * One recorded `embed_remove`.
-
+ * One recorded `embed_note_chunks` with an empty chunk set.
  */
 export interface TestEmbeddingRemove {
   readonly path: string
@@ -247,31 +308,32 @@ export interface TestEmbeddingRemove {
 }
 
 /**
-
- * The services a test embedding index runs on; each defaults to a fresh test double.
-
+ * Each service defaults to a fresh test double.
  */
 export interface TestEmbeddingIndexServiceOptions {
-  embeddingRuntime?: EmbeddingRuntimeService
+  /**
+   * Embeds the chunks of `embed_note_chunks`.
+   */
+  embeddingRuntime?: TestEmbeddingRuntimeService
   noteFile?: NoteFileService
   /**
-   * Read lazily, so the default (Node only) costs nothing until a note is embedded.
+   * Defaults to `storeChunksIn`, else to a new test database.
    */
   database?: DatabaseService
   indexLifecycle?: IndexLifecycleService
   logger?: LoggerService
   clock?: ClockService
   /**
-   * Write applied and removed chunk sets into `database` as the native
-   * writer does, so later passes and retrieval read them back. Needs a
-   * database that accepts writes (the Node test database). Defaults to
-   * `false`: writes are only recorded.
+   * Write chunk sets into this database, so later passes and retrieval read
+   * them back. Every chunk gets a new vector. Without it, writes are only
+   * recorded.
    */
-  storeChunks?: boolean
+  storeChunksIn?: TestDatabaseService
   /**
-   * Answers `backfill` calls in place of the real pass; a `follow` still runs the real one.
+   * Answers `backfill` calls in place of the real pass. A `follow` still runs
+   * the real one.
    */
-  backfill?: (options: EmbeddingBackfillOptions) => Promise<EmbeddingBackfillResult>
+  backfill?: ((options: EmbeddingBackfillOptions) => Promise<EmbeddingBackfillResult>) | undefined
   /**
    * Called before a chunk set is written. A returned `Error`
    * rejects the write with it, unrecorded.
@@ -281,11 +343,12 @@ export interface TestEmbeddingIndexServiceOptions {
 
 export interface TestEmbeddingIndexService extends EmbeddingIndexService {
   /**
-   * Every chunk set that `embed_apply` wrote, in order.
+   * Every non-empty chunk set that `embed_note_chunks` wrote, in order.
    */
   applied(): readonly TestEmbeddingApply[]
   /**
-   * Every `embed_remove`, in order, including the one an emptied note causes.
+   * Every empty chunk set that `embed_note_chunks` wrote, in order, including
+   * the one an emptied note causes.
    */
   removed(): readonly TestEmbeddingRemove[]
   /**
@@ -293,86 +356,7 @@ export interface TestEmbeddingIndexService extends EmbeddingIndexService {
    * backfill a `follow` starts is not a call.
    */
   backfills(): readonly { readonly generation: number; readonly modelId: string }[]
-  /**
-   * The `generation` and `modelId` of every `follow` call, in order.
-   */
   follows(): readonly { readonly generation: number; readonly modelId: string }[]
-}
-
-interface StoredChunkRow {
-  id: number
-  content_hash: string
-}
-
-/**
-
- * `apply_chunks` of the native writer, over `database`.
-
- */
-async function storeChunks(
-  database: DatabaseService,
-  path: string,
-  chunks: readonly EmbedChunkPayload[],
-): Promise<void> {
-  const notes = (await database.runQuery('SELECT 1 FROM notes WHERE path = ?', [path])) as unknown[]
-  if (notes.length === 0) {
-    await dropChunks(database, path)
-    return
-  }
-  const existing = (await database.runQuery(
-    'SELECT id, content_hash FROM embedding_chunks WHERE note_path = ? ORDER BY pos_from',
-    [path],
-  )) as StoredChunkRow[]
-  for (const chunk of chunks) {
-    if (chunk.vector === null) {
-      const at = existing.findIndex((row) => row.content_hash === chunk.contentHash)
-      const row = existing[at]
-      if (row === undefined) {
-        throw new AppError('parse', `unchanged chunk has no stored row (hash ${chunk.contentHash})`)
-      }
-      existing.splice(at, 1)
-      await database.runQuery(
-        'UPDATE embedding_chunks SET heading = ?, pos_from = ?, pos_to = ?, model_id = ? WHERE id = ?',
-        [chunk.heading, chunk.posFrom, chunk.posTo, chunk.modelId, row.id],
-      )
-      continue
-    }
-    const inserted = (await database.runQuery(
-      `INSERT INTO embedding_chunks
-         (note_path, heading, pos_from, pos_to, text, content_hash, model_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      [
-        path,
-        chunk.heading,
-        chunk.posFrom,
-        chunk.posTo,
-        chunk.text,
-        chunk.contentHash,
-        chunk.modelId,
-      ],
-    )) as { id: number }[]
-    await database.runQuery('INSERT INTO embedding_vectors(rowid, embedding) VALUES (?, ?)', [
-      BigInt(inserted[0]!.id),
-      JSON.stringify(chunk.vector),
-    ])
-  }
-  for (const row of existing) {
-    await database.runQuery('DELETE FROM embedding_vectors WHERE rowid = ?', [row.id])
-    await database.runQuery('DELETE FROM embedding_chunks WHERE id = ?', [row.id])
-  }
-}
-
-/**
-
- * `remove_chunks` of the native writer, over `database`.
-
- */
-async function dropChunks(database: DatabaseService, path: string): Promise<void> {
-  await database.runQuery(
-    'DELETE FROM embedding_vectors WHERE rowid IN (SELECT id FROM embedding_chunks WHERE note_path = ?)',
-    [path],
-  )
-  await database.runQuery('DELETE FROM embedding_chunks WHERE note_path = ?', [path])
 }
 
 class TestEmbeddingIndexServiceImpl implements TestEmbeddingIndexService {
@@ -382,37 +366,37 @@ class TestEmbeddingIndexServiceImpl implements TestEmbeddingIndexService {
   readonly #removeLog: TestEmbeddingRemove[] = []
   readonly #backfillLog: { generation: number; modelId: string }[] = []
   readonly #followLog: { generation: number; modelId: string }[] = []
+  readonly #storedHashes = new Map<string, ReadonlySet<string>>()
 
   constructor(options?: TestEmbeddingIndexServiceOptions) {
-    const database = options?.database ?? createNodeTestDatabaseService()
+    const store = options?.storeChunksIn ?? null
+    const database = options?.database ?? store ?? createTestDatabaseService()
+    const embeddingRuntime = options?.embeddingRuntime ?? createTestEmbeddingRuntimeService()
     this.#backfillOverride = options?.backfill
     const ipc = createTestIpcBridgeService({
       commands: {
-        embed_apply: async (args) => {
+        embed_note_chunks: (args) => {
           const apply = args as unknown as TestEmbeddingApply
+          const chunks = embeddingRuntime.embedChunks(apply.chunks)
           const failure = options?.failApply?.(apply)
           if (failure !== undefined) {
             throw failure
           }
-          this.#applyLog.push(apply)
-          if (options?.storeChunks === true) {
-            await storeChunks(database, apply.path, apply.chunks)
+          if (chunks.length === 0) {
+            this.#removeLog.push({ path: apply.path, generation: apply.generation })
+          } else {
+            this.#applyLog.push(apply)
           }
-          return null
-        },
-        embed_remove: async (args) => {
-          const remove = args as unknown as TestEmbeddingRemove
-          this.#removeLog.push(remove)
-          if (options?.storeChunks === true) {
-            await dropChunks(database, remove.path)
-          }
-          return null
+          store?.applyEmbeddings(apply.path, chunks)
+          // Like the native writer, count only chunks whose hash the note did not have.
+          const stored = this.#storedHashes.get(apply.path)
+          this.#storedHashes.set(apply.path, new Set(apply.chunks.map((c) => c.contentHash)))
+          return apply.chunks.filter((chunk) => stored?.has(chunk.contentHash) !== true).length
         },
       },
     })
     this.#inner = createEmbeddingIndexService({
       ipc,
-      embeddingRuntime: options?.embeddingRuntime ?? createTestEmbeddingRuntimeService(),
       noteFile: options?.noteFile ?? createTestNoteFileService(),
       database,
       indexLifecycle: options?.indexLifecycle ?? createTestIndexLifecycleService({ database }),
@@ -421,7 +405,7 @@ class TestEmbeddingIndexServiceImpl implements TestEmbeddingIndexService {
     })
   }
 
-  embedNote(options: EmbedNoteOptions): Promise<number> {
+  embedNote(options: EmbedNoteOptions): Promise<number | null> {
     return this.#inner.embedNote(options)
   }
 
@@ -437,7 +421,7 @@ class TestEmbeddingIndexServiceImpl implements TestEmbeddingIndexService {
     return this.#backfillOverride?.(backfillOptions) ?? this.#inner.backfill(backfillOptions)
   }
 
-  follow(followOptions: { generation: number; fileGeneration: number; modelId: string }): Unlisten {
+  follow(followOptions: EmbeddingFollowOptions): Unlisten {
     this.#followLog.push({ generation: followOptions.generation, modelId: followOptions.modelId })
     return this.#inner.follow(followOptions)
   }
@@ -470,9 +454,7 @@ export function createTestEmbeddingIndexService(
 }
 
 /**
-
- * The services a test semantic search runs on; each defaults to a fresh test double.
-
+ * Each service defaults to a fresh test double.
  */
 export interface TestSemanticSearchServiceOptions {
   embeddingRuntime?: EmbeddingRuntimeService
@@ -483,6 +465,10 @@ export interface TestSemanticSearchServiceOptions {
   role?: GraphRole
   indexLifecycle?: IndexLifecycleService
   graphSession?: SemanticSearchGraphSource
+  activity?: ActivityPort
+  network?: NetworkService
+  screen?: ScreenService
+  unloadWhenHidden?: boolean
   logger?: LoggerService
 }
 
@@ -495,10 +481,14 @@ export interface TestSemanticSearchService extends SemanticSearchService {
 
 class TestSemanticSearchServiceImpl implements TestSemanticSearchService {
   readonly #inner: SemanticSearchService
+  readonly progress: Store<EmbeddingProgress | null>
+  readonly waitingForNetwork: Store<boolean>
   #running = 0
 
   constructor(inner: SemanticSearchService) {
     this.#inner = inner
+    this.progress = inner.progress
+    this.waitingForNetwork = inner.waitingForNetwork
   }
 
   start(): Unlisten {
@@ -522,6 +512,14 @@ class TestSemanticSearchServiceImpl implements TestSemanticSearchService {
     return this.#inner.retryFailedModel()
   }
 
+  needsDownloadConsent(): Promise<boolean> {
+    return this.#inner.needsDownloadConsent()
+  }
+
+  allowExpensiveDownload(): void {
+    this.#inner.allowExpensiveDownload()
+  }
+
   similarNotes(path: string): Promise<RetrievalHit[]> {
     return this.#inner.similarNotes(path)
   }
@@ -536,9 +534,7 @@ class TestSemanticSearchServiceImpl implements TestSemanticSearchService {
 }
 
 /**
-
  * The real {@link SemanticSearchService} over test doubles.
-
  */
 export function createTestSemanticSearchService(
   options?: TestSemanticSearchServiceOptions,
@@ -550,8 +546,7 @@ export function createTestSemanticSearchService(
     createSemanticSearchService({
       embeddingRuntime,
       embeddingIndex:
-        options?.embeddingIndex ??
-        createTestEmbeddingIndexService({ embeddingRuntime, indexLifecycle, logger }),
+        options?.embeddingIndex ?? createTestEmbeddingIndexService({ indexLifecycle, logger }),
       retrieval: options?.retrieval ?? createTestRetrievalService(),
       settings: options?.settings ?? createTestSettingsService(),
       storage: options?.storage ?? createTestStorageService(),
@@ -559,6 +554,10 @@ export function createTestSemanticSearchService(
       indexLifecycle,
       graphSession:
         options?.graphSession ?? createTestGraphSessionService({ indexLifecycle, logger }),
+      activity: options?.activity ?? createTestActivityPort(),
+      network: options?.network ?? createTestNetworkService(),
+      screen: options?.screen ?? createTestScreenService(),
+      unloadWhenHidden: options?.unloadWhenHidden ?? false,
       logger,
     }),
   )

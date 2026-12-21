@@ -1,10 +1,10 @@
-import { sql, type RawBuilder } from 'kysely'
+import type { MentionSource } from '@reflect/types'
 import type { NoteDocumentService } from '../documents/note-document-service.ts'
 import { AppError, errorMessage } from '../errors.ts'
 import { requireGraphSession, type GraphSessionSource } from '../graph/graph-session.ts'
 import { hasSearchableChar } from '../lib/searchable-char.ts'
 import { wikiNoteReference } from '../graph/note-reference.ts'
-import { asciiLowerCase, foldGraphPath } from '../graph/paths.ts'
+import { foldGraphPath } from '../graph/paths.ts'
 import { foldKey } from '../markdown/keys.ts'
 import { displayNoteTitle } from '../markdown/note-title.ts'
 import type { ProgressPort } from '../ports/progress-port.ts'
@@ -14,8 +14,8 @@ import { lineEndAt, lineStartAt, prepareBlockContext } from './block-context.ts'
 import type { DatabaseService } from './database-service.ts'
 import { projectNoteLinks } from './indexed-note.ts'
 import { findNoteMentions, type NoteMention } from './note-mentions.ts'
-import { keysAddressingPath, keysResolvingTo, sourceRecency } from './queries-shared.ts'
-import { containsUnsegmentedScript, quoteFtsLiteral } from './search-query.ts'
+import { winnerAddressesPath } from './queries-shared.ts'
+import { containsUnsegmentedScript } from './search-query.ts'
 import { serializeWikiSuggestionAddress } from './suggest.ts'
 
 /**
@@ -32,26 +32,10 @@ const MIN_UNSEGMENTED_NAME_LENGTH = 2
 const MAX_SOURCES = 30
 
 /**
- * How many candidate notes one lookup may read to find them. The full-text
- * match is a superset (a common name also hits code, URLs, links and titles),
- * so reading stops here even when fewer than {@link MAX_SOURCES} turned out
- * to mention the name: a common name must not read the whole graph.
- */
-const MAX_READS = 100
-
-/**
  * How many mentioning lines one source contributes: a log that names the
  * note on every line must not fill the section on its own.
  */
 const MAX_LINES_PER_SOURCE = 3
-
-/**
- * A note the full-text index offers as possibly mentioning the target.
- */
-interface CandidateSource {
-  readonly sourcePath: string
-  readonly sourceTitle: string
-}
 
 /**
  * One line of another note that names the target without linking to it.
@@ -78,14 +62,13 @@ export interface SuggestedBacklinkServiceDeps {
 
 /**
  * Notes that name a note in plain text without linking to it, and the
- * one-click rewrite of such a mention into a `[[wiki link]]` — old Reflect's
- * suggested backlinks.
+ * one-click rewrite of such a mention into a `[[wiki link]]`.
  */
 export interface SuggestedBacklinkService {
   /**
    * Lines of other notes that mention `path` by its title or an alias but
    * don't link to it: the newest {@link MAX_SOURCES} such notes, found among
-   * at most {@link MAX_READS} candidates. A source that already links to
+   * at most 100 candidates. A source that already links to
    * `path` is left out entirely.
    * Daily notes and templates have no mentions, and neither does a name that
    * another note also claims, since linking it could resolve to that note
@@ -123,6 +106,7 @@ function readsAsPlainName(name: string, key: string): boolean {
  * on.
  */
 interface TargetAddress {
+  readonly names: string[]
   readonly keys: ReadonlySet<string>
   readonly pathKey: string
 }
@@ -163,14 +147,12 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
 
   async getSuggestedBacklinks(path: string): Promise<SuggestedBacklink[]> {
     const { generation } = requireGraphSession(this.#deps.graphSession)
-    const names = await this.#linkableNames(path)
-    if (names.length === 0) {
+    const target = await this.#targetAddress(path)
+    if (!target || target.names.length === 0) {
       return []
     }
-    const [candidates, target] = await Promise.all([
-      this.#candidateSources(path, names),
-      this.#targetAddress(path),
-    ])
+    const { names } = target
+    const candidates = await this.#deps.database.read('index_mention_sources', { path, names })
     // Read in batches of the sources still wanted, so no note is read past the
     // last one returned, and keep going past candidates with no real mention.
     const mentions: SuggestedBacklink[] = []
@@ -189,7 +171,7 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
         }),
       )
       for (const { candidate, content } of read) {
-        const lines = this.#mentionLines(candidate, content, names, target)
+        const lines = this.#mentionLines(candidate, content, target)
         if (lines.length > 0) {
           mentions.push(...lines)
           sources += 1
@@ -202,7 +184,7 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
   async linkMention(path: string, sourcePath: string, mention: NoteMention): Promise<void> {
     try {
       const { generation } = requireGraphSession(this.#deps.graphSession)
-      const names = await this.#linkableNames(path)
+      const names = (await this.#targetAddress(path))?.names ?? []
       // The target was renamed (or a name became ambiguous) since the list
       // loaded: the source is fine, the spelling no longer opens this note.
       if (!names.some((name) => foldKey(name) === foldKey(mention.text))) {
@@ -232,32 +214,19 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
    * this note alone. A shared or ambiguous spelling is dropped: linking it
    * could point somewhere else.
    */
-  async #linkableNames(path: string): Promise<string[]> {
-    const { db } = this.#deps.database
-    const note = await db
-      .selectFrom('notes')
-      .where('path', '=', path)
-      .select(['title', 'kind'])
-      .executeTakeFirst()
-    if (note?.kind !== 'note') {
-      return []
+  async #targetAddress(path: string): Promise<TargetAddress | null> {
+    const note = await this.#deps.database.read('index_mention_target', { path })
+    if (!note) {
+      return null
     }
-    const aliases = await db
-      .selectFrom('aliases')
-      .where('notePath', '=', path)
-      .select('alias')
-      .execute()
-
+    const winners = new Map(note.winners.map((winner) => [winner.key, winner]))
     const byKey = new Map<string, string>()
-    for (const name of [
-      displayNoteTitle(note.title),
-      note.title,
-      ...aliases.map((row) => row.alias),
-    ]) {
+    for (const name of [displayNoteTitle(note.title), note.title, ...note.aliases]) {
       const trimmed = name.trim()
       const key = foldKey(trimmed)
       if (
         !byKey.has(key) &&
+        winnerAddressesPath(path, winners.get(key)) &&
         [...trimmed].length >=
           (containsUnsegmentedScript(trimmed) ? MIN_UNSEGMENTED_NAME_LENGTH : MIN_NAME_LENGTH) &&
         hasSearchableChar(trimmed) &&
@@ -267,74 +236,11 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
       }
     }
 
-    const addressing = await keysAddressingPath(db, [...byKey.keys()], path)
-    return [...byKey].filter(([key]) => addressing.has(key)).map(([, name]) => name)
-  }
-
-  /**
-   * Every key the target wins in `note_keys`, and its folded path.
-   */
-  async #targetAddress(path: string): Promise<TargetAddress> {
     return {
-      keys: await keysResolvingTo(this.#deps.database.db, path),
+      names: [...byKey.values()],
+      keys: new Set(winners.keys()),
       pathKey: foldGraphPath(path),
     }
-  }
-
-  /**
-   * Notes whose body may mention a name and that don't already link to
-   * `path`, newest first. A superset of the real mentions: the full-text match
-   * ignores case, accents and Markdown structure. A name in an unsegmented
-   * script can't use it (the tokenizer indexes an uninterrupted run of Han or
-   * kana as one token), so those match by substring instead, in either
-   * Unicode form (the tokenizer folds forms itself), with both sides lowercased
-   * the way SQLite's `lower` does it: ASCII letters only.
-   */
-  async #candidateSources(path: string, names: readonly string[]): Promise<CandidateSource[]> {
-    const phrases = names.filter((name) => !containsUnsegmentedScript(name))
-    const substrings = names.filter((name) => containsUnsegmentedScript(name))
-    const admissions: Array<RawBuilder<boolean>> = []
-    if (phrases.length > 0) {
-      const match = phrases.map((name) => `body : ${quoteFtsLiteral(name)}`).join(' OR ')
-      admissions.push(
-        sql<boolean>`"notes"."path" in (select path from search_fts where search_fts match ${match})`,
-      )
-    }
-    if (substrings.length > 0) {
-      const spellings = new Set(
-        substrings.flatMap((name) => [name.normalize('NFC'), name.normalize('NFD')]),
-      )
-      const contains = sql.join(
-        [...spellings].map((spelling) => {
-          return sql`instr(lower(body), ${asciiLowerCase(spelling)}) > 0`
-        }),
-        sql` or `,
-      )
-      admissions.push(
-        sql<boolean>`"notes"."path" in (select path from search_fts where ${contains})`,
-      )
-    }
-    return await this.#deps.database.db
-      .selectFrom('notes')
-      .where(sql<boolean>`(${sql.join(admissions, sql` or `)})`)
-      .where('notes.path', '!=', path)
-      .where('notes.kind', '!=', 'template')
-      .where((eb) => {
-        return eb.not(
-          eb.exists(
-            eb
-              .selectFrom('backlinks')
-              .select(sql<number>`1`.as('one'))
-              .whereRef('backlinks.sourcePath', '=', 'notes.path')
-              .where('backlinks.targetPath', '=', path),
-          ),
-        )
-      })
-      .select(['notes.path as sourcePath', 'notes.title as sourceTitle'])
-      .orderBy(sourceRecency, 'desc')
-      .orderBy('notes.path')
-      .limit(MAX_READS)
-      .execute()
   }
 
   /**
@@ -345,13 +251,12 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
    * index may not have caught up yet.
    */
   #mentionLines(
-    candidate: CandidateSource,
+    candidate: MentionSource,
     content: string,
-    names: readonly string[],
     target: TargetAddress,
   ): SuggestedBacklink[] {
     const prepared = prepareBlockContext(content)
-    const mentions = findNoteMentions(prepared, names)
+    const mentions = findNoteMentions(prepared, target.names)
     if (mentions.length === 0 || linksTo(candidate.sourcePath, content, target)) {
       return []
     }

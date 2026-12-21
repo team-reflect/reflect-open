@@ -3,13 +3,15 @@ import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 import { normalizeChatSystemPrompt } from '../../settings/schema.ts'
 
 /**
- * The grounded chat system prompt (Plan 10). Reflect's chat is deliberately
- * note-grounded — search first, cite what you used, never invent notes —
- * mirroring V1's grounded copilot rather than a free-floating chatbot.
+ * The grounded chat system prompt. Reflect's chat is deliberately
+ * note-grounded (search first, cite what you used, never invent notes),
+ * like Reflect Classic's copilot rather than a free-floating chatbot.
  */
 
 export interface SystemPromptInput {
-  /** Local ISO date (`YYYY-MM-DD`) — daily notes live under this key space. */
+  /**
+   * Local ISO date (`YYYY-MM-DD`), the key space of daily notes.
+   */
   today: string
   /**
    * Whether `search_notes` can use embeddings for meaning-based recall.
@@ -17,16 +19,17 @@ export interface SystemPromptInput {
    * semantic matching.
    */
   semanticSearchEnabled: boolean
-  /** User-authored instructions appended after Reflect's built-in rules. */
+  /**
+   * User-authored instructions appended after Reflect's built-in rules.
+   */
   customSystemPrompt: string
   /**
-   * Graph-level grounding block ({@link CloudGraphContext}), or `null` when
-   * it could not be loaded — the prompt then simply omits the overview.
+   * Graph-level grounding block, or `null` when it could not be loaded. The
+   * prompt then omits the overview.
    */
   context: CloudSafe<CloudGraphContext> | null
 }
 
-/** Build the system prompt for one chat session. */
 export function chatSystemPrompt({
   today,
   context,
@@ -60,7 +63,6 @@ export function chatSystemPrompt({
   ].join('\n')
 }
 
-/** The search-specific prompt rule, matching the active retrieval mode. */
 function searchNotesGuidance(semanticSearchEnabled: boolean): string {
   const shared =
     'To widen the net, raise its “limit” (up to 20) in one call instead of searching again. When you need the full text of several notes, pass all their paths to read_notes in one call rather than reading them one at a time.'
@@ -72,7 +74,7 @@ function searchNotesGuidance(semanticSearchEnabled: boolean): string {
 
 /**
  * The "graph overview" prompt block: name, sizes, daily span, and the tag
- * vocabulary. The tag line is deliberately assertive — when the list is
+ * vocabulary. The tag line is deliberately assertive: when the list is
  * complete the model is told these are the *only* tags, so it never guesses
  * a filter that can only return nothing.
  */

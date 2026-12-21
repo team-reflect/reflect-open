@@ -33,14 +33,20 @@ export {
   THEME_PREFERENCE_CACHE_KEY,
   type ResolvedTheme,
   type ThemeService,
+  type ThemeState,
 } from './settings/theme-service.ts'
+export { type WhatsNewItem } from './whats-new/whats-new-content.ts'
+export { type WhatsNewPhase, type WhatsNewService } from './whats-new/whats-new-service.ts'
+export { type FeedbackChannel, type ReviewService } from './review/review-service.ts'
 export { type ClipboardService } from './app/clipboard-service.ts'
 export {
+  formatRevealLabel,
   type OpenerService,
   type OpenerTransport,
   type SystemSettingsPane,
 } from './app/opener-service.ts'
 export { type KeyboardService } from './mobile/keyboard-service.ts'
+export { type NativeChromeHost, type NativeChromeService } from './mobile/native-chrome-service.ts'
 export { type ShareService } from './mobile/share-service.ts'
 export {
   getMobileSyncStatus,
@@ -56,6 +62,8 @@ export {
   type ConnectGithubWizardDeps,
   type ConnectGithubWizardOptions,
   type ConnectGithubWizardService,
+  type ConnectGithubWizardState,
+  type ConnectRepoChoice,
   type ConnectWizardStep,
 } from './sync/connect-github-wizard-service.ts'
 export {
@@ -86,12 +94,10 @@ export {
   showsDayEvents,
   type CalendarEventsService,
 } from './calendar/calendar-events-service.ts'
-export { dailyArrivalIntent } from './daily/daily-arrivals.ts'
 export {
   createDayWindow,
   dateAtIndex,
   extendDayWindowBack,
-  FUTURE_DAYS,
   indexOfDate,
   indexWithin,
   neighborDate,
@@ -110,33 +116,51 @@ export {
 export {
   createWeekWindow,
   monthPickTarget,
-  WEEK_WINDOW_RADIUS,
   weekAtIndex,
   weekIndexOf,
   weekOf,
   type WeekWindow,
 } from './daily/week-window.ts'
-export { type Command, type CommandService } from './commands/command-service.ts'
+export {
+  APP_COMMANDS,
+  type AppCommand,
+  type AppCommandId,
+  type AppCommandTarget,
+} from './commands/app-commands.ts'
+export { installAppMenu } from './commands/app-menu.ts'
+export { attachFilesToNote } from './commands/attach-files.ts'
+export {
+  copyNoteDeepLink,
+  copyNotePath,
+  publishGistAndCopyLink,
+} from './commands/clipboard-actions.ts'
+export { type CommandHandler, type CommandService } from './commands/command-service.ts'
 export { formatBinding } from './commands/keybindings.ts'
 export { type KeymapService } from './commands/keymap-service.ts'
 export {
   type AppMenuEntry,
+  type AppMenuHost,
+  type AppMenuService,
   type AppSubmenuLayout,
-  type FocusedNoteMenuCommand,
-  type NativeContextMenuOptions,
-  type NativeMenuHost,
+  type NativeAppMenu,
   type NativeMenuItem,
   type NativeMenuPredefinedItem,
-  type NativeMenuService,
   type NativeSubmenu,
-} from './commands/native-menu-service.ts'
+} from './commands/app-menu-service.ts'
 export {
-  buildPaletteSections,
-  type NoteEntry,
-  type PaletteHit,
-  type PaletteSections,
-} from './search/palette-entries.ts'
+  type ContextMenuAction,
+  type ContextMenuItem,
+  type ContextMenuOptions,
+  type ContextMenuSeparator,
+  type ContextMenuService,
+  type ContextMenuSubmenu,
+} from './commands/context-menu-service.ts'
+export { type NoteEntry, type PaletteHit, type PaletteSections } from './search/palette-entries.ts'
 export { type PaletteSearchService } from './search/palette-search-service.ts'
+export {
+  type AllNotesSearchOptions,
+  type AllNotesSearchService,
+} from './search/all-notes-search-service.ts'
 export { deepLinkForRoute } from './navigation/deep-link-format.ts'
 export { type DeepLinkRouter } from './navigation/deep-link-router.ts'
 export {
@@ -144,16 +168,41 @@ export {
   type LinkNavigationHost,
   type LinkNavigationService,
 } from './navigation/link-navigation-service.ts'
-export { type NavigateOptions, type NavigationService } from './navigation/navigation-service.ts'
+export {
+  type NavigateOptions,
+  type NavigationService,
+  type NavigationEntry,
+  type NavigationState,
+  type ItemScrollPosition,
+  type ScrollPosition,
+} from './navigation/navigation-service.ts'
+export {
+  advanceScreenStack,
+  popScreenStackByGesture,
+  settleScreenStack,
+  startScreenStack,
+  type StackLayerRole,
+  type StackTransition,
+} from './navigation/screen-stack.ts'
 export {
   effectiveDailyDate,
+  allNotesTabForRoute,
   focusedNotePathForRoute,
   normalizeRoute,
   notePathForRoute,
+  rootSectionForRoute,
+  ROUTE_META,
+  routeMeta,
+  sectionSchema,
+  routeForAllNotesTab,
   routeForPath,
+  routeSchema,
   routesEqual,
+  type AllNotesTab,
   type NoteRoute,
   type Route,
+  type RouteMeta,
+  type Section,
 } from './navigation/route.ts'
 export {
   createWindowService,
@@ -164,17 +213,17 @@ export {
   type WindowService,
 } from './app/window-service.ts'
 export {
+  type ConfirmOptions,
   type DialogFilter,
   type DialogService,
   type PickFilesOptions,
   type PickFolderOptions,
 } from './app/dialog-service.ts'
 export {
-  createPlatformService,
   type ColorScheme,
   type PlatformMedia,
-  type PlatformService,
-} from './app/platform-service.ts'
+  type SystemPreferencesService,
+} from './app/system-preferences-service.ts'
 export { type GraphBootService } from './graph/graph-boot-service.ts'
 export {
   type MobileOnboardingService,

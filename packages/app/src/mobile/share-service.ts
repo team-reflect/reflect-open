@@ -1,4 +1,4 @@
-import { splitFrontmatter, type OpenDocumentsService } from '@reflect/core'
+import { splitFrontmatter, type NoteSessionService } from '@reflect/core'
 
 /**
  * What a note hands to the OS share sheet.
@@ -12,7 +12,7 @@ export interface NoteShareContent {
 }
 
 /**
- * The basename without its `.md` — the note's working title (Plan 17).
+ * The basename without its `.md`: the note's working title (Plan 17).
  */
 function noteTitle(path: string): string {
   const base = path.slice(path.lastIndexOf('/') + 1)
@@ -29,23 +29,20 @@ export function noteShareContent(markdown: string, path: string): NoteShareConte
 }
 
 /**
- * What the app shares of a note through the OS share sheet (Plan 19, V1 parity).
+ * What the app shares of a note through the OS share sheet (Plan 19).
  */
 export interface ShareService {
   /**
-   * The share content of the note at `path`, read **synchronously** from the
-   * open editor session's live buffer. A Web Share call needs the tap's
-   * transient user activation, which any `await` before the call consumes.
-   * The live buffer is the only synchronous source, and it holds the user's
-   * latest typing. `liveContent()` answers that buffer once the session is
-   * ready (authoritative even when empty), or `null` while it's still
-   * loading: then the content is empty rather than an async disk read.
+   * The share content of the note at `path`, read **synchronously** from its
+   * session's live buffer. A Web Share call needs the tap's transient user
+   * activation, which any `await` before the call consumes. While the session
+   * still loads, the content is empty.
    */
   noteContent(path: string): NoteShareContent
 }
 
 export interface ShareServiceDeps {
-  readonly openDocuments: OpenDocumentsService
+  readonly noteSessions: NoteSessionService
 }
 
 class ShareServiceImpl implements ShareService {
@@ -56,7 +53,10 @@ class ShareServiceImpl implements ShareService {
   }
 
   noteContent(path: string): NoteShareContent {
-    return noteShareContent(this.#deps.openDocuments.sessionFor(path)?.liveContent() ?? '', path)
+    return noteShareContent(
+      this.#deps.noteSessions.existingSessionFor(path)?.liveContent() ?? '',
+      path,
+    )
   }
 }
 
