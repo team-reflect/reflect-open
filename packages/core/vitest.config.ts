@@ -7,6 +7,7 @@ export default defineVitestConfig({
     fsModuleCache: true,
     isolate: false,
     include: ['src/**/*.test.ts'],
+    globalSetup: ['@reflect/vitest-config/build-index-wasm'],
     setupFiles: ['./vitest.setup.ts'],
     restoreMocks: true,
     sequence: { groupOrder: 200 },
