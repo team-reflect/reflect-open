@@ -14,6 +14,6 @@ export function setup(): void {
     return
   }
 
-  execFileSync('pnpm', ['-w', 'build:index-wasm'], { stdio: 'inherit' })
+  execFileSync('pnpm', ['-w', 'build:index-wasm'], { cwd: import.meta.dirname, stdio: 'inherit' })
   process.env.REFLECT_INDEX_WASM_BUILT = '1'
 }
