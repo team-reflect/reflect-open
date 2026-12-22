@@ -68,7 +68,7 @@ form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # `crates/git` adds the network features per platform. `git2-rustls` is the
 # HTTP and HTTPS transport on Unix.
-git2 = { version = "0.21.0", default-features = false, features = ["cred", "vendored-libgit2"] }
+git2 = { version = "0.22.0", default-features = false, features = ["cred", "vendored-libgit2"] }
 git2-rustls = { path = "crates/git2-rustls" }
 git2-ssh = { path = "crates/git2-ssh" }
 http-range-header = "1.0.0"
@@ -79,7 +79,6 @@ js-sys = "0.3.103"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 jni = "0.22.4"
 keyring-core = "1.0.1"
-libgit2-sys = "0.18.9"
 # The default features add OpenMP and llama.cpp's `common` library, which the
 # embedding runtime does not use.
 llama-cpp-2 = { version = "0.1.161", default-features = false }

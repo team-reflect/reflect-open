@@ -7,8 +7,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use git2::{Repository, RepositoryInitOptions};
-use reflect_types::{CommitOutcome, MergeKind};
+use git2::{ObjectFormat, RefFormat, Repository, RepositoryInitOptions};
+use reflect_types::{AppError, CommitOutcome, MergeKind};
 use tempfile::tempdir;
 
 use super::commit::commit_all;
@@ -17,21 +17,21 @@ use super::maintenance::{maintain, repack, with_object_read};
 use super::merge::merge_remote;
 use super::remote::{fetch, push, remote_head};
 use super::test_support::{
-    Fixture, copy_note, fixture, head_blob, head_message, head_tree_paths, read, remote_blob,
-    scaffold_graph, second_device, write,
+    Fixture, copy_note, fixture, fixture_with, head_blob, head_message, head_tree_paths, read,
+    remote_blob, scaffold_graph, second_device, write,
 };
 use super::{MAX_FILE_BYTES, pull_all, setup, status};
 
 #[test]
 fn setup_initializes_main_and_origin() {
-    let fixture = fixture();
-    let status = status(&fixture.graph_a).unwrap();
+    let dir = tempdir().unwrap();
+    let url = "https://example.com/backup.git";
+
+    let status = setup(dir.path(), Some(url.to_string()), None).unwrap();
+
     assert!(status.initialized);
     assert_eq!(status.branch.as_deref(), Some("main"));
-    assert_eq!(
-        status.remote_url.as_deref(),
-        Some(fixture.remote_url.as_str())
-    );
+    assert_eq!(status.remote_url.as_deref(), Some(url));
 }
 
 #[test]
@@ -482,7 +482,7 @@ fn connecting_an_existing_backup_on_another_branch_pulls_its_history() {
     let dir = tempdir().unwrap();
     let bare = dir.path().join("remote.git");
     let mut opts = RepositoryInitOptions::new();
-    opts.bare(true).initial_head("master");
+    opts.bare(true).initial_head("master").unwrap();
     Repository::init_opts(&bare, &opts).unwrap();
     let remote_url = bare.to_string_lossy().into_owned();
 
@@ -490,7 +490,7 @@ fn connecting_an_existing_backup_on_another_branch_pulls_its_history() {
     let seed = dir.path().join("seed");
     fs::create_dir_all(&seed).unwrap();
     let mut seed_opts = RepositoryInitOptions::new();
-    seed_opts.initial_head("master");
+    seed_opts.initial_head("master").unwrap();
     Repository::init_opts(&seed, &seed_opts).unwrap();
     setup(&seed, Some(remote_url.clone()), None).unwrap();
     write(&seed, "notes/existing.md", "# Existing\n");
@@ -1030,6 +1030,19 @@ fn rename_rename_conflict_keeps_both_names_and_confirms_the_removal() {
     assert!(!paths.contains(&"notes/orig.md".to_string()), "{paths:?}");
     let repo = Repository::open(root_a).unwrap();
     assert_eq!(repo.state(), git2::RepositoryState::Clean);
+}
+
+#[test]
+fn fetch_from_a_remote_with_another_object_format_names_the_formats() {
+    let sha1 = fixture();
+    let sha256 = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
+    commit_file(&sha256.graph_a, "notes/a.md", "# A\n", true);
+    setup(&sha1.graph_a, Some(sha256.remote_url.clone()), None).unwrap();
+
+    let error = fetch(&sha1.graph_a, None).unwrap_err();
+
+    assert!(matches!(error, AppError::Io { .. }), "{error:?}");
+    assert!(error.message().contains("SHA-256"), "{error:?}");
 }
 
 #[test]
@@ -1684,6 +1697,20 @@ fn a_stale_index_lock_is_cleared_and_the_commit_retried() {
     let root = &fixture.graph_a;
     write(root, "notes/a.md", "one");
     let lock = root.join(".git/index.lock");
+    fs::write(&lock, "").unwrap();
+    age_file(&lock, 10);
+
+    let outcome = commit_with_lock_retry(root).unwrap();
+    assert!(outcome.committed);
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_stale_reftable_lock_is_cleared_and_the_commit_retried() {
+    let fixture = fixture_with(ObjectFormat::Sha1, RefFormat::Reftable);
+    let root = &fixture.graph_a;
+    write(root, "notes/a.md", "one");
+    let lock = root.join(".git/reftable/tables.list.lock");
     fs::write(&lock, "").unwrap();
     age_file(&lock, 10);
 
@@ -2518,8 +2545,7 @@ fn pack_count(root: &Path) -> usize {
 
 /// Graph A with `fetches` packs from device B (also returned), local commits,
 /// an unreachable blob and a staged blob that no commit holds yet.
-fn repack_fixture(fetches: usize) -> (Fixture, PathBuf) {
-    let fixture = fixture();
+fn repack_fixture(fixture: Fixture, fetches: usize) -> (Fixture, PathBuf) {
     let root_a = &fixture.graph_a;
     commit_file(root_a, "notes/a.md", "# A\n", true);
     let root_b = second_device(&fixture);
@@ -2539,7 +2565,17 @@ fn repack_fixture(fetches: usize) -> (Fixture, PathBuf) {
 
 #[test]
 fn repack_keeps_every_object_in_one_pack() {
-    let (fixture, _) = repack_fixture(3);
+    assert_repack_keeps_every_object(fixture());
+}
+
+#[test]
+fn repack_keeps_every_object_of_a_sha256_repository() {
+    let fixture = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
+    assert_repack_keeps_every_object(fixture);
+}
+
+fn assert_repack_keeps_every_object(fixture: Fixture) {
+    let (fixture, _) = repack_fixture(fixture, 3);
     let root = &fixture.graph_a;
     let before = object_ids(root);
     assert!(loose_object_count(root) > 0);
@@ -2563,7 +2599,7 @@ fn repack_keeps_every_object_in_one_pack() {
 
 #[test]
 fn repack_keeps_objects_written_while_it_packs() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = fixture.graph_a.clone();
     let late = Rc::new(RefCell::new(None));
     let slot = Rc::clone(&late);
@@ -2593,7 +2629,7 @@ fn noise(seed: u32) -> Vec<u8> {
 
 #[test]
 fn repack_leaves_a_big_pack_alone() {
-    let (fixture, root_b) = repack_fixture(1);
+    let (fixture, root_b) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let repo = Repository::open(root).unwrap();
     repo.blob(&noise(1)).unwrap();
@@ -2633,7 +2669,7 @@ fn repack_leaves_a_big_pack_alone() {
 
 #[test]
 fn repack_removes_the_big_pack_of_an_interrupted_repack() {
-    let (fixture, root_b) = repack_fixture(1);
+    let (fixture, root_b) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let keep_pack_bytes = 120_000;
     for seed in 1..=2 {
@@ -2659,7 +2695,7 @@ fn repack_removes_the_big_pack_of_an_interrupted_repack() {
 
 #[test]
 fn repack_accepts_a_folder_name_that_is_not_utf8() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let repo = Repository::open(root).unwrap();
     let odb = repo.odb().unwrap();
@@ -2709,7 +2745,7 @@ fn repack_stores_versions_of_a_note_as_deltas() {
 
 #[test]
 fn repack_keeps_a_pack_with_a_damaged_index() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     repack(root, u64::MAX).unwrap();
     let idx = fs::read_dir(root.join(".git/objects/pack"))
@@ -2729,7 +2765,7 @@ fn repack_keeps_a_pack_with_a_damaged_index() {
 
 #[test]
 fn maintain_waits_for_the_pack_limit() {
-    let (fixture, root_b) = repack_fixture(2);
+    let (fixture, root_b) = repack_fixture(fixture(), 2);
     let root = &fixture.graph_a;
     assert_eq!(maintain(root).unwrap(), None);
     assert!(loose_object_count(root) > 0);
@@ -2752,7 +2788,7 @@ fn maintain_waits_for_the_pack_limit() {
 
 #[test]
 fn maintain_removes_only_stale_temp_packs_below_the_thresholds() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let pack_dir = root.join(".git/objects/pack");
     let stale = pack_dir.join("pack_git2_stale1");
@@ -2775,7 +2811,7 @@ fn maintain_removes_only_stale_temp_packs_below_the_thresholds() {
 
 #[test]
 fn maintain_ignores_kept_packs() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let pack_dir = root.join(".git/objects/pack");
     // `.keep` packs are never removed, so they must not trigger a repack.
@@ -2789,7 +2825,7 @@ fn maintain_ignores_kept_packs() {
 
 #[test]
 fn repack_removal_waits_for_object_readers() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = fixture.graph_a.clone();
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel::<()>();

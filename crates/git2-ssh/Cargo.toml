@@ -8,9 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-libgit2-sys = { workspace = true }
+git2 = { workspace = true }
 percent-encoding = { workspace = true }
 
 [dev-dependencies]
-git2 = { workspace = true }
 tempfile = { workspace = true }
