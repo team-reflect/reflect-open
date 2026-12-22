@@ -18,10 +18,24 @@ const noteMovedSchema = z.object({ from: z.string(), to: z.string() })
  */
 export type NoteMovedListener = (from: string, to: string) => void
 
+/**
+ * In-memory state keyed by note path.
+ */
+export interface NotePathState {
+  /**
+   * Carry what `from` holds to `to`.
+   */
+  movePath(from: string, to: string): void
+}
+
 export interface NoteMoveServiceDeps {
   readonly ipc: IpcBridgeService
   readonly indexStore: IndexStoreService
   readonly noteSessions: NoteSessionService
+  /**
+   * Every path-keyed state, the sessions aside, that follows a landed move.
+   */
+  readonly pathStates: readonly NotePathState[]
   readonly logger: LoggerService
 }
 
@@ -85,6 +99,7 @@ class NoteMoveServiceImpl implements NoteMoveService {
       }
       throw cause
     }
+    this.#movePathStates(from, to)
     this.#emitMoved(from, to)
   }
 
@@ -93,6 +108,7 @@ class NoteMoveServiceImpl implements NoteMoveService {
     noteSessions.moveSession(from, to)
     // The file moved outside the app, so its text may have changed too.
     noteSessions.invalidate(to)
+    this.#movePathStates(from, to)
     this.#emitMoved(from, to)
   }
 
@@ -122,6 +138,16 @@ class NoteMoveServiceImpl implements NoteMoveService {
         logger.warn(`failed to listen for "${NOTE_MOVED_EVENT}"`, cause)
       },
     )
+  }
+
+  #movePathStates(from: string, to: string): void {
+    for (const state of this.#deps.pathStates) {
+      try {
+        state.movePath(from, to)
+      } catch (cause) {
+        this.#deps.logger.error('note path state failed to follow a move:', cause)
+      }
+    }
   }
 
   /**

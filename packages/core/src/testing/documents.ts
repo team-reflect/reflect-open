@@ -385,7 +385,7 @@ export function createTestNoteSessionService(): TestNoteSessionService {
 
 /**
  * The real {@link NoteMoveService} over `ipc`, `indexStore`, `noteSessions`
- * and `logger` (fresh test doubles by default).
+ * and `logger` (fresh test doubles by default), with no `pathStates` by default.
  */
 export function createTestNoteMoveService(
   options?: Partial<NoteMoveServiceDeps>,
@@ -395,6 +395,7 @@ export function createTestNoteMoveService(
       ipc: options?.ipc ?? createTestIpcBridgeService(),
       indexStore: options?.indexStore ?? createTestIndexStoreService(),
       noteSessions: options?.noteSessions ?? createTestNoteSessionService(),
+      pathStates: options?.pathStates ?? [],
       logger: options?.logger ?? createTestLoggerService(),
     }),
   )

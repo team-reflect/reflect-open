@@ -22,18 +22,31 @@ function setup(options?: { sessions?: readonly NoteSession[]; moveError?: Error 
     noteSessions.register({ session })
   }
   const logger = createTestLoggerService()
-  const noteMove = createNoteMoveService({ ipc, indexStore, noteSessions, logger })
+  const carried: Array<[string, string]> = []
+  const noteMove = createNoteMoveService({
+    ipc,
+    indexStore,
+    noteSessions,
+    pathStates: [
+      {
+        movePath: (from, to) => {
+          carried.push([from, to])
+        },
+      },
+    ],
+    logger,
+  })
   const moves: Array<[string, string]> = []
   noteMove.onMoved((from, to) => {
     moves.push([from, to])
   })
-  return { ipc, indexStore, noteSessions, logger, noteMove, moves }
+  return { ipc, indexStore, noteSessions, logger, noteMove, moves, carried }
 }
 
 describe('moveNote', () => {
   it('flushes, moves the session, moves the file, and announces', async () => {
     const session = createTestNoteSession({ path: 'notes/a.md' })
-    const { noteMove, noteSessions, indexStore, moves } = setup({ sessions: [session] })
+    const { noteMove, noteSessions, indexStore, moves, carried } = setup({ sessions: [session] })
 
     await noteMove.moveNote('notes/a.md', 'notes/b.md', 7)
 
@@ -43,12 +56,13 @@ describe('moveNote', () => {
     expect(indexStore.calls()).toEqual([
       { method: 'moveIndexed', from: 'notes/a.md', to: 'notes/b.md', fileGeneration: 7 },
     ])
+    expect(carried).toEqual([['notes/a.md', 'notes/b.md']])
     expect(moves).toEqual([['notes/a.md', 'notes/b.md']])
   })
 
   it('a failed move moves the carried session back', async () => {
     const session = createTestNoteSession({ path: 'notes/a.md' })
-    const { noteMove, noteSessions, moves } = setup({
+    const { noteMove, noteSessions, moves, carried } = setup({
       sessions: [session],
       moveError: new Error('disk full'),
     })
@@ -58,6 +72,7 @@ describe('moveNote', () => {
     expect(session.path).toBe('notes/a.md')
     expect(noteSessions.existingSessionFor('notes/a.md')).toBe(session)
     expect(noteSessions.existingSessionFor('notes/b.md')).toBeNull()
+    expect(carried).toEqual([])
     expect(moves).toEqual([])
   })
 
@@ -96,11 +111,12 @@ describe('followHealedMove', () => {
     expect(moves).toEqual([['notes/a.md', 'notes/renamed.md']])
   })
 
-  it('a heal of a closed note just announces (routes still follow)', () => {
-    const { noteMove, moves } = setup()
+  it('a heal of a closed note carries the path states and announces', () => {
+    const { noteMove, moves, carried } = setup()
 
     noteMove.followHealedMove('notes/a.md', 'notes/renamed.md')
 
+    expect(carried).toEqual([['notes/a.md', 'notes/renamed.md']])
     expect(moves).toEqual([['notes/a.md', 'notes/renamed.md']])
   })
 })
