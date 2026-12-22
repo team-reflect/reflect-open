@@ -27,12 +27,12 @@ public final class IPCRoute: SchemeRoute {
   public let pathPrefix = "/__ipc/"
 
   private let dispatch: Dispatch
-  private let shellCommands: [ShellCommandName: ShellCommand]
+  private let shellCommands: [ShellCommands.Tag: ShellCommand]
   private let callers: TrustedCallers
 
   public init(
     dispatch: @escaping Dispatch,
-    shellCommands: [ShellCommandName: ShellCommand],
+    shellCommands: [ShellCommands.Tag: ShellCommand],
     callers: TrustedCallers = TrustedCallers()
   ) {
     self.dispatch = dispatch
@@ -81,7 +81,7 @@ public final class IPCRoute: SchemeRoute {
   }
 
   private func run(_ command: String, _ request: ShellRequest) async -> CoreReply {
-    if let name = ShellCommandName(rawValue: command), let shellCommand = shellCommands[name] {
+    if let name = ShellCommands.Tag(rawValue: command), let shellCommand = shellCommands[name] {
       return await shellCommand(request)
     }
     if command.hasPrefix("host.") || command.hasPrefix("plugin:") {

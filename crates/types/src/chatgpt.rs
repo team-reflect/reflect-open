@@ -4,7 +4,6 @@ use serde::Serialize;
 
 /// A started sign-in: the attempt to finish and the page to open.
 #[derive(Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatGptSignInStarted {
     pub attempt_id: String,
@@ -13,7 +12,6 @@ pub struct ChatGptSignInStarted {
 
 /// The account a sign-in connected.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatGptAccount {
     pub email: String,
@@ -24,7 +22,6 @@ pub struct ChatGptAccount {
 
 /// A valid access token and whether it may use the plan.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatGptToken {
     pub access_token: String,
@@ -33,7 +30,6 @@ pub struct ChatGptToken {
 
 /// One model the account lists.
 #[derive(Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatGptModel {
     pub id: String,

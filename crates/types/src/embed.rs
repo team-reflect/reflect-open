@@ -6,7 +6,6 @@ use serde::Serialize;
 /// starts (cache probing, or a cached model that skips downloading); after
 /// the last byte it stays at 100% through the model-load phase.
 #[derive(Clone, Copy, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct EmbedProgress {
     pub downloaded: u64,
@@ -14,7 +13,6 @@ pub struct EmbedProgress {
 }
 
 #[derive(Clone, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
@@ -28,7 +26,6 @@ pub enum EmbedStatus {
     /// report the same progress.
     Loading {
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[cfg_attr(feature = "codegen", specta(type = EmbedProgress))]
         progress: Option<EmbedProgress>,
     },
     /// `embed_query` and `embed_note_chunks` are ready; `model` is recorded per

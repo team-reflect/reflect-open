@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 /// The directories and user agent a native shell starts the core with.
 #[derive(Debug, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CoreStartConfig {
     pub app_data_dir: Option<String>,
@@ -14,7 +13,6 @@ pub struct CoreStartConfig {
 
 /// The answer to a `reflect-asset` request.
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -36,7 +34,6 @@ pub enum AssetResolveReply {
 
 /// The first and last byte of a single-range `Range` header.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 pub struct ByteRange {
     pub start: u64,
     pub end: u64,

@@ -7,7 +7,6 @@ use crate::FileChange;
 /// The storage locations available to the mobile graph, as the onboarding
 /// screen and `GraphProvider` consume them.
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct MobileStorageInfo {
     /// The app-sandbox `Documents/` directory — always available, never
@@ -29,7 +28,6 @@ pub struct MobileStorageInfo {
 
 /// iCloud availability as desktop onboarding and settings consume it.
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct IcloudStatus {
     /// True when the app can reach its iCloud Drive container (entitled
@@ -47,7 +45,6 @@ pub struct IcloudStatus {
 
 /// What one sweep did.
 #[derive(Debug, Default, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct IcloudSweepOutcome {
     /// Every file the sweep changed on disk — reindex these directly.
@@ -60,7 +57,6 @@ pub struct IcloudSweepOutcome {
 
 /// How much of the graph a sweep checks for unresolved versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum SweepScope {
     /// Check every note, and run the store-housekeeping passes. Used on
