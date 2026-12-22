@@ -205,12 +205,11 @@ export class TaskCommands {
    * the note at `notePath`. The rows take the tasks the write left. Rejects
    * when the write fails.
    */
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): `toggleAt` has one caller, `TaskService.toggleSnippetTask`. Its failure labels are still "Completing task" / "Reopening task", and the `stale` error says "task is no longer in the note". A square checkbox is not a task in this app (the What's New text calls it a checklist item). Use wording that fits both, or pick the label from the item kind.
   async toggleAt(notePath: string, locator: TaskLocator): Promise<void> {
     const { generation } = requireGraphSession(this.#deps.graphSession)
     const store = this.#deps.store()
     const result = await this.write(generation, notePath, [
-      { kind: 'toggleCheckbox', task: toTaskLocator(locator) },
+      { kind: 'toggle', task: toTaskLocator(locator) },
     ])
     store.landCommit(notePath, result, null)
   }

@@ -50,7 +50,9 @@ function hasPath(task: TaskSnapshot, astPath: MarkdownAstPath): boolean {
  * `write` a test replaces. It answers the `index_tasks` reads of
  * `database` with the rows the test supplies, and it makes the result of a
  * write over the tasks it last served. A read that started before a write
- * carries an older index seq than the write.
+ * carries an older index seq than the write. It models round tasks only: an
+ * edit whose locator names a square checkbox matches no task and changes
+ * nothing.
  */
 export class TestTaskIndex {
   readonly #notes = new Map<string, TaskSnapshot[]>()
@@ -89,7 +91,9 @@ export class TestTaskIndex {
     const before = this.#notes.get(notePath) ?? []
     const moved = before.map((from): TaskMove => {
       const to = edits.reduce<TaskSnapshot | null>((task, edit) => {
-        return edit.kind !== 'insert' && hasPath(from, edit.task.astPath)
+        return edit.kind !== 'insert' &&
+          edit.task.square !== true &&
+          hasPath(from, edit.task.astPath)
           ? applyItemEdit(task, edit)
           : task
       }, from)
@@ -156,9 +160,7 @@ function applyItemEdit(task: TaskSnapshot | null, edit: TaskEditItem): TaskSnaps
     return null
   }
   switch (edit.kind) {
-    case 'toggle':
-    // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): This fake only knows the round tasks it served, so a `toggleCheckbox` on a square box matches no entry and is silently ignored, while the real `applyTaskEdits` toggles it. The fake and the real edit now disagree for the one case this PR adds. Either model square boxes here or say in the class doc that the fake covers round tasks only.
-    case 'toggleCheckbox': {
+    case 'toggle': {
       return { ...task, checked: !task.checked }
     }
     case 'setMarkdown': {

@@ -7,8 +7,7 @@ import type { MaybePromise } from '@reflect/utils'
  * One change a write makes to a task.
  */
 export type TaskAction =
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): No test reads `toggleCheckbox` from this type (the tasks screen tests filter on `toggle`, `remove`, `toBullet`, `setMarkdown`). If the union only grew to satisfy the type checker, say so in the PR description; otherwise add the test that uses it.
-  | { kind: 'toggle' | 'toggleCheckbox' | 'remove' | 'toBullet' }
+  | { kind: 'toggle' | 'remove' | 'toBullet' }
   | { kind: 'setMarkdown'; markdown: string }
 
 /**

@@ -15,11 +15,16 @@ export interface TaskSnapshot {
 }
 
 /**
- * The address of a task for a write: its place and content in the note text
- * whose hash is `revision`.
+ * The address of a checkbox item for a write: its place and content in the
+ * note text whose hash is `revision`. It names a round task unless `square`
+ * is set.
  */
 export interface TaskLocator extends Pick<TaskSnapshot, 'astPath' | 'markdown' | 'checked'> {
   revision: string
+  /**
+   * The item is a square (`-`, `*`) checkbox, not a round task.
+   */
+  square?: true | undefined
 }
 
 /**
@@ -44,6 +49,8 @@ export function hasSameTaskContent(
  * The address fields of `task`, without the other fields it carries.
  */
 export function toTaskLocator(task: TaskLocator): TaskLocator {
-  const { revision, astPath, markdown, checked } = task
-  return { revision, astPath, markdown, checked }
+  const { revision, astPath, markdown, checked, square } = task
+  return square === true
+    ? { revision, astPath, markdown, checked, square }
+    : { revision, astPath, markdown, checked }
 }

@@ -1,6 +1,6 @@
 import { parseMarkdownAst, type SyntaxNode } from '@meowdown/markdown'
 import { parseBody } from '../markdown/grammar.ts'
-import { getCheckboxItems } from '../markdown/task-project.ts'
+import { getCheckboxItems, isRoundTask } from '../markdown/task-project.ts'
 import type { TaskLocator } from '../markdown/task-model.ts'
 import type { BlockContextSource } from './block-context.ts'
 
@@ -56,9 +56,12 @@ export function createSourceTaskLocator(
   for (const { node, astPath, markdown, checked } of items) {
     const from = node.position?.from
     if (from !== undefined) {
-      // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): "The first `[` after the line start" was safe for `+ [ ]`. It is now relied on for every bullet marker and container. Add a `createSourceTaskLocator` test for a square box inside a blockquote and one nested under an item whose own line holds a `[[link]]`, to prove the offset still lands on the task marker.
       const markerOffset = source.bodyOffset + source.body.indexOf('[', from)
-      locators.set(markerOffset, { revision, astPath, markdown, checked })
+      const locator: TaskLocator = { revision, astPath, markdown, checked }
+      if (!isRoundTask(node)) {
+        locator.square = true
+      }
+      locators.set(markerOffset, locator)
     }
   }
   return (markerOffset) => locators.get(markerOffset)

@@ -79,13 +79,23 @@ function isCheckboxItem(node: MarkdownNode): node is MarkdownListItem {
  * Every round task in the body, in document order.
  */
 export function getRoundTasks(document: MarkdownDocument): TaskEntry[] {
-  return getCheckboxItems(document).filter((entry) => isRoundTask(entry.node))
+  return collectItems(document, isRoundTask)
 }
 
 /**
  * Every checkbox item in the body, round and square, in document order.
  */
 export function getCheckboxItems(document: MarkdownDocument): TaskEntry[] {
+  return collectItems(document, isCheckboxItem)
+}
+
+/**
+ * Every list item in the body that `include` accepts, in document order.
+ */
+function collectItems(
+  document: MarkdownDocument,
+  include: (node: MarkdownNode) => node is MarkdownListItem,
+): TaskEntry[] {
   const breadcrumbsOf = new DefaultMap<MarkdownNode, readonly string[]>(() => [])
   const entries: TaskEntry[] = []
   // The headings above the current document-level block, like an outline.
@@ -104,8 +114,7 @@ export function getCheckboxItems(document: MarkdownDocument): TaskEntry[] {
     const inherited = parent === document ? sectionLabels(sections) : breadcrumbsOf.get(parent)
     const label = node.type === 'listItem' ? getFirstParagraphMarkdown(node) : ''
     breadcrumbsOf.set(node, label === '' ? inherited : [...inherited, label])
-    // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): `getRoundTasks` is the hot path for indexing (`projectTasks`) and for every Tasks view write. It now builds a `TaskEntry` for every square checkbox and then filters them out. A note that is one long `- [ ]` checklist pays for entries nobody reads. Pass the predicate into one shared walk (`collectItems(document, isRoundTask)`) so each caller builds only its own entries.
-    if (isCheckboxItem(node) && isBlockParent(parent)) {
+    if (include(node) && isBlockParent(parent)) {
       entries.push({
         node,
         parent,

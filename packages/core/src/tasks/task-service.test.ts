@@ -462,11 +462,28 @@ describe('snippet tasks', () => {
   it('toggles a square source checkbox', async () => {
     noteFile.set('notes/a.md', '+ [ ] do it\n- [ ] square box\n')
     await tasks.toggleSnippetTask('notes/a.md', {
-      locator: { revision: '', astPath: [1], markdown: 'square box', checked: false },
+      locator: {
+        revision: '',
+        astPath: [1],
+        markdown: 'square box',
+        checked: false,
+        square: true,
+      },
       checked: false,
     })
     expect(noteFile.getWrites('notes/a.md')).toEqual(['+ [ ] do it\n- [x] square box\n'])
     expect(progress.get()).toEqual([])
+  })
+
+  it('labels a failed square checkbox toggle as an item, not a task', async () => {
+    noteFile.set('notes/a.md', '- [x] something else\n')
+    await expect(
+      tasks.toggleSnippetTask('notes/a.md', {
+        locator: { revision: '', astPath: [0], markdown: 'box', checked: false, square: true },
+        checked: false,
+      }),
+    ).rejects.toMatchObject({ kind: 'stale' })
+    expect(progress.findByLabel('Checking item')?.message).toContain('checklist item')
   })
 
   it('reports a failed toggle, labelled for its direction, and rethrows', async () => {
@@ -782,6 +799,7 @@ describe('task list state', () => {
       astPath: [1],
       markdown: 'square',
       checked: false,
+      square: true as const,
     }
 
     await tasks.toggleSnippetTask(A, { locator, checked: false })

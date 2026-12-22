@@ -31,7 +31,7 @@ function toggled(content: string, task: SnippetTask | undefined, revision = 'r1'
   if (!task?.locator) {
     throw new Error('task has no locator')
   }
-  return applyTaskEdits(content, revision, [{ kind: 'toggleCheckbox', task: task.locator }]).source
+  return applyTaskEdits(content, revision, [{ kind: 'toggle', task: task.locator }]).source
 }
 
 describe('extractSnippetTasks', () => {
@@ -102,12 +102,24 @@ describe('extractSnippetTasks', () => {
     const tasks = tasksFor(content)
     expect(tasks).toEqual([
       {
-        locator: { revision: 'r1', astPath: [0, 1], markdown: 'square box', checked: false },
+        locator: {
+          revision: 'r1',
+          astPath: [0, 1],
+          markdown: 'square box',
+          checked: false,
+          square: true,
+        },
         checked: false,
         text: 'square box',
       },
       {
-        locator: { revision: 'r1', astPath: [0, 2], markdown: 'star box', checked: true },
+        locator: {
+          revision: 'r1',
+          astPath: [0, 2],
+          markdown: 'star box',
+          checked: true,
+          square: true,
+        },
         checked: true,
         text: 'star box',
       },
@@ -150,7 +162,7 @@ describe('extractSnippetTasks', () => {
     const content = '- [[Target]] plan\n  - [ ] square box\n'
     const [task] = tasksFor(content)
     expect(() => toggled('- [[Target]] plan\n  - [ ] renamed box\n', task, 'r2')).toThrow(
-      'task is no longer in the note',
+      'checklist item is no longer in the note',
     )
   })
 
@@ -239,8 +251,49 @@ describe('createSourceTaskLocator', () => {
       astPath: [1],
       markdown: 'square',
       checked: false,
+      square: true,
     })
-    expect(locate(content.indexOf('[X]'))).toMatchObject({ astPath: [2], checked: true })
+    expect(locate(content.indexOf('[X]'))).toMatchObject({
+      astPath: [2],
+      checked: true,
+      square: true,
+    })
+  })
+
+  it('locates a square checkbox inside a blockquote', () => {
+    const content = 'intro\n\n> - [ ] quoted square\n> - [x] quoted done\n'
+    const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')
+    expect(locate(content.indexOf('[ ]'))).toEqual({
+      revision: 'r1',
+      astPath: [1, 0],
+      markdown: 'quoted square',
+      checked: false,
+      square: true,
+    })
+    expect(locate(content.indexOf('[x]'))).toMatchObject({ astPath: [1, 1], checked: true })
+  })
+
+  it('locates a square checkbox nested under an item whose line holds a link', () => {
+    const content = '- [ ] see [[Target]]\n  - [ ] child\n- plan [[Other]]\n  * [x] nested\n'
+    const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')
+    expect(locate(content.indexOf('[ ] see'))).toMatchObject({
+      astPath: [0],
+      markdown: 'see [[Target]]',
+    })
+    expect(locate(content.indexOf('[ ] child'))).toEqual({
+      revision: 'r1',
+      astPath: [0, 1],
+      markdown: 'child',
+      checked: false,
+      square: true,
+    })
+    expect(locate(content.indexOf('[x] nested'))).toMatchObject({
+      astPath: [1, 1],
+      markdown: 'nested',
+      checked: true,
+    })
+    expect(locate(content.indexOf('[[Target]]'))).toBeUndefined()
+    expect(locate(content.indexOf('[[Other]]'))).toBeUndefined()
   })
 
   it('returns nothing for an offset that is not a checkbox marker', () => {

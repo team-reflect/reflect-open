@@ -40,13 +40,11 @@ export type InsertPosition =
   | { kind: 'tasksSection' }
 
 /**
- * An edit of one existing round task. `toggleCheckbox` toggles one existing
- * checkbox item, round or square, and locates it among every checkbox item.
+ * An edit of the one existing checkbox item that `task` names: a round task,
+ * or a square checkbox when `task.square` is set.
  */
 export type TaskEditItem =
   | { kind: 'toggle'; task: TaskLocator }
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): The JSDoc above now describes two things in one type: "an edit of one existing round task" and a `toggleCheckbox` exception. Give `toggleCheckbox` its own doc comment on this branch, so the type comment stays true for the other four kinds.
-  | { kind: 'toggleCheckbox'; task: TaskLocator }
   | { kind: 'setMarkdown'; task: TaskLocator; markdown: string }
   | { kind: 'remove'; task: TaskLocator }
   | { kind: 'toBullet'; task: TaskLocator }
@@ -96,7 +94,6 @@ export interface TaskEditResult {
   tasks: readonly TaskSnapshot[]
 }
 
-// FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:33): Architecture: the item kind belongs in the data, not in the verb. `toggleCheckbox` exists only to say "this locator may name a square box", and it costs a second edit kind, a second `locateTasks` pass, and a second `located` map. Put the kind in the locator instead (for example `TaskLocator.square?: true`, set by `createSourceTaskLocator`). Then `applyTaskEdits` resolves every locator in one pass over `getCheckboxItems`, each locator matches only entries of its own kind, and the plain `toggle` edit serves both. `moved`, `tasks`, and `assertTasksSurvive` keep their round filter. This removes `toggleCheckbox`, makes cross-kind relocation and the double toggle impossible, and leaves the Tasks view code untouched because its locators never set the flag.
 /**
  * Apply `edits` to a note and serialize its body once. `revision` is the hash
  * of `source`, or `null` when no file holds that text. Every locator describes
@@ -114,33 +111,30 @@ export function applyTaskEdits(
 
   const checkboxes = getCheckboxItems(document)
   const before = checkboxes.filter((entry) => isRoundTask(entry.node))
+  const squares = checkboxes.filter((entry) => !isRoundTask(entry.node))
   const created: MarkdownListItem[] = []
   // The item this batch inserted after each block.
   const tails = new Map<MarkdownBlock, MarkdownListItem>()
   // Resolve every locator first, then mutate in order.
   const located = locateTasks(
-    before,
+    { round: before, square: squares },
     revision,
     edits.flatMap((edit) => {
-      if (edit.kind === 'toggleCheckbox') {
-        return []
-      }
       if (edit.kind !== 'insert') {
         return [edit.task]
       }
       return edit.at.kind === 'contextEnd' ? [edit.at.task] : []
     }),
   )
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): The two `locateTasks` passes do not know about each other. A stale `toggleCheckbox` locator whose round task is gone can take a square box with the same text and state, and a stale square locator can take a round task, which then changes the Tasks view. `TaskLocator` has no marker, so nothing stops this cross-kind relocation. Before this PR a snippet click in that state refused with `stale`. Record the kind (round or square) in the snippet locator and relocate only among entries of that kind, or add a test that pins this behavior as intended.
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): A batch that holds `toggle` and `toggleCheckbox` for the same round task resolves the node once in each map and toggles it twice. No caller sends such a batch today, but `applyTaskEdits` promises that one batch resolves each locator against the pre-edit tree. Reject the mix or share the `taken` set.
-  const locatedCheckboxes = locateTasks(
-    checkboxes,
-    revision,
-    edits.flatMap((edit) => (edit.kind === 'toggleCheckbox' ? [edit.task] : [])),
-  )
-  const locate = (locator: TaskLocator, among = located): TaskEntry => {
-    return among.get(encodeTaskPath(locator.astPath))!
+  const locate = (locator: TaskLocator): TaskEntry => {
+    return located.get(encodeTaskPath(locator.astPath))!
   }
+  // The square checkboxes this batch edits, whose writes `assertSquaresSurvive` reads back.
+  const editedSquares = new Set(
+    edits.flatMap((edit) => {
+      return edit.kind !== 'insert' && edit.task.square === true ? [locate(edit.task).node] : []
+    }),
+  )
   const mutations = edits.map((edit): (() => void) => {
     if (edit.kind === 'insert') {
       const { at } = edit
@@ -167,7 +161,7 @@ export function applyTaskEdits(
         }
       }
     }
-    const { node } = locate(edit.task, edit.kind === 'toggleCheckbox' ? locatedCheckboxes : located)
+    const { node } = locate(edit.task)
     return () => applyItemEdit(document, node, edit)
   })
   for (const mutate of mutations) {
@@ -191,8 +185,12 @@ export function applyTaskEdits(
   })
 
   const nextBody = serializeBody(document)
-  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): `assertTasksSurvive` reads back round tasks only, so a `toggleCheckbox` write on a square box has no read-back check. `after` and `moved` also hold round tasks only, so the result cannot tell the caller that the square box changed. Check that the toggled square item is still a checkbox item at its path with the new `checked` after `serializeBody`.
-  assertTasksSurvive(nextBody, after)
+  const written = parseMarkdownAst(nextBody)
+  assertTasksSurvive(written, after)
+  assertSquaresSurvive(
+    written,
+    getCheckboxItems(document).filter((entry) => editedSquares.has(entry.node)),
+  )
   const nextSource = source.slice(0, bodyOffset) + nextBody
   return {
     source: nextSource,
@@ -204,22 +202,24 @@ export function applyTaskEdits(
 }
 
 /**
- * The entry each locator names, among `before` in document order, by the
- * path of the locator. A locator read at `revision`, the hash of the text
- * the entries come from, names the entry at its path. Any other locator
- * names the entry at its path when that entry has its content, else the
- * entry with its content that is nearest to its path in document order, the
- * earlier one of two equally near. Locators with different paths name
- * different entries: the nearest entry goes to the first locator in order.
+ * The entry each locator names, by the path of the locator, among the
+ * entries of its kind in document order: `square` for a square locator,
+ * else `round`. A locator read at `revision`, the hash of the text the
+ * entries come from, names the entry at its path. Any other locator names
+ * the entry at its path when that entry has its content, else the entry with
+ * its content that is nearest to its path in document order, the earlier one
+ * of two equally near. Locators with different paths name different
+ * entries: the nearest entry goes to the first locator in order.
  */
 function locateTasks(
-  before: readonly TaskEntry[],
+  entries: { round: readonly TaskEntry[]; square: readonly TaskEntry[] },
   revision: string | null,
   locators: readonly TaskLocator[],
 ): Map<string, TaskEntry> {
   const located = new Map<string, TaskEntry>()
   const moved: TaskLocator[] = []
   for (const locator of locators) {
+    const before = locator.square === true ? entries.square : entries.round
     const atPath = before.find((entry) => isSameTaskPath(entry.astPath, locator.astPath))
     if (
       atPath !== undefined &&
@@ -236,6 +236,7 @@ function locateTasks(
     if (located.has(key)) {
       continue
     }
+    const before = locator.square === true ? entries.square : entries.round
     const position = before.filter((entry) => {
       return compareTaskPaths(entry.astPath, locator.astPath) < 0
     }).length
@@ -251,9 +252,10 @@ function locateTasks(
       }
     }
     if (nearest === undefined) {
+      const item = locator.square === true ? 'checklist item' : 'task'
       throw new NoteEditError(
         'stale',
-        `task is no longer in the note: ${JSON.stringify(locator.markdown)}`,
+        `${item} is no longer in the note: ${JSON.stringify(locator.markdown)}`,
       )
     }
     located.set(key, nearest)
@@ -280,8 +282,7 @@ function applyItemEdit(
 ): void {
   const { parent, index } = requireAttached(document, node)
   switch (edit.kind) {
-    case 'toggle':
-    case 'toggleCheckbox': {
+    case 'toggle': {
       node.checked = !node.checked
       if (!node.checked) {
         delete node.taskMarker
@@ -329,8 +330,8 @@ function setFirstParagraph(item: MarkdownListItem, markdown: string): void {
 /**
  * The written bytes must read back with the same tasks at the same paths.
  */
-function assertTasksSurvive(body: string, expected: readonly TaskEntry[]): void {
-  const actual = getRoundTasks(parseMarkdownAst(body))
+function assertTasksSurvive(written: MarkdownDocument, expected: readonly TaskEntry[]): void {
+  const actual = getRoundTasks(written)
   const survives =
     actual.length === expected.length &&
     actual.every((entry, i) => {
@@ -346,5 +347,23 @@ function assertTasksSurvive(body: string, expected: readonly TaskEntry[]): void 
       'invalidContent',
       'This text cannot be saved as one task. Remove the line that starts a new block and try again.',
     )
+  }
+}
+
+/**
+ * The written bytes must read back with each of `expected`, the edited square
+ * checkboxes, still a square checkbox at its path with its content.
+ */
+function assertSquaresSurvive(written: MarkdownDocument, expected: readonly TaskEntry[]): void {
+  if (expected.length === 0) {
+    return
+  }
+  const actual = getCheckboxItems(written)
+  const survives = expected.every((wanted) => {
+    const entry = actual.find((candidate) => isSameTaskPath(candidate.astPath, wanted.astPath))
+    return entry !== undefined && !isRoundTask(entry.node) && hasSameTaskContent(entry, wanted)
+  })
+  if (!survives) {
+    throw new NoteEditError('invalidContent', 'This checklist item cannot be saved.')
   }
 }

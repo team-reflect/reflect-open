@@ -85,6 +85,17 @@ export interface TaskService extends Store<TaskStoreView> {
   ): Promise<void>
 }
 
+/**
+ * The progress label of a snippet checkbox toggle, by item kind and the state
+ * before the click.
+ */
+function toggleLabel(locator: TaskLocator, checked: boolean): string {
+  if (locator.square === true) {
+    return checked ? 'Unchecking item' : 'Checking item'
+  }
+  return checked ? 'Reopening task' : 'Completing task'
+}
+
 function sessionKey(session: GraphSession | null): string | null {
   return session === null ? null : `${session.generation}:${session.root}`
 }
@@ -208,7 +219,7 @@ class TaskServiceImpl implements TaskService {
     try {
       await this.commands.toggleAt(notePath, task.locator)
     } catch (cause) {
-      progress.fail(task.checked ? 'Reopening task' : 'Completing task', errorMessage(cause))
+      progress.fail(toggleLabel(task.locator, task.checked), errorMessage(cause))
       throw cause
     }
   }
