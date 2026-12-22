@@ -67,16 +67,14 @@ export interface TaskService extends Store<TaskStoreView> {
   includeCompleted(): Unlisten
   readonly commands: TaskCommands
   /**
-   * The clicked snippet checkbox against the anchor for the same index. The
-   * view and the anchors enumerate the same markdown independently (see
-   * `extractSnippetTasks`), so index, state, and first-line text must all
-   * agree, and the anchor must have a source item. A mismatch means the two
-   * walks drifted: it is reported as a failed operation and answers `null`.
+   * The source locator of a clicked snippet checkbox, from the anchor for the
+   * same index. The view and the anchors enumerate the same markdown
+   * independently (see `extractSnippetTasks`), so index, state, and
+   * first-line text must all agree, and the anchor must have a source item. A
+   * mismatch means the two walks drifted: it is reported as a failed
+   * operation and answers `null`.
    */
-  resolveSnippetTask(
-    tasks: readonly SnippetTask[],
-    click: SnippetTaskClick,
-  ): (SnippetTask & { locator: TaskLocator }) | null
+  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): TaskLocator | null
   /**
    * Write a backlink-snippet checkbox click through to the source note: one
    * {@link TaskCommands.toggleAt} of `locator`, or nothing when no graph
@@ -190,10 +188,7 @@ class TaskServiceImpl implements TaskService {
     }
   }
 
-  resolveSnippetTask(
-    tasks: readonly SnippetTask[],
-    click: SnippetTaskClick,
-  ): (SnippetTask & { locator: TaskLocator }) | null {
+  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): TaskLocator | null {
     const anchor = tasks[click.index]
     if (
       anchor === undefined ||
@@ -207,7 +202,7 @@ class TaskServiceImpl implements TaskService {
       )
       return null
     }
-    return { ...anchor, locator: anchor.locator }
+    return anchor.locator
   }
 
   async toggleSnippetTask(notePath: string, locator: TaskLocator): Promise<void> {

@@ -40,11 +40,11 @@ export function useSnippetTaskToggle(
         return
       }
       // A drifted click answers null, already reported.
-      const anchor = taskService.resolveSnippetTask(tasks, payload)
-      if (anchor === null) {
+      const locator = taskService.resolveSnippetTask(tasks, payload)
+      if (locator === null) {
         return
       }
-      mutate({ notePath, locator: anchor.locator })
+      mutate({ notePath, locator })
     },
     [notePath, tasks, isPending, mutate, taskService],
   )

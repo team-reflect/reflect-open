@@ -424,7 +424,7 @@ describe('snippet tasks', () => {
 
   it('resolves a click whose index, state and text all match its anchor', () => {
     expect(tasks.resolveSnippetTask(anchors, { index: 0, checked: false, text: 'do it' })).toEqual(
-      anchors[0],
+      anchors[0]!.locator,
     )
     expect(progress.get()).toEqual([])
   })
