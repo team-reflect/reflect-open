@@ -322,6 +322,15 @@ describe('getSuggestedBacklinks', () => {
     expect(mentions.map((mention) => mention.sourcePath)).toEqual(['notes/source.md'])
   })
 
+  it('skips a one-character unsegmented name the target stores decomposed', async () => {
+    const { service } = setup([
+      { path: 'notes/ga.md', markdown: `# ${'ガ'.normalize('NFD')}\n` },
+      { path: 'notes/diary.md', markdown: '今日はガを見た。\n' },
+    ])
+
+    expect(await service.getSuggestedBacklinks('notes/ga.md')).toEqual([])
+  })
+
   it('finds names in unsegmented scripts, which the full-text index cannot', async () => {
     const { service } = setup([
       { path: 'notes/tanaka.md', markdown: '# 田中\n' },
@@ -379,6 +388,25 @@ describe('linkMention', () => {
     ).rejects.toThrow('The note has changed')
 
     expect(files.files().get('notes/source.md')).toBe('We all talked to Acme today.\n')
+    expect(progress.findByLabel('Linking mention')).toMatchObject({ status: 'failed' })
+  })
+
+  it('refuses when the source has linked the note since the list loaded', async () => {
+    const { service, files, progress } = setup([
+      { path: 'notes/acme.md', markdown: '# Acme\n' },
+      { path: 'notes/source.md', markdown: 'Talked to Acme today.\n' },
+    ])
+    const [entry] = await service.getSuggestedBacklinks('notes/acme.md')
+    if (entry === undefined) {
+      throw new Error('expected a mention')
+    }
+    files.set('notes/source.md', 'Talked to Acme today.\n\nSee [[Acme]].\n')
+
+    await expect(
+      service.linkMention('notes/acme.md', entry.sourcePath, entry.mention),
+    ).rejects.toThrow('That note already links here.')
+
+    expect(files.files().get('notes/source.md')).toBe('Talked to Acme today.\n\nSee [[Acme]].\n')
     expect(progress.findByLabel('Linking mention')).toMatchObject({ status: 'failed' })
   })
 

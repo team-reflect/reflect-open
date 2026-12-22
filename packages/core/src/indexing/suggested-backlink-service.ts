@@ -137,6 +137,7 @@ function linksTo(sourcePath: string, content: string, target: TargetAddress): bo
  */
 const MENTION_MOVED = 'The note has changed — try again in a moment.'
 const NOT_LINKABLE = 'This note can no longer be linked by that name.'
+const ALREADY_LINKED = 'That note already links here.'
 
 class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
   readonly #deps: SuggestedBacklinkServiceDeps
@@ -184,7 +185,8 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
   async linkMention(path: string, sourcePath: string, mention: NoteMention): Promise<void> {
     try {
       const { generation } = requireGraphSession(this.#deps.graphSession)
-      const names = (await this.#targetAddress(path))?.names ?? []
+      const target = await this.#targetAddress(path)
+      const names = target?.names ?? []
       // The target was renamed (or a name became ambiguous) since the list
       // loaded: the source is fine, the spelling no longer opens this note.
       if (!names.some((name) => foldKey(name) === foldKey(mention.text))) {
@@ -193,6 +195,10 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
       await this.#deps.noteDocuments.commitSourceEdit(
         sourcePath,
         (source) => {
+          // Linked elsewhere since the list loaded: a fresh list drops the source.
+          if (target !== null && linksTo(sourcePath, source, target)) {
+            throw new AppError('notFound', ALREADY_LINKED)
+          }
           const current = findNoteMentions(prepareBlockContext(source), names).find((found) => {
             return found.from === mention.from && found.text === mention.text
           })
@@ -227,7 +233,8 @@ class SuggestedBacklinkServiceImpl implements SuggestedBacklinkService {
       if (
         !byKey.has(key) &&
         winnerAddressesPath(path, winners.get(key)) &&
-        [...trimmed].length >=
+        // Count the composed form, so a decomposed spelling isn't longer than it looks.
+        [...trimmed.normalize('NFC')].length >=
           (containsUnsegmentedScript(trimmed) ? MIN_UNSEGMENTED_NAME_LENGTH : MIN_NAME_LENGTH) &&
         hasSearchableChar(trimmed) &&
         readsAsPlainName(trimmed, key)
