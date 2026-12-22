@@ -27,11 +27,11 @@ function tasksFor(content: string, link = '[[Target]]'): SnippetTask[] {
   )
 }
 
-function toggled(content: string, task: SnippetTask | undefined): string {
+function toggled(content: string, task: SnippetTask | undefined, revision = 'r1'): string {
   if (!task?.locator) {
     throw new Error('task has no locator')
   }
-  return applyTaskEdits(content, 'r1', [{ kind: 'toggle', task: task.locator }]).source
+  return applyTaskEdits(content, revision, [{ kind: 'toggleCheckbox', task: task.locator }]).source
 }
 
 describe('extractSnippetTasks', () => {
@@ -97,11 +97,61 @@ describe('extractSnippetTasks', () => {
     expect(toggled(content, task)).toContain('+ [x] deep task')
   })
 
-  it('leaves square GFM checkboxes without a locator', () => {
+  it('anchors square GFM checkboxes to their source locators', () => {
     const content = '- [[Target]] plan\n  - [ ] square box\n  * [x] star box\n'
     const tasks = tasksFor(content)
-    expect(tasks.map((task) => task.locator)).toEqual([null, null])
-    expect(tasks.map((task) => task.checked)).toEqual([false, true])
+    expect(tasks).toEqual([
+      {
+        locator: { revision: 'r1', astPath: [0, 1], markdown: 'square box', checked: false },
+        checked: false,
+        text: 'square box',
+      },
+      {
+        locator: { revision: 'r1', astPath: [0, 2], markdown: 'star box', checked: true },
+        checked: true,
+        text: 'star box',
+      },
+    ])
+    expect(toggled(content, tasks[0])).toBe(
+      '- [[Target]] plan\n  - [x] square box\n  * [x] star box\n',
+    )
+    expect(toggled(content, tasks[1])).toBe(
+      '- [[Target]] plan\n  - [ ] square box\n  * [ ] star box\n',
+    )
+  })
+
+  it('toggles the clicked box of a snippet that mixes round and square checkboxes', () => {
+    const content = '- [[Target]] plan\n  + [ ] round one\n  - [ ] square\n  + [ ] round two\n'
+    const tasks = tasksFor(content)
+    expect(tasks.map((task) => task.text)).toEqual(['round one', 'square', 'round two'])
+    expect(tasks.map((task) => task.locator?.astPath)).toEqual([
+      [0, 1],
+      [0, 2],
+      [0, 3],
+    ])
+    expect(toggled(content, tasks[1])).toBe(
+      '- [[Target]] plan\n  + [ ] round one\n  - [x] square\n  + [ ] round two\n',
+    )
+    expect(toggled(content, tasks[2])).toBe(
+      '- [[Target]] plan\n  + [ ] round one\n  - [ ] square\n  + [x] round two\n',
+    )
+  })
+
+  it('toggles a square checkbox that moved after the snippet was read', () => {
+    const content = '- [[Target]] plan\n  - [ ] square box\n'
+    const [task] = tasksFor(content)
+    const changed = '- new first line\n- [[Target]] plan\n  - [ ] square box\n'
+    expect(toggled(changed, task, 'r2')).toBe(
+      '- new first line\n- [[Target]] plan\n  - [x] square box\n',
+    )
+  })
+
+  it('refuses to toggle a square checkbox that is gone from the note', () => {
+    const content = '- [[Target]] plan\n  - [ ] square box\n'
+    const [task] = tasksFor(content)
+    expect(() => toggled('- [[Target]] plan\n  - [ ] renamed box\n', task, 'r2')).toThrow(
+      'task is no longer in the note',
+    )
   })
 
   it('counts checkboxes in document order, nested after their parent', () => {
@@ -114,10 +164,14 @@ describe('extractSnippetTasks', () => {
   it('skips a task marker in an ordered list, matching the rendered checkboxes', () => {
     // meowdown keeps `1. [ ]` as literal paragraph text (flat-list has a single
     // kind), so it renders no checkbox and must not claim an index.
-    const content = '- [[Target]] plan\n  1. [ ] ordered pseudo-task\n  + [ ] real task\n'
+    const content =
+      '- [[Target]] plan\n  1. [ ] ordered pseudo-task\n  + [ ] real task\n  - [ ] square\n'
     const tasks = tasksFor(content)
-    expect(tasks.map((task) => task.text)).toEqual(['real task'])
-    expect(tasks[0]?.locator?.astPath).toEqual([0, 2])
+    expect(tasks.map((task) => task.text)).toEqual(['real task', 'square'])
+    expect(tasks.map((task) => task.locator?.astPath)).toEqual([
+      [0, 2],
+      [0, 3],
+    ])
   })
 
   it('ignores checkbox-looking text in code', () => {
@@ -177,10 +231,22 @@ describe('createSourceTaskLocator', () => {
     })
   })
 
-  it('returns nothing for an offset that is not a round task marker', () => {
-    const content = '+ [ ] top\n- [ ] square\n'
+  it('locates square checkboxes', () => {
+    const content = '+ [ ] top\n\n- [ ] square\n* [X] star\n'
     const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')
-    expect(locate(content.indexOf('[ ] square'))).toBeUndefined()
+    expect(locate(content.indexOf('[ ] square'))).toEqual({
+      revision: 'r1',
+      astPath: [1],
+      markdown: 'square',
+      checked: false,
+    })
+    expect(locate(content.indexOf('[X]'))).toMatchObject({ astPath: [2], checked: true })
+  })
+
+  it('returns nothing for an offset that is not a checkbox marker', () => {
+    const content = '+ [ ] top\n\n1. [ ] ordered\n'
+    const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')
+    expect(locate(content.indexOf('[ ] ordered'))).toBeUndefined()
     expect(locate(0)).toBeUndefined()
   })
 })

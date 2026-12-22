@@ -156,7 +156,8 @@ function applyItemEdit(task: TaskSnapshot | null, edit: TaskEditItem): TaskSnaps
     return null
   }
   switch (edit.kind) {
-    case 'toggle': {
+    case 'toggle':
+    case 'toggleCheckbox': {
       return { ...task, checked: !task.checked }
     }
     case 'setMarkdown': {

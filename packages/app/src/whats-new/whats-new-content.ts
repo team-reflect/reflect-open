@@ -24,6 +24,14 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
+  '0.24.0': [
+    {
+      id: 'backlink-square-checkboxes',
+      title: 'Check off checklists from backlinks',
+      body: 'Square checkboxes in Incoming backlinks can now be checked and unchecked, like tasks.',
+      platforms: ALL_PLATFORMS,
+    },
+  ],
   '0.23.0': [
     {
       id: 'faster-git-sync',

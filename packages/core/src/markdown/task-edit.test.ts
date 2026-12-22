@@ -156,6 +156,61 @@ describe('applyTaskEdits: toggle', () => {
   })
 })
 
+describe('applyTaskEdits: toggleCheckbox', () => {
+  const source = '+ [ ] round\n- [ ] square\n* [X] star\n1. [ ] ordered\n'
+  const at = (astPath: number[], markdown: string, checked = false): TaskLocator => {
+    return { revision: sha256HexSync(source), astPath, markdown, checked }
+  }
+
+  it('toggles a square checkbox and reports only the round tasks', () => {
+    const result = applyEdits(source, [{ kind: 'toggleCheckbox', task: at([1], 'square') }])
+    expect(result.source).toBe('+ [ ] round\n- [x] square\n* [X] star\n1. [ ] ordered\n')
+    expect(result.moved.map(({ from, to }) => [from.astPath, to?.astPath, to?.checked])).toEqual([
+      [[0], [0], false],
+    ])
+    expect(result.tasks.map((task) => task.markdown)).toEqual(['round'])
+  })
+
+  it('unchecks a square checkbox with an uppercase marker', () => {
+    expect(
+      applyEdits(source, [{ kind: 'toggleCheckbox', task: at([2], 'star', true) }]).source,
+    ).toBe('+ [ ] round\n- [ ] square\n* [ ] star\n1. [ ] ordered\n')
+  })
+
+  it('toggles a round task', () => {
+    const result = applyEdits(source, [{ kind: 'toggleCheckbox', task: at([0], 'round') }])
+    expect(result.source).toBe('+ [x] round\n- [ ] square\n* [X] star\n1. [ ] ordered\n')
+    expect(movedFrom(result, [0])).toMatchObject({ checked: true })
+  })
+
+  it('relocates a square checkbox that moved since its locator was read', () => {
+    const stale = { ...at([1], 'square'), revision: 'older' }
+    expect(applyEdits(`intro\n\n${source}`, [{ kind: 'toggleCheckbox', task: stale }]).source).toBe(
+      'intro\n\n+ [ ] round\n- [x] square\n* [X] star\n1. [ ] ordered\n',
+    )
+  })
+
+  it('refuses a square checkbox that is gone', () => {
+    const gone = { ...at([1], 'renamed'), revision: 'older' }
+    expect(() => applyEdits(source, [{ kind: 'toggleCheckbox', task: gone }])).toThrow(
+      expect.objectContaining({ kind: 'stale' }),
+    )
+  })
+
+  it('never reaches the text of an ordered item', () => {
+    const ordered = { ...at([3], '[ ] ordered'), revision: 'older' }
+    expect(() => applyEdits(source, [{ kind: 'toggleCheckbox', task: ordered }])).toThrow(
+      expect.objectContaining({ kind: 'stale' }),
+    )
+  })
+
+  it('keeps toggle to round tasks', () => {
+    expect(() => applyEdits(source, [{ kind: 'toggle', task: at([1], 'square') }])).toThrow(
+      expect.objectContaining({ kind: 'stale' }),
+    )
+  })
+})
+
 describe('applyTaskEdits: setMarkdown', () => {
   it('replaces the paragraph, keeping bullet, marker, and an uppercase [X]', () => {
     const source = '+ [X] done\n+ [ ] other\n'

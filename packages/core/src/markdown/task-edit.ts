@@ -19,7 +19,13 @@ import {
 } from './list-insert.ts'
 import { hasSameTaskContent, type TaskLocator, type TaskSnapshot } from './task-model.ts'
 import { compareTaskPaths, encodeTaskPath, isSameTaskPath } from './task-path.ts'
-import { getRoundTasks, toTaskSnapshot, type TaskEntry } from './task-project.ts'
+import {
+  getCheckboxItems,
+  getRoundTasks,
+  isRoundTask,
+  toTaskSnapshot,
+  type TaskEntry,
+} from './task-project.ts'
 
 export type InsertPosition =
   /**
@@ -34,10 +40,12 @@ export type InsertPosition =
   | { kind: 'tasksSection' }
 
 /**
- * An edit of one existing round task.
+ * An edit of one existing round task. `toggleCheckbox` toggles one existing
+ * checkbox item, round or square, and locates it among every checkbox item.
  */
 export type TaskEditItem =
   | { kind: 'toggle'; task: TaskLocator }
+  | { kind: 'toggleCheckbox'; task: TaskLocator }
   | { kind: 'setMarkdown'; task: TaskLocator; markdown: string }
   | { kind: 'remove'; task: TaskLocator }
   | { kind: 'toBullet'; task: TaskLocator }
@@ -102,7 +110,8 @@ export function applyTaskEdits(
 ): TaskEditResult {
   const { document, bodyOffset } = parseEditable(source)
 
-  const before = getRoundTasks(document)
+  const checkboxes = getCheckboxItems(document)
+  const before = checkboxes.filter((entry) => isRoundTask(entry.node))
   const created: MarkdownListItem[] = []
   // The item this batch inserted after each block.
   const tails = new Map<MarkdownBlock, MarkdownListItem>()
@@ -111,14 +120,22 @@ export function applyTaskEdits(
     before,
     revision,
     edits.flatMap((edit) => {
+      if (edit.kind === 'toggleCheckbox') {
+        return []
+      }
       if (edit.kind !== 'insert') {
         return [edit.task]
       }
       return edit.at.kind === 'contextEnd' ? [edit.at.task] : []
     }),
   )
-  const locate = (locator: TaskLocator): TaskEntry => {
-    return located.get(encodeTaskPath(locator.astPath))!
+  const locatedCheckboxes = locateTasks(
+    checkboxes,
+    revision,
+    edits.flatMap((edit) => (edit.kind === 'toggleCheckbox' ? [edit.task] : [])),
+  )
+  const locate = (locator: TaskLocator, among = located): TaskEntry => {
+    return among.get(encodeTaskPath(locator.astPath))!
   }
   const mutations = edits.map((edit): (() => void) => {
     if (edit.kind === 'insert') {
@@ -146,7 +163,7 @@ export function applyTaskEdits(
         }
       }
     }
-    const { node } = locate(edit.task)
+    const { node } = locate(edit.task, edit.kind === 'toggleCheckbox' ? locatedCheckboxes : located)
     return () => applyItemEdit(document, node, edit)
   })
   for (const mutate of mutations) {
@@ -258,7 +275,8 @@ function applyItemEdit(
 ): void {
   const { parent, index } = requireAttached(document, node)
   switch (edit.kind) {
-    case 'toggle': {
+    case 'toggle':
+    case 'toggleCheckbox': {
       node.checked = !node.checked
       if (!node.checked) {
         delete node.taskMarker

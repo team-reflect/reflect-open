@@ -16,10 +16,10 @@ interface SnippetToggleInput {
  * Write a backlink-snippet checkbox click through to the source note, like
  * Reflect Classic's `toggleListChecked`. `TaskService.toggleSnippetTask` is
  * session-aware and staleness-guarded, so an open source note keeps its live
- * buffer and a drifted note refuses instead of toggling the wrong task. Only
- * round `+ [ ]` Reflect tasks carry a locator; a square GFM box stays
- * read-only. There is no optimistic flip: the write reindexes the source,
- * which refreshes the backlinks query and the snippet.
+ * buffer and a drifted note refuses instead of toggling the wrong task. A
+ * checkbox with no locator stays read-only. There is no optimistic flip: the
+ * write reindexes the source, which refreshes the backlinks query and the
+ * snippet.
  */
 export function useSnippetTaskToggle(
   notePath: string,

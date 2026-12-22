@@ -7,7 +7,7 @@ import type { MaybePromise } from '@reflect/utils'
  * One change a write makes to a task.
  */
 export type TaskAction =
-  | { kind: 'toggle' | 'remove' | 'toBullet' }
+  | { kind: 'toggle' | 'toggleCheckbox' | 'remove' | 'toBullet' }
   | { kind: 'setMarkdown'; markdown: string }
 
 /**

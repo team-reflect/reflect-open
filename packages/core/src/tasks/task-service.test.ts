@@ -459,6 +459,16 @@ describe('snippet tasks', () => {
     expect(progress.get()).toEqual([])
   })
 
+  it('toggles a square source checkbox', async () => {
+    noteFile.set('notes/a.md', '+ [ ] do it\n- [ ] square box\n')
+    await tasks.toggleSnippetTask('notes/a.md', {
+      locator: { revision: '', astPath: [1], markdown: 'square box', checked: false },
+      checked: false,
+    })
+    expect(noteFile.getWrites('notes/a.md')).toEqual(['+ [ ] do it\n- [x] square box\n'])
+    expect(progress.get()).toEqual([])
+  })
+
   it('reports a failed toggle, labelled for its direction, and rethrows', async () => {
     noteFile.set('notes/a.md', '+ [x] something else\n')
     await expect(
@@ -763,6 +773,22 @@ describe('task list state', () => {
     await tasks.toggleSnippetTask(A, { locator: rows[0]!, checked: false })
 
     expect(markdowns(tasks.get().open)).toEqual(['two'])
+  })
+
+  it('keeps square checkboxes out of the rows after a backlink snippet toggle', async () => {
+    const { rows } = await subscribed({ [A]: '+ [ ] one\n- [ ] square\n' })
+    const locator = {
+      revision: rows[0]!.revision,
+      astPath: [1],
+      markdown: 'square',
+      checked: false,
+    }
+
+    await tasks.toggleSnippetTask(A, { locator, checked: false })
+
+    expect(markdowns(tasks.get().open)).toEqual(['one'])
+    expect(tasks.get().struck).toEqual([])
+    expect(tasks.get().open?.[0]?.revision).not.toBe(rows[0]!.revision)
   })
 
   it('reads the tasks of the notes a commit names, and of every note when it names none', async () => {

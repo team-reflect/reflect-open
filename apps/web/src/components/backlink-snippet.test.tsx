@@ -11,7 +11,7 @@ import { BacklinkSnippet } from './backlink-snippet.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
- * A context with one round task, one square box, and a nested round task.
+ * A context with one round task, one square box, and another round task.
  * The anchors mirror what `extractSnippetTasks` produces for this markdown
  * (`@reflect/core`'s tests cover that); here they are fixtures so the click
  * wiring is under test.
@@ -30,7 +30,11 @@ function anchors(): SnippetTask[] {
       checked: false,
       text: 'prep agenda',
     },
-    { locator: null, checked: true, text: 'square box' },
+    {
+      locator: { revision: 'r1', astPath: [0, 2], markdown: 'square box', checked: true },
+      checked: true,
+      text: 'square box',
+    },
     {
       locator: { revision: 'r1', astPath: [0, 3], markdown: 'send invite', checked: true },
       checked: true,
@@ -91,13 +95,34 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  it('leaves a square GFM checkbox read-only', async () => {
+  it('writes a square GFM checkbox click through to the source note', async () => {
     const view = await renderSnippet()
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
     expect((boxes[1] as HTMLInputElement).checked).toBe(true)
-    await userEvent.click(boxes[1]!, { force: true })
-    expect(toggleAt).not.toHaveBeenCalled()
+    await userEvent.click(boxes[1]!)
+    await vi.waitFor(() => expect(toggleAt).toHaveBeenCalledTimes(1))
+    expect(toggleAt).toHaveBeenCalledWith('notes/meeting.md', {
+      revision: 'r1',
+      astPath: [0, 2],
+      markdown: 'square box',
+      checked: true,
+    })
     expect(operations.get()).toEqual([])
+    await view.unmount()
+  })
+
+  it('writes a click on a square-only snippet through', async () => {
+    const squareOnly: SnippetTask[] = [
+      {
+        locator: { revision: 'r1', astPath: [0, 1], markdown: 'star box', checked: false },
+        checked: false,
+        text: 'star box',
+      },
+    ]
+    const view = await renderSnippet(squareOnly, '- [[Roadmap]] plan\n  * [ ] star box')
+    await userEvent.click(view.container.querySelector('input[type="checkbox"]')!)
+    await vi.waitFor(() => expect(toggleAt).toHaveBeenCalledTimes(1))
+    expect(toggleAt).toHaveBeenCalledWith('notes/meeting.md', squareOnly[0]!.locator)
     await view.unmount()
   })
 
@@ -123,9 +148,9 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  it('renders checkboxes inert when the snippet has no round tasks', async () => {
-    const squareOnly: SnippetTask[] = [{ locator: null, checked: true, text: 'square box' }]
-    const view = await renderSnippet(squareOnly, '- [[Roadmap]] plan\n  - [x] square box')
+  it('renders checkboxes inert when no checkbox has a source anchor', async () => {
+    const unanchored: SnippetTask[] = [{ locator: null, checked: true, text: 'square box' }]
+    const view = await renderSnippet(unanchored, '- [[Roadmap]] plan\n  - [x] square box')
     const box = view.container.querySelector('input[type="checkbox"]')!
     await userEvent.click(box, { force: true })
     expect(toggleAt).not.toHaveBeenCalled()
