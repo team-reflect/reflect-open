@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build",
+    "build":  "wxt build",
     "build:safari": "wxt build -b safari --mv3",
     "test:node": "vitest run",
     "zip": "WXT_STORE_BUILD=true wxt zip",
