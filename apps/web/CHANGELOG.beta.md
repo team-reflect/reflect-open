@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.23.0...v0.24.0-beta.1) (2026-12-22)
+
+
+### Features
+
+* toggle square checkboxes in snippets ([#2560](https://github.com/team-reflect/reflect-open/issues/2560)) ([64831c2](https://github.com/team-reflect/reflect-open/commit/64831c2ee1987c997bcd7d3141d50759e5162731))
+
+
+### Bug Fixes
+
+* keep a pinned note from showing twice after its file moves ([#2563](https://github.com/team-reflect/reflect-open/issues/2563)) ([073724f](https://github.com/team-reflect/reflect-open/commit/073724f0ebfa176bca7605e5784ca88e55580bfd))
+
 ## [0.23.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.3...v0.23.0-beta.4) (2026-12-22)
 
 
