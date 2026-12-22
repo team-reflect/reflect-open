@@ -5,7 +5,8 @@
   "type": "module",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./build-index-wasm": "./src/build-index-wasm.ts"
   },
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",

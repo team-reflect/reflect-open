@@ -23,6 +23,7 @@ export function defineDesktopProject(project: {
     test: {
       globals: false,
       restoreMocks: true,
+      globalSetup: ['@reflect/vitest-config/build-index-wasm'],
       setupFiles: ['./src/test-utils/setup-console.ts'],
       ...project.test,
     },
