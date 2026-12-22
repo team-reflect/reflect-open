@@ -24,6 +24,7 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
+  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): Check that `0.24.0` is the next marketing version (apps/web is at `0.23.0`). If the next release is a `0.23.x` patch, this item never shows.
   '0.24.0': [
     {
       id: 'backlink-square-checkboxes',

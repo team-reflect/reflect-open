@@ -625,6 +625,7 @@ html:root {
   line-height: inherit;
   letter-spacing: 0;
 }
+/* FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): The PR changes UI behavior (square boxes in snippets now react to hover and click) but the description has no screenshot or recording. Add a short recording of a `- [ ]` toggle in the Incoming backlinks panel. */
 /* A snippet checkbox, round or square, writes its toggle back to the source note. */
 .reflect-backlink-snippet .prosemirror-flat-list[data-list-kind='task'] > .list-marker {
   cursor: pointer;

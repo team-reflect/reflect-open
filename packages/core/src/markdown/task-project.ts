@@ -104,6 +104,7 @@ export function getCheckboxItems(document: MarkdownDocument): TaskEntry[] {
     const inherited = parent === document ? sectionLabels(sections) : breadcrumbsOf.get(parent)
     const label = node.type === 'listItem' ? getFirstParagraphMarkdown(node) : ''
     breadcrumbsOf.set(node, label === '' ? inherited : [...inherited, label])
+    // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): `getRoundTasks` is the hot path for indexing (`projectTasks`) and for every Tasks view write. It now builds a `TaskEntry` for every square checkbox and then filters them out. A note that is one long `- [ ]` checklist pays for entries nobody reads. Pass the predicate into one shared walk (`collectItems(document, isRoundTask)`) so each caller builds only its own entries.
     if (isCheckboxItem(node) && isBlockParent(parent)) {
       entries.push({
         node,

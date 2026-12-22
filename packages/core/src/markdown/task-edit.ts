@@ -45,6 +45,7 @@ export type InsertPosition =
  */
 export type TaskEditItem =
   | { kind: 'toggle'; task: TaskLocator }
+  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): The JSDoc above now describes two things in one type: "an edit of one existing round task" and a `toggleCheckbox` exception. Give `toggleCheckbox` its own doc comment on this branch, so the type comment stays true for the other four kinds.
   | { kind: 'toggleCheckbox'; task: TaskLocator }
   | { kind: 'setMarkdown'; task: TaskLocator; markdown: string }
   | { kind: 'remove'; task: TaskLocator }
@@ -129,6 +130,8 @@ export function applyTaskEdits(
       return edit.at.kind === 'contextEnd' ? [edit.at.task] : []
     }),
   )
+  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): The two `locateTasks` passes do not know about each other. A stale `toggleCheckbox` locator whose round task is gone can take a square box with the same text and state, and a stale square locator can take a round task, which then changes the Tasks view. `TaskLocator` has no marker, so nothing stops this cross-kind relocation. Before this PR a snippet click in that state refused with `stale`. Record the kind (round or square) in the snippet locator and relocate only among entries of that kind, or add a test that pins this behavior as intended.
+  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): A batch that holds `toggle` and `toggleCheckbox` for the same round task resolves the node once in each map and toggles it twice. No caller sends such a batch today, but `applyTaskEdits` promises that one batch resolves each locator against the pre-edit tree. Reject the mix or share the `taken` set.
   const locatedCheckboxes = locateTasks(
     checkboxes,
     revision,
@@ -187,6 +190,7 @@ export function applyTaskEdits(
   })
 
   const nextBody = serializeBody(document)
+  // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): `assertTasksSurvive` reads back round tasks only, so a `toggleCheckbox` write on a square box has no read-back check. `after` and `moved` also hold round tasks only, so the result cannot tell the caller that the square box changed. Check that the toggled square item is still a checkbox item at its path with the new `checked` after `serializeBody`.
   assertTasksSurvive(nextBody, after)
   const nextSource = source.slice(0, bodyOffset) + nextBody
   return {

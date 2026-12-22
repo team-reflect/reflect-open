@@ -56,6 +56,7 @@ export function createSourceTaskLocator(
   for (const { node, astPath, markdown, checked } of items) {
     const from = node.position?.from
     if (from !== undefined) {
+      // FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:26): "The first `[` after the line start" was safe for `+ [ ]`. It is now relied on for every bullet marker and container. Add a `createSourceTaskLocator` test for a square box inside a blockquote and one nested under an item whose own line holds a `[[link]]`, to prove the offset still lands on the task marker.
       const markerOffset = source.bodyOffset + source.body.indexOf('[', from)
       locators.set(markerOffset, { revision, astPath, markdown, checked })
     }
