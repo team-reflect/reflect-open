@@ -132,6 +132,10 @@ export interface NoteRowService extends Store<ReadonlyMap<string, NoteRowOverlay
    */
   reconcileRows(rows: readonly NoteListRowFacts[], options?: NoteRowReconcileOptions): void
   /**
+   * Carry the overlay of `from` to `to`, replacing an overlay `to` holds.
+   */
+  moveOverlay(from: string, to: string): void
+  /**
    * Drop every overlay: graph teardown reclaims memory (correctness is by generation).
    */
   reset(): void
@@ -390,6 +394,17 @@ class NoteRowServiceImpl implements NoteRowService {
     if (changed) {
       this.#entries.set(entries)
     }
+  }
+
+  moveOverlay(from: string, to: string): void {
+    const entry = this.#entries.get().get(from)
+    if (entry === undefined) {
+      return
+    }
+    const entries = new Map(this.#entries.get())
+    entries.delete(from)
+    entries.set(to, entry)
+    this.#entries.set(entries)
   }
 
   reset(): void {
