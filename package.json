@@ -63,7 +63,7 @@
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "simple-git-hooks": "^2.14.0",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.17",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
