@@ -96,6 +96,7 @@ export interface TaskEditResult {
   tasks: readonly TaskSnapshot[]
 }
 
+// FIXME (reviewed by Claude Fable 5.2 2026-12-22 21:33): Architecture: the item kind belongs in the data, not in the verb. `toggleCheckbox` exists only to say "this locator may name a square box", and it costs a second edit kind, a second `locateTasks` pass, and a second `located` map. Put the kind in the locator instead (for example `TaskLocator.square?: true`, set by `createSourceTaskLocator`). Then `applyTaskEdits` resolves every locator in one pass over `getCheckboxItems`, each locator matches only entries of its own kind, and the plain `toggle` edit serves both. `moved`, `tasks`, and `assertTasksSurvive` keep their round filter. This removes `toggleCheckbox`, makes cross-kind relocation and the double toggle impossible, and leaves the Tasks view code untouched because its locators never set the flag.
 /**
  * Apply `edits` to a note and serialize its body once. `revision` is the hash
  * of `source`, or `null` when no file holds that text. Every locator describes
