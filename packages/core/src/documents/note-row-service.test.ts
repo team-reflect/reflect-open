@@ -290,13 +290,13 @@ describe('reconcileRows', () => {
   })
 })
 
-describe('movePath', () => {
+describe('moveOverlay', () => {
   it('carries a pin overlay to the new path, where the moved index row retires it', () => {
     const { noteRows } = createRows()
     noteRows.setOverlay('notes/01placeholder.md', GEN, { isPinned: true, pinnedOrder: 1024 })
     noteRows.setOverlay('notes/titled.md', GEN, { trashed: true })
 
-    noteRows.movePath('notes/01placeholder.md', 'notes/titled.md')
+    noteRows.moveOverlay('notes/01placeholder.md', 'notes/titled.md')
 
     expect(noteRows.get()).toEqual(
       new Map([['notes/titled.md', { isPinned: true, pinnedOrder: 1024 }]]),

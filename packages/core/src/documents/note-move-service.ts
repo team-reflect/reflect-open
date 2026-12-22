@@ -4,6 +4,7 @@ import type { LoggerService } from '../ports/logger-service.ts'
 import type { IndexStoreService } from '../indexing/index-store-service.ts'
 import { listenNow, type IpcBridgeService } from '../ipc/ipc-service.ts'
 import type { Unlisten } from '../unlisten.ts'
+import type { NoteRowService } from './note-row-service.ts'
 import type { NoteSessionService } from './note-session-types.ts'
 
 /**
@@ -18,24 +19,11 @@ const noteMovedSchema = z.object({ from: z.string(), to: z.string() })
  */
 export type NoteMovedListener = (from: string, to: string) => void
 
-/**
- * In-memory state keyed by note path.
- */
-export interface NotePathState {
-  /**
-   * Carry what `from` holds to `to`.
-   */
-  movePath(from: string, to: string): void
-}
-
 export interface NoteMoveServiceDeps {
   readonly ipc: IpcBridgeService
   readonly indexStore: IndexStoreService
   readonly noteSessions: NoteSessionService
-  /**
-   * Every path-keyed state, the sessions aside, that follows a landed move.
-   */
-  readonly pathStates: readonly NotePathState[]
+  readonly noteRows: NoteRowService
   readonly logger: LoggerService
 }
 
@@ -87,7 +75,7 @@ class NoteMoveServiceImpl implements NoteMoveService {
   }
 
   async moveNote(from: string, to: string, generation: number): Promise<void> {
-    const { indexStore, noteSessions } = this.#deps
+    const { indexStore, noteSessions, noteRows } = this.#deps
     const current = await noteSessions.currentSessionFor(from)
     await current?.flush()
     const owner = noteSessions.moveSession(from, to)
@@ -99,16 +87,16 @@ class NoteMoveServiceImpl implements NoteMoveService {
       }
       throw cause
     }
-    this.#movePathStates(from, to)
+    noteRows.moveOverlay(from, to)
     this.#emitMoved(from, to)
   }
 
   followHealedMove(from: string, to: string): void {
-    const { noteSessions } = this.#deps
+    const { noteSessions, noteRows } = this.#deps
     noteSessions.moveSession(from, to)
     // The file moved outside the app, so its text may have changed too.
     noteSessions.invalidate(to)
-    this.#movePathStates(from, to)
+    noteRows.moveOverlay(from, to)
     this.#emitMoved(from, to)
   }
 
@@ -138,16 +126,6 @@ class NoteMoveServiceImpl implements NoteMoveService {
         logger.warn(`failed to listen for "${NOTE_MOVED_EVENT}"`, cause)
       },
     )
-  }
-
-  #movePathStates(from: string, to: string): void {
-    for (const state of this.#deps.pathStates) {
-      try {
-        state.movePath(from, to)
-      } catch (cause) {
-        this.#deps.logger.error('note path state failed to follow a move:', cause)
-      }
-    }
   }
 
   /**

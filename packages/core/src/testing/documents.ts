@@ -21,6 +21,7 @@ import type {
   NoteSessionEditor,
 } from '../documents/note-session-types.ts'
 import { WritableStore } from '../store.ts'
+import { createNoteRowService } from '../documents/note-row-service.ts'
 import { upsertFrontmatter } from '../markdown/frontmatter.ts'
 import { createTestLoggerService } from './logger.ts'
 import { createTestIndexStoreService } from './index-store.ts'
@@ -384,8 +385,8 @@ export function createTestNoteSessionService(): TestNoteSessionService {
 }
 
 /**
- * The real {@link NoteMoveService} over `ipc`, `indexStore`, `noteSessions`
- * and `logger` (fresh test doubles by default), with no `pathStates` by default.
+ * The real {@link NoteMoveService} over `ipc`, `indexStore`, `noteSessions`,
+ * `noteRows` and `logger` (fresh test doubles by default).
  */
 export function createTestNoteMoveService(
   options?: Partial<NoteMoveServiceDeps>,
@@ -395,7 +396,9 @@ export function createTestNoteMoveService(
       ipc: options?.ipc ?? createTestIpcBridgeService(),
       indexStore: options?.indexStore ?? createTestIndexStoreService(),
       noteSessions: options?.noteSessions ?? createTestNoteSessionService(),
-      pathStates: options?.pathStates ?? [],
+      noteRows:
+        options?.noteRows ??
+        createNoteRowService({ graphSession: new WritableStore({ session: null }) }),
       logger: options?.logger ?? createTestLoggerService(),
     }),
   )

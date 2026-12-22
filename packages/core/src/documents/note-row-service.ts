@@ -134,7 +134,7 @@ export interface NoteRowService extends Store<ReadonlyMap<string, NoteRowOverlay
   /**
    * Carry the overlay of `from` to `to`, replacing an overlay `to` holds.
    */
-  movePath(from: string, to: string): void
+  moveOverlay(from: string, to: string): void
   /**
    * Drop every overlay: graph teardown reclaims memory (correctness is by generation).
    */
@@ -396,7 +396,7 @@ class NoteRowServiceImpl implements NoteRowService {
     }
   }
 
-  movePath(from: string, to: string): void {
+  moveOverlay(from: string, to: string): void {
     const entry = this.#entries.get().get(from)
     if (entry === undefined) {
       return
