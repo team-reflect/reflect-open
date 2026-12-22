@@ -60,7 +60,8 @@ impl SmartSubtransport<Stream> for Subtransport {
             session: Arc::clone(&self.session),
             url: url.to_owned(),
             service,
-            request: Body::Buffered(Vec::new()),
+            request: Vec::new(),
+            sender: None,
             response: None,
         })
     }
@@ -76,16 +77,11 @@ struct Stream {
     session: Arc<Mutex<Session>>,
     url: String,
     service: Service,
-    request: Body,
+    /// The part of the body that is not sent yet.
+    request: Vec<u8>,
+    /// Sends a body over `POST_BUFFER_BYTES` while libgit2 writes it.
+    sender: Option<Sender>,
     response: Option<Reader>,
-}
-
-/// The request body that libgit2 writes.
-enum Body {
-    /// Sent whole on the first read.
-    Buffered(Vec<u8>),
-    /// Sent by `Sender` while libgit2 writes.
-    Streamed(Sender),
 }
 
 impl SmartSubtransportStreamWithContext for Stream {
@@ -119,33 +115,32 @@ impl SmartSubtransportStreamWithContext for Stream {
 
 impl Stream {
     fn finish(&mut self, context: &mut TransportContext<'_>) -> Result<Reader, Error> {
-        match mem::replace(&mut self.request, Body::Buffered(Vec::new())) {
-            Body::Buffered(request) => {
-                self.session
-                    .lock()
-                    .unwrap()
-                    .send(&self.url, self.service, &request, context)
+        let request = mem::take(&mut self.request);
+        match &mut self.sender {
+            Some(sender) => {
+                sender.write(request)?;
+                sender.finish()
             }
-            Body::Streamed(mut sender) => sender.finish(),
+            None => {
+                let mut session = self.session.lock().unwrap();
+                session.send(&self.url, self.service, &request, context)
+            }
         }
     }
 
     fn write(&mut self, data: &[u8], context: &mut TransportContext<'_>) -> Result<(), Error> {
-        match &mut self.request {
-            Body::Buffered(request) if request.len() + data.len() <= POST_BUFFER_BYTES => {
-                request.extend_from_slice(data);
-                Ok(())
-            }
-            Body::Buffered(request) => {
-                let request = mem::take(request);
-                let mut sender = self.start_sender(context)?;
-                sender.write(request)?;
-                sender.write(data.to_vec())?;
-                self.request = Body::Streamed(sender);
-                Ok(())
-            }
-            Body::Streamed(sender) => sender.write(data.to_vec()),
+        self.request.extend_from_slice(data);
+        if self.request.len() <= POST_BUFFER_BYTES {
+            return Ok(());
         }
+        let sender = match &mut self.sender {
+            Some(sender) => sender,
+            None => {
+                let sender = self.start_sender(context)?;
+                self.sender.insert(sender)
+            }
+        };
+        sender.write(mem::take(&mut self.request))
     }
 
     /// Starts a request whose body libgit2 writes later. A probe request
@@ -156,7 +151,7 @@ impl Stream {
         let mut probe = session.send(&self.url, self.service, PROBE, context)?;
         io::copy(&mut probe, &mut io::sink()).map_err(io_error)?;
         let request = session.stream(self.service)?;
-        Sender::start(move |body| request.send(body))
+        Ok(Sender::start(move |body| request.send(body)))
     }
 }
 
@@ -171,22 +166,16 @@ struct Sender {
 
 impl Sender {
     /// Starts `send` on a thread with a body that `write` fills.
-    fn start(
-        send: impl FnOnce(ChunkReader) -> Result<Reader, Error> + Send + 'static,
-    ) -> Result<Self, Error> {
+    fn start(send: impl FnOnce(ChunkReader) -> Result<Reader, Error> + Send + 'static) -> Self {
         let (writer, chunks) = mpsc::sync_channel(0);
         let reader = ChunkReader {
             chunks,
             chunk: io::Cursor::default(),
         };
-        let thread = thread::Builder::new()
-            .name("git2-rustls sender".to_owned())
-            .spawn(move || send(reader))
-            .map_err(io_error)?;
-        Ok(Self {
+        Self {
             writer: Some(writer),
-            thread: Some(thread),
-        })
+            thread: Some(thread::spawn(move || send(reader))),
+        }
     }
 
     /// Closes the body and waits for the response.
@@ -262,9 +251,7 @@ mod tests {
                 .send(io::copy(&mut body, &mut io::sink()).is_err())
                 .unwrap();
             Err(http_error(""))
-        })
-        .ok()
-        .unwrap();
+        });
         (sender, outcome)
     }
 

@@ -118,7 +118,7 @@ impl Process {
         thread::spawn(move || {
             let mut chunk = [0; 4096];
             while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
-                let mut tail = tail.lock().unwrap_or_else(|poison| poison.into_inner());
+                let mut tail = tail.lock().unwrap();
                 tail.extend_from_slice(&chunk[..read]);
                 let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
                 tail.drain(..excess);
@@ -213,11 +213,7 @@ impl Process {
     fn failed(&mut self, error: Option<io::Error>) -> Error {
         let status = self.wait(EXIT_WAIT);
         let _ = self.stderr_done.recv_timeout(STDERR_WAIT);
-        let stderr = self
-            .stderr
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        let stderr: String = String::from_utf8_lossy(&stderr)
+        let stderr: String = String::from_utf8_lossy(&self.stderr.lock().unwrap())
             .chars()
             .filter(|&c| c == '\n' || !(c.is_control() || is_format(c)))
             .collect();

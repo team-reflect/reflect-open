@@ -21,29 +21,21 @@ fn is_advertisement(service: Service) -> bool {
     matches!(service, Service::UploadPackLs | Service::ReceivePackLs)
 }
 
-fn service_path(service: Service) -> &'static str {
+/// The Git program that serves `service`.
+fn program(service: Service) -> &'static str {
     match service {
-        Service::UploadPackLs => "/info/refs?service=git-upload-pack",
-        Service::UploadPack => "/git-upload-pack",
-        Service::ReceivePackLs => "/info/refs?service=git-receive-pack",
-        Service::ReceivePack => "/git-receive-pack",
+        Service::UploadPackLs | Service::UploadPack => "git-upload-pack",
+        Service::ReceivePackLs | Service::ReceivePack => "git-receive-pack",
     }
 }
 
-fn request_type(service: Service) -> &'static str {
-    match service {
-        Service::UploadPackLs | Service::UploadPack => "application/x-git-upload-pack-request",
-        Service::ReceivePackLs | Service::ReceivePack => "application/x-git-receive-pack-request",
-    }
-}
-
-fn response_type(service: Service) -> &'static str {
-    match service {
-        Service::UploadPackLs => "application/x-git-upload-pack-advertisement",
-        Service::UploadPack => "application/x-git-upload-pack-result",
-        Service::ReceivePackLs => "application/x-git-receive-pack-advertisement",
-        Service::ReceivePack => "application/x-git-receive-pack-result",
-    }
+fn response_type(service: Service) -> String {
+    let answer = if is_advertisement(service) {
+        "advertisement"
+    } else {
+        "result"
+    };
+    format!("application/x-{}-{answer}", program(service))
 }
 
 /// A response body that another thread can read.
@@ -90,27 +82,90 @@ struct Remote {
     username: Option<String>,
     /// The username and password of the remote URL, until a request uses them.
     credentials: Option<(String, String)>,
+    /// The `Authorization` header that the remote accepted or will check.
+    authorization: Option<String>,
 }
 
 impl Remote {
     fn parse(url: &str) -> Result<Self, Error> {
-        let mut url = Url::parse(url).map_err(|error| http_error(error.to_string()))?;
+        let url = Url::parse(url).map_err(|error| http_error(error.to_string()))?;
         let decode = |part: &str| percent_decode_str(part).decode_utf8_lossy().into_owned();
         let username = Some(decode(url.username())).filter(|username| !username.is_empty());
         let credentials = username.clone().zip(url.password().map(decode));
         Ok(Self {
-            url: without_credentials(&mut url),
+            url: without_credentials(url),
             username,
             credentials,
+            authorization: None,
         })
     }
 
     fn target(&self, service: Service) -> String {
-        format!(
-            "{}{}",
-            self.url.as_str().trim_end_matches('/'),
-            service_path(service)
-        )
+        let url = self.url.as_str().trim_end_matches('/');
+        let program = program(service);
+        if is_advertisement(service) {
+            format!("{url}/info/refs?service={program}")
+        } else {
+            format!("{url}/{program}")
+        }
+    }
+
+    fn request(&self, target: &str, service: Service) -> ureq::http::request::Builder {
+        let mut request = Request::builder()
+            .uri(target)
+            .header(header::USER_AGENT, USER_AGENT);
+        if let Some(authorization) = &self.authorization {
+            request = request.header(header::AUTHORIZATION, authorization);
+        }
+        if is_advertisement(service) {
+            request.method("GET").header(header::ACCEPT, "*/*")
+        } else {
+            request
+                .method("POST")
+                .header(header::ACCEPT, response_type(service))
+                .header(
+                    header::CONTENT_TYPE,
+                    format!("application/x-{}-request", program(service)),
+                )
+        }
+    }
+
+    /// Moves to the `Location` of the `response` to the request of
+    /// `target`.
+    fn redirect(&mut self, target: &str, response: &Response<ureq::Body>) -> Result<(), Error> {
+        let from = &self.url;
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .and_then(|location| location.to_str().ok())
+            .unwrap_or_default();
+        let moved = Url::parse(target)
+            .and_then(|target| target.join(location))
+            .map_err(|error| http_error(format!("{from} redirects to '{location}': {error}")))?;
+        let moved = without_credentials(moved);
+        // Servers redirect with or without the query of the request.
+        let Some(path) = moved.path().strip_suffix("/info/refs") else {
+            return Err(http_error(format!(
+                "{from} redirects to {moved}, which is not a Git remote"
+            )));
+        };
+        if !matches!(moved.scheme(), "http" | "https")
+            || (from.scheme() == "https" && moved.scheme() != "https")
+        {
+            return Err(http_error(format!(
+                "{from} redirects to {moved}, which is less secure"
+            )));
+        }
+        if moved.origin() != from.origin() {
+            self.authorization = None;
+            self.credentials = None;
+            self.username = None;
+        }
+        let mut url = moved.clone();
+        url.set_path(path);
+        url.set_query(None);
+        self.url = url;
+        Ok(())
     }
 }
 
@@ -118,7 +173,6 @@ impl Remote {
 pub(crate) struct Session {
     agent: ureq::Agent,
     remote: Option<Remote>,
-    authorization: Option<String>,
 }
 
 impl Session {
@@ -126,14 +180,12 @@ impl Session {
         Self {
             agent,
             remote: None,
-            authorization: None,
         }
     }
 
     /// Forgets the remote, so the next connection starts from its own URL.
     pub(crate) fn reset(&mut self) {
         self.remote = None;
-        self.authorization = None;
     }
 
     /// Sends `body` to `service` of the remote at `url` and returns the
@@ -145,25 +197,18 @@ impl Session {
         body: &[u8],
         context: &mut TransportContext<'_>,
     ) -> Result<Reader, Error> {
-        let mut remote = match self.remote.take() {
+        let remote = match &mut self.remote {
             Some(remote) => remote,
-            None => Remote::parse(url)?,
+            None => self.remote.insert(Remote::parse(url)?),
         };
-        let response = self.exchange(&mut remote, service, body, context);
-        self.remote = Some(remote);
-        response
-    }
-
-    fn exchange(
-        &mut self,
-        remote: &mut Remote,
-        service: Service,
-        body: &[u8],
-        context: &mut TransportContext<'_>,
-    ) -> Result<Reader, Error> {
         for _ in 0..MAX_REQUESTS {
             let target = remote.target(service);
-            let response = self.request(&target, service, body)?;
+            let request = remote.request(&target, service);
+            let response = if is_advertisement(service) {
+                run(&self.agent, request.body(()))
+            } else {
+                run(&self.agent, request.body(body))
+            }?;
             match response.status() {
                 StatusCode::OK => return accept(service, response),
                 StatusCode::UNAUTHORIZED => {
@@ -178,7 +223,7 @@ impl Session {
                     };
                     let token = base64::engine::general_purpose::STANDARD
                         .encode(format!("{username}:{password}"));
-                    self.authorization = Some(format!("Basic {token}"));
+                    remote.authorization = Some(format!("Basic {token}"));
                 }
                 StatusCode::MOVED_PERMANENTLY
                 | StatusCode::FOUND
@@ -187,7 +232,7 @@ impl Session {
                 | StatusCode::PERMANENT_REDIRECT
                     if is_advertisement(service) =>
                 {
-                    self.redirect(remote, &target, &response)?;
+                    remote.redirect(&target, &response)?;
                 }
                 status => return Err(fail_with_status(status)),
             }
@@ -205,88 +250,14 @@ impl Session {
             .ok_or_else(|| http_error("the remote is not connected"))?;
         // The remote can refuse the request before the body goes out, as
         // with `post_rpc` in Git.
-        let request = self
-            .start_request(&remote.target(service), service)
+        let request = remote
+            .request(&remote.target(service), service)
             .header(header::EXPECT, "100-continue");
         Ok(Streamed {
             agent: self.agent.clone(),
             request,
             service,
         })
-    }
-
-    fn start_request(&self, target: &str, service: Service) -> ureq::http::request::Builder {
-        let mut request = Request::builder()
-            .uri(target)
-            .header(header::USER_AGENT, USER_AGENT);
-        if let Some(authorization) = &self.authorization {
-            request = request.header(header::AUTHORIZATION, authorization);
-        }
-        if is_advertisement(service) {
-            request.method("GET").header(header::ACCEPT, "*/*")
-        } else {
-            request
-                .method("POST")
-                .header(header::ACCEPT, response_type(service))
-                .header(header::CONTENT_TYPE, request_type(service))
-        }
-    }
-
-    fn request(
-        &self,
-        target: &str,
-        service: Service,
-        body: &[u8],
-    ) -> Result<Response<ureq::Body>, Error> {
-        let request = self.start_request(target, service);
-        if is_advertisement(service) {
-            run(&self.agent, request.body(()))
-        } else {
-            run(&self.agent, request.body(body))
-        }
-    }
-
-    /// Moves `remote` to the `Location` of the `response` to the request of
-    /// `target`.
-    fn redirect(
-        &mut self,
-        remote: &mut Remote,
-        target: &str,
-        response: &Response<ureq::Body>,
-    ) -> Result<(), Error> {
-        let from = &remote.url;
-        let location = response
-            .headers()
-            .get(header::LOCATION)
-            .and_then(|location| location.to_str().ok())
-            .unwrap_or_default();
-        let mut moved = Url::parse(target)
-            .and_then(|target| target.join(location))
-            .map_err(|error| http_error(format!("{from} redirects to '{location}': {error}")))?;
-        let moved = without_credentials(&mut moved);
-        // Servers redirect with or without the query of the request.
-        let Some(path) = moved.path().strip_suffix("/info/refs") else {
-            return Err(http_error(format!(
-                "{from} redirects to {moved}, which is not a Git remote"
-            )));
-        };
-        if !matches!(moved.scheme(), "http" | "https")
-            || (from.scheme() == "https" && moved.scheme() != "https")
-        {
-            return Err(http_error(format!(
-                "{from} redirects to {moved}, which is less secure"
-            )));
-        }
-        if moved.origin() != from.origin() {
-            self.authorization = None;
-            remote.credentials = None;
-            remote.username = None;
-        }
-        let mut url = moved.clone();
-        url.set_path(path);
-        url.set_query(None);
-        remote.url = url;
-        Ok(())
     }
 }
 
@@ -332,7 +303,7 @@ fn run(
 /// The body of a `200` response, when its content type is the one of `service`.
 fn accept(service: Service, response: Response<ureq::Body>) -> Result<Reader, Error> {
     let actual = response.headers().get(header::CONTENT_TYPE);
-    if actual.is_none_or(|actual| actual != response_type(service)) {
+    if actual.is_none_or(|actual| *actual != *response_type(service)) {
         let actual = actual.map(|actual| String::from_utf8_lossy(actual.as_bytes()));
         return Err(http_error(format!(
             "invalid content-type: '{}'",
@@ -367,12 +338,12 @@ fn ask_credentials(
 }
 
 /// Takes the username, the password and the fragment out of `url`.
-fn without_credentials(url: &mut Url) -> Url {
+fn without_credentials(mut url: Url) -> Url {
     // A URL that cannot hold a username holds none.
     let _ = url.set_username("");
     let _ = url.set_password(None);
     url.set_fragment(None);
-    url.clone()
+    url
 }
 
 /// A `401` response that accepts a username and a password.
