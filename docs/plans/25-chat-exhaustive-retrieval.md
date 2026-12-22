@@ -63,7 +63,7 @@ findAll(groups: readonly (readonly string[])[], options: {
   linksTo?: string | null   // notes linking to this title, alias, or date
 }): Promise<
   | { ok: true; hits: RetrievalHit[]; truncated: boolean }
-  | { ok: false; reason: 'unresolvedLink' | 'unsearchableWords' }
+  | { ok: false; reason: 'unresolvedLink' | 'unsearchableWords' | 'reversedRange' }
 >
 ```
 

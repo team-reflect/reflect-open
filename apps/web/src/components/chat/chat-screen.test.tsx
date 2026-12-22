@@ -524,7 +524,7 @@ describe('ChatScreen', () => {
           toolCallId: 'tool-2',
           notes: [],
           truncated: false,
-          error: 'No note has this title.',
+          error: 'No note has this title — check the spelling, or omit linksTo.',
         },
       },
       { type: 'complete', messages: [{ role: 'assistant', content: 'Found it.' }] },
@@ -543,7 +543,9 @@ describe('ChatScreen', () => {
     // A refusal shows its reason, not a misleading "0 notes".
     await expect
       .element(
-        view.getByText(/Couldn't find “Bob” linking to \[\[Andy\]\] — No note has this title\./),
+        view.getByText(
+          /Couldn't find “Bob” linking to \[\[Andy\]\] — No note has this title — check the spelling, or omit linksTo\./,
+        ),
       )
       .toBeInTheDocument()
     // The links come last, past the truncation at this width; the daily chip
