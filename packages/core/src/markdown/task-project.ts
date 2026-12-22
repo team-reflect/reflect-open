@@ -67,7 +67,26 @@ function sectionLabels(sections: readonly Section[]): string[] {
   return sections.map((section) => section.label).filter((label) => label !== '')
 }
 
+/**
+ * A checkbox item: a bullet list item with a task marker, round (`+`) or
+ * square (`-`, `*`). An ordered item's `[ ]` is text, not a checkbox.
+ */
+function isCheckboxItem(node: MarkdownNode): node is MarkdownListItem {
+  return node.type === 'listItem' && node.kind === 'task'
+}
+
 export function getRoundTasks(document: MarkdownDocument): TaskEntry[] {
+  return collectItems(document, isRoundTask)
+}
+
+export function getCheckboxItems(document: MarkdownDocument): TaskEntry[] {
+  return collectItems(document, isCheckboxItem)
+}
+
+function collectItems(
+  document: MarkdownDocument,
+  include: (node: MarkdownNode) => node is MarkdownListItem,
+): TaskEntry[] {
   const breadcrumbsOf = new DefaultMap<MarkdownNode, readonly string[]>(() => [])
   const entries: TaskEntry[] = []
   // The headings above the current document-level block, like an outline.
@@ -86,7 +105,7 @@ export function getRoundTasks(document: MarkdownDocument): TaskEntry[] {
     const inherited = parent === document ? sectionLabels(sections) : breadcrumbsOf.get(parent)
     const label = node.type === 'listItem' ? getFirstParagraphMarkdown(node) : ''
     breadcrumbsOf.set(node, label === '' ? inherited : [...inherited, label])
-    if (isRoundTask(node) && isBlockParent(parent)) {
+    if (include(node) && isBlockParent(parent)) {
       entries.push({
         node,
         parent,
