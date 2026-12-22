@@ -180,16 +180,6 @@ describe('applyTaskEdits: square checkboxes', () => {
     )
   })
 
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. No user action sends this batch: `toggleAt` always sends one edit, and Tasks view edits never carry `square`.
-  it('toggles a round task and a square checkbox in one batch', () => {
-    const result = applyEdits(source, [
-      { kind: 'toggle', task: at([0], 'round') },
-      { kind: 'toggle', task: square([1], 'square') },
-    ])
-    expect(result.source).toBe('+ [x] round\n- [x] square\n* [X] star\n1. [ ] ordered\n')
-    expect(movedFrom(result, [0])).toMatchObject({ checked: true })
-  })
-
   it('relocates a square checkbox that moved since its locator was read', () => {
     const stale = { ...square([1], 'square'), revision: 'older' }
     expect(applyEdits(`intro\n\n${source}`, [{ kind: 'toggle', task: stale }]).source).toBe(
@@ -200,31 +190,11 @@ describe('applyTaskEdits: square checkboxes', () => {
   it('refuses a square checkbox that is gone', () => {
     const gone = { ...square([1], 'renamed'), revision: 'older' }
     expect(() => applyEdits(source, [{ kind: 'toggle', task: gone }])).toThrow(
-      'checklist item is no longer in the note',
+      'checkbox is no longer in the note',
     )
   })
 
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test and the two `never names ...` tests below. They pass hand-made locators that `createSourceTaskLocator` cannot return: an ordered item gets no locator, and a locator read at the current revision always has the right kind. Keep the two `does not relocate a stale ...` tests. They cover a real case: the user changes `+` to `-` (or back) after the snippet was read. Name them after that case.
-  it('never reaches the text of an ordered item', () => {
-    const ordered = { ...square([3], '[ ] ordered'), revision: 'older' }
-    expect(() => applyEdits(source, [{ kind: 'toggle', task: ordered }])).toThrow(
-      expect.objectContaining({ kind: 'stale' }),
-    )
-  })
-
-  it('never names a square checkbox with a round locator', () => {
-    expect(() => applyEdits(source, [{ kind: 'toggle', task: at([1], 'square') }])).toThrow(
-      expect.objectContaining({ kind: 'stale' }),
-    )
-  })
-
-  it('never names a round task with a square locator', () => {
-    expect(() => applyEdits(source, [{ kind: 'toggle', task: square([0], 'round') }])).toThrow(
-      expect.objectContaining({ kind: 'stale' }),
-    )
-  })
-
-  it('does not relocate a stale round locator to a square checkbox with its text', () => {
+  it('refuses a task whose `+` the user changed to `-` after the snippet was read', () => {
     const changed = '- [ ] same\n'
     const stale = { revision: 'older', astPath: [0], markdown: 'same', checked: false }
     expect(() => applyEdits(changed, [{ kind: 'toggle', task: stale }])).toThrow(
@@ -232,7 +202,7 @@ describe('applyTaskEdits: square checkboxes', () => {
     )
   })
 
-  it('does not relocate a stale square locator to a round task with its text', () => {
+  it('refuses a checkbox whose `-` the user changed to `+` after the snippet was read', () => {
     const changed = '+ [ ] same\n'
     const stale: TaskLocator = {
       revision: 'older',

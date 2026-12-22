@@ -1,6 +1,7 @@
 import {
   createTestDatabaseService,
   createTestCoreServices,
+  createTestNoteFileService,
   type TestCoreServices,
 } from '@reflect/core/testing'
 import { userEvent } from 'vitest/browser'
@@ -31,8 +32,13 @@ function anchors(): SnippetTask[] {
       text: 'prep agenda',
     },
     {
-      // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): This fixture does not match what `extractSnippetTasks` returns, although the comment above says it does: a square locator carries `square: true`. Without the flag, the real `toggleAt` looks for a round task and refuses as `stale`. The test still passes because `toggleAt` is a spy. Add `square: true` here, in the `toHaveBeenCalledWith` below, and in `squareOnly`.
-      locator: { revision: 'r1', astPath: [0, 2], markdown: 'square box', checked: true },
+      locator: {
+        revision: 'r1',
+        astPath: [0, 2],
+        markdown: 'square box',
+        checked: true,
+        square: true,
+      },
       checked: true,
       text: 'square box',
     },
@@ -53,8 +59,17 @@ async function renderSnippet(
   onWikilinkClick: () => void = noop,
 ) {
   const core = createTestCoreServices({ database: createTestDatabaseService() })
-  operations = core.progress
   toggleAt = vi.spyOn(core.tasks.commands, 'toggleAt').mockResolvedValue()
+  return await renderSnippetIn(core, tasks, text, onWikilinkClick)
+}
+
+async function renderSnippetIn(
+  core: TestCoreServices,
+  tasks: SnippetTask[] = anchors(),
+  text: string = SNIPPET,
+  onWikilinkClick: () => void = noop,
+) {
+  operations = core.progress
   return await renderInApp(
     <BacklinkSnippet
       text={text}
@@ -96,36 +111,25 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): This test proves only that a spy receives the fixture back. Test what the user gets: put the source note in the test note file, click the box, and expect `- [ ] square box` in the written note. That test fails if `square` is lost anywhere between the click and the write.
   it('writes a square GFM checkbox click through to the source note', async () => {
-    const view = await renderSnippet()
+    const noteFile = createTestNoteFileService()
+    noteFile.set('notes/meeting.md', `${SNIPPET}\n`)
+    const core = createTestCoreServices({ database: createTestDatabaseService(), noteFile })
+    const view = await renderSnippetIn(core)
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
     expect((boxes[1] as HTMLInputElement).checked).toBe(true)
     await userEvent.click(boxes[1]!)
-    await vi.waitFor(() => expect(toggleAt).toHaveBeenCalledTimes(1))
-    expect(toggleAt).toHaveBeenCalledWith('notes/meeting.md', {
-      revision: 'r1',
-      astPath: [0, 2],
-      markdown: 'square box',
-      checked: true,
-    })
+    await vi.waitFor(() => expect(noteFile.writes()).toHaveLength(1))
+    expect(noteFile.getWrites('notes/meeting.md')).toEqual([
+      [
+        '- [[Roadmap]] kickoff',
+        '  + [ ] prep agenda',
+        '  - [ ] square box',
+        '  + [x] send invite',
+        '',
+      ].join('\n'),
+    ])
     expect(operations.get()).toEqual([])
-    await view.unmount()
-  })
-
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. It takes the same path as the test above with one box instead of three. The hook has no branch on the kind, so "square-only" is not a separate case.
-  it('writes a click on a square-only snippet through', async () => {
-    const squareOnly: SnippetTask[] = [
-      {
-        locator: { revision: 'r1', astPath: [0, 1], markdown: 'star box', checked: false },
-        checked: false,
-        text: 'star box',
-      },
-    ]
-    const view = await renderSnippet(squareOnly, '- [[Roadmap]] plan\n  * [ ] star box')
-    await userEvent.click(view.container.querySelector('input[type="checkbox"]')!)
-    await vi.waitFor(() => expect(toggleAt).toHaveBeenCalledTimes(1))
-    expect(toggleAt).toHaveBeenCalledWith('notes/meeting.md', squareOnly[0]!.locator)
     await view.unmount()
   })
 
@@ -137,7 +141,9 @@ describe('BacklinkSnippet task checkboxes', () => {
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
     await userEvent.click(boxes[0]!)
     expect(toggleAt).not.toHaveBeenCalled()
-    await vi.waitFor(() => expect(operations.findByLabel('Updating task')?.status).toBe('failed'))
+    await vi.waitFor(() => {
+      return expect(operations.findByLabel('Updating checkbox')?.status).toBe('failed')
+    })
     await view.unmount()
   })
 
@@ -151,12 +157,14 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  it('renders checkboxes inert when no checkbox has a source anchor', async () => {
+  it('refuses a click on a checkbox with no source item and reports it', async () => {
     const unanchored: SnippetTask[] = [{ locator: null, checked: true, text: 'square box' }]
     const view = await renderSnippet(unanchored, '- [[Roadmap]] plan\n  - [x] square box')
-    const box = view.container.querySelector('input[type="checkbox"]')!
-    await userEvent.click(box, { force: true })
+    await userEvent.click(view.container.querySelector('input[type="checkbox"]')!)
     expect(toggleAt).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(operations.findByLabel('Updating checkbox')?.status).toBe('failed')
+    })
     await view.unmount()
   })
 })

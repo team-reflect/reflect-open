@@ -75,24 +75,14 @@ function isCheckboxItem(node: MarkdownNode): node is MarkdownListItem {
   return node.type === 'listItem' && node.kind === 'task'
 }
 
-/**
- * Every round task in the body, in document order.
- */
-// FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Remove the new JSDoc on `getRoundTasks`, `getCheckboxItems`, and `collectItems`. All three repeat the function name and signature. The comments on `isRoundTask` and `isCheckboxItem` already define the two kinds.
 export function getRoundTasks(document: MarkdownDocument): TaskEntry[] {
   return collectItems(document, isRoundTask)
 }
 
-/**
- * Every checkbox item in the body, round and square, in document order.
- */
 export function getCheckboxItems(document: MarkdownDocument): TaskEntry[] {
   return collectItems(document, isCheckboxItem)
 }
 
-/**
- * Every list item in the body that `include` accepts, in document order.
- */
 function collectItems(
   document: MarkdownDocument,
   include: (node: MarkdownNode) => node is MarkdownListItem,

@@ -23,7 +23,8 @@ import type { BlockContextSource } from './block-context.ts'
  */
 export interface SnippetTask {
   /**
-   * The source checkbox item this checkbox writes to, or null when it is read-only.
+   * The source checkbox item this checkbox writes to, or null when the source
+   * has no item for it.
    */
   locator: TaskLocator | null
   /**
@@ -57,12 +58,8 @@ export function createSourceTaskLocator(
     const from = node.position?.from
     if (from !== undefined) {
       const markerOffset = source.bodyOffset + source.body.indexOf('[', from)
-      // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Build the locator in one expression instead of creating it and then mutating it: `const square = isRoundTask(node) ? undefined : true`, then `locators.set(markerOffset, { revision, astPath, markdown, checked, square })`.
-      const locator: TaskLocator = { revision, astPath, markdown, checked }
-      if (!isRoundTask(node)) {
-        locator.square = true
-      }
-      locators.set(markerOffset, locator)
+      const square = isRoundTask(node) ? undefined : true
+      locators.set(markerOffset, { revision, astPath, markdown, checked, square })
     }
   }
   return (markerOffset) => locators.get(markerOffset)

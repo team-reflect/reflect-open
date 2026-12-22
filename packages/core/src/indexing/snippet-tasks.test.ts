@@ -158,15 +158,6 @@ describe('extractSnippetTasks', () => {
     )
   })
 
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. `task-edit.test.ts` (`refuses a square checkbox that is gone`) and `task-service.test.ts` already cover the refusal. This file is about finding the anchor, not about `applyTaskEdits`.
-  it('refuses to toggle a square checkbox that is gone from the note', () => {
-    const content = '- [[Target]] plan\n  - [ ] square box\n'
-    const [task] = tasksFor(content)
-    expect(() => toggled('- [[Target]] plan\n  - [ ] renamed box\n', task, 'r2')).toThrow(
-      'checklist item is no longer in the note',
-    )
-  })
-
   it('counts checkboxes in document order, nested after their parent', () => {
     const content = '+ [ ] parent [[Target]]\n  + [ ] child one\n  + [ ] child two\n'
     const tasks = tasksFor(content)
@@ -199,7 +190,7 @@ describe('extractSnippetTasks', () => {
     expect(extractSnippetTasks('', [], none)).toEqual([])
   })
 
-  it('leaves a checkbox read-only when its line has no recorded origin', () => {
+  it('gives a checkbox no locator when its line has no recorded origin', () => {
     const tasks = extractSnippetTasks('+ [ ] task', [], () => {
       throw new Error('must not be asked')
     })
@@ -241,24 +232,6 @@ describe('createSourceTaskLocator', () => {
       astPath: [1, 0],
       markdown: 'quoted',
       checked: true,
-    })
-  })
-
-  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. `anchors square GFM checkboxes to their source locators` above checks the same `-` and `*` locators through the full pipeline, and also checks the toggled note text. The blockquote and nested-link tests below are worth keeping: they cover different marker offsets.
-  it('locates square checkboxes', () => {
-    const content = '+ [ ] top\n\n- [ ] square\n* [X] star\n'
-    const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')
-    expect(locate(content.indexOf('[ ] square'))).toEqual({
-      revision: 'r1',
-      astPath: [1],
-      markdown: 'square',
-      checked: false,
-      square: true,
-    })
-    expect(locate(content.indexOf('[X]'))).toMatchObject({
-      astPath: [2],
-      checked: true,
-      square: true,
     })
   })
 

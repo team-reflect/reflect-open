@@ -70,32 +70,22 @@ export interface TaskService extends Store<TaskStoreView> {
    * The clicked snippet checkbox against the anchor for the same index. The
    * view and the anchors enumerate the same markdown independently (see
    * `extractSnippetTasks`), so index, state, and first-line text must all
-   * agree. A mismatch means the two walks drifted: it is reported as a failed
-   * operation and answers `null`.
+   * agree, and the anchor must have a source item. A mismatch means the two
+   * walks drifted: it is reported as a failed operation and answers `null`.
    */
-  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): SnippetTask | null
+  resolveSnippetTask(
+    tasks: readonly SnippetTask[],
+    click: SnippetTaskClick,
+  ): (SnippetTask & { locator: TaskLocator }) | null
   /**
    * Write a backlink-snippet checkbox click through to the source note: one
    * {@link TaskCommands.toggleAt} of `locator`, or nothing when no graph
    * is open. A failed write is reported as a failed operation, then rethrown.
    */
-  toggleSnippetTask(
-    notePath: string,
-    task: { locator: TaskLocator; checked: boolean },
-  ): Promise<void>
+  toggleSnippetTask(notePath: string, locator: TaskLocator): Promise<void>
 }
 
-/**
- * The progress label of a snippet checkbox toggle, by item kind and the state
- * before the click.
- */
-// FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Replace the four labels with one neutral label for both kinds, for example `Updating checkbox`, and use it in `resolveSnippetTask` too. Today a drifted click on a square box still says `Updating task`, while a failed write says `Checking item`, so the wording is already inconsistent. The toast shows only on failure, where the direction of the click does not help the user. This deletes `toggleLabel`, the `item` branch in `locateTasks`, and the label test.
-function toggleLabel(locator: TaskLocator, checked: boolean): string {
-  if (locator.square === true) {
-    return checked ? 'Unchecking item' : 'Checking item'
-  }
-  return checked ? 'Reopening task' : 'Completing task'
-}
+const SNIPPET_TOGGLE_LABEL = 'Updating checkbox'
 
 function sessionKey(session: GraphSession | null): string | null {
   return session === null ? null : `${session.generation}:${session.root}`
@@ -200,27 +190,35 @@ class TaskServiceImpl implements TaskService {
     }
   }
 
-  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): SnippetTask | null {
+  resolveSnippetTask(
+    tasks: readonly SnippetTask[],
+    click: SnippetTaskClick,
+  ): (SnippetTask & { locator: TaskLocator }) | null {
     const anchor = tasks[click.index]
-    if (anchor === undefined || anchor.checked !== click.checked || anchor.text !== click.text) {
-      this.#deps.progress.fail('Updating task', 'The note has changed — try again in a moment.')
+    if (
+      anchor === undefined ||
+      anchor.locator === null ||
+      anchor.checked !== click.checked ||
+      anchor.text !== click.text
+    ) {
+      this.#deps.progress.fail(
+        SNIPPET_TOGGLE_LABEL,
+        'The note has changed — try again in a moment.',
+      )
       return null
     }
-    return anchor
+    return { ...anchor, locator: anchor.locator }
   }
 
-  async toggleSnippetTask(
-    notePath: string,
-    task: { locator: TaskLocator; checked: boolean },
-  ): Promise<void> {
+  async toggleSnippetTask(notePath: string, locator: TaskLocator): Promise<void> {
     const { graphSession, progress } = this.#deps
     if (graphSession.get().session === null) {
       return
     }
     try {
-      await this.commands.toggleAt(notePath, task.locator)
+      await this.commands.toggleAt(notePath, locator)
     } catch (cause) {
-      progress.fail(toggleLabel(task.locator, task.checked), errorMessage(cause))
+      progress.fail(SNIPPET_TOGGLE_LABEL, errorMessage(cause))
       throw cause
     }
   }

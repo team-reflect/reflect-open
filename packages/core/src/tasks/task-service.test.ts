@@ -419,16 +419,13 @@ describe('snippet tasks', () => {
       checked: false,
       text: 'do it',
     },
-    { locator: null, checked: false, text: 'square box' },
+    { locator: null, checked: false, text: 'lost box' },
   ]
 
   it('resolves a click whose index, state and text all match its anchor', () => {
-    expect(tasks.resolveSnippetTask(anchors, { index: 0, checked: false, text: 'do it' })).toBe(
+    expect(tasks.resolveSnippetTask(anchors, { index: 0, checked: false, text: 'do it' })).toEqual(
       anchors[0],
     )
-    expect(
-      tasks.resolveSnippetTask(anchors, { index: 1, checked: false, text: 'square box' }),
-    ).toBe(anchors[1])
     expect(progress.get()).toEqual([])
   })
 
@@ -441,18 +438,24 @@ describe('snippet tasks', () => {
       tasks.resolveSnippetTask(anchors, { index: 9, checked: false, text: 'do it' }),
     ).toBeNull()
     expect(
+      tasks.resolveSnippetTask(anchors, { index: 1, checked: false, text: 'lost box' }),
+    ).toBeNull()
+    expect(
       progress.get().map((operation) => [operation.label, operation.status, operation.message]),
     ).toEqual([
-      ['Updating task', 'failed', 'The note has changed — try again in a moment.'],
-      ['Updating task', 'failed', 'The note has changed — try again in a moment.'],
-      ['Updating task', 'failed', 'The note has changed — try again in a moment.'],
+      ['Updating checkbox', 'failed', 'The note has changed — try again in a moment.'],
+      ['Updating checkbox', 'failed', 'The note has changed — try again in a moment.'],
+      ['Updating checkbox', 'failed', 'The note has changed — try again in a moment.'],
+      ['Updating checkbox', 'failed', 'The note has changed — try again in a moment.'],
     ])
   })
 
   it('toggles the source task', async () => {
     noteFile.set('notes/a.md', source)
     await tasks.toggleSnippetTask('notes/a.md', {
-      locator: { revision: '', astPath: [0], markdown: 'do it', checked: false },
+      revision: '',
+      astPath: [0],
+      markdown: 'do it',
       checked: false,
     })
     expect(noteFile.getWrites('notes/a.md')).toEqual(['+ [x] do it\n'])
@@ -462,39 +465,27 @@ describe('snippet tasks', () => {
   it('toggles a square source checkbox', async () => {
     noteFile.set('notes/a.md', '+ [ ] do it\n- [ ] square box\n')
     await tasks.toggleSnippetTask('notes/a.md', {
-      locator: {
-        revision: '',
-        astPath: [1],
-        markdown: 'square box',
-        checked: false,
-        square: true,
-      },
+      revision: '',
+      astPath: [1],
+      markdown: 'square box',
       checked: false,
+      square: true,
     })
     expect(noteFile.getWrites('notes/a.md')).toEqual(['+ [ ] do it\n- [x] square box\n'])
     expect(progress.get()).toEqual([])
   })
 
-  it('labels a failed square checkbox toggle as an item, not a task', async () => {
-    noteFile.set('notes/a.md', '- [x] something else\n')
-    await expect(
-      tasks.toggleSnippetTask('notes/a.md', {
-        locator: { revision: '', astPath: [0], markdown: 'box', checked: false, square: true },
-        checked: false,
-      }),
-    ).rejects.toMatchObject({ kind: 'stale' })
-    expect(progress.findByLabel('Checking item')?.message).toContain('checklist item')
-  })
-
-  it('reports a failed toggle, labelled for its direction, and rethrows', async () => {
+  it('reports a failed toggle and rethrows', async () => {
     noteFile.set('notes/a.md', '+ [x] something else\n')
     await expect(
       tasks.toggleSnippetTask('notes/a.md', {
-        locator: { revision: '', astPath: [0], markdown: 'do it', checked: true },
+        revision: '',
+        astPath: [0],
+        markdown: 'do it',
         checked: true,
       }),
     ).rejects.toMatchObject({ kind: 'stale' })
-    expect(progress.findByLabel('Reopening task')?.status).toBe('failed')
+    expect(progress.findByLabel('Updating checkbox')?.status).toBe('failed')
   })
 })
 
@@ -504,7 +495,7 @@ describe('no graph open', () => {
     const closed = createTasks(new WritableStore({ session: null }))
 
     await expect(closed.commands.toggleAt('notes/a.md', task)).rejects.toThrow('No graph is open.')
-    await closed.toggleSnippetTask('notes/a.md', { locator: task, checked: false })
+    await closed.toggleSnippetTask('notes/a.md', task)
     expect(noteFile.writes()).toEqual([])
     expect(progress.get()).toEqual([])
   })
@@ -787,7 +778,7 @@ describe('task list state', () => {
   it('takes the rows a backlink snippet toggle left', async () => {
     const { rows } = await subscribed({ [A]: '+ [ ] one\n+ [ ] two\n' })
 
-    await tasks.toggleSnippetTask(A, { locator: rows[0]!, checked: false })
+    await tasks.toggleSnippetTask(A, rows[0]!)
 
     expect(markdowns(tasks.get().open)).toEqual(['two'])
   })
@@ -802,7 +793,7 @@ describe('task list state', () => {
       square: true as const,
     }
 
-    await tasks.toggleSnippetTask(A, { locator, checked: false })
+    await tasks.toggleSnippetTask(A, locator)
 
     expect(markdowns(tasks.get().open)).toEqual(['one'])
     expect(tasks.get().struck).toEqual([])
