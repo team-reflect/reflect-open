@@ -180,6 +180,7 @@ describe('applyTaskEdits: square checkboxes', () => {
     )
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. No user action sends this batch: `toggleAt` always sends one edit, and Tasks view edits never carry `square`.
   it('toggles a round task and a square checkbox in one batch', () => {
     const result = applyEdits(source, [
       { kind: 'toggle', task: at([0], 'round') },
@@ -203,6 +204,7 @@ describe('applyTaskEdits: square checkboxes', () => {
     )
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test and the two `never names ...` tests below. They pass hand-made locators that `createSourceTaskLocator` cannot return: an ordered item gets no locator, and a locator read at the current revision always has the right kind. Keep the two `does not relocate a stale ...` tests. They cover a real case: the user changes `+` to `-` (or back) after the snippet was read. Name them after that case.
   it('never reaches the text of an ordered item', () => {
     const ordered = { ...square([3], '[ ] ordered'), revision: 'older' }
     expect(() => applyEdits(source, [{ kind: 'toggle', task: ordered }])).toThrow(

@@ -31,6 +31,7 @@ function anchors(): SnippetTask[] {
       text: 'prep agenda',
     },
     {
+      // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): This fixture does not match what `extractSnippetTasks` returns, although the comment above says it does: a square locator carries `square: true`. Without the flag, the real `toggleAt` looks for a round task and refuses as `stale`. The test still passes because `toggleAt` is a spy. Add `square: true` here, in the `toHaveBeenCalledWith` below, and in `squareOnly`.
       locator: { revision: 'r1', astPath: [0, 2], markdown: 'square box', checked: true },
       checked: true,
       text: 'square box',
@@ -95,6 +96,7 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): This test proves only that a spy receives the fixture back. Test what the user gets: put the source note in the test note file, click the box, and expect `- [ ] square box` in the written note. That test fails if `square` is lost anywhere between the click and the write.
   it('writes a square GFM checkbox click through to the source note', async () => {
     const view = await renderSnippet()
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
@@ -111,6 +113,7 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. It takes the same path as the test above with one box instead of three. The hook has no branch on the kind, so "square-only" is not a separate case.
   it('writes a click on a square-only snippet through', async () => {
     const squareOnly: SnippetTask[] = [
       {

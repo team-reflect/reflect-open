@@ -111,6 +111,7 @@ export function applyTaskEdits(
 
   const checkboxes = getCheckboxItems(document)
   const before = checkboxes.filter((entry) => isRoundTask(entry.node))
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Three pieces of square-only bookkeeping (`squares`, `editedSquares`, `assertSquaresSurvive`) can go. Pass `checkboxes` to `locateTasks` and select there with `isRoundTask(entry.node) !== (locator.square === true)`. After the edits, read `getCheckboxItems(document)` once and derive the round `after` from it. This also removes the extra `getCheckboxItems(document)` walk that every Tasks view write now pays, even when it edits no square box. I tried this version: typecheck and the core markdown, tasks, and snippet tests pass.
   const squares = checkboxes.filter((entry) => !isRoundTask(entry.node))
   const created: MarkdownListItem[] = []
   // The item this batch inserted after each block.
@@ -252,6 +253,7 @@ function locateTasks(
       }
     }
     if (nearest === undefined) {
+      // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Use one word that fits both kinds (`checkbox is no longer in the note`) and drop this branch. See the FIXME on `toggleLabel`.
       const item = locator.square === true ? 'checklist item' : 'task'
       throw new NoteEditError(
         'stale',
@@ -354,6 +356,7 @@ function assertTasksSurvive(written: MarkdownDocument, expected: readonly TaskEn
  * The written bytes must read back with each of `expected`, the edited square
  * checkboxes, still a square checkbox at its path with its content.
  */
+// FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this second read-back check. Make `assertTasksSurvive` compare all checkbox items (kind, path, content) instead of only round ones. One check then covers both kinds, and also catches a round edit that damages a square box, which neither function checks today. The only square edit is a flip of `[ ]` / `[x]`, so a separate function and error message for it is over-defensive. I ran 21 list shapes (empty, nested, quoted, lazy, tab-indented, ...) with each marker, toggled and not: every one reads back the same, so the wider check does not refuse valid notes.
 function assertSquaresSurvive(written: MarkdownDocument, expected: readonly TaskEntry[]): void {
   if (expected.length === 0) {
     return

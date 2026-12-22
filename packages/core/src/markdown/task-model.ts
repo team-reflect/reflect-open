@@ -50,6 +50,7 @@ export function hasSameTaskContent(
  */
 export function toTaskLocator(task: TaskLocator): TaskLocator {
   const { revision, astPath, markdown, checked, square } = task
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Return `{ revision, astPath, markdown, checked, square }`. The type already allows `undefined`, so the two-branch return adds nothing.
   return square === true
     ? { revision, astPath, markdown, checked, square }
     : { revision, astPath, markdown, checked }

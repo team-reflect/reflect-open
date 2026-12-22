@@ -158,6 +158,7 @@ describe('extractSnippetTasks', () => {
     )
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. `task-edit.test.ts` (`refuses a square checkbox that is gone`) and `task-service.test.ts` already cover the refusal. This file is about finding the anchor, not about `applyTaskEdits`.
   it('refuses to toggle a square checkbox that is gone from the note', () => {
     const content = '- [[Target]] plan\n  - [ ] square box\n'
     const [task] = tasksFor(content)
@@ -243,6 +244,7 @@ describe('createSourceTaskLocator', () => {
     })
   })
 
+  // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Delete this test. `anchors square GFM checkboxes to their source locators` above checks the same `-` and `*` locators through the full pipeline, and also checks the toggled note text. The blockquote and nested-link tests below are worth keeping: they cover different marker offsets.
   it('locates square checkboxes', () => {
     const content = '+ [ ] top\n\n- [ ] square\n* [X] star\n'
     const locate = createSourceTaskLocator(prepareBlockContext(content), 'r1')

@@ -92,6 +92,7 @@ export class TestTaskIndex {
     const moved = before.map((from): TaskMove => {
       const to = edits.reduce<TaskSnapshot | null>((task, edit) => {
         return edit.kind !== 'insert' &&
+          // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Remove this guard and the sentence added to the class doc. A square box and a round task never share an `astPath`, so `hasPath` already returns false for a square locator. No test sends a square locator to this fake either.
           edit.task.square !== true &&
           hasPath(from, edit.task.astPath)
           ? applyItemEdit(task, edit)

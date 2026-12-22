@@ -43,6 +43,7 @@ export function useSnippetTaskToggle(
       }
       // A drifted click answers null, already reported.
       const anchor = taskService.resolveSnippetTask(tasks, payload)
+      // FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): `locator: null` used to mean "a square box, read-only by design". Every rendered checkbox now has a source item, so null can only mean that the snippet and the source disagree. That is the same drift that `resolveSnippetTask` reports, but here the click does nothing and says nothing, on a box that the new CSS shows as clickable. Let `resolveSnippetTask` treat a null locator as drift (report it, return null). Then this check and the `tasks.some(...)` check below can go.
       if (anchor === null || anchor.locator === null) {
         return
       }

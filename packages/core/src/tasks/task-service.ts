@@ -89,6 +89,7 @@ export interface TaskService extends Store<TaskStoreView> {
  * The progress label of a snippet checkbox toggle, by item kind and the state
  * before the click.
  */
+// FIXME (reviewed by Claude Opus 5.6 2026-12-22 21:48): Replace the four labels with one neutral label for both kinds, for example `Updating checkbox`, and use it in `resolveSnippetTask` too. Today a drifted click on a square box still says `Updating task`, while a failed write says `Checking item`, so the wording is already inconsistent. The toast shows only on failure, where the direction of the click does not help the user. This deletes `toggleLabel`, the `item` branch in `locateTasks`, and the label test.
 function toggleLabel(locator: TaskLocator, checked: boolean): string {
   if (locator.square === true) {
     return checked ? 'Unchecking item' : 'Checking item'
