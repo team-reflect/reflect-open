@@ -76,8 +76,3 @@ installs without overwriting a hand-edited one
   [`fixtures/parity/`](../fixtures/parity/README.txt) pins the contract: TS
   generates `expected.json` from the real core pipeline and the Rust tests
   assert against it. Don't grow the surface.
-- tauri-build requires the sidecar binary
-  (`apps/tauri/binaries/`, gitignored) to exist before the desktop
-  crate compiles. `pnpm tauri dev`/`build` stage it automatically. Before a
-  bare `cargo build/test --workspace`, run `pnpm --filter @reflect/tauri
-  sidecar` once.

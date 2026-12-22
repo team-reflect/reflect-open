@@ -117,7 +117,7 @@
     // inputs. The tests and clippy also depend on the runner's OS.
     "reflect-workspace#test": {
       "outputLogs": "new-only",
-      "env": ["TAURI_CONFIG", "RUNNER_OS"],
+      "env": ["RUNNER_OS"],
     },
     "reflect-workspace#lint": {
       "outputLogs": "new-only",
@@ -136,7 +136,7 @@
         "apps/native-host/**",
         "apps/tauri/**",
       ],
-      "env": ["TAURI_CONFIG", "RUNNER_OS"],
+      "env": ["RUNNER_OS"],
     },
     "reflect-workspace#lint:ios": {
       "outputLogs": "new-only",
@@ -164,7 +164,6 @@
         "apps/cli/**",
         "apps/native-host/**",
       ],
-      "env": ["TAURI_CONFIG"],
     },
     "reflect-workspace#lint:wasm": {
       "outputLogs": "new-only",

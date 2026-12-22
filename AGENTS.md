@@ -29,4 +29,4 @@ Reflect Open: a local-first, Markdown-backed, open-source note-taking app. Lints
 
 - PR titles become the changelog entry: describe behavior, not implementation.
 - A change users will notice gets an item in `WHATS_NEW` (`packages/app/src/whats-new/whats-new-content.ts`) under the next marketing version: a short title and one short body, extending an existing item before adding a near-duplicate. Skip internal changes and small fixes.
-- `*.test.tsx` runs in a real browser, `*.test.ts` in node. Before any `cargo` command that compiles `apps/tauri`, run `pnpm --filter @reflect/tauri sidecar` once.
+- `*.test.tsx` runs in a real browser, `*.test.ts` in node.
