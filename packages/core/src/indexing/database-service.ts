@@ -1,4 +1,4 @@
-import type { IndexReadCommand } from '@reflect/types'
+import type { IndexReadCommands } from '@reflect/types'
 import { toAppError } from '../errors.ts'
 import type { CommandArgs, CommandResult, IpcBridgeService } from '../ipc/ipc-service.ts'
 
@@ -16,7 +16,10 @@ export interface DatabaseService {
    * Run one read command of the index and resolve with its typed result. A
    * rejection is an `AppError`.
    */
-  read<C extends IndexReadCommand>(command: C, args: CommandArgs<C>): Promise<CommandResult<C>>
+  read<C extends IndexReadCommands['command']>(
+    command: C,
+    args: CommandArgs<C>,
+  ): Promise<CommandResult<C>>
 }
 
 class DatabaseServiceImpl implements DatabaseService {
@@ -26,7 +29,7 @@ class DatabaseServiceImpl implements DatabaseService {
     this.#ipc = deps.ipc
   }
 
-  async read<C extends IndexReadCommand>(
+  async read<C extends IndexReadCommands['command']>(
     command: C,
     args: CommandArgs<C>,
   ): Promise<CommandResult<C>> {

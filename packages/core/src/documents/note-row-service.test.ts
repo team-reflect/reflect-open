@@ -290,6 +290,22 @@ describe('reconcileRows', () => {
   })
 })
 
+describe('moveOverlay', () => {
+  it('carries a pin overlay to the new path, where the moved index row retires it', () => {
+    const { noteRows } = createRows()
+    noteRows.setOverlay('notes/01placeholder.md', GEN, { isPinned: true, pinnedOrder: 1024 })
+    noteRows.setOverlay('notes/titled.md', GEN, { trashed: true })
+
+    noteRows.moveOverlay('notes/01placeholder.md', 'notes/titled.md')
+
+    expect(noteRows.get()).toEqual(
+      new Map([['notes/titled.md', { isPinned: true, pinnedOrder: 1024 }]]),
+    )
+    noteRows.reconcileRows([{ path: 'notes/titled.md', isPinned: true, pinnedOrder: 1024 }])
+    expect(noteRows.get().size).toBe(0)
+  })
+})
+
 describe('dropOverlay', () => {
   it("drops only the fields that still hold the failed action's values", () => {
     const { noteRows } = createRows()

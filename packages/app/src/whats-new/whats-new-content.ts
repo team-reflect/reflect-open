@@ -24,13 +24,21 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
-  '0.23.0': [
+  '0.24.0': [
+    {
+      id: 'backlink-square-checkboxes',
+      title: 'Clickable checkboxes in backlinks',
+      body: 'You can now check off square checkboxes in Incoming backlinks.',
+      platforms: ALL_PLATFORMS,
+    },
     {
       id: 'chat-find-notes',
       title: 'Find conversations in AI chat',
       body: 'Ask about people and topics together, or narrow the search to daily notes from a date range.',
       platforms: ALL_PLATFORMS,
     },
+  ],
+  '0.23.0': [
     {
       id: 'faster-git-sync',
       title: 'Faster Git sync',

@@ -251,8 +251,8 @@ describe('NotePane', () => {
       await expect.element(page.getByText('Alpha body')).toBeVisible()
       await act(noop)
       await editor().click()
-      await userEvent.keyboard('typed')
-      expect(editor().element().textContent).toContain('typed')
+      await userEvent.keyboard('x')
+      expect(editor().element().textContent).toBe('AlphaxAlpha body')
 
       await hide(true)
       await hide(false)

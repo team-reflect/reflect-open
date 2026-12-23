@@ -19,7 +19,7 @@ pub(super) fn open_or_init(root: &Path) -> AppResult<Repository> {
         return open_existing(root);
     }
     let mut opts = RepositoryInitOptions::new();
-    opts.initial_head(DEFAULT_BRANCH);
+    opts.initial_head(DEFAULT_BRANCH)?;
     let repo = Repository::init_opts(root, &opts)?;
     // Two devices syncing one object store through iCloud corrupts it.
     reflect_graph_io::io::mark_dir_local_only(&root.join(".git"));
@@ -65,7 +65,7 @@ fn backup_branch(repo: &Repository) -> String {
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|(branch, _)| branch.name().ok().flatten().map(str::to_string))
+        .filter_map(|(branch, _)| branch.name().ok().map(str::to_string))
         .collect();
     let head = repo.head().ok().and_then(|head| head.target());
     let behind_head = |name: &&String| {

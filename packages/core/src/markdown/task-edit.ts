@@ -19,7 +19,7 @@ import {
 } from './list-insert.ts'
 import { hasSameTaskContent, type TaskLocator, type TaskSnapshot } from './task-model.ts'
 import { compareTaskPaths, encodeTaskPath, isSameTaskPath } from './task-path.ts'
-import { getRoundTasks, toTaskSnapshot, type TaskEntry } from './task-project.ts'
+import { getCheckboxItems, isRoundTask, toTaskSnapshot, type TaskEntry } from './task-project.ts'
 
 export type InsertPosition =
   /**
@@ -34,7 +34,8 @@ export type InsertPosition =
   | { kind: 'tasksSection' }
 
 /**
- * An edit of one existing round task.
+ * An edit of the one existing checkbox item that `task` names: a round task,
+ * or a square checkbox when `task.square` is set.
  */
 export type TaskEditItem =
   | { kind: 'toggle'; task: TaskLocator }
@@ -102,13 +103,14 @@ export function applyTaskEdits(
 ): TaskEditResult {
   const { document, bodyOffset } = parseEditable(source)
 
-  const before = getRoundTasks(document)
+  const checkboxes = getCheckboxItems(document)
+  const before = checkboxes.filter((entry) => isRoundTask(entry.node))
   const created: MarkdownListItem[] = []
   // The item this batch inserted after each block.
   const tails = new Map<MarkdownBlock, MarkdownListItem>()
   // Resolve every locator first, then mutate in order.
   const located = locateTasks(
-    before,
+    checkboxes,
     revision,
     edits.flatMap((edit) => {
       if (edit.kind !== 'insert') {
@@ -153,7 +155,8 @@ export function applyTaskEdits(
     mutate()
   }
 
-  const after = getRoundTasks(document)
+  const checkboxesAfter = getCheckboxItems(document)
+  const after = checkboxesAfter.filter((entry) => isRoundTask(entry.node))
   const snapshotOf = new Map<MarkdownNode, TaskSnapshot>(
     after.map((entry) => [entry.node, toTaskSnapshot(entry)] as const),
   )
@@ -170,7 +173,8 @@ export function applyTaskEdits(
   })
 
   const nextBody = serializeBody(document)
-  assertTasksSurvive(nextBody, after)
+  const written = parseMarkdownAst(nextBody)
+  assertTasksSurvive(written, checkboxesAfter)
   const nextSource = source.slice(0, bodyOffset) + nextBody
   return {
     source: nextSource,
@@ -182,22 +186,27 @@ export function applyTaskEdits(
 }
 
 /**
- * The entry each locator names, among `before` in document order, by the
- * path of the locator. A locator read at `revision`, the hash of the text
- * the entries come from, names the entry at its path. Any other locator
- * names the entry at its path when that entry has its content, else the
- * entry with its content that is nearest to its path in document order, the
- * earlier one of two equally near. Locators with different paths name
- * different entries: the nearest entry goes to the first locator in order.
+ * The entry each locator names, by the path of the locator, among the
+ * `checkboxes` of its kind in document order: square for a square locator,
+ * else round. A locator read at `revision`, the hash of the text the
+ * entries come from, names the entry at its path. Any other locator names
+ * the entry at its path when that entry has its content, else the entry with
+ * its content that is nearest to its path in document order, the earlier one
+ * of two equally near. Locators with different paths name different
+ * entries: the nearest entry goes to the first locator in order.
  */
 function locateTasks(
-  before: readonly TaskEntry[],
+  checkboxes: readonly TaskEntry[],
   revision: string | null,
   locators: readonly TaskLocator[],
 ): Map<string, TaskEntry> {
   const located = new Map<string, TaskEntry>()
   const moved: TaskLocator[] = []
+  const ofKind = (locator: TaskLocator): TaskEntry[] => {
+    return checkboxes.filter((entry) => isRoundTask(entry.node) !== (locator.square === true))
+  }
   for (const locator of locators) {
+    const before = ofKind(locator)
     const atPath = before.find((entry) => isSameTaskPath(entry.astPath, locator.astPath))
     if (
       atPath !== undefined &&
@@ -214,6 +223,7 @@ function locateTasks(
     if (located.has(key)) {
       continue
     }
+    const before = ofKind(locator)
     const position = before.filter((entry) => {
       return compareTaskPaths(entry.astPath, locator.astPath) < 0
     }).length
@@ -231,7 +241,7 @@ function locateTasks(
     if (nearest === undefined) {
       throw new NoteEditError(
         'stale',
-        `task is no longer in the note: ${JSON.stringify(locator.markdown)}`,
+        `checkbox is no longer in the note: ${JSON.stringify(locator.markdown)}`,
       )
     }
     located.set(key, nearest)
@@ -304,16 +314,18 @@ function setFirstParagraph(item: MarkdownListItem, markdown: string): void {
 }
 
 /**
- * The written bytes must read back with the same tasks at the same paths.
+ * The written bytes must read back with the same checkbox items, each of the
+ * same kind at the same path with the same content.
  */
-function assertTasksSurvive(body: string, expected: readonly TaskEntry[]): void {
-  const actual = getRoundTasks(parseMarkdownAst(body))
+function assertTasksSurvive(written: MarkdownDocument, expected: readonly TaskEntry[]): void {
+  const actual = getCheckboxItems(written)
   const survives =
     actual.length === expected.length &&
     actual.every((entry, i) => {
       const wanted = expected[i]
       return (
         wanted !== undefined &&
+        isRoundTask(entry.node) === isRoundTask(wanted.node) &&
         isSameTaskPath(entry.astPath, wanted.astPath) &&
         hasSameTaskContent(entry, wanted)
       )

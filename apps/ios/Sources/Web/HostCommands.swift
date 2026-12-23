@@ -19,7 +19,7 @@ enum HostCommands {
     openURL: @escaping @MainActor (URL) async -> Bool,
     logsDirectory: URL?,
     presenter: @escaping @MainActor () -> UIViewController?
-  ) -> [ShellCommandName: ShellCommand] {
+  ) -> [ShellCommands.Tag: ShellCommand] {
     [
       .hostLog: log,
       .hostOpenUrl: { request in await open(request, with: openURL) },
@@ -30,7 +30,7 @@ enum HostCommands {
   /// `host.log {level, message}`: writes a line of the web app to the system
   /// log and to the core's log file.
   private static func log(_ request: ShellRequest) async -> CoreReply {
-    guard let args = request.decodeArgs(HostLogArgs.self) else {
+    guard let args = request.decodeArgs(ShellCommands.HostLog.self) else {
       return .error(.parse(.init(message: "host.log takes {level, message}")))
     }
     switch args.level {
@@ -48,7 +48,7 @@ enum HostCommands {
   private static func open(
     _ request: ShellRequest, with openURL: @MainActor (URL) async -> Bool
   ) async -> CoreReply {
-    guard let args = request.decodeArgs(HostOpenUrlArgs.self),
+    guard let args = request.decodeArgs(ShellCommands.HostOpenUrl.self),
       let url = URL(string: args.url), url.scheme != nil
     else {
       return .error(.parse(.init(message: "host.open_url takes {url} with an absolute URL")))

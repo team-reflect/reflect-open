@@ -7,15 +7,14 @@ use serde::{Deserialize, Serialize};
 // Only the TypeScript and Swift code builds it: Rust holds the type to
 // generate theirs.
 #[allow(clippy::large_enum_variant)]
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
 pub enum ChromeMessage {
-    /// The chrome state, after every change. specta-swift names its payload
-    /// `ChromeMessageStateData`.
+    /// The chrome state, after every change.
     State {
         /// Grows with every state of one document.
         generation: isize,
@@ -67,7 +66,7 @@ pub enum ChromeMessage {
 }
 
 /// The middle of the top bar.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ChromeTitle {
     Text {
@@ -82,7 +81,7 @@ pub enum ChromeTitle {
 }
 
 /// The search field of the top bar.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct SearchState {
     pub placeholder: String,
     /// The accessibility label.
@@ -95,7 +94,7 @@ pub struct SearchState {
 }
 
 /// The phase of a user back swipe.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BackSwipePhase {
     Start,
@@ -104,7 +103,7 @@ pub enum BackSwipePhase {
 
 /// Whether the page shows its shell, or a full-screen page with no bars
 /// (onboarding, loading, the crash card).
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChromeKind {
     Shell,
@@ -112,7 +111,7 @@ pub enum ChromeKind {
 }
 
 /// The theme preference of the page.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChromeTheme {
     System,
@@ -121,7 +120,7 @@ pub enum ChromeTheme {
 }
 
 /// A tab of the shell.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChromeTab {
     Daily,
@@ -130,14 +129,14 @@ pub enum ChromeTab {
 }
 
 /// Whether the history can move back and forward.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct HistoryState {
     pub back: bool,
     pub forward: bool,
 }
 
 /// What the iPad sidebar shows.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SidebarState {
     /// The row to select: a tab, `chat`, or a pinned note's path after
@@ -153,7 +152,7 @@ pub struct SidebarState {
 }
 
 /// A pinned note in the iPad sidebar.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct PinnedNote {
     pub path: String,
     /// The name the sidebar shows.
@@ -161,7 +160,7 @@ pub struct PinnedNote {
 }
 
 /// The `+` of a screen: Daily's capture menu, or one action.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PlusState {
     /// The capture menu. `audio` is the audio memo phase, or none where the
@@ -172,7 +171,7 @@ pub enum PlusState {
 }
 
 /// The phase of the audio memo recorder.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AudioPhase {
     Idle,
@@ -184,10 +183,10 @@ pub enum AudioPhase {
 
 /// One row of a menu, or a section of rows, in the order the shell shows
 /// them.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MenuItem {
-    /// One row. specta-swift names its payload `MenuItemActionData`.
+    /// One row.
     Action {
         id: String,
         title: String,
@@ -212,7 +211,7 @@ pub enum MenuItem {
 
 /// A confirmation the shell shows before it sends the item's intent: an
 /// alert with one destructive button and Cancel.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct MenuConfirm {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -223,7 +222,7 @@ pub struct MenuConfirm {
 
 /// A button of the native top bar. A tap opens
 /// `menu` when it has one, and sends an `action` intent with `id` otherwise.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct BarButton {
     pub id: String,
     /// The label, also the accessibility label of an icon button.
@@ -236,7 +235,7 @@ pub struct BarButton {
 }
 
 /// The formatting toolbar of the focused editor.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolbarState {
     pub can_indent: bool,
@@ -249,7 +248,7 @@ pub struct ToolbarState {
 
 /// What the shell sends the page: a tap on a native control, or a change of
 /// the shell's layout.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -308,7 +307,7 @@ pub enum ChromeIntent {
 }
 
 /// The direction of a move in the history.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HistoryDirection {
     Back,
@@ -316,7 +315,7 @@ pub enum HistoryDirection {
 }
 
 /// A command of the page's formatting toolbar.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FormattingCommand {
     Slash,
@@ -332,7 +331,7 @@ pub enum FormattingCommand {
 }
 
 /// A file the user picked, for the editor to attach.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 pub struct IntentFile {
     pub name: String,
     /// The MIME type.
@@ -343,7 +342,7 @@ pub struct IntentFile {
 }
 
 /// A tap on the `+` (`tap`) or on one item of the capture menu.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PlusCommand {
     Tap,
@@ -353,7 +352,7 @@ pub enum PlusCommand {
 }
 
 /// A tap in the iPad sidebar.
-#[derive(Serialize, Deserialize, specta::Type)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SidebarIntent {
     Chat,

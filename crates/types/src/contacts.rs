@@ -4,7 +4,6 @@ use serde::Serialize;
 
 /// The Contacts permission state, as the settings UI consumes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum ContactsAuthorization {
     /// The user has not been asked yet — enabling the toggle should prompt.
@@ -25,7 +24,6 @@ pub enum ContactsAuthorization {
 /// One matched contact, flattened to the fields Reflect can write into a
 /// note as markdown. Photos are deliberately absent (out of v1 scope).
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ContactMatch {
     /// Locale-aware display name from `CNContactFormatter` (given/family

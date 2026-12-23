@@ -11,7 +11,6 @@ use serde::Serialize;
 // embedding runtime.
 #[allow(dead_code)]
 #[derive(Clone, Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AppError {
     /// Filesystem / IO failure.
@@ -129,8 +128,15 @@ impl From<git2::Error> for AppError {
         // in Network.
         //
         // A libgit2 build without a transport for the remote's scheme (ssh on
-        // Android) fails with the Net class, but no retry fixes it.
+        // Android) fails with the Net class, but no retry fixes it. The same
+        // holds for a remote with another object format, which is no sign-in
+        // problem.
         let lowered = message.to_lowercase();
+        if lowered.contains("object ids, but the repository uses") {
+            return Self::io(
+                "The remote repository and this graph use different object formats (SHA-1 and SHA-256). Connect a repository with the same format as this graph.",
+            );
+        }
         if err.code() == ErrorCode::Auth
             || err.code() == ErrorCode::Certificate
             || err.class() == ErrorClass::Ssh

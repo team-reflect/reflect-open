@@ -1,4 +1,4 @@
-//! The index commands: one method per `index_write` and `index_read` row of
+//! The index commands: one method per `IndexWriteCommands` and `IndexReadCommands` row of
 //! the command table in `reflect_types::commands`, and the router from a
 //! command name to its method.
 
@@ -371,14 +371,14 @@ impl<'a> IndexCommands<'a> {
 }
 
 /// Defines the command lists and [`IndexCommands::dispatch`] from the
-/// `index_write` and `index_read` rows of the command table.
+/// `IndexWriteCommands` and `IndexReadCommands` rows of the command table.
 macro_rules! index_dispatch {
     (
-        core { $( $core:tt )* }
-        index_write { $( $write:ident ( $( $write_arg:ident : $write_ty:ty ),* ) -> $write_ret:ty ),* $(,)? }
-        index_read { $( $read:ident ( $( $read_arg:ident : $read_ty:ty ),* ) -> $read_ret:ty ),* $(,)? }
-        desktop { $( $desktop:tt )* }
-        shell { $( $shell:tt )* }
+        CoreCommands { $( $core:tt )* }
+        IndexWriteCommands { $( $write:ident ( $( $write_arg:ident : $write_ty:ty ),* ) -> $write_ret:ty ),* $(,)? }
+        IndexReadCommands { $( $read:ident ( $( $read_arg:ident : $read_ty:ty ),* ) -> $read_ret:ty ),* $(,)? }
+        DesktopCommands { $( $desktop:tt )* }
+        ShellCommands { $( $shell:tt )* }
     ) => {
         pub const INDEX_WRITE_COMMANDS: &[&str] = &[$( stringify!($write) ),*];
 

@@ -142,15 +142,15 @@ mod capability_tests {
     }
 }
 
-/// Builds the desktop command handler from the `desktop` rows of the command
+/// Builds the desktop command handler from the `DesktopCommands` rows of the command
 /// table in `reflect_types::commands`.
 macro_rules! desktop_handler {
     (
-        core { $( $core:tt )* }
-        index_write { $( $index_write:tt )* }
-        index_read { $( $index_read:tt )* }
-        desktop { $( $module:ident :: $method:ident ( $( $arg:ident : $ty:ty ),* ) -> $ret:ty ),* $(,)? }
-        shell { $( $shell:tt )* }
+        CoreCommands { $( $core:tt )* }
+        IndexWriteCommands { $( $index_write:tt )* }
+        IndexReadCommands { $( $index_read:tt )* }
+        DesktopCommands { $( [$module:ident] $method:ident ( $( $arg:ident : $ty:ty ),* ) -> $ret:ty ),* $(,)? }
+        ShellCommands { $( $shell:tt )* }
     ) => {
         tauri::generate_handler![
             $( $module::$method, )*

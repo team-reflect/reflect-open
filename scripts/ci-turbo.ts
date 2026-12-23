@@ -58,11 +58,6 @@ interface Job {
   slow?: boolean
 }
 
-// Clippy and the tests never run the desktop sidecars, so drop them from the
-// Tauri config instead of building them (tauri-build and tauri-codegen merge
-// this JSON into the config). `pnpm sidecar` still stages them for dev and
-// release builds.
-const RUST_ENV = { TAURI_CONFIG: '{"bundle":{"externalBin":null}}' }
 const RUST_TASKS = ['reflect-workspace#test', 'reflect-workspace#lint']
 
 const JOBS = {
@@ -119,11 +114,9 @@ const JOBS = {
       'reflect-workspace#check:unused-deps',
       'reflect-workspace#check:openssl',
     ],
-    env: RUST_ENV,
   },
   'test-rust-macos': {
     tasks: [...RUST_TASKS, 'reflect-workspace#lint:ios'],
-    env: RUST_ENV,
   },
   'test-android': {
     tasks: ['@reflect/android#build', '@reflect/android#check', 'reflect-ffi#lint:android'],

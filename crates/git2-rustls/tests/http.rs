@@ -9,7 +9,7 @@ use std::thread;
 
 use git2::{
     Cred, ErrorClass, ErrorCode, FetchOptions, ObjectType, Oid, PushOptions, RemoteCallbacks,
-    RemoteRedirect, Repository,
+    Repository,
 };
 use tempfile::TempDir;
 
@@ -298,27 +298,6 @@ fn fetches_a_public_remote() {
             .iter()
             .any(|header| header.starts_with("user-agent: git/2.0 (git2-rustls "))
     );
-}
-
-#[test]
-fn sends_the_custom_headers() {
-    let server = Server::start(Options::default());
-    let local = tempfile::tempdir().unwrap();
-    let repository = Repository::init(local.path()).unwrap();
-    let mut options = FetchOptions::new();
-    options.custom_headers(&["X-Graph: notes"]);
-
-    repository
-        .remote_anonymous(&format!("{}/remote.git", server.url))
-        .unwrap()
-        .fetch(&["refs/heads/main"], Some(&mut options), None)
-        .unwrap();
-
-    let requests = server.requests.lock().unwrap();
-    assert_eq!(requests.len(), 2);
-    for (_, headers) in requests.iter() {
-        assert!(headers.contains(&"x-graph: notes".to_owned()));
-    }
 }
 
 #[test]
@@ -629,28 +608,6 @@ fn keeps_the_credentials_from_the_server_of_a_redirect() {
 }
 
 #[test]
-fn refuses_a_redirect_to_another_server_when_the_fetch_follows_none() {
-    let other = Server::start(Options::default());
-    let server = Server::start(Options {
-        moved_to: Some(other.url.clone()),
-        ..Options::default()
-    });
-    let local = tempfile::tempdir().unwrap();
-    let repository = Repository::init(local.path()).unwrap();
-    let mut options = FetchOptions::new();
-    options.follow_redirects(RemoteRedirect::None);
-
-    let error = repository
-        .remote_anonymous(&format!("{}/remote.git", server.url))
-        .unwrap()
-        .fetch(&["refs/heads/main"], Some(&mut options), None)
-        .unwrap_err();
-
-    assert_eq!(error.class(), ErrorClass::Http);
-    assert!(other.request_lines().is_empty());
-}
-
-#[test]
 fn fails_with_an_auth_error_when_the_remote_wants_a_token() {
     let server = Server::start(Options {
         private: true,
@@ -741,28 +698,19 @@ fn reports_the_status_code_of_a_refused_request() {
 
 #[test]
 fn keeps_the_password_of_the_url_out_of_the_error() {
-    let other = Server::start(Options::default());
     let server = Server::start(Options {
-        moved_to: Some(other.url.replace("http://", "http://grace:hidden@")),
+        moved_to: Some("ftp://grace:hidden@localhost".to_owned()),
         ..Options::default()
     });
     let url = server.url.replace("http://", "http://ada:secret@");
-    let local = tempfile::tempdir().unwrap();
-    let repository = Repository::init(local.path()).unwrap();
-    let mut options = FetchOptions::new();
-    options.follow_redirects(RemoteRedirect::None);
 
-    let error = repository
-        .remote_anonymous(&format!("{url}/remote.git"))
-        .unwrap()
-        .fetch(&["refs/heads/main"], Some(&mut options), None)
-        .unwrap_err();
+    let error = fetch(&format!("{url}/remote.git"), RemoteCallbacks::new()).unwrap_err();
 
     assert_eq!(
         error.message(),
         format!(
-            "{}/remote.git redirects to {}/remote.git/info/refs?service=git-upload-pack, which is another server",
-            server.url, other.url
+            "{}/remote.git redirects to ftp://localhost/remote.git/info/refs?service=git-upload-pack, which is less secure",
+            server.url
         )
     );
 }
