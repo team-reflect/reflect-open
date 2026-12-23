@@ -4,10 +4,10 @@ public import TypesShared
 // The chrome protocol types are generated from `crates/types/src/chrome.rs`.
 
 /// The chrome state that the page posts after every change.
-public typealias ChromeState = ChromeMessageStateData
+public typealias ChromeState = ChromeMessage.State
 
 /// One row of a menu.
-public typealias MenuAction = MenuItemActionData
+public typealias MenuAction = MenuItem.Action
 
 extension IntentFile {
   /// A file with `bytes` as its contents.

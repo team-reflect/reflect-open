@@ -86,6 +86,7 @@ fn sweep(repo: &git2::Repository) -> usize {
     for dir in dirs {
         removed += sweep_dir(&dir, false);
         removed += sweep_dir(&dir.join("refs"), true);
+        removed += sweep_dir(&dir.join("reftable"), false);
     }
     removed
 }

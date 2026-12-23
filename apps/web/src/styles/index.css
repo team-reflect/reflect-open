@@ -625,17 +625,8 @@ html:root {
   line-height: inherit;
   letter-spacing: 0;
 }
-/* Only round `+ [ ]` Reflect tasks write back from a snippet (Reflect Classic's backlink
-   checkboxes were Reflect tasks); a square GFM box is plain markdown, so its
-   checkbox stays inert: no click, no hover grow. */
-.reflect-backlink-snippet
-  .prosemirror-flat-list[data-list-kind='task']:not([data-list-marker='+'])
-  > .list-marker {
-  pointer-events: none;
-}
-.reflect-backlink-snippet
-  .prosemirror-flat-list[data-list-kind='task'][data-list-marker='+']
-  > .list-marker {
+/* A snippet checkbox, round or square, writes its toggle back to the source note. */
+.reflect-backlink-snippet .prosemirror-flat-list[data-list-kind='task'] > .list-marker {
   cursor: pointer;
 }
 

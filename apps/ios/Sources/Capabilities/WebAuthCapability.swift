@@ -13,14 +13,14 @@ final class WebAuthCapability {
     session = WebAuthSession(anchor: anchor)
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [.webAuthStart: { [self] request in await start(request) }]
   }
 
   /// `start {payload: {url, callbackScheme, ephemeral}}`: opens `url` and
   /// answers `{url}` with the callback URL, or `{}` when the user cancels.
   private func start(_ request: ShellRequest) async -> CoreReply {
-    guard let payload = request.decodeArgs(WebAuthStartArgs.self)?.payload,
+    guard let payload = request.decodeArgs(ShellCommands.WebAuthStart.self)?.payload,
       let url = URL(string: payload.url)
     else {
       return .error(

@@ -52,10 +52,10 @@ final class RecordingCapability {
     engine.queueAction("recordAudio")
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [
       .recordingStart: { [engine] request in
-        guard let args = request.decodeArgs(RecordingStartArgs.self)?.request else {
+        guard let args = request.decodeArgs(ShellCommands.RecordingStart.self)?.request else {
           return .error(
             .parse(.init(message: "start_recording takes {request: {segmentMs, reminderMs}}")))
         }
@@ -85,7 +85,8 @@ final class RecordingCapability {
         }
       },
       .recordingDeleteStaged: { [engine] request in
-        guard let path = request.decodeArgs(RecordingDeleteStagedArgs.self)?.request.path else {
+        guard let path = request.decodeArgs(ShellCommands.RecordingDeleteStaged.self)?.request.path
+        else {
           return .error(.parse(.init(message: "delete_staged takes {request: {path}}")))
         }
         do {

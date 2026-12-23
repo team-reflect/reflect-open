@@ -30,8 +30,8 @@ final class StoreCapability {
     store.start()
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
-    var commands: [ShellCommandName: ShellCommand] = [
+  var commands: [ShellCommands.Tag: ShellCommand] {
+    var commands: [ShellCommands.Tag: ShellCommand] = [
       .appStorePresentOfferCodeRedeemSheet: { [self] _ in
         await redeemOfferCode()
       },

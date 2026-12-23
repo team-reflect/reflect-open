@@ -12,4 +12,4 @@ mod command;
 mod process;
 mod transport;
 
-pub use transport::{Config, RegisterError, register};
+pub use transport::{Config, register};

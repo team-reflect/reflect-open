@@ -247,11 +247,11 @@ fn json_reply<T: Serialize>(value: &T) -> AppResult<Reply> {
 /// the table's result type.
 macro_rules! dispatch_table {
     (
-        core { $( $method:ident ( $( $arg:ident : $ty:ty ),* ) $( . $await:tt )? $( $infallible:ident )? -> $ret:ty ),* $(,)? }
-        index_write { $( $index_write:tt )* }
-        index_read { $( $index_read:tt )* }
-        desktop { $( $desktop:tt )* }
-        shell { $( $shell:tt )* }
+        CoreCommands { $( $method:ident ( $( $arg:ident : $ty:ty ),* ) $( . $await:tt )? $( $infallible:ident )? -> $ret:ty ),* $(,)? }
+        IndexWriteCommands { $( $index_write:tt )* }
+        IndexReadCommands { $( $index_read:tt )* }
+        DesktopCommands { $( $desktop:tt )* }
+        ShellCommands { $( $shell:tt )* }
     ) => {
         /// The commands with JSON arguments and a JSON reply.
         const JSON_COMMANDS: &[&str] = &[$( stringify!($method) ),*];

@@ -156,6 +156,67 @@ describe('applyTaskEdits: toggle', () => {
   })
 })
 
+describe('applyTaskEdits: square checkboxes', () => {
+  const source = '+ [ ] round\n- [ ] square\n* [X] star\n1. [ ] ordered\n'
+  const at = (astPath: number[], markdown: string, checked = false): TaskLocator => {
+    return { revision: sha256HexSync(source), astPath, markdown, checked }
+  }
+  const square = (astPath: number[], markdown: string, checked = false): TaskLocator => {
+    return { ...at(astPath, markdown, checked), square: true }
+  }
+
+  it('toggles a square checkbox and reports only the round tasks', () => {
+    const result = applyEdits(source, [{ kind: 'toggle', task: square([1], 'square') }])
+    expect(result.source).toBe('+ [ ] round\n- [x] square\n* [X] star\n1. [ ] ordered\n')
+    expect(result.moved.map(({ from, to }) => [from.astPath, to?.astPath, to?.checked])).toEqual([
+      [[0], [0], false],
+    ])
+    expect(result.tasks.map((task) => task.markdown)).toEqual(['round'])
+  })
+
+  it('unchecks a square checkbox with an uppercase marker', () => {
+    expect(applyEdits(source, [{ kind: 'toggle', task: square([2], 'star', true) }]).source).toBe(
+      '+ [ ] round\n- [ ] square\n* [ ] star\n1. [ ] ordered\n',
+    )
+  })
+
+  it('relocates a square checkbox that moved since its locator was read', () => {
+    const stale = { ...square([1], 'square'), revision: 'older' }
+    expect(applyEdits(`intro\n\n${source}`, [{ kind: 'toggle', task: stale }]).source).toBe(
+      'intro\n\n+ [ ] round\n- [x] square\n* [X] star\n1. [ ] ordered\n',
+    )
+  })
+
+  it('refuses a square checkbox that is gone', () => {
+    const gone = { ...square([1], 'renamed'), revision: 'older' }
+    expect(() => applyEdits(source, [{ kind: 'toggle', task: gone }])).toThrow(
+      'checkbox is no longer in the note',
+    )
+  })
+
+  it('refuses a task whose `+` the user changed to `-` after the snippet was read', () => {
+    const changed = '- [ ] same\n'
+    const stale = { revision: 'older', astPath: [0], markdown: 'same', checked: false }
+    expect(() => applyEdits(changed, [{ kind: 'toggle', task: stale }])).toThrow(
+      expect.objectContaining({ kind: 'stale' }),
+    )
+  })
+
+  it('refuses a checkbox whose `-` the user changed to `+` after the snippet was read', () => {
+    const changed = '+ [ ] same\n'
+    const stale: TaskLocator = {
+      revision: 'older',
+      astPath: [0],
+      markdown: 'same',
+      checked: false,
+      square: true,
+    }
+    expect(() => applyEdits(changed, [{ kind: 'toggle', task: stale }])).toThrow(
+      expect.objectContaining({ kind: 'stale' }),
+    )
+  })
+})
+
 describe('applyTaskEdits: setMarkdown', () => {
   it('replaces the paragraph, keeping bullet, marker, and an uppercase [X]', () => {
     const source = '+ [X] done\n+ [ ] other\n'

@@ -24,11 +24,11 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
-  '0.23.0': [
+  '0.24.0': [
     {
-      id: 'faster-git-sync',
-      title: 'Faster Git sync',
-      body: 'Syncing with Git now takes less time, most of all when you have many notes and attachments.',
+      id: 'backlink-square-checkboxes',
+      title: 'Clickable checkboxes in backlinks',
+      body: 'You can now check off square checkboxes in Incoming backlinks.',
       platforms: ALL_PLATFORMS,
     },
     {
@@ -36,6 +36,14 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       title: 'Suggested backlinks',
       body: 'Find mentions of a note’s title or aliases in the sidebar and turn them into links with one click.',
       platforms: ['darwin', 'windows', 'linux'],
+    },
+  ],
+  '0.23.0': [
+    {
+      id: 'faster-git-sync',
+      title: 'Faster Git sync',
+      body: 'Syncing with Git now takes less time, most of all when you have many notes and attachments.',
+      platforms: ALL_PLATFORMS,
     },
     {
       id: 'ai-models-2026-12-22',

@@ -35,4 +35,5 @@ pub use commands::{
 #[cfg(any(feature = "native", test))]
 pub use connections::FileIndexConnections;
 pub use query::run_query;
+pub use read::embed::ChunkHash;
 pub use session::{Applied, IndexConnections, IndexSession};

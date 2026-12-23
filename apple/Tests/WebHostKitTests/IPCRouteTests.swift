@@ -23,7 +23,7 @@ final class IPCRouteTests: XCTestCase {
 
   private func route(
     reply: CoreReply = .json(Data("1".utf8)),
-    shellCommands: [ShellCommandName: ShellCommand] = [:],
+    shellCommands: [ShellCommands.Tag: ShellCommand] = [:],
     devOrigin: String? = nil,
     gate: Gate? = nil
   ) -> IPCRoute {
@@ -73,7 +73,7 @@ final class IPCRouteTests: XCTestCase {
 
   func testCommandIsPercentDecoded() async {
     var seen: [String] = []
-    let commands: [ShellCommandName: ShellCommand] = [
+    let commands: [ShellCommands.Tag: ShellCommand] = [
       .iapPurchase: { _ in
         seen.append("purchase")
         return .json(Data("null".utf8))

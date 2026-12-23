@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.24.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.23.0...v0.24.0-beta.1) (2026-12-22)
+
+
+### Features
+
+* toggle square checkboxes in snippets ([#2560](https://github.com/team-reflect/reflect-open/issues/2560)) ([64831c2](https://github.com/team-reflect/reflect-open/commit/64831c2ee1987c997bcd7d3141d50759e5162731))
+
+
+### Bug Fixes
+
+* keep a pinned note from showing twice after its file moves ([#2563](https://github.com/team-reflect/reflect-open/issues/2563)) ([073724f](https://github.com/team-reflect/reflect-open/commit/073724f0ebfa176bca7605e5784ca88e55580bfd))
+
+## [0.23.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.3...v0.23.0-beta.4) (2026-12-22)
+
+
+### Features
+
+* update AI model ids ([#2538](https://github.com/team-reflect/reflect-open/issues/2538)) ([96e0a8f](https://github.com/team-reflect/reflect-open/commit/96e0a8f0b05aa5eff515bc08469e75e54978c93c))
+
+
+### Bug Fixes
+
+* cover long lists and CJK text in semantic search ([#2544](https://github.com/team-reflect/reflect-open/issues/2544)) ([d60fbc9](https://github.com/team-reflect/reflect-open/commit/d60fbc9d6b65d330a9a385af323708bbd157a352))
+* **extension:** keep selected text when saving X posts ([#2549](https://github.com/team-reflect/reflect-open/issues/2549)) ([a82045a](https://github.com/team-reflect/reflect-open/commit/a82045a94328da89a60affc0c697bfb8d950caef))
+* hide recoverable tool errors in chat ([#2541](https://github.com/team-reflect/reflect-open/issues/2541)) ([cce44e2](https://github.com/team-reflect/reflect-open/commit/cce44e22f1939474a68fb9ea617b18cb2df71670))
+* keep a chat usable after a cut-off tool call ([#2546](https://github.com/team-reflect/reflect-open/issues/2546)) ([f0a4cd3](https://github.com/team-reflect/reflect-open/commit/f0a4cd3a9a37f7555e18223cac18c8aede17cdcf))
+* keep big packs when repacking the Git backup ([#2543](https://github.com/team-reflect/reflect-open/issues/2543)) ([dbb369e](https://github.com/team-reflect/reflect-open/commit/dbb369ec5d202458487e20eb5012f93dee09c82d))
+* read at most 10 notes per call instead of rejecting ([#2540](https://github.com/team-reflect/reflect-open/issues/2540)) ([c9c003d](https://github.com/team-reflect/reflect-open/commit/c9c003ded2f2fad81fb9d01096e2ce89324f0985))
+* restore chats that read attachments ([#2548](https://github.com/team-reflect/reflect-open/issues/2548)) ([44151ce](https://github.com/team-reflect/reflect-open/commit/44151ce1da8f285c03951f08159c58a64219518c))
+* scan for local changes once per Git sync ([#2542](https://github.com/team-reflect/reflect-open/issues/2542)) ([36ffbd0](https://github.com/team-reflect/reflect-open/commit/36ffbd0de14c8e6b7b348753ab4594f422cd1a68))
+
 ## [0.23.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.23.0-beta.2...v0.23.0-beta.3) (2026-12-14)
 
 

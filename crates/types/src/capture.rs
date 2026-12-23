@@ -28,7 +28,6 @@ pub const CAPTURE_POINTER_PATH: [&str; 2] = ["reflect-open", "capture-pointer.js
 
 /// Who produced a link capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
 pub enum CaptureSource {
     Extension,
@@ -37,7 +36,6 @@ pub enum CaptureSource {
 
 /// A captured web page.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct LinkCaptureEnvelope {
     /// Always 1.
@@ -67,7 +65,6 @@ pub struct LinkCaptureEnvelope {
 /// The browser extension's message to the native host: an envelope and an
 /// optional screenshot.
 #[derive(Debug, Deserialize, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CaptureWireMessage {
     pub envelope: LinkCaptureEnvelope,
@@ -78,7 +75,6 @@ pub struct CaptureWireMessage {
 
 /// Where a text capture lands in the daily note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum TextCaptureKind {
     Append,
@@ -88,7 +84,6 @@ pub enum TextCaptureKind {
 
 /// Who produced a text capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
 pub enum TextCaptureSource {
     DeepLink,
@@ -99,7 +94,6 @@ pub enum TextCaptureSource {
 /// Captured text: one folded line the drain writes into the capture day's
 /// daily note.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TextCaptureEnvelope {
     /// Always 1.
@@ -118,7 +112,6 @@ pub struct TextCaptureEnvelope {
 
 /// Why a capture was not spooled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
 pub enum CaptureErrorCode {
     /// The app has never opened a graph on this machine.
@@ -132,7 +125,6 @@ pub enum CaptureErrorCode {
 /// The native host's answer to one wire message: `{ ok: true, status:
 /// "queued" }`, or `{ ok: false, code, message }`.
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CaptureAck {
     pub ok: bool,
@@ -168,7 +160,6 @@ impl CaptureAck {
 /// The file the desktop app writes so the native host can find the open
 /// graph.
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CapturePointer {
     /// Always 1.
@@ -183,7 +174,6 @@ pub struct CapturePointer {
 /// The quick note defaults the app mirrors into the App Group container
 /// for the iOS App Intent.
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct QuickNoteDefaultsFile {
     /// Always 1.

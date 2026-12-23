@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/team-reflect/reflect-open/compare/extension-v0.5.0...extension-v0.5.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **extension:** keep selected text when saving X posts ([#2549](https://github.com/team-reflect/reflect-open/issues/2549)) ([a82045a](https://github.com/team-reflect/reflect-open/commit/a82045a94328da89a60affc0c697bfb8d950caef))
+
 ## [0.5.0](https://github.com/team-reflect/reflect-open/compare/extension-v0.4.2...extension-v0.5.0) (2026-11-20)
 
 

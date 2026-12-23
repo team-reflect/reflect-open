@@ -6,20 +6,20 @@ use crate::*;
 
 /// Calls `$callback!` with the command table.
 ///
-/// A `core` row names a `Core` method; `.await` marks an async method and
+/// A `CoreCommands` row names a `Core` method; `.await` marks an async method and
 /// `infallible` one that returns its value without `AppResult`. An
-/// `index_write` or `index_read` row names a method of
-/// `reflect_index::IndexCommands`. A `desktop`
-/// row names a Tauri command by its module path and lists only the arguments
-/// the frontend sends. A `shell` row maps a Swift shell command name to an
-/// identifier, its arguments type and its result.
+/// `IndexWriteCommands` or `IndexReadCommands` row names a method of
+/// `reflect_index::IndexCommands`. A `DesktopCommands`
+/// row names a Tauri command after its `[module]` and lists only the arguments
+/// the frontend sends. A `ShellCommands` row maps a Swift shell command name to an
+/// identifier.
 #[macro_export]
 macro_rules! commands {
     ($callback:ident) => {
         $callback! {
-            core {
-                settings_load() -> SettingsDoc,
-                settings_save(settings: SettingsDoc) -> (),
+            CoreCommands {
+                settings_load() -> serde_json::Map<String, serde_json::Value>,
+                settings_save(settings: serde_json::Map<String, serde_json::Value>) -> (),
                 recent_graphs() -> Vec<RecentGraph>,
                 forget_recent(root: String) -> (),
                 secret_set(name: String, value: String).await -> (),
@@ -115,7 +115,7 @@ macro_rules! commands {
                 x_archive_owners(asset_path: String, generation: Option<u64>).await -> Vec<String>,
                 x_syndication_fetch(post_id: String).await -> Option<serde_json::Value>,
             }
-            index_write {
+            IndexWriteCommands {
                 index_apply(note: IndexedNote, generation: u64) -> IndexCommit,
                 index_apply_batch(notes: Vec<IndexedNote>, generation: u64) -> IndexCommit,
                 index_remove(path: String, generation: u64) -> IndexCommit,
@@ -128,7 +128,7 @@ macro_rules! commands {
                 chat_conversation_delete(id: String, generation: u64) -> (),
                 note_visit_record(path: String, visited_ms: i64, generation: u64) -> (),
             }
-            index_read {
+            IndexReadCommands {
                 index_meta_get(key: String) -> Option<String>,
                 index_graph_stats(tag_limit: u32) -> GraphStats,
                 index_note(path: String) -> Option<NoteRow>,
@@ -169,124 +169,66 @@ macro_rules! commands {
                 chat_messages(conversation_id: String) -> Vec<ChatMessageRow>,
                 index_visited_notes(limit: u32) -> Vec<VisitedNote>,
             }
-            desktop {
-                skill::skill_status() -> AgentSkillStatus,
-                skill::skill_install(generation: u64) -> AgentSkillStatus,
-                skill::skill_uninstall(generation: u64) -> AgentSkillStatus,
-                menu::menu_install_paste_and_match_style() -> (),
-                quit::quit_confirm() -> (),
-                quit::flush_windows() -> (),
-                windows::open_note_window(deep_link: String) -> (),
-                windows::window_bootstrap() -> WindowBootstrap,
-                windows::close_note_windows() -> (),
-                windows::reveal_main_window() -> (),
-                windows::focus_main_window() -> (),
-                devtools::toggle_devtools() -> (),
-                logging::reveal_logs() -> (),
-                calendar::calendar_authorization_status() -> CalendarAuthorizationStatus,
-                calendar::calendar_request_access() -> bool,
-                calendar::calendar_list_calendars() -> Vec<CalendarInfo>,
-                calendar::calendar_list_events(start: f64, end: f64, calendar_ids: Vec<String>) -> Vec<CalendarEvent>,
+            DesktopCommands {
+                [skill] skill_status() -> AgentSkillStatus,
+                [skill] skill_install(generation: u64) -> AgentSkillStatus,
+                [skill] skill_uninstall(generation: u64) -> AgentSkillStatus,
+                [menu] menu_install_paste_and_match_style() -> (),
+                [quit] quit_confirm() -> (),
+                [quit] flush_windows() -> (),
+                [windows] open_note_window(deep_link: String) -> (),
+                [windows] window_bootstrap() -> WindowBootstrap,
+                [windows] close_note_windows() -> (),
+                [windows] reveal_main_window() -> (),
+                [windows] focus_main_window() -> (),
+                [devtools] toggle_devtools() -> (),
+                [logging] reveal_logs() -> (),
+                [calendar] calendar_authorization_status() -> CalendarAuthorizationStatus,
+                [calendar] calendar_request_access() -> bool,
+                [calendar] calendar_list_calendars() -> Vec<CalendarInfo>,
+                [calendar] calendar_list_events(start: f64, end: f64, calendar_ids: Vec<String>) -> Vec<CalendarEvent>,
             }
-            shell {
-                "plugin:recording|start_recording" => recording_start(RecordingStartArgs) -> RecordingSessionStart,
-                "plugin:recording|stop_recording" => recording_stop(NoArgs) -> RecordingStopResponse,
-                "plugin:recording|cancel_recording" => recording_cancel(NoArgs) -> (),
-                "plugin:recording|recording_status" => recording_status(NoArgs) -> RecordingStatus,
-                "plugin:recording|list_staged" => recording_list_staged(NoArgs) -> StagedRecordingList,
-                "plugin:recording|delete_staged" => recording_delete_staged(RecordingDeleteStagedArgs) -> (),
-                "plugin:recording|actions_ready" => recording_actions_ready(NoArgs) -> (),
-                "plugin:recording|action_performed" => recording_action_performed(NoArgs) -> (),
-                "plugin:web-auth|start" => web_auth_start(WebAuthStartArgs) -> WebAuthCallback,
-                "plugin:mobile-haptics|impact_light" => haptics_impact_light(NoArgs) -> (),
-                "plugin:network|status" => network_status(NoArgs) -> NetworkStatus,
-                "plugin:mobile-dialog|confirm" => dialog_confirm(DialogConfirmArgs) -> bool,
-                "plugin:screen|keep_awake" => screen_keep_awake(ScreenKeepAwakeArgs) -> (),
-                "plugin:app-store|get_environment" => app_store_get_environment(NoArgs) -> AppStoreEnvironmentReply,
-                "plugin:app-store|sync" => app_store_sync(NoArgs) -> (),
-                "plugin:app-store|present_offer_code_redeem_sheet" => app_store_present_offer_code_redeem_sheet(NoArgs) -> (),
-                "plugin:app-store|request_review" => app_store_request_review(NoArgs) -> (),
-                "plugin:iap|get_products" => iap_get_products(IapProductsArgs) -> IapProducts,
-                "plugin:iap|purchase" => iap_purchase(IapProductArgs) -> (),
-                "plugin:iap|get_product_status" => iap_get_product_status(IapProductArgs) -> IapProductStatus,
-                "host.log" => host_log(HostLogArgs) -> (),
-                "host.open_url" => host_open_url(HostOpenUrlArgs) -> (),
-                "host.share_logs" => host_share_logs(NoArgs) -> (),
+            ShellCommands {
+                "plugin:recording|start_recording" => recording_start(request: StartRecordingOptions) -> RecordingSessionStart,
+                "plugin:recording|stop_recording" => recording_stop() -> RecordingStopResponse,
+                "plugin:recording|cancel_recording" => recording_cancel() -> (),
+                "plugin:recording|recording_status" => recording_status() -> RecordingStatus,
+                "plugin:recording|list_staged" => recording_list_staged() -> StagedRecordingList,
+                "plugin:recording|delete_staged" => recording_delete_staged(request: StagedRecordingPath) -> (),
+                "plugin:recording|actions_ready" => recording_actions_ready() -> (),
+                "plugin:recording|action_performed" => recording_action_performed() -> (),
+                "plugin:web-auth|start" => web_auth_start(payload: WebAuthOptions) -> WebAuthCallback,
+                "plugin:mobile-haptics|impact_light" => haptics_impact_light() -> (),
+                "plugin:network|status" => network_status() -> NetworkStatus,
+                "plugin:mobile-dialog|confirm" => dialog_confirm(title: String, message: String, confirm: String, cancel: String, destructive: bool) -> bool,
+                "plugin:screen|keep_awake" => screen_keep_awake(keep_awake: bool) -> (),
+                "plugin:app-store|get_environment" => app_store_get_environment() -> AppStoreEnvironmentReply,
+                "plugin:app-store|sync" => app_store_sync() -> (),
+                "plugin:app-store|present_offer_code_redeem_sheet" => app_store_present_offer_code_redeem_sheet() -> (),
+                "plugin:app-store|request_review" => app_store_request_review() -> (),
+                "plugin:iap|get_products" => iap_get_products(payload: IapProductsQuery) -> IapProducts,
+                "plugin:iap|purchase" => iap_purchase(payload: IapProductQuery) -> (),
+                "plugin:iap|get_product_status" => iap_get_product_status(payload: IapProductQuery) -> IapProductStatus,
+                "host.log" => host_log(level: HostLogLevel, message: String) -> (),
+                "host.open_url" => host_open_url(url: String) -> (),
+                "host.share_logs" => host_share_logs() -> (),
             }
         }
     };
 }
 
-/// Defines one module per command with its `Args`, and the `Commands`
-/// manifest the codegen exports.
+/// Defines one module per command with its `Args` and `Result`.
 macro_rules! define_commands {
     (
-        core { $( $method:ident ( $( $arg:ident : $ty:ty ),* ) $( . $await:tt )? $( $infallible:ident )? -> $ret:ty ),* $(,)? }
-        index_write { $( $write:ident ( $( $write_arg:ident : $write_ty:ty ),* ) -> $write_ret:ty ),* $(,)? }
-        index_read { $( $read:ident ( $( $read_arg:ident : $read_ty:ty ),* ) -> $read_ret:ty ),* $(,)? }
-        desktop { $( $module:ident :: $desktop:ident ( $( $desktop_arg:ident : $desktop_ty:ty ),* ) -> $desktop_ret:ty ),* $(,)? }
-        shell { $( $name:literal => $shell:ident ( $shell_args:ty ) -> $shell_ret:ty ),* $(,)? }
+        CoreCommands { $( $method:ident ( $( $arg:ident : $ty:ty ),* ) $( . $await:tt )? $( $infallible:ident )? -> $ret:ty ),* $(,)? }
+        IndexWriteCommands { $( $write:ident ( $( $write_arg:ident : $write_ty:ty ),* ) -> $write_ret:ty ),* $(,)? }
+        IndexReadCommands { $( $read:ident ( $( $read_arg:ident : $read_ty:ty ),* ) -> $read_ret:ty ),* $(,)? }
+        DesktopCommands { $( $desktop:tt )* }
+        ShellCommands { $( $shell:tt )* }
     ) => {
         $( define_commands!(@one $method ( $( $arg : $ty ),* ) -> $ret); )*
         $( define_commands!(@one $write ( $( $write_arg : $write_ty ),* ) -> $write_ret); )*
         $( define_commands!(@one $read ( $( $read_arg : $read_ty ),* ) -> $read_ret); )*
-        $( define_commands!(@one $desktop ( $( $desktop_arg : $desktop_ty ),* ) -> $desktop_ret); )*
-        $( define_commands!(@shell $shell ( $shell_args ) -> $shell_ret); )*
-
-        /// Registers the argument and result types of every command.
-        #[cfg(feature = "codegen")]
-        pub fn register(types: specta::Types) -> specta::Types {
-            types
-                $( .register::<$method::Signature>() )*
-                $( .register::<$write::Signature>() )*
-                $( .register::<$read::Signature>() )*
-                $( .register::<$desktop::Signature>() )*
-                $( .register::<$shell::Signature>() )*
-        }
-
-        /// Every command with its arguments and result. A Swift shell command
-        /// field is named after its identifier; the codegen renames it after
-        /// the command (`SHELL_COMMANDS`).
-        #[cfg(feature = "codegen")]
-        #[derive(specta::Type)]
-        pub struct Commands {
-            $( pub $method: $method::Signature, )*
-            $( pub $write: $write::Signature, )*
-            $( pub $read: $read::Signature, )*
-            $( pub $desktop: $desktop::Signature, )*
-            $( pub $shell: $shell::Signature, )*
-        }
-
-        /// The name of every command that writes the index.
-        #[cfg(feature = "codegen")]
-        pub const INDEX_WRITE_COMMANDS: &[&str] = &[$( stringify!($write) ),*];
-
-        /// The name of every command that reads the index.
-        #[cfg(feature = "codegen")]
-        pub const INDEX_READ_COMMANDS: &[&str] = &[$( stringify!($read) ),*];
-
-        /// The identifier and the name of every Swift shell command.
-        #[cfg(feature = "codegen")]
-        pub const SHELL_COMMANDS: &[(&str, &str)] = &[$( (stringify!($shell), $name) ),*];
-    };
-    (@shell $shell:ident ( $args:ty ) -> $ret:ty) => {
-        #[allow(non_camel_case_types)]
-        pub mod $shell {
-            #[allow(unused_imports)]
-            use super::*;
-
-            define_commands!(@signature $args, $ret);
-        }
-    };
-    (@signature $args:ty, $ret:ty) => {
-        /// The command's arguments and result.
-        #[cfg(feature = "codegen")]
-        #[derive(specta::Type)]
-        #[specta(inline)]
-        pub struct Signature {
-            pub args: $args,
-            pub result: $ret,
-        }
     };
     (@one $method:ident ( $( $arg:ident : $ty:ty ),* ) -> $ret:ty) => {
         #[allow(non_camel_case_types)]
@@ -296,7 +238,6 @@ macro_rules! define_commands {
 
             /// The command's arguments.
             #[derive(serde::Deserialize)]
-            #[cfg_attr(feature = "codegen", derive(specta::Type), specta(inline))]
             #[serde(rename_all = "camelCase")]
             pub struct Args {
                 $( pub $arg: $ty, )*
@@ -304,8 +245,6 @@ macro_rules! define_commands {
 
             /// The command's result.
             pub type Result = $ret;
-
-            define_commands!(@signature Args, $ret);
         }
     };
 }
@@ -315,7 +254,6 @@ commands!(define_commands);
 /// The arguments of `asset_read_binary`, a command with a binary reply. The
 /// table holds JSON commands only.
 #[derive(serde::Deserialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct AssetReadBinaryArgs {
     pub path: String,

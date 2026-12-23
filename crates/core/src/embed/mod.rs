@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use reflect_embed::{MODEL_ID, MODEL_SIZE_BYTES, Model};
-use reflect_types::{
-    AppError, AppResult, ChunkHash, ChunkToEmbed, EmbedProgress, EmbedStatus, EmbeddedChunk,
-};
+use reflect_index::ChunkHash;
+use reflect_types::{AppError, AppResult, ChunkToEmbed, EmbedProgress, EmbedStatus, EmbeddedChunk};
 
 use crate::{Core, Host, background_task};
 

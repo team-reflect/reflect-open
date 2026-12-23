@@ -22,10 +22,10 @@ final class ScreenCapability {
     UIApplication.shared.isIdleTimerDisabled = !reasons.isEmpty
   }
 
-  var commands: [ShellCommandName: ShellCommand] {
+  var commands: [ShellCommands.Tag: ShellCommand] {
     [
       .screenKeepAwake: { [self] request in
-        guard let args = request.decodeArgs(ScreenKeepAwakeArgs.self) else {
+        guard let args = request.decodeArgs(ShellCommands.ScreenKeepAwake.self) else {
           return .error(.parse(.init(message: "keep_awake takes {keepAwake}")))
         }
         setKeepAwake(args.keepAwake, for: .frontend)
