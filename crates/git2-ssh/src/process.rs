@@ -2,11 +2,13 @@
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
-use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use git2::{Error, ErrorClass, ErrorCode};
 
 use crate::command::Remote;
 use crate::transport::Config;
@@ -22,17 +24,24 @@ const STDERR_WAIT: Duration = Duration::from_millis(500);
 
 const CHUNK_BYTES: usize = 64 * 1024;
 
-/// What a libgit2 callback reports.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Failure {
-    /// The user can fix it: a key, the agent, or the `ssh` program.
-    Auth(String),
-    /// The host key is unknown or changed.
-    Certificate(String),
-    /// No answer arrived.
-    Network(String),
-    /// Anything else, with the stderr of `ssh`.
-    Ssh(String),
+/// The user can fix it: a key, the agent, or the `ssh` program.
+fn auth_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::Auth, ErrorClass::Ssh, message)
+}
+
+/// The host key is unknown or changed.
+fn certificate_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::Certificate, ErrorClass::Ssh, message)
+}
+
+/// No answer arrived.
+fn network_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::GenericError, ErrorClass::Net, message)
+}
+
+/// Anything else, with the stderr of `ssh`.
+pub(crate) fn ssh_error(message: impl AsRef<str>) -> Error {
+    Error::new(ErrorCode::GenericError, ErrorClass::Ssh, message)
 }
 
 pub(crate) struct Process {
@@ -56,7 +65,7 @@ impl Process {
         config: &Config,
         arguments: Vec<OsString>,
         remote: &Remote,
-    ) -> Result<Self, Failure> {
+    ) -> Result<Self, Error> {
         let mut child = Command::new(&config.program)
             .args(arguments)
             .stdin(Stdio::piped())
@@ -64,41 +73,75 @@ impl Process {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound => Failure::Auth(format!(
+                io::ErrorKind::NotFound => auth_error(format!(
                     "{} is not installed: install the OpenSSH client",
                     config.program.display()
                 )),
-                _ => Failure::Ssh(format!("cannot run {}: {error}", config.program.display())),
+                _ => ssh_error(format!("cannot run {}: {error}", config.program.display())),
             })?;
-        let (Some(stdin_pipe), Some(stdout), Some(stderr_pipe)) =
+        let (Some(mut stdin_pipe), Some(mut stdout_pipe), Some(mut stderr_pipe)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
             unreachable!("every pipe is requested");
         };
-        let pipes = match Pipes::start(stdin_pipe, stdout, stderr_pipe) {
-            Ok(pipes) => pipes,
-            Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(Failure::Ssh(error.to_string()));
+
+        // A writer thread lets a write that `ssh` does not take time out.
+        let (stdin, chunks) = mpsc::channel::<Vec<u8>>();
+        let (answer, written) = mpsc::channel();
+        thread::spawn(move || {
+            for chunk in chunks {
+                if answer.send(stdin_pipe.write_all(&chunk)).is_err() {
+                    return;
+                }
             }
-        };
+        });
+
+        // A bounded channel stops the reader when libgit2 reads slowly.
+        let (sender, stdout) = mpsc::sync_channel(4);
+        thread::spawn(move || {
+            loop {
+                let mut chunk = vec![0; CHUNK_BYTES];
+                let read = stdout_pipe.read(&mut chunk).map(|read| {
+                    chunk.truncate(read);
+                    chunk
+                });
+                let end = !matches!(&read, Ok(chunk) if !chunk.is_empty());
+                if sender.send(read).is_err() || end {
+                    return;
+                }
+            }
+        });
+
+        let stderr = Arc::new(Mutex::new(Vec::new()));
+        let (done, stderr_done) = mpsc::channel();
+        let tail = stderr.clone();
+        thread::spawn(move || {
+            let mut chunk = [0; 4096];
+            while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
+                let mut tail = tail.lock().unwrap();
+                tail.extend_from_slice(&chunk[..read]);
+                let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
+                tail.drain(..excess);
+            }
+            drop(done);
+        });
+
         Ok(Self {
             child,
-            stdin: Some(pipes.stdin),
-            written: pipes.written,
-            stdout: pipes.stdout,
+            stdin: Some(stdin),
+            written,
+            stdout,
             pending: Vec::new(),
-            stderr: pipes.stderr,
-            stderr_done: pipes.stderr_done,
+            stderr,
+            stderr_done,
             idle_timeout: config.idle_timeout,
             remote: remote.clone(),
         })
     }
 
-    /// Reads at most `buffer.len()` bytes. `Ok(0)` is the end of the output
-    /// of an `ssh` that succeeded.
-    pub(crate) fn read(&mut self, buffer: &mut [u8]) -> Result<usize, Failure> {
+    /// Waits until `pending` holds output. It stays empty at the end of the
+    /// output of an `ssh` that succeeded.
+    pub(crate) fn wait_for_output(&mut self) -> Result<(), Error> {
         if self.pending.is_empty() {
             match self.stdout.recv_timeout(self.idle_timeout) {
                 Ok(Ok(chunk)) if !chunk.is_empty() => self.pending = chunk,
@@ -107,6 +150,13 @@ impl Process {
                 Err(RecvTimeoutError::Timeout) => return Err(self.stalled("sent nothing")),
             }
         }
+        Ok(())
+    }
+
+    /// Reads at most `buffer.len()` bytes. `Ok(0)` is the end of the output
+    /// of an `ssh` that succeeded.
+    pub(crate) fn receive(&mut self, buffer: &mut [u8]) -> Result<usize, Error> {
+        self.wait_for_output()?;
         let read = buffer.len().min(self.pending.len());
         buffer[..read].copy_from_slice(&self.pending[..read]);
         self.pending.drain(..read);
@@ -115,14 +165,14 @@ impl Process {
 
     /// Writes `data` in chunks, so the idle timeout bounds each chunk, not
     /// the whole buffer.
-    pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Failure> {
+    pub(crate) fn send(&mut self, data: &[u8]) -> Result<(), Error> {
         for chunk in data.chunks(CHUNK_BYTES) {
             self.write_chunk(chunk)?;
         }
         Ok(())
     }
 
-    fn write_chunk(&mut self, chunk: &[u8]) -> Result<(), Failure> {
+    fn write_chunk(&mut self, chunk: &[u8]) -> Result<(), Error> {
         let sent = self
             .stdin
             .as_ref()
@@ -140,11 +190,11 @@ impl Process {
     }
 
     /// Kills `ssh`, whose remote made no progress for the idle timeout.
-    fn stalled(&mut self, what: &str) -> Failure {
+    fn stalled(&mut self, what: &str) -> Error {
         // Later writes fail at once, and never take the answer of this one.
         self.stdin = None;
         let _ = self.child.kill();
-        Failure::Network(format!(
+        network_error(format!(
             "{} {what} for {} seconds",
             self.remote.host,
             self.idle_timeout.as_secs()
@@ -152,22 +202,18 @@ impl Process {
     }
 
     /// The output ended: an error unless `ssh` exited with success.
-    fn ended(&mut self) -> Result<usize, Failure> {
+    fn ended(&mut self) -> Result<(), Error> {
         match self.wait(EXIT_WAIT) {
-            Some(status) if status.success() => Ok(0),
+            Some(status) if status.success() => Ok(()),
             _ => Err(self.failed(None)),
         }
     }
 
     /// Explains why `ssh` stopped, from its stderr.
-    fn failed(&mut self, error: Option<io::Error>) -> Failure {
+    fn failed(&mut self, error: Option<io::Error>) -> Error {
         let status = self.wait(EXIT_WAIT);
         let _ = self.stderr_done.recv_timeout(STDERR_WAIT);
-        let stderr = self
-            .stderr
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        let stderr: String = String::from_utf8_lossy(&stderr)
+        let stderr: String = String::from_utf8_lossy(&self.stderr.lock().unwrap())
             .chars()
             .filter(|&c| c == '\n' || !(c.is_control() || is_format(c)))
             .collect();
@@ -184,78 +230,6 @@ impl Process {
                 _ => return None,
             }
         }
-    }
-}
-
-/// The threads that move the data of the pipes of `ssh`.
-struct Pipes {
-    stdin: Sender<Vec<u8>>,
-    written: Receiver<io::Result<()>>,
-    stdout: Receiver<io::Result<Vec<u8>>>,
-    stderr: Arc<Mutex<Vec<u8>>>,
-    stderr_done: Receiver<()>,
-}
-
-impl Pipes {
-    fn start(
-        mut stdin_pipe: ChildStdin,
-        mut stdout: ChildStdout,
-        mut stderr_pipe: ChildStderr,
-    ) -> io::Result<Self> {
-        // A writer thread lets a write that `ssh` does not take time out.
-        let (stdin, chunks) = mpsc::channel::<Vec<u8>>();
-        let (answer, written) = mpsc::channel();
-        thread::Builder::new()
-            .name("git2-ssh stdin".to_owned())
-            .spawn(move || {
-                for chunk in chunks {
-                    if answer.send(stdin_pipe.write_all(&chunk)).is_err() {
-                        return;
-                    }
-                }
-            })?;
-
-        // A bounded channel stops the reader when libgit2 reads slowly.
-        let (sender, stdout_chunks) = mpsc::sync_channel(4);
-        thread::Builder::new()
-            .name("git2-ssh stdout".to_owned())
-            .spawn(move || {
-                loop {
-                    let mut chunk = vec![0; CHUNK_BYTES];
-                    let read = stdout.read(&mut chunk).map(|read| {
-                        chunk.truncate(read);
-                        chunk
-                    });
-                    let end = !matches!(&read, Ok(chunk) if !chunk.is_empty());
-                    if sender.send(read).is_err() || end {
-                        return;
-                    }
-                }
-            })?;
-
-        let stderr = Arc::new(Mutex::new(Vec::new()));
-        let (done, stderr_done) = mpsc::channel();
-        let tail = stderr.clone();
-        thread::Builder::new()
-            .name("git2-ssh stderr".to_owned())
-            .spawn(move || {
-                let mut chunk = [0; 4096];
-                while let Ok(read @ 1..) = stderr_pipe.read(&mut chunk) {
-                    let mut tail = tail.lock().unwrap_or_else(|poison| poison.into_inner());
-                    tail.extend_from_slice(&chunk[..read]);
-                    let excess = tail.len().saturating_sub(STDERR_TAIL_BYTES);
-                    tail.drain(..excess);
-                }
-                drop(done);
-            })?;
-
-        Ok(Self {
-            stdin,
-            written,
-            stdout: stdout_chunks,
-            stderr,
-            stderr_done,
-        })
     }
 }
 
@@ -288,13 +262,13 @@ fn drop_notices(stderr: &str) -> String {
         .to_owned()
 }
 
-/// The failure that the stderr of `ssh` describes.
+/// The error that the stderr of `ssh` describes.
 fn classify(
     stderr: &str,
     status: Option<ExitStatus>,
     error: Option<io::Error>,
     remote: &Remote,
-) -> Failure {
+) -> Error {
     let broken_pipe = error
         .as_ref()
         .is_some_and(|error| error.kind() == io::ErrorKind::BrokenPipe);
@@ -311,16 +285,16 @@ fn classify(
     let has = |needles: &[&str]| needles.iter().any(|needle| lowered.contains(needle));
     // OpenSSH ends the line with the methods it tried, as `(publickey)`.
     if has(&["permission denied (", "too many authentication failures"]) {
-        Failure::Auth(format!(
+        auth_error(format!(
             "{detail}\nAdd the right key with `ssh-add`, then check that `ssh -T {}` works",
             remote.login()
         ))
     } else if has(&["remote host identification has changed"]) {
-        Failure::Certificate(format!(
+        certificate_error(format!(
             "{detail}\nThe host key changed: confirm the new key with the owner of the host, then remove the old one with the `ssh-keygen` command above"
         ))
     } else if has(&["host key verification failed"]) {
-        Failure::Certificate(format!(
+        certificate_error(format!(
             "{detail}\nConnect once with `ssh {}` in a terminal to check and accept the host key",
             remote.login()
         ))
@@ -340,9 +314,9 @@ fn classify(
             "broken pipe",
         ])
     {
-        Failure::Network(detail)
+        network_error(detail)
     } else {
-        Failure::Ssh(detail)
+        ssh_error(detail)
     }
 }
 
@@ -392,11 +366,13 @@ mod tests {
             ),
         ];
         for (stderr, expected) in cases {
-            let kind = match classify(stderr, None, None, &Remote::parse("h:x").unwrap()) {
-                Failure::Auth(_) => "Auth",
-                Failure::Certificate(_) => "Certificate",
-                Failure::Network(_) => "Network",
-                Failure::Ssh(_) => "Ssh",
+            let error = classify(stderr, None, None, &Remote::parse("h:x").unwrap());
+            let kind = match (error.code(), error.class()) {
+                (ErrorCode::Auth, ErrorClass::Ssh) => "Auth",
+                (ErrorCode::Certificate, ErrorClass::Ssh) => "Certificate",
+                (ErrorCode::GenericError, ErrorClass::Net) => "Network",
+                (ErrorCode::GenericError, ErrorClass::Ssh) => "Ssh",
+                other => panic!("{other:?}"),
             };
             assert_eq!(kind, expected, "{stderr}");
         }
@@ -405,12 +381,13 @@ mod tests {
     #[test]
     fn names_the_fix_of_a_refused_key() {
         let remote = Remote::parse("ssh://gitea@host:2222/repo").unwrap();
-        let Failure::Auth(message) =
-            classify("Permission denied (publickey).", None, None, &remote)
-        else {
-            panic!("not an auth failure");
-        };
-        assert!(message.contains("ssh -T -p 2222 gitea@host"), "{message}");
+        let error = classify("Permission denied (publickey).", None, None, &remote);
+
+        assert_eq!(error.code(), ErrorCode::Auth);
+        assert!(
+            error.message().contains("ssh -T -p 2222 gitea@host"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -418,10 +395,13 @@ mod tests {
         let remote = Remote::parse("ssh://host:2222/repo").unwrap();
         let stderr =
             "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.";
-        let Failure::Certificate(message) = classify(stderr, None, None, &remote) else {
-            panic!("not a certificate failure");
-        };
-        assert!(message.contains("`ssh-keygen` command above"), "{message}");
+        let error = classify(stderr, None, None, &remote);
+
+        assert_eq!(error.code(), ErrorCode::Certificate);
+        assert!(
+            error.message().contains("`ssh-keygen` command above"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -439,14 +419,12 @@ mod tests {
             idle_timeout: Duration::from_secs(1),
         };
 
-        let failure = Process::spawn(&config, Vec::new(), &Remote::parse("h:x").unwrap())
+        let error = Process::spawn(&config, Vec::new(), &Remote::parse("h:x").unwrap())
             .err()
             .unwrap();
 
-        assert!(
-            matches!(&failure, Failure::Auth(message) if message.contains("OpenSSH")),
-            "{failure:?}"
-        );
+        assert_eq!(error.code(), ErrorCode::Auth);
+        assert!(error.message().contains("OpenSSH"), "{error}");
     }
 
     fn shell(script: &str, idle_timeout: Duration) -> Process {
@@ -494,9 +472,9 @@ mod tests {
     fn fails_with_a_network_error_when_the_child_stays_silent() {
         let mut process = sleeper(Duration::from_millis(200));
 
-        let failure = process.read(&mut [0; 16]).unwrap_err();
+        let error = process.receive(&mut [0; 16]).unwrap_err();
 
-        assert!(matches!(failure, Failure::Network(_)), "{failure:?}");
+        assert_eq!(error.class(), ErrorClass::Net, "{error}");
     }
 
     #[test]
@@ -504,12 +482,10 @@ mod tests {
         let mut process = sleeper(Duration::from_millis(200));
 
         // More than a pipe holds.
-        let failure = process.write(&vec![0; 1024 * 1024]).unwrap_err();
+        let error = process.send(&vec![0; 1024 * 1024]).unwrap_err();
 
-        assert!(
-            matches!(&failure, Failure::Network(message) if message.contains("took nothing")),
-            "{failure:?}"
-        );
+        assert_eq!(error.class(), ErrorClass::Net);
+        assert!(error.message().contains("took nothing"), "{error}");
     }
 
     #[test]
@@ -519,8 +495,8 @@ mod tests {
             Duration::from_secs(5),
         );
 
-        let failure = process.read(&mut [0; 16]).unwrap_err();
+        let error = process.receive(&mut [0; 16]).unwrap_err();
 
-        assert_eq!(failure, Failure::Ssh("bad[31m red text".to_owned()));
+        assert_eq!(error, ssh_error("bad[31m red text"));
     }
 }

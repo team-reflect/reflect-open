@@ -381,7 +381,7 @@ export {
   type AiProvidersState,
 } from './ai/provider-config.ts'
 export { chatModelOptions, type ChatModelOption } from './ai/chat/model-options.ts'
-export { type NoteHitSummary } from './ai/chat/note-tools-service.ts'
+export { type NoteHitSummary } from './ai/chat/note-tool-activity.ts'
 export { chatSystemPrompt } from './ai/chat/system-prompt.ts'
 export type { ChatStreamEvent } from './ai/chat/chat-engine-service.ts'
 export {

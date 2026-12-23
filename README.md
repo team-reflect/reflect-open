@@ -147,8 +147,6 @@ pnpm dev              # Vite only, http://localhost:1420
 pnpm check            # typecheck + lint
 pnpm test path/to/test
 
-# Rust tests that compile the desktop crate need sidecars staged first
-pnpm --filter @reflect/tauri sidecar
 cargo test --workspace
 ```
 

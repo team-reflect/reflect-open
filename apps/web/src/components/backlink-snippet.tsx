@@ -19,7 +19,7 @@ interface BacklinkSnippetProps {
    */
   notePath: string
   /**
-   * The snippet's checkbox tasks anchored to the source note (query-provided).
+   * The snippet's checkboxes anchored to the source note (query-provided).
    */
   tasks: SnippetTask[]
   /**
@@ -36,9 +36,8 @@ interface BacklinkSnippetProps {
  * heading's section), so it renders unclamped: truncating would cut the nested
  * structure it exists to show. `expandCollapsed` renders `+` collapsed items
  * expanded at every depth, so the source's fold state never hides it.
- * Round `+ [ ]` task checkboxes are live: a click writes the toggle through to
- * the source note ({@link useSnippetTaskToggle}). Square GFM boxes stay
- * read-only (the `reflect-backlink-snippet` CSS keeps them inert-looking).
+ * Checkboxes, round `+ [ ]` and square `- [ ]`, are live: a click writes the
+ * toggle through to the source note ({@link useSnippetTaskToggle}).
  * Images and `![[embeds]]` resolve from the source note's folder, as in its
  * editor. The `reflect-editor` class shares the editor's chip styling; the
  * `reflect-backlink-snippet` wrapper keeps it in the panel's compact line box.

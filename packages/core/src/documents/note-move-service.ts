@@ -4,6 +4,7 @@ import type { LoggerService } from '../ports/logger-service.ts'
 import type { IndexStoreService } from '../indexing/index-store-service.ts'
 import { listenNow, type IpcBridgeService } from '../ipc/ipc-service.ts'
 import type { Unlisten } from '../unlisten.ts'
+import type { NoteRowService } from './note-row-service.ts'
 import type { NoteSessionService } from './note-session-types.ts'
 
 /**
@@ -22,6 +23,7 @@ export interface NoteMoveServiceDeps {
   readonly ipc: IpcBridgeService
   readonly indexStore: IndexStoreService
   readonly noteSessions: NoteSessionService
+  readonly noteRows: NoteRowService
   readonly logger: LoggerService
 }
 
@@ -73,7 +75,7 @@ class NoteMoveServiceImpl implements NoteMoveService {
   }
 
   async moveNote(from: string, to: string, generation: number): Promise<void> {
-    const { indexStore, noteSessions } = this.#deps
+    const { indexStore, noteSessions, noteRows } = this.#deps
     const current = await noteSessions.currentSessionFor(from)
     await current?.flush()
     const owner = noteSessions.moveSession(from, to)
@@ -85,14 +87,16 @@ class NoteMoveServiceImpl implements NoteMoveService {
       }
       throw cause
     }
+    noteRows.moveOverlay(from, to)
     this.#emitMoved(from, to)
   }
 
   followHealedMove(from: string, to: string): void {
-    const { noteSessions } = this.#deps
+    const { noteSessions, noteRows } = this.#deps
     noteSessions.moveSession(from, to)
     // The file moved outside the app, so its text may have changed too.
     noteSessions.invalidate(to)
+    noteRows.moveOverlay(from, to)
     this.#emitMoved(from, to)
   }
 

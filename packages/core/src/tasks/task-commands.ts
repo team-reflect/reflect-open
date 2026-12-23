@@ -201,8 +201,9 @@ export class TaskCommands {
   }
 
   /**
-   * Toggle the task at the address `locator` in the note at `notePath`. The
-   * rows take the tasks the write left. Rejects when the write fails.
+   * Toggle the checkbox item, round or square, at the address `locator` in
+   * the note at `notePath`. The rows take the tasks the write left. Rejects
+   * when the write fails.
    */
   async toggleAt(notePath: string, locator: TaskLocator): Promise<void> {
     const { generation } = requireGraphSession(this.#deps.graphSession)

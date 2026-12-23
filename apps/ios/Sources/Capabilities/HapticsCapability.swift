@@ -8,7 +8,7 @@ import WebHostKit
 enum HapticsCapability {
   private static let lightImpact = UIImpactFeedbackGenerator(style: .light)
 
-  static let commands: [ShellCommandName: ShellCommand] = [
+  static let commands: [ShellCommands.Tag: ShellCommand] = [
     .hapticsImpactLight: { _ in
       lightImpact.impactOccurred()
       return .null

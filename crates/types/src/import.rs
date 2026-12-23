@@ -4,7 +4,6 @@ use serde::Serialize;
 
 /// Summary returned to the settings UI after an import completes.
 #[derive(Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct GraphImportSummary {
     /// Zip files newly written to the open graph.
@@ -35,7 +34,6 @@ pub struct GraphImportSummary {
 
 /// Which phase of the import a progress tick belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum GraphImportStage {
     /// Long remote downloads first.
@@ -47,7 +45,6 @@ pub enum GraphImportStage {
 /// Progress of the running import, emitted to the frontend as
 /// `import:progress` events.
 #[derive(Clone, Copy, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct GraphImportProgress {
     pub stage: GraphImportStage,

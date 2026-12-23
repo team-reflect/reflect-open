@@ -53,7 +53,7 @@ final class AppHost {
     self.network = network
     let dialog = DialogCapability { presenter?.window?.rootViewController }
 
-    var shellCommands: [ShellCommandName: ShellCommand] = [:]
+    var shellCommands: [ShellCommands.Tag: ShellCommand] = [:]
     for commands in [
       HostCommands.all(
         openURL: { url in await UIApplication.shared.open(url) },

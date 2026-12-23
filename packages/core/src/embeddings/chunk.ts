@@ -32,6 +32,26 @@ const TARGET_CHARS = 1000
  * A trailing chunk smaller than this merges into its predecessor.
  */
 const MIN_CHARS = 200
+/**
+ * Units for text above {@link TARGET_CHARS}, largest first. The locale is
+ * fixed, so chunks do not depend on the device language.
+ */
+const SEGMENTERS = (['sentence', 'word', 'grapheme'] as const).map(
+  (granularity) => new Intl.Segmenter('en', { granularity }),
+)
+
+/**
+ * Split `text` into the largest units that fit {@link TARGET_CHARS}.
+ */
+function* splitLongText(text: string, [segmenter, ...smaller] = SEGMENTERS): Generator<string> {
+  if (text.length <= TARGET_CHARS || segmenter === undefined) {
+    yield text
+    return
+  }
+  for (const { segment } of segmenter.segment(text)) {
+    yield* splitLongText(segment, smaller)
+  }
+}
 
 /**
  * Sentence-ish boundaries: end punctuation and space, or a blank line.
@@ -39,14 +59,18 @@ const MIN_CHARS = 200
 function sentenceSpans(text: string, base: number): Array<{ from: number; to: number }> {
   const spans: Array<{ from: number; to: number }> = []
   let start = 0
+  const push = (end: number): void => {
+    for (const part of splitLongText(text.slice(start, end))) {
+      spans.push({ from: base + start, to: base + start + part.length })
+      start += part.length
+    }
+  }
   const breaks = /[.!?][)"'”]?\s+|\n{2,}/g
   for (const match of text.matchAll(breaks)) {
-    const end = match.index + match[0].length
-    spans.push({ from: base + start, to: base + end })
-    start = end
+    push(match.index + match[0].length)
   }
   if (start < text.length) {
-    spans.push({ from: base + start, to: base + text.length })
+    push(text.length)
   }
   return spans
 }

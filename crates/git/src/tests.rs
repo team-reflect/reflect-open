@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use git2::{Repository, RepositoryInitOptions};
-use reflect_types::{CommitOutcome, MergeKind};
+use git2::{ObjectFormat, RefFormat, Repository, RepositoryInitOptions};
+use reflect_types::{AppError, CommitOutcome, MergeKind};
 use tempfile::tempdir;
 
 use super::commit::commit_all;
@@ -17,21 +17,21 @@ use super::maintenance::{maintain, repack, with_object_read};
 use super::merge::merge_remote;
 use super::remote::{fetch, push, remote_head};
 use super::test_support::{
-    Fixture, copy_note, fixture, head_blob, head_message, head_tree_paths, read, remote_blob,
-    scaffold_graph, second_device, write,
+    Fixture, copy_note, fixture, fixture_with, head_blob, head_message, head_tree_paths, read,
+    remote_blob, scaffold_graph, second_device, write,
 };
 use super::{MAX_FILE_BYTES, pull_all, setup, status};
 
 #[test]
 fn setup_initializes_main_and_origin() {
-    let fixture = fixture();
-    let status = status(&fixture.graph_a).unwrap();
+    let dir = tempdir().unwrap();
+    let url = "https://example.com/backup.git";
+
+    let status = setup(dir.path(), Some(url.to_string()), None).unwrap();
+
     assert!(status.initialized);
     assert_eq!(status.branch.as_deref(), Some("main"));
-    assert_eq!(
-        status.remote_url.as_deref(),
-        Some(fixture.remote_url.as_str())
-    );
+    assert_eq!(status.remote_url.as_deref(), Some(url));
 }
 
 #[test]
@@ -220,6 +220,87 @@ fn commit_records_deletions() {
 }
 
 #[test]
+fn a_touched_file_is_hashed_once() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/a.md", "# A\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    let touched = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    fs::File::options()
+        .write(true)
+        .open(root.join("notes/a.md"))
+        .unwrap()
+        .set_modified(touched)
+        .unwrap();
+
+    let outcome = commit_all(root, "touched", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+    let index = Repository::open(root).unwrap().index().unwrap();
+    let entry = index.get_path(Path::new("notes/a.md"), 0).unwrap();
+    assert_eq!(entry.mtime.seconds(), 1_700_000_000);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_case_only_rename_keeps_the_tracked_spelling() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/foo.md", "# Foo\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    fs::rename(root.join("notes/foo.md"), root.join("notes/Foo.md")).unwrap();
+
+    let outcome = commit_all(root, "renamed", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+    let paths = head_tree_paths(root);
+    assert!(paths.contains(&"notes/foo.md".to_string()), "{paths:?}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_failed_commit_keeps_the_tracked_spelling() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    write(root, "notes/foo.md", "# Foo\n");
+    commit_all(root, "add", MAX_FILE_BYTES).unwrap();
+    fs::rename(root.join("notes/foo.md"), root.join("notes/Foo.md")).unwrap();
+    // An untracked nested repository fails the staging after the scan.
+    Repository::init(root.join("nested")).unwrap();
+    write(root, "nested/a.md", "# A\n");
+    commit_all(root, "fails", MAX_FILE_BYTES).unwrap_err();
+    fs::remove_dir_all(root.join("nested")).unwrap();
+
+    let outcome = commit_all(root, "retry", MAX_FILE_BYTES).unwrap();
+
+    assert!(!outcome.committed);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_case_only_rename_merges_with_an_edit_on_the_other_device() {
+    let fixture = fixture();
+    let root_a = &fixture.graph_a;
+    write(root_a, "notes/foo.md", "# Foo\n\none\n\ntwo\n\nthree\n");
+    commit_all(root_a, "base", MAX_FILE_BYTES).unwrap();
+    push(root_a, None).unwrap();
+    let root_b = second_device(&fixture);
+    write(&root_b, "notes/foo.md", "# Foo\n\none\n\ntwo\n\nbravo\n");
+    commit_all(&root_b, "b edit", MAX_FILE_BYTES).unwrap();
+    push(&root_b, None).unwrap();
+
+    fs::rename(root_a.join("notes/foo.md"), root_a.join("notes/Foo.md")).unwrap();
+    commit_all(root_a, "renamed", MAX_FILE_BYTES).unwrap();
+    write(root_a, "notes/Foo.md", "# Foo\n\nalpha\n\ntwo\n\nthree\n");
+    fetch(root_a, None).unwrap();
+    pull_all(root_a, "a edit", MAX_FILE_BYTES).unwrap();
+
+    let merged = head_blob(root_a, "notes/foo.md");
+    assert!(merged.contains("alpha"), "{merged}");
+    assert!(merged.contains("bravo"), "{merged}");
+}
+
+#[test]
 fn tracked_reflect_entries_are_dropped_from_the_next_commit() {
     // A repository adopted from another tool already tracked the runtime
     // directory; the next commit must record its removal.
@@ -401,7 +482,7 @@ fn connecting_an_existing_backup_on_another_branch_pulls_its_history() {
     let dir = tempdir().unwrap();
     let bare = dir.path().join("remote.git");
     let mut opts = RepositoryInitOptions::new();
-    opts.bare(true).initial_head("master");
+    opts.bare(true).initial_head("master").unwrap();
     Repository::init_opts(&bare, &opts).unwrap();
     let remote_url = bare.to_string_lossy().into_owned();
 
@@ -409,7 +490,7 @@ fn connecting_an_existing_backup_on_another_branch_pulls_its_history() {
     let seed = dir.path().join("seed");
     fs::create_dir_all(&seed).unwrap();
     let mut seed_opts = RepositoryInitOptions::new();
-    seed_opts.initial_head("master");
+    seed_opts.initial_head("master").unwrap();
     Repository::init_opts(&seed, &seed_opts).unwrap();
     setup(&seed, Some(remote_url.clone()), None).unwrap();
     write(&seed, "notes/existing.md", "# Existing\n");
@@ -949,6 +1030,19 @@ fn rename_rename_conflict_keeps_both_names_and_confirms_the_removal() {
     assert!(!paths.contains(&"notes/orig.md".to_string()), "{paths:?}");
     let repo = Repository::open(root_a).unwrap();
     assert_eq!(repo.state(), git2::RepositoryState::Clean);
+}
+
+#[test]
+fn fetch_from_a_remote_with_another_object_format_names_the_formats() {
+    let sha1 = fixture();
+    let sha256 = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
+    commit_file(&sha256.graph_a, "notes/a.md", "# A\n", true);
+    setup(&sha1.graph_a, Some(sha256.remote_url.clone()), None).unwrap();
+
+    let error = fetch(&sha1.graph_a, None).unwrap_err();
+
+    assert!(matches!(error, AppError::Io { .. }), "{error:?}");
+    assert!(error.message().contains("SHA-256"), "{error:?}");
 }
 
 #[test]
@@ -1589,7 +1683,7 @@ fn merge_never_leaves_merge_head() {
 
 fn age_file(path: &Path, minutes: u64) {
     let file = fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.set_modified(std::time::SystemTime::now() - Duration::from_secs(minutes * 60))
+    file.set_modified(SystemTime::now() - Duration::from_secs(minutes * 60))
         .unwrap();
 }
 
@@ -1603,6 +1697,20 @@ fn a_stale_index_lock_is_cleared_and_the_commit_retried() {
     let root = &fixture.graph_a;
     write(root, "notes/a.md", "one");
     let lock = root.join(".git/index.lock");
+    fs::write(&lock, "").unwrap();
+    age_file(&lock, 10);
+
+    let outcome = commit_with_lock_retry(root).unwrap();
+    assert!(outcome.committed);
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_stale_reftable_lock_is_cleared_and_the_commit_retried() {
+    let fixture = fixture_with(ObjectFormat::Sha1, RefFormat::Reftable);
+    let root = &fixture.graph_a;
+    write(root, "notes/a.md", "one");
+    let lock = root.join(".git/reftable/tables.list.lock");
     fs::write(&lock, "").unwrap();
     age_file(&lock, 10);
 
@@ -2437,8 +2545,7 @@ fn pack_count(root: &Path) -> usize {
 
 /// Graph A with `fetches` packs from device B (also returned), local commits,
 /// an unreachable blob and a staged blob that no commit holds yet.
-fn repack_fixture(fetches: usize) -> (Fixture, PathBuf) {
-    let fixture = fixture();
+fn repack_fixture(fixture: Fixture, fetches: usize) -> (Fixture, PathBuf) {
     let root_a = &fixture.graph_a;
     commit_file(root_a, "notes/a.md", "# A\n", true);
     let root_b = second_device(&fixture);
@@ -2458,13 +2565,23 @@ fn repack_fixture(fetches: usize) -> (Fixture, PathBuf) {
 
 #[test]
 fn repack_keeps_every_object_in_one_pack() {
-    let (fixture, _) = repack_fixture(3);
+    assert_repack_keeps_every_object(fixture());
+}
+
+#[test]
+fn repack_keeps_every_object_of_a_sha256_repository() {
+    let fixture = fixture_with(ObjectFormat::Sha256, RefFormat::Files);
+    assert_repack_keeps_every_object(fixture);
+}
+
+fn assert_repack_keeps_every_object(fixture: Fixture) {
+    let (fixture, _) = repack_fixture(fixture, 3);
     let root = &fixture.graph_a;
     let before = object_ids(root);
     assert!(loose_object_count(root) > 0);
     assert!(pack_count(root) >= 3, "{}", pack_count(root));
 
-    let outcome = repack(root).unwrap();
+    let outcome = repack(root, u64::MAX).unwrap();
 
     assert_eq!(outcome.objects, before.len());
     assert_eq!(loose_object_count(root), 0);
@@ -2482,7 +2599,7 @@ fn repack_keeps_every_object_in_one_pack() {
 
 #[test]
 fn repack_keeps_objects_written_while_it_packs() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = fixture.graph_a.clone();
     let late = Rc::new(RefCell::new(None));
     let slot = Rc::clone(&late);
@@ -2495,7 +2612,7 @@ fn repack_keeps_objects_written_while_it_packs() {
         }),
     );
 
-    repack(&root).unwrap();
+    repack(&root, u64::MAX).unwrap();
 
     let late = late.borrow().expect("the hook ran");
     let repo = Repository::open(&root).unwrap();
@@ -2503,9 +2620,152 @@ fn repack_keeps_objects_written_while_it_packs() {
     assert_eq!(loose_object_count(&root), 1);
 }
 
+/// 80 kB that do not compress.
+fn noise(seed: u32) -> Vec<u8> {
+    (0..20_000u32)
+        .flat_map(|i| (i ^ (seed << 16)).wrapping_mul(2_654_435_761).to_be_bytes())
+        .collect()
+}
+
+#[test]
+fn repack_leaves_a_big_pack_alone() {
+    let (fixture, root_b) = repack_fixture(fixture(), 1);
+    let root = &fixture.graph_a;
+    let repo = Repository::open(root).unwrap();
+    repo.blob(&noise(1)).unwrap();
+    let big_pack = repack(root, u64::MAX).unwrap();
+    let pack_dir = root.join(".git/objects/pack");
+    let packs = || -> Vec<PathBuf> {
+        fs::read_dir(&pack_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "pack"))
+            .collect()
+    };
+    let big = packs().remove(0);
+    for i in 0..3 {
+        commit_file(&root_b, "notes/c.md", &format!("# C {i}\n"), true);
+        fetch(root, None).unwrap();
+    }
+    commit_file(root, "notes/loose.md", "# Loose\n", false);
+    let before = object_ids(root);
+
+    let unindexed = pack_dir.join("pack-unindexed.pack");
+    fs::write(&unindexed, "no index yet").unwrap();
+
+    let outcome = repack(root, big_pack.bytes).unwrap();
+
+    assert_eq!(outcome.removed_packs, 3);
+    assert_eq!(outcome.objects, before.len() - big_pack.objects);
+    assert_eq!(packs().len(), 3);
+    assert!(unindexed.exists());
+    assert!(big.exists());
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    for id in &before {
+        odb.read(*id).unwrap();
+    }
+}
+
+#[test]
+fn repack_removes_the_big_pack_of_an_interrupted_repack() {
+    let (fixture, root_b) = repack_fixture(fixture(), 1);
+    let root = &fixture.graph_a;
+    let keep_pack_bytes = 120_000;
+    for seed in 1..=2 {
+        fs::write(root_b.join(format!("notes/{seed}.bin")), noise(seed)).unwrap();
+        commit_file(&root_b, "notes/b.md", &format!("# {seed}\n"), true);
+        fetch(root, None).unwrap();
+    }
+    fault::arm(FaultPoint::BeforeRepackRemove, Fault::Fail);
+    repack(root, keep_pack_bytes).unwrap_err();
+    commit_file(&root_b, "notes/b.md", "# Later\n", true);
+    fetch(root, None).unwrap();
+    let before = object_ids(root);
+
+    repack(root, keep_pack_bytes).unwrap();
+
+    assert_eq!(pack_count(root), 1);
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    for id in &before {
+        odb.read(*id).unwrap();
+    }
+}
+
+#[test]
+fn repack_accepts_a_folder_name_that_is_not_utf8() {
+    let (fixture, _) = repack_fixture(fixture(), 1);
+    let root = &fixture.graph_a;
+    let repo = Repository::open(root).unwrap();
+    let odb = repo.odb().unwrap();
+    let blob = repo.blob(b"# X\n").unwrap();
+    let folder = [b"100644 x.md\0", blob.as_bytes()].concat();
+    let folder = odb.write(git2::ObjectType::Tree, &folder).unwrap();
+    let tree = [b"40000 caf\xe9\0", folder.as_bytes()].concat();
+    let tree = odb.write(git2::ObjectType::Tree, &tree).unwrap();
+    let sig = git2::Signature::now("t", "t@t").unwrap();
+    let tree = repo.find_tree(tree).unwrap();
+    repo.commit(Some("refs/heads/old"), &sig, &sig, "old", &tree, &[])
+        .unwrap();
+
+    repack(root, u64::MAX).unwrap();
+
+    assert_eq!(pack_count(root), 1);
+    assert_eq!(loose_object_count(root), 0);
+}
+
+#[test]
+fn repack_stores_versions_of_a_note_as_deltas() {
+    let fixture = fixture();
+    let root = &fixture.graph_a;
+    let mut state = 1u32;
+    let mut line = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        format!("{state:08x}{:08x}\n", state.rotate_left(13))
+    };
+    let mut notes: Vec<String> = (0..30)
+        .map(|_| (0..200).map(|_| line()).collect())
+        .collect();
+    for (i, note) in notes.iter().enumerate() {
+        write(root, &format!("notes/{i}.md"), note);
+    }
+    commit_all(root, "base", MAX_FILE_BYTES).unwrap();
+    let base = repack(root, u64::MAX).unwrap().bytes;
+    for i in 0..150 {
+        let note = &mut notes[i % 30];
+        note.push_str(&line());
+        commit_file(root, &format!("notes/{}.md", i % 30), note, false);
+    }
+
+    let all = repack(root, u64::MAX).unwrap().bytes;
+
+    assert!(all < base * 4, "{all} bytes after {base}");
+}
+
+#[test]
+fn repack_keeps_a_pack_with_a_damaged_index() {
+    let (fixture, _) = repack_fixture(fixture(), 1);
+    let root = &fixture.graph_a;
+    repack(root, u64::MAX).unwrap();
+    let idx = fs::read_dir(root.join(".git/objects/pack"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "idx"))
+        .unwrap();
+    let mut bytes = fs::read(&idx).unwrap();
+    bytes[8..8 + 256 * 4].fill(0);
+    fs::remove_file(&idx).unwrap();
+    fs::write(&idx, bytes).unwrap();
+
+    repack(root, u64::MAX).unwrap_err();
+
+    assert!(idx.with_extension("pack").exists());
+}
+
 #[test]
 fn maintain_waits_for_the_pack_limit() {
-    let (fixture, root_b) = repack_fixture(2);
+    let (fixture, root_b) = repack_fixture(fixture(), 2);
     let root = &fixture.graph_a;
     assert_eq!(maintain(root).unwrap(), None);
     assert!(loose_object_count(root) > 0);
@@ -2528,14 +2788,14 @@ fn maintain_waits_for_the_pack_limit() {
 
 #[test]
 fn maintain_removes_only_stale_temp_packs_below_the_thresholds() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let pack_dir = root.join(".git/objects/pack");
     let stale = pack_dir.join("pack_git2_stale1");
     let fresh = pack_dir.join("pack_git2_fresh1");
     fs::write(&stale, "interrupted").unwrap();
     fs::write(&fresh, "in progress").unwrap();
-    let two_days_ago = std::time::SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
+    let two_days_ago = SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
     fs::File::options()
         .write(true)
         .open(&stale)
@@ -2551,7 +2811,7 @@ fn maintain_removes_only_stale_temp_packs_below_the_thresholds() {
 
 #[test]
 fn maintain_ignores_kept_packs() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = &fixture.graph_a;
     let pack_dir = root.join(".git/objects/pack");
     // `.keep` packs are never removed, so they must not trigger a repack.
@@ -2565,7 +2825,7 @@ fn maintain_ignores_kept_packs() {
 
 #[test]
 fn repack_removal_waits_for_object_readers() {
-    let (fixture, _) = repack_fixture(1);
+    let (fixture, _) = repack_fixture(fixture(), 1);
     let root = fixture.graph_a.clone();
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel::<()>();
@@ -2581,7 +2841,7 @@ fn repack_removal_waits_for_object_readers() {
     let (done_tx, done_rx) = mpsc::channel();
     let repack_root = root.clone();
     let repacker = thread::spawn(move || {
-        repack(&repack_root).unwrap();
+        repack(&repack_root, u64::MAX).unwrap();
         done_tx.send(()).unwrap();
     });
     assert!(

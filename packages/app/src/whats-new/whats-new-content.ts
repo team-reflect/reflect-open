@@ -24,11 +24,31 @@ const MENUS_BODY =
  * marketing version's list, and each update shows only the items not seen yet.
  */
 export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
+  '0.24.0': [
+    {
+      id: 'backlink-square-checkboxes',
+      title: 'Clickable checkboxes in backlinks',
+      body: 'You can now check off square checkboxes in Incoming backlinks.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
+      id: 'note-history',
+      title: 'Note history',
+      body: 'Browse earlier versions of a note and restore one, from the note’s actions or Show Note History.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+  ],
   '0.23.0': [
     {
-      id: 'gpt-6-3-astra',
+      id: 'faster-git-sync',
+      title: 'Faster Git sync',
+      body: 'Syncing with Git now takes less time, most of all when you have many notes and attachments.',
+      platforms: ALL_PLATFORMS,
+    },
+    {
+      id: 'ai-models-2026-12-22',
       title: 'New AI models',
-      body: 'You can now choose GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, and Gemini 4 Neon.',
+      body: 'Now available: Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium, Gemini 4 Neon, GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6.2 Sol.',
       platforms: ALL_PLATFORMS,
     },
     {
@@ -47,12 +67,6 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       id: 'search-keyboard-shortcuts',
       title: 'Search keyboard shortcuts',
       body: 'Browse shortcuts by category or search by action or key combination.',
-      platforms: ['darwin', 'windows', 'linux'],
-    },
-    {
-      id: 'note-history',
-      title: 'Note history',
-      body: 'Browse earlier versions of a note and restore one, from the note’s actions or Show Note History.',
       platforms: ['darwin', 'windows', 'linux'],
     },
   ],

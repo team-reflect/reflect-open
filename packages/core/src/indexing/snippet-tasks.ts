@@ -1,11 +1,12 @@
 import { parseMarkdownAst, type SyntaxNode } from '@meowdown/markdown'
 import { parseBody } from '../markdown/grammar.ts'
-import { getRoundTasks } from '../markdown/task-project.ts'
+import { getCheckboxItems, isRoundTask } from '../markdown/task-project.ts'
 import type { TaskLocator } from '../markdown/task-model.ts'
 import type { BlockContextSource } from './block-context.ts'
 
 /**
- * Task checkboxes inside a backlink snippet, anchored back to the source note.
+ * Checkboxes inside a backlink snippet, round and square, anchored back to the
+ * source note.
  *
  * meowdown's read-only `MarkdownView` reports a checkbox click only by its
  * document-order index. This module enumerates the same checkboxes from the
@@ -22,7 +23,8 @@ import type { BlockContextSource } from './block-context.ts'
  */
 export interface SnippetTask {
   /**
-   * The source task this checkbox writes to, or null when it is read-only.
+   * The source checkbox item this checkbox writes to, or null when the source
+   * has no item for it.
    */
   locator: TaskLocator | null
   /**
@@ -36,12 +38,12 @@ export interface SnippetTask {
 }
 
 /**
- * The source task whose marker `[` sits at a whole-file offset, if it is a round task.
+ * The source checkbox item whose marker `[` sits at a whole-file offset.
  */
 export type SourceTaskLocate = (markerOffset: number) => TaskLocator | undefined
 
 /**
- * Map the whole-file offset of each round task's `[` to the task's AST
+ * Map the whole-file offset of each checkbox item's `[` to the item's AST
  * locator. meowdown positions every item at its line start, so the marker's
  * `[` is the first one after that position. `revision` is the hash of the
  * note text `source` was prepared from.
@@ -51,11 +53,13 @@ export function createSourceTaskLocator(
   revision: string,
 ): SourceTaskLocate {
   const locators = new Map<number, TaskLocator>()
-  for (const { node, astPath, markdown, checked } of getRoundTasks(parseMarkdownAst(source.body))) {
+  const items = getCheckboxItems(parseMarkdownAst(source.body))
+  for (const { node, astPath, markdown, checked } of items) {
     const from = node.position?.from
     if (from !== undefined) {
       const markerOffset = source.bodyOffset + source.body.indexOf('[', from)
-      locators.set(markerOffset, { revision, astPath, markdown, checked })
+      const square = isRoundTask(node) ? undefined : true
+      locators.set(markerOffset, { revision, astPath, markdown, checked, square })
     }
   }
   return (markerOffset) => locators.get(markerOffset)

@@ -10,8 +10,7 @@ import {
 import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 
 /**
- * The read_notes tool's executor (Plan 10): resolve a graph-relative note
- * path to its body and gate it for the provider.
+ * The read_notes tool's input, output, and per-note reader.
  */
 
 /**
@@ -20,9 +19,7 @@ import type { CloudSafe } from '../../privacy/cloud-safe.ts'
 export const MAX_NOTE_CONTENT_CHARS = 24_000
 
 /**
- * Cap on notes one read_notes call returns. Each note is itself capped at
- * {@link MAX_NOTE_CONTENT_CHARS}, so this bounds a batch read to roughly the
- * per-turn token reserve. Keep the two in sync.
+ * Cap on notes one read_notes call returns.
  */
 export const MAX_READ_NOTES = 10
 
@@ -34,21 +31,21 @@ export type ReadNoteResult =
   | { ok: false; path: string; error: string }
 
 /**
- * The read_notes output: one {@link ReadNoteResult} per requested path, in order.
+ * The read_notes output: one {@link ReadNoteResult} per path read, in order.
  */
 export interface ReadNotesOutput {
   notes: ReadNoteResult[]
+  /**
+   * Requested paths past {@link MAX_READ_NOTES}, not read.
+   */
+  skipped: string[]
 }
 
 export const readNotesInput = z.object({
   paths: z
     .array(z.string().min(1))
     .min(1)
-    .max(MAX_READ_NOTES)
-    .describe(
-      'Graph-relative note paths to read, e.g. ["notes/abc.md"] (from search_notes ' +
-        `results). Pass every note you need in one call, up to ${MAX_READ_NOTES}.`,
-    ),
+    .describe('Graph-relative note paths as the other tools return them, e.g. ["notes/abc.md"]'),
 })
 
 export interface ReadNoteDeps {

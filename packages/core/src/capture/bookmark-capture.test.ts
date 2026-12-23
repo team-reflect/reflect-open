@@ -89,3 +89,84 @@ it('adds likes before the next section without altering existing prose', () => {
     '## X likes\n\nMy annotation\n\n![](https://x.com/i/status/20)\n\n## Later\nKeep me\n',
   )
 })
+
+describe('appendXPost: selection', () => {
+  it.each([
+    ['One', '> One'],
+    ['  One\r\n\n\n\n    Two  ', '> One\n>\n> Two'],
+    ['#AI and #OpenAI\n#Reflect', '> \\#AI and \\#OpenAI\n> \\#Reflect'],
+    ['issue#12', '> issue#12'],
+    ['[[Note]]', '> \\[\\[Note]]'],
+    ['\\[[Note]]', '> \\\\\\[\\[Note]]'],
+    ['+ [ ] task', '> \\+ \\[ ] task'],
+    ['1. a\n3. b\n1.5 million', '> 1\\. a\n> 3\\. b\n> 1.5 million'],
+    ['Title\n---\n>> x', '> Title\n> \\---\n> \\>> x'],
+    ['`a[0]`', '> \\`a\\[0]\\`'],
+  ])('quotes %j under a new embed', (selection, quote) => {
+    expect(appendXPost('', { ...capture, selection })).toBe(
+      `## X bookmarks\n\n![](https://x.com/i/status/20)\n\n${quote}\n`,
+    )
+  })
+
+  it('ignores a blank selection', () => {
+    expect(appendXPost('', { ...capture, selection: ' \n ' })).toBe(
+      '## X bookmarks\n\n![](https://x.com/i/status/20)\n',
+    )
+  })
+
+  it('adds no tag, link, or task to the note', () => {
+    const selection = '#AI [[Note]] [post](https://x.com/i/status/21)\n+ [ ] task'
+    const parsed = parseNote({ path: '', source: appendXPost('', { ...capture, selection }) })
+    expect(parsed.tags).toEqual([])
+    expect(parsed.wikiLinks).toEqual([])
+    expect(parsed.links.map((link) => link.href)).toEqual(['https://x.com/i/status/20'])
+    expect(parsed.tasks).toEqual([])
+  })
+
+  it.each([
+    [
+      '![](https://x.com/i/status/20)\nMy aside\n\n## Later\n',
+      '![](https://x.com/i/status/20)\nMy aside\n\n> One\n\n## Later\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n\n\nProse\n',
+      '![](https://x.com/i/status/20)\n\n> One\n\n\n\nProse\n',
+    ],
+    [
+      '---\nprivate: true\n---\n![](https://x.com/i/status/20)\n',
+      '---\nprivate: true\n---\n![](https://x.com/i/status/20)\n\n> One\n',
+    ],
+    [
+      '## ![](https://x.com/i/status/20)\nProse\n',
+      '## ![](https://x.com/i/status/20)\n\n> One\n\nProse\n',
+    ],
+    [
+      '- ![](https://x.com/i/status/20)\n- next\n\nProse\n',
+      '- ![](https://x.com/i/status/20)\n- next\n\n> One\n\nProse\n',
+    ],
+    [
+      '> - ![](https://x.com/i/status/20)\n> - next\n',
+      '> - ![](https://x.com/i/status/20)\n> - next\n\n> One\n',
+    ],
+    [
+      '| a |\n| --- |\n| ![](https://x.com/i/status/20) |\n| b |\n',
+      '| a |\n| --- |\n| ![](https://x.com/i/status/20) |\n| b |\n\n> One\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n> Earlier\n',
+      '![](https://x.com/i/status/20)\n\n> Earlier\n\n> One\n',
+    ],
+    [
+      '![](https://x.com/i/status/20)\n\n> ![](https://x.com/i/status/21)\n\n> One\n',
+      '![](https://x.com/i/status/20)\n\n> One\n\n> ![](https://x.com/i/status/21)\n\n> One\n',
+    ],
+  ])('quotes after the block that links the post in %j', (source, expected) => {
+    expect(appendXPost(source, { ...capture, selection: 'One' })).toBe(expected)
+  })
+
+  it('replays without quoting twice', () => {
+    const source = '![](https://x.com/i/status/20)\n\n> \\#AI\n\n> Two\n'
+    expect(appendXPost(source, { ...capture, selection: '#AI' })).toBe(source)
+    expect(appendXPost(source, { ...capture, selection: 'Two' })).toBe(source)
+  })
+})

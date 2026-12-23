@@ -67,23 +67,23 @@ export interface TaskService extends Store<TaskStoreView> {
   includeCompleted(): Unlisten
   readonly commands: TaskCommands
   /**
-   * The clicked snippet checkbox against the anchor for the same index. The
-   * view and the anchors enumerate the same markdown independently (see
-   * `extractSnippetTasks`), so index, state, and first-line text must all
-   * agree. A mismatch means the two walks drifted: it is reported as a failed
+   * The source locator of a clicked snippet checkbox, from the anchor for the
+   * same index. The view and the anchors enumerate the same markdown
+   * independently (see `extractSnippetTasks`), so index, state, and
+   * first-line text must all agree, and the anchor must have a source item. A
+   * mismatch means the two walks drifted: it is reported as a failed
    * operation and answers `null`.
    */
-  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): SnippetTask | null
+  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): TaskLocator | null
   /**
    * Write a backlink-snippet checkbox click through to the source note: one
    * {@link TaskCommands.toggleAt} of `locator`, or nothing when no graph
    * is open. A failed write is reported as a failed operation, then rethrown.
    */
-  toggleSnippetTask(
-    notePath: string,
-    task: { locator: TaskLocator; checked: boolean },
-  ): Promise<void>
+  toggleSnippetTask(notePath: string, locator: TaskLocator): Promise<void>
 }
+
+const SNIPPET_TOGGLE_LABEL = 'Updating checkbox'
 
 function sessionKey(session: GraphSession | null): string | null {
   return session === null ? null : `${session.generation}:${session.root}`
@@ -188,27 +188,32 @@ class TaskServiceImpl implements TaskService {
     }
   }
 
-  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): SnippetTask | null {
+  resolveSnippetTask(tasks: readonly SnippetTask[], click: SnippetTaskClick): TaskLocator | null {
     const anchor = tasks[click.index]
-    if (anchor === undefined || anchor.checked !== click.checked || anchor.text !== click.text) {
-      this.#deps.progress.fail('Updating task', 'The note has changed — try again in a moment.')
+    if (
+      anchor === undefined ||
+      anchor.locator === null ||
+      anchor.checked !== click.checked ||
+      anchor.text !== click.text
+    ) {
+      this.#deps.progress.fail(
+        SNIPPET_TOGGLE_LABEL,
+        'The note has changed — try again in a moment.',
+      )
       return null
     }
-    return anchor
+    return anchor.locator
   }
 
-  async toggleSnippetTask(
-    notePath: string,
-    task: { locator: TaskLocator; checked: boolean },
-  ): Promise<void> {
+  async toggleSnippetTask(notePath: string, locator: TaskLocator): Promise<void> {
     const { graphSession, progress } = this.#deps
     if (graphSession.get().session === null) {
       return
     }
     try {
-      await this.commands.toggleAt(notePath, task.locator)
+      await this.commands.toggleAt(notePath, locator)
     } catch (cause) {
-      progress.fail(task.checked ? 'Reopening task' : 'Completing task', errorMessage(cause))
+      progress.fail(SNIPPET_TOGGLE_LABEL, errorMessage(cause))
       throw cause
     }
   }

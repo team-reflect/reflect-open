@@ -5,7 +5,6 @@ use serde::Serialize;
 /// Where the installed skill file stands relative to what this app would
 /// write today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub enum AgentSkillInstallState {
     /// No file at the target path.
@@ -23,7 +22,6 @@ pub enum AgentSkillInstallState {
 /// Answer for the settings card: where the skill goes, what it's called, and
 /// whether the file on disk is ours.
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "codegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct AgentSkillStatus {
     pub skill_name: String,

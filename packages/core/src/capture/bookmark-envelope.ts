@@ -13,6 +13,7 @@ const xPostMetadataSchema = z.object({
   id: z.guid(),
   source: z.literal('extension'),
   capturedAt: z.iso.datetime({ offset: true }),
+  selection: z.string().optional(),
 })
 
 /**

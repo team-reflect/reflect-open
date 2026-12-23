@@ -165,11 +165,21 @@ impl Core {
     /// Command: commit local changes, then merge the fetched remote branch.
     pub async fn git_pull(&self, message: String, generation: u64) -> AppResult<PullOutcome> {
         let root = root_for_generation(&self.graph, generation)?;
+        let started = std::time::Instant::now();
         let outcome = self
             .run_git(root, move |root| {
                 reflect_git::pull_all(root, &message, MAX_FILE_BYTES)
             })
             .await;
+        if let Ok(outcome) = &outcome {
+            tracing::info!(
+                committed = outcome.committed,
+                ahead = outcome.ahead,
+                changed_files = outcome.changed_files.len(),
+                elapsed_ms = started.elapsed().as_millis() as u64,
+                "git_pull"
+            );
+        }
         // Invalidate on both arms: a failed pull can leave the tree half written.
         let root = root_for_generation(&self.graph, generation)?;
         invalidate_file_catalog(&self.graph, &root);
@@ -197,6 +207,7 @@ impl Core {
             Ok(None) => {}
             Ok(Some(repack)) => tracing::info!(
                 objects = repack.objects,
+                bytes = repack.bytes,
                 removed_packs = repack.removed_packs,
                 removed_loose_objects = repack.removed_loose_objects,
                 elapsed_ms = started.elapsed().as_millis() as u64,
@@ -214,9 +225,19 @@ impl Core {
         generation: u64,
     ) -> AppResult<PushOutcome> {
         let root = root_for_generation(&self.graph, generation)?;
-        self.run_git(root, move |root| {
-            reflect_git::push(root, credential.clone())
-        })
-        .await
+        let started = std::time::Instant::now();
+        let outcome = self
+            .run_git(root, move |root| {
+                reflect_git::push(root, credential.clone())
+            })
+            .await;
+        if let Ok(outcome) = &outcome {
+            tracing::info!(
+                pushed = outcome.pushed,
+                elapsed_ms = started.elapsed().as_millis() as u64,
+                "git_push"
+            );
+        }
+        outcome
     }
 }

@@ -1,6 +1,7 @@
 import {
   createTestDatabaseService,
   createTestCoreServices,
+  createTestNoteFileService,
   type TestCoreServices,
 } from '@reflect/core/testing'
 import { userEvent } from 'vitest/browser'
@@ -11,7 +12,7 @@ import { BacklinkSnippet } from './backlink-snippet.tsx'
 import { noop } from '@ocavue/utils'
 
 /**
- * A context with one round task, one square box, and a nested round task.
+ * A context with one round task, one square box, and another round task.
  * The anchors mirror what `extractSnippetTasks` produces for this markdown
  * (`@reflect/core`'s tests cover that); here they are fixtures so the click
  * wiring is under test.
@@ -30,7 +31,17 @@ function anchors(): SnippetTask[] {
       checked: false,
       text: 'prep agenda',
     },
-    { locator: null, checked: true, text: 'square box' },
+    {
+      locator: {
+        revision: 'r1',
+        astPath: [0, 2],
+        markdown: 'square box',
+        checked: true,
+        square: true,
+      },
+      checked: true,
+      text: 'square box',
+    },
     {
       locator: { revision: 'r1', astPath: [0, 3], markdown: 'send invite', checked: true },
       checked: true,
@@ -48,8 +59,17 @@ async function renderSnippet(
   onWikilinkClick: () => void = noop,
 ) {
   const core = createTestCoreServices({ database: createTestDatabaseService() })
-  operations = core.progress
   toggleAt = vi.spyOn(core.tasks.commands, 'toggleAt').mockResolvedValue()
+  return await renderSnippetIn(core, tasks, text, onWikilinkClick)
+}
+
+async function renderSnippetIn(
+  core: TestCoreServices,
+  tasks: SnippetTask[] = anchors(),
+  text: string = SNIPPET,
+  onWikilinkClick: () => void = noop,
+) {
+  operations = core.progress
   return await renderInApp(
     <BacklinkSnippet
       text={text}
@@ -91,12 +111,24 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  it('leaves a square GFM checkbox read-only', async () => {
-    const view = await renderSnippet()
+  it('writes a square GFM checkbox click through to the source note', async () => {
+    const noteFile = createTestNoteFileService()
+    noteFile.set('notes/meeting.md', `${SNIPPET}\n`)
+    const core = createTestCoreServices({ database: createTestDatabaseService(), noteFile })
+    const view = await renderSnippetIn(core)
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
     expect((boxes[1] as HTMLInputElement).checked).toBe(true)
-    await userEvent.click(boxes[1]!, { force: true })
-    expect(toggleAt).not.toHaveBeenCalled()
+    await userEvent.click(boxes[1]!)
+    await vi.waitFor(() => expect(noteFile.writes()).toHaveLength(1))
+    expect(noteFile.getWrites('notes/meeting.md')).toEqual([
+      [
+        '- [[Roadmap]] kickoff',
+        '  + [ ] prep agenda',
+        '  - [ ] square box',
+        '  + [x] send invite',
+        '',
+      ].join('\n'),
+    ])
     expect(operations.get()).toEqual([])
     await view.unmount()
   })
@@ -109,7 +141,9 @@ describe('BacklinkSnippet task checkboxes', () => {
     const boxes = view.container.querySelectorAll('input[type="checkbox"]')
     await userEvent.click(boxes[0]!)
     expect(toggleAt).not.toHaveBeenCalled()
-    await vi.waitFor(() => expect(operations.findByLabel('Updating task')?.status).toBe('failed'))
+    await vi.waitFor(() => {
+      return expect(operations.findByLabel('Updating checkbox')?.status).toBe('failed')
+    })
     await view.unmount()
   })
 
@@ -123,12 +157,14 @@ describe('BacklinkSnippet task checkboxes', () => {
     await view.unmount()
   })
 
-  it('renders checkboxes inert when the snippet has no round tasks', async () => {
-    const squareOnly: SnippetTask[] = [{ locator: null, checked: true, text: 'square box' }]
-    const view = await renderSnippet(squareOnly, '- [[Roadmap]] plan\n  - [x] square box')
-    const box = view.container.querySelector('input[type="checkbox"]')!
-    await userEvent.click(box, { force: true })
+  it('refuses a click on a checkbox with no source item and reports it', async () => {
+    const unanchored: SnippetTask[] = [{ locator: null, checked: true, text: 'square box' }]
+    const view = await renderSnippet(unanchored, '- [[Roadmap]] plan\n  - [x] square box')
+    await userEvent.click(view.container.querySelector('input[type="checkbox"]')!)
     expect(toggleAt).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(operations.findByLabel('Updating checkbox')?.status).toBe('failed')
+    })
     await view.unmount()
   })
 })
