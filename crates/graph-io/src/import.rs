@@ -153,11 +153,11 @@ fn prepare_import_from(
     export_path: &Path,
     prefixes: &[&str],
 ) -> AppResult<PreparedImport> {
-    let entries = if export_path.is_dir() {
+    let entries = dedupe_entries(if export_path.is_dir() {
         read_folder_entries(export_path)?
     } else {
-        dedupe_entries(read_zip_entries(export_path)?)?
-    };
+        read_zip_entries(export_path)?
+    })?;
     ensure_has_notes(&entries)?;
     let mut seen = HashSet::new();
     let mut urls = Vec::new();
@@ -438,7 +438,7 @@ fn dedupe_entries(entries: Vec<ImportEntry>) -> AppResult<Vec<ImportEntry>> {
         if let Some(existing) = positions.get(&entry.relative) {
             if unique[*existing].bytes != entry.bytes {
                 return Err(AppError::io(format!(
-                    "import zip contains conflicting entries for {}",
+                    "the export contains conflicting entries for {}",
                     entry.relative
                 )));
             }
@@ -838,6 +838,12 @@ fn read_folder_entries(folder: &Path) -> AppResult<Vec<ImportEntry>> {
     let mut names = Vec::new();
     for entry in fs::read_dir(folder).map_err(|err| read_error(folder, &err))? {
         let entry = entry.map_err(|err| read_error(folder, &err))?;
+        let kind = entry
+            .file_type()
+            .map_err(|err| read_error(&entry.path(), &err))?;
+        if kind.is_symlink() {
+            continue;
+        }
         names.push(entry.file_name().to_string_lossy().into_owned());
     }
     let export = match wrapper_prefix(&names) {
@@ -1372,6 +1378,41 @@ mod tests {
         let result = import_export_into_graph(root.path(), export.path());
 
         assert!(matches!(result, Err(AppError::NotFound { .. })));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_is_not_taken_for_the_export_one_folder_down() {
+        let outside = tempdir().unwrap();
+        write_folder(outside.path(), &[("notes/secret.md", "secret")]);
+        let export = tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path(), export.path().join("Reflect")).unwrap();
+        let root = tempdir().unwrap();
+
+        let result = import_export_into_graph(root.path(), export.path());
+
+        assert!(matches!(result, Err(AppError::NotFound { .. })));
+        assert!(!root.path().join("notes/secret.md").exists());
+    }
+
+    /// Both names mean `notes/trips/lisbon.md` in the graph.
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_folder_with_conflicting_entries() {
+        let export = tempdir().unwrap();
+        write_folder(
+            export.path(),
+            &[
+                ("notes/trips/lisbon.md", "one"),
+                ("notes/trips\\lisbon.md", "two"),
+            ],
+        );
+        let root = tempdir().unwrap();
+
+        let result = import_export_into_graph(root.path(), export.path());
+
+        assert!(matches!(result, Err(AppError::Io { .. })));
+        assert!(!root.path().join("notes").exists());
     }
 
     #[cfg(unix)]
