@@ -1184,9 +1184,7 @@ export type GraphImportSummary = {
 export type MissingAssetsSummary = {
   /** Attachments now stored locally under `assets/`. */
   downloadedAssets: number
-  /** Attachments still missing. */
-  failedAssetDownloads: number
-  /** The notes that link those attachments, most missing attachments first. */
+  /** The notes that still miss attachments, most missing attachments first. */
   notesMissingAssets: Array<NoteMissingAssets>
   /** Graph-relative paths written to the open graph. */
   changedPaths: Array<string>
@@ -1196,8 +1194,11 @@ export type MissingAssetsSummary = {
 export type NoteMissingAssets = {
   /** The note's graph-relative path after any rename or merge. */
   path: string
-  /** How many of its attachments are missing. */
-  count: number
+  /**
+   * Its missing attachments, each as the SHA-256 of its remote URL (the URL
+   * holds the attachment's access key). Notes can share an attachment.
+   */
+  assets: Array<string>
 }
 
 /** Which phase of the import a progress tick belongs to. */

@@ -98,7 +98,7 @@ describe('ImportSection', () => {
       skippedFiles: 0,
       downloadedAssets: 0,
       failedAssetDownloads: 1,
-      notesMissingAssets: [{ path: 'notes/kitchen.md', count: 1 }],
+      notesMissingAssets: [{ path: 'notes/kitchen.md', assets: ['plan'] }],
       renamedFiles: 0,
       mergedFiles: 0,
       changedPaths: ['notes/kitchen.md', 'notes/b.md'],

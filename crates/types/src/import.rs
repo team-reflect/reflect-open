@@ -40,9 +40,7 @@ pub struct GraphImportSummary {
 pub struct MissingAssetsSummary {
     /// Attachments now stored locally under `assets/`.
     pub downloaded_assets: usize,
-    /// Attachments still missing.
-    pub failed_asset_downloads: usize,
-    /// The notes that link those attachments, most missing attachments first.
+    /// The notes that still miss attachments, most missing attachments first.
     pub notes_missing_assets: Vec<NoteMissingAssets>,
     /// Graph-relative paths written to the open graph.
     pub changed_paths: Vec<String>,
@@ -54,8 +52,9 @@ pub struct MissingAssetsSummary {
 pub struct NoteMissingAssets {
     /// The note's graph-relative path after any rename or merge.
     pub path: String,
-    /// How many of its attachments are missing.
-    pub count: usize,
+    /// Its missing attachments, each as the SHA-256 of its remote URL (the URL
+    /// holds the attachment's access key). Notes can share an attachment.
+    pub assets: Vec<String>,
 }
 
 /// Which phase of the import a progress tick belongs to.

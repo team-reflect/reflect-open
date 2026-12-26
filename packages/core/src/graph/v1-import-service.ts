@@ -167,16 +167,16 @@ class V1ImportServiceImpl implements V1ImportService {
         const path = moved.find(({ from }) => from === missing.path)?.note.path ?? missing.path
         return { ...missing, path }
       })
+      const notesMissingAssets = [...remaining, ...missed].sort((left, right) => {
+        return right.assets.length - left.assets.length || (left.path < right.path ? -1 : 1)
+      })
       return {
         changedPaths: result.changedPaths,
         summary: {
           ...incomplete,
           downloadedAssets: incomplete.downloadedAssets + result.downloadedAssets,
-          failedAssetDownloads: missed.reduce(
-            (total, note) => total + note.count,
-            result.failedAssetDownloads,
-          ),
-          notesMissingAssets: [...remaining, ...missed],
+          failedAssetDownloads: new Set(notesMissingAssets.flatMap((note) => note.assets)).size,
+          notesMissingAssets,
         },
       }
     })

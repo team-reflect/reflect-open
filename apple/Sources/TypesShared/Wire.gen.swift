@@ -2690,16 +2690,13 @@ public struct GraphImportSummary: Codable, Sendable, Equatable {
 public struct MissingAssetsSummary: Codable, Sendable, Equatable {
   /// Attachments now stored locally under `assets/`.
   public let `downloadedAssets`: UInt64
-  /// Attachments still missing.
-  public let `failedAssetDownloads`: UInt64
-  /// The notes that link those attachments, most missing attachments first.
+  /// The notes that still miss attachments, most missing attachments first.
   public let `notesMissingAssets`: [NoteMissingAssets]
   /// Graph-relative paths written to the open graph.
   public let `changedPaths`: [String]
 
-  public init(`downloadedAssets`: UInt64, `failedAssetDownloads`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `changedPaths`: [String]) {
+  public init(`downloadedAssets`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `changedPaths`: [String]) {
     self.`downloadedAssets` = `downloadedAssets`
-    self.`failedAssetDownloads` = `failedAssetDownloads`
     self.`notesMissingAssets` = `notesMissingAssets`
     self.`changedPaths` = `changedPaths`
   }
@@ -2707,7 +2704,6 @@ public struct MissingAssetsSummary: Codable, Sendable, Equatable {
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(`downloadedAssets`, forKey: .`downloadedAssets`)
-    try container.encode(`failedAssetDownloads`, forKey: .`failedAssetDownloads`)
     try container.encode(`notesMissingAssets`, forKey: .`notesMissingAssets`)
     try container.encode(`changedPaths`, forKey: .`changedPaths`)
   }
@@ -2717,18 +2713,19 @@ public struct MissingAssetsSummary: Codable, Sendable, Equatable {
 public struct NoteMissingAssets: Codable, Sendable, Equatable {
   /// The note's graph-relative path after any rename or merge.
   public let `path`: String
-  /// How many of its attachments are missing.
-  public let `count`: UInt64
+  /// Its missing attachments, each as the SHA-256 of its remote URL (the URL
+  /// holds the attachment's access key). Notes can share an attachment.
+  public let `assets`: [String]
 
-  public init(`path`: String, `count`: UInt64) {
+  public init(`path`: String, `assets`: [String]) {
     self.`path` = `path`
-    self.`count` = `count`
+    self.`assets` = `assets`
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(`path`, forKey: .`path`)
-    try container.encode(`count`, forKey: .`count`)
+    try container.encode(`assets`, forKey: .`assets`)
   }
 }
 

@@ -40,6 +40,7 @@ use reflect_graph_paths::{to_slash, to_slash_lossy};
 use reflect_types::{
     AppError, AppResult, GraphImportSummary, MissingAssetsSummary, NoteMissingAssets,
 };
+use reflect_utils::sha256_hex;
 use walkdir::WalkDir;
 
 use super::import_assets::{self, DownloadOutcome, ImportedAssets, OnDownloadProgress};
@@ -244,23 +245,24 @@ impl StoredAssets {
         import_assets::rewrite_markdown(text, &self.prefixes, &self.replacements)
     }
 
-    /// The missing attachments of `notes` (path, text), most first, and how
-    /// many different ones there are.
-    fn missing_from(&self, notes: &[(String, String)]) -> (Vec<NoteMissingAssets>, usize) {
+    /// The missing attachments of `notes` (path, text), most first.
+    fn missing_from(&self, notes: Vec<(String, String)>) -> Vec<NoteMissingAssets> {
         let mut listed = Vec::new();
-        let mut urls = HashSet::new();
         for (path, text) in notes {
-            let missing = import_assets::linked_urls(text, &self.prefixes, &self.failed_urls);
-            if !missing.is_empty() {
-                listed.push(NoteMissingAssets {
-                    path: path.clone(),
-                    count: missing.len(),
-                });
-                urls.extend(missing);
+            let mut assets: Vec<String> =
+                import_assets::linked_urls(&text, &self.prefixes, &self.failed_urls)
+                    .iter()
+                    .map(|url| sha256_hex(url.as_bytes()))
+                    .collect();
+            if !assets.is_empty() {
+                assets.sort();
+                listed.push(NoteMissingAssets { path, assets });
             }
         }
-        listed.sort_by(|left, right| (right.count, &left.path).cmp(&(left.count, &right.path)));
-        (listed, urls.len())
+        listed.sort_by(|left, right| {
+            (right.assets.len(), &left.path).cmp(&(left.assets.len(), &right.path))
+        });
+        listed
     }
 }
 
@@ -359,11 +361,9 @@ pub fn finalize_missing_assets(
         }
         on_progress(index + 1, total);
     }
-    let (notes_missing_assets, failed_asset_downloads) = stored.missing_from(&notes);
     Ok(MissingAssetsSummary {
         downloaded_assets: stored.downloaded,
-        failed_asset_downloads,
-        notes_missing_assets,
+        notes_missing_assets: stored.missing_from(notes),
         changed_paths,
     })
 }
@@ -535,7 +535,12 @@ pub fn finalize_import(
         on_progress(processed, total);
     }
 
-    let (notes_missing_assets, failed_asset_downloads) = stored.missing_from(&notes);
+    let notes_missing_assets = stored.missing_from(notes);
+    let failed_asset_downloads = notes_missing_assets
+        .iter()
+        .flat_map(|note| &note.assets)
+        .collect::<HashSet<_>>()
+        .len();
 
     Ok(GraphImportSummary {
         imported_files,
@@ -2562,6 +2567,59 @@ mod tests {
         assert!(!record.contains("secret"), "{record}");
     }
 
+    /// A replaced attachment must not make a note show another file's contents.
+    #[cfg(unix)]
+    #[test]
+    fn download_record_ignores_symlinks() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/gone");
+        let note = format!("![]({base}gone)\n");
+        let other = format!("![]({base}photo)\n");
+        write_folder(
+            root.path(),
+            &[
+                ("notes/a.md", &note),
+                ("notes/b.md", &other),
+                ("notes/mine.md", "Mine\n"),
+            ],
+        );
+        fs::create_dir_all(root.path().join("assets")).unwrap();
+        fs::create_dir_all(root.path().join(".reflect")).unwrap();
+        std::os::unix::fs::symlink("../notes/mine.md", root.path().join("assets/gone.png"))
+            .unwrap();
+        let key = sha256_hex(format!("{base}gone").as_bytes());
+        fs::write(
+            root.path().join(".reflect/imported-assets.json"),
+            format!(r#"{{"{key}":"assets/gone.png"}}"#),
+        )
+        .unwrap();
+
+        let summary =
+            fetch_missing_from(root.path(), &["notes/a.md", "notes/b.md"], &base).unwrap();
+
+        assert_eq!(summary.downloaded_assets, 1);
+        assert_eq!(
+            summary.notes_missing_assets,
+            vec![missing("notes/a.md", &base, &["gone"])]
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            note
+        );
+    }
+
+    fn missing(path: &str, base: &str, names: &[&str]) -> NoteMissingAssets {
+        let mut assets: Vec<String> = names
+            .iter()
+            .map(|name| sha256_hex(format!("{base}{name}").as_bytes()))
+            .collect();
+        assets.sort();
+        NoteMissingAssets {
+            path: path.to_string(),
+            assets,
+        }
+    }
+
     /// The dialog opens these notes, so each path must be where the note is now.
     #[test]
     fn missing_attachments_are_listed_by_final_note_path() {
@@ -2586,14 +2644,10 @@ mod tests {
                 ("daily/2026-07-04.md", "Mine\n"),
             ],
         );
-        let missing = |path: &str, count| NoteMissingAssets {
-            path: path.to_string(),
-            count,
-        };
         let expected = vec![
-            missing("notes/renamed-2.md", 2),
-            missing("daily/2026-07-04.md", 1),
-            missing("notes/new.md", 1),
+            missing("notes/renamed-2.md", &base, &["gone-1", "gone-2"]),
+            missing("daily/2026-07-04.md", &base, &["gone-1"]),
+            missing("notes/new.md", &base, &["gone-1"]),
         ];
 
         let first = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
@@ -2664,11 +2718,7 @@ mod tests {
             summary,
             MissingAssetsSummary {
                 downloaded_assets: 1,
-                failed_asset_downloads: 1,
-                notes_missing_assets: vec![NoteMissingAssets {
-                    path: "notes/kitchen.md".to_string(),
-                    count: 1,
-                }],
+                notes_missing_assets: vec![missing("notes/kitchen.md", &base, &["gone"])],
                 changed_paths: vec![
                     "assets/photo.png".to_string(),
                     "notes/kitchen.md".to_string(),

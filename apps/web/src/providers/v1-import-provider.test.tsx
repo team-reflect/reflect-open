@@ -265,9 +265,9 @@ describe('V1ImportProvider', () => {
       downloadedAssets: 124,
       failedAssetDownloads: 3,
       notesMissingAssets: [
-        { path: 'notes/kitchen-2.md', count: 2 },
-        { path: 'daily/2024-03-04.md', count: 1 },
-        { path: 'notes/not-indexed.md', count: 1 },
+        { path: 'notes/kitchen-2.md', assets: ['plan', 'quote'] },
+        { path: 'daily/2024-03-04.md', assets: ['lunch'] },
+        { path: 'notes/not-indexed.md', assets: ['plan'] },
       ],
     })
     const database = createTestDatabaseService()
@@ -312,8 +312,7 @@ describe('V1ImportProvider', () => {
     core.ipc.onCommand('graph_import_missing_assets', () => {
       return {
         downloadedAssets: 2,
-        failedAssetDownloads: 1,
-        notesMissingAssets: [{ path: 'notes/kitchen-2.md', count: 1 }],
+        notesMissingAssets: [{ path: 'notes/kitchen-2.md', assets: ['quote'] }],
         changedPaths: [],
       }
     })
@@ -336,7 +335,7 @@ describe('V1ImportProvider', () => {
     core.ipc.onCommand('graph_import_reflect_v1', () => {
       return summary({
         failedAssetDownloads: 1,
-        notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+        notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
       })
     })
     await renderInApp(

@@ -50,7 +50,7 @@ export function V1ImportMissingNotes({ notes, onOpened }: V1ImportMissingNotesPr
       aria-label="Notes with missing attachments"
       className="max-h-54 divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border"
     >
-      {notes.map(({ path, count }) => (
+      {notes.map(({ path, assets }) => (
         <li key={path}>
           <button
             type="button"
@@ -66,7 +66,9 @@ export function V1ImportMissingNotes({ notes, onOpened }: V1ImportMissingNotesPr
               {noteLabel({ path, title: titles.get(path) ?? fileTitle(path) })}
             </span>
             <span className="shrink-0 text-xs text-text-secondary">
-              {count === 1 ? '1 attachment' : `${count.toLocaleString()} attachments`}
+              {assets.length === 1
+                ? '1 attachment'
+                : `${assets.length.toLocaleString()} attachments`}
             </span>
           </button>
         </li>

@@ -33,8 +33,8 @@ function summary(overrides: Partial<GraphImportSummary> = {}): GraphImportSummar
 const INCOMPLETE = summary({
   failedAssetDownloads: 2,
   notesMissingAssets: [
-    { path: 'notes/a.md', count: 2 },
-    { path: 'daily/2026-07-04.md', count: 1 },
+    { path: 'notes/a.md', assets: ['plan', 'photo'] },
+    { path: 'daily/2026-07-04.md', assets: ['photo'] },
   ],
 })
 
@@ -352,8 +352,7 @@ describe('V1ImportService', () => {
 
     await context.settleRetry({
       downloadedAssets: 1,
-      failedAssetDownloads: 1,
-      notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+      notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
       changedPaths: ['assets/photo.png', 'daily/2026-07-04.md'],
     })
 
@@ -362,7 +361,7 @@ describe('V1ImportService', () => {
       ...INCOMPLETE,
       downloadedAssets: 1,
       failedAssetDownloads: 1,
-      notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+      notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
     }
     expect(context.service.get()).toEqual({ phase: 'done', summary: updated })
     expect(context.fileChanges.ownWrites().slice(ownWrites)).toEqual([
@@ -374,7 +373,6 @@ describe('V1ImportService', () => {
     context.service.retry()
     await context.settleRetry({
       downloadedAssets: 1,
-      failedAssetDownloads: 0,
       notesMissingAssets: [],
       changedPaths: ['assets/plan.pdf', 'notes/a.md'],
     })
@@ -401,7 +399,35 @@ describe('V1ImportService', () => {
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: INCOMPLETE })
   })
 
-  it('keeps a note that moves while its attachments download', async () => {
+  it('keeps a note that moves before its attachments are updated', async () => {
+    const context = setup()
+    const detach = context.service.attach()
+    await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
+
+    context.service.retry()
+    context.noteMove.followHealedMove('notes/a.md', 'notes/kitchen.md')
+    await context.settleRetry({
+      downloadedAssets: 0,
+      notesMissingAssets: [{ path: 'daily/2026-07-04.md', assets: ['photo'] }],
+      changedPaths: [],
+    })
+
+    // Most missing attachments first, and the shared one counts once.
+    expect(context.service.get()).toEqual({
+      phase: 'done',
+      summary: {
+        ...INCOMPLETE,
+        failedAssetDownloads: 2,
+        notesMissingAssets: [
+          { path: 'notes/kitchen.md', assets: ['plan', 'photo'] },
+          { path: 'daily/2026-07-04.md', assets: ['photo'] },
+        ],
+      },
+    })
+    detach()
+  })
+
+  it('follows a note that moves after its attachments are updated', async () => {
     const context = setup()
     const detach = context.service.attach()
     await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
@@ -410,9 +436,8 @@ describe('V1ImportService', () => {
     context.noteMove.followHealedMove('notes/a.md', 'notes/kitchen.md')
     await context.settleRetry({
       downloadedAssets: 1,
-      failedAssetDownloads: 0,
-      notesMissingAssets: [],
-      changedPaths: ['assets/photo.png', 'daily/2026-07-04.md'],
+      notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
+      changedPaths: ['assets/photo.png', 'notes/a.md', 'daily/2026-07-04.md'],
     })
 
     expect(context.service.get()).toEqual({
@@ -420,25 +445,8 @@ describe('V1ImportService', () => {
       summary: {
         ...INCOMPLETE,
         downloadedAssets: 1,
-        failedAssetDownloads: 2,
-        notesMissingAssets: [{ path: 'notes/kitchen.md', count: 2 }],
-      },
-    })
-
-    // This time it moves right after it was updated.
-    context.service.retry()
-    context.noteMove.followHealedMove('notes/kitchen.md', 'notes/renovation.md')
-    await context.settleRetry({
-      downloadedAssets: 1,
-      failedAssetDownloads: 1,
-      notesMissingAssets: [{ path: 'notes/kitchen.md', count: 1 }],
-      changedPaths: ['assets/plan.png', 'notes/kitchen.md'],
-    })
-    expect(context.service.get()).toMatchObject({
-      phase: 'done',
-      summary: {
         failedAssetDownloads: 1,
-        notesMissingAssets: [{ path: 'notes/renovation.md', count: 1 }],
+        notesMissingAssets: [{ path: 'notes/kitchen.md', assets: ['plan'] }],
       },
     })
     detach()
@@ -449,8 +457,8 @@ describe('V1ImportService', () => {
     const detach = context.service.attach()
     await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
     const moved = [
-      { path: 'notes/kitchen.md', count: 2 },
-      { path: 'daily/2026-07-04.md', count: 1 },
+      { path: 'notes/kitchen.md', assets: ['plan', 'photo'] },
+      { path: 'daily/2026-07-04.md', assets: ['photo'] },
     ]
 
     context.noteMove.followHealedMove('notes/a.md', 'notes/kitchen.md')

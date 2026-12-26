@@ -182,7 +182,12 @@ impl ImportedAssets {
             return None;
         }
         let target = resolve(root, path).ok()?;
-        (target.is_file() || file_occupied(&target)).then(|| path.clone())
+        // A symlink could show another file of the graph as the attachment.
+        let there = match std::fs::symlink_metadata(&target) {
+            Ok(metadata) => metadata.is_file(),
+            Err(_) => file_occupied(&target),
+        };
+        there.then(|| path.clone())
     }
 
     /// Add this import's downloads (URL → `assets/…` path) and save.
