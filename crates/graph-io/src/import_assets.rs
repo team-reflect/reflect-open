@@ -178,6 +178,9 @@ impl ImportedAssets {
     /// The local path of an attachment from an earlier import, if it is still there.
     pub fn local_path(&self, root: &Path, url: &str) -> Option<String> {
         let path = self.paths.get(&sha256_hex(url.as_bytes()))?;
+        if path.strip_prefix("assets/")?.contains('/') {
+            return None;
+        }
         let target = resolve(root, path).ok()?;
         (target.is_file() || file_occupied(&target)).then(|| path.clone())
     }

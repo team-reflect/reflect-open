@@ -2065,6 +2065,36 @@ mod tests {
         assert_eq!(read("notes/a-2.md"), broken);
     }
 
+    /// A damaged record must not turn an attachment link into a note link.
+    #[test]
+    fn download_record_only_points_into_assets() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/broken");
+        let zip_path = root.path().join("export.zip");
+        let broken = format!("![]({base}broken)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/a.md", broken.as_str()),
+                ("notes/other.md", format!("![]({base}photo)\n").as_str()),
+            ],
+        );
+        fs::create_dir_all(root.path().join("notes")).unwrap();
+        fs::create_dir_all(root.path().join(".reflect")).unwrap();
+        fs::write(root.path().join("notes/mine.md"), "Mine\n").unwrap();
+        let key = reflect_utils::sha256_hex(format!("{base}broken").as_bytes());
+        fs::write(
+            root.path().join(".reflect/imported-assets.json"),
+            format!(r#"{{"{key}":"notes/mine.md"}}"#),
+        )
+        .unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let note = fs::read_to_string(root.path().join("notes/a.md")).unwrap();
+        assert_eq!(note, broken);
+    }
+
     /// The record of downloads lives in the graph, so it must not hold the
     /// attachments' access keys.
     #[test]
