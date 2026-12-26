@@ -14,7 +14,7 @@
 //!
 //! An attachment that cannot be downloaded leaves its note with the remote
 //! link. Importing the same export again rewrites that link in the existing
-//! note, which is the only edit an import makes to text already in the graph.
+//! note.
 //!
 //! Existing graph files never make an import fail, and are never replaced:
 //! identical files are skipped, a conflicting note lands under a `-2`-style
