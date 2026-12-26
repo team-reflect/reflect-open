@@ -739,7 +739,8 @@ fn is_ignored_wrapper_noise(parts: &[&str]) -> bool {
 ///   to `fl`. `to_uppercase` expands that ligature.
 /// - HFS+ ignores some invisible characters.
 /// - Windows drops trailing dots and spaces, reads `:` as the start of a stream
-///   name, and gives long names a short alias such as `GIT~1`.
+///   name, and gives long names a numbered short alias such as `GIT~1`. The
+///   number is not always 1: `.reflectignore` also shortens to `REFLEC~`.
 fn is_metadata_dir(name: &str) -> bool {
     let folded = name
         .split(':')
@@ -747,10 +748,13 @@ fn is_metadata_dir(name: &str) -> bool {
         .unwrap_or(name)
         .replace(is_hfs_ignorable, "")
         .to_uppercase();
-    matches!(
-        folded.trim_end_matches(['.', ' ']),
-        ".REFLECT" | ".GIT" | "__MACOSX" | "REFLEC~1" | "GIT~1"
-    )
+    let folded = folded.trim_end_matches(['.', ' ']);
+    if let Some((stem, number)) = folded.split_once('~') {
+        return matches!(stem, "REFLEC" | "GIT")
+            && !number.is_empty()
+            && number.bytes().all(|byte| byte.is_ascii_digit());
+    }
+    matches!(folded, ".REFLECT" | ".GIT" | "__MACOSX")
 }
 
 /// The characters HFS+ skips when it compares names. Git refuses `.git` with
@@ -1034,7 +1038,7 @@ mod tests {
             ".reflect ",
             ".git::$INDEX_ALLOCATION",
             "GIT~1",
-            "reflec~1",
+            "reflec~2",
         ];
         for wrapper in ["", "Reflect/"] {
             for spelling in spellings {
@@ -1057,7 +1061,13 @@ mod tests {
 
     #[test]
     fn keeps_directories_that_only_resemble_metadata() {
-        for path in [".github/a.yml", "git/a.md", "reflect/a.md", "notes/.git.md"] {
+        for path in [
+            ".github/a.yml",
+            "git/a.md",
+            "git~old/a.md",
+            "reflect/a.md",
+            "notes/.git.md",
+        ] {
             assert_eq!(sanitized_relative(path, None).as_deref(), Some(path));
         }
     }
