@@ -58,10 +58,11 @@ export interface V1ImportService extends Store<V1ImportState> {
    */
   start(exportPath: string): void
   /**
-   * Try again what failed. A failed import wrote nothing, so its export is
-   * imported again. After a finished import, only its missing attachments are
-   * downloaded: the notes are the user's by then, and importing them again
-   * would duplicate every note they renamed or edited.
+   * Try again what failed. A failed import runs again from its export: what it
+   * wrote before a disk error is recognized and skipped. After a finished
+   * import, only its missing attachments are downloaded: the notes are the
+   * user's by then, and importing them again would duplicate every note they
+   * renamed or edited.
    */
   retry(): void
   /**

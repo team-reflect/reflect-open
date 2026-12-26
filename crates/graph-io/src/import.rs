@@ -27,7 +27,7 @@
 //! one conflict: a fresh graph seeds `notes/how-to-use-reflect.md`, which
 //! Reflect Classic exports also carry.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Read;
@@ -178,7 +178,6 @@ impl RemoteAssets {
         let mut stored = StoredAssets {
             prefixes: self.prefixes,
             replacements: HashMap::new(),
-            failed_urls: HashSet::new(),
             downloaded: 0,
             changed_paths: Vec::new(),
         };
@@ -204,7 +203,6 @@ impl RemoteAssets {
                 }
                 Some(DownloadOutcome::Unavailable) => {
                     let Some(path) = imported_assets.local_path(root, &url) else {
-                        stored.failed_urls.insert(url);
                         continue;
                     };
                     path
@@ -235,7 +233,6 @@ struct StoredAssets {
     prefixes: Vec<String>,
     /// Remote URL → local `assets/…` path.
     replacements: HashMap<String, String>,
-    failed_urls: HashSet<String>,
     downloaded: usize,
     changed_paths: Vec<String>,
 }
@@ -245,25 +242,24 @@ impl StoredAssets {
         import_assets::rewrite_markdown(text, &self.prefixes, &self.replacements)
     }
 
-    /// The missing attachments of `notes` (path, text), most first.
-    fn missing_from(&self, notes: Vec<(String, String)>) -> Vec<NoteMissingAssets> {
-        let mut listed = Vec::new();
-        for (path, text) in notes {
-            let mut assets: Vec<String> =
-                import_assets::linked_urls(&text, &self.prefixes, &self.failed_urls)
-                    .iter()
-                    .map(|url| sha256_hex(url.as_bytes()))
-                    .collect();
-            if !assets.is_empty() {
-                assets.sort();
-                listed.push(NoteMissingAssets { path, assets });
-            }
-        }
-        listed.sort_by(|left, right| {
-            (right.assets.len(), &left.path).cmp(&(left.assets.len(), &right.path))
-        });
-        listed
+    /// The attachments `text` still links remotely.
+    fn missing_from(&self, text: &str) -> Vec<String> {
+        import_assets::scan_remote_spans(text, &self.prefixes)
+            .into_iter()
+            .map(|span| sha256_hex(span.url.as_bytes()))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
     }
+}
+
+/// Notes with missing attachments, most missing attachments first.
+fn list_missing(mut notes: Vec<NoteMissingAssets>) -> Vec<NoteMissingAssets> {
+    notes.retain(|note| !note.assets.is_empty());
+    notes.sort_by(|left, right| {
+        (right.assets.len(), &left.path).cmp(&(left.assets.len(), &right.path))
+    });
+    notes
 }
 
 /// A validated export, read from disk but not yet written anywhere.
@@ -357,13 +353,16 @@ pub fn finalize_missing_assets(
                 super::own_writes::record(root, &path, localized.as_bytes());
                 changed_paths.push(path.clone());
             }
-            notes.push((path, localized));
+            notes.push(NoteMissingAssets {
+                assets: stored.missing_from(&localized),
+                path,
+            });
         }
         on_progress(index + 1, total);
     }
     Ok(MissingAssetsSummary {
         downloaded_assets: stored.downloaded,
-        notes_missing_assets: stored.missing_from(notes),
+        notes_missing_assets: list_missing(notes),
         changed_paths,
     })
 }
@@ -526,16 +525,17 @@ pub fn finalize_import(
         };
         // What the graph holds decides, not the export: an earlier import may
         // have downloaded an attachment that failed this time.
-        if !stored.failed_urls.is_empty()
-            && let Ok(text) = fs::read_to_string(resolve(root, &path)?)
-        {
-            notes.push((path, text));
+        if let Ok(text) = fs::read_to_string(resolve(root, &path)?) {
+            notes.push(NoteMissingAssets {
+                assets: stored.missing_from(&text),
+                path,
+            });
         }
         processed += 1;
         on_progress(processed, total);
     }
 
-    let notes_missing_assets = stored.missing_from(notes);
+    let notes_missing_assets = list_missing(notes);
     let failed_asset_downloads = notes_missing_assets
         .iter()
         .flat_map(|note| &note.assets)
@@ -2271,7 +2271,10 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(*seen.lock().unwrap(), vec![(0, 1), (1, 0)]);
+        // A slow download reports its bytes in between.
+        let mut seen = seen.lock().unwrap().clone();
+        seen.dedup();
+        assert_eq!(seen, vec![(0, 1), (1, 0)]);
     }
 
     /// A cancelled import stops downloading and errors before any graph
@@ -2725,6 +2728,42 @@ mod tests {
                     "daily/2026-07-04.md".to_string(),
                 ],
             }
+        );
+    }
+
+    /// Sync can change a note while its attachments download.
+    #[test]
+    fn missing_assets_include_a_link_added_meanwhile() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| false);
+        write_folder(
+            root.path(),
+            &[("notes/a.md", &format!("![]({base}photo)\n"))],
+        );
+        let prepared =
+            prepare_missing_assets_from(root.path(), vec!["notes/a.md".to_string()], &[&base])
+                .unwrap();
+        let downloads = block_on(prepared.assets.download(
+            "Reflect/test",
+            no_cancel(),
+            no_progress(),
+        ))
+        .unwrap();
+        fs::write(
+            root.path().join("notes/a.md"),
+            format!("![]({base}photo)\n\n![]({base}new)\n"),
+        )
+        .unwrap();
+
+        let summary = finalize_missing_assets(root.path(), prepared, downloads, |_, _| {}).unwrap();
+
+        assert_eq!(
+            summary.notes_missing_assets,
+            vec![missing("notes/a.md", &base, &["new"])]
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            format!("![](assets/photo.png)\n\n![]({base}new)\n")
         );
     }
 

@@ -13,7 +13,7 @@
 //! board (offline, or an outage) does the whole import abort, *before any
 //! graph write*, so the user can run it again.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -203,19 +203,6 @@ impl ImportedAssets {
 
 fn imported_assets_file(root: &Path) -> PathBuf {
     root.join(".reflect").join("imported-assets.json")
-}
-
-/// The URLs of `urls` that the note `markdown` links.
-pub fn linked_urls<P: AsRef<str>>(
-    markdown: &str,
-    prefixes: &[P],
-    urls: &HashSet<String>,
-) -> HashSet<String> {
-    scan_remote_spans(markdown, prefixes)
-        .into_iter()
-        .map(|span| span.url)
-        .filter(|url| urls.contains(url))
-        .collect()
 }
 
 /// Replace graph-relative `assets/…` references in `markdown` per
