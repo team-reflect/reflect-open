@@ -293,7 +293,10 @@ pub fn finalize_import(
             continue;
         }
         match plan_other_entry(root, entry, &claimed)? {
-            EntryPlan::SkipIdentical => skipped_files += 1,
+            EntryPlan::SkipIdentical { relative } => {
+                skipped_files += 1;
+                record_asset_rename(&mut path_replacements, entry, &relative);
+            }
             EntryPlan::Write { relative, renamed } => {
                 let target = resolve(root, &relative)?;
                 atomic_write_bytes(root, &target, &entry.bytes)?;
@@ -301,10 +304,8 @@ pub fn finalize_import(
                 imported_files += 1;
                 if renamed {
                     renamed_files += 1;
-                    if entry.relative.starts_with("assets/") {
-                        path_replacements.insert(entry.relative.clone(), relative.clone());
-                    }
                 }
+                record_asset_rename(&mut path_replacements, entry, &relative);
                 changed_paths.push(relative);
             }
         }
@@ -409,8 +410,17 @@ enum EntryPlan {
     /// a differing existing file (genuine, filesystem-aliased, or an evicted
     /// iCloud placeholder whose content is unknowable) holds its name.
     Write { relative: String, renamed: bool },
-    /// The entry's bytes are already in the graph; leave the file untouched.
-    SkipIdentical,
+    /// The entry's bytes are already in the graph at `relative`, which is a
+    /// suffixed name when an earlier import renamed it; leave the file untouched.
+    SkipIdentical { relative: String },
+}
+
+/// Remember an asset stored under another name than the export's, so the
+/// imported notes' links can follow it.
+fn record_asset_rename(renames: &mut HashMap<String, String>, entry: &ImportEntry, relative: &str) {
+    if entry.relative.starts_with("assets/") && relative != entry.relative {
+        renames.insert(entry.relative.clone(), relative.to_string());
+    }
 }
 
 enum NotePlan {
@@ -493,10 +503,14 @@ fn plan_other_entry(
         });
     }
     if target.is_file() && fs::read(&target)? == entry.bytes {
-        return Ok(EntryPlan::SkipIdentical);
+        return Ok(EntryPlan::SkipIdentical {
+            relative: entry.relative.clone(),
+        });
     }
-    let suffixed = probe_suffixes(root, entry, claimed, |_, existing| {
-        (existing == entry.bytes).then_some(EntryPlan::SkipIdentical)
+    let suffixed = probe_suffixes(root, entry, claimed, |relative, existing| {
+        (existing == entry.bytes).then(|| EntryPlan::SkipIdentical {
+            relative: relative.to_string(),
+        })
     })?;
     Ok(match suffixed {
         Suffixed::Existing(plan) => plan,
@@ -1984,6 +1998,29 @@ mod tests {
         assert_eq!(read("notes/a.md"), "Mine\n");
         assert_eq!(read("notes/a-2.md"), edited);
         assert_eq!(read("notes/a-3.md"), "![](assets/a.png)\n");
+    }
+
+    /// The zip's image was renamed by an earlier import. A repeat import must
+    /// keep pointing at that copy, not at the user's image of the same name.
+    #[test]
+    fn reimporting_after_an_asset_rename_is_idempotent() {
+        let root = tempdir().unwrap();
+        fs::create_dir_all(root.path().join("assets")).unwrap();
+        fs::write(root.path().join("assets/pic.png"), "mine").unwrap();
+        let export = [
+            ("notes/a.md", "![](assets/pic.png)\n"),
+            ("assets/pic.png", "exported"),
+        ];
+
+        import_entries_into_graph(root.path(), entries(&export)).unwrap();
+        let second = import_entries_into_graph(root.path(), entries(&export)).unwrap();
+
+        assert_eq!(second.skipped_files, 2);
+        assert!(second.changed_paths.is_empty(), "{second:?}");
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            "![](assets/pic-2.png)\n"
+        );
     }
 
     #[test]
