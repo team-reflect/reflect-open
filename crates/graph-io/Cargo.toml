@@ -25,6 +25,8 @@ git2 = { workspace = true }
 # Reflect Classic exports are zip archives of the graph-folder layout; their
 # remote assets are downloaded with reqwest on tokio.
 zip = { workspace = true, features = ["deflate-flate2-zlib-rs"] }
+# An unzipped export is read with a directory walk.
+walkdir = { workspace = true }
 reqwest = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "fs", "io-util", "time"] }
 reflect-graph-paths = { workspace = true }

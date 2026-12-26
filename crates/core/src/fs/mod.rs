@@ -14,11 +14,13 @@ mod x_download;
 pub mod x_media_protocol;
 mod x_syndication;
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use reflect_graph_io::import;
+use reflect_graph_io::import_assets::DownloadOutcome;
 use reflect_graph_io::io::{
     self, AtomicCreateOutcome, atomic_create, atomic_write_bytes, bootstrap, initialize_runtime,
 };
@@ -27,7 +29,8 @@ use reflect_graph_io::*;
 use reflect_graph_paths::{eviction_placeholder, is_dataless};
 use reflect_types::{
     AppError, AppResult, FileMeta, GraphImportProgress, GraphImportStage, GraphImportSummary,
-    GraphInfo, LocalNoteRead, NoteCreateOutcome, NoteRead, NoteWriteOutcome, VaultScanStats,
+    GraphInfo, LocalNoteRead, MissingAssetsSummary, NoteCreateOutcome, NoteRead, NoteWriteOutcome,
+    VaultScanStats,
 };
 use reflect_utils::note_hash;
 
@@ -42,19 +45,18 @@ impl Core {
         open_graph(&self.graph, &root)
     }
 
-    /// Command: import a user-selected Reflect Classic export `.zip` into the open
-    /// graph. The export already has the graph folder shape, so this extracts
-    /// safe entries directly under the current root. Existing files are never
-    /// replaced and never fail the import: identical files skip, conflicting
-    /// notes rename, conflicting daily notes merge. A repeat import also
-    /// points attachment links an earlier import left remote at the files it
-    /// downloaded. Attachments on Firebase
-    /// Storage or Reflect's asset CDN are downloaded into `assets/` first and
-    /// the links rewritten, so the graph outlives Reflect Classic's
-    /// infrastructure. Progress is emitted as `import:progress` events, and
+    /// Command: import a user-selected Reflect Classic export (the `.zip` or its
+    /// unzipped folder) into the open graph. The export already has the graph
+    /// folder shape, so this extracts safe entries directly under the current
+    /// root. Existing files are never replaced and never fail the import:
+    /// identical files skip, conflicting notes rename, conflicting daily notes
+    /// merge. A repeat import also points attachment links an earlier import
+    /// left remote at the files it downloaded. Attachments on Firebase Storage
+    /// or Reflect's asset CDN are downloaded into `assets/` first and the links
+    /// rewritten, so the graph outlives Reflect Classic's infrastructure. Progress is emitted as `import:progress` events, and
     /// [`Core::graph_import_cancel`] aborts the run before anything lands in
     /// the graph.
-    pub async fn graph_import_reflect_v1_zip(
+    pub async fn graph_import_reflect_v1(
         &self,
         path: String,
         generation: u64,
@@ -65,50 +67,104 @@ impl Core {
         // second import starting mid-run would clear a cancel meant for the
         // first and race its writes.
         let _running = cancel.begin()?;
-        let prepared = import::prepare_zip_import(&root, Path::new(&path))?;
-        if prepared.remote_asset_count() > 0 {
-            emit_import_progress(
-                self.host(),
-                GraphImportStage::Downloading,
-                0,
-                prepared.remote_asset_count(),
-            );
-        }
-        let download_host = Arc::clone(&self.host);
-        let user_agent = self.config().user_agent.clone();
-        let downloads = prepared
-            .download_assets(
-                &user_agent,
-                cancel.flag(),
-                Arc::new(move |done, total| {
-                    emit_import_progress(
-                        download_host.as_ref(),
-                        GraphImportStage::Downloading,
-                        done,
-                        total,
-                    );
-                }),
-            )
-            .await?;
+        let prepared = import::prepare_import(&root, Path::new(&path))?;
+        let downloads = self.download_import_assets(&prepared.assets).await?;
         // The downloads can take a while. Nothing is written yet, so refuse a
         // graph the user switched away from or an import the user cancelled.
-        cancel.ensure_active()?;
-        root_for_generation(&self.graph, generation)?;
-        // Throttle the events so a large graph does not flood the webview.
-        let mut last_emitted = 0usize;
         let summary = with_graph_lock(&root, || {
             cancel.ensure_active()?;
             root_for_generation(&self.graph, generation)?;
-            import::finalize_import(&root, prepared, downloads, |done, total| {
-                let step = (total / 100).max(1);
-                if done == total || done >= last_emitted + step {
-                    last_emitted = done;
-                    emit_import_progress(self.host(), GraphImportStage::Writing, done, total);
-                }
-            })
+            import::finalize_import(&root, prepared, downloads, self.import_writing_progress())
         })?;
         invalidate_file_catalog(&self.graph, &root);
         Ok(summary)
+    }
+
+    /// Command: try again to download the attachments an import left missing
+    /// from the notes at `paths`, and point their links at the files. The notes
+    /// keep every other change made since the import. Progress and cancelling
+    /// work as for [`Core::graph_import_reflect_v1`].
+    pub async fn graph_import_missing_assets(
+        &self,
+        paths: Vec<String>,
+        generation: u64,
+    ) -> AppResult<MissingAssetsSummary> {
+        let root = root_for_generation(&self.graph, generation)?;
+        let cancel = &self.import_cancel;
+        let _running = cancel.begin()?;
+        let prepared = import::prepare_missing_assets(&root, paths)?;
+        let downloads = self.download_import_assets(&prepared.assets).await?;
+        let summary = with_graph_lock(&root, || {
+            cancel.ensure_active()?;
+            root_for_generation(&self.graph, generation)?;
+            import::finalize_missing_assets(
+                &root,
+                prepared,
+                downloads,
+                self.import_writing_progress(),
+            )
+        })?;
+        invalidate_file_catalog(&self.graph, &root);
+        Ok(summary)
+    }
+
+    async fn download_import_assets(
+        &self,
+        assets: &import::RemoteAssets,
+    ) -> AppResult<HashMap<String, DownloadOutcome>> {
+        if assets.count() > 0 {
+            emit_import_progress(
+                self.host(),
+                GraphImportProgress {
+                    stage: GraphImportStage::Downloading,
+                    done: 0,
+                    total: assets.count(),
+                    downloaded_bytes: 0,
+                    retrying: 0,
+                },
+            );
+        }
+        let host = Arc::clone(&self.host);
+        assets
+            .download(
+                &self.config().user_agent,
+                self.import_cancel.flag(),
+                Arc::new(move |progress| {
+                    emit_import_progress(
+                        host.as_ref(),
+                        GraphImportProgress {
+                            stage: GraphImportStage::Downloading,
+                            done: progress.settled,
+                            total: progress.total,
+                            downloaded_bytes: progress.received_bytes,
+                            retrying: progress.retrying,
+                        },
+                    );
+                }),
+            )
+            .await
+    }
+
+    /// Reports the writing stage, throttled so a large graph does not flood
+    /// the webview.
+    fn import_writing_progress(&self) -> impl FnMut(usize, usize) + '_ {
+        let mut last_emitted = 0usize;
+        move |done, total| {
+            let step = (total / 100).max(1);
+            if done == total || done >= last_emitted + step {
+                last_emitted = done;
+                emit_import_progress(
+                    self.host(),
+                    GraphImportProgress {
+                        stage: GraphImportStage::Writing,
+                        done,
+                        total,
+                        downloaded_bytes: 0,
+                        retrying: 0,
+                    },
+                );
+            }
+        }
     }
 
     /// Command: cancel the running Reflect Classic import (a no-op when none is
@@ -525,8 +581,8 @@ impl Core {
     }
 }
 
-fn emit_import_progress(host: &dyn Host, stage: GraphImportStage, done: usize, total: usize) {
-    if let Ok(payload) = serde_json::to_value(GraphImportProgress { stage, done, total }) {
+fn emit_import_progress(host: &dyn Host, progress: GraphImportProgress) {
+    if let Ok(payload) = serde_json::to_value(progress) {
         host.emit("import:progress", payload);
     }
 }

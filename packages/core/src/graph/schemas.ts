@@ -7,6 +7,7 @@ export type {
   GraphImportSummary,
   GraphInfo,
   NoteCreateOutcome,
+  NoteMissingAssets,
   RecentGraph,
   WindowBootstrap,
 } from '@reflect/types'
@@ -24,4 +25,12 @@ export const graphImportProgressSchema: z.ZodType<GraphImportProgress> = z.objec
    */
   done: z.number(),
   total: z.number(),
+  /**
+   * Bytes received so far; zero while writing.
+   */
+  downloadedBytes: z.number(),
+  /**
+   * Failed downloads being tried again; zero while writing.
+   */
+  retrying: z.number(),
 })

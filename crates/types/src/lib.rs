@@ -55,7 +55,10 @@ pub use graph::{
     VaultScanStats, WindowBootstrap,
 };
 pub use icloud::{IcloudStatus, IcloudSweepOutcome, MobileStorageInfo, SweepScope};
-pub use import::{GraphImportProgress, GraphImportStage, GraphImportSummary};
+pub use import::{
+    GraphImportProgress, GraphImportStage, GraphImportSummary, MissingAssetsSummary,
+    NoteMissingAssets,
+};
 pub use index::{
     ChatConversation, ChatMessageRow, ChunkToEmbed, EmbeddedChunk, IndexCommit, IndexTouch,
     IndexedAlias, IndexedClaim, IndexedEmail, IndexedLink, IndexedNote, IndexedTag, IndexedTask,
@@ -64,7 +67,7 @@ pub use index::{
 };
 pub use index_read::{
     Backlink, BacklinkPage, BacklinkSource, BacklinkSourceCursor, ChunkHit, DailyNoteRow,
-    EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTasks,
+    EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTasks, NoteTitle,
     PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow, TemplateEntry,
     VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
     WikiTitleCandidate, WikiWinningAlias,

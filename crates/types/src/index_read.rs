@@ -107,6 +107,14 @@ pub struct NoteId {
     pub id: Option<String>,
 }
 
+/// One note's title.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteTitle {
+    pub path: String,
+    pub title: String,
+}
+
 /// One note this device opened, for the palette's Recent list.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

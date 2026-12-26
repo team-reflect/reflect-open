@@ -1142,9 +1142,9 @@ export type SweepScope =
 
 /** Summary returned to the settings UI after an import completes. */
 export type GraphImportSummary = {
-  /** Zip files newly written to the open graph. */
+  /** Export files newly written to the open graph. */
   importedFiles: number
-  /** Zip files already present with identical bytes, left untouched. */
+  /** Export files already present with identical bytes, left untouched. */
   skippedFiles: number
   /**
    * Remote attachments now stored locally under `assets/` (whether newly
@@ -1152,12 +1152,14 @@ export type GraphImportSummary = {
    */
   downloadedAssets: number
   /**
-   * Remote attachments that are gone or kept failing to download; their
-   * notes keep the remote link.
+   * Remote attachments that are gone or kept failing to download, and that
+   * imported notes still link. One saved by an earlier import is not counted.
    */
   failedAssetDownloads: number
+  /** The notes that link those attachments, most missing attachments first. */
+  notesMissingAssets: Array<NoteMissingAssets>
   /**
-   * Zip files written under a `-2`-style suffixed name because their own
+   * Export files written under a `-2`-style suffixed name because their own
    * name is held by a differing existing file — a genuine same-name file,
    * or one the filesystem merely aliases to the same path
    * (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
@@ -1178,6 +1180,32 @@ export type GraphImportSummary = {
   changedPaths: Array<string>
 }
 
+/** Summary returned after another try at an import's missing attachments. */
+export type MissingAssetsSummary = {
+  /** Attachments now stored locally under `assets/`. */
+  downloadedAssets: number
+  /** The notes that still miss attachments, most missing attachments first. */
+  notesMissingAssets: Array<NoteMissingAssets>
+  /**
+   * The requested paths that hold no note: it was deleted, or it moved
+   * before its links were updated.
+   */
+  notesNotFound: Array<string>
+  /** Graph-relative paths written to the open graph. */
+  changedPaths: Array<string>
+}
+
+/** An imported note that still links attachments that failed to download. */
+export type NoteMissingAssets = {
+  /** The note's graph-relative path after any rename or merge. */
+  path: string
+  /**
+   * Its missing attachments, each as the SHA-256 of its remote URL (the URL
+   * holds the attachment's access key). Notes can share an attachment.
+   */
+  assets: Array<string>
+}
+
 /** Which phase of the import a progress tick belongs to. */
 export type GraphImportStage =
   /** Long remote downloads first. */
@@ -1193,6 +1221,13 @@ export type GraphImportProgress = {
   stage: GraphImportStage
   done: number
   total: number
+  /**
+   * Bytes received so far, so a large file still shows movement. Zero while
+   * writing.
+   */
+  downloadedBytes: number
+  /** Downloads that failed and are being tried again. Zero while writing. */
+  retrying: number
 }
 
 /**
@@ -1550,6 +1585,12 @@ export type EmbeddableNote = {
 export type NoteId = {
   path: string
   id: string | null
+}
+
+/** One note's title. */
+export type NoteTitle = {
+  path: string
+  title: string
 }
 
 /** One note this device opened, for the palette's Recent list. */
@@ -2245,8 +2286,12 @@ export type CommandResults =
     result: GraphInfo
   }
   | {
-    command: "graph_import_reflect_v1_zip"
+    command: "graph_import_reflect_v1"
     result: GraphImportSummary
+  }
+  | {
+    command: "graph_import_missing_assets"
+    result: MissingAssetsSummary
   }
   | {
     command: "graph_import_cancel"
@@ -2439,6 +2484,10 @@ export type CommandResults =
   | {
     command: "index_note_ids"
     result: Array<NoteId>
+  }
+  | {
+    command: "index_note_titles"
+    result: Array<NoteTitle>
   }
   | {
     command: "index_random_note"
@@ -2997,8 +3046,13 @@ export type CoreCommands =
     path: string
   }
   | {
-    command: "graph_import_reflect_v1_zip"
+    command: "graph_import_reflect_v1"
     path: string
+    generation: number
+  }
+  | {
+    command: "graph_import_missing_assets"
+    paths: Array<string>
     generation: number
   }
   | {
@@ -3236,6 +3290,10 @@ export type IndexReadCommands =
   }
   | {
     command: "index_note_ids"
+    paths: Array<string>
+  }
+  | {
+    command: "index_note_titles"
     paths: Array<string>
   }
   | {

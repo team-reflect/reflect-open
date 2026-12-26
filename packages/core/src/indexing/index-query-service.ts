@@ -69,6 +69,11 @@ export interface IndexQueryService {
    */
   getNoteIdsByPath(paths: string[]): Promise<Map<string, string | null>>
   /**
+   * Titles of the given indexed paths. A path with no row is absent. One query
+   * takes any number of paths.
+   */
+  getNoteTitlesByPath(paths: readonly string[]): Promise<Map<string, string>>
+  /**
    * A uniformly random note path, or null on an empty graph.
    */
   randomNotePath(): Promise<string | null>
@@ -134,6 +139,11 @@ class IndexQueryServiceImpl implements IndexQueryService {
   async getNoteIdsByPath(paths: string[]): Promise<Map<string, string | null>> {
     const rows = await this.#deps.database.read('index_note_ids', { paths })
     return new Map(rows.map(({ path, id }) => [path, id]))
+  }
+
+  async getNoteTitlesByPath(paths: readonly string[]): Promise<Map<string, string>> {
+    const rows = await this.#deps.database.read('index_note_titles', { paths: [...paths] })
+    return new Map(rows.map(({ path, title }) => [path, title]))
   }
 
   async randomNotePath(): Promise<string | null> {
