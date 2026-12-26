@@ -149,6 +149,56 @@ pub fn rewrite_markdown<P: AsRef<str>>(
     result
 }
 
+/// Exported note text to look for in the graph. A link that is still remote
+/// after this import's downloads also matches a local `assets/…` path: an
+/// earlier import may have downloaded what this one could not.
+pub struct ExportedText<'a> {
+    text: &'a str,
+    remote: Vec<RemoteSpan>,
+}
+
+impl<'a> ExportedText<'a> {
+    pub fn new<P: AsRef<str>>(text: &'a str, prefixes: &[P]) -> Self {
+        Self {
+            text,
+            remote: scan_remote_spans(text, prefixes),
+        }
+    }
+
+    pub fn matches(&self, existing: &str) -> bool {
+        self.strip_from(existing) == Some("")
+    }
+
+    pub fn is_in(&self, existing: &str) -> bool {
+        let opening = self
+            .remote
+            .first()
+            .map_or(self.text, |span| &self.text[..span.start]);
+        existing
+            .match_indices(opening)
+            .any(|(start, _)| self.strip_from(&existing[start..]).is_some())
+    }
+
+    /// What follows this text at the start of `existing`, or `None` when
+    /// `existing` starts with something else.
+    fn strip_from<'b>(&self, existing: &'b str) -> Option<&'b str> {
+        let mut rest = existing;
+        let mut from = 0;
+        for span in &self.remote {
+            rest = rest.strip_prefix(&self.text[from..span.start])?;
+            rest = match rest.strip_prefix(&self.text[span.start..span.end]) {
+                Some(rest) => rest,
+                // The characters `sanitize_asset_file_name` leaves in a name.
+                None => rest
+                    .strip_prefix("assets/")?
+                    .trim_start_matches(|ch: char| ch.is_alphanumeric() || matches!(ch, '-' | '.')),
+            };
+            from = span.end;
+        }
+        rest.strip_prefix(&self.text[from..])
+    }
+}
+
 /// Replace graph-relative `assets/…` references in `markdown` per
 /// `replacements` (old relative path → new relative path), for a zip-borne
 /// asset that lands under a suffixed name. Only spans opening a

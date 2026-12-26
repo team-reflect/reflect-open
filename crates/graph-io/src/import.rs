@@ -38,7 +38,7 @@ use reflect_graph_paths::{to_slash, to_slash_lossy};
 
 use reflect_types::{AppError, AppResult, GraphImportSummary};
 
-use super::import_assets::{self, DownloadOutcome};
+use super::import_assets::{self, DownloadOutcome, ExportedText};
 use super::io::{atomic_write_bytes, file_occupied};
 use super::resolve::resolve;
 
@@ -331,12 +331,15 @@ pub fn finalize_import(
         }
     }
 
-    let localize = |text: &str| import_assets::rewrite_markdown(text, &prefixes, &url_replacements);
+    let links = LocalizedLinks {
+        prefixes: &prefixes,
+        replacements: &url_replacements,
+    };
     for entry in &entries {
         if !is_note_markdown(&entry.relative) {
             continue;
         }
-        match plan_note_entry(root, entry, &mut names, &claimed, localize)? {
+        match plan_note_entry(root, entry, &mut names, &claimed, &links)? {
             NotePlan::SkipIdentical => skipped_files += 1,
             NotePlan::Write { relative, renamed } => {
                 let target = resolve(root, &relative)?;
@@ -347,6 +350,16 @@ pub fn finalize_import(
                 if renamed {
                     renamed_files += 1;
                 }
+                changed_paths.push(relative);
+            }
+            NotePlan::Relink {
+                relative,
+                localized,
+            } => {
+                let target = resolve(root, &relative)?;
+                atomic_write_bytes(root, &target, &localized)?;
+                super::own_writes::record(root, &relative, &localized);
+                imported_files += 1;
                 changed_paths.push(relative);
             }
             NotePlan::Merge { merged } => {
@@ -408,8 +421,14 @@ enum NotePlan {
     SkipIdentical,
     /// A daily note for this day already exists with different content:
     /// write `merged` (the existing note, its attachment links localized, plus
-    /// the imported body unless it is already there) in place.
+    /// the imported body) in place.
     Merge { merged: Vec<u8> },
+    /// The note at `relative` is this entry from an earlier import, which left
+    /// links remote that are local now: write `localized` in place.
+    Relink {
+        relative: String,
+        localized: Vec<u8>,
+    },
 }
 
 /// Directory listings cached per parent, to tell a true same-name file from
@@ -476,7 +495,16 @@ fn plan_other_entry(
     if target.is_file() && fs::read(&target)? == entry.bytes {
         return Ok(EntryPlan::SkipIdentical);
     }
-    suffixed_plan(root, entry, claimed)
+    let suffixed = probe_suffixes(root, entry, claimed, |_, existing| {
+        (existing == entry.bytes).then_some(EntryPlan::SkipIdentical)
+    })?;
+    Ok(match suffixed {
+        Suffixed::Existing(plan) => plan,
+        Suffixed::Free(relative) => EntryPlan::Write {
+            relative,
+            renamed: true,
+        },
+    })
 }
 
 /// Decide what writing a note `entry` should do. Same policy as
@@ -484,16 +512,12 @@ fn plan_other_entry(
 /// note merges (one day, one note) instead of renaming: a suffixed filename
 /// would fall out of the daily stream, whose dates parse from `YYYY-MM-DD.md`
 /// names. A merely filesystem-aliased name is a distinct note and renames.
-///
-/// `localize` points a note's remote attachment links at the downloaded files.
-/// An earlier import may have left some remote, so existing notes compare with
-/// their links localized too, and get those links on a match.
 fn plan_note_entry(
     root: &Path,
     entry: &ImportEntry,
     names: &mut DirNames,
     claimed: &HashSet<String>,
-    localize: impl Fn(&str) -> String,
+    links: &LocalizedLinks<'_>,
 ) -> AppResult<NotePlan> {
     let target = resolve(root, &entry.relative)?;
     if !target.exists() && !file_occupied(&target) {
@@ -504,42 +528,83 @@ fn plan_note_entry(
     }
     if target.is_file() {
         let existing = fs::read(&target)?;
-        if existing == entry.bytes {
-            return Ok(NotePlan::SkipIdentical);
+        if let Some(plan) = links.plan_existing(&entry.relative, &existing, &entry.bytes) {
+            return Ok(plan);
         }
-        let localized = match std::str::from_utf8(&existing) {
-            Ok(text) => localize(text).into_bytes(),
-            Err(_) => existing.clone(),
-        };
-        if localized == entry.bytes {
-            return Ok(NotePlan::Write {
-                relative: entry.relative.clone(),
-                renamed: false,
-            });
-        }
-        if is_daily_note(&entry.relative) && names.contains(&target)? {
-            match plan_daily_merge(&localized, &entry.bytes) {
-                Some(NotePlan::SkipIdentical) if localized != existing => {
-                    return Ok(NotePlan::Merge { merged: localized });
-                }
-                Some(plan) => return Ok(plan),
-                None => {}
-            }
+        if is_daily_note(&entry.relative)
+            && names.contains(&target)?
+            && let Some(plan) = plan_daily_merge(&entry.relative, &existing, &entry.bytes, links)
+        {
+            return Ok(plan);
         }
     }
-    match suffixed_plan(root, entry, claimed)? {
-        EntryPlan::Write { relative, renamed } => Ok(NotePlan::Write { relative, renamed }),
-        EntryPlan::SkipIdentical => Ok(NotePlan::SkipIdentical),
+    let suffixed = probe_suffixes(root, entry, claimed, |relative, existing| {
+        links.plan_existing(relative, existing, &entry.bytes)
+    })?;
+    Ok(match suffixed {
+        Suffixed::Existing(plan) => plan,
+        Suffixed::Free(relative) => NotePlan::Write {
+            relative,
+            renamed: true,
+        },
+    })
+}
+
+/// This import's localized links, to recognize a note an earlier import wrote
+/// while some of its attachments could not be downloaded.
+struct LocalizedLinks<'a> {
+    prefixes: &'a [String],
+    /// Remote URL → downloaded `assets/…` path.
+    replacements: &'a HashMap<String, String>,
+}
+
+impl LocalizedLinks<'_> {
+    fn localize(&self, text: &str) -> String {
+        import_assets::rewrite_markdown(text, self.prefixes, self.replacements)
+    }
+
+    /// The plan for `imported` when the existing note at `relative` is the same
+    /// note, whichever of its attachments each import managed to download.
+    fn plan_existing(&self, relative: &str, existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
+        if existing == imported {
+            return Some(NotePlan::SkipIdentical);
+        }
+        let existing = std::str::from_utf8(existing).ok()?;
+        let imported = std::str::from_utf8(imported).ok()?;
+        let localized = self.localize(existing);
+        ExportedText::new(imported, self.prefixes)
+            .matches(&localized)
+            .then(|| relink_plan(relative, existing, localized))
     }
 }
 
-/// Probe `entry.relative`'s `-2`-style suffixed names for a free one (or an
-/// identical existing copy, from an earlier import's rename).
-fn suffixed_plan(
+/// Keep an existing note, with any links that could now be localized.
+fn relink_plan(relative: &str, existing: &str, localized: String) -> NotePlan {
+    if localized == existing {
+        return NotePlan::SkipIdentical;
+    }
+    NotePlan::Relink {
+        relative: relative.to_string(),
+        localized: localized.into_bytes(),
+    }
+}
+
+/// What probing an entry's `-2`-style suffixed names found first.
+enum Suffixed<P> {
+    /// An existing copy of the entry, from an earlier import's rename.
+    Existing(P),
+    /// A free name.
+    Free(String),
+}
+
+/// Probe `entry.relative`'s suffixed names. `plan_copy` receives each existing
+/// file's path and bytes, and returns a plan when it is a copy of the entry.
+fn probe_suffixes<P>(
     root: &Path,
     entry: &ImportEntry,
     claimed: &HashSet<String>,
-) -> AppResult<EntryPlan> {
+    plan_copy: impl Fn(&str, &[u8]) -> Option<P>,
+) -> AppResult<Suffixed<P>> {
     for suffix in 2..MAX_RENAME_PROBES {
         let candidate = suffixed_relative(&entry.relative, suffix);
         if claimed.contains(&candidate) {
@@ -547,18 +612,17 @@ fn suffixed_plan(
         }
         let candidate_target = resolve(root, &candidate)?;
         if candidate_target.exists() {
-            if candidate_target.is_file() && fs::read(&candidate_target)? == entry.bytes {
-                return Ok(EntryPlan::SkipIdentical);
+            if candidate_target.is_file()
+                && let Some(plan) = plan_copy(&candidate, &fs::read(&candidate_target)?)
+            {
+                return Ok(Suffixed::Existing(plan));
             }
             continue;
         }
         if file_occupied(&candidate_target) {
             continue;
         }
-        return Ok(EntryPlan::Write {
-            relative: candidate,
-            renamed: true,
-        });
+        return Ok(Suffixed::Free(candidate));
     }
     Err(AppError::io(format!(
         "import could not find a collision-free name for {}",
@@ -574,16 +638,22 @@ fn suffixed_plan(
 /// note keeps its identity) and its leading H1 (both apps render the day as
 /// an H1 first line, so appending it verbatim would repeat the date heading
 /// mid-note). An empty remainder, or one the existing note already contains
-/// (a re-import after an earlier merge), skips instead, so the merge is
-/// idempotent.
-fn plan_daily_merge(existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
+/// (a re-import after an earlier merge), only localizes the existing links, so
+/// the merge is idempotent.
+fn plan_daily_merge(
+    relative: &str,
+    existing: &[u8],
+    imported: &[u8],
+    links: &LocalizedLinks<'_>,
+) -> Option<NotePlan> {
     let existing = std::str::from_utf8(existing).ok()?;
     let imported = std::str::from_utf8(imported).ok()?;
+    let localized = links.localize(existing);
     let body = without_leading_h1(without_frontmatter(imported)).trim();
-    if body.is_empty() || existing.contains(body) {
-        return Some(NotePlan::SkipIdentical);
+    if body.is_empty() || ExportedText::new(body, links.prefixes).is_in(&localized) {
+        return Some(relink_plan(relative, existing, localized));
     }
-    let merged = format!("{}\n\n{}\n", existing.trim_end(), body);
+    let merged = format!("{}\n\n{}\n", localized.trim_end(), body);
     Some(NotePlan::Merge {
         merged: merged.into_bytes(),
     })
@@ -1848,6 +1918,72 @@ mod tests {
         assert_eq!(read("daily/2026-07-04.md"), complete);
         assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{complete}"));
         assert!(!root.path().join("notes/a-2.md").exists());
+    }
+
+    /// Different attachments can fail on each import. The notes must still be
+    /// recognized, keep what is local, and never go back to a remote link.
+    #[test]
+    fn imports_with_different_failures_complete_the_same_notes() {
+        let root = tempdir().unwrap();
+        let broken = Arc::new(Mutex::new("/b"));
+        let still_broken = Arc::clone(&broken);
+        let base = serve_dropping(move |path, _| path == *still_broken.lock().unwrap());
+        let zip_path = root.path().join("export.zip");
+        let markdown = format!("![]({base}a) and ![]({base}b)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/new.md", markdown.as_str()),
+                ("notes/renamed.md", markdown.as_str()),
+                ("daily/2026-07-05.md", markdown.as_str()),
+            ],
+        );
+        for path in ["notes/renamed.md", "daily/2026-07-05.md"] {
+            let target = root.path().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, "Mine\n").unwrap();
+        }
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+        let partial = format!("![](assets/a.png) and ![]({base}b)\n");
+        assert_eq!(read("notes/new.md"), partial);
+        assert_eq!(read("notes/renamed-2.md"), partial);
+        assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{partial}"));
+
+        *broken.lock().unwrap() = "/a";
+        let complete = "![](assets/a.png) and ![](assets/b.png)\n";
+        for expected_changes in [4, 0] {
+            let summary = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+            // The three notes and `assets/b.png`, then nothing.
+            assert_eq!(summary.changed_paths.len(), expected_changes);
+            assert_eq!(read("notes/new.md"), complete);
+            assert_eq!(read("notes/renamed.md"), "Mine\n");
+            assert_eq!(read("notes/renamed-2.md"), complete);
+            assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{complete}"));
+            assert_eq!(fs::read_dir(root.path().join("notes")).unwrap().count(), 3);
+        }
+    }
+
+    /// An edited copy is the user's own text: it is never relinked.
+    #[test]
+    fn edited_copies_are_left_alone() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| false);
+        let zip_path = root.path().join("export.zip");
+        let markdown = format!("![]({base}a)\n");
+        write_zip(&zip_path, &[("notes/a.md", markdown.as_str())]);
+        fs::create_dir_all(root.path().join("notes")).unwrap();
+        let edited = format!("{markdown}\nMy edit\n");
+        fs::write(root.path().join("notes/a.md"), "Mine\n").unwrap();
+        fs::write(root.path().join("notes/a-2.md"), &edited).unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+        assert_eq!(read("notes/a.md"), "Mine\n");
+        assert_eq!(read("notes/a-2.md"), edited);
+        assert_eq!(read("notes/a-3.md"), "![](assets/a.png)\n");
     }
 
     #[test]
