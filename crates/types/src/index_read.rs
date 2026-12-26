@@ -295,6 +295,27 @@ pub struct NotePrivacy {
     pub is_private: bool,
 }
 
+/// Match one alternative per group in public notes, newest first.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupedSearchRequest {
+    pub groups: Vec<Vec<String>>,
+    /// Inclusive daily note bounds.
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub links_to_path: Option<String>,
+    pub limit: u32,
+}
+
+/// A public note with a marked body excerpt around the matching words.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupedSearchHit {
+    pub path: String,
+    pub title: String,
+    pub snippet: String,
+}
+
 /// One search over the notes: free text plus filters.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

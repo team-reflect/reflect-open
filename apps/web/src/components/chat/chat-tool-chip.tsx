@@ -1,5 +1,13 @@
 import { Fragment, type ReactElement } from 'react'
-import { CalendarDays, FileText, History, Paperclip, Search, type LucideIcon } from 'lucide-react'
+import {
+  CalendarDays,
+  FileText,
+  History,
+  Paperclip,
+  Search,
+  TextSearch,
+  type LucideIcon,
+} from 'lucide-react'
 import { isModEvent } from '@meowdown/core'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
@@ -24,6 +32,7 @@ interface ChatToolChipProps {
 
 const TOOL_ICONS: Record<ToolPart['call']['tool'], LucideIcon> = {
   search: Search,
+  find: TextSearch,
   recents: History,
   dailies: CalendarDays,
   assets: Paperclip,
@@ -62,6 +71,41 @@ function ToolSummary({ part }: ChatToolChipProps): ReactElement {
         <>
           {`Searched “${call.query}”`}
           {result !== null ? <NoteListing notes={result.hits} noun="note" /> : null}
+        </>
+      )
+    }
+    case 'find': {
+      const result = part.result?.tool === 'find' ? part.result : null
+      const groups = call.groups
+        .map((group) => {
+          const words = group.map((word) => `“${word}”`).join(' or ')
+          return call.groups.length > 1 && group.length > 1 ? `(${words})` : words
+        })
+        .join(' and ')
+      const range =
+        call.from !== null || call.to !== null
+          ? ` in ${call.from !== null ? formatShortDate(call.from, dateFormat) : '…'} – ${
+              call.to !== null ? formatShortDate(call.to, dateFormat) : '…'
+            }`
+          : ''
+      const linked = call.linksTo !== null ? ` linking to ${call.linksTo}` : ''
+      const query = `${groups}${range}${linked}`
+      if (result === null) {
+        return <>{`Finding for ${query}`}</>
+      }
+      if (result.error !== null) {
+        return (
+          <>
+            {`Couldn't find ${query}`}
+            <span>{` — ${result.error}`}</span>
+          </>
+        )
+      }
+      const count = result.notes.length
+      return (
+        <>
+          {`Found ${count} note${count === 1 ? '' : 's'}${result.truncated ? ' (more matched)' : ''} for ${query}${count === 0 ? '' : ': '}`}
+          <NoteLinks notes={result.notes} />
         </>
       )
     }

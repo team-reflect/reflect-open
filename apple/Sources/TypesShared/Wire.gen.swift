@@ -3869,6 +3869,53 @@ public struct NotePrivacy: Codable, Sendable, Equatable {
   }
 }
 
+/// Match one alternative per group in public notes, newest first.
+public struct GroupedSearchRequest: Codable, Sendable, Equatable {
+  public let `groups`: [[String]]
+  /// Inclusive daily note bounds.
+  public let `from`: String?
+  public let `to`: String?
+  public let `linksToPath`: String?
+  public let `limit`: UInt32
+
+  public init(`groups`: [[String]], `from`: String?, `to`: String?, `linksToPath`: String?, `limit`: UInt32) {
+    self.`groups` = `groups`
+    self.`from` = `from`
+    self.`to` = `to`
+    self.`linksToPath` = `linksToPath`
+    self.`limit` = `limit`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`groups`, forKey: .`groups`)
+    try container.encode(`from`, forKey: .`from`)
+    try container.encode(`to`, forKey: .`to`)
+    try container.encode(`linksToPath`, forKey: .`linksToPath`)
+    try container.encode(`limit`, forKey: .`limit`)
+  }
+}
+
+/// A public note with a marked body excerpt around the matching words.
+public struct GroupedSearchHit: Codable, Sendable, Equatable {
+  public let `path`: String
+  public let `title`: String
+  public let `snippet`: String
+
+  public init(`path`: String, `title`: String, `snippet`: String) {
+    self.`path` = `path`
+    self.`title` = `title`
+    self.`snippet` = `snippet`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`snippet`, forKey: .`snippet`)
+  }
+}
+
 /// One search over the notes: free text plus filters.
 public struct SearchRequest: Codable, Sendable, Equatable {
   /// The free text as typed; empty for a filter-only search.

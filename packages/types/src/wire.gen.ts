@@ -1716,6 +1716,23 @@ export type NotePrivacy = {
   isPrivate: boolean
 }
 
+/** Match one alternative per group in public notes, newest first. */
+export type GroupedSearchRequest = {
+  groups: Array<Array<string>>
+  /** Inclusive daily note bounds. */
+  from: string | null
+  to: string | null
+  linksToPath: string | null
+  limit: number
+}
+
+/** A public note with a marked body excerpt around the matching words. */
+export type GroupedSearchHit = {
+  path: string
+  title: string
+  snippet: string
+}
+
 /** One search over the notes: free text plus filters. */
 export type SearchRequest = {
   /** The free text as typed; empty for a filter-only search. */
@@ -2537,6 +2554,10 @@ export type CommandResults =
     result: Array<ChunkHit>
   }
   | {
+    command: "index_grouped_search"
+    result: Array<GroupedSearchHit> | null
+  }
+  | {
     command: "index_search"
     result: Array<SearchHitRow>
   }
@@ -3339,6 +3360,10 @@ export type IndexReadCommands =
     command: "embed_semantic_chunks"
     vector: Array<number>
     candidates: number
+  }
+  | {
+    command: "index_grouped_search"
+    request: GroupedSearchRequest
   }
   | {
     command: "index_search"

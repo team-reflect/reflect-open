@@ -20,6 +20,14 @@ export type NoteHitSummary = z.infer<typeof noteHitSummarySchema>
  */
 export const noteToolCallSchema = z.discriminatedUnion('tool', [
   z.object({ tool: z.literal('search'), toolCallId: z.string(), query: z.string() }),
+  z.object({
+    tool: z.literal('find'),
+    toolCallId: z.string(),
+    groups: z.array(z.array(z.string())),
+    from: z.string().nullable(),
+    to: z.string().nullable(),
+    linksTo: z.string().nullable(),
+  }),
   z.object({ tool: z.literal('read'), toolCallId: z.string(), paths: z.array(z.string()) }),
   z.object({ tool: z.literal('assets'), toolCallId: z.string(), paths: z.array(z.string()) }),
   z.object({ tool: z.literal('recents'), toolCallId: z.string(), tag: z.string().nullable() }),
@@ -43,6 +51,13 @@ export const noteToolResultSchema = z.discriminatedUnion('tool', [
     toolCallId: z.string(),
     query: z.string(),
     hits: z.array(noteHitSummarySchema),
+  }),
+  z.object({
+    tool: z.literal('find'),
+    toolCallId: z.string(),
+    notes: z.array(noteHitSummarySchema),
+    truncated: z.boolean(),
+    error: z.string().nullable(),
   }),
   z.object({
     tool: z.literal('read'),
@@ -88,6 +103,15 @@ export function noteToolCall(part: TypedToolCall<NoteTools>): NoteToolCall | nul
   switch (part.toolName) {
     case 'search_notes':
       return { tool: 'search', toolCallId: part.toolCallId, query: part.input.query }
+    case 'find_in_notes':
+      return {
+        tool: 'find',
+        toolCallId: part.toolCallId,
+        groups: part.input.groups,
+        from: part.input.from ?? null,
+        to: part.input.to ?? null,
+        linksTo: part.input.linksTo ?? null,
+      }
     case 'read_notes':
       return { tool: 'read', toolCallId: part.toolCallId, paths: part.input.paths }
     case 'read_assets':
@@ -123,6 +147,24 @@ export function noteToolResult(part: TypedToolResult<NoteTools>): NoteToolResult
         query: part.input.query,
         hits: part.output.hits.map((hit) => ({ path: hit.path, title: hit.title })),
       }
+    case 'find_in_notes': {
+      const output = part.output
+      return output.ok
+        ? {
+            tool: 'find',
+            toolCallId: part.toolCallId,
+            notes: output.hits.map((hit) => ({ path: hit.path, title: hit.title })),
+            truncated: output.truncated,
+            error: null,
+          }
+        : {
+            tool: 'find',
+            toolCallId: part.toolCallId,
+            notes: [],
+            truncated: false,
+            error: output.error,
+          }
+    }
     case 'read_notes':
       return {
         tool: 'read',

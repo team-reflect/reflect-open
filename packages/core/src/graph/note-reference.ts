@@ -34,7 +34,7 @@ const MARKDOWN_EXTENSION_RE = /\.md$/i
  * never URL-decodes a wiki target, so neither do we. A note titled `100%` is
  * addressable, and `[[A%20B]]` looks for a note called `A%20B`, not `A B`.
  */
-function wikiTargetPath(raw: string): string {
+export function wikiTargetPath(raw: string): string {
   const hash = raw.indexOf('#')
   return (hash === -1 ? raw : raw.slice(0, hash)).trim()
 }

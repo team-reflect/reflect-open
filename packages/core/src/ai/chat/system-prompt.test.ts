@@ -44,6 +44,7 @@ describe('chatSystemPrompt', () => {
     expect(prompt).toContain('raise its “limit” instead of searching again')
     expect(prompt).toContain('batch their paths into read_notes')
     expect(prompt).toContain('limited number of tool rounds')
+    expect(prompt).toContain('start with find_in_notes')
   })
 
   it('points attachment links at read_assets', () => {

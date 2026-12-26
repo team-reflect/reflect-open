@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now check off square checkboxes in Incoming backlinks.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'chat-find-notes',
+      title: 'Find conversations in AI chat',
+      body: 'Ask about people and topics together, or narrow the search to daily notes from a date range.',
+      platforms: ALL_PLATFORMS,
+    },
   ],
   '0.23.0': [
     {

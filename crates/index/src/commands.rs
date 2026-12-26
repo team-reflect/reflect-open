@@ -6,10 +6,11 @@ use rusqlite::Connection;
 
 use reflect_types::{
     AppError, AppResult, Backlink, BacklinkPage, BacklinkSourceCursor, ChatConversation,
-    ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, IndexCommit, IndexTouch,
-    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NotePrivacy, NoteRow, PinnedNoteRow,
-    SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote, WikiCandidates,
-    WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
+    ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, GroupedSearchHit,
+    GroupedSearchRequest, IndexCommit, IndexTouch, IndexedNote, MovedNoteAddress, NoteFileFacts,
+    NoteId, NotePrivacy, NoteRow, PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead,
+    TemplateEntry, VisitedNote, WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate,
+    WikiWinningAlias,
 };
 
 use reflect_types::events::IndexCommitted;
@@ -323,6 +324,14 @@ impl<'a> IndexCommands<'a> {
     /// The nearest chunks to `vector`, private notes included.
     fn embed_semantic_chunks(&self, vector: Vec<f32>, candidates: u32) -> AppResult<Vec<ChunkHit>> {
         self.read(|conn| read::embed::semantic_chunks(conn, &vector, candidates))
+    }
+
+    /// Public notes matching every group, or None for an unsearchable request.
+    fn index_grouped_search(
+        &self,
+        request: GroupedSearchRequest,
+    ) -> AppResult<Option<Vec<GroupedSearchHit>>> {
+        self.read(|conn| read::search::grouped_search(conn, &request))
     }
 
     /// The notes that match the free text and the filters of `request`.

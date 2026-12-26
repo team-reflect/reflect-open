@@ -110,10 +110,7 @@ pub fn build_fts_match(query: &str) -> Option<String> {
     Some(
         terms
             .into_iter()
-            .map(|term| {
-                let literal = quote_fts_literal(term);
-                format!("(title : {literal}* OR body : {literal}*)")
-            })
+            .map(|term| word_clause(term, true))
             .collect::<Vec<_>>()
             .join(" AND "),
     )
@@ -127,10 +124,44 @@ pub fn build_fts_match(query: &str) -> Option<String> {
 /// splits a word here, which can only shorten it, so this errs towards
 /// skipping the index.
 pub fn build_fts_title_prefix_match(text: &str) -> Option<String> {
-    let last_token = text
-        .split(|character| !is_fts_token_char(character))
-        .rfind(|token| !token.is_empty())?;
-    (last_token.chars().count() > 1).then(|| format!("title : {}*", quote_fts_literal(text)))
+    is_prefixable(text).then(|| format!("title : {}*", quote_fts_literal(text)))
+}
+
+fn is_prefixable(text: &str) -> bool {
+    text.split(|character| !is_fts_token_char(character))
+        .rfind(|token| !token.is_empty())
+        .is_some_and(|token| token.chars().nth(1).is_some())
+}
+
+fn word_clause(term: &str, prefix: bool) -> String {
+    let literal = quote_fts_literal(term);
+    let suffix = if prefix { "*" } else { "" };
+    format!("(title : {literal}{suffix} OR body : {literal}{suffix})")
+}
+
+/// Require one alternative per group and every word of that alternative.
+/// A single-character final token matches exactly. An empty group invalidates
+/// the search because dropping the group would widen the result.
+pub(crate) fn build_fts_groups_match(groups: &[Vec<String>]) -> Option<String> {
+    let mut clauses = Vec::new();
+    for group in groups {
+        let mut alternatives = Vec::new();
+        for alternative in group {
+            let words: Vec<_> = alternative
+                .split(is_js_whitespace)
+                .filter(|word| is_tokenizable(word))
+                .map(|word| word_clause(word, is_prefixable(word)))
+                .collect();
+            if !words.is_empty() {
+                alternatives.push(format!("({})", words.join(" AND ")));
+            }
+        }
+        if alternatives.is_empty() {
+            return None;
+        }
+        clauses.push(format!("({})", alternatives.join(" OR ")));
+    }
+    (!clauses.is_empty()).then(|| clauses.join(" AND "))
 }
 
 /// The `instr` needles for title recall, one per folded query term, the twin
@@ -159,7 +190,9 @@ pub const RANK_WEIGHTS: [f64; 3] = [0.0, 10.0, 1.0];
 
 #[cfg(test)]
 mod tests {
-    use super::{build_fts_match, build_fts_title_prefix_match, title_recall_needles};
+    use super::{
+        build_fts_groups_match, build_fts_match, build_fts_title_prefix_match, title_recall_needles,
+    };
 
     /// Parity with `titleRecallNeedles` (`search-query.ts`): space-delimited
     /// terms anchor at word starts (leading space); unsegmented-script terms
@@ -279,6 +312,65 @@ mod tests {
         assert_eq!(
             phrase("i\u{307}st").as_deref(),
             Some("title : \"i\u{307}st\"*")
+        );
+    }
+
+    fn grouped(groups: &[&[&str]]) -> Option<String> {
+        let groups: Vec<_> = groups
+            .iter()
+            .map(|group| group.iter().map(|word| word.to_string()).collect())
+            .collect();
+        build_fts_groups_match(&groups)
+    }
+
+    #[test]
+    fn groups_require_one_alternative_and_all_its_words() {
+        assert_eq!(
+            grouped(&[&["Andy", "Bob"], &["beets"]]).as_deref(),
+            Some(
+                r#"(((title : "Andy"* OR body : "Andy"*)) OR ((title : "Bob"* OR body : "Bob"*))) AND (((title : "beets"* OR body : "beets"*)))"#
+            )
+        );
+        assert_eq!(
+            grouped(&[&["battlestar galactica"]]).as_deref(),
+            Some(
+                r#"(((title : "battlestar"* OR body : "battlestar"*) AND (title : "galactica"* OR body : "galactica"*)))"#
+            )
+        );
+    }
+
+    #[test]
+    fn grouped_words_escape_operators_and_quotes() {
+        assert_eq!(
+            grouped(&[&["OR", "say \"hi\""]]).as_deref(),
+            Some(
+                r#"(((title : "OR"* OR body : "OR"*)) OR ((title : "say"* OR body : "say"*) AND (title : """hi"""* OR body : """hi"""*)))"#
+            )
+        );
+    }
+
+    #[test]
+    fn groups_drop_punctuation_but_never_drop_a_whole_group() {
+        assert_eq!(
+            grouped(&[&["--", "Andy"]]).as_deref(),
+            Some(r#"(((title : "Andy"* OR body : "Andy"*)))"#)
+        );
+        assert_eq!(grouped(&[&["Andy"], &["...", "—"]]), None);
+        assert_eq!(grouped(&[&[]]), None);
+        assert_eq!(grouped(&[]), None);
+    }
+
+    #[test]
+    fn grouped_words_with_single_character_final_tokens_match_exactly() {
+        assert_eq!(
+            grouped(&[&["R&D", "Andy"]]).as_deref(),
+            Some(r#"(((title : "R&D" OR body : "R&D")) OR ((title : "Andy"* OR body : "Andy"*)))"#)
+        );
+        assert_eq!(
+            grouped(&[&["Bob's beets"]]).as_deref(),
+            Some(
+                r#"(((title : "Bob's" OR body : "Bob's") AND (title : "beets"* OR body : "beets"*)))"#
+            )
         );
     }
 }

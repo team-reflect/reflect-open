@@ -5,7 +5,7 @@ import { createTestDatabaseService } from '../../testing/database.ts'
 import { createTestIpcBridgeService } from '../../testing/ipc.ts'
 import { createTestLoggerService } from '../../testing/logger.ts'
 import { createChatHistoryService } from './chat-history-service.ts'
-import type { ChatTurn } from './transcript.ts'
+import { appendEvent, buildHistory, type ChatTurn } from './transcript.ts'
 
 const turn: ChatTurn = {
   id: 'turn-1',
@@ -56,7 +56,7 @@ function setup() {
   const history = createChatHistoryService({ ipc, database, logger })
 
   function insertMessage(
-    overrides: Partial<Record<'id' | 'parts', string>> = {},
+    overrides: Partial<Record<'id' | 'parts' | 'responseMessages', string>> = {},
     row: typeof conversation = conversation,
   ): void {
     database.invoke('chat_message_save', {
@@ -67,7 +67,7 @@ function setup() {
         userText: turn.userText,
         attachments: JSON.stringify(turn.attachments),
         parts: overrides.parts ?? JSON.stringify(turn.parts),
-        responseMessages: JSON.stringify(turn.responseMessages),
+        responseMessages: overrides.responseMessages ?? JSON.stringify(turn.responseMessages),
         createdMs: 2_000,
       },
       generation: database.generation(),
@@ -132,6 +132,58 @@ describe('createChatHistoryService', () => {
 
     const turns = await history.loadConversation('conv-1')
     expect(turns).toEqual([turn, { ...turn, id: 'turn-2' }])
+  })
+
+  it('round-trips a find_in_notes chip with its range and truncation', async () => {
+    const { history, insertMessage } = setup()
+    const parts: ChatTurn['parts'] = [
+      {
+        kind: 'tool',
+        call: {
+          tool: 'find',
+          toolCallId: 'tool-1',
+          groups: [['Andy', 'Bob'], ['beets']],
+          from: '2026-06-01',
+          to: null,
+          linksTo: null,
+        },
+        result: {
+          tool: 'find',
+          toolCallId: 'tool-1',
+          notes: [{ path: 'daily/2026-07-14.md', title: '2026-07-14' }],
+          truncated: true,
+          error: null,
+        },
+        error: null,
+      },
+    ]
+    insertMessage({ parts: JSON.stringify(parts) })
+
+    const [restored] = await history.loadConversation('conv-1')
+    expect(restored?.parts).toEqual(parts)
+  })
+
+  it('restores a cut-off find chip without resending the unanswered call', async () => {
+    const { history, insertMessage } = setup()
+    const groups = [['Andy']]
+    const toolCallId = 'tool-1'
+    const pending = appendEvent([], {
+      type: 'tool-call',
+      call: { tool: 'find', toolCallId, groups, from: null, to: null, linksTo: null },
+    })
+    const messages: ChatTurn['responseMessages'] = [
+      {
+        role: 'assistant',
+        content: [{ type: 'tool-call', toolCallId, toolName: 'find_in_notes', input: { groups } }],
+      },
+    ]
+    const parts = appendEvent(pending, { type: 'complete', messages })
+    insertMessage({ parts: JSON.stringify(parts), responseMessages: JSON.stringify(messages) })
+
+    const restored = await history.loadConversation('conv-1')
+    expect(restored[0]?.parts).toEqual(parts)
+    expect(restored[0]?.parts[0]).toMatchObject({ result: null, error: 'Not run.' })
+    expect(buildHistory(restored)).toEqual([])
   })
 
   it('drops an unreadable row but keeps the rest', async () => {

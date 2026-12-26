@@ -10,13 +10,16 @@ use sea_query::{
     SelectStatement, WithQuery,
 };
 
-use reflect_types::{AppResult, SearchHitRow, SearchRequest};
+use reflect_types::{
+    AppResult, GroupedSearchHit, GroupedSearchRequest, SearchHitRow, SearchRequest,
+};
 
 use super::tags::from_tags_join_notes;
 use crate::schema::{Backlinks, Notes, SearchFts, Tags};
 use crate::sql::{self, lit};
 use crate::text::fts::{
-    HIGHLIGHT_END, HIGHLIGHT_START, RANK_WEIGHTS, build_fts_match, title_recall_needles,
+    HIGHLIGHT_END, HIGHLIGHT_START, RANK_WEIGHTS, build_fts_groups_match, build_fts_match,
+    title_recall_needles,
 };
 
 /// The columns of a hit, in the order `recall_hit` reads them.
@@ -41,6 +44,20 @@ const FTS_HIGHLIGHTED_TITLE: &str = "fts_highlighted_title";
 const SNIPPET: &str = "snippet";
 const RANK: &str = "rank";
 const SCORE: &str = "score";
+
+fn links_to(target: &str) -> Expr {
+    Expr::exists(
+        Query::select()
+            .expr(lit(1))
+            .from(Backlinks::Table)
+            .and_where(
+                Expr::col((Backlinks::Table, Backlinks::SourcePath))
+                    .equals((Notes::Table, Notes::Path)),
+            )
+            .and_where(Expr::col((Backlinks::Table, Backlinks::TargetPath)).eq(target))
+            .take(),
+    )
+}
 
 /// The filter predicates on `notes`. `tag_keys` are folded keys, matched
 /// against the stored `tag_key`.
@@ -72,14 +89,7 @@ fn filters(request: &SearchRequest, tag_keys: &[String]) -> Condition {
         filters = filters.add(Expr::col((Notes::Table, Notes::IsPrivate)).eq(lit(0)));
     }
     if let Some(target) = &request.links_to_path {
-        filters = filters.add(Expr::exists(
-            Query::select()
-                .expr(lit(1))
-                .from(Backlinks::Table)
-                .and_where(Expr::col((Backlinks::Table, Backlinks::SourcePath)).eq(note_path()))
-                .and_where(Expr::col((Backlinks::Table, Backlinks::TargetPath)).eq(target.as_str()))
-                .take(),
-        ));
+        filters = filters.add(links_to(target));
     }
     if let Some(source) = &request.linked_from_path {
         filters = filters.add(Expr::exists(
@@ -209,6 +219,72 @@ pub fn search_ranked(
     Ok(ranked)
 }
 
+fn body_snippet(snippet_tokens: u8) -> Expr {
+    Func::cust("snippet")
+        .arg(Expr::col(SearchFts::Fts))
+        .arg(lit(2))
+        .arg(String::from(HIGHLIGHT_START))
+        .arg(String::from(HIGHLIGHT_END))
+        .arg(lit("…"))
+        .arg(lit(i32::from(snippet_tokens)))
+        .into()
+}
+
+/// Public matches ordered by daily date or local edit day. None means a group
+/// has no searchable words, distinct from a valid search with no matches.
+pub(crate) fn grouped_search(
+    conn: &Connection,
+    request: &GroupedSearchRequest,
+) -> AppResult<Option<Vec<GroupedSearchHit>>> {
+    let Some(expression) = build_fts_groups_match(&request.groups) else {
+        return Ok(None);
+    };
+    let note = |column| Expr::col((Notes::Table, column));
+    let edit_day = Func::cust("date")
+        .arg(note(Notes::Mtime).div(lit(1000)))
+        .arg(lit("unixepoch"))
+        .arg(lit("localtime"));
+    let day = Func::coalesce([note(Notes::DailyDate), edit_day.into()]);
+    let mut query = Query::select();
+    query
+        .columns([(Notes::Table, Notes::Path), (Notes::Table, Notes::Title)])
+        // FTS5's maximum gives chat enough context around a meeting bullet.
+        .expr(body_snippet(64))
+        .from(SearchFts::Table)
+        .inner_join(
+            Notes::Table,
+            note(Notes::Path).equals((SearchFts::Table, SearchFts::Path)),
+        )
+        .and_where(Expr::col(SearchFts::Fts).binary(SqliteBinOper::Match, expression))
+        .and_where(note(Notes::IsPrivate).eq(lit(0)))
+        .and_where(note(Notes::Kind).ne(lit("template")))
+        .and_where_option(request.links_to_path.as_deref().map(links_to))
+        .and_where_option(
+            request
+                .from
+                .as_deref()
+                .map(|from| note(Notes::DailyDate).gte(from)),
+        )
+        .and_where_option(
+            request
+                .to
+                .as_deref()
+                .map(|to| note(Notes::DailyDate).lte(to)),
+        )
+        .order_by_expr(day.into(), Order::Desc)
+        .order_by((Notes::Table, Notes::Mtime), Order::Desc)
+        .order_by((Notes::Table, Notes::Path), Order::Asc)
+        .limit(u64::from(request.limit));
+    sql::query(conn, &query, |row| {
+        Ok(GroupedSearchHit {
+            path: row.get(0)?,
+            title: row.get(1)?,
+            snippet: row.get(2)?,
+        })
+    })
+    .map(Some)
+}
+
 /// The lexical hits of `fts_match`: the path, the marked title and snippet,
 /// and the title-boosted bm25 rank.
 fn lexical_hits(fts_match: String, snippet_tokens: u8) -> SelectStatement {
@@ -226,16 +302,7 @@ fn lexical_hits(fts_match: String, snippet_tokens: u8) -> SelectStatement {
                 .arg(end.as_str()),
             FTS_HIGHLIGHTED_TITLE,
         )
-        .expr_as(
-            Func::cust("snippet")
-                .arg(fts())
-                .arg(lit(2))
-                .arg(start)
-                .arg(end)
-                .arg(lit("…"))
-                .arg(lit(i32::from(snippet_tokens))),
-            SNIPPET,
-        )
+        .expr_as(body_snippet(snippet_tokens), SNIPPET)
         .expr_as(
             Func::cust("bm25")
                 .arg(fts())

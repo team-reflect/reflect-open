@@ -64,10 +64,10 @@ pub use index::{
 };
 pub use index_read::{
     Backlink, BacklinkPage, BacklinkSource, BacklinkSourceCursor, ChunkHit, DailyNoteRow,
-    EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTasks,
-    PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow, TemplateEntry,
-    VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
-    WikiTitleCandidate, WikiWinningAlias,
+    EmbeddableNote, GraphStats, GroupedSearchHit, GroupedSearchRequest, NoteFileFacts, NoteId,
+    NotePrivacy, NoteRow, NoteTasks, PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet,
+    TaskRead, TaskRow, TemplateEntry, VisitedNote, WikiAliasCandidate, WikiCandidates,
+    WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
 };
 pub use link_preview::LinkPreviewHtml;
 pub use settings::SettingsDoc;
