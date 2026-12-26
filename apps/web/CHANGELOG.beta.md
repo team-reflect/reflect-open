@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.1...v0.24.0-beta.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep a Reflect Classic import from adding files to `.git` or `.reflect` ([#2566](https://github.com/team-reflect/reflect-open/issues/2566)) ([3382d0a](https://github.com/team-reflect/reflect-open/commit/3382d0a8c2c2ee1384fde7b0058434fc7bd76894))
+* keep importing from Reflect Classic when an attachment fails to download ([#2565](https://github.com/team-reflect/reflect-open/issues/2565)) ([d2152f7](https://github.com/team-reflect/reflect-open/commit/d2152f7428402a25d7f378aa34a985f456febb32))
+
 ## [0.24.0-beta.1](https://github.com/team-reflect/reflect-open/compare/v0.23.0...v0.24.0-beta.1) (2026-12-22)
 
 
