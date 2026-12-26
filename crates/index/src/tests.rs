@@ -3032,6 +3032,107 @@ fn wiki_reads_resolve_keys_claims_and_link_sources() {
 }
 
 #[test]
+fn mention_targets_share_wiki_winners_and_keep_contested_keys_for_link_detection() {
+    let conn = migrated();
+    let path = "notes/a.md";
+    apply_note(&conn, &aliased_note(path, "Sarah", "Sal")).unwrap();
+    apply_note(&conn, &aliased_note("notes/b.md", "Sally", "Sal")).unwrap();
+    let target = crate::read::mentions::target(&conn, path).unwrap().unwrap();
+    assert_eq!(target.title, "Sarah");
+    assert_eq!(target.aliases, ["Sal"]);
+    assert!(
+        target
+            .winners
+            .iter()
+            .any(|winner| winner.key == "sal" && winner.claim_count == 2)
+    );
+    assert!(
+        target
+            .winners
+            .iter()
+            .any(|winner| winner.key == "sarah" && winner.claim_count == 1)
+    );
+    let daily = daily_note("daily/2026-03-01.md", "2026-03-01");
+    apply_note(&conn, &daily).unwrap();
+    assert!(
+        crate::read::mentions::target(&conn, &daily.path)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn mention_sources_combine_literal_phrases_and_substrings_and_exclude_linked_notes() {
+    let conn = migrated();
+    let path = "notes/target.md";
+    apply_note(&conn, &aliased_note(path, "Sarah Jones", "ガイド")).unwrap();
+    let mut daily = daily_note("daily/2026-03-01.md", "2026-03-01");
+    daily.text = "このカ\u{3099}イト\u{3099}です".into();
+    apply_note(&conn, &daily).unwrap();
+    let mut template = note("templates/t.md", "Sarah Jones", vec![]);
+    template.kind = NoteKind::Template;
+    apply_note(&conn, &template).unwrap();
+    for source in [
+        note("notes/linked.md", "Sarah Jones here", vec![wiki("ガイド")]),
+        note("notes/partial.md", "Sarah Jane Jones", vec![]),
+        note("notes/hit.md", "Met SARAH JONES", vec![]),
+    ] {
+        apply_note(&conn, &source).unwrap();
+    }
+    conn.execute("UPDATE notes SET updated_at = 5000 WHERE kind = 'note'", [])
+        .unwrap();
+    let sources =
+        crate::read::mentions::sources(&conn, path, &["Sarah Jones".into(), "ガイド".into()])
+            .unwrap();
+    assert_eq!(
+        sources
+            .iter()
+            .map(|source| source.source_path.as_str())
+            .collect::<Vec<_>>(),
+        [daily.path.as_str(), "notes/hit.md"]
+    );
+}
+
+#[test]
+fn mention_phrases_match_across_unicode_normal_forms() {
+    use unicode_normalization::UnicodeNormalization;
+
+    let composed = "Андрей";
+    let decomposed = composed.nfd().collect::<String>();
+    for (body, name) in [
+        (composed, decomposed.as_str()),
+        (decomposed.as_str(), composed),
+    ] {
+        let conn = migrated();
+        let mut source = note("notes/source.md", "Lunch", vec![]);
+        source.text = format!("Met {body} today");
+        apply_note(&conn, &source).unwrap();
+        let sources =
+            crate::read::mentions::sources(&conn, "notes/target.md", &[name.into()]).unwrap();
+        assert_eq!(sources.len(), 1, "body {body:?}, name {name:?}");
+        assert_eq!(sources[0].source_path, source.path);
+    }
+}
+
+#[test]
+fn mention_sources_stop_at_one_hundred_in_path_order_for_equal_recency() {
+    let conn = migrated();
+    for index in 0..101 {
+        apply_note(
+            &conn,
+            &note(&format!("notes/{index:03}.md"), "Lunch with Sarah", vec![]),
+        )
+        .unwrap();
+    }
+    conn.execute("UPDATE notes SET updated_at = 5000", [])
+        .unwrap();
+    let sources =
+        crate::read::mentions::sources(&conn, "notes/sarah.md", &["Sarah".into()]).unwrap();
+    assert_eq!(sources.len(), 100);
+    assert_eq!(sources[99].source_path, "notes/099.md");
+}
+
+#[test]
 fn backlink_pages_run_newest_source_first_and_resume_after_a_cursor() {
     let conn = migrated();
     apply_note(&conn, &note("notes/target.md", "Target", vec![])).unwrap();

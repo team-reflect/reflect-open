@@ -39,9 +39,12 @@ native risk is reviewable in isolation:
   (deterministic, no tuned weights); **⌘K goes hybrid by default with no
   toggle** (decided — exact lexical matches keep top billing through RRF, and
   the surface degrades invisibly to lexical-only without the model); and the
-  **related-notes panel** (decided — the Plan 07 "suggested backlinks"
-  deferral lands here) under the backlinks panel, seeded by the note's own
-  content, self-excluded, hidden when unavailable.
+  **Similar notes** panel, seeded by the note's own content, self-excluded,
+  hidden when unavailable.
+
+  **Suggested backlinks** uses the local text index to find mentions of a
+  note's title or aliases in other notes. The sidebar offers to turn each
+  mention into a wiki link. This works without an embedding model.
 
 **Recorded consequences:** `fastembed` pulls ONNX Runtime — its dylib must be
 code-signed at notarization time (Plan 15), and model-dependent Rust tests are

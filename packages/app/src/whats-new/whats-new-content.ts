@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now check off square checkboxes in Incoming backlinks.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'suggested-backlinks',
+      title: 'Suggested backlinks',
+      body: 'Find mentions of a note’s title or aliases in the sidebar and turn them into links with one click.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.23.0': [
     {

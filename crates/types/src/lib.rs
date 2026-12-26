@@ -64,9 +64,9 @@ pub use index::{
 };
 pub use index_read::{
     Backlink, BacklinkPage, BacklinkSource, BacklinkSourceCursor, ChunkHit, DailyNoteRow,
-    EmbeddableNote, GraphStats, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTasks,
-    PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow, TemplateEntry,
-    VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
+    EmbeddableNote, GraphStats, MentionSource, MentionTarget, NoteFileFacts, NoteId, NotePrivacy,
+    NoteRow, NoteTasks, PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TaskRow,
+    TemplateEntry, VisitedNote, WikiAliasCandidate, WikiCandidates, WikiClaimMatch, WikiKeyWinner,
     WikiTitleCandidate, WikiWinningAlias,
 };
 pub use link_preview::LinkPreviewHtml;

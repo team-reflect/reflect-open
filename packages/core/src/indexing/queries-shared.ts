@@ -29,7 +29,8 @@ interface WikiAddressWinner {
   claimCount: number
 }
 
-function winnerAddressesPath(path: string, winner: WikiAddressWinner | undefined): boolean {
+/** Whether this spelling opens the given note without ambiguity. */
+export function winnerAddressesPath(path: string, winner: WikiAddressWinner | undefined): boolean {
   return winner?.path === path && winner.claimCount === 1
 }
 

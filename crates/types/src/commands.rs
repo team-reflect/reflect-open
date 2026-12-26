@@ -151,6 +151,8 @@ macro_rules! commands {
                 index_link_sources(target_key: String) -> Vec<String>,
                 index_path_link_sources(target_path_key: String) -> Vec<String>,
                 index_wiki_address_note(path: String) -> Option<WikiTitleCandidate>,
+                index_mention_target(path: String) -> Option<MentionTarget>,
+                index_mention_sources(path: String, names: Vec<String>) -> Vec<MentionSource>,
                 index_backlinks(path: String) -> Vec<Backlink>,
                 index_backlink_page(path: String, limit: i64, cursor: Option<BacklinkSourceCursor>) -> BacklinkPage,
                 index_suggest_tags(tag_key: String, limit: u32) -> Vec<TagFacet>,

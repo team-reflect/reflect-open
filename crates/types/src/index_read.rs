@@ -350,3 +350,20 @@ pub struct SearchHitRow {
     /// request asks for tags.
     pub tags: Vec<String>,
 }
+
+/// Names and winning wiki keys of an ordinary note.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MentionTarget {
+    pub title: String,
+    pub aliases: Vec<String>,
+    pub winners: Vec<WikiKeyWinner>,
+}
+
+/// A note whose body may contain a plain-text mention.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MentionSource {
+    pub source_path: String,
+    pub source_title: String,
+}

@@ -1770,6 +1770,19 @@ export type SearchHitRow = {
   tags: Array<string>
 }
 
+/** Names and winning wiki keys of an ordinary note. */
+export type MentionTarget = {
+  title: string
+  aliases: Array<string>
+  winners: Array<WikiKeyWinner>
+}
+
+/** A note whose body may contain a plain-text mention. */
+export type MentionSource = {
+  sourcePath: string
+  sourceTitle: string
+}
+
 export type LinkPreviewHtml = {
   html: string
   finalUrl: string
@@ -2499,6 +2512,14 @@ export type CommandResults =
   | {
     command: "index_wiki_address_note"
     result: WikiTitleCandidate | null
+  }
+  | {
+    command: "index_mention_target"
+    result: MentionTarget | null
+  }
+  | {
+    command: "index_mention_sources"
+    result: Array<MentionSource>
   }
   | {
     command: "index_backlinks"
@@ -3297,6 +3318,15 @@ export type IndexReadCommands =
   | {
     command: "index_wiki_address_note"
     path: string
+  }
+  | {
+    command: "index_mention_target"
+    path: string
+  }
+  | {
+    command: "index_mention_sources"
+    path: string
+    names: Array<string>
   }
   | {
     command: "index_backlinks"

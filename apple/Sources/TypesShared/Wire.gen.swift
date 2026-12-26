@@ -3983,6 +3983,43 @@ public struct SearchHitRow: Codable, Sendable, Equatable {
   }
 }
 
+/// Names and winning wiki keys of an ordinary note.
+public struct MentionTarget: Codable, Sendable, Equatable {
+  public let `title`: String
+  public let `aliases`: [String]
+  public let `winners`: [WikiKeyWinner]
+
+  public init(`title`: String, `aliases`: [String], `winners`: [WikiKeyWinner]) {
+    self.`title` = `title`
+    self.`aliases` = `aliases`
+    self.`winners` = `winners`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`title`, forKey: .`title`)
+    try container.encode(`aliases`, forKey: .`aliases`)
+    try container.encode(`winners`, forKey: .`winners`)
+  }
+}
+
+/// A note whose body may contain a plain-text mention.
+public struct MentionSource: Codable, Sendable, Equatable {
+  public let `sourcePath`: String
+  public let `sourceTitle`: String
+
+  public init(`sourcePath`: String, `sourceTitle`: String) {
+    self.`sourcePath` = `sourcePath`
+    self.`sourceTitle` = `sourceTitle`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`sourcePath`, forKey: .`sourcePath`)
+    try container.encode(`sourceTitle`, forKey: .`sourceTitle`)
+  }
+}
+
 public struct LinkPreviewHtml: Codable, Sendable, Equatable {
   public let `html`: String
   public let `finalUrl`: String

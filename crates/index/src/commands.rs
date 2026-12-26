@@ -7,9 +7,10 @@ use rusqlite::Connection;
 use reflect_types::{
     AppError, AppResult, Backlink, BacklinkPage, BacklinkSourceCursor, ChatConversation,
     ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, IndexCommit, IndexTouch,
-    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NotePrivacy, NoteRow, PinnedNoteRow,
-    SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote, WikiCandidates,
-    WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
+    IndexedNote, MentionSource, MentionTarget, MovedNoteAddress, NoteFileFacts, NoteId,
+    NotePrivacy, NoteRow, PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead,
+    TemplateEntry, VisitedNote, WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate,
+    WikiWinningAlias,
 };
 
 use reflect_types::events::IndexCommitted;
@@ -269,6 +270,20 @@ impl<'a> IndexCommands<'a> {
     /// The note at `path` as a suggestion candidate; templates have none.
     fn index_wiki_address_note(&self, path: String) -> AppResult<Option<WikiTitleCandidate>> {
         self.read(|conn| read::wiki::address_note(conn, &path))
+    }
+
+    /// Names and keys of a possible mention target.
+    fn index_mention_target(&self, path: String) -> AppResult<Option<MentionTarget>> {
+        self.read(|conn| read::mentions::target(conn, &path))
+    }
+
+    /// Recent notes that may name the target without linking to it.
+    fn index_mention_sources(
+        &self,
+        path: String,
+        names: Vec<String>,
+    ) -> AppResult<Vec<MentionSource>> {
+        self.read(|conn| read::mentions::sources(conn, &path, &names))
     }
 
     /// Every link that points at the note at `path`, by source path.

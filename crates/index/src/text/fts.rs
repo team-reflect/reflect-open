@@ -50,7 +50,7 @@ fn is_tokenizable(term: &str) -> bool {
 }
 
 /// Wrap a term as an FTS5 string literal, doubling quotes (FTS5's own escape).
-fn quote_fts_literal(term: &str) -> String {
+pub(crate) fn quote_fts_literal(term: &str) -> String {
     format!("\"{}\"", term.replace('"', "\"\""))
 }
 

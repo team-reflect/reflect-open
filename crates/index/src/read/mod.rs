@@ -12,6 +12,7 @@ pub(crate) mod backlinks;
 pub(crate) mod chat;
 pub(crate) mod daily;
 pub(crate) mod embed;
+pub(crate) mod mentions;
 pub(crate) mod meta;
 pub mod notes;
 pub mod search;

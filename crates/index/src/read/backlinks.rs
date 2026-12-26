@@ -22,7 +22,7 @@ const SOURCES: &str = "sources";
 
 /// The recency of a source note: its daily date, else its last change, in
 /// epoch ms.
-fn recency() -> Expr {
+pub(super) fn recency() -> Expr {
     let daily_seconds = Func::cust("strftime")
         .arg(lit("%s"))
         .arg(Expr::col((Notes::Table, Notes::DailyDate)));
@@ -145,6 +145,19 @@ pub(crate) fn page_positions_query(
         .take()
 }
 
+/// Every wiki key that resolves to the target, including contested winners.
+pub(super) fn target_keys(conn: &Connection, path: &str) -> AppResult<Vec<String>> {
+    sql::query(
+        conn,
+        Query::select()
+            .column(NoteKeys::Key)
+            .from(NoteKeys::Table)
+            .and_where(Expr::col(NoteKeys::NotePath).eq(path))
+            .and_where(Expr::col(NoteKeys::Key).is_not_null()),
+        |row| row.get(0),
+    )
+}
+
 /// One page of the sources that link to the note at `path`: most recent
 /// first, then by path, at most `limit`, after `cursor`. Each source carries
 /// the positions of its links. A `limit` below 1 is an error.
@@ -157,15 +170,7 @@ pub(crate) fn page(
     if limit <= 0 {
         return Err(AppError::parse("the backlink page limit must be positive"));
     }
-    let target_keys = sql::query(
-        conn,
-        Query::select()
-            .column(NoteKeys::Key)
-            .from(NoteKeys::Table)
-            .and_where(Expr::col(NoteKeys::NotePath).eq(path))
-            .and_where(Expr::col(NoteKeys::Key).is_not_null()),
-        |row| row.get(0),
-    )?;
+    let target_keys = target_keys(conn, path)?;
 
     let mut candidates: Vec<(String, String, i64)> =
         sql::query(conn, &page_sources_query(path, limit, cursor), |row| {

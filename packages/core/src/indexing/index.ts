@@ -20,6 +20,8 @@ export {
   type BacklinkContextPage,
   type BacklinkContextPageOptions,
 } from './backlink-service.ts'
+export { type NoteMention } from './note-mentions.ts'
+export { type SuggestedBacklink } from './suggested-backlink-service.ts'
 export { type DailyNotesRange } from '../daily/daily-note-service.ts'
 export { type WikiLinkSuggestionResult } from './queries-shared.ts'
 
