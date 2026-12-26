@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react'
 import { useRouterState } from '@/routing/router.tsx'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { NoteHistoryProvider } from '@/providers/note-history-provider.tsx'
 import { NoteContextSidebar } from './note-context-sidebar.tsx'
 
 const relatedNotes = vi.fn<RetrievalService['relatedNotes']>()
@@ -31,6 +32,7 @@ async function renderSidebar(path: string) {
       }),
       graph: { root: '/g', name: 'g' },
       settings: { semanticSearchEnabled: true },
+      wrapper: (children) => <NoteHistoryProvider>{children}</NoteHistoryProvider>,
     },
   )
 }

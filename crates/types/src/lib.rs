@@ -47,8 +47,8 @@ pub use error::{AppError, AppResult};
 pub use ffi::{AssetResolveReply, ByteRange, CoreStartConfig};
 pub use file_meta::FileMeta;
 pub use git::{
-    ChangedFile, CommitOutcome, GitCredential, GitStatus, MergeKind, PullOutcome, PushOutcome,
-    RemoteDelta, RemoteTip, SkippedFile,
+    ChangedFile, CommitOutcome, GitCredential, GitStatus, MergeKind, NoteHistoryPage, NoteRevision,
+    PullOutcome, PushOutcome, RemoteDelta, RemoteTip, SkippedFile,
 };
 pub use graph::{
     GraphInfo, LocalNoteRead, NoteCreateOutcome, NoteRead, NoteWriteOutcome, RecentGraph,

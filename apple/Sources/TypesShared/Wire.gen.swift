@@ -2290,6 +2290,51 @@ public struct ChangedFile: Codable, Sendable, Equatable {
   }
 }
 
+/// One commit that changed a note.
+public struct NoteRevision: Codable, Sendable, Equatable {
+  public let `oid`: String
+  /// The note's graph-relative path in this commit; differs from the
+  /// requested path for revisions from before a rename.
+  public let `path`: String
+  /// Commit time in epoch ms.
+  public let `timeMs`: Int
+  /// The commit subject (the backup's derived message).
+  public let `summary`: String
+
+  public init(`oid`: String, `path`: String, `timeMs`: Int, `summary`: String) {
+    self.`oid` = `oid`
+    self.`path` = `path`
+    self.`timeMs` = `timeMs`
+    self.`summary` = `summary`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`oid`, forKey: .`oid`)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`timeMs`, forKey: .`timeMs`)
+    try container.encode(`summary`, forKey: .`summary`)
+  }
+}
+
+/// A page of a note's revisions, newest first.
+public struct NoteHistoryPage: Codable, Sendable, Equatable {
+  public let `revisions`: [NoteRevision]
+  /// Pass back as `after` for the next page; `None` on the last page.
+  public let `nextCursor`: String?
+
+  public init(`revisions`: [NoteRevision], `nextCursor`: String?) {
+    self.`revisions` = `revisions`
+    self.`nextCursor` = `nextCursor`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`revisions`, forKey: .`revisions`)
+    try container.encode(`nextCursor`, forKey: .`nextCursor`)
+  }
+}
+
 /// Identity of an open graph, returned to the frontend.
 public struct GraphInfo: Codable, Sendable, Equatable {
   /// Absolute path of the graph root.

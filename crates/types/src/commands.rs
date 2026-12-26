@@ -82,6 +82,8 @@ macro_rules! commands {
                 git_remote_head(url: Option<String>, credential: Option<GitCredential>, generation: u64).await -> RemoteTip,
                 git_pull(message: String, generation: u64).await -> PullOutcome,
                 git_push(credential: Option<GitCredential>, generation: u64).await -> PushOutcome,
+                git_note_history(path: String, after: Option<String>, limit: u32, generation: u64).await -> NoteHistoryPage,
+                git_note_revision(oid: String, path: String, generation: u64).await -> String,
                 graph_create(path: String) -> GraphInfo,
                 graph_import_reflect_v1_zip(path: String, generation: u64).await -> GraphImportSummary,
                 graph_import_cancel() infallible -> (),

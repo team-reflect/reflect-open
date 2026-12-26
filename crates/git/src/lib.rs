@@ -17,6 +17,7 @@ mod commit;
 mod commit_message;
 #[cfg(test)]
 mod fault;
+mod history;
 mod locks;
 mod maintenance;
 mod merge;
@@ -32,8 +33,8 @@ use std::path::Path;
 pub use maintenance::{Repack, configure_libgit2, maintain};
 
 use reflect_types::{
-    AppResult, CommitOutcome, GitCredential, GitStatus, PullOutcome, PushOutcome, RemoteDelta,
-    RemoteTip,
+    AppResult, CommitOutcome, GitCredential, GitStatus, NoteHistoryPage, PullOutcome, PushOutcome,
+    RemoteDelta, RemoteTip,
 };
 
 /// How long a Git transport waits to open a connection to a remote.
@@ -155,6 +156,23 @@ pub const MAX_FILE_BYTES: u64 = 95 * 1024 * 1024;
 
 pub fn status(root: &Path) -> AppResult<GitStatus> {
     maintenance::with_object_read(root, || read_status(root))
+}
+
+/// A page of the revisions of the note at `path`, newest first. Outside the
+/// graph lock, so it holds the object-read guard against a concurrent repack.
+pub fn note_history(
+    root: &Path,
+    path: &str,
+    after: Option<&str>,
+    limit: usize,
+) -> AppResult<NoteHistoryPage> {
+    maintenance::with_object_read(root, || history::note_history(root, path, after, limit))
+}
+
+/// The text of the note at `path` in `revision`. Outside the graph lock, so it
+/// holds the object-read guard against a concurrent repack.
+pub fn note_at_revision(root: &Path, revision: &str, path: &str) -> AppResult<String> {
+    maintenance::with_object_read(root, || history::note_at_revision(root, revision, path))
 }
 
 fn read_status(root: &Path) -> AppResult<GitStatus> {

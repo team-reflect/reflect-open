@@ -241,7 +241,8 @@ class NoteDocumentServiceImpl implements NoteDocumentService {
       }
       return await this.#commitToDisk(
         path,
-        (source, revision) => transform(source ?? '', revision),
+        // On disk, `source` is the file itself.
+        (source, revision) => transform(source ?? '', revision, revision),
         options.generation,
         options.createIfMissing === true,
       )

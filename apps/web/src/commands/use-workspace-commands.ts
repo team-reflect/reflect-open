@@ -4,6 +4,7 @@ import { useAudioMemo } from '@/providers/audio-memo-provider.tsx'
 import { checkForUpdates } from '@/components/update-toasts.ts'
 import { useToastController } from '@/lib/use-toasts.ts'
 import { useNoteFindActions } from '@/providers/note-find-provider.tsx'
+import { useNoteHistory } from '@/providers/note-history-provider.tsx'
 import { useNoteTemplates } from '@/providers/note-templates-provider.tsx'
 import { useShortcuts } from '@/providers/shortcuts-provider.tsx'
 import { useSidebar } from '@/providers/sidebar-provider.tsx'
@@ -27,8 +28,15 @@ const SHORTCUTS_SHOW: readonly AppCommandId[] = ['shortcuts.show']
  * keyboard. Mount once inside the router and the workspace providers.
  */
 export function useWorkspaceCommands(): void {
-  const { graphSession, noteCreation, indexQuery, settings, semanticSearch, indexLifecycle } =
-    useCoreServices()
+  const {
+    graphSession,
+    noteCreation,
+    indexQuery,
+    settings,
+    semanticSearch,
+    indexLifecycle,
+    platform,
+  } = useCoreServices()
   const app = useAppServices()
   const toastController = useToastController()
   const { route } = useRouterState()
@@ -38,6 +46,7 @@ export function useWorkspaceCommands(): void {
   const { openPalette, open: paletteOpen } = usePalette()
   const { openShortcuts, closeShortcuts, open: shortcutsOpen } = useShortcuts()
   const { openTemplatePicker, openTemplateCreate, pickerOpen, createOpen } = useNoteTemplates()
+  const { openNoteHistory, historyPath } = useNoteHistory()
   const { toggleSidebar } = useSidebar()
   const { toggle: toggleAudioMemo } = useAudioMemo()
   const noteFind = useNoteFindActions()
@@ -101,6 +110,11 @@ export function useWorkspaceCommands(): void {
   // command stays discoverable before any template exists.
   useCommandHandler('template.insert', notePath === null ? undefined : openTemplatePicker)
   useCommandHandler('template.new', openTemplateCreate)
+  // Plain-browser dev has no git, so no history.
+  useCommandHandler(
+    'note.showHistory',
+    notePath === null || !platform.isNativeShell ? undefined : () => openNoteHistory(notePath),
+  )
   useCommandHandler('audioMemo.toggle', toggleAudioMemo)
   useCommandHandler('theme.toggle', () => app.theme.toggleTheme())
   useCommandHandler('sidebar.toggle', toggleSidebar)
@@ -122,10 +136,12 @@ export function useWorkspaceCommands(): void {
   useDevtoolsCommand()
   useNoteCommands(notePath)
 
-  // The palette and the template dialogs are modal: nothing may run behind
-  // them. The cheat-sheet is modal too, but ⌘/ closes it again.
+  // The palette, the template dialogs and the note history dialog are modal:
+  // nothing may run behind them. The cheat-sheet is modal too, but ⌘/ closes
+  // it again.
   useCommandBlock(paletteOpen, NO_COMMANDS)
   useCommandBlock(shortcutsOpen, SHORTCUTS_SHOW)
   useCommandBlock(pickerOpen || createOpen, NO_COMMANDS)
+  useCommandBlock(historyPath !== null, NO_COMMANDS)
   useCommandKeys()
 }

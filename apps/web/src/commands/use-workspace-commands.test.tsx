@@ -32,6 +32,7 @@ import type { NoteEditorHandle } from '@/editor/note-editor.tsx'
 import { AudioMemoProvider } from '@/providers/audio-memo-provider.tsx'
 import { NoteFindProvider, useNoteFind } from '@/providers/note-find-provider.tsx'
 import { NoteTemplatesProvider } from '@/providers/note-templates-provider.tsx'
+import { NoteHistoryProvider, useNoteHistory } from '@/providers/note-history-provider.tsx'
 import { ShortcutsProvider, useShortcuts } from '@/providers/shortcuts-provider.tsx'
 import { SidebarProvider, useSidebar } from '@/providers/sidebar-provider.tsx'
 import { MOD_KEY, NON_MOD_KEY } from '@/test-utils/mod-key.ts'
@@ -126,6 +127,7 @@ async function shortcutsHook() {
       const noteFind = useNoteFind()
       const shortcuts = useShortcuts()
       const sidebar = useSidebar()
+      const noteHistory = useNoteHistory()
       return {
         setFocusedDailyDate,
         routerState,
@@ -135,6 +137,7 @@ async function shortcutsHook() {
         noteFind,
         shortcuts,
         sidebar,
+        noteHistory,
       }
     },
     {
@@ -153,13 +156,15 @@ async function shortcutsHook() {
         <PaletteProvider>
           <ShortcutsProvider>
             <NoteTemplatesProvider>
-              <SidebarProvider>
-                <FocusedDailyProvider>
-                  <NoteFindProvider>
-                    <AudioMemoProvider graph={GRAPH}>{children}</AudioMemoProvider>
-                  </NoteFindProvider>
-                </FocusedDailyProvider>
-              </SidebarProvider>
+              <NoteHistoryProvider>
+                <SidebarProvider>
+                  <FocusedDailyProvider>
+                    <NoteFindProvider>
+                      <AudioMemoProvider graph={GRAPH}>{children}</AudioMemoProvider>
+                    </NoteFindProvider>
+                  </FocusedDailyProvider>
+                </SidebarProvider>
+              </NoteHistoryProvider>
             </NoteTemplatesProvider>
           </ShortcutsProvider>
         </PaletteProvider>
@@ -231,6 +236,28 @@ describe('workspace commands', () => {
     expect(core.noteRows.get().get('daily/2026-09-07.md')).toEqual({ isPrivate: true })
     write.resolve()
     await action
+  })
+
+  it('note.showHistory opens the history of the focused note, and blocks commands while open', async () => {
+    platform = { ...platform, isNativeShell: true }
+    const { result } = await shortcutsHook()
+    await act(() => result.current.routerActions.navigate({ kind: 'settings', page: 'main' }))
+    await act(() => appLayer.commands.run('note.showHistory'))
+    expect(result.current.noteHistory.historyPath).toBeNull()
+
+    await act(() => result.current.routerActions.navigate({ kind: 'note', path: 'notes/a.md' }))
+    await act(() => appLayer.commands.run('note.showHistory'))
+    expect(result.current.noteHistory.historyPath).toBe('notes/a.md')
+
+    await act(() => press('n'))
+    expect(result.current.routerState.route).toEqual({ kind: 'note', path: 'notes/a.md' })
+  })
+
+  it('note.showHistory no-ops in plain-browser dev, which has no git', async () => {
+    const { result } = await shortcutsHook()
+    await act(() => result.current.routerActions.navigate({ kind: 'note', path: 'notes/a.md' }))
+    await act(() => appLayer.commands.run('note.showHistory'))
+    expect(result.current.noteHistory.historyPath).toBeNull()
   })
 
   it('pin and privacy no-op on note-less routes and without a graph', async () => {

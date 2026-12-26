@@ -57,6 +57,11 @@ export interface TestNoteSessionOptions {
    */
   content?: string
   /**
+   * The note file's text, when it differs from `content` because the editor
+   * normalized it. Defaults to `content`.
+   */
+  fileContent?: string | undefined
+  /**
    * False reports a session that is still loading: `liveContent()` is `null`. Defaults to true.
    */
   loaded?: boolean
@@ -97,12 +102,15 @@ class TestNoteSessionImpl implements TestNoteSession {
   readonly #callLog: NoteSessionCall[] = []
   readonly #store: WritableStore<NoteSessionSnapshot>
   #content: string
+  /** The simulated note file's text; `null` while it has no file. */
+  #file: string | null
   readonly id = 1
   path: string
 
   constructor(options: TestNoteSessionOptions) {
     this.#options = options
     this.#content = options.content ?? ''
+    this.#file = options.unpersisted === true ? null : (options.fileContent ?? this.#content)
     this.#loaded = options.loaded ?? true
     this.#accepts = options.accepts ?? true
     this.path = options.path
@@ -201,7 +209,13 @@ class TestNoteSessionImpl implements TestNoteSession {
       if (!this.#accepts) {
         return null
       }
-      this.#content = transform(this.#content, sha256HexSync(this.#content))
+      const file = this.#file
+      this.#content = transform(
+        this.#content,
+        file === this.#content ? sha256HexSync(file) : null,
+        file === null || this.isDirty() ? null : sha256HexSync(file),
+      )
+      this.#file = this.#content
       return { content: this.#content, revision: sha256HexSync(this.#content), merged: false }
     })
   }

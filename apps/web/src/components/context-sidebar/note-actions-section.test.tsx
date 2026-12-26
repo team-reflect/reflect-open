@@ -18,6 +18,7 @@ import {
 import { createTestOperationsService, type TestOperationsService } from '@reflect/app/testing'
 import { usePinnedNotes } from '@/hooks/use-pinned-notes.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
+import { NoteHistoryProvider } from '@/providers/note-history-provider.tsx'
 import { NoteActionsSection } from './note-actions-section.tsx'
 
 // What the app's fakes answer; each test sets them before `renderSection`.
@@ -78,6 +79,7 @@ async function renderSection(path: string, showTrash = false, copies = 1) {
       core,
       graph: { root: '/g', name: 'g', generation: 7 },
       route: { kind: 'note', path },
+      wrapper: (children) => <NoteHistoryProvider>{children}</NoteHistoryProvider>,
     },
   )
   return Object.assign(view, { client: view.queryClient })

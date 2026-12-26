@@ -107,9 +107,15 @@ export interface NoteSessionOptions {
 /**
  * Rewrites the full text of a note. `revision` is the hash of `source` as the
  * note file holds it, or `null` when `source` holds unsaved edits or the note
- * has no file.
+ * has no file. `fileRevision` is the hash of the note file whenever `source`
+ * holds no unsaved edits, even where the editor normalized that file's
+ * Markdown, so `source` can differ from it; `null` otherwise.
  */
-export type NoteSourceTransform = (source: string, revision: string | null) => string
+export type NoteSourceTransform = (
+  source: string,
+  revision: string | null,
+  fileRevision: string | null,
+) => string
 
 /**
  * What {@link NoteSession.commitSourceEdit} left on disk.

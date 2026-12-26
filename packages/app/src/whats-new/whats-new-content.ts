@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now check off square checkboxes in Incoming backlinks.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'note-history',
+      title: 'Note history',
+      body: 'Browse earlier versions of a note and restore one, from the note’s actions or Show Note History.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.23.0': [
     {

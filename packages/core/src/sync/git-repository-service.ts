@@ -2,6 +2,8 @@ import type {
   CommitOutcome,
   GitCredential,
   GitStatus,
+  NoteHistoryPage,
+  NoteRevision,
   PullOutcome,
   PushOutcome,
   RemoteDelta,
@@ -14,6 +16,8 @@ export type {
   CommitOutcome,
   GitCredential,
   GitStatus,
+  NoteHistoryPage,
+  NoteRevision,
   PullOutcome,
   PushOutcome,
   RemoteDelta,
@@ -70,6 +74,20 @@ export interface GitRepositoryService {
    * conflicts keep a copy: the repo is never left mid-merge.
    */
   pull(fallbackMessage: string, generation: number): Promise<PullOutcome>
+  /**
+   * A page of the commits that changed the note at `path`, newest first,
+   * following renames. `after` is the previous page's `nextCursor`.
+   */
+  noteHistory(
+    path: string,
+    after: string | null,
+    limit: number,
+    generation: number,
+  ): Promise<NoteHistoryPage>
+  /**
+   * The note's text at `revision`.
+   */
+  noteRevision(revision: NoteRevision, generation: number): Promise<string>
 }
 
 export interface GitRepositoryServiceDeps {
@@ -117,6 +135,23 @@ class GitRepositoryServiceImpl implements GitRepositoryService {
 
   pull(fallbackMessage: string, generation: number): Promise<PullOutcome> {
     return this.#deps.ipc.call('git_pull', { message: fallbackMessage, generation })
+  }
+
+  noteHistory(
+    path: string,
+    after: string | null,
+    limit: number,
+    generation: number,
+  ): Promise<NoteHistoryPage> {
+    return this.#deps.ipc.call('git_note_history', { path, after, limit, generation })
+  }
+
+  noteRevision(revision: NoteRevision, generation: number): Promise<string> {
+    return this.#deps.ipc.call('git_note_revision', {
+      oid: revision.oid,
+      path: revision.path,
+      generation,
+    })
   }
 }
 

@@ -953,6 +953,27 @@ export type ChangedFile = {
   modifiedMs: number | null
 }
 
+/** One commit that changed a note. */
+export type NoteRevision = {
+  oid: string
+  /**
+   * The note's graph-relative path in this commit; differs from the
+   * requested path for revisions from before a rename.
+   */
+  path: string
+  /** Commit time in epoch ms. */
+  timeMs: number
+  /** The commit subject (the backup's derived message). */
+  summary: string
+}
+
+/** A page of a note's revisions, newest first. */
+export type NoteHistoryPage = {
+  revisions: Array<NoteRevision>
+  /** Pass back as `after` for the next page; `None` on the last page. */
+  nextCursor: string | null
+}
+
 /** Identity of an open graph, returned to the frontend. */
 export type GraphInfo = {
   /** Absolute path of the graph root. */
@@ -2241,6 +2262,14 @@ export type CommandResults =
     result: PushOutcome
   }
   | {
+    command: "git_note_history"
+    result: NoteHistoryPage
+  }
+  | {
+    command: "git_note_revision"
+    result: string
+  }
+  | {
     command: "graph_create"
     result: GraphInfo
   }
@@ -2990,6 +3019,19 @@ export type CoreCommands =
   | {
     command: "git_push"
     credential: GitCredential | null
+    generation: number
+  }
+  | {
+    command: "git_note_history"
+    path: string
+    after: string | null
+    limit: number
+    generation: number
+  }
+  | {
+    command: "git_note_revision"
+    oid: string
+    path: string
     generation: number
   }
   | {

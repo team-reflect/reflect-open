@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use reflect_git::MAX_FILE_BYTES;
 use reflect_graph_io::{invalidate_file_catalog, root_for_generation, with_graph_lock};
 use reflect_types::{
-    AppResult, CommitOutcome, GitCredential, GitStatus, PullOutcome, PushOutcome, RemoteDelta,
-    RemoteTip,
+    AppResult, CommitOutcome, GitCredential, GitStatus, NoteHistoryPage, PullOutcome, PushOutcome,
+    RemoteDelta, RemoteTip,
 };
 
 use crate::{Core, background_task};
@@ -129,6 +129,36 @@ impl Core {
     ) -> AppResult<RemoteTip> {
         let root = root_for_generation(&self.graph, generation)?;
         self.spawn_blocking(move || reflect_git::remote_head(&root, url.as_deref(), credential))
+            .await
+    }
+
+    /// Command: a page of the revisions of the note at `path`, newest first.
+    /// Read-only, so it runs outside the graph lock like `git_remote_head`.
+    pub async fn git_note_history(
+        &self,
+        path: String,
+        after: Option<String>,
+        limit: u32,
+        generation: u64,
+    ) -> AppResult<NoteHistoryPage> {
+        let root = root_for_generation(&self.graph, generation)?;
+        let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+        self.spawn_blocking(move || {
+            reflect_git::note_history(&root, &path, after.as_deref(), limit)
+        })
+        .await
+    }
+
+    /// Command: the text of the note at `path` in revision `oid` (or `HEAD`).
+    /// Refuses any path that isn't a note.
+    pub async fn git_note_revision(
+        &self,
+        oid: String,
+        path: String,
+        generation: u64,
+    ) -> AppResult<String> {
+        let root = root_for_generation(&self.graph, generation)?;
+        self.spawn_blocking(move || reflect_git::note_at_revision(&root, &oid, &path))
             .await
     }
 

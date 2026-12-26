@@ -24,6 +24,7 @@ export type AppCommandId =
   | 'note.togglePin'
   | 'note.togglePrivate'
   | 'note.publishGist'
+  | 'note.showHistory'
   | 'note.attachFile'
   | 'note.copyDeepLink'
   | 'note.copyPath'
@@ -253,6 +254,14 @@ export const APP_COMMANDS = {
     title: 'Share with Private Link',
     target: 'focused-window',
     keywords: ['gist', 'github', 'share', 'publish', 'private link', 'export'],
+  },
+  // The past versions of the focused note, from the graph's git history.
+  // No default keybinding either.
+  'note.showHistory': {
+    id: 'note.showHistory',
+    title: 'Show Note History',
+    target: 'main-window',
+    keywords: ['history', 'versions', 'revisions', 'restore', 'undo', 'git', 'backup'],
   },
   'note.attachFile': {
     id: 'note.attachFile',

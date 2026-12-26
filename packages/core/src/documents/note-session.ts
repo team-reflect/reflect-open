@@ -703,7 +703,11 @@ class NoteSessionImpl implements ManagedNoteSession {
     const previousHeader = this.#header
     const previousBuffer = this.#buffer
     const source = previousHeader + previousBuffer
-    const edited = transform(source, source === this.#disk ? this.#diskHash : null)
+    const edited = transform(
+      source,
+      source === this.#disk ? this.#diskHash : null,
+      this.#dirty || this.#missing ? null : this.#diskHash,
+    )
     const doc = splitDoc(edited)
     this.#header = doc.header
     this.#buffer = doc.body

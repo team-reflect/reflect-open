@@ -1424,7 +1424,9 @@ describe('commitSourceEdit', () => {
     const transform = vi.fn(toggleTransform(taskAt(loose, 1)))
     await h.session.commitSourceEdit(transform)
 
-    expect(transform).toHaveBeenCalledWith('+ [ ] same\n+ [ ] same\n', null)
+    // Not the file's text, so no `revision`; but nothing is unsaved, so the
+    // file's hash comes as `fileRevision`.
+    expect(transform).toHaveBeenCalledWith('+ [ ] same\n+ [ ] same\n', null, sha256HexSync(loose))
     expect(h.disk()).toBe('+ [ ] same\n+ [x] same\n')
   })
 
@@ -1438,7 +1440,7 @@ describe('commitSourceEdit', () => {
     const transform = vi.fn(toggleTransform(firstTask(source)))
     await h.session.commitSourceEdit(transform)
 
-    expect(transform).toHaveBeenCalledWith('+ [ ] ship it\n\njot\n', null)
+    expect(transform).toHaveBeenCalledWith('+ [ ] ship it\n\njot\n', null, null)
     expect(h.disk()).toBe('+ [x] ship it\n\njot\n')
   })
 
