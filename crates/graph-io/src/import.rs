@@ -13,9 +13,10 @@
 //! [`finalize_import`] (rewrite, atomic writes).
 //!
 //! An attachment that cannot be downloaded leaves its note with the remote
-//! link; importing the same export again localizes it in place.
+//! link. Importing the same export again rewrites that link in the existing
+//! note, which is the only edit an import makes to text already in the graph.
 //!
-//! Beyond that, existing graph files never make an import fail, and are never replaced:
+//! Existing graph files never make an import fail, and are never replaced:
 //! identical files are skipped, a conflicting note lands under a `-2`-style
 //! suffixed name (note links resolve by title, so the filename is free to
 //! move), a conflicting daily note has the imported entry's body appended
@@ -114,7 +115,7 @@ impl PreparedImport {
     /// An attachment that cannot be fetched comes back as
     /// [`DownloadOutcome::Unavailable`]; downloads failing across the board
     /// abort (nothing has been written to the graph yet).
-    /// `cancelled` stops the workers between fetches; `on_progress` receives
+    /// `cancelled` stops the downloads; `on_progress` receives
     /// `(completed, total)` after each download settles.
     pub async fn download_assets(
         &self,
@@ -1866,6 +1867,75 @@ mod tests {
         assert!(matches!(result.unwrap_err(), AppError::Network { .. }));
         assert!(!root.path().join("notes/a.md").exists());
         assert!(!root.path().join("assets").exists());
+    }
+
+    /// A request that fails for good is not an answer from the host.
+    #[test]
+    fn redirect_loops_abort_when_nothing_downloads() {
+        let root = tempdir().unwrap();
+        let looping: (&str, &str, &str, &[u8]) = ("/loop", "302 Found", "Location: /loop\r\n", b"");
+        let base = serve(vec![looping], usize::MAX);
+        let zip_path = root.path().join("export.zip");
+        write_zip(
+            &zip_path,
+            &[("notes/a.md", format!("![]({base}loop)\n").as_str())],
+        );
+
+        let result = import_zip_downloading_from(root.path(), &zip_path, &base);
+
+        assert!(matches!(result.unwrap_err(), AppError::Network { .. }));
+        assert!(!root.path().join("notes/a.md").exists());
+    }
+
+    /// A download that never finishes must not hold up a cancel or an abort.
+    fn assert_stops_despite_a_stalled_download(broken_links: usize, cancel: bool) {
+        let root = tempdir().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut stalled = Vec::new();
+            while let Ok((stream, _)) = listener.accept() {
+                let mut reader = BufReader::new(stream);
+                let mut request_line = String::new();
+                let _ = reader.read_line(&mut request_line);
+                if request_line.contains("/stalled") {
+                    stalled.push(reader);
+                }
+            }
+        });
+        let zip_path = root.path().join("export.zip");
+        // Downloads run from the last link to the first.
+        let markdown = (0..broken_links)
+            .map(|index| format!("![]({base}broken-{index})\n"))
+            .chain([format!("![]({base}stalled)\n")])
+            .collect::<String>();
+        write_zip(&zip_path, &[("notes/a.md", markdown.as_str())]);
+        let prepared = prepare_zip_import_from(root.path(), &zip_path, &[&base]).unwrap();
+        let cancelled = no_cancel();
+        if cancel {
+            let cancelled = Arc::clone(&cancelled);
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                cancelled.store(true, Ordering::SeqCst);
+            });
+        }
+
+        let started = std::time::Instant::now();
+        let result = block_on(prepared.download_assets("Reflect/test", cancelled, no_progress()));
+
+        assert!(result.is_err());
+        // The stalled request alone would take the 60-second read timeout.
+        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    }
+
+    #[test]
+    fn cancel_does_not_wait_for_a_stalled_download() {
+        assert_stops_despite_a_stalled_download(0, true);
+    }
+
+    #[test]
+    fn outage_abort_does_not_wait_for_a_stalled_download() {
+        assert_stops_despite_a_stalled_download(import_assets::MAX_FAILURES_IN_A_ROW, false);
     }
 
     #[test]

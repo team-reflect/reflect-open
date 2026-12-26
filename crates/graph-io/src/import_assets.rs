@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reflect_types::{AppError, AppResult};
+use tokio::task::JoinSet;
 
 /// Only asset links on Reflect Classic's storage hosts are localized; every
 /// other URL in the export is an ordinary link and imports untouched.
@@ -34,6 +35,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// a large video on a slow connection still finishes.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 const CONCURRENT_DOWNLOADS: usize = 6;
+/// How often a running import checks whether to stop its downloads.
+const STOP_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 /// Waits before each retry of a transiently failing download.
 #[cfg(not(test))]
 const RETRY_DELAYS: [Duration; 3] = [
@@ -173,6 +176,35 @@ pub fn rewrite_asset_paths(markdown: &str, replacements: &HashMap<String, String
     result
 }
 
+/// Why a download attempt produced no outcome.
+enum FetchError {
+    /// A connection failure, 429 or 5xx, which a retry may get past.
+    Transient,
+    /// The request cannot succeed (a redirect loop, say).
+    Broken,
+    /// This device failed (the staging disk is full, say).
+    Local(AppError),
+}
+
+impl From<std::io::Error> for FetchError {
+    fn from(err: std::io::Error) -> Self {
+        Self::Local(err.into())
+    }
+}
+
+impl From<reqwest::Error> for FetchError {
+    fn from(err: reqwest::Error) -> Self {
+        // The URL holds the attachment's access key. `Debug` prints the source
+        // chain, which `Display` leaves out.
+        let err = err.without_url();
+        tracing::warn!(error = ?err, "Reflect Classic asset download failed");
+        match AppError::from(err) {
+            AppError::Network { .. } => Self::Transient,
+            _ => Self::Broken,
+        }
+    }
+}
+
 /// What the download workers have settled so far.
 #[derive(Default)]
 struct Downloads {
@@ -184,21 +216,25 @@ struct Downloads {
 
 impl Downloads {
     /// Record one URL's final result. Errors when the import cannot go on.
-    fn settle(&mut self, url: String, result: AppResult<DownloadOutcome>) -> AppResult<()> {
+    fn settle(
+        &mut self,
+        url: String,
+        result: Result<DownloadOutcome, FetchError>,
+    ) -> AppResult<()> {
         let outcome = match result {
             Ok(outcome) => {
                 self.any_answered = true;
                 self.failures_in_a_row = 0;
                 outcome
             }
-            Err(AppError::Network { .. }) => {
+            Err(FetchError::Transient | FetchError::Broken) => {
                 self.failures_in_a_row += 1;
                 if self.failures_in_a_row >= MAX_FAILURES_IN_A_ROW {
                     return Err(downloads_unreachable());
                 }
                 DownloadOutcome::Unavailable
             }
-            Err(err) => return Err(err),
+            Err(FetchError::Local(err)) => return Err(err),
         };
         self.outcomes.insert(url, outcome);
         Ok(())
@@ -216,8 +252,8 @@ fn downloads_unreachable() -> AppError {
 /// per URL, or an error when downloads fail across the board or a local write
 /// fails, in which case nothing survives (the staged temp files delete on
 /// drop) and the import can be retried.
-/// `cancelled` stops the workers between fetches and also returns an error, so
-/// a cancelled import never proceeds to writes; `on_progress` receives
+/// `cancelled` stops the downloads and also returns an error, so a cancelled
+/// import never proceeds to writes; `on_progress` receives
 /// `(settled, total)` after each URL resolves.
 pub async fn download_remote_assets(
     staging: &Path,
@@ -240,7 +276,7 @@ pub async fn download_remote_assets(
     let queue = Arc::new(Mutex::new(urls));
     let results = Arc::new(Mutex::new(Ok(Downloads::default())));
     let workers = CONCURRENT_DOWNLOADS.min(lock(&queue)?.len());
-    let mut handles = Vec::with_capacity(workers);
+    let mut tasks = JoinSet::new();
     for _ in 0..workers {
         let queue = Arc::clone(&queue);
         let results = Arc::clone(&results);
@@ -248,12 +284,12 @@ pub async fn download_remote_assets(
         let on_progress = Arc::clone(&on_progress);
         let client = client.clone();
         let staging = staging.to_path_buf();
-        handles.push(tokio::spawn(async move {
+        tasks.spawn(async move {
             loop {
                 let Some(url) = next_url(&queue, &results, &cancelled) else {
                     return;
                 };
-                let result = fetch_asset_with_retries(&client, &url, &staging, &cancelled).await;
+                let result = fetch_asset_with_retries(&client, &url, &staging).await;
                 let settled = {
                     let Ok(mut results) = results.lock() else {
                         return;
@@ -272,12 +308,22 @@ pub async fn download_remote_assets(
                     on_progress(settled, total);
                 }
             }
-        }));
+        });
     }
-    for handle in handles {
-        handle
-            .await
-            .map_err(|err| AppError::io(format!("asset download task failed: {err}")))?;
+    // Stop at once on a cancel or an error: a download can stall for a minute,
+    // and a large one can run for many.
+    loop {
+        match tokio::time::timeout(STOP_CHECK_INTERVAL, tasks.join_next()).await {
+            Ok(None) => break,
+            Ok(Some(joined)) => {
+                joined.map_err(|err| AppError::io(format!("asset download task failed: {err}")))?;
+            }
+            Err(_) => {}
+        }
+        if cancelled.load(Ordering::SeqCst) || lock(&results)?.is_err() {
+            tasks.shutdown().await;
+            break;
+        }
     }
     if cancelled.load(Ordering::SeqCst) {
         return Err(AppError::io("import cancelled"));
@@ -310,72 +356,41 @@ fn next_url(
     queue.lock().ok()?.pop()
 }
 
-/// [`fetch_asset`], retrying transient failures until [`RETRY_DELAYS`] runs
-/// out or the import is cancelled.
+/// [`fetch_asset`], retrying transient failures until [`RETRY_DELAYS`] runs out.
 async fn fetch_asset_with_retries(
     client: &reqwest::Client,
     url: &str,
     staging: &Path,
-    cancelled: &AtomicBool,
-) -> AppResult<DownloadOutcome> {
+) -> Result<DownloadOutcome, FetchError> {
     for delay in RETRY_DELAYS {
         match fetch_asset(client, url, staging).await {
-            Err(AppError::Network { .. }) if !cancelled.load(Ordering::SeqCst) => {
-                tokio::time::sleep(delay).await;
-            }
+            Err(FetchError::Transient) => tokio::time::sleep(delay).await,
             settled => return settled,
-        }
-        if cancelled.load(Ordering::SeqCst) {
-            return Err(AppError::io("import cancelled"));
         }
     }
     fetch_asset(client, url, staging).await
 }
 
-/// Sort a failed request: [`AppError::Network`] when a retry may help, else
-/// (a redirect loop, say) the attachment is unavailable for good.
-fn request_failure(err: reqwest::Error) -> AppResult<DownloadOutcome> {
-    // The URL holds the attachment's access key. `Debug` prints the source
-    // chain, which `Display` leaves out.
-    let err = err.without_url();
-    tracing::warn!(error = ?err, "Reflect Classic asset download failed");
-    match AppError::from(err) {
-        network @ AppError::Network { .. } => Err(network),
-        _ => Ok(DownloadOutcome::Unavailable),
-    }
-}
-
-/// One download attempt. [`AppError::Network`] is transient; any other error
-/// is a local one (the staging disk is full, say).
 async fn fetch_asset(
     client: &reqwest::Client,
     url: &str,
     staging: &Path,
-) -> AppResult<DownloadOutcome> {
-    let mut response = match client.get(url).send().await {
-        Ok(response) => response,
-        Err(err) => return request_failure(err),
-    };
+) -> Result<DownloadOutcome, FetchError> {
+    let mut response = client.get(url).send().await?;
     let status = response.status();
     if status.is_server_error() || status == reqwest::StatusCode::TOO_MANY_REQUESTS {
         tracing::warn!(%status, "Reflect Classic asset download failed");
-        return Err(AppError::Network {
-            message: format!("asset download answered {status}"),
-        });
+        return Err(FetchError::Transient);
     }
     if !status.is_success() {
-        tracing::warn!(%url, %status, "Reflect Classic asset is gone; keeping the remote link");
+        tracing::warn!(%status, "Reflect Classic asset is gone; keeping the remote link");
         return Ok(DownloadOutcome::Unavailable);
     }
 
     let desired_name = sanitize_asset_file_name(&original_name(&response, url));
     let mut file = tempfile::NamedTempFile::new_in(staging)?;
-    loop {
-        match response.chunk().await {
-            Ok(Some(chunk)) => file.as_file_mut().write_all(&chunk)?,
-            Ok(None) => break,
-            Err(err) => return request_failure(err),
-        }
+    while let Some(chunk) = response.chunk().await? {
+        file.as_file_mut().write_all(&chunk)?;
     }
     file.as_file().sync_all()?;
     Ok(DownloadOutcome::Fetched(FetchedAsset {

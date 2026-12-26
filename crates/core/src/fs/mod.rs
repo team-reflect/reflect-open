@@ -46,7 +46,9 @@ impl Core {
     /// graph. The export already has the graph folder shape, so this extracts
     /// safe entries directly under the current root. Existing files are never
     /// replaced and never fail the import: identical files skip, conflicting
-    /// notes rename, conflicting daily notes merge. Attachments on Firebase
+    /// notes rename, conflicting daily notes merge. The one edit to existing
+    /// text is in a repeat import, which points attachment links an earlier
+    /// import left remote at the files it downloaded. Attachments on Firebase
     /// Storage or Reflect's asset CDN are downloaded into `assets/` first and
     /// the links rewritten, so the graph outlives Reflect Classic's
     /// infrastructure. Progress is emitted as `import:progress` events, and
