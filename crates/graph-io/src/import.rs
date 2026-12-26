@@ -808,7 +808,7 @@ fn wrapper_prefix(paths: &[String]) -> Option<String> {
         }
     }
     let shared = shared?;
-    if matches!(shared, "daily" | "notes" | "assets" | ".reflect") {
+    if matches!(shared, "daily" | "notes" | "assets") {
         return None;
     }
     Some(shared.to_string())
@@ -831,9 +831,7 @@ fn sanitized_relative(raw: &str, prefix: Option<&str>) -> Option<String> {
     if is_ignored_wrapper_noise(&parts) {
         return None;
     }
-    let first = *parts.first()?;
-    let last = *parts.last()?;
-    if matches!(first, ".reflect" | ".git" | "__MACOSX") || is_junk(last) {
+    if is_junk(parts.last()?) {
         return None;
     }
     Some(parts.join("/"))
@@ -848,11 +846,48 @@ fn parts(path: &str) -> Vec<&str> {
 fn is_ignored_wrapper_noise(parts: &[&str]) -> bool {
     match parts {
         [] => true,
-        [".gitignore"] => true,
-        [name] if is_junk(name) => true,
-        [first, ..] if *first == "__MACOSX" => true,
-        _ => false,
+        [name] if name.eq_ignore_ascii_case(".gitignore") || is_junk(name) => true,
+        [first, ..] => is_metadata_dir(first),
     }
+}
+
+/// Whether a root component names `.reflect`, `.git`, or `__MACOSX` on any
+/// filesystem a graph can live on, not only the one running the import: a
+/// `.GIT` written on Linux becomes the real `.git` once the graph is copied to
+/// a Mac.
+///
+/// - APFS and NTFS ignore case, and APFS also matches the `\u{fb02}` ligature
+///   to `fl`. `to_uppercase` expands that ligature.
+/// - HFS+ ignores some invisible characters.
+/// - Windows drops trailing dots and spaces, reads `:` as the start of a stream
+///   name, and gives long names a numbered short alias such as `GIT~1`. The
+///   number is not always 1: `.reflectignore` also shortens to `REFLEC~`.
+fn is_metadata_dir(name: &str) -> bool {
+    let folded = name
+        .split(':')
+        .next()
+        .unwrap_or(name)
+        .replace(is_hfs_ignorable, "")
+        .to_uppercase();
+    let folded = folded.trim_end_matches(['.', ' ']);
+    if let Some((stem, number)) = folded.split_once('~') {
+        return matches!(stem, "REFLEC" | "GIT")
+            && !number.is_empty()
+            && number.bytes().all(|byte| byte.is_ascii_digit());
+    }
+    matches!(folded, ".REFLECT" | ".GIT" | "__MACOSX")
+}
+
+/// The characters HFS+ skips when it compares names. Git refuses `.git` with
+/// the same set (`core.protectHFS`).
+fn is_hfs_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        '\u{200c}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{206a}'..='\u{206f}'
+            | '\u{feff}'
+    )
 }
 
 fn is_junk(name: &str) -> bool {
@@ -1139,6 +1174,56 @@ mod tests {
         assert!(!root.path().join(".reflect/index.sqlite").exists());
         assert!(!root.path().join(".git/config").exists());
         assert!(!root.path().join("notes/.DS_Store").exists());
+    }
+
+    /// macOS and Windows volumes open the graph's real `.git/` and `.reflect/`
+    /// under other spellings. `changed_paths` proves the entries were dropped
+    /// on volumes where these are distinct names too.
+    #[test]
+    fn skips_metadata_directories_under_equivalent_names() {
+        let spellings = [
+            ".GIT",
+            ".Reflect",
+            "__macosx",
+            ".re\u{fb02}ect",
+            ".g\u{200c}it",
+            "\u{feff}.reflect",
+            ".git.",
+            ".reflect ",
+            ".git::$INDEX_ALLOCATION",
+            "GIT~1",
+            "reflec~2",
+        ];
+        for wrapper in ["", "Reflect/"] {
+            for spelling in spellings {
+                let root = tempdir().unwrap();
+                fs::create_dir(root.path().join(".git")).unwrap();
+                fs::create_dir(root.path().join(".reflect")).unwrap();
+                let zip_path = root.path().join("export.zip");
+                let probe = format!("{wrapper}{spelling}/probe");
+                let note = format!("{wrapper}notes/a.md");
+                write_zip(&zip_path, &[(&probe, "probe"), (&note, "# A\n")]);
+
+                let summary = import_zip_into_graph(root.path(), &zip_path).unwrap();
+
+                assert_eq!(summary.changed_paths, vec!["notes/a.md"], "{probe:?}");
+                assert!(!root.path().join(".git/probe").exists(), "{probe:?}");
+                assert!(!root.path().join(".reflect/probe").exists(), "{probe:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn keeps_directories_that_only_resemble_metadata() {
+        for path in [
+            ".github/a.yml",
+            "git/a.md",
+            "git~old/a.md",
+            "reflect/a.md",
+            "notes/.git.md",
+        ] {
+            assert_eq!(sanitized_relative(path, None).as_deref(), Some(path));
+        }
     }
 
     /// A fresh graph seeds `notes/how-to-use-reflect.md` and every Reflect
