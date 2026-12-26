@@ -9,6 +9,7 @@ import {
   createTestIpcBridgeService,
   seedNotes,
 } from '@reflect/core/testing'
+import { createTestWindowService } from '@reflect/app/testing'
 import { expectLocatorToHaveCount } from '@/test-utils/expect.ts'
 import { renderInApp } from '@/test-utils/render-in-app.tsx'
 import { useStore } from '@/lib/use-store.ts'
@@ -313,5 +314,44 @@ describe('V1ImportProvider', () => {
     await expect
       .element(page.getByTestId('route'))
       .toHaveTextContent('{"kind":"note","path":"notes/kitchen-2.md"}')
+  })
+
+  it('keeps the list up for a note in a new window, unless it opens in this one', async () => {
+    const openNoteWindow = vi.fn<(deepLink: string) => Promise<boolean>>()
+    const core = createTestCoreServices({ database: createTestDatabaseService() })
+    core.ipc.onCommand('graph_import_reflect_v1', () => {
+      return summary({
+        failedAssetDownloads: 1,
+        notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+      })
+    })
+    await renderInApp(
+      <V1ImportProvider>
+        <Probe />
+        <RouteProbe />
+      </V1ImportProvider>,
+      {
+        core,
+        graph: { generation: 42 },
+        appServices: { window: createTestWindowService({ openNoteWindow }) },
+      },
+    )
+    await startButton().click()
+    const note = page
+      .getByRole('list', { name: 'Notes with missing attachments' })
+      .getByRole('button')
+
+    openNoteWindow.mockResolvedValue(true)
+    await note.click({ modifiers: ['ControlOrMeta'] })
+    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
+    await sleep(0)
+    await expect.element(note).toBeVisible()
+
+    openNoteWindow.mockResolvedValue(false)
+    await note.click({ modifiers: ['ControlOrMeta'] })
+    await expectLocatorToHaveCount(page.getByRole('dialog'), 0)
+    await expect
+      .element(page.getByTestId('route'))
+      .toHaveTextContent('{"kind":"note","path":"notes/a.md"}')
   })
 })

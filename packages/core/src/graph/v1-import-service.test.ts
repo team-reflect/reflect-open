@@ -38,13 +38,17 @@ const INCOMPLETE = summary({
 })
 
 /**
- * A service whose native import stays pending until `pendingImport` settles.
+ * A service whose latest native import stays pending until `resolveImport` or
+ * `rejectImport`.
  */
 function setup(options?: { graph?: GraphInfo | null; cancel?: () => Promise<null> }) {
   let pendingImport = Promise.withResolvers<GraphImportSummary>()
   const ipc = createTestIpcBridgeService({
     commands: {
-      graph_import_reflect_v1: () => pendingImport.promise,
+      graph_import_reflect_v1: () => {
+        pendingImport = Promise.withResolvers<GraphImportSummary>()
+        return pendingImport.promise
+      },
       graph_import_cancel: options?.cancel ?? returnNull,
     },
   })
@@ -77,12 +81,16 @@ function setup(options?: { graph?: GraphInfo | null; cancel?: () => Promise<null
     fileChanges,
     logger,
     noteMove,
-    pendingImport,
+    resolveImport: (result: GraphImportSummary) => {
+      pendingImport.resolve(result)
+    },
+    rejectImport: (cause: Error) => {
+      pendingImport.reject(cause)
+    },
     /**
      * Run the import of `path` to its end.
      */
     finish: async (path: string, result: GraphImportSummary | Error) => {
-      pendingImport = Promise.withResolvers<GraphImportSummary>()
       service.start(path)
       if (result instanceof Error) {
         pendingImport.reject(result)
@@ -127,7 +135,7 @@ describe('V1ImportService', () => {
     ])
 
     const result = summary({ mergedFiles: 1, renamedFiles: 1 })
-    context.pendingImport.resolve(result)
+    context.resolveImport(result)
     await settle()
 
     expect(context.service.get()).toEqual({ phase: 'done', summary: result })
@@ -173,7 +181,7 @@ describe('V1ImportService', () => {
     const context = setup()
     context.service.start('/tmp/reflect-v1.zip')
     await settle()
-    context.pendingImport.resolve(summary())
+    context.resolveImport(summary())
     await settle()
     const settled = context.states.length
 
@@ -230,7 +238,7 @@ describe('V1ImportService', () => {
       cancelling: true,
     })
 
-    context.pendingImport.reject(new Error('import cancelled'))
+    context.rejectImport(new Error('import cancelled'))
     await settle()
 
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
@@ -253,7 +261,7 @@ describe('V1ImportService', () => {
     const context = setup()
     context.service.start('/tmp/reflect-v1.zip')
 
-    context.pendingImport.reject(new Error('could not read the zip'))
+    context.rejectImport(new Error('could not read the zip'))
     await settle()
 
     expect(context.service.get()).toEqual({
@@ -278,6 +286,10 @@ describe('V1ImportService', () => {
       { path: '/tmp/export', generation: 42 },
       { path: '/tmp/export', generation: 42 },
     ])
+
+    context.resolveImport(summary())
+    await settle()
+    expect(context.service.get()).toEqual({ phase: 'done', summary: summary() })
   })
 
   it('keeps an import with missing attachments until one completes', async () => {
@@ -294,9 +306,9 @@ describe('V1ImportService', () => {
     // The retry belongs to the shown import, not to the broken one after it.
     context.service.retry()
     expect(context.ipc.calls().at(-1)?.args).toEqual({ path: '/tmp/first.zip', generation: 42 })
+    context.resolveImport(summary())
     await settle()
 
-    await context.finish('/tmp/first.zip', summary())
     context.service.dismiss()
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
     context.service.showIncomplete()
@@ -332,7 +344,7 @@ describe('V1ImportService', () => {
     context.service.start('/tmp/reflect-v1.zip')
 
     context.setGraph({ root: '/graphs/other', name: 'Other', generation: 43 })
-    context.pendingImport.resolve(summary())
+    context.resolveImport(summary())
     await settle()
 
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
@@ -345,7 +357,7 @@ describe('V1ImportService', () => {
     context.service.start('/tmp/reflect-v1.zip')
 
     context.setGraph({ ...GRAPH, generation: 43 })
-    context.pendingImport.resolve(summary())
+    context.resolveImport(summary())
     await settle()
 
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
@@ -360,7 +372,7 @@ describe('V1ImportService', () => {
     detach()
     expect(context.commands()).toEqual(['graph_import_reflect_v1', 'graph_import_cancel'])
 
-    context.pendingImport.resolve(summary())
+    context.resolveImport(summary())
     await settle()
 
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
