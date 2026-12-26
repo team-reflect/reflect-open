@@ -4,6 +4,7 @@ import {
   type GraphImportProgress,
   type GraphImportSummary,
   type V1ImportState,
+  type V1ImportTask,
 } from '@reflect/core'
 import { Button } from '@/components/ui/button.tsx'
 import {
@@ -52,14 +53,15 @@ function missingText(missing: number): string {
     : `${missing.toLocaleString()} attachments couldn't be downloaded and still link to Reflect Classic:`
 }
 
-function stageText(progress: GraphImportProgress | null): string {
+function stageText(task: V1ImportTask, progress: GraphImportProgress | null): string {
   if (progress === null) {
-    return 'Reading the export…'
+    return task === 'export' ? 'Reading the export…' : 'Downloading attachments…'
   }
   const counted = `${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`
-  return progress.stage === 'downloading'
-    ? `Downloading attachments… ${counted}`
-    : `Adding notes… ${counted}`
+  if (progress.stage === 'downloading') {
+    return `Downloading attachments… ${counted}`
+  }
+  return task === 'export' ? `Adding notes… ${counted}` : `Updating notes… ${counted}`
 }
 
 function stagePercent(progress: GraphImportProgress | null): number | undefined {
@@ -141,7 +143,7 @@ export function V1ImportDialog({
           <>
             <DialogTitle>Importing from Reflect Classic</DialogTitle>
             <DialogDescription role="status" className="text-text-secondary">
-              {stageText(shown.progress)}
+              {stageText(shown.task, shown.progress)}
             </DialogDescription>
             <Progress value={stagePercent(shown.progress) ?? null} />
             {shown.progress?.stage === 'downloading' ? (
@@ -187,7 +189,9 @@ export function V1ImportDialog({
         ) : null}
         {shown.phase === 'failed' ? (
           <>
-            <DialogTitle>Import failed</DialogTitle>
+            <DialogTitle>
+              {shown.task === 'export' ? 'Import failed' : 'Download failed'}
+            </DialogTitle>
             <DialogDescription role="alert" className="text-text-secondary">
               {shown.message}
             </DialogDescription>

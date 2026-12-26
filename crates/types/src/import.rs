@@ -34,6 +34,20 @@ pub struct GraphImportSummary {
     pub changed_paths: Vec<String>,
 }
 
+/// Summary returned after another try at an import's missing attachments.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissingAssetsSummary {
+    /// Attachments now stored locally under `assets/`.
+    pub downloaded_assets: usize,
+    /// Attachments still missing.
+    pub failed_asset_downloads: usize,
+    /// The notes that link those attachments, most missing attachments first.
+    pub notes_missing_assets: Vec<NoteMissingAssets>,
+    /// Graph-relative paths written to the open graph.
+    pub changed_paths: Vec<String>,
+}
+
 /// An imported note that still links attachments that failed to download.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

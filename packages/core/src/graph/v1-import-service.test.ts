@@ -6,6 +6,7 @@ import { createTestGraphSessionService } from '../testing/graph-session.ts'
 import { createTestIpcBridgeService } from '../testing/ipc.ts'
 import { createTestLoggerService } from '../testing/logger.ts'
 import type { GraphInfo, GraphImportSummary } from './schemas.ts'
+import type { MissingAssetsSummary } from '@reflect/types'
 import {
   createV1ImportService,
   IMPORT_PROGRESS_EVENT,
@@ -43,11 +44,16 @@ const INCOMPLETE = summary({
  */
 function setup(options?: { graph?: GraphInfo | null; cancel?: () => Promise<null> }) {
   let pendingImport = Promise.withResolvers<GraphImportSummary>()
+  let pendingRetry = Promise.withResolvers<MissingAssetsSummary>()
   const ipc = createTestIpcBridgeService({
     commands: {
       graph_import_reflect_v1: () => {
         pendingImport = Promise.withResolvers<GraphImportSummary>()
         return pendingImport.promise
+      },
+      graph_import_missing_assets: () => {
+        pendingRetry = Promise.withResolvers<MissingAssetsSummary>()
+        return pendingRetry.promise
       },
       graph_import_cancel: options?.cancel ?? returnNull,
     },
@@ -88,6 +94,17 @@ function setup(options?: { graph?: GraphInfo | null; cancel?: () => Promise<null
       pendingImport.reject(cause)
     },
     /**
+     * Settle the pending try at the missing attachments.
+     */
+    settleRetry: async (result: MissingAssetsSummary | Error) => {
+      if (result instanceof Error) {
+        pendingRetry.reject(result)
+      } else {
+        pendingRetry.resolve(result)
+      }
+      await settle()
+    },
+    /**
      * Run the import of `path` to its end.
      */
     finish: async (path: string, result: GraphImportSummary | Error) => {
@@ -124,6 +141,7 @@ describe('V1ImportService', () => {
 
     expect(context.service.get()).toEqual({
       phase: 'running',
+      task: 'export',
       progress: null,
       cancelling: false,
     })
@@ -169,6 +187,7 @@ describe('V1ImportService', () => {
 
     expect(context.service.get()).toEqual({
       phase: 'running',
+      task: 'export',
       progress: { stage: 'downloading', ...progress },
       cancelling: false,
     })
@@ -234,6 +253,7 @@ describe('V1ImportService', () => {
     expect(context.commands()).toEqual(['graph_import_reflect_v1', 'graph_import_cancel'])
     expect(context.service.get()).toEqual({
       phase: 'running',
+      task: 'export',
       progress: null,
       cancelling: true,
     })
@@ -266,6 +286,7 @@ describe('V1ImportService', () => {
 
     expect(context.service.get()).toEqual({
       phase: 'failed',
+      task: 'export',
       message: 'could not read the zip',
     })
     expect(context.refreshes()).toBe(0)
@@ -302,17 +323,125 @@ describe('V1ImportService', () => {
     context.service.dismiss()
     context.service.showIncomplete()
     expect(context.service.get()).toEqual({ phase: 'done', summary: INCOMPLETE })
+    context.service.dismiss()
 
-    // The retry belongs to the shown import, not to the broken one after it.
-    context.service.retry()
-    expect(context.ipc.calls().at(-1)?.args).toEqual({ path: '/tmp/first.zip', generation: 42 })
-    context.resolveImport(summary())
-    await settle()
-
+    await context.finish('/tmp/second.zip', summary())
     context.service.dismiss()
     expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
     context.service.showIncomplete()
     expect(context.service.get().phase).toBe('idle')
+  })
+
+  it('downloads only the missing attachments after a finished import', async () => {
+    const context = setup()
+    await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
+    const ownWrites = context.fileChanges.ownWrites().length
+
+    context.service.retry()
+
+    expect(context.service.get()).toEqual({
+      phase: 'running',
+      task: 'attachments',
+      progress: null,
+      cancelling: false,
+    })
+    expect(context.ipc.calls().at(-1)).toEqual({
+      command: 'graph_import_missing_assets',
+      args: { paths: ['notes/a.md', 'daily/2026-07-04.md'], generation: 42 },
+    })
+
+    await context.settleRetry({
+      downloadedAssets: 1,
+      failedAssetDownloads: 1,
+      notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+      changedPaths: ['assets/photo.png', 'daily/2026-07-04.md'],
+    })
+
+    // Still the summary of the import, with the attachments brought up to date.
+    const updated = {
+      ...INCOMPLETE,
+      downloadedAssets: 1,
+      failedAssetDownloads: 1,
+      notesMissingAssets: [{ path: 'notes/a.md', count: 1 }],
+    }
+    expect(context.service.get()).toEqual({ phase: 'done', summary: updated })
+    expect(context.fileChanges.ownWrites().slice(ownWrites)).toEqual([
+      ['assets/photo.png'],
+      ['daily/2026-07-04.md'],
+    ])
+    expect(context.refreshes()).toBe(2)
+
+    context.service.retry()
+    await context.settleRetry({
+      downloadedAssets: 1,
+      failedAssetDownloads: 0,
+      notesMissingAssets: [],
+      changedPaths: ['assets/plan.pdf', 'notes/a.md'],
+    })
+    context.service.dismiss()
+    expect(context.service.get()).toEqual({ phase: 'idle', incomplete: null })
+  })
+
+  it('keeps the list when another try at the attachments fails', async () => {
+    const context = setup()
+    await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
+
+    context.service.retry()
+    await context.settleRetry(new Error('offline'))
+    expect(context.service.get()).toEqual({
+      phase: 'failed',
+      task: 'attachments',
+      message: 'offline',
+    })
+
+    context.service.retry()
+    expect(context.ipc.calls().at(-1)?.command).toBe('graph_import_missing_assets')
+    context.service.cancel()
+    await context.settleRetry(new Error('import cancelled'))
+    expect(context.service.get()).toEqual({ phase: 'idle', incomplete: INCOMPLETE })
+  })
+
+  it('keeps a note that moves while its attachments download', async () => {
+    const context = setup()
+    const detach = context.service.attach()
+    await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
+
+    context.service.retry()
+    context.noteMove.followHealedMove('notes/a.md', 'notes/kitchen.md')
+    await context.settleRetry({
+      downloadedAssets: 1,
+      failedAssetDownloads: 0,
+      notesMissingAssets: [],
+      changedPaths: ['assets/photo.png', 'daily/2026-07-04.md'],
+    })
+
+    expect(context.service.get()).toEqual({
+      phase: 'done',
+      summary: {
+        ...INCOMPLETE,
+        downloadedAssets: 1,
+        failedAssetDownloads: 2,
+        notesMissingAssets: [{ path: 'notes/kitchen.md', count: 2 }],
+      },
+    })
+
+    // This time it moves right after it was updated.
+    context.service.retry()
+    context.noteMove.followHealedMove('notes/kitchen.md', 'notes/renovation.md')
+    await context.settleRetry({
+      downloadedAssets: 1,
+      failedAssetDownloads: 1,
+      notesMissingAssets: [{ path: 'notes/kitchen.md', count: 1 }],
+      changedPaths: ['assets/plan.png', 'notes/kitchen.md'],
+    })
+    expect(context.service.get()).toMatchObject({
+      phase: 'done',
+      summary: {
+        failedAssetDownloads: 1,
+        notesMissingAssets: [{ path: 'notes/renovation.md', count: 1 }],
+      },
+    })
+    detach()
   })
 
   it('follows a note with missing attachments when its file moves', async () => {

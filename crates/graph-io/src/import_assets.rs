@@ -376,7 +376,7 @@ impl Downloads {
 /// The user reads this message in the import dialog.
 fn downloads_unreachable() -> AppError {
     AppError::Network {
-        message: "Couldn't download your attachments from Reflect Classic, so nothing was imported. Check your internet connection and try again.".to_string(),
+        message: "Couldn't download your attachments from Reflect Classic, so nothing was changed. Check your internet connection and try again.".to_string(),
     }
 }
 

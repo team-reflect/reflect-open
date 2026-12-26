@@ -1180,6 +1180,18 @@ export type GraphImportSummary = {
   changedPaths: Array<string>
 }
 
+/** Summary returned after another try at an import's missing attachments. */
+export type MissingAssetsSummary = {
+  /** Attachments now stored locally under `assets/`. */
+  downloadedAssets: number
+  /** Attachments still missing. */
+  failedAssetDownloads: number
+  /** The notes that link those attachments, most missing attachments first. */
+  notesMissingAssets: Array<NoteMissingAssets>
+  /** Graph-relative paths written to the open graph. */
+  changedPaths: Array<string>
+}
+
 /** An imported note that still links attachments that failed to download. */
 export type NoteMissingAssets = {
   /** The note's graph-relative path after any rename or merge. */
@@ -2272,6 +2284,10 @@ export type CommandResults =
     result: GraphImportSummary
   }
   | {
+    command: "graph_import_missing_assets"
+    result: MissingAssetsSummary
+  }
+  | {
     command: "graph_import_cancel"
     result: null
   }
@@ -3026,6 +3042,11 @@ export type CoreCommands =
   | {
     command: "graph_import_reflect_v1"
     path: string
+    generation: number
+  }
+  | {
+    command: "graph_import_missing_assets"
+    paths: Array<string>
     generation: number
   }
   | {

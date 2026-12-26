@@ -55,7 +55,10 @@ pub use graph::{
     VaultScanStats, WindowBootstrap,
 };
 pub use icloud::{IcloudStatus, IcloudSweepOutcome, MobileStorageInfo, SweepScope};
-pub use import::{GraphImportProgress, GraphImportStage, GraphImportSummary, NoteMissingAssets};
+pub use import::{
+    GraphImportProgress, GraphImportStage, GraphImportSummary, MissingAssetsSummary,
+    NoteMissingAssets,
+};
 pub use index::{
     ChatConversation, ChatMessageRow, ChunkToEmbed, EmbeddedChunk, IndexCommit, IndexTouch,
     IndexedAlias, IndexedClaim, IndexedEmail, IndexedLink, IndexedNote, IndexedTag, IndexedTask,

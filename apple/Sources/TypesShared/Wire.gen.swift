@@ -2686,6 +2686,33 @@ public struct GraphImportSummary: Codable, Sendable, Equatable {
   }
 }
 
+/// Summary returned after another try at an import's missing attachments.
+public struct MissingAssetsSummary: Codable, Sendable, Equatable {
+  /// Attachments now stored locally under `assets/`.
+  public let `downloadedAssets`: UInt64
+  /// Attachments still missing.
+  public let `failedAssetDownloads`: UInt64
+  /// The notes that link those attachments, most missing attachments first.
+  public let `notesMissingAssets`: [NoteMissingAssets]
+  /// Graph-relative paths written to the open graph.
+  public let `changedPaths`: [String]
+
+  public init(`downloadedAssets`: UInt64, `failedAssetDownloads`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `changedPaths`: [String]) {
+    self.`downloadedAssets` = `downloadedAssets`
+    self.`failedAssetDownloads` = `failedAssetDownloads`
+    self.`notesMissingAssets` = `notesMissingAssets`
+    self.`changedPaths` = `changedPaths`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`downloadedAssets`, forKey: .`downloadedAssets`)
+    try container.encode(`failedAssetDownloads`, forKey: .`failedAssetDownloads`)
+    try container.encode(`notesMissingAssets`, forKey: .`notesMissingAssets`)
+    try container.encode(`changedPaths`, forKey: .`changedPaths`)
+  }
+}
+
 /// An imported note that still links attachments that failed to download.
 public struct NoteMissingAssets: Codable, Sendable, Equatable {
   /// The note's graph-relative path after any rename or merge.

@@ -37,7 +37,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use reflect_graph_paths::{to_slash, to_slash_lossy};
 
-use reflect_types::{AppError, AppResult, GraphImportSummary, NoteMissingAssets};
+use reflect_types::{
+    AppError, AppResult, GraphImportSummary, MissingAssetsSummary, NoteMissingAssets,
+};
 use walkdir::WalkDir;
 
 use super::import_assets::{self, DownloadOutcome, ImportedAssets, OnDownloadProgress};
@@ -102,23 +104,47 @@ struct ImportEntry {
     bytes: Vec<u8>,
 }
 
-/// A validated export, read from disk but not yet written anywhere.
-pub struct PreparedImport {
-    entries: Vec<ImportEntry>,
+/// The remote attachments some notes link, to download before anything is
+/// written.
+pub struct RemoteAssets {
     staging: PathBuf,
-    /// Unique remote-asset URLs across all notes, in first-seen order (which
-    /// also fixes collision-suffix assignment).
+    /// Unique URLs across the notes, in first-seen order (which also fixes
+    /// collision-suffix assignment).
     urls: Vec<String>,
     prefixes: Vec<String>,
 }
 
-impl PreparedImport {
-    /// Download every remote attachment into the graph's staging directory.
+impl RemoteAssets {
+    fn linked_from<'a>(
+        root: &Path,
+        notes: impl IntoIterator<Item = &'a str>,
+        prefixes: &[&str],
+    ) -> AppResult<Self> {
+        let mut seen = HashSet::new();
+        let mut urls = Vec::new();
+        for text in notes {
+            for span in import_assets::scan_remote_spans(text, prefixes) {
+                if seen.insert(span.url.clone()) {
+                    urls.push(span.url);
+                }
+            }
+        }
+        Ok(Self {
+            staging: crate::io::staging_dir(root)?,
+            urls,
+            prefixes: prefixes
+                .iter()
+                .map(|prefix| (*prefix).to_string())
+                .collect(),
+        })
+    }
+
+    /// Download every attachment into the graph's staging directory.
     /// An attachment that cannot be fetched comes back as
     /// [`DownloadOutcome::Unavailable`]; downloads failing across the board
     /// abort (nothing has been written to the graph yet).
     /// `cancelled` stops the downloads; `on_progress` hears how they stand.
-    pub async fn download_assets(
+    pub async fn download(
         &self,
         user_agent: &str,
         cancelled: Arc<AtomicBool>,
@@ -134,10 +160,114 @@ impl PreparedImport {
         .await
     }
 
-    /// How many remote attachments the export links (the download total).
-    pub fn remote_asset_count(&self) -> usize {
+    /// How many attachments there are (the download total).
+    pub fn count(&self) -> usize {
         self.urls.len()
     }
+
+    /// Store the downloads under `assets/`, except under a name in `taken`.
+    fn store(
+        self,
+        root: &Path,
+        mut outcomes: HashMap<String, DownloadOutcome>,
+        mut taken: HashSet<String>,
+    ) -> AppResult<StoredAssets> {
+        let assets_dir = root.join("assets");
+        let mut imported_assets = ImportedAssets::load(root);
+        let mut stored = StoredAssets {
+            prefixes: self.prefixes,
+            replacements: HashMap::new(),
+            failed_urls: HashSet::new(),
+            downloaded: 0,
+            changed_paths: Vec::new(),
+        };
+        let mut planned: Vec<(import_assets::FetchedAsset, import_assets::PlannedAssetName)> =
+            Vec::new();
+        for url in self.urls {
+            let path = match outcomes.remove(&url) {
+                Some(DownloadOutcome::Fetched(fetched)) => {
+                    if let Some(name) = planned_duplicate(&planned, &fetched)? {
+                        format!("assets/{name}")
+                    } else {
+                        let plan = import_assets::plan_asset_name(
+                            &assets_dir,
+                            &fetched.desired_name,
+                            fetched.file.as_ref(),
+                            &taken,
+                        )?;
+                        taken.insert(plan.name.clone());
+                        let path = format!("assets/{}", plan.name);
+                        planned.push((fetched, plan));
+                        path
+                    }
+                }
+                Some(DownloadOutcome::Unavailable) => {
+                    let Some(path) = imported_assets.local_path(root, &url) else {
+                        stored.failed_urls.insert(url);
+                        continue;
+                    };
+                    path
+                }
+                None => continue,
+            };
+            stored.downloaded += 1;
+            stored.replacements.insert(url, path);
+        }
+        for (fetched, plan) in planned {
+            if plan.reuse {
+                continue;
+            }
+            import_assets::persist_planned(fetched, &assets_dir, &plan.name)?;
+            stored.changed_paths.push(format!("assets/{}", plan.name));
+        }
+        if !stored.replacements.is_empty()
+            && let Err(err) = imported_assets.record(root, &stored.replacements)
+        {
+            tracing::warn!(?err, "could not record the imported attachments");
+        }
+        Ok(stored)
+    }
+}
+
+/// Where the remote attachments ended up.
+struct StoredAssets {
+    prefixes: Vec<String>,
+    /// Remote URL → local `assets/…` path.
+    replacements: HashMap<String, String>,
+    failed_urls: HashSet<String>,
+    downloaded: usize,
+    changed_paths: Vec<String>,
+}
+
+impl StoredAssets {
+    fn localize(&self, text: &str) -> String {
+        import_assets::rewrite_markdown(text, &self.prefixes, &self.replacements)
+    }
+
+    /// The missing attachments of `notes` (path, text), most first, and how
+    /// many different ones there are.
+    fn missing_from(&self, notes: &[(String, String)]) -> (Vec<NoteMissingAssets>, usize) {
+        let mut listed = Vec::new();
+        let mut urls = HashSet::new();
+        for (path, text) in notes {
+            let missing = import_assets::linked_urls(text, &self.prefixes, &self.failed_urls);
+            if !missing.is_empty() {
+                listed.push(NoteMissingAssets {
+                    path: path.clone(),
+                    count: missing.len(),
+                });
+                urls.extend(missing);
+            }
+        }
+        listed.sort_by(|left, right| (right.count, &left.path).cmp(&(left.count, &right.path)));
+        (listed, urls.len())
+    }
+}
+
+/// A validated export, read from disk but not yet written anywhere.
+pub struct PreparedImport {
+    entries: Vec<ImportEntry>,
+    pub assets: RemoteAssets,
 }
 
 /// Read and validate a user-selected Reflect Classic export (the zip, or a
@@ -159,29 +289,82 @@ fn prepare_import_from(
         read_zip_entries(export_path)?
     })?;
     ensure_has_notes(&entries)?;
-    let mut seen = HashSet::new();
-    let mut urls = Vec::new();
-    for entry in &entries {
-        if !is_note_markdown(&entry.relative) {
-            continue;
-        }
-        let Ok(text) = std::str::from_utf8(&entry.bytes) else {
-            continue;
-        };
-        for span in import_assets::scan_remote_spans(text, prefixes) {
-            if seen.insert(span.url.clone()) {
-                urls.push(span.url);
-            }
-        }
+    let notes = entries
+        .iter()
+        .filter(|entry| is_note_markdown(&entry.relative))
+        .filter_map(|entry| std::str::from_utf8(&entry.bytes).ok());
+    let assets = RemoteAssets::linked_from(root, notes, prefixes)?;
+    Ok(PreparedImport { entries, assets })
+}
+
+/// Notes of the graph that an import left with missing attachments.
+pub struct PreparedMissingAssets {
+    paths: Vec<String>,
+    pub assets: RemoteAssets,
+}
+
+/// Read the attachments the notes at `paths` still link remotely, without
+/// writing anything.
+pub fn prepare_missing_assets(root: &Path, paths: Vec<String>) -> AppResult<PreparedMissingAssets> {
+    prepare_missing_assets_from(root, paths, import_assets::V1_ASSET_URL_PREFIXES)
+}
+
+/// [`prepare_missing_assets`] with the prefixes injectable, as
+/// [`prepare_import_from`].
+fn prepare_missing_assets_from(
+    root: &Path,
+    paths: Vec<String>,
+    prefixes: &[&str],
+) -> AppResult<PreparedMissingAssets> {
+    let mut texts = Vec::new();
+    for path in &paths {
+        texts.extend(read_note(root, path)?);
     }
-    Ok(PreparedImport {
-        entries,
-        staging: crate::io::staging_dir(root)?,
-        urls,
-        prefixes: prefixes
-            .iter()
-            .map(|prefix| (*prefix).to_string())
-            .collect(),
+    let assets = RemoteAssets::linked_from(root, texts.iter().map(String::as_str), prefixes)?;
+    Ok(PreparedMissingAssets { paths, assets })
+}
+
+/// The note's text, or `None` when it was deleted since the import.
+fn read_note(root: &Path, path: &str) -> AppResult<Option<String>> {
+    match fs::read_to_string(resolve(root, path)?) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.into()),
+    }
+}
+
+/// Store the downloads and point the notes' links at them. Only the links
+/// change: the user may have edited the notes since the import. `on_progress`
+/// receives `(processed, total)` per note.
+pub fn finalize_missing_assets(
+    root: &Path,
+    prepared: PreparedMissingAssets,
+    outcomes: HashMap<String, DownloadOutcome>,
+    mut on_progress: impl FnMut(usize, usize),
+) -> AppResult<MissingAssetsSummary> {
+    let PreparedMissingAssets { paths, assets } = prepared;
+    let mut stored = assets.store(root, outcomes, HashSet::new())?;
+    let mut changed_paths = std::mem::take(&mut stored.changed_paths);
+    let total = paths.len();
+    let mut notes = Vec::new();
+    for (index, path) in paths.into_iter().enumerate() {
+        if let Some(text) = read_note(root, &path)? {
+            let localized = stored.localize(&text);
+            if localized != text {
+                atomic_write_bytes(root, &resolve(root, &path)?, localized.as_bytes())?;
+                super::own_writes::record(root, &path, localized.as_bytes());
+                changed_paths.push(path.clone());
+            }
+            notes.push((path, localized));
+        }
+        on_progress(index + 1, total);
+    }
+    let (notes_missing_assets, failed_asset_downloads) = stored.missing_from(&notes);
+    Ok(MissingAssetsSummary {
+        downloaded_assets: stored.downloaded,
+        failed_asset_downloads,
+        notes_missing_assets,
+        changed_paths,
     })
 }
 
@@ -223,79 +406,28 @@ fn ensure_has_notes(entries: &[ImportEntry]) -> AppResult<()> {
 pub fn finalize_import(
     root: &Path,
     prepared: PreparedImport,
-    mut outcomes: HashMap<String, DownloadOutcome>,
+    outcomes: HashMap<String, DownloadOutcome>,
     mut on_progress: impl FnMut(usize, usize),
 ) -> AppResult<GraphImportSummary> {
     let PreparedImport {
         mut entries,
-        urls,
-        prefixes,
-        ..
+        assets,
     } = prepared;
 
-    let assets_dir = root.join("assets");
-    let mut imported_assets = ImportedAssets::load(root);
-    let mut url_replacements = HashMap::new();
-    let mut planned: Vec<(import_assets::FetchedAsset, import_assets::PlannedAssetName)> =
-        Vec::new();
-    // Downloads must not take asset names the zip itself will write.
-    let mut taken = entries
+    // Downloads must not take asset names the export itself will write.
+    let taken = entries
         .iter()
         .filter_map(|entry| entry.relative.strip_prefix("assets/"))
         .filter(|name| !name.is_empty() && !name.contains('/'))
         .map(str::to_string)
         .collect::<HashSet<_>>();
-    let mut downloaded_assets = 0;
-    let mut failed_urls = HashSet::new();
-    for url in &urls {
-        match outcomes.remove(url) {
-            Some(DownloadOutcome::Fetched(fetched)) => {
-                downloaded_assets += 1;
-                if let Some(name) = planned_duplicate(&planned, &fetched)? {
-                    url_replacements.insert(url.clone(), format!("assets/{name}"));
-                    continue;
-                }
-                let plan = import_assets::plan_asset_name(
-                    &assets_dir,
-                    &fetched.desired_name,
-                    fetched.file.as_ref(),
-                    &taken,
-                )?;
-                taken.insert(plan.name.clone());
-                url_replacements.insert(url.clone(), format!("assets/{}", plan.name));
-                planned.push((fetched, plan));
-            }
-            Some(DownloadOutcome::Unavailable) => match imported_assets.local_path(root, url) {
-                Some(path) => {
-                    downloaded_assets += 1;
-                    url_replacements.insert(url.clone(), path);
-                }
-                None => {
-                    failed_urls.insert(url.clone());
-                }
-            },
-            None => {}
-        }
-    }
+    let mut stored = assets.store(root, outcomes, taken)?;
+    let mut changed_paths = std::mem::take(&mut stored.changed_paths);
 
     let mut imported_files = 0;
     let mut skipped_files = 0;
     let mut renamed_files = 0;
     let mut merged_files = 0;
-    let mut changed_paths = Vec::new();
-    for (fetched, plan) in planned {
-        if plan.reuse {
-            continue;
-        }
-        import_assets::persist_planned(fetched, &assets_dir, &plan.name)?;
-        changed_paths.push(format!("assets/{}", plan.name));
-    }
-    if !url_replacements.is_empty()
-        && let Err(err) = imported_assets.record(root, &url_replacements)
-    {
-        tracing::warn!(?err, "could not record the imported attachments");
-    }
-
     let claimed = entries
         .iter()
         .map(|entry| entry.relative.clone())
@@ -332,7 +464,7 @@ pub fn finalize_import(
         on_progress(processed, total);
     }
 
-    if !url_replacements.is_empty() || !path_replacements.is_empty() {
+    if !stored.replacements.is_empty() || !path_replacements.is_empty() {
         for entry in &mut entries {
             if !is_note_markdown(&entry.relative) {
                 continue;
@@ -343,25 +475,19 @@ pub fn finalize_import(
             // Zip-borne `assets/…` links first: the remote rewrite splices in
             // downloaded assets' final names, which must not be re-mapped.
             let rewritten = import_assets::rewrite_asset_paths(text, &path_replacements);
-            let rewritten =
-                import_assets::rewrite_markdown(&rewritten, &prefixes, &url_replacements);
+            let rewritten = stored.localize(&rewritten);
             if rewritten != text {
                 entry.bytes = rewritten.into_bytes();
             }
         }
     }
 
-    let links = LocalizedLinks {
-        prefixes: &prefixes,
-        replacements: &url_replacements,
-    };
-    let mut notes_missing_assets = Vec::new();
-    let mut missing_urls = HashSet::new();
+    let mut notes = Vec::new();
     for entry in &entries {
         if !is_note_markdown(&entry.relative) {
             continue;
         }
-        let path = match plan_note_entry(root, entry, &mut names, &claimed, &links)? {
+        let path = match plan_note_entry(root, entry, &mut names, &claimed, &stored)? {
             NotePlan::SkipIdentical { relative } => {
                 skipped_files += 1;
                 relative
@@ -400,30 +526,22 @@ pub fn finalize_import(
         };
         // What the graph holds decides, not the export: an earlier import may
         // have downloaded an attachment that failed this time.
-        if !failed_urls.is_empty()
+        if !stored.failed_urls.is_empty()
             && let Ok(text) = fs::read_to_string(resolve(root, &path)?)
         {
-            let missing = import_assets::linked_urls(&text, &prefixes, &failed_urls);
-            if !missing.is_empty() {
-                notes_missing_assets.push(NoteMissingAssets {
-                    path,
-                    count: missing.len(),
-                });
-                missing_urls.extend(missing);
-            }
+            notes.push((path, text));
         }
         processed += 1;
         on_progress(processed, total);
     }
 
-    notes_missing_assets
-        .sort_by(|left, right| (right.count, &left.path).cmp(&(left.count, &right.path)));
+    let (notes_missing_assets, failed_asset_downloads) = stored.missing_from(&notes);
 
     Ok(GraphImportSummary {
         imported_files,
         skipped_files,
-        downloaded_assets,
-        failed_asset_downloads: missing_urls.len(),
+        downloaded_assets: stored.downloaded,
+        failed_asset_downloads,
         notes_missing_assets,
         renamed_files,
         merged_files,
@@ -576,7 +694,7 @@ fn plan_note_entry(
     entry: &ImportEntry,
     names: &mut DirNames,
     claimed: &HashSet<String>,
-    links: &LocalizedLinks<'_>,
+    links: &StoredAssets,
 ) -> AppResult<NotePlan> {
     let target = resolve(root, &entry.relative)?;
     if !target.exists() && !file_occupied(&target) {
@@ -609,19 +727,7 @@ fn plan_note_entry(
     })
 }
 
-/// This import's localized links, to recognize a note an earlier import wrote
-/// while some of its attachments could not be downloaded.
-struct LocalizedLinks<'a> {
-    prefixes: &'a [String],
-    /// Remote URL → local `assets/…` path.
-    replacements: &'a HashMap<String, String>,
-}
-
-impl LocalizedLinks<'_> {
-    fn localize(&self, text: &str) -> String {
-        import_assets::rewrite_markdown(text, self.prefixes, self.replacements)
-    }
-
+impl StoredAssets {
     /// The plan for `imported` when the existing note at `relative` is the same
     /// note, apart from links that an earlier import left remote.
     fn plan_existing(&self, relative: &str, existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
@@ -704,7 +810,7 @@ fn plan_daily_merge(
     relative: &str,
     existing: &[u8],
     imported: &[u8],
-    links: &LocalizedLinks<'_>,
+    links: &StoredAssets,
 ) -> Option<NotePlan> {
     let existing = std::str::from_utf8(existing).ok()?;
     let imported = std::str::from_utf8(imported).ok()?;
@@ -1038,15 +1144,8 @@ mod tests {
     ) -> AppResult<GraphImportSummary> {
         let entries = dedupe_entries(entries)?;
         ensure_has_notes(&entries)?;
-        let prepared = PreparedImport {
-            entries,
-            staging: crate::io::staging_dir(root)?,
-            urls: Vec::new(),
-            prefixes: import_assets::V1_ASSET_URL_PREFIXES
-                .iter()
-                .map(|prefix| (*prefix).to_string())
-                .collect(),
-        };
+        let assets = RemoteAssets::linked_from(root, [], import_assets::V1_ASSET_URL_PREFIXES)?;
+        let prepared = PreparedImport { entries, assets };
         finalize_import(root, prepared, HashMap::new(), |_, _| {})
     }
 
@@ -1919,8 +2018,11 @@ mod tests {
         prefix: &str,
     ) -> AppResult<GraphImportSummary> {
         let prepared = prepare_import_from(root, zip_path, &[prefix])?;
-        let downloads =
-            block_on(prepared.download_assets("Reflect/test", no_cancel(), no_progress()))?;
+        let downloads = block_on(prepared.assets.download(
+            "Reflect/test",
+            no_cancel(),
+            no_progress(),
+        ))?;
         finalize_import(root, prepared, downloads, |_, _| {})
     }
 
@@ -2007,8 +2109,12 @@ mod tests {
         let Some(before) = open_fd_count() else {
             return;
         };
-        let downloads =
-            block_on(prepared.download_assets("Reflect/test", no_cancel(), no_progress())).unwrap();
+        let downloads = block_on(prepared.assets.download(
+            "Reflect/test",
+            no_cancel(),
+            no_progress(),
+        ))
+        .unwrap();
         let Some(after) = open_fd_count() else {
             return;
         };
@@ -2115,7 +2221,7 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let record = Arc::clone(&seen);
 
-        block_on(prepared.download_assets(
+        block_on(prepared.assets.download(
             "Reflect/test",
             no_cancel(),
             Arc::new(move |progress| record.lock().unwrap().push(progress)),
@@ -2148,7 +2254,7 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let record = Arc::clone(&seen);
 
-        block_on(prepared.download_assets(
+        block_on(prepared.assets.download(
             "Reflect/test",
             no_cancel(),
             Arc::new(move |progress| {
@@ -2175,7 +2281,11 @@ mod tests {
         let prepared = prepare_import_from(root.path(), &zip_path, &[&base]).unwrap();
         let cancelled = Arc::new(AtomicBool::new(true));
 
-        let result = block_on(prepared.download_assets("Reflect/test", cancelled, no_progress()));
+        let result = block_on(
+            prepared
+                .assets
+                .download("Reflect/test", cancelled, no_progress()),
+        );
 
         match result.err() {
             Some(AppError::Io { message, .. }) => assert!(message.contains("cancelled")),
@@ -2195,12 +2305,12 @@ mod tests {
         ]);
         let prepared = PreparedImport {
             entries: dedupe_entries(entries).unwrap(),
-            staging: crate::io::staging_dir(root.path()).unwrap(),
-            urls: Vec::new(),
-            prefixes: import_assets::V1_ASSET_URL_PREFIXES
-                .iter()
-                .map(|prefix| (*prefix).to_string())
-                .collect(),
+            assets: RemoteAssets::linked_from(
+                root.path(),
+                [],
+                import_assets::V1_ASSET_URL_PREFIXES,
+            )
+            .unwrap(),
         };
         let mut seen = Vec::new();
 
@@ -2498,6 +2608,99 @@ mod tests {
         assert_eq!(second.notes_missing_assets, expected);
     }
 
+    fn fetch_missing_from(
+        root: &Path,
+        paths: &[&str],
+        prefix: &str,
+    ) -> AppResult<MissingAssetsSummary> {
+        let paths = paths.iter().map(|path| (*path).to_string()).collect();
+        let prepared = prepare_missing_assets_from(root, paths, &[prefix])?;
+        let downloads = block_on(prepared.assets.download(
+            "Reflect/test",
+            no_cancel(),
+            no_progress(),
+        ))?;
+        finalize_missing_assets(root, prepared, downloads, |_, _| {})
+    }
+
+    /// The user can edit, rename and delete notes before trying again.
+    #[test]
+    fn missing_assets_are_filled_into_the_notes_as_they_are_now() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/gone");
+        write_folder(
+            root.path(),
+            &[
+                (
+                    "notes/kitchen.md",
+                    &format!("# Kitchen\n\nMine\n\n![]({base}photo)\n\n![]({base}gone)\n"),
+                ),
+                ("daily/2026-07-04.md", &format!("![]({base}photo)\n")),
+                ("notes/cleaned.md", "I removed the link\n"),
+            ],
+        );
+
+        let summary = fetch_missing_from(
+            root.path(),
+            &[
+                "notes/kitchen.md",
+                "daily/2026-07-04.md",
+                "notes/cleaned.md",
+                "notes/deleted.md",
+            ],
+            &base,
+        )
+        .unwrap();
+
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+        assert_eq!(
+            read("notes/kitchen.md"),
+            format!("# Kitchen\n\nMine\n\n![](assets/photo.png)\n\n![]({base}gone)\n")
+        );
+        assert_eq!(read("daily/2026-07-04.md"), "![](assets/photo.png)\n");
+        assert_eq!(read("notes/cleaned.md"), "I removed the link\n");
+        assert_eq!(fs::read_dir(root.path().join("notes")).unwrap().count(), 2);
+        assert_eq!(
+            summary,
+            MissingAssetsSummary {
+                downloaded_assets: 1,
+                failed_asset_downloads: 1,
+                notes_missing_assets: vec![NoteMissingAssets {
+                    path: "notes/kitchen.md".to_string(),
+                    count: 1,
+                }],
+                changed_paths: vec![
+                    "assets/photo.png".to_string(),
+                    "notes/kitchen.md".to_string(),
+                    "daily/2026-07-04.md".to_string(),
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn missing_assets_outside_the_graph_are_refused() {
+        let root = tempdir().unwrap();
+        assert!(fetch_missing_from(root.path(), &["../secret.md"], "http://127.0.0.1/").is_err());
+    }
+
+    #[test]
+    fn missing_assets_change_nothing_while_offline() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| true);
+        let note = format!("![]({base}photo)\n");
+        write_folder(root.path(), &[("notes/a.md", &note)]);
+
+        let result = fetch_missing_from(root.path(), &["notes/a.md"], &base);
+
+        assert!(matches!(result, Err(AppError::Network { .. })));
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            note
+        );
+        assert!(!root.path().join("assets").exists());
+    }
+
     #[test]
     fn connection_lost_midway_aborts_before_any_write() {
         let root = tempdir().unwrap();
@@ -2569,7 +2772,11 @@ mod tests {
         }
 
         let started = std::time::Instant::now();
-        let result = block_on(prepared.download_assets("Reflect/test", cancelled, no_progress()));
+        let result = block_on(
+            prepared
+                .assets
+                .download("Reflect/test", cancelled, no_progress()),
+        );
 
         assert!(result.is_err());
         // The stalled request alone would take the 60-second read timeout.

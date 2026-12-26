@@ -253,6 +253,7 @@ export {
   createV1ImportService,
   type V1ImportService,
   type V1ImportState,
+  type V1ImportTask,
 } from './graph/v1-import-service.ts'
 export {
   DEFAULT_GRAPH_NAME,

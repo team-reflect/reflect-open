@@ -303,11 +303,25 @@ describe('V1ImportProvider', () => {
     await expect.element(list.getByRole('button', { name: /March 4th, 2024/ })).toBeVisible()
     await expect.element(list.getByRole('button', { name: /not-indexed/ })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Try again' }).click()
-    await vi.waitFor(() => {
-      const imports = core.ipc.calls().filter((call) => call.command === IMPORT_CALL.command)
-      expect(imports).toHaveLength(2)
+    core.ipc.onCommand('graph_import_missing_assets', () => {
+      throw new Error('offline')
     })
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect.element(page.getByText('Download failed')).toBeVisible()
+
+    core.ipc.onCommand('graph_import_missing_assets', () => {
+      return {
+        downloadedAssets: 2,
+        failedAssetDownloads: 1,
+        notesMissingAssets: [{ path: 'notes/kitchen-2.md', count: 1 }],
+        changedPaths: [],
+      }
+    })
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect
+      .element(page.getByText('1,204 files imported, 126 attachments downloaded.'))
+      .toBeVisible()
+    await expectLocatorToHaveCount(list.getByRole('button'), 1)
 
     await list.getByRole('button', { name: /Kitchen renovation/ }).click()
     await expectLocatorToHaveCount(page.getByRole('dialog'), 0)

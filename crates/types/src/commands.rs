@@ -84,6 +84,7 @@ macro_rules! commands {
                 git_push(credential: Option<GitCredential>, generation: u64).await -> PushOutcome,
                 graph_create(path: String) -> GraphInfo,
                 graph_import_reflect_v1(path: String, generation: u64).await -> GraphImportSummary,
+                graph_import_missing_assets(paths: Vec<String>, generation: u64).await -> MissingAssetsSummary,
                 graph_import_cancel() infallible -> (),
                 graph_open(path: String) -> GraphInfo,
                 graph_delete(generation: u64) -> (),
