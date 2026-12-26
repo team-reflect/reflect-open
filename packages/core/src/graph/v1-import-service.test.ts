@@ -353,6 +353,7 @@ describe('V1ImportService', () => {
     await context.settleRetry({
       downloadedAssets: 1,
       notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
+      notesNotFound: [],
       changedPaths: ['assets/photo.png', 'daily/2026-07-04.md'],
     })
 
@@ -374,6 +375,7 @@ describe('V1ImportService', () => {
     await context.settleRetry({
       downloadedAssets: 1,
       notesMissingAssets: [],
+      notesNotFound: [],
       changedPaths: ['assets/plan.pdf', 'notes/a.md'],
     })
     context.service.dismiss()
@@ -409,6 +411,7 @@ describe('V1ImportService', () => {
     await context.settleRetry({
       downloadedAssets: 0,
       notesMissingAssets: [{ path: 'daily/2026-07-04.md', assets: ['photo'] }],
+      notesNotFound: ['notes/a.md'],
       changedPaths: [],
     })
 
@@ -437,6 +440,7 @@ describe('V1ImportService', () => {
     await context.settleRetry({
       downloadedAssets: 1,
       notesMissingAssets: [{ path: 'notes/a.md', assets: ['plan'] }],
+      notesNotFound: [],
       changedPaths: ['assets/photo.png', 'notes/a.md', 'daily/2026-07-04.md'],
     })
 
@@ -450,6 +454,27 @@ describe('V1ImportService', () => {
       },
     })
     detach()
+  })
+
+  it('drops a note that was deleted', async () => {
+    const context = setup()
+    await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
+
+    context.service.retry()
+    await context.settleRetry({
+      downloadedAssets: 0,
+      notesMissingAssets: [{ path: 'daily/2026-07-04.md', assets: ['photo'] }],
+      notesNotFound: ['notes/a.md'],
+      changedPaths: [],
+    })
+
+    expect(context.service.get()).toMatchObject({
+      phase: 'done',
+      summary: {
+        failedAssetDownloads: 1,
+        notesMissingAssets: [{ path: 'daily/2026-07-04.md', assets: ['photo'] }],
+      },
+    })
   })
 
   it('follows a note with missing attachments when its file moves', async () => {

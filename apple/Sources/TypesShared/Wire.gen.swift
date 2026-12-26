@@ -2692,12 +2692,16 @@ public struct MissingAssetsSummary: Codable, Sendable, Equatable {
   public let `downloadedAssets`: UInt64
   /// The notes that still miss attachments, most missing attachments first.
   public let `notesMissingAssets`: [NoteMissingAssets]
+  /// The requested paths that hold no note: it was deleted, or it moved
+  /// before its links were updated.
+  public let `notesNotFound`: [String]
   /// Graph-relative paths written to the open graph.
   public let `changedPaths`: [String]
 
-  public init(`downloadedAssets`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `changedPaths`: [String]) {
+  public init(`downloadedAssets`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `notesNotFound`: [String], `changedPaths`: [String]) {
     self.`downloadedAssets` = `downloadedAssets`
     self.`notesMissingAssets` = `notesMissingAssets`
+    self.`notesNotFound` = `notesNotFound`
     self.`changedPaths` = `changedPaths`
   }
 
@@ -2705,6 +2709,7 @@ public struct MissingAssetsSummary: Codable, Sendable, Equatable {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(`downloadedAssets`, forKey: .`downloadedAssets`)
     try container.encode(`notesMissingAssets`, forKey: .`notesMissingAssets`)
+    try container.encode(`notesNotFound`, forKey: .`notesNotFound`)
     try container.encode(`changedPaths`, forKey: .`changedPaths`)
   }
 }

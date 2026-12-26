@@ -1186,6 +1186,11 @@ export type MissingAssetsSummary = {
   downloadedAssets: number
   /** The notes that still miss attachments, most missing attachments first. */
   notesMissingAssets: Array<NoteMissingAssets>
+  /**
+   * The requested paths that hold no note: it was deleted, or it moved
+   * before its links were updated.
+   */
+  notesNotFound: Array<string>
   /** Graph-relative paths written to the open graph. */
   changedPaths: Array<string>
 }

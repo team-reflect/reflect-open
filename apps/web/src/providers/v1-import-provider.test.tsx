@@ -313,6 +313,7 @@ describe('V1ImportProvider', () => {
       return {
         downloadedAssets: 2,
         notesMissingAssets: [{ path: 'notes/kitchen-2.md', assets: ['quote'] }],
+        notesNotFound: [],
         changedPaths: [],
       }
     })

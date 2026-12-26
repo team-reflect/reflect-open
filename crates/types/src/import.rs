@@ -42,6 +42,9 @@ pub struct MissingAssetsSummary {
     pub downloaded_assets: usize,
     /// The notes that still miss attachments, most missing attachments first.
     pub notes_missing_assets: Vec<NoteMissingAssets>,
+    /// The requested paths that hold no note: it was deleted, or it moved
+    /// before its links were updated.
+    pub notes_not_found: Vec<String>,
     /// Graph-relative paths written to the open graph.
     pub changed_paths: Vec<String>,
 }

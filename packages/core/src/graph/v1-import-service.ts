@@ -152,21 +152,17 @@ class V1ImportServiceImpl implements V1ImportService {
     const paths = incomplete.notesMissingAssets.map((note) => note.path)
     this.#run('attachments', async (generation) => {
       const result = await this.#deps.ipc.call('graph_import_missing_assets', { paths, generation })
-      // `#followMove` keeps the order, so `paths[index]` is where `note` was.
-      const moved = (this.#incomplete?.notesMissingAssets ?? []).map((note, index) => {
-        return { from: paths[index], note }
+      // `#followMove` keeps the order, so this pairs each requested path with
+      // the same note where it is now.
+      const listed = this.#incomplete?.notesMissingAssets ?? []
+      const current = new Map(listed.map((note, index) => [paths[index], note]))
+      const remaining = result.notesMissingAssets.map((note) => {
+        return { ...note, path: current.get(note.path)?.path ?? note.path }
       })
-      // A note that moved before its turn was not updated: keep it listed.
-      const missed = moved.flatMap(({ from, note }) => {
-        const reached =
-          from === note.path ||
-          result.changedPaths.some((path) => path === from) ||
-          result.notesMissingAssets.some(({ path }) => path === from)
-        return reached ? [] : [note]
-      })
-      const remaining = result.notesMissingAssets.map((missing) => {
-        const path = moved.find(({ from }) => from === missing.path)?.note.path ?? missing.path
-        return { ...missing, path }
+      // A note that moved before its turn stays listed; a deleted one does not.
+      const missed = result.notesNotFound.flatMap((path) => {
+        const note = current.get(path)
+        return note === undefined || note.path === path ? [] : [note]
       })
       const notesMissingAssets = [...remaining, ...missed].sort((left, right) => {
         return right.assets.length - left.assets.length || (left.path < right.path ? -1 : 1)

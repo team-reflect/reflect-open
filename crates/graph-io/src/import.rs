@@ -345,6 +345,7 @@ pub fn finalize_missing_assets(
     let mut changed_paths = std::mem::take(&mut stored.changed_paths);
     let total = paths.len();
     let mut notes = Vec::new();
+    let mut notes_not_found = Vec::new();
     for (index, path) in paths.into_iter().enumerate() {
         if let Some(text) = read_note(root, &path)? {
             let localized = stored.localize(&text);
@@ -357,12 +358,15 @@ pub fn finalize_missing_assets(
                 assets: stored.missing_from(&localized),
                 path,
             });
+        } else {
+            notes_not_found.push(path);
         }
         on_progress(index + 1, total);
     }
     Ok(MissingAssetsSummary {
         downloaded_assets: stored.downloaded,
         notes_missing_assets: list_missing(notes),
+        notes_not_found,
         changed_paths,
     })
 }
@@ -2722,6 +2726,7 @@ mod tests {
             MissingAssetsSummary {
                 downloaded_assets: 1,
                 notes_missing_assets: vec![missing("notes/kitchen.md", &base, &["gone"])],
+                notes_not_found: vec!["notes/deleted.md".to_string()],
                 changed_paths: vec![
                     "assets/photo.png".to_string(),
                     "notes/kitchen.md".to_string(),
