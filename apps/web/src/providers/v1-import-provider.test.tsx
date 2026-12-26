@@ -357,7 +357,9 @@ describe('V1ImportProvider', () => {
 
     openNoteWindow.mockResolvedValue(true)
     await note.click({ modifiers: ['ControlOrMeta'] })
-    await vi.waitFor(() => expect(openNoteWindow).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => {
+      expect(openNoteWindow).toHaveBeenCalledExactlyOnceWith('reflect://note/notes%2Fa.md')
+    })
     await sleep(0)
     await expect.element(note).toBeVisible()
 
