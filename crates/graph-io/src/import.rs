@@ -12,6 +12,10 @@
 //! [`PreparedImport::download_assets`] (network, staging writes only), then
 //! [`finalize_import`] (rewrite, atomic writes).
 //!
+//! An attachment that cannot be downloaded leaves its note with the remote
+//! link. Importing the same export again rewrites that link in the existing
+//! note.
+//!
 //! Existing graph files never make an import fail, and are never replaced:
 //! identical files are skipped, a conflicting note lands under a `-2`-style
 //! suffixed name (note links resolve by title, so the filename is free to
@@ -34,7 +38,7 @@ use reflect_graph_paths::{to_slash, to_slash_lossy};
 
 use reflect_types::{AppError, AppResult, GraphImportSummary};
 
-use super::import_assets::{self, DownloadOutcome};
+use super::import_assets::{self, DownloadOutcome, ImportedAssets};
 use super::io::{atomic_write_bytes, file_occupied};
 use super::resolve::resolve;
 
@@ -108,9 +112,10 @@ pub struct PreparedImport {
 
 impl PreparedImport {
     /// Download every remote attachment into the graph's staging directory.
-    /// Transient failures abort (nothing has been written to the graph yet);
-    /// permanent 4xx failures come back as [`DownloadOutcome::Gone`].
-    /// `cancelled` stops the workers between fetches; `on_progress` receives
+    /// An attachment that cannot be fetched comes back as
+    /// [`DownloadOutcome::Unavailable`]; downloads failing across the board
+    /// abort (nothing has been written to the graph yet).
+    /// `cancelled` stops the downloads; `on_progress` receives
     /// `(completed, total)` after each download settles.
     pub async fn download_assets(
         &self,
@@ -224,6 +229,7 @@ pub fn finalize_import(
     } = prepared;
 
     let assets_dir = root.join("assets");
+    let mut imported_assets = ImportedAssets::load(root);
     let mut url_replacements = HashMap::new();
     let mut planned: Vec<(import_assets::FetchedAsset, import_assets::PlannedAssetName)> =
         Vec::new();
@@ -254,7 +260,13 @@ pub fn finalize_import(
                 url_replacements.insert(url.clone(), format!("assets/{}", plan.name));
                 planned.push((fetched, plan));
             }
-            Some(DownloadOutcome::Gone) => failed_asset_downloads += 1,
+            Some(DownloadOutcome::Unavailable) => match imported_assets.local_path(root, url) {
+                Some(path) => {
+                    downloaded_assets += 1;
+                    url_replacements.insert(url.clone(), path);
+                }
+                None => failed_asset_downloads += 1,
+            },
             None => {}
         }
     }
@@ -270,6 +282,11 @@ pub fn finalize_import(
         }
         import_assets::persist_planned(fetched, &assets_dir, &plan.name)?;
         changed_paths.push(format!("assets/{}", plan.name));
+    }
+    if !url_replacements.is_empty()
+        && let Err(err) = imported_assets.record(root, &url_replacements)
+    {
+        tracing::warn!(?err, "could not record the imported attachments");
     }
 
     let claimed = entries
@@ -288,7 +305,10 @@ pub fn finalize_import(
             continue;
         }
         match plan_other_entry(root, entry, &claimed)? {
-            EntryPlan::SkipIdentical => skipped_files += 1,
+            EntryPlan::SkipIdentical { relative } => {
+                skipped_files += 1;
+                record_asset_rename(&mut path_replacements, entry, &relative);
+            }
             EntryPlan::Write { relative, renamed } => {
                 let target = resolve(root, &relative)?;
                 atomic_write_bytes(root, &target, &entry.bytes)?;
@@ -296,10 +316,8 @@ pub fn finalize_import(
                 imported_files += 1;
                 if renamed {
                     renamed_files += 1;
-                    if entry.relative.starts_with("assets/") {
-                        path_replacements.insert(entry.relative.clone(), relative.clone());
-                    }
                 }
+                record_asset_rename(&mut path_replacements, entry, &relative);
                 changed_paths.push(relative);
             }
         }
@@ -326,11 +344,15 @@ pub fn finalize_import(
         }
     }
 
+    let links = LocalizedLinks {
+        prefixes: &prefixes,
+        replacements: &url_replacements,
+    };
     for entry in &entries {
         if !is_note_markdown(&entry.relative) {
             continue;
         }
-        match plan_note_entry(root, entry, &mut names, &claimed)? {
+        match plan_note_entry(root, entry, &mut names, &claimed, &links)? {
             NotePlan::SkipIdentical => skipped_files += 1,
             NotePlan::Write { relative, renamed } => {
                 let target = resolve(root, &relative)?;
@@ -341,6 +363,16 @@ pub fn finalize_import(
                 if renamed {
                     renamed_files += 1;
                 }
+                changed_paths.push(relative);
+            }
+            NotePlan::Relink {
+                relative,
+                localized,
+            } => {
+                let target = resolve(root, &relative)?;
+                atomic_write_bytes(root, &target, &localized)?;
+                super::own_writes::record(root, &relative, &localized);
+                imported_files += 1;
                 changed_paths.push(relative);
             }
             NotePlan::Merge { merged } => {
@@ -390,8 +422,17 @@ enum EntryPlan {
     /// a differing existing file (genuine, filesystem-aliased, or an evicted
     /// iCloud placeholder whose content is unknowable) holds its name.
     Write { relative: String, renamed: bool },
-    /// The entry's bytes are already in the graph; leave the file untouched.
-    SkipIdentical,
+    /// The entry's bytes are already in the graph at `relative`, which is a
+    /// suffixed name when an earlier import renamed it; leave the file untouched.
+    SkipIdentical { relative: String },
+}
+
+/// Remember an asset stored under another name than the export's, so the
+/// imported notes' links can follow it.
+fn record_asset_rename(renames: &mut HashMap<String, String>, entry: &ImportEntry, relative: &str) {
+    if entry.relative.starts_with("assets/") && relative != entry.relative {
+        renames.insert(entry.relative.clone(), relative.to_string());
+    }
 }
 
 enum NotePlan {
@@ -401,8 +442,15 @@ enum NotePlan {
     /// an earlier import already merged into the existing daily note.
     SkipIdentical,
     /// A daily note for this day already exists with different content:
-    /// write `merged` (the existing note plus the imported body) in place.
+    /// write `merged` (the existing note, its attachment links localized, plus
+    /// the imported body) in place.
     Merge { merged: Vec<u8> },
+    /// The note at `relative` is this entry from an earlier import, which left
+    /// links remote that are local now: write `localized` in place.
+    Relink {
+        relative: String,
+        localized: Vec<u8>,
+    },
 }
 
 /// Directory listings cached per parent, to tell a true same-name file from
@@ -467,9 +515,22 @@ fn plan_other_entry(
         });
     }
     if target.is_file() && fs::read(&target)? == entry.bytes {
-        return Ok(EntryPlan::SkipIdentical);
+        return Ok(EntryPlan::SkipIdentical {
+            relative: entry.relative.clone(),
+        });
     }
-    suffixed_plan(root, entry, claimed)
+    let suffixed = probe_suffixes(root, entry, claimed, |relative, existing| {
+        (existing == entry.bytes).then(|| EntryPlan::SkipIdentical {
+            relative: relative.to_string(),
+        })
+    })?;
+    Ok(match suffixed {
+        Suffixed::Existing(plan) => plan,
+        Suffixed::Free(relative) => EntryPlan::Write {
+            relative,
+            renamed: true,
+        },
+    })
 }
 
 /// Decide what writing a note `entry` should do. Same policy as
@@ -482,6 +543,7 @@ fn plan_note_entry(
     entry: &ImportEntry,
     names: &mut DirNames,
     claimed: &HashSet<String>,
+    links: &LocalizedLinks<'_>,
 ) -> AppResult<NotePlan> {
     let target = resolve(root, &entry.relative)?;
     if !target.exists() && !file_occupied(&target) {
@@ -490,28 +552,82 @@ fn plan_note_entry(
             renamed: false,
         });
     }
-    if target.is_file() && fs::read(&target)? == entry.bytes {
-        return Ok(NotePlan::SkipIdentical);
-    }
-    if is_daily_note(&entry.relative) && target.is_file() && names.contains(&target)? {
+    if target.is_file() {
         let existing = fs::read(&target)?;
-        if let Some(plan) = plan_daily_merge(&existing, &entry.bytes) {
+        if let Some(plan) = links.plan_existing(&entry.relative, &existing, &entry.bytes) {
+            return Ok(plan);
+        }
+        if is_daily_note(&entry.relative)
+            && names.contains(&target)?
+            && let Some(plan) = plan_daily_merge(&entry.relative, &existing, &entry.bytes, links)
+        {
             return Ok(plan);
         }
     }
-    match suffixed_plan(root, entry, claimed)? {
-        EntryPlan::Write { relative, renamed } => Ok(NotePlan::Write { relative, renamed }),
-        EntryPlan::SkipIdentical => Ok(NotePlan::SkipIdentical),
+    let suffixed = probe_suffixes(root, entry, claimed, |relative, existing| {
+        links.plan_existing(relative, existing, &entry.bytes)
+    })?;
+    Ok(match suffixed {
+        Suffixed::Existing(plan) => plan,
+        Suffixed::Free(relative) => NotePlan::Write {
+            relative,
+            renamed: true,
+        },
+    })
+}
+
+/// This import's localized links, to recognize a note an earlier import wrote
+/// while some of its attachments could not be downloaded.
+struct LocalizedLinks<'a> {
+    prefixes: &'a [String],
+    /// Remote URL → local `assets/…` path.
+    replacements: &'a HashMap<String, String>,
+}
+
+impl LocalizedLinks<'_> {
+    fn localize(&self, text: &str) -> String {
+        import_assets::rewrite_markdown(text, self.prefixes, self.replacements)
+    }
+
+    /// The plan for `imported` when the existing note at `relative` is the same
+    /// note, apart from links that an earlier import left remote.
+    fn plan_existing(&self, relative: &str, existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
+        if existing == imported {
+            return Some(NotePlan::SkipIdentical);
+        }
+        let existing = std::str::from_utf8(existing).ok()?;
+        let localized = self.localize(existing);
+        (localized.as_bytes() == imported).then(|| relink_plan(relative, existing, localized))
     }
 }
 
-/// Probe `entry.relative`'s `-2`-style suffixed names for a free one (or an
-/// identical existing copy, from an earlier import's rename).
-fn suffixed_plan(
+/// Keep an existing note, with any links that could now be localized.
+fn relink_plan(relative: &str, existing: &str, localized: String) -> NotePlan {
+    if localized == existing {
+        return NotePlan::SkipIdentical;
+    }
+    NotePlan::Relink {
+        relative: relative.to_string(),
+        localized: localized.into_bytes(),
+    }
+}
+
+/// What probing an entry's `-2`-style suffixed names found first.
+enum Suffixed<P> {
+    /// An existing copy of the entry, from an earlier import's rename.
+    Existing(P),
+    /// A free name.
+    Free(String),
+}
+
+/// Probe `entry.relative`'s suffixed names. `plan_copy` receives each existing
+/// file's path and bytes, and returns a plan when it is a copy of the entry.
+fn probe_suffixes<P>(
     root: &Path,
     entry: &ImportEntry,
     claimed: &HashSet<String>,
-) -> AppResult<EntryPlan> {
+    plan_copy: impl Fn(&str, &[u8]) -> Option<P>,
+) -> AppResult<Suffixed<P>> {
     for suffix in 2..MAX_RENAME_PROBES {
         let candidate = suffixed_relative(&entry.relative, suffix);
         if claimed.contains(&candidate) {
@@ -519,18 +635,17 @@ fn suffixed_plan(
         }
         let candidate_target = resolve(root, &candidate)?;
         if candidate_target.exists() {
-            if candidate_target.is_file() && fs::read(&candidate_target)? == entry.bytes {
-                return Ok(EntryPlan::SkipIdentical);
+            if candidate_target.is_file()
+                && let Some(plan) = plan_copy(&candidate, &fs::read(&candidate_target)?)
+            {
+                return Ok(Suffixed::Existing(plan));
             }
             continue;
         }
         if file_occupied(&candidate_target) {
             continue;
         }
-        return Ok(EntryPlan::Write {
-            relative: candidate,
-            renamed: true,
-        });
+        return Ok(Suffixed::Free(candidate));
     }
     Err(AppError::io(format!(
         "import could not find a collision-free name for {}",
@@ -546,16 +661,22 @@ fn suffixed_plan(
 /// note keeps its identity) and its leading H1 (both apps render the day as
 /// an H1 first line, so appending it verbatim would repeat the date heading
 /// mid-note). An empty remainder, or one the existing note already contains
-/// (a re-import after an earlier merge), skips instead, so the merge is
-/// idempotent.
-fn plan_daily_merge(existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
+/// (a re-import after an earlier merge), only localizes the existing links, so
+/// the merge is idempotent.
+fn plan_daily_merge(
+    relative: &str,
+    existing: &[u8],
+    imported: &[u8],
+    links: &LocalizedLinks<'_>,
+) -> Option<NotePlan> {
     let existing = std::str::from_utf8(existing).ok()?;
     let imported = std::str::from_utf8(imported).ok()?;
+    let localized = links.localize(existing);
     let body = without_leading_h1(without_frontmatter(imported)).trim();
-    if body.is_empty() || existing.contains(body) {
-        return Some(NotePlan::SkipIdentical);
+    if body.is_empty() || localized.contains(body) {
+        return Some(relink_plan(relative, existing, localized));
     }
-    let merged = format!("{}\n\n{}\n", existing.trim_end(), body);
+    let merged = format!("{}\n\n{}\n", localized.trim_end(), body);
     Some(NotePlan::Merge {
         merged: merged.into_bytes(),
     })
@@ -871,6 +992,39 @@ mod tests {
                         );
                     }
                 }
+            }
+        });
+        base
+    }
+
+    /// Serve a PNG for every path, except that `drops(path, attempt)` closes
+    /// the connection unanswered (attempts count from 1 per path).
+    fn serve_dropping(drops: impl Fn(&str, usize) -> bool + Send + 'static) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut attempts = HashMap::<String, usize>::new();
+            while let Ok((stream, _)) = listener.accept() {
+                let mut reader = BufReader::new(stream);
+                let mut request_line = String::new();
+                let _ = reader.read_line(&mut request_line);
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).is_err() || header.trim().is_empty() {
+                        break;
+                    }
+                }
+                let path = request_line.split_whitespace().nth(1).unwrap_or("");
+                let attempt = attempts.entry(path.to_string()).or_default();
+                *attempt += 1;
+                if drops(path, *attempt) {
+                    continue;
+                }
+                let _ = write!(
+                    reader.into_inner(),
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: image/png\r\nContent-Length: {}\r\n\r\n{path}",
+                    path.len()
+                );
             }
         });
         base
@@ -1726,6 +1880,329 @@ mod tests {
     }
 
     #[test]
+    fn dropped_download_is_retried() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, attempt| attempt <= 2);
+        let zip_path = root.path().join("export.zip");
+        write_zip(
+            &zip_path,
+            &[("notes/a.md", format!("![]({base}photo)\n").as_str())],
+        );
+
+        let summary = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        assert_eq!(summary.downloaded_assets, 1);
+        assert_eq!(summary.failed_asset_downloads, 0);
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            "![](assets/photo.png)\n"
+        );
+    }
+
+    /// One attachment that never downloads must not stop the import, and
+    /// importing again once it does download finishes the notes in place.
+    #[test]
+    fn failing_download_keeps_its_link_until_the_next_import() {
+        let root = tempdir().unwrap();
+        let broken = Arc::new(AtomicBool::new(true));
+        let still_broken = Arc::clone(&broken);
+        let base =
+            serve_dropping(move |path, _| path == "/broken" && still_broken.load(Ordering::SeqCst));
+        let zip_path = root.path().join("export.zip");
+        let markdown = format!("![]({base}photo)\n\n![]({base}broken)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/a.md", markdown.as_str()),
+                ("daily/2026-07-04.md", markdown.as_str()),
+                ("daily/2026-07-05.md", markdown.as_str()),
+            ],
+        );
+        fs::create_dir_all(root.path().join("daily")).unwrap();
+        fs::write(root.path().join("daily/2026-07-05.md"), "Mine\n").unwrap();
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+
+        let first = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        assert_eq!(first.downloaded_assets, 1);
+        assert_eq!(first.failed_asset_downloads, 1);
+        let partial = format!("![](assets/photo.png)\n\n![]({base}broken)\n");
+        assert_eq!(read("notes/a.md"), partial);
+        assert_eq!(read("daily/2026-07-04.md"), partial);
+        assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{partial}"));
+
+        broken.store(false, Ordering::SeqCst);
+        let second = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        assert_eq!(second.failed_asset_downloads, 0);
+        assert_eq!(second.renamed_files, 0);
+        let complete = "![](assets/photo.png)\n\n![](assets/broken.png)\n";
+        assert_eq!(read("notes/a.md"), complete);
+        assert_eq!(read("daily/2026-07-04.md"), complete);
+        assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{complete}"));
+        assert!(!root.path().join("notes/a-2.md").exists());
+    }
+
+    /// Different attachments can fail on each import. The notes must still be
+    /// recognized, keep what is local, and never go back to a remote link.
+    #[test]
+    fn imports_with_different_failures_complete_the_same_notes() {
+        let root = tempdir().unwrap();
+        let broken = Arc::new(Mutex::new("/b"));
+        let still_broken = Arc::clone(&broken);
+        let base = serve_dropping(move |path, _| path == *still_broken.lock().unwrap());
+        let zip_path = root.path().join("export.zip");
+        let markdown = format!("![]({base}a) and ![]({base}b)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/new.md", markdown.as_str()),
+                ("notes/renamed.md", markdown.as_str()),
+                ("daily/2026-07-05.md", markdown.as_str()),
+            ],
+        );
+        for path in ["notes/renamed.md", "daily/2026-07-05.md"] {
+            let target = root.path().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, "Mine\n").unwrap();
+        }
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+        let partial = format!("![](assets/a.png) and ![]({base}b)\n");
+        assert_eq!(read("notes/new.md"), partial);
+        assert_eq!(read("notes/renamed-2.md"), partial);
+        assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{partial}"));
+
+        *broken.lock().unwrap() = "/a";
+        let complete = "![](assets/a.png) and ![](assets/b.png)\n";
+        for expected_changes in [4, 0] {
+            let summary = import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+            // The three notes and `assets/b.png`, then nothing.
+            assert_eq!(summary.changed_paths.len(), expected_changes);
+            assert_eq!(read("notes/new.md"), complete);
+            assert_eq!(read("notes/renamed.md"), "Mine\n");
+            assert_eq!(read("notes/renamed-2.md"), complete);
+            assert_eq!(read("daily/2026-07-05.md"), format!("Mine\n\n{complete}"));
+            assert_eq!(fs::read_dir(root.path().join("notes")).unwrap().count(), 3);
+        }
+    }
+
+    /// An edited copy is the user's own text: it is never relinked.
+    #[test]
+    fn edited_copies_are_left_alone() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| false);
+        let zip_path = root.path().join("export.zip");
+        let markdown = format!("![]({base}a)\n");
+        write_zip(&zip_path, &[("notes/a.md", markdown.as_str())]);
+        fs::create_dir_all(root.path().join("notes")).unwrap();
+        let edited = format!("{markdown}\nMy edit\n");
+        fs::write(root.path().join("notes/a.md"), "Mine\n").unwrap();
+        fs::write(root.path().join("notes/a-2.md"), &edited).unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+        assert_eq!(read("notes/a.md"), "Mine\n");
+        assert_eq!(read("notes/a-2.md"), edited);
+        assert_eq!(read("notes/a-3.md"), "![](assets/a.png)\n");
+    }
+
+    /// The zip's image was renamed by an earlier import. A repeat import must
+    /// keep pointing at that copy, not at the user's image of the same name.
+    #[test]
+    fn reimporting_after_an_asset_rename_is_idempotent() {
+        let root = tempdir().unwrap();
+        fs::create_dir_all(root.path().join("assets")).unwrap();
+        fs::write(root.path().join("assets/pic.png"), "mine").unwrap();
+        let export = [
+            ("notes/a.md", "![](assets/pic.png)\n"),
+            ("assets/pic.png", "exported"),
+        ];
+
+        import_entries_into_graph(root.path(), entries(&export)).unwrap();
+        let second = import_entries_into_graph(root.path(), entries(&export)).unwrap();
+
+        assert_eq!(second.skipped_files, 2);
+        assert!(second.changed_paths.is_empty(), "{second:?}");
+        assert_eq!(
+            fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
+            "![](assets/pic-2.png)\n"
+        );
+    }
+
+    /// The user's own image is not the export's failed attachment, even when
+    /// the text around both is the same.
+    #[test]
+    fn failed_attachment_is_not_mistaken_for_a_local_image() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/broken");
+        let zip_path = root.path().join("export.zip");
+        let broken = format!("![]({base}broken)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/a.md", broken.as_str()),
+                ("daily/2026-07-05.md", broken.as_str()),
+                ("notes/other.md", format!("![]({base}photo)\n").as_str()),
+            ],
+        );
+        for path in ["notes/a.md", "daily/2026-07-05.md"] {
+            let target = root.path().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, "![](assets/mine.png)\n").unwrap();
+        }
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+        assert_eq!(
+            read("daily/2026-07-05.md"),
+            format!("![](assets/mine.png)\n\n{broken}")
+        );
+        assert_eq!(read("notes/a.md"), "![](assets/mine.png)\n");
+        assert_eq!(read("notes/a-2.md"), broken);
+    }
+
+    /// A damaged record must not turn an attachment link into a note link.
+    #[test]
+    fn download_record_only_points_into_assets() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/broken");
+        let zip_path = root.path().join("export.zip");
+        let broken = format!("![]({base}broken)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/a.md", broken.as_str()),
+                ("notes/other.md", format!("![]({base}photo)\n").as_str()),
+            ],
+        );
+        fs::create_dir_all(root.path().join("notes")).unwrap();
+        fs::create_dir_all(root.path().join(".reflect")).unwrap();
+        fs::write(root.path().join("notes/mine.md"), "Mine\n").unwrap();
+        let key = reflect_utils::sha256_hex(format!("{base}broken").as_bytes());
+        fs::write(
+            root.path().join(".reflect/imported-assets.json"),
+            format!(r#"{{"{key}":"notes/mine.md"}}"#),
+        )
+        .unwrap();
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let note = fs::read_to_string(root.path().join("notes/a.md")).unwrap();
+        assert_eq!(note, broken);
+    }
+
+    /// The record of downloads lives in the graph, so it must not hold the
+    /// attachments' access keys.
+    #[test]
+    fn download_record_holds_no_urls() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| false);
+        let zip_path = root.path().join("export.zip");
+        write_zip(
+            &zip_path,
+            &[("notes/a.md", format!("![]({base}a?key=secret)\n").as_str())],
+        );
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let record = fs::read_to_string(root.path().join(".reflect/imported-assets.json")).unwrap();
+        assert!(record.contains("assets/a.png"), "{record}");
+        assert!(!record.contains("secret"), "{record}");
+    }
+
+    #[test]
+    fn connection_lost_midway_aborts_before_any_write() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path != "/photo");
+        let zip_path = root.path().join("export.zip");
+        // Downloads run from the last link to the first, so the photo succeeds.
+        let markdown = (0..import_assets::MAX_FAILURES_IN_A_ROW + 6)
+            .map(|index| format!("![]({base}lost-{index})\n"))
+            .chain([format!("![]({base}photo)\n")])
+            .collect::<String>();
+        write_zip(&zip_path, &[("notes/a.md", markdown.as_str())]);
+
+        let result = import_zip_downloading_from(root.path(), &zip_path, &base);
+
+        assert!(matches!(result.unwrap_err(), AppError::Network { .. }));
+        assert!(!root.path().join("notes/a.md").exists());
+        assert!(!root.path().join("assets").exists());
+    }
+
+    /// A request that fails for good is not an answer from the host.
+    #[test]
+    fn redirect_loops_abort_when_nothing_downloads() {
+        let root = tempdir().unwrap();
+        let looping: (&str, &str, &str, &[u8]) = ("/loop", "302 Found", "Location: /loop\r\n", b"");
+        let base = serve(vec![looping], usize::MAX);
+        let zip_path = root.path().join("export.zip");
+        write_zip(
+            &zip_path,
+            &[("notes/a.md", format!("![]({base}loop)\n").as_str())],
+        );
+
+        let result = import_zip_downloading_from(root.path(), &zip_path, &base);
+
+        assert!(matches!(result.unwrap_err(), AppError::Network { .. }));
+        assert!(!root.path().join("notes/a.md").exists());
+    }
+
+    /// A download that never finishes must not hold up a cancel or an abort.
+    fn assert_stops_despite_a_stalled_download(broken_links: usize, cancel: bool) {
+        let root = tempdir().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut stalled = Vec::new();
+            while let Ok((stream, _)) = listener.accept() {
+                let mut reader = BufReader::new(stream);
+                let mut request_line = String::new();
+                let _ = reader.read_line(&mut request_line);
+                if request_line.contains("/stalled") {
+                    stalled.push(reader);
+                }
+            }
+        });
+        let zip_path = root.path().join("export.zip");
+        // Downloads run from the last link to the first.
+        let markdown = (0..broken_links)
+            .map(|index| format!("![]({base}broken-{index})\n"))
+            .chain([format!("![]({base}stalled)\n")])
+            .collect::<String>();
+        write_zip(&zip_path, &[("notes/a.md", markdown.as_str())]);
+        let prepared = prepare_zip_import_from(root.path(), &zip_path, &[&base]).unwrap();
+        let cancelled = no_cancel();
+        if cancel {
+            let cancelled = Arc::clone(&cancelled);
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                cancelled.store(true, Ordering::SeqCst);
+            });
+        }
+
+        let started = std::time::Instant::now();
+        let result = block_on(prepared.download_assets("Reflect/test", cancelled, no_progress()));
+
+        assert!(result.is_err());
+        // The stalled request alone would take the 60-second read timeout.
+        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    }
+
+    #[test]
+    fn cancel_does_not_wait_for_a_stalled_download() {
+        assert_stops_despite_a_stalled_download(0, true);
+    }
+
+    #[test]
+    fn outage_abort_does_not_wait_for_a_stalled_download() {
+        assert_stops_despite_a_stalled_download(import_assets::MAX_FAILURES_IN_A_ROW, false);
+    }
+
+    #[test]
     fn unreachable_asset_host_aborts_before_any_write() {
         let root = tempdir().unwrap();
         // Bind then drop, so the port refuses connections.
@@ -1738,7 +2215,11 @@ mod tests {
 
         let result = import_zip_downloading_from(root.path(), &zip_path, &base);
 
-        assert!(matches!(result.unwrap_err(), AppError::Network { .. }));
+        match result.unwrap_err() {
+            // The dialog shows this message, and the URL holds an access key.
+            AppError::Network { message } => assert!(!message.contains("http"), "{message}"),
+            other => panic!("expected a network error, got {other:?}"),
+        }
         assert!(!root.path().join("daily/2026-07-04.md").exists());
     }
 

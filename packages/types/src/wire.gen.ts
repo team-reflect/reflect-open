@@ -1152,8 +1152,8 @@ export type GraphImportSummary = {
    */
   downloadedAssets: number
   /**
-   * Remote attachments that are permanently gone (4xx); their notes keep
-   * the remote link.
+   * Remote attachments that are gone or kept failing to download; their
+   * notes keep the remote link.
    */
   failedAssetDownloads: number
   /**

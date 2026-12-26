@@ -13,8 +13,8 @@ pub struct GraphImportSummary {
     /// Remote attachments now stored locally under `assets/` (whether newly
     /// written or already present from an earlier import).
     pub downloaded_assets: usize,
-    /// Remote attachments that are permanently gone (4xx); their notes keep
-    /// the remote link.
+    /// Remote attachments that are gone or kept failing to download; their
+    /// notes keep the remote link.
     pub failed_asset_downloads: usize,
     /// Zip files written under a `-2`-style suffixed name because their own
     /// name is held by a differing existing file — a genuine same-name file,
