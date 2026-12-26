@@ -38,7 +38,7 @@ use reflect_graph_paths::{to_slash, to_slash_lossy};
 
 use reflect_types::{AppError, AppResult, GraphImportSummary};
 
-use super::import_assets::{self, DownloadOutcome, ExportedText};
+use super::import_assets::{self, DownloadOutcome, ImportedAssets};
 use super::io::{atomic_write_bytes, file_occupied};
 use super::resolve::resolve;
 
@@ -229,6 +229,7 @@ pub fn finalize_import(
     } = prepared;
 
     let assets_dir = root.join("assets");
+    let mut imported_assets = ImportedAssets::load(root);
     let mut url_replacements = HashMap::new();
     let mut planned: Vec<(import_assets::FetchedAsset, import_assets::PlannedAssetName)> =
         Vec::new();
@@ -259,7 +260,13 @@ pub fn finalize_import(
                 url_replacements.insert(url.clone(), format!("assets/{}", plan.name));
                 planned.push((fetched, plan));
             }
-            Some(DownloadOutcome::Unavailable) => failed_asset_downloads += 1,
+            Some(DownloadOutcome::Unavailable) => match imported_assets.local_path(root, url) {
+                Some(path) => {
+                    downloaded_assets += 1;
+                    url_replacements.insert(url.clone(), path);
+                }
+                None => failed_asset_downloads += 1,
+            },
             None => {}
         }
     }
@@ -275,6 +282,11 @@ pub fn finalize_import(
         }
         import_assets::persist_planned(fetched, &assets_dir, &plan.name)?;
         changed_paths.push(format!("assets/{}", plan.name));
+    }
+    if !url_replacements.is_empty()
+        && let Err(err) = imported_assets.record(root, &url_replacements)
+    {
+        tracing::warn!(?err, "could not record the imported attachments");
     }
 
     let claimed = entries
@@ -568,7 +580,7 @@ fn plan_note_entry(
 /// while some of its attachments could not be downloaded.
 struct LocalizedLinks<'a> {
     prefixes: &'a [String],
-    /// Remote URL → downloaded `assets/…` path.
+    /// Remote URL → local `assets/…` path.
     replacements: &'a HashMap<String, String>,
 }
 
@@ -578,17 +590,14 @@ impl LocalizedLinks<'_> {
     }
 
     /// The plan for `imported` when the existing note at `relative` is the same
-    /// note, whichever of its attachments each import managed to download.
+    /// note, apart from links that an earlier import left remote.
     fn plan_existing(&self, relative: &str, existing: &[u8], imported: &[u8]) -> Option<NotePlan> {
         if existing == imported {
             return Some(NotePlan::SkipIdentical);
         }
         let existing = std::str::from_utf8(existing).ok()?;
-        let imported = std::str::from_utf8(imported).ok()?;
         let localized = self.localize(existing);
-        ExportedText::new(imported, self.prefixes)
-            .matches(&localized)
-            .then(|| relink_plan(relative, existing, localized))
+        (localized.as_bytes() == imported).then(|| relink_plan(relative, existing, localized))
     }
 }
 
@@ -664,7 +673,7 @@ fn plan_daily_merge(
     let imported = std::str::from_utf8(imported).ok()?;
     let localized = links.localize(existing);
     let body = without_leading_h1(without_frontmatter(imported)).trim();
-    if body.is_empty() || ExportedText::new(body, links.prefixes).is_in(&localized) {
+    if body.is_empty() || localized.contains(body) {
         return Some(relink_plan(relative, existing, localized));
     }
     let merged = format!("{}\n\n{}\n", localized.trim_end(), body);
@@ -2021,6 +2030,58 @@ mod tests {
             fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
             "![](assets/pic-2.png)\n"
         );
+    }
+
+    /// The user's own image is not the export's failed attachment, even when
+    /// the text around both is the same.
+    #[test]
+    fn failed_attachment_is_not_mistaken_for_a_local_image() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|path, _| path == "/broken");
+        let zip_path = root.path().join("export.zip");
+        let broken = format!("![]({base}broken)\n");
+        write_zip(
+            &zip_path,
+            &[
+                ("notes/a.md", broken.as_str()),
+                ("daily/2026-07-05.md", broken.as_str()),
+                ("notes/other.md", format!("![]({base}photo)\n").as_str()),
+            ],
+        );
+        for path in ["notes/a.md", "daily/2026-07-05.md"] {
+            let target = root.path().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, "![](assets/mine.png)\n").unwrap();
+        }
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let read = |path: &str| fs::read_to_string(root.path().join(path)).unwrap();
+        assert_eq!(
+            read("daily/2026-07-05.md"),
+            format!("![](assets/mine.png)\n\n{broken}")
+        );
+        assert_eq!(read("notes/a.md"), "![](assets/mine.png)\n");
+        assert_eq!(read("notes/a-2.md"), broken);
+    }
+
+    /// The record of downloads lives in the graph, so it must not hold the
+    /// attachments' access keys.
+    #[test]
+    fn download_record_holds_no_urls() {
+        let root = tempdir().unwrap();
+        let base = serve_dropping(|_, _| false);
+        let zip_path = root.path().join("export.zip");
+        write_zip(
+            &zip_path,
+            &[("notes/a.md", format!("![]({base}a?key=secret)\n").as_str())],
+        );
+
+        import_zip_downloading_from(root.path(), &zip_path, &base).unwrap();
+
+        let record = fs::read_to_string(root.path().join(".reflect/imported-assets.json")).unwrap();
+        assert!(record.contains("assets/a.png"), "{record}");
+        assert!(!record.contains("secret"), "{record}");
     }
 
     #[test]

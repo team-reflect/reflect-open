@@ -15,13 +15,17 @@
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reflect_types::{AppError, AppResult};
+use reflect_utils::sha256_hex;
 use tokio::task::JoinSet;
+
+use super::io::{atomic_write_bytes, file_occupied};
+use super::resolve::resolve;
 
 /// Only asset links on Reflect Classic's storage hosts are localized; every
 /// other URL in the export is an ordinary link and imports untouched.
@@ -149,54 +153,48 @@ pub fn rewrite_markdown<P: AsRef<str>>(
     result
 }
 
-/// Exported note text to look for in the graph. A link that is still remote
-/// after this import's downloads also matches a local `assets/…` path: an
-/// earlier import may have downloaded what this one could not.
-pub struct ExportedText<'a> {
-    text: &'a str,
-    remote: Vec<RemoteSpan>,
+/// Which local file each downloaded attachment became, kept in the graph across
+/// imports. When a download fails, an import reuses the file an earlier one
+/// saved. Without the record, a repeat import can only leave the remote link.
+#[derive(Default)]
+pub struct ImportedAssets {
+    /// SHA-256 of the remote URL → `assets/…` path. Hashed because the URL holds
+    /// the attachment's access key.
+    paths: HashMap<String, String>,
 }
 
-impl<'a> ExportedText<'a> {
-    pub fn new<P: AsRef<str>>(text: &'a str, prefixes: &[P]) -> Self {
-        Self {
-            text,
-            remote: scan_remote_spans(text, prefixes),
+impl ImportedAssets {
+    pub fn load(root: &Path) -> Self {
+        let paths = match std::fs::read(imported_assets_file(root)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|err| {
+                tracing::warn!(%err, "ignoring an unreadable record of imported attachments");
+                HashMap::new()
+            }),
+            Err(_) => HashMap::new(),
+        };
+        Self { paths }
+    }
+
+    /// The local path of an attachment from an earlier import, if it is still there.
+    pub fn local_path(&self, root: &Path, url: &str) -> Option<String> {
+        let path = self.paths.get(&sha256_hex(url.as_bytes()))?;
+        let target = resolve(root, path).ok()?;
+        (target.is_file() || file_occupied(&target)).then(|| path.clone())
+    }
+
+    /// Add this import's downloads (URL → `assets/…` path) and save.
+    pub fn record(&mut self, root: &Path, downloads: &HashMap<String, String>) -> AppResult<()> {
+        for (url, path) in downloads {
+            self.paths.insert(sha256_hex(url.as_bytes()), path.clone());
         }
+        let bytes = serde_json::to_vec(&self.paths).map_err(|err| AppError::io(err.to_string()))?;
+        atomic_write_bytes(root, &imported_assets_file(root), &bytes)?;
+        Ok(())
     }
+}
 
-    pub fn matches(&self, existing: &str) -> bool {
-        self.strip_from(existing) == Some("")
-    }
-
-    pub fn is_in(&self, existing: &str) -> bool {
-        let opening = self
-            .remote
-            .first()
-            .map_or(self.text, |span| &self.text[..span.start]);
-        existing
-            .match_indices(opening)
-            .any(|(start, _)| self.strip_from(&existing[start..]).is_some())
-    }
-
-    /// What follows this text at the start of `existing`, or `None` when
-    /// `existing` starts with something else.
-    fn strip_from<'b>(&self, existing: &'b str) -> Option<&'b str> {
-        let mut rest = existing;
-        let mut from = 0;
-        for span in &self.remote {
-            rest = rest.strip_prefix(&self.text[from..span.start])?;
-            rest = match rest.strip_prefix(&self.text[span.start..span.end]) {
-                Some(rest) => rest,
-                // The characters `sanitize_asset_file_name` leaves in a name.
-                None => rest
-                    .strip_prefix("assets/")?
-                    .trim_start_matches(|ch: char| ch.is_alphanumeric() || matches!(ch, '-' | '.')),
-            };
-            from = span.end;
-        }
-        rest.strip_prefix(&self.text[from..])
-    }
+fn imported_assets_file(root: &Path) -> PathBuf {
+    root.join(".reflect").join("imported-assets.json")
 }
 
 /// Replace graph-relative `assets/…` references in `markdown` per
@@ -684,7 +682,7 @@ pub fn plan_asset_name(
             continue;
         }
         let target = assets_dir.join(&candidate);
-        if !target.exists() && !super::io::file_occupied(&target) {
+        if !target.exists() && !file_occupied(&target) {
             return Ok(PlannedAssetName {
                 name: candidate,
                 reuse: false,
