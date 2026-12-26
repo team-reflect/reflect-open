@@ -6,17 +6,19 @@ use serde::Serialize;
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphImportSummary {
-    /// Zip files newly written to the open graph.
+    /// Export files newly written to the open graph.
     pub imported_files: usize,
-    /// Zip files already present with identical bytes, left untouched.
+    /// Export files already present with identical bytes, left untouched.
     pub skipped_files: usize,
     /// Remote attachments now stored locally under `assets/` (whether newly
     /// written or already present from an earlier import).
     pub downloaded_assets: usize,
-    /// Remote attachments that are gone or kept failing to download; their
-    /// notes keep the remote link.
+    /// Remote attachments that are gone or kept failing to download, and that
+    /// imported notes still link. One saved by an earlier import is not counted.
     pub failed_asset_downloads: usize,
-    /// Zip files written under a `-2`-style suffixed name because their own
+    /// The notes that link those attachments, most missing attachments first.
+    pub notes_missing_assets: Vec<NoteMissingAssets>,
+    /// Export files written under a `-2`-style suffixed name because their own
     /// name is held by a differing existing file — a genuine same-name file,
     /// or one the filesystem merely aliases to the same path
     /// (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
@@ -30,6 +32,16 @@ pub struct GraphImportSummary {
     /// Graph-relative paths written to the open graph (new files and merged
     /// daily notes).
     pub changed_paths: Vec<String>,
+}
+
+/// An imported note that still links attachments that failed to download.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteMissingAssets {
+    /// The note's graph-relative path after any rename or merge.
+    pub path: String,
+    /// How many of its attachments are missing.
+    pub count: usize,
 }
 
 /// Which phase of the import a progress tick belongs to.
@@ -50,4 +62,9 @@ pub struct GraphImportProgress {
     pub stage: GraphImportStage,
     pub done: usize,
     pub total: usize,
+    /// Bytes received so far, so a large file still shows movement. Zero while
+    /// writing.
+    pub downloaded_bytes: u64,
+    /// Downloads that failed and are being tried again. Zero while writing.
+    pub retrying: usize,
 }

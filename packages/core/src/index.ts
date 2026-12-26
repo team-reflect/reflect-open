@@ -232,8 +232,10 @@ export {
   type NoteCreateOutcome,
   type GraphImportProgress,
   type GraphImportSummary,
+  type NoteMissingAssets,
   type WindowBootstrap,
 } from './graph/schemas.ts'
+export { formatBytes } from './lib/format-bytes.ts'
 export { type WindowEventName, type WindowEvents } from '@reflect/types'
 export { type EmbedMediaService } from './embeds/embed-media-service.ts'
 

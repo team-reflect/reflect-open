@@ -2635,17 +2635,19 @@ public enum SweepScope: String, CaseIterable, Codable, Sendable, Equatable {
 
 /// Summary returned to the settings UI after an import completes.
 public struct GraphImportSummary: Codable, Sendable, Equatable {
-  /// Zip files newly written to the open graph.
+  /// Export files newly written to the open graph.
   public let `importedFiles`: UInt64
-  /// Zip files already present with identical bytes, left untouched.
+  /// Export files already present with identical bytes, left untouched.
   public let `skippedFiles`: UInt64
   /// Remote attachments now stored locally under `assets/` (whether newly
   /// written or already present from an earlier import).
   public let `downloadedAssets`: UInt64
-  /// Remote attachments that are gone or kept failing to download; their
-  /// notes keep the remote link.
+  /// Remote attachments that are gone or kept failing to download, and that
+  /// imported notes still link. One saved by an earlier import is not counted.
   public let `failedAssetDownloads`: UInt64
-  /// Zip files written under a `-2`-style suffixed name because their own
+  /// The notes that link those attachments, most missing attachments first.
+  public let `notesMissingAssets`: [NoteMissingAssets]
+  /// Export files written under a `-2`-style suffixed name because their own
   /// name is held by a differing existing file — a genuine same-name file,
   /// or one the filesystem merely aliases to the same path
   /// (case-insensitive APFS folds `Füße.md`/`füsse.md`/`füße.md` together;
@@ -2660,11 +2662,12 @@ public struct GraphImportSummary: Codable, Sendable, Equatable {
   /// daily notes).
   public let `changedPaths`: [String]
 
-  public init(`importedFiles`: UInt64, `skippedFiles`: UInt64, `downloadedAssets`: UInt64, `failedAssetDownloads`: UInt64, `renamedFiles`: UInt64, `mergedFiles`: UInt64, `changedPaths`: [String]) {
+  public init(`importedFiles`: UInt64, `skippedFiles`: UInt64, `downloadedAssets`: UInt64, `failedAssetDownloads`: UInt64, `notesMissingAssets`: [NoteMissingAssets], `renamedFiles`: UInt64, `mergedFiles`: UInt64, `changedPaths`: [String]) {
     self.`importedFiles` = `importedFiles`
     self.`skippedFiles` = `skippedFiles`
     self.`downloadedAssets` = `downloadedAssets`
     self.`failedAssetDownloads` = `failedAssetDownloads`
+    self.`notesMissingAssets` = `notesMissingAssets`
     self.`renamedFiles` = `renamedFiles`
     self.`mergedFiles` = `mergedFiles`
     self.`changedPaths` = `changedPaths`
@@ -2676,9 +2679,29 @@ public struct GraphImportSummary: Codable, Sendable, Equatable {
     try container.encode(`skippedFiles`, forKey: .`skippedFiles`)
     try container.encode(`downloadedAssets`, forKey: .`downloadedAssets`)
     try container.encode(`failedAssetDownloads`, forKey: .`failedAssetDownloads`)
+    try container.encode(`notesMissingAssets`, forKey: .`notesMissingAssets`)
     try container.encode(`renamedFiles`, forKey: .`renamedFiles`)
     try container.encode(`mergedFiles`, forKey: .`mergedFiles`)
     try container.encode(`changedPaths`, forKey: .`changedPaths`)
+  }
+}
+
+/// An imported note that still links attachments that failed to download.
+public struct NoteMissingAssets: Codable, Sendable, Equatable {
+  /// The note's graph-relative path after any rename or merge.
+  public let `path`: String
+  /// How many of its attachments are missing.
+  public let `count`: UInt64
+
+  public init(`path`: String, `count`: UInt64) {
+    self.`path` = `path`
+    self.`count` = `count`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`count`, forKey: .`count`)
   }
 }
 
@@ -2696,11 +2719,18 @@ public struct GraphImportProgress: Codable, Sendable, Equatable {
   public let `stage`: GraphImportStage
   public let `done`: UInt64
   public let `total`: UInt64
+  /// Bytes received so far, so a large file still shows movement. Zero while
+  /// writing.
+  public let `downloadedBytes`: UInt64
+  /// Downloads that failed and are being tried again. Zero while writing.
+  public let `retrying`: UInt64
 
-  public init(`stage`: GraphImportStage, `done`: UInt64, `total`: UInt64) {
+  public init(`stage`: GraphImportStage, `done`: UInt64, `total`: UInt64, `downloadedBytes`: UInt64, `retrying`: UInt64) {
     self.`stage` = `stage`
     self.`done` = `done`
     self.`total` = `total`
+    self.`downloadedBytes` = `downloadedBytes`
+    self.`retrying` = `retrying`
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -2708,6 +2738,8 @@ public struct GraphImportProgress: Codable, Sendable, Equatable {
     try container.encode(`stage`, forKey: .`stage`)
     try container.encode(`done`, forKey: .`done`)
     try container.encode(`total`, forKey: .`total`)
+    try container.encode(`downloadedBytes`, forKey: .`downloadedBytes`)
+    try container.encode(`retrying`, forKey: .`retrying`)
   }
 }
 
@@ -3472,6 +3504,23 @@ public struct NoteId: Codable, Sendable, Equatable {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(`path`, forKey: .`path`)
     try container.encode(`id`, forKey: .`id`)
+  }
+}
+
+/// One note's title.
+public struct NoteTitle: Codable, Sendable, Equatable {
+  public let `path`: String
+  public let `title`: String
+
+  public init(`path`: String, `title`: String) {
+    self.`path` = `path`
+    self.`title` = `title`
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(`path`, forKey: .`path`)
+    try container.encode(`title`, forKey: .`title`)
   }
 }
 

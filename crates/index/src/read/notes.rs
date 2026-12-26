@@ -6,8 +6,8 @@ use rusqlite::{Connection, Row};
 use sea_query::{Expr, ExprTrait, Func, Order, Query};
 
 use reflect_types::{
-    AppResult, EmbeddableNote, NoteFileFacts, NoteId, NotePrivacy, NoteRow, PinnedNoteRow,
-    TemplateEntry,
+    AppResult, EmbeddableNote, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTitle,
+    PinnedNoteRow, TemplateEntry,
 };
 
 use crate::schema::{Aliases, EmbeddingChunks, NoteEmails, Notes, Tags};
@@ -123,6 +123,23 @@ pub(crate) fn note_ids(conn: &Connection, paths: &[String]) -> AppResult<Vec<Not
             Ok(NoteId {
                 path: row.get(0)?,
                 id: row.get(1)?,
+            })
+        },
+    )
+}
+
+/// The title of each indexed path in `paths`.
+pub(crate) fn note_titles(conn: &Connection, paths: &[String]) -> AppResult<Vec<NoteTitle>> {
+    sql::query(
+        conn,
+        Query::select()
+            .columns([Notes::Path, Notes::Title])
+            .from(Notes::Table)
+            .and_where(Expr::col(Notes::Path).in_subquery(sql::json_values(paths)?)),
+        |row| {
+            Ok(NoteTitle {
+                path: row.get(0)?,
+                title: row.get(1)?,
             })
         },
     )

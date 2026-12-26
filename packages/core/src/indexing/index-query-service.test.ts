@@ -82,6 +82,19 @@ describe('getNoteIdsByPath', () => {
   })
 })
 
+describe('getNoteTitlesByPath', () => {
+  it('reads the titles of the indexed paths only', async () => {
+    const database = seeded([
+      { path: 'notes/a.md', markdown: '# Kitchen renovation\n' },
+      { path: 'notes/b.md', markdown: '# Other\n' },
+    ])
+
+    await expect(
+      createIndexQueryService({ database }).getNoteTitlesByPath(['notes/a.md', 'notes/gone.md']),
+    ).resolves.toEqual(new Map([['notes/a.md', 'Kitchen renovation']]))
+  })
+})
+
 describe('getIndexedFileFactsByPath', () => {
   it('reads the stored hash and mtime of the indexed paths only', async () => {
     const database = seeded([{ path: 'notes/a.md', markdown: '# A\n', mtime: 42 }])

@@ -42,19 +42,18 @@ impl Core {
         open_graph(&self.graph, &root)
     }
 
-    /// Command: import a user-selected Reflect Classic export `.zip` into the open
-    /// graph. The export already has the graph folder shape, so this extracts
-    /// safe entries directly under the current root. Existing files are never
-    /// replaced and never fail the import: identical files skip, conflicting
-    /// notes rename, conflicting daily notes merge. A repeat import also
-    /// points attachment links an earlier import left remote at the files it
-    /// downloaded. Attachments on Firebase
-    /// Storage or Reflect's asset CDN are downloaded into `assets/` first and
-    /// the links rewritten, so the graph outlives Reflect Classic's
-    /// infrastructure. Progress is emitted as `import:progress` events, and
+    /// Command: import a user-selected Reflect Classic export (the `.zip` or its
+    /// unzipped folder) into the open graph. The export already has the graph
+    /// folder shape, so this extracts safe entries directly under the current
+    /// root. Existing files are never replaced and never fail the import:
+    /// identical files skip, conflicting notes rename, conflicting daily notes
+    /// merge. A repeat import also points attachment links an earlier import
+    /// left remote at the files it downloaded. Attachments on Firebase Storage
+    /// or Reflect's asset CDN are downloaded into `assets/` first and the links
+    /// rewritten, so the graph outlives Reflect Classic's infrastructure. Progress is emitted as `import:progress` events, and
     /// [`Core::graph_import_cancel`] aborts the run before anything lands in
     /// the graph.
-    pub async fn graph_import_reflect_v1_zip(
+    pub async fn graph_import_reflect_v1(
         &self,
         path: String,
         generation: u64,
@@ -65,13 +64,17 @@ impl Core {
         // second import starting mid-run would clear a cancel meant for the
         // first and race its writes.
         let _running = cancel.begin()?;
-        let prepared = import::prepare_zip_import(&root, Path::new(&path))?;
+        let prepared = import::prepare_import(&root, Path::new(&path))?;
         if prepared.remote_asset_count() > 0 {
             emit_import_progress(
                 self.host(),
-                GraphImportStage::Downloading,
-                0,
-                prepared.remote_asset_count(),
+                GraphImportProgress {
+                    stage: GraphImportStage::Downloading,
+                    done: 0,
+                    total: prepared.remote_asset_count(),
+                    downloaded_bytes: 0,
+                    retrying: 0,
+                },
             );
         }
         let download_host = Arc::clone(&self.host);
@@ -80,12 +83,16 @@ impl Core {
             .download_assets(
                 &user_agent,
                 cancel.flag(),
-                Arc::new(move |done, total| {
+                Arc::new(move |progress| {
                     emit_import_progress(
                         download_host.as_ref(),
-                        GraphImportStage::Downloading,
-                        done,
-                        total,
+                        GraphImportProgress {
+                            stage: GraphImportStage::Downloading,
+                            done: progress.settled,
+                            total: progress.total,
+                            downloaded_bytes: progress.received_bytes,
+                            retrying: progress.retrying,
+                        },
                     );
                 }),
             )
@@ -103,7 +110,16 @@ impl Core {
                 let step = (total / 100).max(1);
                 if done == total || done >= last_emitted + step {
                     last_emitted = done;
-                    emit_import_progress(self.host(), GraphImportStage::Writing, done, total);
+                    emit_import_progress(
+                        self.host(),
+                        GraphImportProgress {
+                            stage: GraphImportStage::Writing,
+                            done,
+                            total,
+                            downloaded_bytes: 0,
+                            retrying: 0,
+                        },
+                    );
                 }
             })
         })?;
@@ -525,8 +541,8 @@ impl Core {
     }
 }
 
-fn emit_import_progress(host: &dyn Host, stage: GraphImportStage, done: usize, total: usize) {
-    if let Ok(payload) = serde_json::to_value(GraphImportProgress { stage, done, total }) {
+fn emit_import_progress(host: &dyn Host, progress: GraphImportProgress) {
+    if let Ok(payload) = serde_json::to_value(progress) {
         host.emit("import:progress", payload);
     }
 }

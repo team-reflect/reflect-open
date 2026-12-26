@@ -13,12 +13,12 @@
 //! board (offline, or an outage) does the whole import abort, *before any
 //! graph write*, so the user can run it again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use reflect_types::{AppError, AppResult};
 use reflect_utils::sha256_hex;
@@ -200,6 +200,19 @@ fn imported_assets_file(root: &Path) -> PathBuf {
     root.join(".reflect").join("imported-assets.json")
 }
 
+/// The URLs of `urls` that the note `markdown` links.
+pub fn linked_urls<P: AsRef<str>>(
+    markdown: &str,
+    prefixes: &[P],
+    urls: &HashSet<String>,
+) -> HashSet<String> {
+    scan_remote_spans(markdown, prefixes)
+        .into_iter()
+        .map(|span| span.url)
+        .filter(|url| urls.contains(url))
+        .collect()
+}
+
 /// Replace graph-relative `assets/…` references in `markdown` per
 /// `replacements` (old relative path → new relative path), for a zip-borne
 /// asset that lands under a suffixed name. Only spans opening a
@@ -256,6 +269,74 @@ impl From<reqwest::Error> for FetchError {
     }
 }
 
+/// Where the downloads stand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DownloadProgress {
+    /// Downloads that finished or were given up on.
+    pub settled: usize,
+    pub total: usize,
+    /// Bytes received so far, over every attempt.
+    pub received_bytes: u64,
+    /// Downloads that failed at least once and have not settled yet.
+    pub retrying: usize,
+}
+
+pub type OnDownloadProgress = Arc<dyn Fn(DownloadProgress) + Send + Sync>;
+
+/// The shortest time between two reports that only carry more bytes.
+const BYTES_REPORT_INTERVAL: Duration = Duration::from_millis(250);
+
+/// The [`DownloadProgress`] the workers share. Reports go out under the lock,
+/// so they arrive in order.
+struct ProgressReporter {
+    state: Mutex<(DownloadProgress, Instant)>,
+    on_progress: OnDownloadProgress,
+}
+
+impl ProgressReporter {
+    fn new(total: usize, on_progress: OnDownloadProgress) -> Self {
+        let progress = DownloadProgress {
+            total,
+            ..DownloadProgress::default()
+        };
+        Self {
+            state: Mutex::new((progress, Instant::now())),
+            on_progress,
+        }
+    }
+
+    fn update(&self, min_interval: Duration, change: impl FnOnce(&mut DownloadProgress)) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        let (progress, reported_at) = &mut *state;
+        change(progress);
+        if reported_at.elapsed() >= min_interval {
+            *reported_at = Instant::now();
+            (self.on_progress)(*progress);
+        }
+    }
+
+    fn received(&self, bytes: usize) {
+        self.update(BYTES_REPORT_INTERVAL, |progress| {
+            progress.received_bytes += bytes as u64;
+        });
+    }
+
+    fn retry_started(&self) {
+        self.update(Duration::ZERO, |progress| progress.retrying += 1);
+    }
+
+    fn settled(&self, retried: bool) {
+        self.update(Duration::ZERO, |progress| {
+            progress.settled += 1;
+            if retried {
+                progress.retrying -= 1;
+            }
+        });
+    }
+}
+
 /// What the download workers have settled so far.
 #[derive(Default)]
 struct Downloads {
@@ -304,19 +385,19 @@ fn downloads_unreachable() -> AppError {
 /// fails, in which case nothing survives (the staged temp files delete on
 /// drop) and the import can be retried.
 /// `cancelled` stops the downloads and also returns an error, so a cancelled
-/// import never proceeds to writes; `on_progress` receives
-/// `(settled, total)` after each URL resolves.
+/// import never proceeds to writes; `on_progress` hears about every settled URL
+/// and every retry, and about received bytes a few times a second.
 pub async fn download_remote_assets(
     staging: &Path,
     urls: Vec<String>,
     user_agent: &str,
     cancelled: Arc<AtomicBool>,
-    on_progress: Arc<dyn Fn(usize, usize) + Send + Sync>,
+    on_progress: OnDownloadProgress,
 ) -> AppResult<HashMap<String, DownloadOutcome>> {
     if urls.is_empty() {
         return Ok(HashMap::new());
     }
-    let total = urls.len();
+    let reporter = Arc::new(ProgressReporter::new(urls.len(), on_progress));
     let client = reflect_utils::http::client_builder()
         .redirect(reqwest::redirect::Policy::limited(5))
         .connect_timeout(CONNECT_TIMEOUT)
@@ -332,7 +413,7 @@ pub async fn download_remote_assets(
         let queue = Arc::clone(&queue);
         let results = Arc::clone(&results);
         let cancelled = Arc::clone(&cancelled);
-        let on_progress = Arc::clone(&on_progress);
+        let reporter = Arc::clone(&reporter);
         let client = client.clone();
         let staging = staging.to_path_buf();
         tasks.spawn(async move {
@@ -340,24 +421,21 @@ pub async fn download_remote_assets(
                 let Some(url) = next_url(&queue, &results, &cancelled) else {
                     return;
                 };
-                let result = fetch_asset_with_retries(&client, &url, &staging).await;
-                let settled = {
+                let (result, retried) =
+                    fetch_asset_with_retries(&client, &url, &staging, &reporter).await;
+                {
                     let Ok(mut results) = results.lock() else {
                         return;
                     };
-                    if let Ok(downloads) = results.as_mut()
-                        && let Err(err) = downloads.settle(url, result)
-                    {
+                    let Ok(downloads) = results.as_mut() else {
+                        return;
+                    };
+                    if let Err(err) = downloads.settle(url, result) {
                         *results = Err(err);
+                        return;
                     }
-                    results
-                        .as_ref()
-                        .map(|downloads| downloads.outcomes.len())
-                        .ok()
-                };
-                if let Some(settled) = settled {
-                    on_progress(settled, total);
                 }
+                reporter.settled(retried);
             }
         });
     }
@@ -407,25 +485,35 @@ fn next_url(
     queue.lock().ok()?.pop()
 }
 
-/// [`fetch_asset`], retrying transient failures until [`RETRY_DELAYS`] runs out.
+/// [`fetch_asset`], retrying transient failures until [`RETRY_DELAYS`] runs
+/// out. Also returns whether it had to retry.
 async fn fetch_asset_with_retries(
     client: &reqwest::Client,
     url: &str,
     staging: &Path,
-) -> Result<DownloadOutcome, FetchError> {
+    reporter: &ProgressReporter,
+) -> (Result<DownloadOutcome, FetchError>, bool) {
+    let mut retried = false;
     for delay in RETRY_DELAYS {
-        match fetch_asset(client, url, staging).await {
-            Err(FetchError::Transient) => tokio::time::sleep(delay).await,
-            settled => return settled,
+        match fetch_asset(client, url, staging, reporter).await {
+            Err(FetchError::Transient) => {
+                if !retried {
+                    retried = true;
+                    reporter.retry_started();
+                }
+                tokio::time::sleep(delay).await;
+            }
+            settled => return (settled, retried),
         }
     }
-    fetch_asset(client, url, staging).await
+    (fetch_asset(client, url, staging, reporter).await, retried)
 }
 
 async fn fetch_asset(
     client: &reqwest::Client,
     url: &str,
     staging: &Path,
+    reporter: &ProgressReporter,
 ) -> Result<DownloadOutcome, FetchError> {
     let mut response = client.get(url).send().await?;
     let status = response.status();
@@ -442,6 +530,7 @@ async fn fetch_asset(
     let mut file = tempfile::NamedTempFile::new_in(staging)?;
     while let Some(chunk) = response.chunk().await? {
         file.as_file_mut().write_all(&chunk)?;
+        reporter.received(chunk.len());
     }
     file.as_file().sync_all()?;
     Ok(DownloadOutcome::Fetched(FetchedAsset {

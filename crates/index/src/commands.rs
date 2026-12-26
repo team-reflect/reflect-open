@@ -7,9 +7,9 @@ use rusqlite::Connection;
 use reflect_types::{
     AppError, AppResult, Backlink, BacklinkPage, BacklinkSourceCursor, ChatConversation,
     ChatMessageRow, ChunkHit, DailyNoteRow, EmbeddableNote, GraphStats, IndexCommit, IndexTouch,
-    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NotePrivacy, NoteRow, PinnedNoteRow,
-    SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote, WikiCandidates,
-    WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
+    IndexedNote, MovedNoteAddress, NoteFileFacts, NoteId, NotePrivacy, NoteRow, NoteTitle,
+    PinnedNoteRow, SearchHitRow, SearchRequest, TagFacet, TaskRead, TemplateEntry, VisitedNote,
+    WikiCandidates, WikiClaimMatch, WikiKeyWinner, WikiTitleCandidate, WikiWinningAlias,
 };
 
 use reflect_types::events::IndexCommitted;
@@ -178,6 +178,11 @@ impl<'a> IndexCommands<'a> {
     /// The frontmatter `id` of each indexed path in `paths`.
     fn index_note_ids(&self, paths: Vec<String>) -> AppResult<Vec<NoteId>> {
         self.read(|conn| read::notes::note_ids(conn, &paths))
+    }
+
+    /// The title of each indexed path in `paths`.
+    fn index_note_titles(&self, paths: Vec<String>) -> AppResult<Vec<NoteTitle>> {
+        self.read(|conn| read::notes::note_titles(conn, &paths))
     }
 
     /// The path of a uniformly random note.

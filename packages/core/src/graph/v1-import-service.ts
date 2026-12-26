@@ -1,3 +1,4 @@
+import type { NoteMoveService } from '../documents/note-move-service.ts'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import { errorMessage } from '../errors.ts'
@@ -18,12 +19,14 @@ import {
 export const IMPORT_PROGRESS_EVENT = 'import:progress'
 
 /**
- * Where the Reflect Classic import stands. `running.progress` is null until the
- * first native progress tick (the zip is being read); `cancelling` means the
+ * Where the Reflect Classic import stands. `idle.incomplete` is the summary of
+ * the last finished import when attachments are missing from it.
+ * `running.progress` is null until the first native progress tick (the export
+ * is being read); `cancelling` means the
  * user asked to stop and the native side is winding down.
  */
 export type V1ImportState =
-  | { phase: 'idle' }
+  | { phase: 'idle'; incomplete: GraphImportSummary | null }
   | { phase: 'running'; progress: GraphImportProgress | null; cancelling: boolean }
   | { phase: 'done'; summary: GraphImportSummary }
   | { phase: 'failed'; message: string }
@@ -40,9 +43,15 @@ export type V1ImportState =
  */
 export interface V1ImportService extends Store<V1ImportState> {
   /**
-   * Kick off an import of the chosen `.zip`; ignored while one runs and while no graph is open.
+   * Kick off an import of the chosen `.zip` or unzipped folder; ignored while
+   * one runs and while no graph is open.
    */
-  start(zipPath: string): void
+  start(exportPath: string): void
+  /**
+   * Import the same export as the finished (done/failed) import again. What is
+   * already in the graph is skipped, and missing attachments are filled in.
+   */
+  retry(): void
   /**
    * Ask the running import to stop. The import aborts only before its write
    * phase, so nothing lands in the graph; later, it finishes.
@@ -52,6 +61,11 @@ export interface V1ImportService extends Store<V1ImportState> {
    * Clear a finished (done/failed) import back to idle.
    */
   dismiss(): void
+  /**
+   * Go from idle back to the done state of the last import that missed
+   * attachments; ignored without one.
+   */
+  showIncomplete(): void
   /**
    * The workspace that shows this import is up. The returned function tells
    * the service it went away: a running import is cancelled and its result
@@ -64,16 +78,30 @@ export interface V1ImportServiceDeps {
   readonly ipc: IpcBridgeService
   readonly fileChanges: FileChangeService
   readonly graphSession: GraphSessionService
+  readonly noteMove: NoteMoveService
   readonly clock: ClockService
   readonly logger: LoggerService
 }
 
+/**
+ * A finished import with missing attachments, and the export to retry it from.
+ */
+interface IncompleteImport {
+  exportPath: string
+  summary: GraphImportSummary
+}
+
 class V1ImportServiceImpl implements V1ImportService {
   readonly #deps: V1ImportServiceDeps
-  readonly #state = new WritableStore<V1ImportState>({ phase: 'idle' })
+  readonly #state = new WritableStore<V1ImportState>({ phase: 'idle', incomplete: null })
   readonly get = this.#state.get
   readonly subscribe = this.#state.subscribe
   #running = false
+  /**
+   * The export of the import the state is about, for {@link retry}.
+   */
+  #exportPath: string | null = null
+  #incomplete: IncompleteImport | null = null
   #cancelRequested = false
   // When the workspace goes away mid-import (graph switch, app teardown),
   // nobody can show the result, so the work stops too. `attached` also gates
@@ -86,7 +114,7 @@ class V1ImportServiceImpl implements V1ImportService {
     this.#deps = deps
   }
 
-  start(zipPath: string): void {
+  start(exportPath: string): void {
     const { ipc, graphSession } = this.#deps
     const startedFor = graphSession.get().graph
     if (this.#running || startedFor === null) {
@@ -94,6 +122,7 @@ class V1ImportServiceImpl implements V1ImportService {
     }
     this.#running = true
     this.#cancelRequested = false
+    this.#exportPath = exportPath
     this.#state.set({ phase: 'running', progress: null, cancelling: false })
     const unlisten = this.#subscribeProgress((progress) => {
       const state = this.#state.get()
@@ -103,8 +132,8 @@ class V1ImportServiceImpl implements V1ImportService {
     })
     void (async () => {
       try {
-        const summary = await ipc.call('graph_import_reflect_v1_zip', {
-          path: zipPath,
+        const summary = await ipc.call('graph_import_reflect_v1', {
+          path: exportPath,
           generation: startedFor.generation,
         })
         const current = graphSession.get().graph
@@ -116,23 +145,31 @@ class V1ImportServiceImpl implements V1ImportService {
         ) {
           this.#markOwnWrites(summary)
           graphSession.refreshIndex()
+          this.#incomplete = summary.notesMissingAssets.length > 0 ? { exportPath, summary } : null
           this.#state.set({ phase: 'done', summary })
         } else {
-          this.#state.set({ phase: 'idle' })
+          this.#setIdle()
         }
       } catch (caught: unknown) {
         // A rejection after the user hit Cancel is the cancellation itself,
         // not a failure worth surfacing.
-        this.#state.set(
-          this.#cancelRequested
-            ? { phase: 'idle' }
-            : { phase: 'failed', message: errorMessage(caught) },
-        )
+        if (this.#cancelRequested) {
+          this.#setIdle()
+        } else {
+          this.#state.set({ phase: 'failed', message: errorMessage(caught) })
+        }
       } finally {
         this.#running = false
         unlisten()
       }
     })()
+  }
+
+  retry(): void {
+    const { phase } = this.#state.get()
+    if ((phase === 'done' || phase === 'failed') && this.#exportPath !== null) {
+      this.start(this.#exportPath)
+    }
   }
 
   cancel(): void {
@@ -149,17 +186,60 @@ class V1ImportServiceImpl implements V1ImportService {
 
   dismiss(): void {
     if (this.#state.get().phase !== 'running') {
-      this.#state.set({ phase: 'idle' })
+      this.#setIdle()
+    }
+  }
+
+  showIncomplete(): void {
+    if (this.#state.get().phase === 'idle' && this.#incomplete !== null) {
+      this.#exportPath = this.#incomplete.exportPath
+      this.#state.set({ phase: 'done', summary: this.#incomplete.summary })
     }
   }
 
   attach(): Unlisten {
     this.#attached = true
+    const unlistenMoved = this.#deps.noteMove.onMoved((from, to) => {
+      this.#followMove(from, to)
+    })
     return () => {
       this.#attached = false
+      unlistenMoved()
       if (this.#running) {
         void this.#cancelNative()
       }
+    }
+  }
+
+  #setIdle(): void {
+    this.#state.set({ phase: 'idle', incomplete: this.#incomplete?.summary ?? null })
+  }
+
+  /**
+   * Keep the notes with missing attachments openable: retitling a note moves
+   * its file.
+   */
+  #followMove(from: string, to: string): void {
+    const incomplete = this.#incomplete
+    if (incomplete === null) {
+      return
+    }
+    const { notesMissingAssets } = incomplete.summary
+    if (!notesMissingAssets.some((note) => note.path === from)) {
+      return
+    }
+    const summary = {
+      ...incomplete.summary,
+      notesMissingAssets: notesMissingAssets.map((note) => {
+        return note.path === from ? { ...note, path: to } : note
+      }),
+    }
+    this.#incomplete = { ...incomplete, summary }
+    const state = this.#state.get()
+    if (state.phase === 'idle') {
+      this.#setIdle()
+    } else if (state.phase === 'done') {
+      this.#state.set({ phase: 'done', summary })
     }
   }
 

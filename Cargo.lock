@@ -4335,6 +4335,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "walkdir",
  "xattr",
  "zip",
 ]
