@@ -30,7 +30,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -322,11 +322,12 @@ fn prepare_missing_assets_from(
     Ok(PreparedMissingAssets { paths, assets })
 }
 
-/// The note's text, or `None` when it was deleted since the import.
+/// The note's text, or `None` when there is none to scan for links: the note
+/// was deleted, or it is not UTF-8.
 fn read_note(root: &Path, path: &str) -> AppResult<Option<String>> {
     match fs::read_to_string(resolve(root, path)?) {
         Ok(text) => Ok(Some(text)),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) => Ok(None),
         Err(err) => Err(err.into()),
     }
 }
@@ -529,7 +530,7 @@ pub fn finalize_import(
         };
         // What the graph holds decides, not the export: an earlier import may
         // have downloaded an attachment that failed this time.
-        if let Ok(text) = fs::read_to_string(resolve(root, &path)?) {
+        if let Some(text) = read_note(root, &path)? {
             notes.push(NoteMissingAssets {
                 assets: stored.missing_from(&text),
                 path,
@@ -2770,6 +2771,18 @@ mod tests {
             fs::read_to_string(root.path().join("notes/a.md")).unwrap(),
             format!("![](assets/photo.png)\n\n![]({base}new)\n")
         );
+    }
+
+    /// A note that cannot be read must not look like one with nothing missing.
+    #[test]
+    fn only_a_missing_or_binary_note_reads_as_none() {
+        let root = tempdir().unwrap();
+        fs::create_dir_all(root.path().join("notes/folder.md")).unwrap();
+        fs::write(root.path().join("notes/binary.md"), [0xff, 0xfe]).unwrap();
+
+        assert_eq!(read_note(root.path(), "notes/gone.md").unwrap(), None);
+        assert_eq!(read_note(root.path(), "notes/binary.md").unwrap(), None);
+        assert!(read_note(root.path(), "notes/folder.md").is_err());
     }
 
     #[test]

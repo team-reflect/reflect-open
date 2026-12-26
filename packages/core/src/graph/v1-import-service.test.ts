@@ -430,7 +430,7 @@ describe('V1ImportService', () => {
     detach()
   })
 
-  it('follows a note that moves after its attachments are updated', async () => {
+  it('follows a note that moves between its update and the result', async () => {
     const context = setup()
     const detach = context.service.attach()
     await context.finish('/tmp/reflect-v1.zip', INCOMPLETE)
@@ -452,6 +452,13 @@ describe('V1ImportService', () => {
         failedAssetDownloads: 1,
         notesMissingAssets: [{ path: 'notes/kitchen.md', assets: ['plan'] }],
       },
+    })
+
+    // And once the result is in.
+    context.noteMove.followHealedMove('notes/kitchen.md', 'notes/renovation.md')
+    expect(context.service.get()).toMatchObject({
+      phase: 'done',
+      summary: { notesMissingAssets: [{ path: 'notes/renovation.md', assets: ['plan'] }] },
     })
     detach()
   })
