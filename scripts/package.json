@@ -9,6 +9,6 @@
   "devDependencies": {
     "@ocavue/tsconfig": "^0.7.1",
     "@types/node": "^24.0.0",
-    "appium-remote-debugger": "^19.0.0"
+    "appium-remote-debugger": "^19.1.51"
   }
 }

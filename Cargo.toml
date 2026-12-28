@@ -54,16 +54,16 @@ reflect-utils = { path = "crates/utils" }
 
 # Third-party crates
 android-native-keyring-store = "2.0.0"
-apple-native-keyring-store = "1.0.2"
+apple-native-keyring-store = "1.0.3"
 base64 = "0.23.1"
 block2 = "0.6.2"
 # The library only: the default `clap` feature builds the CLI.
 cbindgen = { version = "0.29.4", default-features = false }
-clap = "4.6.8"
+clap = "4.6.10"
 console_error_panic_hook = "0.1.7"
 core-foundation = "0.10.1"
 darling = "0.24.1"
-dbus-secret-service-keyring-store = "1.0.1"
+dbus-secret-service-keyring-store = "1.1.0"
 dirs = "7.0.0"
 dispatch2 = "0.3.1"
 expect-test = "1.5.1"
@@ -74,15 +74,15 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 git2 = { version = "0.22.0", default-features = false, features = ["cred", "vendored-libgit2"] }
 git2-rustls = { path = "crates/git2-rustls" }
 git2-ssh = { path = "crates/git2-ssh" }
-http-range-header = "1.0.0"
+http-range-header = "1.1.0"
 ident_case = "1.0.1"
-ignore = "0.4.34"
+ignore = "0.4.35"
 image = { version = "0.25.10", default-features = false }
 infer = "0.22.0"
-js-sys = "0.3.103"
+js-sys = "0.3.107"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-jni = "0.22.4"
-keyring-core = "1.0.1"
+jni = "0.22.5"
+keyring-core = "1.1.0"
 # The default features add OpenMP and llama.cpp's `common` library, which the
 # embedding runtime does not use.
 llama-cpp-2 = { version = "0.1.161", default-features = false }
@@ -102,9 +102,9 @@ proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 quote = "1.0.47"
 proptest = "1.12.0"
 pulldown-cmark = "0.13.6"
-rand = "0.10.4"
+rand = "0.10.5"
 reconcile-text = "0.15.1"
-regex = "1.13.1"
+regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = [
   "http2",
   "rustls-no-provider",
@@ -113,9 +113,9 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
-saphyr = "0.4.0"
+saphyr = "0.4.1"
 sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
 sqlite-vec = "0.1.9"
@@ -134,15 +134,15 @@ tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-window-state = "2.5.1"
 tempfile = "3.27.0"
-tokio = "1.54.1"
-tracing = "0.1.44"
+tokio = "1.55.0"
+tracing = "0.1.45"
 trash = "5.4.2"
 unicode-normalization = "0.1.26"
 ureq = { version = "3.6.0", default-features = false }
 url = "2.5.9"
 urlpattern = "0.6.0"
 uuid = { version = "1.29.3", features = ["v4"] }
-walkdir = "2.5.0"
+walkdir = "2.5.1"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-cli-support = "0.2.130"
 windows-native-keyring-store = "1.1.0"

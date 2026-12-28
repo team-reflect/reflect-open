@@ -2,7 +2,7 @@
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
-activity = "1.13.0"
+activity = "1.13.1"
 webkit = "1.18.0"
 junit = "4.13.2"
 detekt = "2.0.0-alpha.7"
