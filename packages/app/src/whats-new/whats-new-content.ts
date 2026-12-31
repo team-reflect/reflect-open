@@ -38,6 +38,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
+      id: 'sync-folder-compatibility',
+      title: 'Works better with Nextcloud and Syncthing',
+      body: 'Reflect now keeps its local index and history out of a notes folder that Nextcloud or Syncthing syncs.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
+    {
       id: 'today-shortcut-focus',
       title: 'Cursor in today’s note',
       body: 'Fixed a bug where going to today while already on today left the editor without a cursor.',
