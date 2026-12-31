@@ -1,5 +1,5 @@
-//! The graph root's `.sync-exclude.lst`: the ignore file that the Nextcloud
-//! and ownCloud desktop clients read from a synced folder.
+//! The graph root's ignore files for file-sync clients: `.sync-exclude.lst`
+//! (Nextcloud and ownCloud desktop clients) and `.stignore` (Syncthing).
 
 use std::fs;
 use std::io::Write;
@@ -7,16 +7,22 @@ use std::path::Path;
 
 use reflect_types::AppResult;
 
-pub const FILE_NAME: &str = ".sync-exclude.lst";
+pub const FILE_NAMES: [&str; 2] = [".sync-exclude.lst", ".stignore"];
 
 const DEFAULT_PATTERNS: [&str; 2] = [".reflect", ".git"];
 
 /// Add the patterns that keep `.reflect/` and `.git/` out of a file-sync
 /// client. Existing lines stay as they are.
 pub fn ensure_defaults(root: &Path) -> AppResult<()> {
-    let path = root.join(FILE_NAME);
-    let existing = match fs::symlink_metadata(&path) {
-        Ok(metadata) if metadata.file_type().is_file() => fs::read_to_string(&path)?,
+    for name in FILE_NAMES {
+        ensure_patterns(&root.join(name))?;
+    }
+    Ok(())
+}
+
+fn ensure_patterns(path: &Path) -> AppResult<()> {
+    let existing = match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_file() => fs::read_to_string(path)?,
         Ok(_) => return Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error.into()),
@@ -32,7 +38,7 @@ pub fn ensure_defaults(root: &Path) -> AppResult<()> {
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&path)?;
+        .open(path)?;
     if !existing.is_empty() && !existing.ends_with('\n') {
         writeln!(file)?;
     }
@@ -47,15 +53,22 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    const FILE_NAME: &str = ".sync-exclude.lst";
+
     fn read(root: &Path) -> String {
         fs::read_to_string(root.join(FILE_NAME)).unwrap()
     }
 
     #[test]
-    fn creates_the_file_with_the_defaults() {
+    fn creates_each_file_with_the_defaults() {
         let dir = tempdir().unwrap();
         ensure_defaults(dir.path()).unwrap();
-        assert_eq!(read(dir.path()), ".reflect\n.git\n");
+        for name in FILE_NAMES {
+            assert_eq!(
+                fs::read_to_string(dir.path().join(name)).unwrap(),
+                ".reflect\n.git\n"
+            );
+        }
     }
 
     #[test]
