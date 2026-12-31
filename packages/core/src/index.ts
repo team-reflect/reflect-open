@@ -232,8 +232,10 @@ export {
   type NoteCreateOutcome,
   type GraphImportProgress,
   type GraphImportSummary,
+  type NoteMissingAssets,
   type WindowBootstrap,
 } from './graph/schemas.ts'
+export { formatBytes } from './lib/format-bytes.ts'
 export { type WindowEventName, type WindowEvents } from '@reflect/types'
 export { type EmbedMediaService } from './embeds/embed-media-service.ts'
 
@@ -251,6 +253,7 @@ export {
   createV1ImportService,
   type V1ImportService,
   type V1ImportState,
+  type V1ImportTask,
 } from './graph/v1-import-service.ts'
 export {
   DEFAULT_GRAPH_NAME,

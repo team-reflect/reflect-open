@@ -30,9 +30,9 @@ interface V1ImportProviderProps {
  * is cancelled.
  */
 export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElement {
-  const { ipc, fileChanges, graphSession, clock, logger } = useCoreServices()
+  const { ipc, fileChanges, graphSession, noteMove, clock, logger } = useCoreServices()
   const [service] = useState(() => {
-    return createV1ImportService({ ipc, fileChanges, graphSession, clock, logger })
+    return createV1ImportService({ ipc, fileChanges, graphSession, noteMove, clock, logger })
   })
   const state = useStore(service)
 
@@ -42,7 +42,7 @@ export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElem
   const value = useMemo<V1ImportContextValue>(
     () => ({
       service,
-      startImport: (zipPath) => service.start(zipPath),
+      startImport: (exportPath) => service.start(exportPath),
     }),
     [service],
   )
@@ -54,6 +54,7 @@ export function V1ImportProvider({ children }: V1ImportProviderProps): ReactElem
         state={state}
         onCancel={() => service.cancel()}
         onDismiss={() => service.dismiss()}
+        onRetry={() => service.retry()}
       />
     </V1ImportContext>
   )

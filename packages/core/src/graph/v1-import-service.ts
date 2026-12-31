@@ -1,3 +1,4 @@
+import type { NoteMoveService } from '../documents/note-move-service.ts'
 import type { ClockService } from '../ports/clock-service.ts'
 import type { LoggerService } from '../ports/logger-service.ts'
 import { errorMessage } from '../errors.ts'
@@ -18,15 +19,27 @@ import {
 export const IMPORT_PROGRESS_EVENT = 'import:progress'
 
 /**
- * Where the Reflect Classic import stands. `running.progress` is null until the
- * first native progress tick (the zip is being read); `cancelling` means the
- * user asked to stop and the native side is winding down.
+ * What runs: an import of an export, or another try at the attachments that a
+ * finished import is missing.
+ */
+export type V1ImportTask = 'export' | 'attachments'
+
+/**
+ * Where the Reflect Classic import stands. `idle.incomplete` is the summary of
+ * the last finished import when attachments are missing from it.
+ * `running.progress` is null until the first native progress tick;
+ * `cancelling` means the user asked to stop and the native side is winding down.
  */
 export type V1ImportState =
-  | { phase: 'idle' }
-  | { phase: 'running'; progress: GraphImportProgress | null; cancelling: boolean }
+  | { phase: 'idle'; incomplete: GraphImportSummary | null }
+  | {
+      phase: 'running'
+      task: V1ImportTask
+      progress: GraphImportProgress | null
+      cancelling: boolean
+    }
   | { phase: 'done'; summary: GraphImportSummary }
-  | { phase: 'failed'; message: string }
+  | { phase: 'failed'; task: V1ImportTask; message: string }
 
 /**
  * The Reflect Classic import of one graph workspace. Reflect Classic exports already use
@@ -40,9 +53,18 @@ export type V1ImportState =
  */
 export interface V1ImportService extends Store<V1ImportState> {
   /**
-   * Kick off an import of the chosen `.zip`; ignored while one runs and while no graph is open.
+   * Kick off an import of the chosen `.zip` or unzipped folder; ignored while
+   * one runs and while no graph is open.
    */
-  start(zipPath: string): void
+  start(exportPath: string): void
+  /**
+   * Try again what failed. A failed import runs again from its export: what it
+   * wrote before a disk error is recognized and skipped. After a finished
+   * import, only its missing attachments are downloaded: the notes are the
+   * user's by then, and importing them again would duplicate every note they
+   * renamed or edited.
+   */
+  retry(): void
   /**
    * Ask the running import to stop. The import aborts only before its write
    * phase, so nothing lands in the graph; later, it finishes.
@@ -52,6 +74,11 @@ export interface V1ImportService extends Store<V1ImportState> {
    * Clear a finished (done/failed) import back to idle.
    */
   dismiss(): void
+  /**
+   * Go from idle back to the done state of the last import that missed
+   * attachments; ignored without one.
+   */
+  showIncomplete(): void
   /**
    * The workspace that shows this import is up. The returned function tells
    * the service it went away: a running import is cancelled and its result
@@ -64,16 +91,25 @@ export interface V1ImportServiceDeps {
   readonly ipc: IpcBridgeService
   readonly fileChanges: FileChangeService
   readonly graphSession: GraphSessionService
+  readonly noteMove: NoteMoveService
   readonly clock: ClockService
   readonly logger: LoggerService
 }
 
 class V1ImportServiceImpl implements V1ImportService {
   readonly #deps: V1ImportServiceDeps
-  readonly #state = new WritableStore<V1ImportState>({ phase: 'idle' })
+  readonly #state = new WritableStore<V1ImportState>({ phase: 'idle', incomplete: null })
   readonly get = this.#state.get
   readonly subscribe = this.#state.subscribe
   #running = false
+  /**
+   * The last chosen export, for {@link retry}.
+   */
+  #exportPath: string | null = null
+  /**
+   * The last finished import, while attachments are missing from it.
+   */
+  #incomplete: GraphImportSummary | null = null
   #cancelRequested = false
   // When the workspace goes away mid-import (graph switch, app teardown),
   // nobody can show the result, so the work stops too. `attached` also gates
@@ -86,15 +122,80 @@ class V1ImportServiceImpl implements V1ImportService {
     this.#deps = deps
   }
 
-  start(zipPath: string): void {
-    const { ipc, graphSession } = this.#deps
+  start(exportPath: string): void {
+    this.#run('export', async (generation) => {
+      this.#exportPath = exportPath
+      const summary = await this.#deps.ipc.call('graph_import_reflect_v1', {
+        path: exportPath,
+        generation,
+      })
+      return { changedPaths: summary.changedPaths, summary }
+    })
+  }
+
+  retry(): void {
+    const state = this.#state.get()
+    if (state.phase === 'failed' && state.task === 'export') {
+      if (this.#exportPath !== null) {
+        this.start(this.#exportPath)
+      }
+    } else if (state.phase === 'done' || state.phase === 'failed') {
+      this.#fetchMissing()
+    }
+  }
+
+  #fetchMissing(): void {
+    const incomplete = this.#incomplete
+    if (incomplete === null) {
+      return
+    }
+    const paths = incomplete.notesMissingAssets.map((note) => note.path)
+    this.#run('attachments', async (generation) => {
+      const result = await this.#deps.ipc.call('graph_import_missing_assets', { paths, generation })
+      // `#followMove` keeps the order, so this pairs each requested path with
+      // the same note where it is now.
+      const listed = this.#incomplete?.notesMissingAssets ?? []
+      const current = new Map(listed.map((note, index) => [paths[index], note]))
+      const remaining = result.notesMissingAssets.map((note) => {
+        return { ...note, path: current.get(note.path)?.path ?? note.path }
+      })
+      // A note that moved before its turn stays listed; a deleted one does not.
+      const missed = result.notesNotFound.flatMap((path) => {
+        const note = current.get(path)
+        return note === undefined || note.path === path ? [] : [note]
+      })
+      const notesMissingAssets = [...remaining, ...missed].sort((left, right) => {
+        return right.assets.length - left.assets.length || (left.path < right.path ? -1 : 1)
+      })
+      return {
+        changedPaths: result.changedPaths,
+        summary: {
+          ...incomplete,
+          downloadedAssets: incomplete.downloadedAssets + result.downloadedAssets,
+          failedAssetDownloads: new Set(notesMissingAssets.flatMap((note) => note.assets)).size,
+          notesMissingAssets,
+        },
+      }
+    })
+  }
+
+  /**
+   * Run one native call to its end, as long as its graph stays open.
+   */
+  #run(
+    task: V1ImportTask,
+    call: (
+      generation: number,
+    ) => Promise<{ changedPaths: readonly string[]; summary: GraphImportSummary }>,
+  ): void {
+    const { graphSession } = this.#deps
     const startedFor = graphSession.get().graph
     if (this.#running || startedFor === null) {
       return
     }
     this.#running = true
     this.#cancelRequested = false
-    this.#state.set({ phase: 'running', progress: null, cancelling: false })
+    this.#state.set({ phase: 'running', task, progress: null, cancelling: false })
     const unlisten = this.#subscribeProgress((progress) => {
       const state = this.#state.get()
       if (state.phase === 'running') {
@@ -103,10 +204,7 @@ class V1ImportServiceImpl implements V1ImportService {
     })
     void (async () => {
       try {
-        const summary = await ipc.call('graph_import_reflect_v1_zip', {
-          path: zipPath,
-          generation: startedFor.generation,
-        })
+        const { changedPaths, summary } = await call(startedFor.generation)
         const current = graphSession.get().graph
         if (
           this.#attached &&
@@ -114,20 +212,21 @@ class V1ImportServiceImpl implements V1ImportService {
           current.root === startedFor.root &&
           current.generation === startedFor.generation
         ) {
-          this.#markOwnWrites(summary)
+          this.#markOwnWrites(changedPaths)
           graphSession.refreshIndex()
+          this.#incomplete = summary.notesMissingAssets.length > 0 ? summary : null
           this.#state.set({ phase: 'done', summary })
         } else {
-          this.#state.set({ phase: 'idle' })
+          this.#setIdle()
         }
       } catch (caught: unknown) {
         // A rejection after the user hit Cancel is the cancellation itself,
         // not a failure worth surfacing.
-        this.#state.set(
-          this.#cancelRequested
-            ? { phase: 'idle' }
-            : { phase: 'failed', message: errorMessage(caught) },
-        )
+        if (this.#cancelRequested) {
+          this.#setIdle()
+        } else {
+          this.#state.set({ phase: 'failed', task, message: errorMessage(caught) })
+        }
       } finally {
         this.#running = false
         unlisten()
@@ -149,17 +248,59 @@ class V1ImportServiceImpl implements V1ImportService {
 
   dismiss(): void {
     if (this.#state.get().phase !== 'running') {
-      this.#state.set({ phase: 'idle' })
+      this.#setIdle()
+    }
+  }
+
+  showIncomplete(): void {
+    if (this.#state.get().phase === 'idle' && this.#incomplete !== null) {
+      this.#state.set({ phase: 'done', summary: this.#incomplete })
     }
   }
 
   attach(): Unlisten {
     this.#attached = true
+    const unlistenMoved = this.#deps.noteMove.onMoved((from, to) => {
+      this.#followMove(from, to)
+    })
     return () => {
       this.#attached = false
+      unlistenMoved()
       if (this.#running) {
         void this.#cancelNative()
       }
+    }
+  }
+
+  #setIdle(): void {
+    this.#state.set({ phase: 'idle', incomplete: this.#incomplete })
+  }
+
+  /**
+   * Keep the notes with missing attachments openable: retitling a note moves
+   * its file.
+   */
+  #followMove(from: string, to: string): void {
+    const incomplete = this.#incomplete
+    if (incomplete === null) {
+      return
+    }
+    const { notesMissingAssets } = incomplete
+    if (!notesMissingAssets.some((note) => note.path === from)) {
+      return
+    }
+    const summary = {
+      ...incomplete,
+      notesMissingAssets: notesMissingAssets.map((note) => {
+        return note.path === from ? { ...note, path: to } : note
+      }),
+    }
+    this.#incomplete = summary
+    const state = this.#state.get()
+    if (state.phase === 'idle') {
+      this.#setIdle()
+    } else if (state.phase === 'done') {
+      this.#state.set({ phase: 'done', summary })
     }
   }
 
@@ -200,10 +341,10 @@ class V1ImportServiceImpl implements V1ImportService {
    * graph-relative and the own-write channel is scoped to the currently
    * running iCloud controller.
    */
-  #markOwnWrites(summary: GraphImportSummary): void {
+  #markOwnWrites(changedPaths: readonly string[]): void {
     const { clock, fileChanges } = this.#deps
     const modifiedMs = clock.now()
-    for (const changedPath of summary.changedPaths) {
+    for (const changedPath of changedPaths) {
       fileChanges.reportOwnWrite([{ path: changedPath, kind: 'upsert', modifiedMs }])
     }
   }

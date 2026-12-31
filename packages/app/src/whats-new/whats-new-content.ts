@@ -31,6 +31,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'You can now check off square checkboxes in Incoming backlinks.',
       platforms: ALL_PLATFORMS,
     },
+    {
+      id: 'classic-import-retry',
+      title: 'Easier import from Reflect Classic',
+      body: 'Import an unzipped export, try again when a download fails, and see which notes are missing attachments.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.23.0': [
     {

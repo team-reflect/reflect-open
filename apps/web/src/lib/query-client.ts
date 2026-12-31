@@ -46,6 +46,9 @@ export const queryKeys = {
     notePreview(root: GraphRoot, path: string) {
       return [...this.graph(root), 'note-preview', path] as const
     },
+    noteTitles(root: GraphRoot, paths: readonly string[]) {
+      return [...this.graph(root), 'note-titles', paths] as const
+    },
     attendeeSuggestions(root: GraphRoot, text: string, contacts: boolean) {
       return [...this.graph(root), 'attendee-suggestions', text, contacts] as const
     },
