@@ -94,7 +94,7 @@ jobs:
           cache-scope: node
 
       - name: Install Playwright
-        run: pnpm --filter @reflect/web test:install:chromium
+        run: pnpm test:install:chromium
 
       - run: node scripts/ci-turbo.ts run test-chromium
 
@@ -121,7 +121,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
 
       - name: Install Playwright
-        run: pnpm --filter @reflect/web test:install:webkit
+        run: pnpm test:install:webkit
 
       - run: node scripts/ci-turbo.ts run test-webkit
 
