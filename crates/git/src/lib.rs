@@ -204,7 +204,7 @@ pub fn setup(
     branch: Option<String>,
 ) -> AppResult<GitStatus> {
     let repo = repo::open_or_init(root)?;
-    repo::ensure_gitignore_defaults(root)?;
+    repo::ensure_ignore_defaults(root)?;
     if let Some(url) = remote_url {
         if repo.find_remote("origin").is_ok() {
             repo.remote_set_url("origin", &url)?;

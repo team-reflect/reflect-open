@@ -47,6 +47,7 @@ fn setup_creates_graph_gitignore_defaults_when_missing() {
     assert!(gitignore.contains(".DS_Store"));
     assert!(gitignore.contains("Thumbs.db"));
     assert!(gitignore.contains("*.swp"));
+    assert_eq!(read(&root, ".sync-exclude.lst"), ".reflect\n.git\n");
 }
 
 #[test]
@@ -970,6 +971,7 @@ fn merging_into_an_unborn_repo_adopts_the_remote_history() {
     scaffold_graph(&root);
     setup(&root, Some(fixture.remote_url.clone()), None).unwrap();
     fs::remove_file(root.join(".gitignore")).unwrap();
+    fs::remove_file(root.join(".sync-exclude.lst")).unwrap();
     fetch(&root, None).unwrap();
 
     let merged = merge_remote(&root).unwrap();

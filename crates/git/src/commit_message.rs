@@ -530,7 +530,7 @@ fn count_phrase(count: usize, singular: &str, plural: &str) -> String {
 }
 
 fn is_backup_metadata_path(path: &str) -> bool {
-    matches!(path, ".gitignore" | ".gitattributes")
+    matches!(path, ".gitignore" | ".gitattributes" | ".sync-exclude.lst")
 }
 
 fn is_attachment_path(path: &str) -> bool {
