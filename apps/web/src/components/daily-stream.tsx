@@ -89,9 +89,12 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
   // caret at the end of the day's content, every other arrival at the start.
   // The slot is consumed when the editor mounts and focuses, not at render
   // time, so a virtualizer re-render before the lazy load completes keeps it.
-  const focusPendingRef = useRef<{ date: string; selection: 'start' | 'end' } | null>(null)
+  const [focusPending, setFocusPending] = useState<{
+    date: string
+    selection: 'start' | 'end'
+  } | null>(null)
   const consumeFocus = useCallback(() => {
-    focusPendingRef.current = null
+    setFocusPending(null)
   }, [])
 
   // The route stays on the day navigated to, but focus moves between rows, and
@@ -102,7 +105,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
   // the previous day; ArrowDown at the bottom goes to the start of the next).
   // The neighbor's editor may be unmounted, so a registry of mounted handles
   // plus one pending-focus slot applies the caret position when its row
-  // registers. Independent of the `⌘D` path (`focusPendingRef`).
+  // registers. Independent of the `⌘D` path (`focusPending`).
   const dayHandlesRef = useRef(new Map<string, NoteEditorHandle>())
   const pendingFocusRef = useRef<{ date: string; position: 'start' | 'end' } | null>(null)
 
@@ -202,7 +205,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
       // navigation the user backed out of before that day's editor mounted (both
       // the ⌘D autofocus and a queued cross-note boundary focus). The day would
       // otherwise steal focus when its row scrolls into view.
-      focusPendingRef.current = null
+      setFocusPending(null)
       pendingFocusRef.current = null
       virtualizerRef.current?.scrollToIndex(indexOfDate(dayWindow, restored.key), {
         align: 'start',
@@ -211,10 +214,10 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
       return
     }
     pendingFocusRef.current = null
-    focusPendingRef.current = {
+    setFocusPending({
       date: target,
       selection: arrivalFocusEditorRef.current ? 'end' : 'start',
-    }
+    })
     virtualizerRef.current?.scrollToIndex(indexOfDate(dayWindow, target), { align: 'start' })
   }, [arrivalSeq, entryId, dayWindow, loadScroll])
 
@@ -257,7 +260,7 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
       // pending for an unmounted day must not steal the caret later. Typing is
       // deliberately not a cancel: ⌘D-then-type still lands focus in today.
       onPointerDownCapture={() => {
-        focusPendingRef.current = null
+        setFocusPending(null)
         pendingFocusRef.current = null
       }}
     >
@@ -280,9 +283,8 @@ export function DailyStream({ target }: DailyStreamProps): ReactElement {
           // Past days hug their content; today and future days reserve most of
           // a viewport of writing room. ISO dates compare lexically.
           const isPast = date < today
-          const pendingFocus = focusPendingRef.current
           const focusSelection =
-            pendingFocus !== null && pendingFocus.date === date ? pendingFocus.selection : null
+            focusPending !== null && focusPending.date === date ? focusPending.selection : null
           const autoFocus = focusSelection !== null
           return (
             <section
