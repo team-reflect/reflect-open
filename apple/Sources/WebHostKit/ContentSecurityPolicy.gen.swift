@@ -4,7 +4,7 @@
 enum ContentSecurityPolicy {
   private static let directives: [[String]] = [
     ["default-src", "'self'", "reflect-app:"],
-    ["script-src", "'self'"],
+    ["script-src", "'self'", "'wasm-unsafe-eval'"],
     ["style-src", "'self'", "'unsafe-inline'"],
     [
       "img-src",
