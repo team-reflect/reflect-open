@@ -175,6 +175,19 @@ describe('DailyStream arrival focus', () => {
     await view.unmount()
   })
 
+  it('a repeat capture arrival hands the mounted today its focus request at once', async () => {
+    const today = getIsoToday()
+    const { view, navigate, anchored, paneFor } = await renderStream()
+    await anchored(today)
+
+    await act(() => navigate({ kind: 'today' }, { focusEditor: true }))
+
+    const pane = paneFor(today).element()
+    expect(pane.getAttribute('data-autofocus')).toBe('true')
+    expect(pane.getAttribute('data-selection')).toBe('end')
+    await view.unmount()
+  })
+
   it('clicking a day’s date heading focuses that day’s note at its start', async () => {
     const today = getIsoToday()
     const yesterday = neighborDate(createDayWindow(today), today, -1)
