@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 const ENDPOINT: &str = "https://cdn.syndication.twimg.com/tweet-result";
+/// The endpoint answers 403 to a request without the embed widget's origin.
+const EMBED_ORIGIN: &str = "https://platform.twitter.com";
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_BYTES: usize = 1024 * 1024;
 
@@ -31,7 +33,7 @@ tfw_tweet_edit_frontend:on";
 
 const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
 
-/// JavaScript's `Number.prototype.toString(36)` for a positive number below
+/// JavaScript's `Number.prototype.toString(36)` for a non-negative number below
 /// 2^53, digit for digit as V8 prints it.
 fn to_base36(value: f64) -> String {
     let mut integer = value.floor();
@@ -106,6 +108,80 @@ fn token(post_id: &str) -> AppResult<String> {
         .collect())
 }
 
+/// JavaScript's `String(value)` for a non-negative integer.
+fn integer_to_string(value: f64) -> String {
+    if value < 1e21 {
+        value.to_string()
+    } else {
+        format!("{value:e}").replace('e', "e+")
+    }
+}
+
+/// The generator that the signature parameters are drawn from, seeded by the post id.
+struct SignatureRandom(u32);
+
+impl SignatureRandom {
+    fn new(post_id: &str) -> Self {
+        let seed = post_id.bytes().fold(9u32, |seed, byte| {
+            (seed ^ u32::from(byte)).wrapping_mul(9u32.pow(9))
+        });
+        Self(seed ^ (seed >> 9))
+    }
+
+    /// A number in `0.0..1.0`.
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x6d2b_79f5);
+        let mut hash = self.0;
+        hash = (hash ^ (hash >> 15)).wrapping_mul(hash | 1);
+        hash ^= hash.wrapping_add((hash ^ (hash >> 7)).wrapping_mul(hash | 61));
+        f64::from(hash ^ (hash >> 14)) / 4_294_967_296.0
+    }
+
+    fn byte(&mut self) -> f64 {
+        (self.next() * 256.0).floor()
+    }
+
+    /// A number in `low..=high`, rounded to two decimals.
+    fn range(&mut self, low: f64, high: f64) -> f64 {
+        let value = self.byte() * (high - low) / 255.0 + low;
+        (value * 100.0).round() / 100.0
+    }
+}
+
+/// The extra query parameters that the endpoint requires, which are derived
+/// from the post id. Without them it answers 403.
+// https://github.com/vercel/react-tweet/blob/17395c7/packages/react-tweet/src/api/fetch-tweet.ts#L34-L62
+fn signature(post_id: &str) -> AppResult<Vec<(String, String)>> {
+    let id: f64 = post_id
+        .parse()
+        .map_err(|_| AppError::parse("invalid-post-id"))?;
+    let mut random = SignatureRandom::new(post_id);
+    let mut params: Vec<(String, String)> = Vec::new();
+    let mut index = 0.0;
+    // The limit is drawn again before every parameter.
+    while index < random.range(4.0, 10.0) {
+        index += 1.0;
+        let name: String = to_base36(random.next()).chars().skip(2).take(6).collect();
+        let product = integer_to_string(id * random.byte());
+        let length = random.range(7.0, 15.0) as usize;
+        let tail = &product[product.len().saturating_sub(length)..];
+        let digits = tail.split('e').next().unwrap_or_default();
+        let reversed: String = digits.chars().rev().filter(|&digit| digit != '0').collect();
+        let number: f64 = if reversed.is_empty() {
+            0.0
+        } else {
+            reversed
+                .parse()
+                .map_err(|_| AppError::parse("invalid-post-id"))?
+        };
+        let value = to_base36(number * std::f64::consts::PI).replace('.', "8");
+        // A repeated name replaces the earlier value.
+        params.retain(|(existing, _)| *existing != name);
+        params.push((name, value));
+    }
+    Ok(params)
+}
+
 fn client() -> AppResult<reqwest::Client> {
     static CLIENT: OnceLock<AppResult<reqwest::Client>> = OnceLock::new();
     CLIENT
@@ -136,15 +212,18 @@ impl Core {
             return Err(AppError::parse("invalid-post-id"));
         }
         let token = token(&post_id)?;
+        let signature = signature(&post_id)?;
         let mut url = Url::parse(ENDPOINT).map_err(|error| AppError::parse(error.to_string()))?;
         url.query_pairs_mut()
             .append_pair("id", &post_id)
             .append_pair("lang", "en")
             .append_pair("features", FEATURES)
-            .append_pair("token", &token);
+            .append_pair("token", &token)
+            .extend_pairs(&signature);
         let mut response = client()?
             .get(url)
             .header("Accept", "application/json")
+            .header("Origin", EMBED_ORIGIN)
             .send()
             .await?;
         if response.status() == StatusCode::NOT_FOUND {
@@ -182,6 +261,33 @@ mod tests {
             ("2101821426122596578", "53f2eictsjp"),
         ] {
             assert_eq!(token(id).unwrap(), expected);
+        }
+    }
+
+    // Expected values come from react-tweet's `getSignature` run in Node.js 22.
+    #[test]
+    fn signature_matches_javascript() {
+        for (id, expected) in [
+            (
+                "20",
+                "04bfdv=268jflo5t1gs&cs3zr6=p84s16ahxl7f&fakayn=21k8d1xsh8oz&j1ghe1=l489jzjbkh2l&pyx60j=68a70akmheav&vntql1=2f8yq440qrk8&ze8mfk=k88uky2gg23",
+            ),
+            (
+                "2101821426122596578",
+                "9u7zp6=399i8jlto3xs&coekev=lt83b83z2a1m&dpzfov=8jp897ds11zg&iagmr6=hh5uom8eeidc&khf1zm=n6a58dkvczud&l2a1o8=4s8scq2r6afc&xk84op=4kx82u8hutjn",
+            ),
+            (
+                "9999999999999999999",
+                "iondgk=0&k19h3b=d870bf040j8e&k6wzg5=0&k7f84w=0&r5uch9=1h8pypwsqmqw&y85ice=0",
+            ),
+        ] {
+            let mut params: Vec<String> = signature(id)
+                .unwrap()
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect();
+            params.sort();
+            assert_eq!(params.join("&"), expected);
         }
     }
 
