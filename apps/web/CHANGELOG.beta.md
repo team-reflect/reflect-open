@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0-beta.5](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.4...v0.24.0-beta.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* add sync ignore files to existing graphs ([#2582](https://github.com/team-reflect/reflect-open/issues/2582)) ([d409068](https://github.com/team-reflect/reflect-open/commit/d409068debc490880035c4fc662a1ff10acfdda7))
+
 ## [0.24.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.3...v0.24.0-beta.4) (2026-12-31)
 
 
