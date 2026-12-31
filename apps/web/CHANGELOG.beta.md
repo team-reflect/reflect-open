@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0-beta.4](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.3...v0.24.0-beta.4) (2026-12-31)
+
+
+### Features
+
+* keep `.reflect` and `.git` out of Nextcloud sync ([#2578](https://github.com/team-reflect/reflect-open/issues/2578)) ([e826d1a](https://github.com/team-reflect/reflect-open/commit/e826d1af7ab0e26f8bf9d04ab967456f667289e0))
+* keep `.reflect` and `.git` out of Syncthing ([#2580](https://github.com/team-reflect/reflect-open/issues/2580)) ([9f6a8e7](https://github.com/team-reflect/reflect-open/commit/9f6a8e7a56a41f4e3794fb64a9ef1b39c9b9511b))
+
 ## [0.24.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.2...v0.24.0-beta.3) (2026-12-31)
 
 
