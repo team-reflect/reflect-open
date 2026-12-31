@@ -40,7 +40,7 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
     {
       id: 'sync-folder-compatibility',
       title: 'Works better with Nextcloud and Syncthing',
-      body: 'Reflect now keeps its local index and history out of a notes folder that Nextcloud or Syncthing syncs.',
+      body: 'Nextcloud and Syncthing no longer sync Reflect’s local index and history in your notes folder.',
       platforms: ['darwin', 'windows', 'linux'],
     },
     {
