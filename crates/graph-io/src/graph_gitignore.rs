@@ -81,6 +81,13 @@ pub fn ensure_defaults(root: &Path) -> AppResult<()> {
     Ok(())
 }
 
+/// Whether the root `.gitignore` ignores `.reflect/`: Reflect wrote its
+/// defaults there, at bootstrap or at Git setup.
+pub fn ignores_runtime(root: &Path) -> bool {
+    fs::read_to_string(root.join(".gitignore"))
+        .is_ok_and(|existing| has_pattern(&existing, "/.reflect/"))
+}
+
 fn has_pattern(existing: &str, pattern: &str) -> bool {
     existing
         .lines()

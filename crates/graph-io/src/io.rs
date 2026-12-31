@@ -79,6 +79,9 @@ pub fn initialize_runtime(root: &Path) -> AppResult<()> {
         mark_dir_local_only(&git_dir);
     }
     ensure_runtime_meta(root)?;
+    if graph_gitignore::ignores_runtime(root) {
+        sync_exclude::ensure_defaults(root)?;
+    }
     Ok(())
 }
 
@@ -652,6 +655,27 @@ mod tests {
             fs::read_to_string(dir.path().join("README.md")).unwrap(),
             "# Existing\n"
         );
+        for name in sync_exclude::FILE_NAMES {
+            assert!(!dir.path().join(name).exists(), "unexpected file {name}");
+        }
+    }
+
+    #[test]
+    fn reopening_a_reflect_graph_adds_the_sync_ignore_files() {
+        let dir = tempdir().unwrap();
+        bootstrap(dir.path()).unwrap();
+        for name in sync_exclude::FILE_NAMES {
+            fs::remove_file(dir.path().join(name)).unwrap();
+        }
+
+        initialize_runtime(dir.path()).unwrap();
+
+        for name in sync_exclude::FILE_NAMES {
+            assert_eq!(
+                fs::read_to_string(dir.path().join(name)).unwrap(),
+                ".reflect\n.git\n"
+            );
+        }
     }
 
     #[test]
