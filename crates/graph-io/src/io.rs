@@ -623,10 +623,12 @@ mod tests {
         assert!(gitignore.contains(".DS_Store"));
         assert!(gitignore.contains("Thumbs.db"));
         assert!(gitignore.contains("*.swp"));
-        assert_eq!(
-            fs::read_to_string(dir.path().join(".sync-exclude.lst")).unwrap(),
-            ".reflect\n.git\n"
-        );
+        for name in sync_exclude::FILE_NAMES {
+            assert_eq!(
+                fs::read_to_string(dir.path().join(name)).unwrap(),
+                ".reflect\n.git\n"
+            );
+        }
         assert!(dir.path().join(".reflect/meta.json").exists());
     }
 
