@@ -37,6 +37,12 @@ export const WHATS_NEW: Readonly<Record<string, readonly WhatsNewItem[]>> = {
       body: 'Import an unzipped export, try again when a download fails, and see which notes are missing attachments.',
       platforms: ['darwin', 'windows', 'linux'],
     },
+    {
+      id: 'today-shortcut-focus',
+      title: 'Cursor in today’s note',
+      body: 'Fixed a bug where going to today while already on today left the editor without a cursor.',
+      platforms: ['darwin', 'windows', 'linux'],
+    },
   ],
   '0.23.0': [
     {
