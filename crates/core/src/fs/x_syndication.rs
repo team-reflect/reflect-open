@@ -150,7 +150,7 @@ impl SignatureRandom {
 
 /// The extra query parameters that the endpoint requires, which are derived
 /// from the post id. Without them it answers 403.
-// https://github.com/vercel/react-tweet/blob/17395c7/packages/react-tweet/src/api/fetch-tweet.ts#L34-L62
+// https://github.com/vercel/react-tweet/pull/229
 fn signature(post_id: &str) -> AppResult<Vec<(String, String)>> {
     let id: f64 = post_id
         .parse()
@@ -265,6 +265,7 @@ mod tests {
     }
 
     // Expected values come from react-tweet's `getSignature` run in Node.js 22.
+    // https://github.com/vercel/react-tweet/pull/229
     #[test]
     fn signature_matches_javascript() {
         for (id, expected) in [
