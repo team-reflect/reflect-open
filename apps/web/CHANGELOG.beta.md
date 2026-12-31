@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.24.0-beta.3](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.2...v0.24.0-beta.3) (2026-12-31)
+
+
+### Features
+
+* retry a Reflect Classic import and see which notes are missing attachments ([#2568](https://github.com/team-reflect/reflect-open/issues/2568)) ([0ce7573](https://github.com/team-reflect/reflect-open/commit/0ce75732bde50c8f5444096b3007c859e9a568e1))
+
+
+### Bug Fixes
+
+* focus today's editor when ⌘D is pressed on today ([#2576](https://github.com/team-reflect/reflect-open/issues/2576)) ([58e4d72](https://github.com/team-reflect/reflect-open/commit/58e4d7294e7f6969ce52ea7eeb010f8de771e636))
+* load X posts again after X changed its embed API ([#2569](https://github.com/team-reflect/reflect-open/issues/2569)) ([85e783b](https://github.com/team-reflect/reflect-open/commit/85e783bb79ea2746891f9593a198026017dcfd69))
+
 ## [0.24.0-beta.2](https://github.com/team-reflect/reflect-open/compare/v0.24.0-beta.1...v0.24.0-beta.2) (2026-12-26)
 
 
