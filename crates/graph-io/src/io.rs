@@ -19,6 +19,7 @@ use reflect_graph_paths::{
 use reflect_utils::normalize_line_endings;
 
 use crate::graph_gitignore;
+use crate::sync_exclude;
 use reflect_types::{AppError, AppResult};
 
 use reflect_types::FileMeta;
@@ -56,6 +57,7 @@ pub fn bootstrap(root: &Path) -> AppResult<()> {
     if !gitignore.exists() {
         fs::write(&gitignore, graph_gitignore::default_contents())?;
     }
+    sync_exclude::ensure_defaults(root)?;
     Ok(())
 }
 
@@ -621,6 +623,10 @@ mod tests {
         assert!(gitignore.contains(".DS_Store"));
         assert!(gitignore.contains("Thumbs.db"));
         assert!(gitignore.contains("*.swp"));
+        assert_eq!(
+            fs::read_to_string(dir.path().join(".sync-exclude.lst")).unwrap(),
+            ".reflect\n.git\n"
+        );
         assert!(dir.path().join(".reflect/meta.json").exists());
     }
 

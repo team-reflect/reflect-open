@@ -12,6 +12,7 @@ pub mod import_assets;
 pub mod io;
 pub mod own_writes;
 mod resolve;
+pub mod sync_exclude;
 pub mod x_archive_store;
 
 pub use graph::*;

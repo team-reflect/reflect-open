@@ -5,7 +5,7 @@ use std::path::Path;
 
 use git2::{IndexEntry, IndexTime, Oid, Repository, RepositoryInitOptions, Signature};
 
-use reflect_graph_io::graph_gitignore;
+use reflect_graph_io::{graph_gitignore, sync_exclude};
 use reflect_types::{AppError, AppResult};
 
 /// The branch Reflect creates for new backup repos. Adopted repos keep
@@ -168,6 +168,7 @@ pub(super) fn stage0_entry(path: &str, id: Oid, mode: u32) -> IndexEntry {
 
 /// Make sure graph repositories carry Reflect's safe ignore defaults. The graph
 /// bootstrap already writes these, but setup may adopt an existing repository.
-pub(super) fn ensure_gitignore_defaults(root: &Path) -> AppResult<()> {
-    graph_gitignore::ensure_defaults(root)
+pub(super) fn ensure_ignore_defaults(root: &Path) -> AppResult<()> {
+    graph_gitignore::ensure_defaults(root)?;
+    sync_exclude::ensure_defaults(root)
 }
